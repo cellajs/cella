@@ -23,11 +23,7 @@ interface PanelDragHandleButtonProps {
   children?: ReactNode;
 }
 
-/**
- * A panel header button that is also the panel's reorder handle, from the board's drag context (null when the board is
- * not reorderable): a click collapses the panel, ←/→ move it, and its move menu leads with the collapse. On hover the
- * `icon` cross-fades to a drag grip. Without reordering it only collapses.
- */
+/** A panel header button that collapses the panel and, on a reorderable board, is also its reorder handle. */
 export function PanelDragHandleButton({ name, fallbackLabel, className, icon, preview, children }: PanelDragHandleButtonProps) {
   const { t } = useTranslation();
   const panelDrag = usePanelDragHandle();
@@ -91,8 +87,7 @@ export function PanelDragHandleButton({ name, fallbackLabel, className, icon, pr
             {t(isCollapsed ? 'c:expand' : 'c:collapse')}
           </DropdownMenuItem>
         }
-        // Any focus shows the ring, a click's too: the handle then takes ←/→. The same ring as focus-effect's, so a key
-        // focus draws it once.
+        // A click's focus shows the ring too: the focused handle takes ←/→.
         className={cn(
           buttonVariants({ variant: 'ghost' }),
           className,

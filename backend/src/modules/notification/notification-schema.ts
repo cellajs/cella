@@ -17,14 +17,13 @@ const nullableActorSchema = z.union([
 /** The stored columns an inbox row answers with: all but its recipient, activity and mail stamp. */
 export const notificationRowSchema = createSelectSchema(notificationsTable).omit({ userId: true, activityId: true, mailedAt: true });
 
-// Route params accept ids in place of slugs (beforeLoad rewrites), so `tenantId`, `organizationId` and `channelId`
-// deep-link without resolving slugs first.
+// Route params accept ids in place of slugs: `tenantId`, `organizationId` and `channelId` deep-link as they are.
 export const notificationSchema = notificationRowSchema.extend({
-  /** Who caused it, for the card's avatar and sentence; null when the actor is no user or the user is gone. */
+  /** Who caused the notification; null when the actor is no user or the user is gone. */
   actor: nullableActorSchema,
-  /** The subject's home channel, for the card's place and sentence; null when the subject is gone or the user may not read it. */
+  /** The subject's home channel; null when the subject is gone or the user may not read it. */
   channel: channelMinimalBaseSchema.nullable(),
-  /** The organization of the row, which the recipient belongs to; null once it is deleted, as a system admin keeps its rows. */
+  /** The row's organization; null once deleted: a system admin still sees rows of a deleted organization. */
   organization: minimalBaseSchema('organization').nullable(),
   /** The context's name, as the digest names it: the thread for a comment or reply, else the subject's own. */
   subjectName: z.string(),

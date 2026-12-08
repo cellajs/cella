@@ -3,8 +3,8 @@ import { appConfig } from 'shared';
 import type { DbContext } from '#/core/context';
 
 /**
- * The tenant and type of the row a share code opens, in any tenant: the one read across tenants, through
- * `find_shared_row`. It names where the row is and opens nothing: the read under its tenant decides.
+ * The tenant and type of a share code's row: the one read across tenants, through `find_shared_row`.
+ * It opens nothing: only the read under that tenant decides access.
  */
 export const findSharedRow = async (ctx: DbContext, code: string) => {
   const { rows } = await ctx.var.db.execute<{ tenant_id: string; entity_type: string }>(

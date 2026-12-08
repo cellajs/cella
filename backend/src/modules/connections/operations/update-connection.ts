@@ -11,7 +11,7 @@ import { log } from '#/utils/logger';
 type UpdateConnectionInput = z.infer<typeof updateConnectionBodySchema>;
 
 /**
- * Changes a tenant's connection: name, domains, IdP entity ids, logo, status, provisioning. The federation stays what it was.
+ * Changes a tenant's SSO connection; its federation never changes.
  * @throws AppError 404 `not_found`, 409 `resource_already_exists` when a new domain is accepted by another connection.
  */
 export async function updateConnectionOp(ctx: UserContext, id: string, input: UpdateConnectionInput) {

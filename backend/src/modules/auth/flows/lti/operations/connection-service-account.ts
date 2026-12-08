@@ -9,9 +9,8 @@ import { findConnectionServiceAccountId, insertServiceAccount } from '#/modules/
 import { log } from '#/utils/logger';
 
 /**
- * The id of the service account an LTI connection writes as, such as its member imports: made at its first use, at the
- * organization's least privileged role. The connection's row stays locked while the account is looked up and made:
- * two imports at once make one, and a delete of the connection waits and then disables it.
+ * The service account an LTI connection writes as, created at first use at the organization's least privileged role.
+ * Locks the connection row: two imports at once create one account, and a connection delete waits, then disables it.
  * @returns Undefined once the connection is gone.
  * @throws AppError 404 `not_found` (`entityType: 'organization'`) for a tenant that holds no organization.
  */

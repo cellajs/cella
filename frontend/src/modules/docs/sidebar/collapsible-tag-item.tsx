@@ -31,7 +31,7 @@ interface CollapsibleTagItemProps<T> {
   isActive: boolean;
   /** The tag's own section is current, not one of its items. */
   isAtTag: boolean;
-  /** Off the tag's page, the row only links there. */
+  /** True on the tag's page. Elsewhere the row only links to the page. */
   isOnRoute: boolean;
   /** The page's search hides this tag: its link clears the search. */
   isHidden?: boolean;
@@ -65,10 +65,10 @@ function CollapsibleTagItemBase<T>({
   const navigate = useNavigate();
   const { linkTo, getSearch } = tagTypeConfig[type];
   const hash = `tag/${tag.name}`;
-  // Only a re-click at the tag itself collapses it; at one of its items or elsewhere, the click jumps here and leaves it open
+  // A click collapses the tag only at the tag itself; elsewhere the click scrolls to the tag and keeps it open
   const collapseOnClick = isExpanded && isAtTag;
 
-  // The page shows a tag's details from the same search param, so the items it lists have sections to scroll to
+  // The page opens the tag's details from the same search param, which gives each item a section to scroll to
   const toggle = () =>
     navigate({ to: '.', search: (prev) => ({ ...prev, ...getSearch(isExpanded, tag.name) }), hash: true, replace: true, resetScroll: false });
 
@@ -126,5 +126,5 @@ const collapsibleTagItemEqual = <T,>(prev: CollapsibleTagItemProps<T>, next: Col
   prev.tag === next.tag &&
   prev.items === next.items;
 
-// memo doesn't preserve generics, so we cast
+// `memo` drops the generic type parameter, which the cast restores
 export const CollapsibleTagItem = memo(CollapsibleTagItemBase, collapsibleTagItemEqual) as typeof CollapsibleTagItemBase;

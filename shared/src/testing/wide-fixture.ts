@@ -10,8 +10,7 @@ import {
   type RowToCheck,
 } from '../permissions/index.ts';
 
-// Wide entity/role vocabulary typed independently of any app config so the tests that
-// use these names compile in every app (an app whose real config lacks `project` still builds).
+// Typed independently of any app config: tests that use these names compile in apps whose config lacks them.
 export type WideChannelType = 'organization' | 'workspace' | 'project';
 export type WideProductType = 'task' | 'label' | 'attachment';
 export type WideEntityType = 'user' | WideChannelType | WideProductType;
@@ -22,10 +21,7 @@ export const wideRoles = createRoleRegistry(['admin', 'member', 'guest'] as cons
 /** Elevated roles per channel (subtree-wide product grants); `wideHierarchy` declares none. */
 export type WideElevated = { organization?: readonly ('admin' | 'member')[]; workspace?: readonly WideRole[]; project?: readonly WideRole[] };
 
-/**
- * Configuration-independent hierarchy with sibling channels, deep products, and guest roles. A project membership
- * brings along an organization one of the same role where the organization has it, admin included.
- */
+/** Sibling channels, deep products and guest roles; a project member also gets an organization membership. */
 export const makeWideHierarchy = (elevated: WideElevated = {}) =>
   createEntityHierarchy(wideRoles)
     .user()
@@ -46,13 +42,13 @@ export const wideHierarchy = makeWideHierarchy();
 
 export const wideEntityTypes: readonly WideEntityType[] = ['user', 'organization', 'workspace', 'project', 'task', 'label', 'attachment'];
 
-/** Actions keep their hierarchy-independent app defaults. The app's product bindings name the app's types: none applies. */
+/** Actions keep their app defaults, and no product binding applies: the app's bindings name the app's types. */
 export const wideOverrides: PermissionCheckOptions = { hierarchy: wideHierarchy, productBindings: [] };
 
 type WidePerms = Partial<Record<EntityActionType, PolicyCellInput>>;
 type WideChannelBuilder = Record<WideRole, (perms: WidePerms) => void>;
 
-/** Passed to `configureWidePermissions`. */
+/** What the callback of `configureWidePermissions` receives. */
 export interface WidePolicyConfiguration {
   entityType: WideEntityType;
   channels: Record<WideChannelType, WideChannelBuilder>;
@@ -61,10 +57,9 @@ export interface WidePolicyConfiguration {
 
 export type WidePolicyCallback = (config: WidePolicyConfiguration) => void;
 
-// The permission engine is typed by the app's entities and roles; the helpers below cast the wide vocabulary to those
-// types, so the tests that use them stay cast-free.
+// The permission engine is typed by the app's entities and roles: the helpers below cast the wide vocabulary to them.
 
-/** `configurePermissions` over the wide hierarchy, or one `makeWideHierarchy` elevates roles in. */
+/** `configurePermissions` over the wide hierarchy, or over a variant from `makeWideHierarchy` with elevated roles. */
 export const configureWidePermissions = (callback: WidePolicyCallback, hierarchy: EntityHierarchy = wideHierarchy): PermissionsConfigResult =>
   configurePermissions(wideEntityTypes as unknown as readonly EntityType[], callback as unknown as PolicyCallback, { hierarchy });
 

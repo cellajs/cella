@@ -1,11 +1,7 @@
 name: Deploy status
 
-# Reports on GitHub whether a release reached production, from outside: the release's commit has to answer on
-# the public health endpoint. Nothing in this file deploys, and it reads no Scaleway key.
-#
-# It runs in a repository with the variable PRODUCTION_URL, the app's address without a trailing slash. A deploy
-# that never shows ends as a failure here: `pnpm cella infra logs` says why. After a deploy that came later than the
-# wait, run this by hand with the release's tag.
+# Nothing here deploys or reads a Scaleway key: the release's commit has to answer on the public health endpoint.
+# The repository variable PRODUCTION_URL holds the app's address without a trailing slash.
 
 permissions: {}
 

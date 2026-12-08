@@ -51,7 +51,6 @@ function ProfileForm(args: Story['args']) {
   );
 }
 
-/** The default form of the form. */
 export const Default: Story = {};
 
 export const ShouldSucceedOnSubmit: Story = {

@@ -17,9 +17,7 @@ import { applyMergePatch } from '#/utils/merge-patch';
 type UpdateTenantInput = z.infer<typeof updateTenantBodySchema>;
 
 /**
- * Updates a tenant's name, status, end, sign-in policy or restrictions; a restrictions update is a
- * merge patch of the patch the row stores. A status change also moves the members' bindings and ends their streams, and
- * a sign-in policy change ends the streams on its organization.
+ * Updates a tenant's name, status, end, sign-in policy or restrictions.
  * @throws AppError 404 `not_found` for an unknown tenant.
  */
 export async function updateTenantOp(ctx: UserContext, tenantId: string, updates: UpdateTenantInput) {
@@ -27,7 +25,7 @@ export async function updateTenantOp(ctx: UserContext, tenantId: string, updates
 
   const { existing, updated, statusChanged, policyChanged } = await ctx.var.db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
-    // Locked: the restrictions merge starts from this row, so no other write may commit between the read and the update.
+    // Locked: the restrictions merge starts from this row, which no other write may change before the update.
     const existing = await findTenant(txCtx, { where: eq(tenantsTable.id, tenantId), forUpdate: true });
     if (!existing) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'tenant' } });
 
@@ -36,7 +34,7 @@ export async function updateTenantOp(ctx: UserContext, tenantId: string, updates
     const sent = new Set(otherUpdates.authStrategies);
     const stored = new Set(existing.authStrategies);
     const policyChanged = !!otherUpdates.authStrategies && (sent.size !== stored.size || [...sent].some((strategy) => !stored.has(strategy)));
-    // Merged onto the stored patch: a member the update leaves out stays absent and keeps following the config.
+    // Merged onto the stored patch: a field the update leaves out stays absent and keeps following the config.
     const restrictions = restrictionsUpdate && applyMergePatch(await findStoredRestrictions(txCtx, { id: tenantId }), restrictionsUpdate);
     const values = { ...otherUpdates, ...(restrictions && { restrictions }) };
     return { existing, updated: await updateTenant(txCtx, { id: tenantId, values, by: ctx.var.actor.id }), statusChanged, policyChanged };

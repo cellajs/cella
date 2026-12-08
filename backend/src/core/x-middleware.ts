@@ -5,11 +5,11 @@ import type { RateLimitPolicy } from '#/middlewares/rate-limiter/types';
 import type { ErrorCode } from '#/schemas/error-response-schemas';
 
 type XMiddlewareOptions = {
-  /** The JS function name for the middleware (used as identifier in OpenAPI spec) */
+  /** The middleware's identifier in the OpenAPI spec. */
   functionName: string;
-  /** The route's list that names it (e.g., 'x-guard', 'x-rate-limiter'); none for a middleware `createXRoute` derives from a declaration. */
+  /** The route list it goes in, e.g. `x-guard`; absent for a middleware `createXRoute` derives from a declaration. */
   type?: ExtensionType;
-  /** The label the docs show (e.g. 'Tenant membership'); `description` is the text behind it, in plain sentences. */
+  /** The label the docs show; `description` holds the text behind it, in plain sentences. */
   name?: string;
   description?: string;
   /** The error statuses this middleware refuses a request with; every route that lists it documents them. */
@@ -18,21 +18,21 @@ type XMiddlewareOptions = {
   security?: SecurityRequirement[];
   /** Guards only: the context this guard sets for the guards after it. */
   provides?: GuardContext[];
-  /** The context this middleware reads; `createXRoute` refuses a route where no guard before it provides it. */
+  /** The context this middleware reads; `createXRoute` refuses a route where no earlier guard provides it. */
   requires?: GuardContext[];
-  /** Guards only: the limiters this guard runs itself; every route that lists the guard documents them with their errors. */
+  /** Guards only: limiters the guard runs itself; each route listing the guard documents them and their errors. */
   limiters?: XMiddlewareHandler[];
   /** Limiters only: the budget the docs show beside `description`. */
   policy?: RateLimitPolicy;
 };
 
-/** Global store for extension value metadata: per extension type, by middleware function name. */
+/** Per extension type, keyed by middleware function name. */
 const extensionValueMetadata = new Map<ExtensionType, Map<string, ExtensionValueMetadata>>();
 
 /** What every marked middleware documented, for the spec's `x-extensions`. */
 export const getExtensionValueMetadata = () => extensionValueMetadata;
 
-/** Marks `middleware` for OpenAPI introspection: `.name`, `.__extensionType`, `.__description`, `.__errors` and the guard metadata. */
+/** Marks `middleware` for OpenAPI introspection: sets its `.name` and the `__`-prefixed metadata. */
 export const xMiddleware = <E extends Env = Env>(options: XMiddlewareOptions, middleware: MiddlewareHandler<E>): XMiddlewareHandler<E> => {
   const { functionName, type, name, description, errors, security, provides, requires, limiters, policy } = options;
 

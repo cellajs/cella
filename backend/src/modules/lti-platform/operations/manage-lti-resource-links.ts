@@ -26,7 +26,7 @@ import { getValidChannel } from '#/permissions/get-valid-channel';
 import { partitionByPermission } from '#/permissions/split-by-permission';
 import { log } from '#/utils/logger';
 
-/** A resource link as the routes answer it, named after its LTI tool, its writers still ids. */
+/** A resource link as the routes answer it, with its writers still ids. */
 const toLtiResourceLink = (link: LtiResourceLinkModel, title: string) => ({
   id: link.id,
   channelType: link.channelType,
@@ -52,10 +52,7 @@ async function getUpdatableLtiResourceLink(ctx: UserContext, id: string) {
   return link;
 }
 
-/**
- * The tabs of a channel that open (`ltiTabClosure`) and open for the caller (`opensFor`), as a launch decides both, for
- * a caller who may read the channel. Those switched off go to whoever may switch them (`getLtiTabsOp`).
- */
+/** A channel's tabs that open for the caller, by the same checks a launch runs. */
 export async function getLtiResourceLinksOp(ctx: UserContext, { channelType, channelId, orderBy }: z.infer<typeof listLtiChannelTabsQuerySchema>) {
   const { entity } = await getValidChannel(ctx, channelId, channelType, 'read');
   const opener = { personId: ctx.var.user.id, memberships: ctx.var.memberships };
@@ -69,13 +66,7 @@ export async function getLtiResourceLinksOp(ctx: UserContext, { channelType, cha
   return withActorRefs(ctx, opened);
 }
 
-/**
- * A channel's tabs of LTI tools, for a caller who may update it, which an archived channel refuses: each approved LTI
- * installation of the tenant that an admin allowed in the channel's type, a disabled one or one not allowed there only
- * where it has a tab, whether its tab here, on, lets it read who is in the channel, why the caller may not place it or
- * switch it on, which is why its tab here, on, does not open (`ltiTabClosure`), and its resource link once placed.
- * None in a channel type that holds no tabs.
- */
+/** A channel's LTI tabs, placed or not, for a caller who may update the channel; an archived channel is refused. */
 export async function getLtiTabsOp(ctx: UserContext, { channelType, channelId, orderBy }: z.infer<typeof listLtiChannelTabsQuerySchema>) {
   const { tenantId } = ctx.var;
   await getValidChannel(ctx, channelId, channelType, 'update');
@@ -106,9 +97,7 @@ export async function getLtiTabsOp(ctx: UserContext, { channelType, channelId, o
 }
 
 /**
- * Every tab of an installation of the tenant in the organization, on or off, with its channel's name, why it does not
- * open (`ltiTabClosure`) and whether the caller may remove it, for a caller who may update the organization. The LTI
- * tool reads the people of the channels of its tabs that open.
+ * Every tab of an installation in the organization, on or off, for a caller who may update the organization.
  * @throws AppError 404 `not_found` for no LTI installation of the tenant.
  */
 export async function getLtiInstallationTabsOp(
@@ -151,9 +140,7 @@ interface CreateLtiResourceLinkInput {
 }
 
 /**
- * Places an approved, active LTI installation of the tenant in a channel as a tab that is on, for a caller who may
- * update the channel. Its own token then reads the people of the channel when it is an LTI context (`ltiToolGuard`). A
- * channel holds one tab of an installation.
+ * Places an installation in a channel as a tab that is on; in an LTI context its token then reads the channel's people.
  * @throws AppError 404 `not_found` for no LTI installation of the tenant, the closure the tab would have
  *   (`requireLtiTabOpens`), 409 `resource_already_exists` for one placed in the channel before, and what
  *   `getValidChannel` throws.
@@ -185,8 +172,7 @@ export async function createLtiResourceLinkOp(
 }
 
 /**
- * Changes whom a resource link's tab opens for or switches it on or off, for a caller who may update its channel.
- * Switching on refuses the closure the tab would have (`requireLtiTabOpens`).
+ * Changes whom a resource link's tab opens for, or switches the tab on or off.
  * @throws AppError 404 `not_found` once its installation is gone, the closure for switching on, and what
  *   `getUpdatableLtiResourceLink` throws.
  */
@@ -204,10 +190,7 @@ export async function updateLtiResourceLinkOp(ctx: UserContext, id: string, chan
   return withActorRef(ctx, toLtiResourceLink(updated ?? link, found.client.name));
 }
 
-/**
- * Removes a tab for good, its resource link with its live launch records, for a caller who may update its channel.
- * @throws AppError what `getUpdatableLtiResourceLink` throws.
- */
+/** Removes a tab for good: its resource link and its live launch records. */
 export async function deleteLtiResourceLinkOp(ctx: UserContext, id: string) {
   const link = await getUpdatableLtiResourceLink(ctx, id);
   await deleteLtiResourceLink(ctx, { id: link.id });

@@ -6,7 +6,7 @@ import { memoryStores } from '#/middlewares/rate-limiter/tests/memory-stores';
 import type { TotpUser } from '#/modules/auth/flows/totps/operations/totp-budget';
 import { testTotpSecret, totpCode, wrongTotpCode } from '../../../../../../tests/helpers';
 
-// The account budget counts in the limiter stores: in-memory ones here, so a day's failures can be arranged.
+// In-memory limiter stores let a test arrange a day's failures.
 vi.mock('#/middlewares/rate-limiter/helpers', async (importOriginal) =>
   (await import('#/middlewares/rate-limiter/tests/memory-stores')).memoryStoresMock(importOriginal),
 );
@@ -16,7 +16,7 @@ const { verifyTotp } = await import('#/modules/auth/flows/totps/operations/verif
 const { sendAccountSecurityEmail } = await import('#/modules/auth/core/general/helpers/send-account-security-email');
 const { appErrorHandler } = await import('#/lib/error');
 
-/** A check of `code` against a fresh account's pending secret, so no code is spent and no row is read. */
+/** Checks a code against a fresh account's pending secret: no code is spent and no row is read. */
 function accountChecks() {
   const user: TotpUser = { id: `user_${nanoid(8)}`, email: 'owner@example.com', name: 'Owner', languageCode: 'en' };
   const app = new Hono<Env>();
@@ -40,7 +40,6 @@ describe('the account budget behind TOTP checks', () => {
     for (let failure = 0; failure < 4; failure++) expect(await check(wrongTotpCode())).toBe(401);
     expect(await check(totpCode())).toBe(204);
 
-    // A whole hourly budget again, and the failure that spends it locks the account and mails the owner once.
     for (let failure = 0; failure < 5; failure++) expect(await check(wrongTotpCode())).toBe(401);
     expect(await check(totpCode())).toBe(429);
     expect(lockoutMails()).toEqual([['totp-lockout', { attempts: 5, duration: 60 * 30 }]]);
@@ -83,7 +82,6 @@ describe('the account budget behind TOTP checks', () => {
       vi.setSystemTime(start + days(21));
       expect(await check(totpCode())).toBe(429);
 
-      // Positive control: once the long block ends, the right code verifies.
       vi.setSystemTime(start + days(22));
       expect(await check(totpCode())).toBe(204);
     } finally {

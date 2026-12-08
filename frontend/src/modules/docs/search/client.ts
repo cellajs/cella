@@ -7,20 +7,20 @@ import { getDocPage, getVisibleDocPages, pathToSlug } from '~/modules/page/conte
 
 let clientPromise: Promise<DocsSearchClient> | null = null;
 
-// A page edit in development swaps the page index; the next search builds its client from the new one
+// A page edit in development swaps the page index: the next search builds a client from the new index
 if (import.meta.hot) {
   import.meta.hot.on('docs:index', () => {
     clientPromise = null;
   });
 }
 
-/** Creates the docs search client once per session; Orama and the body-text corpus load on first use. */
+/** Orama and the body-text corpus load on first use. */
 export function getDocsSearchClient(queryClient: QueryClient): Promise<DocsSearchClient> {
   clientPromise ??= buildClient(queryClient);
   return clientPromise;
 }
 
-/** Ancestor page names, root-first (breadcrumb trail for a page row). */
+/** Ancestor page names, root first. */
 function pageBreadcrumbs(slug: string): string[] {
   const crumbs: string[] = [];
   let parentId = getDocPage(slug)?.parentId ?? null;
@@ -33,12 +33,11 @@ function pageBreadcrumbs(slug: string): string[] {
   return crumbs;
 }
 
-/** Assemble the corpus (build-time sections + query-cached API docs) and wrap the engine. */
 async function buildClient(queryClient: QueryClient): Promise<DocsSearchClient> {
   const [{ createEngine }, { docsSectionsIndex }, operations, schemas] = await Promise.all([
     import('~/modules/docs/search/engine'),
     import('virtual:docs-search-sections'),
-    // Same cache the API reference uses; a cold offline cache degrades to docs-only and retries per search
+    // A cold offline cache degrades to docs-only search; each search retries the API corpus
     queryClient.query(operationsQueryOptions).catch(() => null),
     queryClient.query(schemasQueryOptions).catch(() => null),
   ]);
@@ -70,7 +69,7 @@ async function buildClient(queryClient: QueryClient): Promise<DocsSearchClient> 
   };
 }
 
-/** Adds a corpus that a cold offline cache could not serve when the client was built; true once it is in. */
+/** Adds a corpus that a cold offline cache lacked when the client was built; returns true once the corpus is in. */
 async function addLate<T>(load: () => Promise<T>, add: (items: T) => void) {
   const items = await load().catch(() => null);
   if (items !== null) add(items);

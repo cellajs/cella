@@ -13,10 +13,7 @@ export function getRouteOrganizationId(): string | null {
   return null;
 }
 
-/**
- * The organization the page shows, as `pageOrganizationHeader` names it. Undefined while the router loads a page: a
- * read of the page being opened, its organization's own included, is the person's.
- */
+/** Undefined while the router loads a page: reads for the page being opened count as the person's. */
 export function getPageOrganizationId(): string | undefined {
   const { status, isLoading } = getRouter().state;
   if (status === 'pending' || isLoading) return undefined;
@@ -34,7 +31,6 @@ function getRouteTenantId(): string | null {
 
 type OrgTenantIdSource = { organizationId?: string | null; tenantId?: string | null };
 
-/** Prefers cached entity fields, then the current route. */
 export function resolveQueryOrgTenantIds(cached: OrgTenantIdSource | undefined, resource: string): { organizationId: string; tenantId: string } {
   const organizationId = cached?.organizationId ?? getRouteOrganizationId();
   const tenantId = cached?.tenantId ?? getRouteTenantId();

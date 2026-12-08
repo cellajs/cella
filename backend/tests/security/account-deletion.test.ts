@@ -22,7 +22,6 @@ describe('Account deletion invalidates sessions', async () => {
     const user = await createTestUser('deleter@example.com');
     const sessionCookie = await createTestSession(user);
     const headers = { ...defaultHeaders, Cookie: sessionCookie };
-    // A second, independent session for the same user.
     await createTestSession(user);
     await insertPasskey(user);
 
@@ -41,7 +40,7 @@ describe('Account deletion invalidates sessions', async () => {
     expect(await passkeysOf(user.id)).toHaveLength(0);
   });
 
-  // The actor row stays as the credit on content; the times and days it kept say when this person was last around.
+  // The actor row stays to credit content; its times and active days would show when this person was last around.
   it("must not keep a deleted account's activity times", async () => {
     const user = await createTestUser('leaver@example.com');
     const organization = await createTestOrganization();

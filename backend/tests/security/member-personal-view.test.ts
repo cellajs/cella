@@ -15,7 +15,7 @@ assumeMembersReadPeople();
 
 type MemberRow = { id: string; email: string; membership: Record<string, unknown> };
 
-/** Hide, mute and menu order are each member's own view of a channel, so a members list shows them for the caller's row only. */
+/** A members list shows hide, mute and menu order on the caller's row only: each member's view is private. */
 describe("A member's personal view in the members list", async () => {
   const call = await createAppClient();
   let organization: { id: string; tenantId: string };
@@ -34,7 +34,6 @@ describe("A member's personal view in the members list", async () => {
     organization = await createTestOrganization();
     viewer = await createOrgUser(call, organization.tenantId, organization.id, 'personal-view-viewer', adminRole);
     other = await createOrgUser(call, organization.tenantId, organization.id, 'personal-view-other', memberRole);
-    // The other member hid and muted the organization and moved it in their menu.
     await db
       .update(membershipsTable)
       .set({ hidden: true, muted: true, displayOrder: 42 })

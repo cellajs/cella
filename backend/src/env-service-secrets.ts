@@ -1,12 +1,12 @@
 import { appWorkers } from 'shared/config-builder/workers.app';
 
-/** The app's own workers of the backend's bundle (`appWorkers`), by the `SERVICE` value that runs each. */
+/** The `SERVICE` values that run the app's own `appWorkers`. */
 export type AppWorkerService = keyof typeof appWorkers;
 
-// Object.keys types its keys as strings; they are the leaf's own.
+// Cast: `Object.keys` types the keys of `appWorkers` as plain strings.
 export const appWorkerServices = Object.keys(appWorkers) as AppWorkerService[];
 
-/** The services the backend image runs as (`SERVICE`): the API, a worker of the template's or the app's, or the release companion. */
+/** The `SERVICE` values the backend image runs as; `migrate` is the release companion. */
 export const processServices = ['api', 'mcp', 'oauth', 'jobs', 'migrate', ...appWorkerServices] as const;
 
 export type ProcessService = (typeof processServices)[number];
@@ -23,29 +23,26 @@ const serviceSecretNames = [
 
 export type ServiceSecret = (typeof serviceSecretNames)[number];
 
-/** Each app worker's service-bound secrets: a name no `serviceSecretNames` entry has fails the typecheck. */
+/** `appWorkers`, typed to fail the typecheck on a `reads` entry outside `serviceSecretNames`. */
 const appWorkerReads: Readonly<Record<string, { reads?: readonly ServiceSecret[] }>> = appWorkers;
 
 /**
- * The services that read each service-bound secret. A worker VM receives only the secrets its own service reads
- * (`runtimeSecrets` in cella/infra/description.yml; cella/tests/runtime-secrets.test.ts pins the two together). The
- * env schema requires each one in its services alone, and code reads it through `serviceSecret` in env.ts. That test
- * imports this file too: it imports only the app's worker leaf.
+ * The services that read each secret: a VM receives only its service's secrets (`runtimeSecrets` in description.yml).
+ * cella/tests/runtime-secrets.test.ts pins the two and imports this file: keep `workers.app` its only import.
  */
 export const serviceSecrets: Readonly<Record<ServiceSecret, readonly ProcessService[]>> = withAppWorkerReaders({
-  // The internal listener (the CDC socket, the relay's materialize route) and the Yjs token route run in the API process.
+  // The CDC socket, the relay's materialize route and the Yjs token route all run in the API process.
   CDC_SECRET: ['api'],
   YJS_TOKEN_PRIVATE_KEY: ['api'],
   YJS_RELAY_SECRET: ['api'],
-  // The digest's unsubscribe links are signed where the digest runs: the jobs worker.
+  // The jobs service signs the unsubscribe links of the digest it runs.
   UNSUBSCRIBE_SECRET: ['api', 'mcp', 'jobs'],
-  // The rate limiter keys an IP or address by its pseudonym (the OAuth face limits metadata fetches per IP); tokens hash under it.
+  // Keys rate limits on IP and address pseudonyms (OAuth limits metadata fetches per IP) and hashes tokens.
   DATA_HASH_SECRET: ['api', 'mcp', 'oauth'],
   // Read by the admin seed alone, which the release companion (SERVICE=migrate) runs with the API's secrets.
   ADMIN_EMAIL: ['migrate'],
 });
 
-/** `readers` with each app worker added to the secrets it `reads`. */
 function withAppWorkerReaders(readers: Record<ServiceSecret, readonly ProcessService[]>) {
   for (const name of appWorkerServices) {
     for (const secret of appWorkerReads[name]?.reads ?? []) readers[secret] = [...readers[secret], name];
@@ -56,7 +53,7 @@ function withAppWorkerReaders(readers: Record<ServiceSecret, readonly ProcessSer
 /** A service an app may switch off in `appConfig.services`, with secrets that exist for it alone. */
 type SwitchedService = 'cdc' | 'yjs';
 
-/** The service each such secret exists for, the switch its routes name in `xEnabledBy`. */
+/** The service each secret exists for alone; its routes name the same switch in `xEnabledBy`. */
 const secretSwitches: Readonly<Partial<Record<ServiceSecret, SwitchedService>>> = {
   CDC_SECRET: 'cdc',
   YJS_TOKEN_PRIVATE_KEY: 'yjs',

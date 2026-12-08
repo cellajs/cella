@@ -1,6 +1,6 @@
 import type { ImageAssetContentType } from '#/modules/link-cards/link-cards-schema';
 
-/** What the first bytes of a raster image say: the format its signature names and its size in pixels. */
+/** A raster image's format, from its signature, and its size in pixels. */
 export interface ImageHeader {
   contentType: ImageAssetContentType;
   extension: 'jpg' | 'png' | 'gif' | 'webp';
@@ -29,7 +29,7 @@ const webpSize = (bytes: Buffer): Size => {
   return [(bits & 0x3fff) + 1, ((bits >>> 14) & 0x3fff) + 1];
 };
 
-/** A JPEG file's frame size from its first start-of-frame segment, found by walking the segments ahead of it. */
+/** A JPEG file's frame size from its first start-of-frame segment. */
 const jpegSize = (bytes: Buffer): Size => {
   if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
   let at = 2;
@@ -54,10 +54,7 @@ const formats = [
   { contentType: 'image/jpeg', extension: 'jpg', size: jpegSize },
 ] as const;
 
-/**
- * Reads a JPEG, PNG, GIF or WebP image from its bytes, whatever `Content-Type` or file name it came with. SVG, HTML and
- * every other format are null, and so is a header that names no size.
- */
+/** Reads the image from its bytes alone, never its `Content-Type` or name; SVG, HTML and any other format are null. */
 export const readImageHeader = (bytes: Buffer): ImageHeader | null => {
   for (const { contentType, extension, size } of formats) {
     const dimensions = size(bytes);

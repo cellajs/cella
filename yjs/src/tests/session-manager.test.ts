@@ -192,7 +192,6 @@ describe('joinCollab / leaveCollab', () => {
     compaction.release();
     await vi.advanceTimersByTimeAsync(0);
 
-    // An editor opens the document and stays.
     const live = mockWebSocket();
     const session = joinCollab(ctx, live as never);
     await vi.advanceTimersByTimeAsync(grace * 2);
@@ -214,7 +213,7 @@ describe('joinCollab / leaveCollab', () => {
     leaveCollab(ctx, first as never);
     await vi.advanceTimersByTimeAsync(grace);
 
-    // It joins after the compaction read the log: what it logs waits for the next compaction.
+    // The passing socket joins after the compaction read the log: what it logs waits for the next compaction.
     const passing = mockWebSocket();
     joinCollab(ctx, passing as never);
     leaveCollab(ctx, passing as never);
@@ -223,7 +222,7 @@ describe('joinCollab / leaveCollab', () => {
     expect(compactDocument).toHaveBeenCalledTimes(1);
     expect(getCollab(ctx)).toBe(collab);
 
-    // Positive control: the cleanup its leave armed compacts once more, then forgets the session.
+    // Positive control: the cleanup the passing socket's leave armed compacts once more, then forgets the session.
     await vi.advanceTimersByTimeAsync(grace);
     expect(compactDocument).toHaveBeenCalledTimes(2);
     expect(getCollab(ctx)).toBeUndefined();
@@ -360,7 +359,7 @@ describe('a retired document', () => {
     expect(ws.closed).toEqual({ code: 1013, reason: 'Document retired' });
     expect(peer.closed).toEqual({ code: 1013, reason: 'Document retired' });
     expect(getCollab(ctx)).toBeUndefined();
-    // No timer is left on it: the sockets' reconnects open a session of their own.
+    // No timer is left on the ended session: the sockets' reconnects open a session of their own.
     await vi.advanceTimersByTimeAsync(grace * 2);
     expect(stampDocumentLive).toHaveBeenCalledTimes(2);
     expect(compactDocument).not.toHaveBeenCalled();

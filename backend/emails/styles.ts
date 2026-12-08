@@ -10,9 +10,8 @@ export const smallTextStyle: React.CSSProperties = { fontSize: '0.75rem', lineHe
 const mail = appConfig.theme.email;
 
 /**
- * Head styles every mail carries. Mail is light-only: it declares no dark styles, and a client that recolors it for dark
- * mode on its own (Gmail's apps, Outlook for Windows) works from the light colors. Links are underlined, since no link
- * color reads well on both white and a recolored dark panel.
+ * Mail is light-only: a client that recolors it for dark mode works from the light colors.
+ * Links are underlined: no link color reads well on both white and a recolored dark panel.
  */
 export const headStyles = `
   :root { color-scheme: light; supported-color-schemes: light; }

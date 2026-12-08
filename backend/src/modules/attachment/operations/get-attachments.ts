@@ -15,22 +15,17 @@ import { projectTombstones, seqRangeOf } from '#/utils/seq-range';
 
 type GetAttachmentsInput = z.infer<typeof attachmentListQuerySchema>;
 
-/**
- * A page of the attachments the caller may read in the organization; `channelId` narrows it to one channel's subtree
- * and `shared` to the rows a share link opens or the others.
- * A range read (`afterSeq`, `untilSeq`) includes deleted rows, as tombstones.
- */
+/** The attachments the caller may read in the organization; a range read also returns deleted rows, as tombstones. */
 export async function getAttachmentsOp(ctx: OrgContext, input: GetAttachmentsInput, { offset, limit }: PageWindow) {
   const organizationId = ctx.var.organization.id;
   const { q, orderBy, channelId, shared } = input;
   const range = seqRangeOf(input);
 
   const filters: SQL[] = [listedProductsWhere(ctx, attachmentsTable)];
-  // Only a reader of every attachment in the organization may be answered from its total.
+  // Only a reader of every attachment in the organization gets the total from the organization's counter.
   const readsWhole = readsWholeChannel(readGrants(accessFrom(ctx), 'attachment', organizationId), { organization: organizationId });
 
-  // A channel narrows the read to the rows homed at or below it, beside the read grants and never through them;
-  // the organization itself covers every row.
+  // A `channelId` narrows the read to its subtree, besides the read grants; the organization's own id narrows nothing.
   const narrowed = !!channelId && channelId !== organizationId;
   const belowWhere = narrowed ? rowsBelowWhere(attachmentsTable, 'attachment', channelId) : undefined;
   if (belowWhere) filters.push(belowWhere);

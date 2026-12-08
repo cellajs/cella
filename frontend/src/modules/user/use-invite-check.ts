@@ -11,26 +11,25 @@ import { inviteCheckQueryOptions } from '~/modules/memberships/query';
 import { declineHoldEnd } from '~/modules/user/decline-hold';
 import type { InvitePerson } from '~/modules/user/use-invite-list';
 
-/** What an invite does with an address: asks to be fixed, goes unchecked, sends a first invitation, sends the email again, or leaves it out. */
+/** What an invite does with an address: `new` sends a first invitation, `again` sends the email again. */
 export type InviteGroupKey = 'fix' | 'unchecked' | 'new' | 'again' | 'out';
 
-/** How an address reads everywhere it shows: the line under a field, its tile and its chip. */
 interface InviteView {
   group: InviteGroupKey;
   tone: TileTone;
   word: string;
   note: string;
-  /** Beside the address on its chip, where its tile says too little: a date or a reason. */
+  /** A date or reason beside the address on its chip; absent where the tile says enough. */
   fact?: string;
   checking?: boolean;
 }
 
 const day = (date?: string | number) => (date ? new Date(date).toLocaleDateString(i18n.language, { day: 'numeric', month: 'short' }) : '');
 
-/** The view of a checked address from what the check or the invite answered; `held` mails only addresses with no email yet, on publish. */
+/** View of a checked address; with `held`, only addresses with no email yet are mailed, on publish. */
 export const outcomeView = (outcome: InviteOutcome | undefined, t: TFunction, held?: boolean): InviteView => {
   if (outcome?.outcome === 'member') {
-    // A role's own wording, such as "Already a member", is the key's context entry in the locale
+    // A role's own wording is the key's `context` entry in the locale
     const word = outcome.role ? t('c:invite_state_already_role', { role: t(`c:${outcome.role}`), context: outcome.role }) : t('c:already_member');
     return { group: 'out', tone: 'muted', word, note: lowercaseLabel(t('c:invite_group_out')), fact: lowercaseLabel(word) };
   }
@@ -50,7 +49,6 @@ export const outcomeView = (outcome: InviteOutcome | undefined, t: TFunction, he
   return { group: held ? 'out' : 'again', tone: 'info', word, note, fact: held ? note : lowercaseLabel(word) };
 };
 
-/** The view of text that holds no address: near-misses ask for a fix, anything else in a paste is simply left out. */
 const unparsedView = (text: string, t: TFunction): InviteView => {
   if (!text.includes('@')) {
     const word = t('c:invite_state_no_address');
@@ -59,10 +57,7 @@ const unparsedView = (text: string, t: TFunction): InviteView => {
   return { group: 'fix', tone: 'destructive', word: t('c:invite_state_not_address'), note: lowercaseLabel(t('c:invite_state_edit_or_remove')) };
 };
 
-/**
- * What an invite would do with each address, checked a moment after the list stops changing. Without a channel (a
- * system invite) every address is new. A person picked by name is placed by their search's answer until then.
- */
+/** What an invite would do with each address; without a channel (a system invite) every address is new. */
 export function useInviteCheck(
   channel: EnrichedChannel | undefined,
   emails: string[],
@@ -90,7 +85,7 @@ export function useInviteCheck(
     const outcome = byEmail.get(email.toLowerCase()) ?? people.get(email.toLowerCase())?.outcome;
     if (outcome || !channel) {
       const view = outcomeView(outcome, t, held);
-      // An invite never changes a member's role: the chip names the one that stays
+      // An invite never changes a member's role: the chip names the role they keep
       if (outcome?.outcome === 'member' && outcome.role && channel && role && hierarchy.outranks(channel.entityType, role, outcome.role)) {
         view.fact = lowercaseLabel(t('c:invite_state_keeps_role', { role: t(`c:${outcome.role}`) }));
       }
@@ -98,7 +93,7 @@ export function useInviteCheck(
     } else if (isFetching || settled !== emails) {
       add(email, { group: 'new', tone: 'muted', word: t('c:invite_state_checking'), note: '', checking: true });
     } else {
-      // The check failed: the send still goes and answers for this address, so nothing here claims it is new.
+      // The check failed: the send still goes and answers for this address. Nothing here claims it is new.
       add(email, { group: 'unchecked', tone: 'warning', word: t('c:invite_state_unchecked'), note: '' });
     }
   }

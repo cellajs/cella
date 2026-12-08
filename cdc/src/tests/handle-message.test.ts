@@ -97,7 +97,7 @@ describe('handleDataMessage: what a flush acknowledges', () => {
   it('acknowledges the end of the commit of the last source transaction of a flush', async () => {
     const { acknowledge } = serviceWith();
 
-    // Flushed at once: the two that follow wait for the rest of its window.
+    // The first transaction is flushed at once: the next two wait for the rest of its window.
     await begin('0/80');
     await handleDataMessage('0/05', mockDmlMessage('insert', 'usr-0'));
     await commit('0/88');
@@ -109,7 +109,7 @@ describe('handleDataMessage: what a flush acknowledges', () => {
     await commit('0/A8');
     await vi.runAllTimersAsync();
 
-    // One flush of two source transactions. 0/20, its last change, lies before the second commit.
+    // The second flush holds two source transactions; its last change, 0/20, lies before their last commit, 0/A8.
     expect(processFlush).toHaveBeenCalledTimes(2);
     expect(acknowledge.mock.calls).toEqual([['0/88'], ['0/A8']]);
     expect(replicationState.lastAckedLsn).toBe('0/A8');
@@ -154,7 +154,6 @@ describe("handleDataMessage: a change's place in its transaction", () => {
     vi.useRealTimers();
   });
 
-  /** Every change handed to a flush, as its transaction's commit position and its index there. */
   const flushed = () =>
     vi
       .mocked(processFlush)
@@ -279,7 +278,7 @@ describe('handleDataMessage: a message it cannot handle', () => {
       });
       await handleDataMessage('0/30', mockDmlMessage('insert', 'usr-1'));
 
-      // The service is still delivering what it had queued: none of it is taken, flushed or acknowledged.
+      // The service still delivers what it had queued.
       await begin('0/90');
       await handleDataMessage('0/40', mockDmlMessage('insert', 'usr-2'));
       await commit('0/98');
@@ -313,7 +312,6 @@ describe('handleDataMessage: a message it cannot handle', () => {
       await vi.advanceTimersByTimeAsync(resourceLimits.buffers.flushWindowMs);
       expect(processFlush).toHaveBeenCalledOnce();
 
-      // The next message fails while that flush runs, and the flush ends after it.
       mocked.mockImplementationOnce(() => {
         throw new Error('unreadable');
       });
@@ -448,8 +446,8 @@ describe('handleDataMessage: a message of the API that does not hold', () => {
     const warn = vi.spyOn(log, 'warn');
     const refusedBefore = metrics.refusedMessages;
 
-    // Anyone with the API's SQL role can emit these: a context outside a transaction, one that is no JSON, and a
-    // security event without its moment.
+    // Anyone with the API's SQL role can emit these: a context outside a transaction, one that is no JSON,
+    // and a security event without its moment.
     await apiMessage(activityContextPrefix, JSON.stringify(context), false);
     await begin('0/D0');
     await apiMessage(activityContextPrefix, '{"source": "request",', true);

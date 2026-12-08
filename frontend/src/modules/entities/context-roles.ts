@@ -4,7 +4,7 @@ import type { ContextRole } from 'shared/tools-config';
 import { asRecord } from 'shared/utils/as-record';
 import type { EnrichedChannel } from '~/modules/entities/types';
 
-/** `'channelType.role'` pairs the actor holds on the entity and its ancestors, for `visibleTo` matching. */
+/** `'channelType.role'` pairs the actor holds on the entity and its ancestors. */
 export function heldContextRoles(entity: EnrichedChannel, memberships: MembershipBase[]): ContextRole[] {
   const idsByType: Partial<Record<ChannelEntityType, string>> = { [entity.entityType]: entity.id };
   for (const { type, id } of hierarchy.resolveNonNullAncestors(entity.entityType, asRecord(entity))) idsByType[type] = id;

@@ -4,7 +4,7 @@ import { configurePolicyMatrix } from '../../testing/policies.ts';
 import { getAllDecisions } from './check.ts';
 import type { RowToCheck } from './types.ts';
 
-/** A plain member's organization role, the default one: `member` in cella; apps with other vocabularies run this file unchanged. */
+/** The default organization role: apps with other role names run this file unchanged. */
 const memberRole = hierarchy.getDefaultRole('organization');
 
 type TestMembership = {
@@ -71,20 +71,16 @@ const measureAverage = (fn: () => void, runs = 10): number => {
   return times.reduce((a, b) => a + b, 0) / times.length;
 };
 
-// Repeated single checks on a stable array reuse the memoized membership index (the dispatch fan-out
-// path), so they must beat fresh-array checks (avg of 10 runs).
 describe('Permission batch performance', () => {
   const bindings = createMemberships(50);
   const rows = createRows(100);
 
   it('repeated single checks on a stable array reuse the membership index (memoized)', () => {
-    // Warm: the SAME array every call (dispatch subscriber / repeated API reads) → index built
-    // once by the memo, then reused.
     const warmTime = measureAverage(() => {
       for (const row of rows) getAllDecisions(policies, bindings, row);
     });
 
-    // Cold: a FRESH array every call → memo miss, index rebuilt each time.
+    // A fresh array each call misses the index memo, which is keyed by array identity.
     const coldTime = measureAverage(() => {
       for (const row of rows) getAllDecisions(policies, createMemberships(50), row);
     });
@@ -92,7 +88,6 @@ describe('Permission batch performance', () => {
     const speedup = coldTime / warmTime;
     console.info(`  Warm (stable array): ${warmTime.toFixed(2)}ms, Cold (fresh array/call): ${coldTime.toFixed(2)}ms (${speedup.toFixed(1)}x)`);
 
-    // Reusing a stable array must be meaningfully faster than rebuilding the index every call.
     expect(speedup).toBeGreaterThan(1.5);
   });
 });

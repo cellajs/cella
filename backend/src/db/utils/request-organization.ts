@@ -5,9 +5,8 @@ import type { TenantOrgIdsContext } from '#/core/context';
 import { AppError } from '#/core/error';
 
 /**
- * The tenant and organization ids the guard chain set for this request. A query inside an organization that runs
- * without both `tenantGuard` and `orgGuard` means a route was defined without its guards: a server error, not a
- * request error.
+ * The tenant and organization ids `tenantGuard` and `orgGuard` set for this request.
+ * @throws AppError 500 `server_error` when either is missing: the route was defined without those guards.
  */
 export const requestOrganization = (ctx: TenantOrgIdsContext, entityType?: EntityType): { tenantId: string; organizationId: string } => {
   const { tenantId, organizationId } = ctx.var;
@@ -18,9 +17,9 @@ export const requestOrganization = (ctx: TenantOrgIdsContext, entityType?: Entit
 };
 
 /**
- * `tenant_id = ? AND organization_id = ?` from guarded context, for a write or a lookup of rows already decided by id
- * (updates, soft-deletes, bulk writes). It holds no read grant: a list, a count or a search reads through
- * `listedProductsWhere`. Redundant with RLS and global UUID identity on purpose: removing RLS must broaden no application query.
+ * Scopes a write or a lookup by id to the request's organization; it holds no read grant.
+ * A list, a count or a search reads through `listedProductsWhere`.
+ * Redundant with RLS on purpose: removing RLS must broaden no application query.
  */
 export const requestOrganizationWhere = (
   ctx: TenantOrgIdsContext,

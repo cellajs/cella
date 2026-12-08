@@ -15,10 +15,7 @@ const parseBatch = (text: string): Partial<BatchResponse> => {
   }
 };
 
-/**
- * Whether the insert and delete path holds its books under load: multi-row creates and deletes reach the CDC worker as
- * batches. Each VU creates a batch of 10 and deletes it, 5 times. Steps up 5 → 10 arrivals/s (~1000 rows/s peak).
- */
+/** Checks that CDC keeps its books under load when multi-row creates and deletes reach it as batches. */
 export default defineScenario({
   description: 'batches of 10 attachments are created and deleted again',
   phases: [

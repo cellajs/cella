@@ -39,7 +39,7 @@ const sizeRows = [
   { name: 'Acme Corp', type: 'organization' },
 ] as const;
 
-/** Letters scale with the avatar. A user shows a second initial above size-6, other entities always show one. The bordered size-7 is the main nav avatar. */
+/** A user shows two initials above `size-6`, other entities at every size; the bordered `size-7` is the nav avatar. */
 export const Sizes: Story = {
   render: () => (
     <div className="flex flex-col gap-4">

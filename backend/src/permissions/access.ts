@@ -1,27 +1,18 @@
 import type { Access } from 'shared';
 import type { Actor, ActorBinding } from '#/core/context';
 
-/**
- * The guard-populated context fields the access helpers read; the engine's `actorId` is a user's or a service account's
- * id, and `shareCode` the share code a visitor's request presents.
- */
+/** Context fields the guards set; `actor.id` is a user or service account id, `shareCode` a visitor's share code. */
 export interface AccessContext {
   var: { actor?: Pick<Actor, 'id' | 'bindings' | 'scopes'>; isSystemAdmin?: boolean; shareCode?: string };
 }
 
-/**
- * The context vars of a person's actor judged by `memberships` alone, as an LTI launch carries them: no token mask and
- * no system admin power. `accessFrom` reads them like a guard's.
- */
+/** Context vars that make `accessFrom` judge a person by `memberships` alone. */
 export const membershipActorVars = <B extends ActorBinding>(personId: string, memberships: B[]) => ({
   actor: { kind: 'user' as const, id: personId, bindings: memberships, scopes: null },
   isSystemAdmin: false,
 });
 
-/**
- * Actor AND grants in one object for every check and list read. Hand-assembling one risks pairing one
- * actor's grants with another's identity. A share code counts for a visitor alone: an actor's access drops it.
- */
+/** Actor and grants in one object for every check and list read; a share code counts for a visitor alone. */
 export const accessFrom = (ctx: AccessContext): Access<ActorBinding> =>
   ctx.var.actor
     ? {
@@ -32,7 +23,7 @@ export const accessFrom = (ctx: AccessContext): Access<ActorBinding> =>
       }
     : { visitor: true, ...(ctx.var.shareCode && { shareCode: ctx.var.shareCode }) };
 
-/** The access without system admin power, for a check that grants none, as the relay authorizes a collaborative edit. */
+/** The access without system admin power, for a check that grants none. */
 export const withoutSystemAdmin = (access: Access<ActorBinding>): Access<ActorBinding> =>
   'visitor' in access ? access : { ...access, isSystemAdmin: false };
 

@@ -8,9 +8,8 @@ import { connectionServes } from '#/modules/tenants/tenant-serving';
 const dbCtx = { var: { db: baseDb } };
 
 /**
- * What the entry page of a connection shows. Public: the id is the link an institution shares, and the page says only
- * what the sign-in itself would reveal.
- * @throws AppError 404 `not_found` for an unknown connection or one that is not an SSO connection of a known federation.
+ * A connection's public entry page: it shows only what the sign-in itself would reveal.
+ * @throws AppError 404 `not_found` unless the id names an SSO connection of a known federation.
  */
 export const getSsoEntryOp = async (connectionId: string) => {
   const entry = await findConnectionEntry(dbCtx, { id: connectionId });
@@ -19,7 +18,7 @@ export const getSsoEntryOp = async (connectionId: string) => {
     throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'connection' } });
   }
 
-  // A connection of a tenant that serves no one shows as switched off, as its sign-in answers.
+  // A connection of a tenant that serves no one shows as disabled: its sign-in refuses too.
   const status = connection.status === 'active' && !(await connectionServes(connection)) ? 'disabled' : connection.status;
   return {
     id: connection.id,

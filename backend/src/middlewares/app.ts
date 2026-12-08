@@ -20,18 +20,17 @@ import { runWithLogContext } from '#/utils/logger';
 
 export const app = new OpenAPIHono<Env>();
 
-// Ambient log context in AsyncLocalStorage, first in the chain so every downstream log carries request ids
+// First in the chain: every downstream log carries the request ids.
 app.use('*', (ctx, next) => runWithLogContext(ctx, () => next()));
 
-// A page that names its own `frame-ancestors` (an LTI platform frames it) sends no X-Frame-Options, which would refuse
-// the frame in a browser that reads it alone. Mounted ahead of secureHeaders, so it runs after the header is set.
+// A response with CSP `frame-ancestors` sends no X-Frame-Options: a browser reading only that header refuses the frame.
+// Mounted ahead of `secureHeaders`: its code after `next()` runs once the header is set.
 app.use('*', async (ctx, next) => {
   await next();
   if (ctx.res.headers.get('Content-Security-Policy')?.includes('frame-ancestors')) ctx.res.headers.delete('X-Frame-Options');
 });
 
-// A response that names no cache policy is kept by no cache: a shared cache in front of the API would hand one
-// person's answer to the next. A route that may be kept, such as health or a key set, names its own.
+// A response without its own Cache-Control is never cached: a shared cache would hand one person's answer to the next.
 app.use('*', async (ctx, next) => {
   await next();
   if (!ctx.res.headers.has('Cache-Control')) ctx.res.headers.set('Cache-Control', 'private, no-store');
@@ -43,15 +42,13 @@ app.use(
     referrerPolicy: 'strict-origin-when-cross-origin',
     strictTransportSecurity: 'max-age=31536000; includeSubDomains; preload',
     permissionsPolicy: { camera: [], microphone: [], geolocation: [] },
-    // A route that sets one of these headers keeps its own value.
     overwrite: false,
   }),
 );
 
 const requestIdHeader = 'X-Request-Id';
 
-// The span records the request id from the response header: a trace is searchable by the id a user quotes. It also
-// records the browser's low-entropy client hints: its brand, its platform and whether it is a phone.
+// The span records the response's request id: a trace is searchable by the id a user quotes.
 const requestSpanConfig = {
   serviceName: appConfig.name,
   serviceVersion: env.RELEASE_SHA,
@@ -60,7 +57,7 @@ const requestSpanConfig = {
 };
 const openRequestSpan = httpInstrumentationMiddleware(requestSpanConfig);
 
-// `@hono/otel` opens its span through the four-argument `startActiveSpan`: here that span is an internal one.
+// `@hono/otel` opens its span through the four-argument `startActiveSpan`: this proxy makes that span internal.
 const internalSpans = new Proxy(trace.getTracer('@hono/otel'), {
   get: (tracer, key, receiver) =>
     key === 'startActiveSpan'
@@ -70,20 +67,15 @@ const internalSpans = new Proxy(trace.getTracer('@hono/otel'), {
 });
 const openDispatchSpan = httpInstrumentationMiddleware({ ...requestSpanConfig, tracer: internalSpans });
 
-/** Set in the context of a request's span. */
 const requestSpanKey = createContextKey('backend request span');
 
-/**
- * Opens a request's server span, after lifting the suppression of tracing on a port of `tracedPorts` (`#/lib/tracing`).
- * A request dispatched in process from inside one, such as an MCP tool call, gets an internal span with its route,
- * status and error, and none of the attributes `setRequestSpanAttributes` gives the request.
- */
+/** Opens a request's server span, or an internal span for a request dispatched in process inside another. */
 export const instrumentRequest: MiddlewareHandler<Env> = (ctx, next) => {
   if (context.active().getValue(requestSpanKey)) return openDispatchSpan(ctx, next);
   const lifted = unsuppressTracing(context.active()).setValue(requestSpanKey, true);
   return context.with(lifted, () =>
     openRequestSpan(ctx, async () => {
-      // Who the guards say the request acts as and its days, read before the span ends; its start picks the day.
+      // Records who the guards say the request acts as before the span ends; the request's start time picks its day.
       const startedAt = new Date();
       await next();
       await setRequestSpanAttributes(ctx, startedAt);
@@ -95,7 +87,7 @@ const isUntraced = (ctx: Context<Env>) => getCrossSiteRequests().some((request) 
 
 app.use('*', (ctx, next) => (isUntraced(ctx) ? next() : instrumentRequest(ctx, next)));
 
-// One id per request, generated here and never taken from the caller, so no two requests share one.
+// Generated here, never taken from the caller: no two requests share an id.
 app.use('*', (ctx, next) => {
   const requestId = crypto.randomUUID();
   ctx.set('requestId', requestId);
@@ -105,11 +97,7 @@ app.use('*', (ctx, next) => {
 
 app.use('*', (ctx, next) => (isUntraced(ctx) ? next() : loggerMiddleware(ctx, next)));
 
-// No CORS middleware: the API is same-origin under /api, so other origins get no grant and the browser blocks them.
-// CSRF rejects state-changing requests whose Origin header is not the app origin. It protects cookie auth only, so a
-// request that carries an API key (the service guard rejects browser origins itself) or an access token skips it: a
-// page on another origin cannot add either header without that grant. So does a request a module declares in
-// `crossSiteRequests`, each with the protocol that proves it beside the declaration.
+// Requests with an API key or access token skip CSRF: no CORS grant lets a page on another origin add either header.
 const csrfMiddleware = csrf({ origin: appConfig.frontendUrl });
 const carriesMachineProof = (ctx: Context<Env>) => hasApiKeyHeader(ctx) || bearerJwtFrom(ctx) !== null;
 const isCrossSiteRequest = (ctx: Context<Env>) => getCrossSiteRequests().some((request) => request.matches(ctx));

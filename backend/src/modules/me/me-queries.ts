@@ -10,7 +10,7 @@ interface DeleteMyMembershipOpts {
   channelId: string;
 }
 
-/** Deletes the user's membership of one channel, of an organization with every channel below it; undefined when they hold none there. */
+/** Deletes the user's membership of a channel, plus those below it for an organization; undefined when none exists. */
 export const deleteMyMembership = async (ctx: DbContext, { userId, channelType, channelId }: DeleteMyMembershipOpts) => {
   const deleted = await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db

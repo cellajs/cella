@@ -80,7 +80,6 @@ describe('getRelativeOrder (ascending)', () => {
   });
 
   it('snaps to a free integer near the midpoint when midpoint is fractional', () => {
-    // gap (35, 40), midpoint 37.5 → snap to 37 or 38, both free, prefers Math.round → 38
     const tight = [
       { id: 'a', displayOrder: 35 },
       { id: 'b', displayOrder: 40 },
@@ -92,7 +91,6 @@ describe('getRelativeOrder (ascending)', () => {
   });
 
   it('avoids integers already taken by other siblings', () => {
-    // gap between 35 and 40 with 37, 38 taken → only 36 or 39 free
     const crowded = [
       { id: 'a', displayOrder: 35 },
       { id: 'b', displayOrder: 37 },
@@ -104,7 +102,6 @@ describe('getRelativeOrder (ascending)', () => {
   });
 
   it('falls back to float midpoint when all integers in the gap are taken', () => {
-    // gap between 10 and 11 has no integer slot → fall back to 10.5
     const adjacent = [
       { id: 'a', displayOrder: 10 },
       { id: 'b', displayOrder: 11 },
@@ -122,8 +119,7 @@ describe('getRelativeOrder (ascending)', () => {
   });
 
   it('snaps edge extension to integer even when target is fractional', () => {
-    // top page has a fractional order from an earlier between-insert.
-    // Dropping above it should land on a clean integer, not target - 10.
+    // A between-insert left the top order fractional; a drop above it lands on an integer, not on target - 10.
     const fractionalTop = [
       { id: 'a', displayOrder: 7.5 },
       { id: 'b', displayOrder: 20 },

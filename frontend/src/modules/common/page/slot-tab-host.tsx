@@ -20,10 +20,7 @@ const isChannelContext = (context: unknown): context is EnrichedChannel =>
   typeof context.entityType === 'string' &&
   isChannel(context.entityType);
 
-/**
- * Renders the registry tool a `$tool` route param names, lazy-loaded behind Suspense; its tab bar comes from {@link resolveNavTabs}.
- * On a channel's tabs an id no tool has may name the tab of an LTI tool placed there.
- */
+/** On a channel, a `toolId` that matches no registry tool may name an LTI tool's tab. */
 export function SlotTabHost<S extends Slot>({ slot, toolId, context }: SlotTabHostProps<S>) {
   const tool = getTools(slot).find((candidate) => candidate.id === toolId);
   if (tool) return <Suspense fallback={null}>{tool.render(context)}</Suspense>;

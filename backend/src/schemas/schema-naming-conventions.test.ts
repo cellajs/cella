@@ -4,10 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { entityTables } from '#/tables';
 
-// The Yjs relay derives physical names without importing backend tables. These assertions
-// keep shared naming conventions aligned with the live Drizzle schema.
+// The Yjs relay derives table and column names without importing backend tables.
 describe('yjs schema-naming conventions match the drizzle schema', () => {
-  // Logical column keys the relay's permission SQL reads (id, ownership, tenant, ancestor ids).
+  // Column keys the relay's permission SQL reads.
   const readKeys = ['id', 'createdBy', 'tenantId', ...Object.values(appConfig.entityIdColumnKeys)];
 
   it('memberships table and the columns the engine reads', () => {
@@ -19,8 +18,7 @@ describe('yjs schema-naming conventions match the drizzle schema', () => {
   });
 
   it('snake_cases camelCase entity types from app configs', () => {
-    // No cella entity type is camelCase, but app configs add them (e.g. courseSection);
-    // the yjs relay would derive a wrong physical name without snake_casing here.
+    // App configs add camelCase entity types; without snake_casing the Yjs relay derives a wrong table name.
     expect(toTableName('courseSection')).toBe('course_sections');
     expect(toTableName('task')).toBe('tasks');
   });
@@ -31,7 +29,7 @@ describe('yjs schema-naming conventions match the drizzle schema', () => {
 
       const cols = getColumns(table) as Record<string, { name: string }>;
       for (const key of readKeys) {
-        // Only columns the table actually has matter; the relay probes presence at runtime.
+        // A missing column is fine: the relay checks at runtime which columns a table has.
         if (cols[key]) expect(cols[key].name, `column "${entityType}.${key}"`).toBe(toColumnName(key));
       }
     }

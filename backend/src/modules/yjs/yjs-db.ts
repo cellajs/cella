@@ -7,13 +7,7 @@ import { organizationForeignKey } from '#/db/utils/organization-foreign-key';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 
-/**
- * Compacted base state, one row per document: seeded from the entity's description on the first WS connect or HTTP
- * pull, and kept across sessions, so a client's surviving document shares its history. Updates are logged in
- * `yjs_updates` first and fold into `state` on compaction; a description written outside the relay is logged there
- * too, as a server-origin update. The row goes when the document is retired, with its entity's deletion (the yjs
- * module's mutation handlers). The entity's own table holds the description.
- */
+/** Compacted base state, one row per document, kept across sessions until the entity's deletion retires it. */
 export const yjsDocumentsTable = snakeCase.table(
   'yjs_documents',
   {
@@ -24,16 +18,9 @@ export const yjsDocumentsTable = snakeCase.table(
       .references(() => tenantsTable.id),
     organizationId: uuid().notNull(),
     state: bytea().notNull(),
-    /**
-     * Names one seed of the document, derived from the seed's bytes (`buildYjsSeed`): a client that seeded the same
-     * description offline holds it too. The relay announces it at every handshake; a client whose document is of another
-     * generation rebuilds from the server state.
-     */
+    /** Names one seed by its bytes; a client whose document has another generation rebuilds from the server state. */
     generation: uuid().defaultRandom().notNull(),
-    /**
-     * Stamped on seeding, on compaction and every minute while a relay holds a session; the relay's sweep takes an
-     * unstamped row with an uncompacted log for one no session holds.
-     */
+    /** Stamped at seed, compaction and each minute of a relay session; the sweep reads a stale stamp as no session. */
     updatedAt: isoTimestamp().defaultNow().notNull(),
   },
   (table) => [
@@ -45,11 +32,7 @@ export const yjsDocumentsTable = snakeCase.table(
   ],
 );
 
-/**
- * Append-only log of updates, one row per received update, in arrival order: a client's, or a server-origin one an
- * outside write of the description left. Durable before the update is broadcast, so a relay crash loses nothing.
- * Compaction merges rows into the base state and deletes exactly the rows it read.
- */
+/** Append-only update log in arrival order, durable before broadcast; compaction deletes exactly the rows it read. */
 export const yjsUpdatesTable = snakeCase.table(
   'yjs_updates',
   {
@@ -60,7 +43,7 @@ export const yjsUpdatesTable = snakeCase.table(
       .notNull()
       .references(() => tenantsTable.id),
     organizationId: uuid().notNull(),
-    /** The client whose update this is; null for a server-origin row. Credits the materialized write. */
+    /** The update's author, credited with the materialized write; null for a server-origin row. */
     userId: uuid().$type<UserId>(),
     payload: bytea().notNull(),
     createdAt: isoTimestamp().defaultNow().notNull(),

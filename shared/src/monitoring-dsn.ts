@@ -1,13 +1,9 @@
 import { appConfig } from './config-builder/app-config.ts';
 
-/** A port written at the end of a URL's authority. `URL` drops a scheme's default one, such as `:80` of `http`. */
+/** A port written in a URL's authority, which `URL` drops when it is the scheme's default (`:80` of `http`). */
 const writtenPort = /^[^/]*\/\/[^/?#]*:\d+(?:[/?#]|$)/;
 
-/**
- * `dsn` on `origin`'s scheme, host and port when it names `localhost` and no port, which means the app itself; its key
- * (the URL's user name) and path are kept. A DSN with a port, one on another host, an empty one and a text that is no URL
- * are returned as written.
- */
+/** Moves a portless `localhost` DSN, meaning the app itself, onto `origin`; any other DSN is returned as written. */
 export const dsnOnOrigin = (dsn: string, origin: string): string => {
   const url = URL.parse(dsn);
   if (url?.hostname !== 'localhost' || writtenPort.test(dsn)) return dsn;
@@ -17,8 +13,5 @@ export const dsnOnOrigin = (dsn: string, origin: string): string => {
   return url.href;
 };
 
-/**
- * The DSN this mode's config names. On a stack of this machine a portless `localhost` DSN takes the app's origin, which
- * `devAppIndex`, the dev port offset and a tunnel move; a deployed mode's DSN is used as written.
- */
+/** The config's DSN; on a local stack a portless `localhost` DSN moves to the app's origin. */
 export const monitoringDsn = appConfig.isLocal ? dsnOnOrigin(appConfig.monitoring.dsn, appConfig.frontendUrl) : appConfig.monitoring.dsn;

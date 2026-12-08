@@ -15,7 +15,7 @@ export type EllipsisOption<T> = {
   variant?: 'default' | 'destructive';
 } & (
   | { onSelect: (row: T, triggerRef: RefObject<HTMLButtonElement | null>) => void }
-  /** Asks first: the menu turns into this confirmation, whose Cancel steps back to the menu. */
+  /** The menu turns into this confirmation; its Cancel steps back to the menu. */
   | { confirm: (row: T) => { title: ReactNode; content: ReactNode } }
 );
 
@@ -28,7 +28,6 @@ interface TableEllipsisProps<T> {
   options: EllipsisOption<T>[];
 }
 
-/** Ellipsis cell button opening a dropdown, or a drawer on mobile. */
 export function TableEllipsis<T extends EllipsisRow>({ row, tabIndex, options }: TableEllipsisProps<T>) {
   const { t } = useTranslation();
   const triggerRef = useRef<HTMLButtonElement>(null);

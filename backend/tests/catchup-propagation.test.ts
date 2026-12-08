@@ -16,7 +16,7 @@ import { clearSecurityTestData, createOrgUser } from './security/helpers';
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
-// The template declares no embedding: these two let the catchup of its product carry hints, and embed it twice.
+// The template declares no embedding: the mock embeds `attachment` in two host columns for the catchup to carry hints.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
   const productEmbeddings = [
@@ -29,9 +29,8 @@ vi.mock('shared', async (importOriginal) => {
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
 /**
- * A client that was away learns which embedded rows changed after its view's cursor from the propagation hints of its
- * catchup, and patches the copies its host rows hold. The read runs in the caller's tenant, tombstones included, and
- * names only rows the caller may read, so a hint never tells that a hidden row exists.
+ * A propagation hint names only rows the caller may read, and never tells that a hidden row exists.
+ * The hint read runs in the caller's tenant, tombstones included.
  */
 describe('Catchup propagation hints', async () => {
   // A member reads only the attachments it created: another member's rows stand in for a channel the caller is not in.
@@ -46,7 +45,6 @@ describe('Catchup propagation hints', async () => {
   let hidden: string;
   let removed: string;
 
-  /** An attachment row of `home`, stamped at `seq`. */
   const attachmentRow = (home: { tenantId: string }, homePlan: TestEntityHierarchyPlan, createdBy: string, seq: number, overrides = {}) => {
     const id = generateId();
     const columns = { id, tenantId: home.tenantId, ...homePlan.channelIdColumns, createdBy, updatedBy: null, deletedBy: null };
@@ -88,7 +86,7 @@ describe('Catchup propagation hints', async () => {
     await clearSecurityTestData();
   });
 
-  // The client patches every host column its own config declares, so one hint per embedded product is the contract it reads.
+  // The client patches every host column its config declares: one hint per embedded product is the contract.
   it('must not name a changed row the caller cannot read in a hint, and names the embedded product once however many hosts embed it', async () => {
     expect(await hintsOf(member)).toEqual([{ embeddedProductType: 'attachment', update: [readable], remove: [removed], untilSeq: cursor + 3 }]);
   });

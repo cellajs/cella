@@ -19,10 +19,6 @@ vi.mock('shared', async (importOriginal) => ({
 const tenant = 'tenant-a';
 const org = 'org-a';
 
-/**
- * The batch twin of the single reads: the entity lookup and the permission engine are mocked, so what is under test is
- * which rows reach the engine and what the caller is told about the rest.
- */
 describe('splitByPermission', () => {
   const ctx = { var: { db: baseDb, tenantId: tenant, organizationId: org, actor: { kind: 'user', id: 'user-1', bindings: [], scopes: null } } };
   const caller = ctx as unknown as UserContext;
@@ -35,7 +31,6 @@ describe('splitByPermission', () => {
     ...overrides,
   });
 
-  /** The engine's answer per action: every row passes, but the ids listed under the action. */
   const engineDenies = (denied: Partial<Record<EntityActionType, string[]>>) =>
     vi.mocked(checkAccessPerRow).mockImplementation(((_access: unknown, action: EntityActionType) => ({
       get: (id: string) => ({ allowed: !denied[action]?.includes(id) }),

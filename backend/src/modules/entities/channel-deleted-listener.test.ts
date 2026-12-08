@@ -3,8 +3,7 @@ import { type ActivityEvent, activityBus } from '#/lib/activity-bus';
 import { sendSignal } from '#/modules/entities/stream/send-signal';
 import './entities-listeners';
 
-// The template's one channel is the organization: a project below it stands in for the channels of an app, whose product
-// bindings name types this hierarchy lacks.
+// A project stands in for an app's channels; the app's product bindings name types this hierarchy lacks.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
   const hierarchy = actual
@@ -33,7 +32,7 @@ const unusedChannelColumns = Object.fromEntries(
   ownConfig.channelEntityTypes.filter((type) => type !== 'organization').map((type) => [ownConfig.entityIdColumnKeys[type], null]),
 );
 
-/** A channel change as the CDC worker sends it, with the version it gave its signal: the rows a delete cascaded to send none. */
+/** A project change as CDC sends it, with the version of its signal; a row deleted by a cascade sends no signal. */
 const projectEvent = (action: 'update' | 'delete', id: string, version: number) =>
   ({
     signalVersions: { [action === 'delete' ? 'channel.deleted' : 'channel.updated']: version },
@@ -52,12 +51,11 @@ const projectEvent = (action: 'update' | 'delete', id: string, version: number) 
     stx: null,
   }) as unknown as ActivityEvent; // A fixture of the fields the listener reads, not a whole activity row.
 
-/** The readers of one project, the audience its signals go to. */
 const readersOf = (id: string) => ({ kind: 'readers', action: 'read', row: expect.objectContaining({ entityType: 'project', id }) });
 
 describe('entities listeners: a channel below the organization is updated or deleted', () => {
   it('names each channel to its own readers only, never to every reader of the organization, with the version its change gave the signal', async () => {
-    // An archive with the channels inside updates each of them, and each change carries a version of its own.
+    // An archive updates each channel inside it, each change with a version of its own.
     activityBus.emit(projectEvent('update', 'project-1', 5));
     activityBus.emit(projectEvent('update', 'project-2', 6));
     activityBus.emit(projectEvent('delete', 'project-1', 7));
@@ -72,7 +70,7 @@ describe('entities listeners: a channel below the organization is updated or del
   });
 });
 
-/** A change of the organization's own row as the CDC worker sends it: its activity names the organization by the row's id. */
+/** An organization row change as CDC sends it; its activity names the organization by the row's id. */
 const organizationEvent = (action: 'create' | 'update' | 'delete') =>
   ({
     ...(action === 'update' && { signalVersions: { 'channel.updated': 4 } }),

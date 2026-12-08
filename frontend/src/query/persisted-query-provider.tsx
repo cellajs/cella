@@ -4,7 +4,7 @@ import { type ReactNode, useEffect } from 'react';
 import { downloadService } from '~/modules/attachment/offline/download-service';
 import { startYjsStore } from '~/modules/common/yjs/yjs-store';
 import { initChannelEnrichment } from '~/query/enrichment/init-channel-enrichment';
-// Side-effect import: binds the signed-in user's database, which rehydrates the kv stores and restores the query cache, before any route beforeLoad runs.
+// Side-effect import: binds the user's database and restores the query cache before any route `beforeLoad` runs.
 import '~/query/local-user-storage';
 import { getLocalUserDb, subscribeLocalUserChange } from '~/query/local-user-db';
 import { startConnectivity } from '~/query/offline/connectivity';
@@ -12,10 +12,10 @@ import { persistOptions } from '~/query/persister';
 import { queryClient } from '~/query/query-client';
 import { cancelIdle, scheduleIdle } from '~/utils/schedule-idle';
 
-// The React Compiler cannot lower an `import()` inside a component, so the dynamic import lives at module level
+// The React Compiler cannot lower an `import()` inside a component.
 const loadUploadService = () => import('~/modules/attachment/offline/upload-service');
 
-/** Idle scheduling with a ceiling, so a browser that never goes idle still starts the service. */
+/** Ceiling on the idle wait: a browser that never goes idle still starts the upload service. */
 const idleTimeoutMs = 5000;
 
 const unsubscribeEnrichment = initChannelEnrichment();
@@ -27,7 +27,6 @@ if (import.meta.hot) {
   });
 }
 
-/** Provides the query client, saves its cache on every change, and starts the services that work from it. */
 export function PersistedQueryProvider({ children }: { children: ReactNode }) {
   // The cache is restored where a user's database binds; a save before that restore completes writes nothing.
   useEffect(() => persistQueryClientSubscribe({ queryClient, ...persistOptions }), []);
@@ -37,8 +36,7 @@ export function PersistedQueryProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     downloadService.start();
 
-    // Waits for a user's database, then for idle: a visitor has nothing to upload, nothing can be queued during the first
-    // paint, and the import pulls @uppy/core with it, which on a slow link competes with the chunks the first render needs.
+    // Waits for a user's database, then idle: importing @uppy/core competes with the chunks the first render needs.
     let service: { stop: () => void } | undefined;
     let idle: number | undefined;
     let cancelled = false;

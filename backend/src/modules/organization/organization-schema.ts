@@ -34,7 +34,6 @@ import { channelToolsConfigSchema } from '#/schemas/tools-config';
 
 const organizationIncludedSchema = channelIncludedSchema('organization');
 
-/** Flag keys come from the app-owned config. */
 const organizationFlagKeys = typedEntries(appConfig.defaultOrganizationFlags).map(([key]) => key);
 const organizationFlagsSchema = z.object(recordFromKeys(organizationFlagKeys, () => z.boolean()));
 
@@ -59,7 +58,7 @@ export const organizationWithMembershipSchema = organizationSchema.extend({
   included: organizationIncludedSchema.extend({ membership: membershipBaseSchema }),
 });
 
-/** Wire registration: lens-widened schemas bound to the organization entity at runtime. */
+/** Lens-widened schemas bound to the organization entity at runtime. */
 export const organizationContract = evolutionContract.channel('organization', {
   createItem: z.object({
     id: validTempIdSchema,
@@ -115,7 +114,7 @@ export const organizationPublishResponseSchema = z.object({
   invitationCount: z.number().int().min(0).openapi({ description: 'Invitations held while it was a draft and sent now.' }),
 });
 
-/** Array schema for batch creates - rejects duplicate slugs */
+/** Batch create body: refuses duplicate slugs. */
 export const organizationCreateBodySchema = organizationContract.createItemSchema
   .array()
   .min(1)

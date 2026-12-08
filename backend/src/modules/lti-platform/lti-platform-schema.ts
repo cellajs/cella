@@ -27,7 +27,7 @@ import { auditShape } from '#/schemas/entity-base';
 /** An address an LTI tool gives: HTTPS, or plain HTTP in development and test. */
 const ltiToolUrlSchema = z.string().max(maxLength.url).refine(isFetchableUrl);
 
-/** A page about the LTI tool that the platform links (section 2.2.1): kept when it is an HTTPS address, else dropped. */
+/** A page about the LTI tool that the platform links (section 2.2.1). */
 const ltiToolPageSchema = z
   .string()
   .max(maxLength.url)
@@ -51,10 +51,7 @@ const ltiToolMessageSchema = z.object({
   roles: z.array(z.string().max(maxLength.url)).max(50).optional(),
 });
 
-/**
- * An LTI tool's own configuration in a registration request, in the spec's member names (section 2.2.2); a requested
- * `deployment_id` is dropped, since the platform names the installation. Stored as the platform records it.
- */
+/** The LTI configuration (section 2.2.2); a `deployment_id` is dropped: the platform names the installation. */
 const ltiToolConfigSchema = z.object({
   domain: z.string().min(1).max(maxLength.field),
   secondary_domains: z.array(z.string().min(1).max(maxLength.field)).max(20).optional(),
@@ -66,13 +63,10 @@ const ltiToolConfigSchema = z.object({
   claims: z.array(z.string().max(maxLength.field)).max(50),
 });
 
-/** The pages an LTI tool names about itself (section 2.2.1): members of the registration beside its LTI configuration. */
+/** The pages an LTI tool names about itself (section 2.2.1), top-level members of the registration. */
 const ltiToolPagesSchema = z.object({ client_uri: ltiToolPageSchema, tos_uri: ltiToolPageSchema, policy_uri: ltiToolPageSchema });
 
-/**
- * An LTI tool's configuration as the platform records it: its LTI configuration and the pages it names, each in the
- * spec's member name. A registration answer gives each back where the request had it.
- */
+/** An LTI tool's configuration as stored; a registration answer gives each member back where the request had it. */
 export type LtiToolConfig = z.infer<typeof ltiToolConfigSchema> & z.infer<typeof ltiToolPagesSchema>;
 
 /** A list of values that includes `required` and may hold others (section 2.2.1). */
@@ -82,11 +76,7 @@ const includingSchema = (required: string) =>
     .max(10)
     .refine((values) => values.includes(required));
 
-/**
- * An LTI tool's registration request (LTI Dynamic Registration 1.0, section 2.2). `response_types` holds `id_token`
- * and `grant_types` holds `implicit`, beside any others, of which the platform records what it uses. Refused: client
- * authentication other than `private_key_jwt`, an ID token signed other than RS256. Unknown members are dropped.
- */
+/** An LTI tool's registration request (LTI Dynamic Registration 1.0, section 2.2); unknown members are dropped. */
 export const ltiToolRegistrationRequestSchema = z.object({
   application_type: z.literal('web'),
   grant_types: includingSchema('implicit'),
@@ -188,10 +178,7 @@ export const ltiResourceLinkParamSchema = tenantOrgParamSchema.extend({ ltiResou
 
 export const listLtiInstallationsQuerySchema = pageQuerySchema.extend({ orderBy: orderByQuerySchema(['createdAt'], 'createdAt desc') });
 
-/**
- * A channel's tabs of LTI tools, oldest first by default: the order they follow until the channel arranges them. Both
- * lists of a channel's tabs take it.
- */
+/** A channel's tabs of LTI tools, oldest first: the order they follow until the channel arranges them. */
 export const listLtiChannelTabsQuerySchema = pageQuerySchema.extend({
   ...channelRefSchema.shape,
   orderBy: orderByQuerySchema(['createdAt'], 'createdAt asc'),
@@ -203,10 +190,7 @@ const ltiAudienceSchema = z
     'Whom the tab opens for: `members`, the people holding a membership in its channel, whom the LTI tool reads there; `editors`, whoever may update the channel. It bounds who opens the tab, not whom the LTI tool reads',
   );
 
-/**
- * An approved LTI tool as a tab of one channel, placed or not, where an admin allowed it in the channel's type; a
- * disabled one, or one not allowed there, only where it has a tab.
- */
+/** An approved LTI tool as a tab of a channel, placed or not; a disabled or disallowed one only where it has a tab. */
 export const ltiTabSchema = z.object({
   id: z.string().describe('The LTI installation, which `installationId` places: a channel holds one tab of it'),
   name: z.string(),
@@ -239,7 +223,7 @@ export const listLtiInstallationTabsQuerySchema = pageQuerySchema.extend({
   orderBy: orderByQuerySchema(['createdAt'], 'createdAt asc'),
 });
 
-/** A tab of one installation: its resource link and the channel it sits in, whose people it lets the LTI tool read. */
+/** A tab of one installation: its resource link and the channel it sits in. */
 export const ltiInstallationTabSchema = z.object({
   id: z.string().describe('The resource link'),
   channelType: channelEntityTypeSchema,
@@ -305,7 +289,7 @@ export const ltiLaunchStartSchema = z.object({
 /** The path of an LTI context's members: the channel a launch names as its context. */
 export const ltiMembershipsParamSchema = tenantOrgParamSchema.extend(channelRefSchema.shape);
 
-/** The fewest members a page holds whatever `limit` asks: a reader of a few hundred stays well inside the burst limit. */
+/** Minimum page size, for any `limit`: reading a few hundred members stays well inside the burst limit. */
 export const minLtiMembersPage = 25;
 
 /** What an NRPS reader appends (section 2.4), and the position the next link carries. */

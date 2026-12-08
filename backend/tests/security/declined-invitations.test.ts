@@ -62,7 +62,7 @@ describe('Rejected invitations', async () => {
     const organization = await createTestOrganization();
     const invitee = await createTestUser('declined-token-invitee@security-test.com');
     const sessionCookie = await createTestSession(invitee);
-    // Rejecting retires the invitation's tokens; a token row that outlived it must still lead nowhere.
+    // A decline retires the invitation's tokens; a token row that survives anyway must still lead nowhere.
     const { inactiveMembership, invitationCookie } = await createInvitation({
       organization,
       email: invitee.email,
@@ -97,7 +97,6 @@ describe('Rejected invitations', async () => {
 
   it('must not bind a declined invitation via an inbox proof', async () => {
     const owner = await createTestUser('proven-owner@security-test.com');
-    // A declined invitation that no account holds, and a pending one, both to the owner's address.
     const declined = await createInvitation({ organization: await createTestOrganization(), email: owner.email, createdBy: owner.id });
     await markDeclined(declined.inactiveMembership.id);
     const pending = await createInvitation({ organization: await createTestOrganization(), email: owner.email, createdBy: owner.id });
@@ -120,14 +119,13 @@ describe('Rejected invitations', async () => {
     const path = { tenantId: organization.tenantId, organizationId: organization.id };
     const headers = { ...defaultHeaders, Cookie: admin.sessionCookie };
 
-    // Inviting again tells the inviter of the decline and leaves it standing, mailing nothing.
     const invited = await inviteToOrganization(organization, [email], memberRole, admin.sessionCookie);
     expect(invited.response.status).toBe(200);
     expect(invited.data).toMatchObject({ outcomes: [{ email, outcome: 'declined', declinedAt: expect.any(String) }] });
     expect(mailsTo(email)).toEqual([]);
     expect(await declinedAtOf(declined.inactiveMembership.id)).not.toBeNull();
 
-    // Withdrawing the declined row, which would let the next invite start a fresh one, is refused.
+    // Withdrawing the declined row is refused: the next invite would start a fresh invitation.
     const withdrawn = await call(deleteInvitation, { path: { ...path, invitationId: declined.inactiveMembership.id }, headers });
     await expectRefusal(withdrawn, 404, 'not_found');
     expect(await declinedAtOf(declined.inactiveMembership.id)).not.toBeNull();

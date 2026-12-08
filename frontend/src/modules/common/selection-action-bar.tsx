@@ -15,7 +15,7 @@ import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 import { isHoverContentOpen } from '~/utils/is-hover-content-open';
 
-/** What an action of the bar just did, shown in place of its actions for a moment, with a way to take it back or retry. */
+/** Briefly replaces the bar's actions to report the last action's outcome, with an optional undo or retry. */
 interface SelectionReceipt {
   /** A new id shows the receipt again, so a repeat of the same action restarts it. */
   id: number;
@@ -26,14 +26,12 @@ interface SelectionReceipt {
 
 const receiptHoldMs = 2600;
 
-// The bar rises in from below and sinks back out; a confirmation hides it the same way
 const barHidden = { opacity: 0, y: 16 };
 const barTransition = { duration: 0.2, ease: 'easeOut' } as const;
 
 interface SelectionActionBarProps {
   /** The bar hides while zero. */
   count: number;
-  /** Called by the clear button and Escape. */
   onClear: () => void;
   receipt?: SelectionReceipt | null;
   /** Called once the receipt has held long enough, or its action ran. */
@@ -41,11 +39,7 @@ interface SelectionActionBarProps {
   children: ReactNode;
 }
 
-/**
- * Floating action bar for the current selection, portaled to body or the sheet's layer so sticky or transformed ancestors
- * cannot trap it. On the page it sets the `selection-active` body class, which moves FABs and the bottom nav out of its
- * way; a confirmation opened from it docks in its place (`openDeleteDialog`).
- */
+/** Portaled to the body or the sheet's layer: a sticky or transformed ancestor would trap the floating bar. */
 export function SelectionActionBar({ count, onClear, receipt, onReceiptEnd, children }: SelectionActionBarProps) {
   const { t } = useTranslation();
   const confirming = useDialoger((state) => state.dialogs.some((dialog) => dialog.dock && dialog.open));
@@ -56,8 +50,7 @@ export function SelectionActionBar({ count, onClear, receipt, onReceiptEnd, chil
 
   useBodyClass({ 'selection-active': count > 0 && !sheetLayer });
 
-  // Held while the pointer or keyboard focus is on the receipt, so its action stays within reach. By id: a receipt that
-  // unmounts under the pointer never gets its pointerleave.
+  // The hold stores the receipt's id: a receipt that unmounts under the pointer never gets its pointerleave
   const [heldId, setHeldId] = useState<number | null>(null);
   const isHeld = !!receipt && heldId === receipt.id;
   const endReceipt = useEffectEvent(() => onReceiptEnd?.());
@@ -67,8 +60,7 @@ export function SelectionActionBar({ count, onClear, receipt, onReceiptEnd, chil
     return () => clearTimeout(timer);
   }, [receipt, isHeld]);
 
-  // Swapping the faces removes the focused button, which drops focus to the page: the face that replaced it takes it.
-  // A removed element fires no blur, so the flag still holds then.
+  // A face swap drops focus to the body without a blur event: `hadFocusRef` stays true, and the new face takes focus
   const barRef = useRef<HTMLDivElement>(null);
   const hadFocusRef = useRef(false);
   useLayoutEffect(() => {
@@ -82,7 +74,7 @@ export function SelectionActionBar({ count, onClear, receipt, onReceiptEnd, chil
     if (anchorRef.current) announce(anchorRef.current, t('c:success.clear_selection'));
   };
 
-  // Escape clears too, unless something layered above, the confirmation or a field being edited takes it
+  // Escape clears the selection unless a layer above, the confirmation or an edited field handles the key
   useEventListener(
     'keydown',
     (event) => {
@@ -111,7 +103,7 @@ export function SelectionActionBar({ count, onClear, receipt, onReceiptEnd, chil
               animate={confirming ? barHidden : { opacity: 1, y: 0 }}
               exit={barHidden}
               transition={barTransition}
-              // z-108 keeps it under the spotlight's dim (110), with the rest of the page
+              // z-108 keeps the bar under the spotlight's dim (110) with the rest of the page
               className={cn(
                 'text-editing:invisible bg-background shadow-floating inset-x-0 bottom-4 z-108 mx-auto flex w-fit items-center gap-2 rounded-lg p-2',
                 sheetLayer ? 'absolute' : 'fixed',

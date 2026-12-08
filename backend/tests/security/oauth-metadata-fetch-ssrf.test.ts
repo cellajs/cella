@@ -11,7 +11,7 @@ const REDIRECT_URI = 'http://localhost:9999/callback';
 /** An error's cause chain, outermost first. */
 const causes = (error: unknown): unknown[] => (error instanceof Error ? [error, ...causes(error.cause)] : []);
 
-/** A plain http listener on 127.0.0.1, as an internal service runs, that answers every path with a valid metadata document. */
+/** A plain HTTP listener on 127.0.0.1 that answers every path with a valid metadata document. */
 async function startInternalService() {
   const requests: string[] = [];
   const server = createServer((req, res) => {
@@ -36,11 +36,7 @@ async function startInternalService() {
   };
 }
 
-/**
- * A client id the authorization server has not seen may be the URL of a metadata document it fetches, so a request can
- * make the server send a request of its own to an address the requester picks. The provider fetches through the
- * guarded fetch, which refuses a non-public address before any HTTP request leaves.
- */
+/** The guarded fetch refuses a client id URL on a non-public address before any HTTP request leaves. */
 describe('client metadata document fetch to an internal address', () => {
   let oauth: TestOauthServer;
   const refusals: unknown[] = [];

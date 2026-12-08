@@ -2,10 +2,7 @@ import { boundHostIdOf, type ChannelEntityType, hierarchy, type ProductEntityTyp
 import type { TenantDbContext } from '#/core/context';
 import { resolveEntities } from '#/modules/entities/entities-queries';
 
-/**
- * The host rows the bound rows among `rows` name, as rows to check by host id, read on the caller's connection in its
- * tenant. A host that is gone or soft-deleted is absent, which `checkAccess` refuses.
- */
+/** Hosts by id of the bound rows in `rows`; `checkAccess` refuses a bound row whose host is gone or soft-deleted. */
 export const findBoundHosts = async (ctx: TenantDbContext, rows: RowToCheck[]): Promise<Map<string, RowToCheck>> => {
   const idsByType = new Map<string, Set<string>>();
   for (const row of rows) {
@@ -25,9 +22,8 @@ export const findBoundHosts = async (ctx: TenantDbContext, rows: RowToCheck[]): 
 };
 
 /**
- * Locks the hosts the rows of `ids` name, in id order, ahead of the rows: a write of a bound row moves its host
- * (`bound_hosts` trigger), and a write that holds the host and then the row, as a delete of the host and its bound rows
- * does, would deadlock with one that holds the row first. A no-op for a type no binding names.
+ * Locks the hosts of the `ids` rows, in id order, before the rows: a bound row's write moves its host (`bound_hosts`).
+ * Taking the row first deadlocks with a host's delete, which holds the host and then its bound rows.
  */
 export const lockBoundHostsOf = async (ctx: TenantDbContext, entityType: ChannelEntityType | ProductEntityType, ids: string[]): Promise<void> => {
   const binding = productBindingOf(entityType);

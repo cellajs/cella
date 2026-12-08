@@ -16,7 +16,6 @@ const limits: BundleLimits = {
 const text = (path: string, bytes = 1): BundleEntry => ({ path, text: 'x'.repeat(bytes) });
 const file = (path: string, bytes = 1): BundleEntry => ({ path, attachmentId: path, bytes });
 
-/** Each volume's paths, sorted; a refusal as it is. */
 const layout = (plan: VolumePlan) =>
   'volumes' in plan ? plan.volumes.map(({ textEntries, fileEntries }) => [...textEntries, ...fileEntries].map(({ path }) => path).sort()) : plan;
 

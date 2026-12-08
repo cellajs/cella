@@ -32,7 +32,6 @@ export function UpdateTenantForm({ tenant, sheet: isSheet }: { tenant: Tenant; s
   const { t } = useTranslation();
   const { mutate, isPending } = useTenantUpdateMutation();
 
-  // The methods a tenant may require: the enabled first factors, each OAuth provider and each federation.
   const signInMethods: { value: SignInMethod; label: string }[] = [
     ...(isStrategyEnabled('passkey') ? [{ value: 'passkey' as const, label: t('c:passkey') }] : []),
     ...(isStrategyEnabled('magic') ? [{ value: 'magic' as const, label: t('c:magic') }] : []),
@@ -44,7 +43,7 @@ export function UpdateTenantForm({ tenant, sheet: isSheet }: { tenant: Tenant; s
 
   const formOptions: UseFormProps<FormValues> = { resolver: formResolver(formSchema), defaultValues: formValuesOf(formSchema, tenant) };
 
-  // The sheet is `update-tenant`; this form is its General section, which carries the unsaved badge.
+  // This form fills the `update-tenant` sheet's General section; that section carries the unsaved badge.
   const sheetId = 'update-tenant';
   const formContainerId = 'update-tenant-general';
   const form = useFormWithDraft<FormValues>(`${sheetId}-${tenant.id}`, { formOptions, formContainerId });

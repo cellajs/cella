@@ -11,16 +11,15 @@ type PeriodOf = { period: RetentionKey; anchor: RetentionAnchor };
 /** A period of `appConfig.retention` as a SQL interval literal; 0 days for none. */
 export const intervalOf = (period: RetentionKey | null) => `interval '${period ? appConfig.retention[period] : 0} days'`;
 
-// Catalog cloning avoids a duplicate schema definition. The parity test verifies each table,
-// partition-column PK, and required non-null control column against Drizzle metadata.
+// The migration clones each table from the catalog, and a parity test checks each entry against Drizzle metadata.
 const cellaPartitionConfigs: PartitionConfig[] = [
   { name: 'activities', what: 'Activity history', partitionColumn: 'created_at', interval: '1 week', period: 'activityDays', anchor: 'creation' },
   { name: 'seen_by', what: 'Seen marks', partitionColumn: 'created_at', interval: '1 week', period: 'activityDays', anchor: 'creation' },
-  // Per-user notification inbox, aligned with seen_by so retention needs no sweep job.
+  // Partitioned like `seen_by`: its retention needs no sweep job.
   { name: 'notifications', what: 'Notifications', partitionColumn: 'created_at', interval: '1 week', period: 'activityDays', anchor: 'creation' },
 ];
 
-/** Cella's entries followed by the app's (`appPartitionConfigs` in product-tables.app.ts); the verify block and parity test read this list. */
+/** Partitioned tables with their retention: the template's, then the app's. */
 export const partitionConfigs: PartitionConfig[] = [
   ...cellaPartitionConfigs,
   ...appPartitionConfigs.map(({ table, ...config }) => ({ name: getTableName(table), ...config })),
@@ -32,31 +31,25 @@ const namesNoRowOf = (tables: string[], column: string, cast = ''): string =>
 
 const channelTableNames = Object.values(channelTables).map((table) => getTableName(table()));
 
-/** Product tables, whose tombstones go `tombstonePeriod` after the delete; their deletes feed the deletion queue. */
+/** Product tables, whose tombstones go `tombstonePeriod` after the delete. */
 export const tombstoneTables = Object.values(productTables).map((table) => getTableName(table()));
 
 export const tombstonePeriod = { period: 'deletedItemsDays', anchor: 'delete' } as const satisfies PeriodOf;
 
-/** The periods the hourly `tenants-removal` job applies (`removeDueTenants`); a demo's through the `expiresAt` its creation sets. */
+/** Periods of the hourly `tenants-removal` job; the demo period sets `expiresAt` at a demo's creation. */
 export const tenantPeriods = {
   deleted: { period: 'deletedTenantDays', anchor: 'delete' },
   demo: { period: 'demoTenantDays', anchor: 'creation' },
 } as const satisfies Record<string, PeriodOf>;
 
-/**
- * Copies outside the live data, which the deploy engine expires after `appConfig.retention.backupDays`, the key it
- * reads for the database's daily backups, the backup and dump before a reset or a teardown and the upload buckets' versions.
- */
+/** Copies outside the live data, which the deploy engine expires after `appConfig.retention.backupDays`. */
 export const copyRules = [
   { what: 'Database backups', period: 'backupDays', anchor: 'creation' },
   { what: 'The backup and dump taken before a database reset or a teardown', period: 'backupDays', anchor: 'creation' },
   { what: 'Earlier versions of uploaded files', period: 'backupDays', anchor: 'replacement' },
 ] as const satisfies (PeriodOf & { what: string })[];
 
-/**
- * Plain tables swept row by row by the same procedure: too small to justify partitions, and a plain `id` primary key
- * keeps them referenceable. The app's rules (`appSweepRules` in product-tables.app.ts) follow cella's.
- */
+/** Tables swept row by row: too small for partitions, and a plain `id` primary key keeps them referenceable. */
 export const sweepRules: SweepRule[] = [
   {
     table: 'sessions',
@@ -118,9 +111,8 @@ export const sweepRules: SweepRule[] = [
     anchor: 'creation',
     aged: ({ after }) => `created_at < now() - ${after}`,
   },
-  // A pending invitation ages from the later of the publish that released it (`status_changed_at`, else its creation)
-  // and the last manager's send that vouches for it (`updated_at`): a manager's resend extends it, the one from its link
-  // does not. A declined one goes when its hold ends. A held one never ages: it goes with its draft channel.
+  // A manager's resend extends a pending invitation (`updated_at`); a resend from its invitation link does not.
+  // A held invitation never ages: it goes with its draft channel.
   {
     table: 'invitations',
     what: 'Pending invitations',
@@ -142,7 +134,7 @@ export const sweepRules: SweepRule[] = [
     anchor: 'windowEnd',
     aged: ({ after }) => `expire < now() - ${after}`,
   },
-  // An LTI connection stays pending only while its platform answers the registration: one left over is a failed one.
+  // A connection stays pending only during its registration: a leftover pending connection failed to register.
   {
     table: 'connections',
     what: 'LTI connections a registration left pending',
@@ -150,8 +142,7 @@ export const sweepRules: SweepRule[] = [
     anchor: 'creation',
     aged: ({ after }) => `kind = 'lti' AND status = 'pending' AND created_at < now() - ${after}`,
   },
-  // An account an LTI member import made for someone who never launched goes once nothing holds it: no membership, and
-  // the connection that made it is gone. Its actor goes too: such an account wrote nothing.
+  // Deleting the actor is safe: an account whose holder never launched wrote nothing.
   {
     table: 'actors',
     what: 'Accounts an LTI member import made for someone who never launched',
@@ -179,7 +170,7 @@ export const sweepRules: SweepRule[] = [
       row_number() OVER (PARTITION BY user_id ORDER BY last_seen_at DESC, id DESC) AS position FROM push_subscriptions) ranked
       WHERE position > ${cap})`,
   },
-  // A marker tells of writes no activity records: it stays as long as the activities would have.
+  // A marker stays as long as the activities of the writes it marks would stay.
   {
     table: 'sync_bulk_markers',
     what: 'Markers of transactions the activity history leaves out, such as a migration',
@@ -187,7 +178,7 @@ export const sweepRules: SweepRule[] = [
     anchor: 'creation',
     aged: ({ after }) => `created_at < now() - ${after}`,
   },
-  // Counters of a removed channel or product: the CDC worker writes them and nothing else deletes them.
+  // CDC writes the counters, and nothing else deletes them.
   {
     table: 'channel_counters',
     what: 'Counters of a removed channel',
@@ -206,9 +197,8 @@ export const sweepRules: SweepRule[] = [
 ];
 
 /**
- * Product rows that end as tombstones on a date of their own (`ExpiryRule`), before the tombstones of the deleted-items
- * period are removed. An export counts from when it was ready; one that never was, from its last change. No volume
- * starts after `bundleStartWindowMs`, and a packing job ends within hours: a zip is stored before the queue reads its key.
+ * Product rows that become tombstones on a date of their own.
+ * A zip is stored before the queue reads its key: volumes start within `bundleStartWindowMs` and pack in hours.
  */
 export const expiryRules: ExpiryRule[] = [
   {
@@ -233,20 +223,20 @@ export const expiryTableOf = ({ entityType }: ExpiryRule) => getTableName(produc
 /** A sweep rule's condition, rendered from the period and the cap it names. */
 export const agedSql = ({ period, cap, aged }: SweepRule): string => aged({ after: intervalOf(period), cap: cap ? appConfig[cap] : 0 });
 
-/** A host column through which a live host row keeps an embedded row: an id array, or the one id of a hydrated reference. */
+/** A host column through which a live host row keeps an embedded row: an id array, or a hydrated reference's id. */
 export interface HostReference {
   table: string;
   column: string;
   isArray: boolean;
 }
 
-/** The table of an owned embedding with every host column that names its rows: an embedding of any lifecycle keeps a row. */
+/** An owned embedding's table and every host column naming its rows: an embedding of any lifecycle keeps a row. */
 export interface UnreferencedRule {
   table: string;
   hosts: HostReference[];
 }
 
-/** One rule per product type that `appConfig.productEmbeddings` embeds with lifecycle `owned`; throws on a host column no table holds. */
+/** One rule per product type embedded with lifecycle `owned`; throws on a host column its host table lacks. */
 function resolveUnreferencedRules(): UnreferencedRule[] {
   const embeddings = appConfig.productEmbeddings;
   const ownedTypes = new Set(embeddings.filter(({ lifecycle }) => lifecycle === 'owned').map(({ embeddedProductType }) => embeddedProductType));

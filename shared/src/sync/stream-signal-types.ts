@@ -1,7 +1,7 @@
 /**
- * The stream signal types, as keys: the API declares and sends only these, and the client keys its handlers by them. An
- * app adds its own with `declare module 'shared/sync/stream-signal-types'`. The wire schema, the client's handler registry and
- * the stored signal versions stay string-keyed, since a tab older than the server must take a type it does not know.
+ * The only stream signal types the API sends.
+ * An app adds its own with `declare module 'shared/sync/stream-signal-types'`.
+ * The wire schema, handler registry and stored versions stay string-keyed: an older tab must accept unknown types.
  */
 export interface StreamSignalTypes {
   'channel.deleted': true;

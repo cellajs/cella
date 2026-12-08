@@ -8,13 +8,10 @@ import { partitionByPermission } from '#/permissions/split-by-permission';
 import type { EntityModel } from '#/tables';
 import { log } from '#/utils/logger';
 
-/** A row writer's answer: the row as stored after its write and the fields it accepted; null when it accepted none and wrote nothing. */
+/** A row writer's answer; null when the writer accepted no field and wrote nothing. */
 export type RowWrite<M> = { updated: M; changedFields: string[] } | null;
 
-/**
- * A product's update of one locked, checked row in the caller's transaction, which its single update calls too. It
- * refuses the row by throwing the 403 `AppError` that `getValidChannel` throws.
- */
+/** Updates one locked, checked row in the caller's transaction, and refuses the row by throwing a 403 `AppError`. */
 export type RowWriter<K extends ProductEntityType, I> = (txCtx: ActorContext, row: EntityModel<K>, item: I) => Promise<RowWrite<EntityModel<K>>>;
 
 /** What became of one item of a batch update; `id` is the item's id as the request spells it. */
@@ -34,9 +31,7 @@ export const lockUpdatableRows = async <K extends ProductEntityType>(txCtx: Acto
 };
 
 /**
- * Runs `writeRow` on each item's locked row in request order, each in a savepoint of its own. A 403 the writer throws
- * rejects its row and rolls back that row's writes alone, and so does a description write its module's `yjsEditable`
- * closes on the row as locked. Any other error fails the batch.
+ * Runs `writeRow` on each item's row in its own savepoint: a 403 rejects that row and rolls back only its writes.
  * @returns One outcome per item, in request order; an item without a locked row is rejected.
  * @public
  */
@@ -74,7 +69,7 @@ export const writeEachRow = async <K extends ProductEntityType, I extends { id: 
 };
 
 /**
- * Dispatches `<entityType>.updated` for the written rows, `before`/`after` index-aligned as the mutation bus requires; nothing when none was written.
+ * Dispatches `<entityType>.updated` for written rows; the mutation bus requires `before` and `after` index-aligned.
  * @public
  */
 export const dispatchUpdated = async <K extends ProductEntityType>(txCtx: ActorContext, entityType: K, outcomes: RowOutcome<EntityModel<K>>[]) => {
@@ -90,7 +85,7 @@ export const dispatchUpdated = async <K extends ProductEntityType>(txCtx: ActorC
 };
 
 /**
- * The answer to a batch update: the rows written or unchanged, as stored, and the ids rejected, both in request order.
+ * Answers a batch update with the stored rows and the rejected ids, both in request order.
  * @throws AppError 403 when every row was rejected.
  * @public
  */
@@ -113,10 +108,8 @@ interface UpdateProductsInput<K extends ProductEntityType, I extends { id: strin
 }
 
 /**
- * Updates the products of a batch in one transaction. A row that accepts no field is answered as stored and dispatches
- * nothing. An app whose batch needs another policy composes the parts above in an operation of its own.
- * @returns The rows written or unchanged in request order, as stored after the write, and the ids refused by the
- * permission check or by the writer.
+ * Updates a batch of products in one transaction; a row that accepts no field dispatches nothing.
+ * @returns The stored rows and the ids the permission check or the writer refused, both in request order.
  * @throws AppError 403 when every row was refused.
  */
 export async function updateProductsOp<K extends ProductEntityType, I extends { id: string }>(

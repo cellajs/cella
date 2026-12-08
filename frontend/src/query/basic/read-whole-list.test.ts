@@ -14,12 +14,7 @@ type Page<T> = QueryData<T> & { positionLost?: true };
 
 const rowsOf = (count: number, prefix = 'row') => Array.from({ length: count }, (_, i) => ({ id: `${prefix}-${String(i).padStart(5, '0')}` }));
 
-/**
- * One page as the backend's `readListPage` (backend/src/utils/list-page.ts) serves it, its token unsealed: a page read
- * by token starts after the last of the previous page's last two rows it finds in the 10 rows before the token's
- * offset, and sets `positionLost` unless it finds both there, next to each other and in their order; a page read by
- * `skip` has no anchor. `cap` is the list's largest page.
- */
+/** Mimics `readListPage` (backend/src/utils/list-page.ts) with an unsealed token; `cap` is the list's largest page. */
 const servePage = <T extends Row>(list: T[], { maxPageSize: asked, skip = 0, pageToken }: PageRequest, cap: number): Page<T> => {
   const maxPageSize = Math.min(asked, cap);
   const position: { offset: number; anchors: string[] } = pageToken ? JSON.parse(pageToken) : { offset: 0, anchors: [] };
@@ -42,11 +37,7 @@ const servePage = <T extends Row>(list: T[], { maxPageSize: asked, skip = 0, pag
   };
 };
 
-/**
- * The backend over `list`: `cap` its largest page, `reportedTotal` a total that is not the list's length, `signal: false`
- * an endpoint that never sets `positionLost`, and `beforePage(served, list, previous)` a write between page reads that
- * sees the rows of the page before.
- */
+/** The backend over `list`; `signal: false` never sets `positionLost`, and `beforePage` writes between page reads. */
 function backend(
   list: Row[],
   {
@@ -68,14 +59,14 @@ function backend(
 
 const read = <T>(fetchPage: (page: PageRequest) => Promise<Page<T>>, signal?: AbortSignal) => readWholeList(fetchPage, { list: 'row', signal });
 
-/** Rows live at the start and at the end of a read that it lacks: rows it had to hold. */
+/** Ids of rows live at both the start and the end of a read that `held` lacks. */
 const missed = (start: Row[], end: Row[], held: Row[]) => {
   const live = new Set(end.map(({ id }) => id));
   const got = new Set(held.map(({ id }) => id));
   return start.filter(({ id }) => live.has(id) && !got.has(id)).map(({ id }) => id);
 };
 
-/** A read's rows, or the name it failed by. */
+/** A read's rows, or the name of its error. */
 const outcome = async <T>(fetchPage: (page: PageRequest) => Promise<Page<T>>) => {
   try {
     return { rows: await read(fetchPage) };
@@ -92,7 +83,7 @@ const moveRow = (list: Row[], id: string, to: number) => {
   list.splice(to, 0, row);
 };
 
-// What a table CSV and an export save: every row the list holds, or nothing.
+// A table CSV and an export save every row the list holds, or nothing.
 describe('readWholeList', () => {
   it('reads every row once, in order, one page after the other by token, in pages the backend reads whole', async () => {
     for (const total of [9500, 1000, 1, 0]) {
@@ -140,7 +131,7 @@ describe('readWholeList', () => {
     expect(endpoint).toHaveBeenCalledTimes(8);
   });
 
-  // A list's paging seen by an export while others work in it: single rows leave, ahead of the read and behind it
+  // An export while others work in the list: single rows leave ahead of the read and behind it
   it('reads a 20-page list in one pass, losing no row, while a row leaves before each page', async () => {
     const start = rowsOf(20_000);
     const list = [...start];
@@ -156,7 +147,7 @@ describe('readWholeList', () => {
     expect(endpoint).toHaveBeenCalledTimes(20);
   });
 
-  // A page token looks back 10 rows for the previous page's last two: with either of them past that, the page has lost its place
+  // A token looks back 10 rows for the previous page's last two; if either is further back, the page loses its place
   it.each([
     [8, 1],
     [9, 2],
@@ -169,7 +160,6 @@ describe('readWholeList', () => {
     expect(endpoint).toHaveBeenCalledTimes(3 * passes);
   });
 
-  // The cases the reviews found, each read right now or failed by name
   it.each([
     ["the previous page's last two rows leave", (served: number, rows: Row[]) => served === 1 && rows.splice(998, 2)],
     [
@@ -300,7 +290,6 @@ const mulberry32 = (seed: number) => {
   };
 };
 
-/** Puts `row` where its key sorts it, the id breaking a tie. */
 const insertSorted = (list: KeyedRow[], row: KeyedRow) => {
   let low = 0;
   let high = list.length;
@@ -314,10 +303,7 @@ const insertSorted = (list: KeyedRow[], row: KeyedRow) => {
 
 type Write = 'create' | 'remove' | 'removeMany' | 'moveFar' | 'moveNear';
 
-/**
- * One seeded read of 600 rows in pages of 50 while `rate` writes, of the kinds `mix` weighs, land between page reads. In
- * creation order a row is created past the end and never moves; in a changing order rows are created anywhere and move.
- */
+/** A seeded read of 600 rows in pages of 50, with `rate` writes of the kinds `mix` weighs between page reads. */
 async function churnRead(seed: number, rate: number, mix: Partial<Record<Write, number>>, creationOrder: boolean) {
   const random = mulberry32(seed);
   const start: KeyedRow[] = Array.from({ length: 600 }, (_, key) => ({ id: `row-${String(key).padStart(5, '0')}`, key }));
@@ -365,8 +351,7 @@ async function churnRead(seed: number, rate: number, mix: Partial<Record<Write, 
   return { result, steady, moved, created, startIds: new Set(start.map(({ id }) => id)), requests: served };
 }
 
-// Exports read in creation order: a row keeps its place, a new one lands past the read, and a removal can only shift
-// what was read. In an order a write changes, a moved row can slip behind the read without any page noticing.
+// Exports read in creation order; in an order writes change, a moved row can slip behind the read unnoticed.
 describe('readWholeList under random writes', () => {
   const runs = 100;
 

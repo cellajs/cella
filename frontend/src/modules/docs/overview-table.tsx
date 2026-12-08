@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { infoQueryOptions } from '~/modules/docs/query';
 import { Card, CardContent } from '~/modules/ui/card';
 
-/** The API's facts as label and value rows. A plain table: each label is its row's header, which a grid cell cannot be. */
+/** A plain table: each label is its row's header, which a grid cell cannot be. */
 export function OverviewTable() {
   const { t } = useTranslation();
 

@@ -4,17 +4,11 @@ import { appConfig } from 'shared';
 import { frontendDevPort } from 'shared/tool-ports';
 import { env } from '../src/env';
 
-/** How long ngrok gets to report its tunnel. */
 const startTimeoutMs = 20_000;
 
 /**
- * Starts a tunnel that exposes the local app origin to the internet. The tunnel fronts
- * the Vite dev server, which proxies each service's path to its port. The whole stack
- * shares one public origin: cookies stay first-party and OAuth provider
- * callbacks (`<tunnel>/api/auth/...`) reach the backend through the proxy.
- * Runs the ngrok CLI (`brew install ngrok`) on the origin of the tunnel config, and only when `TUNNEL_AUTH_TOKEN` is set.
- *
- * @returns The public URL, or `null` if the tunnel is unconfigured, the CLI is missing or it fails to connect.
+ * Exposes the Vite dev server through ngrok: the stack shares one public origin and its cookies stay first-party.
+ * @returns The public URL, or `null` when the tunnel is unconfigured, the CLI is missing or ngrok fails to connect.
  */
 const startTunnel = async (): Promise<string | null> => {
   if (!env.TUNNEL_AUTH_TOKEN) return null;
@@ -23,10 +17,10 @@ const startTunnel = async (): Promise<string | null> => {
     return null;
   }
 
-  // The Vite dev server is the app origin (the public tunnel domain carries no port).
+  // The public tunnel domain carries no port.
   const port = frontendDevPort();
   const domain = new URL(appConfig.frontendUrl).hostname;
-  // The token goes in as a flag: older CLIs prefer the one in their own config over NGROK_AUTHTOKEN.
+  // The token goes in as a flag: older CLIs prefer a token in their own config over NGROK_AUTHTOKEN.
   const args = ['http', String(port), `--domain=${domain}`, `--authtoken=${env.TUNNEL_AUTH_TOKEN}`, '--log=stdout', '--log-format=json'];
   const tunnel = spawn('ngrok', args, { stdio: ['ignore', 'pipe', 'inherit'] });
   process.on('exit', () => tunnel.kill());
@@ -37,7 +31,7 @@ const startTunnel = async (): Promise<string | null> => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      // Tunnel failure is non-fatal in development, so log it and go on without one.
+      // A failed tunnel is not fatal in development: the stack goes on without a tunnel.
       if (!url) console.warn(pc.red('Tunnel connection failed'), reason);
       resolve(url);
     };

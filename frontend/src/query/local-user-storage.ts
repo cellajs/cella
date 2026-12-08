@@ -17,13 +17,12 @@ import { resumeRestoredMutations } from '~/query/realtime/stream-manager';
 import { syncStore } from '~/query/realtime/sync-store';
 import { longWaitMs } from '~/utils/wait-for';
 
-/** Minimal contract a per-user store must satisfy to join {@link localUserStores}: hydrate on bind, reset on sign-out. */
 export interface LocalUserStore {
   persist: { rehydrate: () => void | Promise<void> };
   getState: () => { reset: () => void };
 }
 
-/** Persisted zustand stores living in `localUserDb.kv`, in-memory while signed out. Each exposes `reset()` for {@link unbind}; an app appends its own via {@link extraLocalUserStores}. */
+/** Stores persisted in the per-user database's `kv` table; signed out, they live in memory alone. */
 export const localUserStores = [
   seenStore,
   syncStore,
@@ -38,10 +37,7 @@ export const localUserStores = [
 let boundUserId: string | null = null;
 let readyPromise: Promise<void> = Promise.resolve();
 
-/**
- * Warns about restored mutations that hold no `mutationFn`: their module set its defaults after the restore, so their
- * replay fails. Runs after the restore, before resuming.
- */
+/** A restored mutation without a `mutationFn` fails its replay: its module set its defaults after the restore. */
 function warnMutationsWithoutDefaults(): void {
   const keys = queryClient
     .getMutationCache()
@@ -52,10 +48,7 @@ function warnMutationsWithoutDefaults(): void {
   console.warn('[QueryPersister] Restored mutations without a mutationFn; import their query.ts from the <name>-module.ts file', keys);
 }
 
-/**
- * Restores the query cache from the database just bound, at boot or when the same user signs in again after a lost
- * session, and resumes the writes queued in it after catchup. A failed restore resumes what it hydrated before failing.
- */
+/** A failed restore still resumes the queued writes it hydrated before failing. */
 async function restoreQueryCache(): Promise<void> {
   await persistQueryClientRestore({ ...persistOptions, queryClient }).catch((error) => console.error('[QueryPersister] Restore failed:', error));
   warnMutationsWithoutDefaults();
@@ -66,14 +59,14 @@ function bindLocalUser(userId: string): void {
   boundUserId = userId;
   const previous = getLocalUserDb();
   const db = bindLocalUserDb(userId);
-  // A second evaluation of this module, as on an HMR update, finds the database bound and its cache in memory.
+  // On a second evaluation of this module, e.g. an HMR update, the database is bound and its cache in memory.
   if (db === previous) return;
   resetPersister();
   const rehydrations = localUserStores.map((store) => store.persist.rehydrate());
   readyPromise = settleOrReport('local_user_db.bind', longWaitMs, Promise.all([...rehydrations, restoreQueryCache()])).then((answered) => {
     if (answered || getLocalUserDb() !== db) return;
-    // The tab goes on without a database, as while signed out, until its next load. Closed and reset, a read that
-    // answers late fills nothing: it would put stored state over what the page loaded meanwhile.
+    // The tab runs without a database until its next load. Closed and reset, a late read fills nothing:
+    // it would put stored state over what the page loaded since.
     closeLocalUserDb();
     resetPersister();
     notifyLocalUserChange(null);
@@ -84,12 +77,11 @@ function unbind(): void {
   boundUserId = null;
   closeLocalUserDb();
   resetPersister();
-  // The DB is already closed, so these resets no-op on persist.
+  // The database is closed first: these resets persist nothing.
   for (const store of localUserStores) store.getState().reset();
   readyPromise = Promise.resolve();
 }
 
-/** Reconcile the bound DB with the current auth state. Cheap; no-ops when unchanged. */
 function reconcileLocalUser(): void {
   const userId = memoryBoot ? null : userStore.getState().user?.id || null;
   if (userId === boundUserId) return;
@@ -98,21 +90,21 @@ function reconcileLocalUser(): void {
   notifyLocalUserChange(boundUserId);
 }
 
-/** Resolves once `localUserDb` is open for the current user, all local user stores have rehydrated and the query cache is restored from it. */
+/** Resolves once the stores rehydrated and the query cache is restored, or once the bind gave up on the database. */
 export const localUserStorageReady = (): Promise<void> => readyPromise;
 
-// Before the first bind: an anonymous session past its expiry has signed out by itself, and nothing loads as it.
+// Before the first bind: an anonymous session past its expiry has signed out by itself, and nothing loads under it.
 const stored = userStore.getState();
 if (stored.user?.isAnonymous && stored.session && Date.parse(stored.session.expiresAt) <= Date.now()) void endSession('expired');
 
 userStore.subscribe(reconcileLocalUser);
 reconcileLocalUser();
 
-// A delete that a sign-out could not finish, as while another tab held the database open, is made here.
+// Finishes a database delete that a sign-out could not, e.g. while another tab held the database open.
 void sweepForgottenUserDbs();
 
 if (!memoryBoot) {
-  // Another tab stored another signed-in user, or none: this tab boots again as whoever it names.
+  // Another tab stored another signed-in user, or none: this tab boots again as the stored user, or signed out.
   window.addEventListener('storage', (event) => {
     if (event.key === userStorageKey && storedUserIds(event.newValue).userId !== userStore.getState().user?.id) void endSession('elsewhere');
   });

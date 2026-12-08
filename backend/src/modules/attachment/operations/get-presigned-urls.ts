@@ -23,9 +23,8 @@ interface PresignedUrlsResult {
 }
 
 /**
- * The ids of the `rows` that `access` may read, in one permission check: the engine reads a draft for its uploader
- * alone, and a bound file where its host in `hosts` reads, none without. The access carries the system-admin bypass, so the set is
- * the final verdict.
+ * The ids of the `rows` that `access` may read, system-admin bypass included: the set is the final verdict.
+ * A draft is readable by its uploader alone, and a bound file only when `hosts` holds its host and `access` reads it.
  */
 export function readableAttachmentIds(
   access: Access<ActorBinding>,
@@ -37,10 +36,7 @@ export function readableAttachmentIds(
   return new Set(rows.filter((row) => results.get(row.id)?.allowed === true).map((row) => row.id));
 }
 
-/**
- * The declared type of the object a variant resolves to: the row's for an original or a converted file; a preview or
- * thumbnail is an image the pipeline wrote, typed by its key's extension.
- */
+/** A preview or thumbnail is an image the pipeline wrote, typed by its key's extension. */
 const declaredTypeOf = (attachment: AttachmentModel, variant: AttachmentVariant): string | null => {
   const key = attachment.keys[variant];
   if (key === undefined || variant === 'original') return attachment.contentType;
@@ -48,7 +44,6 @@ const declaredTypeOf = (attachment: AttachmentModel, variant: AttachmentVariant)
   return `image/${key.slice(key.lastIndexOf('.') + 1)}`;
 };
 
-/** The name a download saves under: the row's filename, with the extension of the file the pipeline wrote for a variant. */
 const filenameOf = (attachment: AttachmentModel, variant: AttachmentVariant): string => {
   const extension = /\.[a-z0-9]+$/i.exec(attachment.keys[variant] ?? '')?.[0];
   if (variant === 'original' || !extension) return attachment.filename;
@@ -58,10 +53,8 @@ const filenameOf = (attachment: AttachmentModel, variant: AttachmentVariant): st
 const idsOf = (items: PresignedUrlsBody['items']) => [...new Set(items.map((item) => item.attachmentId))];
 
 /**
- * Signs the requested variants of the `rows` whose ids are `readable`, decided before anything is signed. Missing and
- * denied ids merge into one `rejectedIds` list: the response is no existence oracle. It succeeds even when every item
- * is rejected.
- * @param lifetime - How long each URL lives from when; `getSignedUrlFromKey`'s default when absent.
+ * Signs the requested variants of the `readable` rows; `rejectedIds` never tells a missing id from a denied one.
+ * @param lifetime - `getSignedUrlFromKey`'s default when absent.
  */
 async function signFiles(
   rows: AttachmentModel[],
@@ -74,8 +67,7 @@ async function signFiles(
   const ids = idsOf(items);
   const rowById = new Map(rows.map((row) => [row.id, row]));
 
-  // A row naming storage outside its organization is refused like a denied one, whatever wrote it: an id is signed
-  // for every requested variant or rejected whole.
+  // An id with any requested variant key outside its organization's storage is rejected whole, like a denied id.
   const unsignableIds = new Set(
     [...pairs.values()]
       .filter(({ attachmentId, variant }) => {
@@ -107,16 +99,13 @@ async function signFiles(
   return { results: signed, rejectedIds };
 }
 
-/** Signs private-bucket download URLs for up to 50 attachments the caller may read (`partitionByPermission`). */
+/** Signs private-bucket download URLs for up to 50 attachments the caller may read. */
 export async function getPresignedUrlsOp(ctx: ActorContext, { items }: PresignedUrlsBody): Promise<PresignedUrlsResult> {
   const { allowed, allowedIds } = await partitionByPermission(ctx, 'read', 'attachment', idsOf(items));
   return signFiles(allowed, items, new Set(allowedIds));
 }
 
-/**
- * Whether `attachment` is a file of the shared `row` of `entityType`: the row itself, an attachment bound to it, or one
- * its owned embedding lists. A published one alone: a draft is its uploader's.
- */
+/** Whether `attachment` is the shared `row`, bound to it or listed in its `owned` embedding; a draft never is. */
 const isFileOf = (entityType: ProductEntityType, row: Record<string, unknown> & { id: string }) => (attachment: AttachmentModel) => {
   if (isUnpublishedDraft(attachment)) return false;
   const fields: Record<string, unknown> = attachment;
@@ -138,9 +127,8 @@ const isFileOf = (entityType: ProductEntityType, row: Record<string, unknown> & 
 };
 
 /**
- * `getPresignedUrlsOp` for a visitor who presents a share code: signs only the files of the row it opens (`isFileOf`),
- * in its organization, and rejects every other id. Each URL lives `shareUrlLifetimeSeconds`, and never past the share's end.
- * @returns Undefined when the code opens no row of `entityType` in the tenant `readCtx` reads, or its share ends within a second.
+ * Signs only the files of the row a visitor's share code opens; no URL outlives the share's end.
+ * @returns Undefined when the code opens no row of `entityType` in the tenant, or the share ends within a second.
  */
 export async function presignSharedFilesOp(
   readCtx: TenantDbContext,

@@ -19,14 +19,13 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The default form of the scroll area. */
 export const Default: Story = {};
 
-/** Use the `type` prop with `always` to always show the scroll area. */
+/** Meant for `type="always"`, a prop `ScrollArea` lacks: the story renders like `Default`. */
 export const Always: Story = { args: {} };
 
-/** Use the `type` prop with `hover` to show the scroll area on hover. */
+/** Meant for `type="hover"`, a prop `ScrollArea` lacks: the story renders like `Default`. */
 export const Hover: Story = { args: {} };
 
-/** Use the `type` prop with `scroll` to show the scroll area when scrolling. */
+/** Meant for `type="scroll"`, a prop `ScrollArea` lacks: the story renders like `Default`. */
 export const Scroll: Story = { args: {} };

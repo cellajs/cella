@@ -32,7 +32,7 @@ import {
 } from '#/modules/lti-platform/lti-platform-schema';
 import { paginationSchema, tenantOrgParamSchema } from '#/schemas';
 
-/** An organization's LTI tools and where each has tabs, for a user who may update the organization; every decision asks a recent step-up. */
+/** An organization's LTI tools, for a user who may update the organization; each decision asks a recent step-up. */
 export const ltiPlatformRoutes = createXRoutes(['lti-platform', 'cella'], {
   startLtiToolRegistration: xRoute({
     method: 'post',
@@ -242,7 +242,7 @@ export const ltiResourceLinkRoutes = createXRoutes(['lti-platform', 'cella'], {
   }),
 });
 
-/** The login initiation page a launch frame loads, outside any session: the launch record in its address is the proof. */
+/** The page a launch frame loads, outside any session: the launch record in its address is the proof. */
 export const ltiLaunchRoutes = createXRoutes(['lti-platform', 'cella'], {
   initiateLtiLaunchLogin: xRoute({
     method: 'get',
@@ -261,10 +261,7 @@ export const ltiLaunchRoutes = createXRoutes(['lti-platform', 'cella'], {
   }),
 });
 
-/**
- * The routes an installed LTI tool calls with a token of its own (`ltiToolGuard`), for the LTI context in their path. Each
- * keeps the shape of the LTI service it serves.
- */
+/** Routes an installed LTI tool calls with its own token; each keeps the shape of the LTI service it serves. */
 const ltiToolRouteDrafts = {
   listLtiMembers: xRoute({
     method: 'get',

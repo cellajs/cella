@@ -12,7 +12,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createFactorOrgUser, createOrgUser } from './helpers';
 
-// Every sign-in method on, so a route's config switch lets the request through to the guard under test.
+// Every sign-in method is on: a route's config switch must let the request through to the guard under test.
 setTestConfig({ enabledAuthStrategies: ['passkey', 'totp', 'oauth', 'magic', 'sso'], enabledOAuthProviders: ['github', 'google', 'microsoft'] });
 
 interface Operation {
@@ -22,11 +22,10 @@ interface Operation {
   guards: string[];
   rateLimiters: string[];
   enabledBy?: ConfigSwitch;
-  /** The names of its path and query parameters. */
   parameters: string[];
   /** Answers with an event stream, which stays open. */
   streams: boolean;
-  /** The scopes an API key may hold to pass, any one of them; null where no API key is accepted. */
+  /** An API key passes with any one of these scopes; null where the route takes no API key. */
   keyScopes: AccessScope[] | null;
 }
 
@@ -37,7 +36,7 @@ const keyScopesOf = (security: Record<string, string[]>[] | undefined): AccessSc
   return requirements.length ? accessScopes.parse(requirements.flatMap((requirement) => requirement.apiKey).join(' ')) : null;
 };
 
-/** Every operation of the API with its guard chain (`x-guard`), limiters and config switch (`x-enabled-by`), from the app's own OpenAPI document. */
+/** Every operation in the app's OpenAPI document, with its guards, limiters and config switch. */
 const operationsOf = (app: OpenAPIHono<Env>): Operation[] => {
   const { paths = {} } = app.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'guards', version: '0' } });
   return Object.entries(paths).flatMap(([path, item]) =>
@@ -61,10 +60,7 @@ const operationsOf = (app: OpenAPIHono<Env>): Operation[] => {
   );
 };
 
-/**
- * Routes that take a request without a limiter, each with what bounds the work one request causes; every read has the
- * read pace unless it declares a limiter. The app lists its own in `appGateExceptions.routesWithoutLimiter`.
- */
+/** Routes without a limiter, each with what bounds the work of one request (reads have the read pace by default). */
 const routesWithoutLimiter: Record<string, string> = {
   signOut: "ends only the caller's own session",
   markNotificationsRead: "one update of at most 200 of the caller's own rows, idempotent",
@@ -77,9 +73,8 @@ const routesWithoutLimiter: Record<string, string> = {
 const switchIsOn = ({ enabledBy }: Operation) => !enabledBy || isSwitchOn(enabledBy);
 
 /**
- * Function-level access follows the guard chain a route declares, so the table is the API itself: every route without
- * `publicGuard` refuses a request without a session, and every route behind `sysAdminGuard` refuses a signed-in user
- * without the system role, whatever the route does. The guards run before validation, so a request needs no valid body.
+ * Each route without `publicGuard` refuses a request without a session, and each behind `sysAdminGuard` refuses a
+ * session without the system role. Guards run before validation: a request needs no valid body.
  */
 describe('Route guards', async () => {
   const call = await createAppClient();
@@ -92,7 +87,7 @@ describe('Route guards', async () => {
   let user: { sessionCookie: string };
   let sysAdmin: { sessionCookie: string };
 
-  /** The path with its parameters filled in: the tenant and organization exist, every other id names nothing. */
+  /** Fills the path: the tenant and organization exist, every other id names nothing. */
   const pathOf = ({ path }: Operation) =>
     path
       .replace('{tenantId}', tenant.id)
@@ -137,7 +132,7 @@ describe('Route guards', async () => {
     for (const operation of sysAdminOnly) {
       await expectRefusal(await request(operation, user.sessionCookie), 403, 'no_sysadmin', nameOf(operation));
     }
-    // Positive control: the system role passes the guard on every one of them (a later guard or validation may still refuse).
+    // Positive control: the system role passes the guard on each route; a later guard or validation may still refuse.
     for (const operation of sysAdminOnly) {
       const answer = await request(operation, sysAdmin.sessionCookie);
       const body: { type?: unknown } | undefined = await answer.json().catch(() => undefined);
@@ -182,8 +177,7 @@ describe('Route guards', async () => {
   });
 
   it('must not take a request on a route without a limiter, unless the list names its bound', () => {
-    // Every route, switched off ones included: a limiter belongs to the route whatever the config. The burst limiter
-    // the service guard runs bounds machine callers alone, so it is no bound for a session.
+    // Switched-off routes count too. `serviceBurstLimiter` bounds machine callers alone, never a session.
     const unlimited = operationsOf(baseApp).filter(({ rateLimiters }) => rateLimiters.every((name) => name === 'serviceBurstLimiter'));
     for (const operation of unlimited) {
       expect(
@@ -196,13 +190,12 @@ describe('Route guards', async () => {
   });
 
   it('must not answer an organization member with a server error, whatever the ids name', async () => {
-    // A route that reads a scope its guard chain never set fails here before it reads a row: its guards let the member
-    // in, and the ids beyond the tenant and the organization name nothing. This reaches the handler of a read and of a
-    // write that takes no body; a write that validates its body stops at 400 before it. An open stream is left out.
+    // A handler that reads a context value its guards never set fails here with a 500, before it reads a row.
+    // A write that validates its body stops at 400 before its handler: the sweep reaches reads and bodiless writes.
     const swept = nonPublic.filter(({ streams }) => !streams);
     let reached = 0;
     for (const [index, operation] of swept.entries()) {
-      // A member per route: one of them deletes the account it is called with.
+      // A member per route: one route deletes the account that calls it.
       const member = await createOrgUser(call, tenant.id, tenant.organizationId, `route-guards-member-${index}`);
       const { status } = await request(operation, member.sessionCookie);
       expect(status, nameOf(operation)).toBeLessThan(500);
@@ -213,8 +206,8 @@ describe('Route guards', async () => {
   });
 
   it('must not answer a server error for a NUL character in any parameter of a path', async () => {
-    // Postgres refuses a NUL in a text value (SQLSTATE 22021), and a guard or a handler reads a path id before any
-    // schema does. No such id names a row, so one member serves every route.
+    // Postgres refuses a NUL in text (SQLSTATE 22021); guards and handlers read path ids before any schema does.
+    // No such id names a row: one member serves every route.
     const member = await createOrgUser(call, tenant.id, tenant.organizationId, 'route-guards-nul-member');
     const nul = encodeURIComponent('x\u0000y');
     const withParameters = nonPublic.filter(({ path, streams }) => !streams && path.includes('{'));

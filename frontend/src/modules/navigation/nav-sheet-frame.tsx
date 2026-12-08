@@ -5,13 +5,12 @@ import { cn } from '~/utils/cn';
 
 interface NavSheetFrameProps {
   children: ReactNode;
-  /** The sticky bottom panels, preferences among them. */
+  /** Shows the sticky bottom panels. */
   panels?: boolean;
   ref?: Ref<HTMLDivElement>;
   className?: string;
 }
 
-/** Shell of every nav sheet: a column with the sheet focus target first, optional panels, and the bottom focus bridges. */
 export function NavSheetFrame({ children, panels, ref, className }: NavSheetFrameProps) {
   return (
     <div ref={ref} className={cn('flex min-h-dvh w-full flex-col', className)}>

@@ -14,13 +14,10 @@ import { missingServiceSecrets, processServices, type ServiceSecret } from '#/en
 loadRootEnv(import.meta.url);
 const exampleEnvFile = new URL('../../.env.example', import.meta.url);
 
-/** Minimum length of a secret that signs or authenticates; the CDC and Yjs workers hold their copies to the same. */
+/** Minimum length of a signing or authenticating secret; CDC and the Yjs relay apply it to their copies too. */
 const minSecretLength = 16;
 
-/**
- * Every secret the schema validates: each `secretString`, the cookie secret, and the relay's public key, which the
- * backend never parses but the `.env` it shares hands to a relay started beside it.
- */
+/** Secrets in the schema, plus the relay's public key: a relay started beside the backend reads the same `.env`. */
 const secretNames = new Set(['COOKIE_SECRET', 'YJS_TOKEN_PUBLIC_KEY']);
 
 const secretString = (name: string, min = minSecretLength) => {
@@ -33,9 +30,7 @@ const localDatabase = (role: Parameters<typeof localDatabaseUrl>[1]) =>
   appConfig.isLocal ? z.url().default(localDatabaseUrl('dev', role)) : z.url();
 
 /**
- * The secrets that still equal their value in `.env.example`, which ships in the repo. Tunnel mode alone reads it: a
- * tunnel serves this API on the developer's database to the internet, where that value lets anyone sign cookies,
- * unsubscribe links and relay tokens.
+ * Secrets still equal to their public `.env.example` value: through a tunnel, anyone could sign cookies with them.
  * @returns The offending names; empty outside tunnel mode or without the example file.
  */
 const publishedSecrets = (): string[] => {
@@ -49,10 +44,7 @@ const publishedSecrets = (): string[] => {
   });
 };
 
-/**
- * Per federation in `appConfig.federations`, the client id and secret it was registered with: `SSO_<KEY>_CLIENT_ID`
- * and `SSO_<KEY>_CLIENT_SECRET`, optional because a federation is live only once both are set.
- */
+/** Each federation's client id and secret, optional: a federation is live only once both are set. */
 const federationSecrets = Object.fromEntries(
   Object.keys(appConfig.federations).flatMap((key) => {
     const prefix = `SSO_${key.toUpperCase()}`;
@@ -63,34 +55,30 @@ const federationSecrets = Object.fromEntries(
   }),
 ) as Record<string, z.ZodOptional<z.ZodString>>;
 
-/** The backend's validated environment: a process whose env fails the schema stops at import. */
+/** A process whose env fails this schema stops at import. */
 const envSchema = z
   .object({
     NODB: envFlag('false'),
     DEBUG: envFlag('false'),
     DATABASE_URL: localDatabase('runtime_role'),
-    // Admin credential (owner of the RLS tables, which skips their policies as owner; no BYPASSRLS): only the migrate, seed and maintenance paths need it; the request-serving API boots without it.
+    // Admin role, which skips RLS as the tables' owner (no BYPASSRLS); only migrate, seed and maintenance need it.
     DATABASE_ADMIN_URL: appConfig.isLocal ? localDatabase('postgres') : z.url().optional(),
     // admin_role's password when the roles are created; unset, it takes the runtime role's from DATABASE_URL.
     DATABASE_ADMIN_ROLE_PASSWORD: z.string().optional(),
-    // The Yjs relay's login password, which the release sets on yjs_role: required there in a deployed mode, and unset
-    // elsewhere a new role takes the runtime role's. A relay folded into this process reads it from its own env.
+    // Password the release sets on yjs_role, required in a deployed mode; unset, a new role takes the runtime role's.
     DATABASE_YJS_ROLE_PASSWORD: z.string().optional(),
-    // The runtime pool's ceiling. A deployed service sets its own in cella/infra/description.yml, sized with every
-    // other pool against the database's max_connections.
+    // Runtime pool ceiling; each deployed service sets its own in cella/infra/description.yml against max_connections.
     DATABASE_POOL_MAX: z.coerce.number().default(20),
-    // Milliseconds a runtime statement may go unanswered before the client asks after its backend, set per service in
-    // cella/infra/description.yml; unset, the client waits as long as the server.
+    // Milliseconds a runtime statement may go unanswered before the client asks after its backend; unset, no deadline.
     DATABASE_CLIENT_DEADLINE_MS: z.coerce.number().int().positive().optional(),
-    // PEM CA cert for the managed PostgreSQL TLS connection: required in production, where the DB client fails fast without it.
+    // PEM CA cert for the managed Postgres TLS connection; in production the DB client fails fast without it.
     DATABASE_SSL_CA: z.string().optional(),
 
-    // The build Node runs: a development or test stack, or a production build; `APP_MODE` names the config.
+    // The build Node runs; `APP_MODE` names the config.
     NODE_ENV: z.enum(nodeEnvs).default('development'),
     UNSUBSCRIBE_SECRET: secretString('UNSUBSCRIBE_SECRET').optional(),
 
-    // Web Push (has.push): both keys present enables sending. VAPID_SUBJECT must be a `mailto:` or `https:` URL; unset, it
-    // falls back to the frontend URL, which web-push refuses in development (http://localhost), so push stays off there.
+    // Both keys enable Web Push; unset, VAPID_SUBJECT is the frontend URL, which web-push refuses on http://localhost.
     VAPID_PUBLIC_KEY: z.string().optional(),
     VAPID_PRIVATE_KEY: z.string().optional(),
     VAPID_SUBJECT: z.string().optional(),
@@ -98,14 +86,12 @@ const envSchema = z
     // The bot's access token for `appConfig.matrix`; unset, system messages go out by mail.
     MATRIX_ACCESS_TOKEN: z.string().optional(),
 
-    // One secret or a comma-separated list (the first signs, any verifies). Every entry counts on its own, so a stray
-    // comma or a short entry stops the boot and never becomes a signing key.
+    // One secret or a comma-separated list: the first entry signs, any verifies, and a short entry stops the boot.
     COOKIE_SECRET: z.string().refine((value) => value.split(',').every((entry) => entry.trim().length >= minSecretLength), {
       message: `Every COOKIE_SECRET entry must be at least ${minSecretLength} characters`,
     }),
 
-    // Operator-managed runtime secret. When the secret has no version the env var is omitted and this
-    // defaults to 'off' (deny), so sys-admin routes stay off until an operator sets the allowlist.
+    // Operator-managed runtime secret; unset, sys-admin routes stay off until an operator sets the allowlist.
     SYSTEM_ADMIN_IP_ALLOWLIST: z
       .union([
         z.literal('off'),
@@ -147,12 +133,11 @@ const envSchema = z
     S3_ACCESS_KEY_ID: z.string().optional(),
     S3_ACCESS_KEY_SECRET: z.string().optional(),
 
-    // Where telemetry goes and the headers each export sends. The OTel exporters read both from the environment
-    // themselves, the per-signal variables too.
+    // The OTel exporters read these from the environment themselves, the per-signal variables too.
     OTEL_EXPORTER_OTLP_ENDPOINT: z.string().optional(),
     OTEL_EXPORTER_OTLP_HEADERS: z.string().optional(),
 
-    // Key material the Ed25519 key signing Yjs editor tokens derives from; the relay holds only the public half.
+    // Key material for the Ed25519 key that signs Yjs editor tokens; the relay holds only the public half.
     YJS_TOKEN_PRIVATE_KEY: secretString('YJS_TOKEN_PRIVATE_KEY', 32).optional(),
     // Authenticates the Yjs relay on the internal listener's materialize route; it never signs a token.
     YJS_RELAY_SECRET: secretString('YJS_RELAY_SECRET').optional(),
@@ -160,8 +145,7 @@ const envSchema = z
     DATA_HASH_SECRET: secretString('DATA_HASH_SECRET').optional(),
     DATA_ENCRYPTION_KEY: secretString('DATA_ENCRYPTION_KEY', 32),
 
-    // GeoIP: local MMDB paths, the object prefix they download from ('off' disables the refresh; empty
-    // means the geoip/ prefix of the public bucket), and the public address development geolocates for loopback sign-ins.
+    // GeoIP: a GEOIP_SOURCE_URL of 'off' disables the refresh, empty means the geoip/ prefix of the public bucket.
     GEOIP_COUNTRY_DB_PATH: z.string().default('./geoip/dbip-country-lite.mmdb'),
     GEOIP_ASN_DB_PATH: z.string().default('./geoip/dbip-asn-lite.mmdb'),
     GEOIP_SOURCE_URL: z.string().optional(),
@@ -169,18 +153,16 @@ const envSchema = z
 
     SCW_AI_API_KEY: z.string().optional(),
 
-    // The process this backend image runs as.
     SERVICE: z.enum(processServices).default('api'),
 
-    // The slot the seed asks the CDC worker's books about; a test names a slot of its own.
+    // CDC's replication slot; a test names a slot of its own.
     CDC_SLOT_NAME: z.string().default(defaultCdcSlotName),
 
     PINO_LOG_LEVEL: z
       .enum([...severityLevels, 'silent'])
       .default(appConfig.mode === 'test' ? 'silent' : appConfig.mode === 'production' ? 'info' : 'debug'),
 
-    // Build-time git SHA baked into the image, reported by `/health` so a deploy can be verified against CI.
-    // A checkout without it runs its HEAD commit, the release its browser bundle reports.
+    // Git SHA baked into the image at build; a checkout without it reports its HEAD commit.
     RELEASE_SHA: z.string().default(checkoutRelease),
 
     ...appEnvShape,
@@ -204,8 +186,8 @@ const envSchema = z
 export const env = parseEnv(envSchema, process.env);
 
 /**
- * A service-bound secret for the code path that reads it. Throws in a process whose service does not receive it, so
- * nothing signs, hashes or compares with a missing key.
+ * A service-bound secret: nothing signs, hashes or compares with a missing key.
+ * @throws Error in a process whose service does not receive it.
  */
 export function serviceSecret(name: ServiceSecret): string {
   const value = env[name];

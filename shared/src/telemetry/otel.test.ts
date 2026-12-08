@@ -7,7 +7,7 @@ import { collectingExporter, failedLookup } from '../testing/telemetry.ts';
 import { createOtelSDK } from './otel.ts';
 import { resolveOtlpSink } from './otlp-sink.ts';
 
-/** Everything a span carries to the backend that could hold a string. */
+/** Every field of an exported span that could hold a string. */
 const exportedText = (spans: ReadableSpan[]) =>
   JSON.stringify(spans.map((span) => ({ name: span.name, attributes: span.attributes, events: span.events, status: span.status })));
 

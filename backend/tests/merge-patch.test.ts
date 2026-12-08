@@ -11,11 +11,7 @@ import { setTestConfig } from './test-utils';
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
-/**
- * An update documented as `application/merge-patch+json` merges as RFC 7396 says, so a client that sends one member of
- * an object leaves its siblings as stored: an object merges key by key, `null` removes a key (which then reads its
- * default), and an array replaces what it lands on. A `null` for a field the resource cannot lack is refused.
- */
+/** A `merge-patch+json` update merges per RFC 7396 and refuses a `null` for a field the resource cannot lack. */
 describe('Merge patch updates', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
@@ -27,7 +23,7 @@ describe('Merge patch updates', async () => {
 
   afterAll(async () => await clearSecurityTestData());
 
-  /** A raw request, as a client sends a patch: the SDK types refuse a `null` the server must refuse too. */
+  /** Sends a raw request: the SDK types refuse a `null` that the server must also refuse. */
   const patchAt = async (path: string, cookie: string, body: object) => {
     const headers = { ...defaultHeaders, 'Content-Type': 'application/merge-patch+json', Cookie: cookie };
     return (await baseApp.request(path, { method: 'PATCH', headers, body: JSON.stringify(body) })).status;

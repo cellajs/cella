@@ -7,10 +7,10 @@ interface TTLCacheOptions {
   defaultTtl: number;
 }
 
-/** Caches created so far: each one's number keeps its reads in flight apart from every other cache's. */
+/** Numbers each cache: two caches never share a read in flight. */
 let cacheCount = 0;
 
-/** TTL cache with prefix invalidation: a timer expires entries and eviction takes the soonest-expiring one. */
+/** TTL cache with prefix invalidation: a timer expires entries and eviction takes the soonest-expiring entry. */
 export class TTLCache<T> {
   private cache: BaseTTLCache<string, T>;
   private readonly defaultTtl: number;
@@ -23,22 +23,17 @@ export class TTLCache<T> {
     this.cache = new BaseTTLCache<string, T>({ max: options.maxSize, ttl: options.defaultTtl });
   }
 
-  /** Returns undefined when the key is missing or expired. */
   get(key: string): T | undefined {
     return this.cache.get(key);
   }
 
-  /** Falls back to the cache's default TTL. */
   set(key: string, value: T, ttl?: number): void {
     this.cache.set(key, value, { ttl: ttl ?? this.defaultTtl });
   }
 
   /**
-   * The cached value, or else the one `read` resolves. Callers that arrive while a read of the key runs share it. A
-   * read stores its value only when nothing was invalidated since it started, and a caller arriving after an
-   * invalidation starts a read of its own, so no value read before a change is cached or handed out after it. A read
-   * that rejects, or resolves undefined, stores nothing: the next caller reads again.
-   * @param read - Reads the value at its source; undefined for a value that does not exist.
+   * The cached value, or one shared `read`; no value read before an invalidation is cached or handed out after it.
+   * @param read - Resolves undefined for a value that does not exist; undefined or a rejection stores nothing.
    * @returns The cached or read value; a rejected read rejects for every caller sharing it.
    */
   load(key: string, read: () => Promise<T>): Promise<T>;
@@ -60,12 +55,10 @@ export class TTLCache<T> {
     return this.cache.delete(key);
   }
 
-  /** Invalidate all entries matching a key prefix, returning the number deleted. */
   invalidateByPrefix(prefix: string): number {
     return this.invalidateWhere((_, key) => key.startsWith(prefix));
   }
 
-  /** Invalidate every entry `picks` picks, returning the number deleted. */
   invalidateWhere(picks: (value: T, key: string) => boolean): number {
     this.generation++;
     let deleted = 0;

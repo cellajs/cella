@@ -6,7 +6,6 @@ import { CopiedIcon } from '~/modules/common/copied-icon';
 import { Button } from '~/modules/ui/button';
 
 interface ApiErrorDescriptionProps {
-  /** One sentence on what happened. */
   message?: string;
   /** The server's message for a 5xx; only a development server sends it. */
   cause?: string;
@@ -14,7 +13,6 @@ interface ApiErrorDescriptionProps {
   report?: ApiError;
 }
 
-/** The body of an API error toast; a failure worth reporting shows its request id and copies what support asks for. */
 export function ApiErrorDescription({ message, cause, report }: ApiErrorDescriptionProps) {
   const { t } = useTranslation();
   const { copied, copyToClipboard } = useCopyToClipboard(2000);

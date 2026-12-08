@@ -42,7 +42,10 @@ function hyphenateString(prop: string) {
   return prop.replace(UPPERCASE, hyphenateChar).replace(MS, '-ms-');
 }
 
-/** The caller escapes the result as an attribute value. Based on Hyperon's [`stringifyStyles`](https://github.com/i-like-robots/hyperons/blob/main/src/stringify-styles.js). */
+/**
+ * The caller escapes the result as an attribute value.
+ * Based on Hyperon's [`stringifyStyles`](https://github.com/i-like-robots/hyperons/blob/main/src/stringify-styles.js).
+ */
 export function stringifyStyles(styles: CSSProperties) {
   const parts = [];
   for (const key of Object.keys(styles) as ReadonlyArray<keyof typeof styles>) {

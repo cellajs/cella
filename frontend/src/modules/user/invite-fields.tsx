@@ -15,17 +15,16 @@ import { UserCombobox } from '~/modules/user/user-combobox';
 import { cn } from '~/utils/cn';
 import { focusOnMount } from '~/utils/focus-on-mount';
 
-// Past the press that took focus: the list growing under the pointer would move what it is pressing.
+// Outlasts the press that took focus: a list growing mid-press moves the element under the pointer.
 const blurDelay = 200;
 
-/** Runs once focus has settled outside the field it left. */
 const afterFocusLeaves = (field: HTMLElement | null, run: () => void) => {
   setTimeout(() => {
     if (document.activeElement !== field) run();
   }, blurDelay);
 };
 
-/** The field's text with a paste in place of its selection, on lines of its own: an address typed before it stays whole. */
+/** Newlines around the paste keep an address typed before it whole. */
 const withPasted = (event: ClipboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
   const { value, selectionStart, selectionEnd } = event.currentTarget;
   const before = value.slice(0, selectionStart ?? value.length);
@@ -33,10 +32,7 @@ const withPasted = (event: ClipboardEvent<HTMLInputElement | HTMLTextAreaElement
   return `${before}\n${event.clipboardData.getData('text')}\n${after}`;
 };
 
-/**
- * The line under a field, shown only for text that is no address. What happened to an address is spoken only: its tile
- * rolls its count and its dot pulses. Stays mounted, so a change is announced.
- */
+/** Stays mounted for screen readers to hear each change; visible only for text that is no address. */
 function InviteFieldLine({ list, check }: { list: InviteList; check: InviteCheck }) {
   const { t } = useTranslation();
   const { last, typedInvalid, people, emails, unparsed } = list;
@@ -69,7 +65,7 @@ function InviteFieldLine({ list, check }: { list: InviteList; check: InviteCheck
   );
 }
 
-/** One address at a time. Enter, a separator or leaving the field moves it below, and the field is ready for the next. */
+/** One address at a time: Enter, a separator or leaving the field moves it below. */
 export function InviteEmailField({ check, list, autoFocus }: InviteFieldProps) {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -125,7 +121,7 @@ export function InviteEmailField({ check, list, autoFocus }: InviteFieldProps) {
   );
 }
 
-/** One person at a time. A pick moves them below and keeps its check in the results, where a press removes them again. */
+/** One person at a time: a pick moves them below and marks their result, where a press removes them again. */
 export function InviteSearchField({ channel, check, list, autoFocus, onToEmail }: InviteFieldProps) {
   const { t } = useTranslation();
 
@@ -180,7 +176,6 @@ export function InviteBulkField({ check, list, autoFocus }: InviteFieldProps) {
             spellCheck={false}
           />
         </FormControl>
-        {/* Laid out while the box is empty too: the first character moves nothing */}
         <InputGroupAddon align="block-end" divided className={cn('transition-opacity', !hasText && 'opacity-0')}>
           <span role="status" className="mr-auto font-normal">
             {hasText && count}

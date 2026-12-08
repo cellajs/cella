@@ -22,7 +22,7 @@ const mockIdColumns = (entityTypes: Iterable<ChannelEntityType>) => {
 /** One mock id per configured channel type's id column. */
 export const generateMockChannelIdColumns = (): MockChannelIdColumns => mockIdColumns(appConfig.channelEntityTypes) as MockChannelIdColumns;
 
-/** Generates the hierarchy-derived channel ID columns carried by one product entity. */
+/** One mock id per ancestor channel id column of a product type. */
 export const generateMockEntityChannelIdColumns = <E extends ProductEntityType>(entityType: E): MockEntityChannelIdColumns<E> =>
   mockIdColumns(hierarchy.getOrderedAncestors(entityType)) as MockEntityChannelIdColumns<E>;
 

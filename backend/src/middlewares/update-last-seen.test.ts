@@ -61,11 +61,9 @@ describe('updateLastSeenAt', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(warn).toHaveBeenCalledWith('Last seen stamp failed', { actorId, err });
 
-    // Every further request in the window leaves the database alone.
     for (let request = 0; request < 20; request++) updateLastSeenAt(actorId);
     expect(write).toHaveBeenCalledTimes(1);
 
-    // The next window writes again.
     vi.advanceTimersByTime(throttleMs + 1000);
     updateLastSeenAt(actorId);
     expect(write).toHaveBeenCalledTimes(2);

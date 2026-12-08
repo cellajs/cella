@@ -1,16 +1,12 @@
 import { useState } from 'react';
 
 interface UseInViewOptions {
-  /** Stop observing after the first intersection, so `inView` stays true. */
+  /** Latches `inView` at the first intersection. */
   once?: boolean;
-  /** Visible fraction that counts as in view, passed to IntersectionObserver as `threshold`. */
   threshold?: number;
 }
 
-/**
- * Tracks whether an element intersects the viewport. Returns a callback ref, so it follows an element that mounts
- * late or remounts; a detached element reads as out of view unless `once` already latched it.
- */
+/** Returns a callback ref to follow an element that mounts late or remounts. */
 export function useInView({ once, threshold = 0 }: UseInViewOptions = {}) {
   const [inView, setInView] = useState(false);
 

@@ -18,25 +18,22 @@ import { findUserById } from '#/modules/user/user-queries';
 import type { EntityModel } from '#/tables';
 import { log } from '#/utils/logger';
 
-/** One mail's invitations, of one channel, role and inviter, each with the link minted for it when no account holds its address. */
+/** One mail's invitations; `rawToken` is set only when no account holds the address. */
 type MailBatch = { channel: EntityModel<ChannelEntityType>; group: (InvitationModel & { rawToken?: string })[] };
 
 interface MailInvitationsOpts {
   /** Pending invitations of one organization. */
   ids: string[];
-  /** Whose default language an address without an account reads, and whose name a mail about a channel below it gives. */
+  /** Gives the language for an address without an account, and the name for a mail about a channel below it. */
   organization: { defaultLanguageCode: string; name: string };
-  /** The manager whose request sends the mails, stamped as the rows' sender; none for a publish or an invitee's own resend. */
+  /** The manager who sends the mails, stamped as the rows' sender; none for a publish or an invitee's own resend. */
   by?: UserId;
 }
 
 /**
- * Mails pending membership invitations: one no account holds with a fresh link that replaces its earlier ones, one an
- * account holds without a link, since it is answered in-app. Each row is locked and read again in the transaction that
- * issues its link, so an answer committed first leaves it out and one committed after deletes the link with the row.
- * A mail goes out per channel, role and inviter and names the inviter, whoever sends it. Once it went out, `mailedAt`
- * and the address's waitlist request are stamped; a failed one stamps nothing, so the invitation can be sent again.
- * @returns The invitations whose mail went out; one left out was answered meanwhile, or its mail failed.
+ * Mails pending invitations, with a fresh link only for an address no account holds: an account holder answers in-app.
+ * Rows are locked while links are issued: an earlier answer leaves its row out, a later answer deletes the link.
+ * @returns The invitations mailed; a failed mail stamps nothing, and its invitation can be sent again.
  */
 async function mailInvitations(ctx: DbContext, { ids, organization, by }: MailInvitationsOpts) {
   if (!ids.length) return [];
@@ -82,15 +79,15 @@ async function mailInvitations(ctx: DbContext, { ids, organization, by }: MailIn
 interface MailWithinCapsOpts extends Omit<MailInvitationsOpts, 'ids'> {
   /** Pending invitations of one organization. */
   invitations: { id: string; email: string }[];
-  /** What a take before the caller's row writes reserved; without it the caps are taken here for every address. */
+  /** Mails reserved by a take before the caller's row writes; without it the caps are taken here for every address. */
   taken?: TakenInvitationMails;
 }
 
 /**
- * Mails invitations within their tenant's caps, the one path every invitation mail takes: an address the tenant mailed
- * in the last day gets nothing and its link keeps working, and an address whose mail did not go out gets its day back.
+ * Mails invitations under the tenant's caps, the one path every membership invitation's mail takes.
+ * An address mailed in the last day gets nothing; its link keeps working.
  * @returns The invitations whose mail went out.
- * @throws AppError 429 `invitation_limit_reached` past the tenant's daily mails, from a take made here; nothing is sent.
+ * @throws AppError 429 `invitation_limit_reached` past the daily mails, when the caps are taken here; nothing is sent.
  */
 export async function mailWithinCaps(ctx: DbContext & InvitationMailsContext, { invitations, taken, ...opts }: MailWithinCapsOpts) {
   const take = taken ?? (await takeInvitationMails(ctx, { mailNow: invitations.map(({ email }) => email) }));
@@ -113,9 +110,8 @@ interface MailHeldInvitationsOpts extends Pick<MailInvitationsOpts, 'organizatio
 }
 
 /**
- * Mails the invitations held while their channel was a draft. Their release to pending is the claim, so of two publish
- * calls only one mails them, and one whose mail fails waits as pending for a resend. No cap is taken here: their mails
- * counted toward the tenant's day when they were made. Each keeps its sender: the publish vouches for none.
+ * Mails invitations held during the channel's draft; their release to pending lets only one publish mail them.
+ * A failed mail waits as pending for a resend; no cap is taken, as each counted toward the tenant's day when made.
  */
 export async function mailHeldInvitations(ctx: DbContext & InvitationMailsContext, { channelIds, organization }: MailHeldInvitationsOpts) {
   const released = await releaseHeldInvitations(ctx, { channelIds });

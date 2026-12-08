@@ -37,10 +37,7 @@ function readableSpanToSpanData(span: ReadableSpan): SpanData {
   };
 }
 
-/**
- * Converts each ReadableSpan to SpanData, pushing it into a SpanStore and firing the callback,
- * so the frontend devtools UI and CDC debug logging both read OTel spans.
- */
+/** Converts each ended OTel span to `SpanData` for a `SpanStore` and an `onSpanEnd` callback. */
 export function createSpanStoreProcessor(options: SpanStoreProcessorOptions): SpanProcessor {
   const { store, onSpanEnd } = options;
 

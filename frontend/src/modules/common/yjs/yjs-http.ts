@@ -6,53 +6,46 @@ import type { UnsaveableReason } from '~/query/local-user-db';
 
 /** How long the socket may take to sync after starting before HTTP takes over, while the API answers. */
 export const wsSyncDeadlineMs = 5_000;
-/** How often a connection an editor holds pulls peers' edits while the tab is visible. */
+/** Pull interval for peers' edits while an editor holds the connection and the tab is visible. */
 const httpPullMs = 10_000;
 /** Local edits wait this long for more before one post carries them all, and never longer than `httpPushMaxWaitMs`. */
 const httpPushDebounceMs = 500;
 const httpPushMaxWaitMs = 2_000;
 /**
- * The most update bytes one post carries, under the API's 1 MB body limit once base64url-encoded. Matches the push route's limit.
+ * Matches the push route's limit: under the API's 1 MB body limit once base64url-encoded.
  * @testSeam
  */
 export const httpChunkBytes = 512 * 1024;
 /** Focus, or the tab turning visible, pulls at most this often. */
 const httpPullGapMs = 2_000;
-/** A failed request is retried after 1 s, doubling up to the minute the routes' limiter counts a caller in. */
+/** A failed request retries after 1 s, doubling up to 60 s: the routes' limiter counts a caller per minute. */
 const httpRetryMs = 1_000;
 const httpRetryMaxMs = 60_000;
 
-/** What a link asks of its connection. */
 interface HttpLinkHandlers {
   /** The ledger changed: the connection checks whether the server now holds every edit. */
   onChange(): void;
-  /**
-   * The routes' final answer: the entity was deleted (404), edit rights are gone (403), the update is refused (400,
-   * 413), or the server holds another generation of the document (409, or a pull). The link left already.
-   */
+  /** Runs on the routes' final answer, after the link left. */
   onEnd(reason: UnsaveableReason): void;
 }
 
-/** A connection's HTTP transport while the relay is out of reach: it pulls peers' edits and posts its own through the API's routes. */
+/** A connection's HTTP transport while the relay is out of reach: pulls peers' edits and posts its own. */
 export interface HttpLink {
-  /**
-   * Pulls, then posts the handshake update when unsynced. Resolves true once a pull answered; a failed pull is retried
-   * with backoff, so it resolves false only when the link left first or a final answer ended it.
-   */
+  /** Resolves true once a pull answered, false only when the link left first or a final answer ended it. */
   enter(): Promise<boolean>;
-  /** Stops pulling and posting, and forgets what it queued: the next handshake, over either transport, carries the document. A post in flight still settles. */
+  /** Drops queued edits, which the next handshake on either transport carries. A post in flight still settles. */
   leave(): void;
-  /** Queues a local edit for the next post; while the link is out, it is kept for the next handshake's batches. */
+  /** Queues a local edit for the next post, or for the next handshake's batches while the link is out. */
   queue(update: Uint8Array): void;
   /** True once the handshake is proven, nothing is queued and no post is in flight. */
   readonly clean: boolean;
 }
 
-/** What a failed request means: a final answer, a 409 naming the generation that holds (null: no document), or one to retry. */
+/** A 409's `generation` is the server's current generation, or null when the server holds no document. */
 type Failure = { kind: 'end'; reason: Exclude<UnsaveableReason, 'replaced'> } | { kind: 'conflict'; generation: string | null } | { kind: 'retry' };
 
 function classify(error: unknown): Failure {
-  // A network failure, which the API client follows with a connectivity check, or an answer that failed validation.
+  // A network failure, or an answer that failed validation.
   if (!(error instanceof ApiError)) return { kind: 'retry' };
   if (error.status === 403) return { kind: 'end', reason: 'denied' };
   if (error.status === 404) return { kind: 'end', reason: 'deleted' };
@@ -67,10 +60,7 @@ function classify(error: unknown): Failure {
 
 const retryDelay = (attempt: number) => Math.min(httpRetryMs * 2 ** attempt, httpRetryMaxMs);
 
-/**
- * Merges consecutive updates into posts of at most `cap` bytes, in order. An update larger than `cap` cannot go over
- * HTTP: it is left out, counted in `oversize`, and waits for the socket, which takes up to 2 MB.
- */
+/** Merges updates in order into posts of up to `cap` bytes; a bigger update waits for the socket, which takes 2 MB. */
 function batchUpdates(updates: Uint8Array[], cap = httpChunkBytes): { batches: Uint8Array[]; oversize: number } {
   const batches: Uint8Array[] = [];
   let oversize = 0;
@@ -79,7 +69,7 @@ function batchUpdates(updates: Uint8Array[], cap = httpChunkBytes): { batches: U
   const close = () => {
     if (group.length === 0) return;
     const merged = group.length === 1 ? group[0] : Y.mergeUpdates(group);
-    // A merge that grew past the cap sends the group as it came: each update fits.
+    // A merge that grew past the cap sends the group unmerged: each update fits.
     if (merged.length <= cap) batches.push(merged);
     else batches.push(...group);
     group = [];
@@ -99,9 +89,8 @@ function batchUpdates(updates: Uint8Array[], cap = httpChunkBytes): { batches: U
 }
 
 /**
- * The HTTP link of one connection's document. Its ledger: a post's 200 is that update's `Saved`, and the handshake's
- * 200 proves the server holds the whole document as it stood when the handshake was encoded. One post is in flight at
- * a time, and none is aborted: a 200 that arrives after the link left still proves the rows it covered.
+ * Ledger: a post's 200 is its update's `Saved`; the handshake's 200 proves the server holds the document as encoded.
+ * Posts go one at a time and are never aborted: a 200 after the link left still proves the rows it covered.
  */
 export function createHttpLink(conn: YjsConnection, handlers: HttpLinkHandlers): HttpLink {
   const doc = conn.yDoc;
@@ -110,19 +99,18 @@ export function createHttpLink(conn: YjsConnection, handlers: HttpLinkHandlers):
   let currentSession = 0;
   let active = false;
   let entering: Promise<boolean> | null = null;
-  // Pending until the server proves it holds the document; held when the document is too large to post.
+  // `held` when the document is too large to post.
   let handshake: 'pending' | 'proven' | 'held' = 'pending';
   // The server's state vector as the last pull answered it.
   let serverVector: Uint8Array | undefined;
-  // Local edits the handshake did not cover, waiting for a post.
   let queued: Uint8Array[] = [];
-  // A queued edit too large to post: it waits for the socket.
+  // True when a queued edit is too large to post and waits for the socket.
   let oversized = false;
   let posting = false;
   let inFlight = 0;
   let pulling: { session: number; done: Promise<boolean> } | null = null;
   let lastPullAt = Number.NEGATIVE_INFINITY;
-  // The current session's entering pull answered, so its handshake may be encoded.
+  // True once the current session's entering pull answered: its handshake may be encoded.
   let entered = false;
   let pullTimer: ReturnType<typeof setInterval> | undefined;
   let debounceTimer: ReturnType<typeof setTimeout> | undefined;
@@ -146,7 +134,6 @@ export function createHttpLink(conn: YjsConnection, handlers: HttpLinkHandlers):
       backoffs.add(cancel);
     });
 
-  /** A final answer: the link leaves, and the connection ends or rebuilds. */
   const finish = (reason: UnsaveableReason) => {
     link.leave();
     handlers.onEnd(reason);
@@ -157,7 +144,7 @@ export function createHttpLink(conn: YjsConnection, handlers: HttpLinkHandlers):
     try {
       const answer = await pullYjsDiff(conn.scope, Y.encodeStateVector(doc));
       if (!isCurrent(session)) return false;
-      // The first answer names the generation, as the relay's `Generation` frame does; another one later is a reseed.
+      // The first answer sets the generation, like the relay's `Generation` frame; a later new generation is a reseed.
       if (conn.generation === null) conn.generation = answer.generation;
       else if (answer.generation !== conn.generation) {
         finish('replaced');
@@ -185,7 +172,7 @@ export function createHttpLink(conn: YjsConnection, handlers: HttpLinkHandlers):
     return current.done;
   };
 
-  /** Pulls until the API answers, backing off between failures; false once the link left or a final answer ended it. */
+  /** Pulls until the API answers; false once the link left or a final answer ended it. */
   const pullUntilAnswered = async (session: number) => {
     for (let attempt = 0; isCurrent(session); attempt++) {
       if (await pullOnce(session)) return isCurrent(session);
@@ -194,7 +181,7 @@ export function createHttpLink(conn: YjsConnection, handlers: HttpLinkHandlers):
     return false;
   };
 
-  /** Posts one update until the server holds it: true on its 200, also after the link left; false once the link left or a final answer ended it. */
+  /** True on the update's 200, even if the link left meanwhile; false on a final answer or once the link left. */
   const post = async (update: Uint8Array, session: number): Promise<boolean> => {
     const generation = conn.generation;
     // A pull precedes every post and sets the generation.
@@ -232,10 +219,7 @@ export function createHttpLink(conn: YjsConnection, handlers: HttpLinkHandlers):
     }
   };
 
-  /**
-   * Posts what the server lacks after the entering pull. With nothing unsynced it is proven at once. Too large for one
-   * post, the queued edits go first in batches, then a pull and the rest as one diff; a rest still too large holds it.
-   */
+  /** Posts the diff the server lacks; a diff too large for one post sends the queued edits in batches first. */
   const runHandshake = async (session: number): Promise<boolean> => {
     const backlog = queued;
     queued = [];
@@ -285,7 +269,7 @@ export function createHttpLink(conn: YjsConnection, handlers: HttpLinkHandlers):
     } finally {
       posting = false;
       handlers.onChange();
-      // A session entered while this one still posted found the pump busy; its turn comes now.
+      // A session that entered while these posts ran found the pump busy: the newer session pumps now.
       if (active && entered && currentSession !== session) void pump(currentSession);
     }
   };

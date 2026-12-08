@@ -1,4 +1,4 @@
-/** A JSON Merge Patch (RFC 7396) of `T`: every member optional, `null` removes it, an object member a patch of its own. */
+/** A JSON Merge Patch (RFC 7396) of `T`: `null` removes a member, an object member is a patch of its own. */
 export type MergePatch<T> = {
   [K in keyof T]?:
     | (NonNullable<T[K]> extends readonly unknown[] ? T[K] : NonNullable<T[K]> extends object ? MergePatch<NonNullable<T[K]>> : T[K])
@@ -22,8 +22,7 @@ const mergeObject = (target: Record<string, unknown>, patch: Record<string, unkn
 };
 
 /**
- * Applies a JSON Merge Patch (RFC 7396) to a stored object: an object member merges into the stored one key by key,
- * `null` removes a key, and an array or a scalar replaces the stored value. A key the patch leaves out keeps its value.
+ * Applies a JSON Merge Patch (RFC 7396) to a stored object.
  * @returns A new object, without the keys a `null` removed: their reader fills the default.
  */
 export const applyMergePatch = <T extends object>(target: T, patch: MergePatch<T>): T =>

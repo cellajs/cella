@@ -19,8 +19,8 @@ vi.mock('#/modules/memberships/operations/end-brought-along-memberships', () => 
 
 const org = 'org-brought-along';
 
-/** A delete as the CDC worker hands it to the API, with the fields the listeners read. */
-const deleted = (entityType: string | null, rowData: Record<string, unknown>, formerMemberIds?: string[]) =>
+/** A delete in the shape CDC hands to the API. */
+const deleted = (entityType: string | null, rowData: Record<string, unknown>) =>
   ({
     id: `activity-${String(rowData.id)}`,
     type: `${entityType ?? 'membership'}.deleted`,
@@ -34,7 +34,6 @@ const deleted = (entityType: string | null, rowData: Record<string, unknown>, fo
     rows: null,
     trace: null,
     stx: null,
-    formerMemberIds,
   }) as unknown as ActivityEvent; // A fixture of the fields the listeners read, not a whole activity row.
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
@@ -48,11 +47,10 @@ describe('memberships listeners: a membership below the organization ends', () =
     expect(vi.mocked(endBroughtAlongMemberships).mock.calls).toEqual([[{ organizationId: org, userIds: ['user-a'] }]]);
   });
 
-  it("checks those a channel's delete names, whose memberships went with it unannounced", async () => {
-    activityBus.emit(deleted('project', { id: 'project-1', organizationId: org }, ['user-a', 'user-b']));
-    activityBus.emit(deleted('project', { id: 'project-2', organizationId: org }));
+  it("checks the whole organization on a channel's delete, and once more for the deletes that arrive while it reads", async () => {
+    for (const id of ['project-1', 'project-2', 'project-3']) activityBus.emit(deleted('project', { id, organizationId: org }));
     await settle();
 
-    expect(vi.mocked(endBroughtAlongMemberships).mock.calls).toEqual([[{ organizationId: org, userIds: ['user-a', 'user-b'] }]]);
+    expect(vi.mocked(endBroughtAlongMemberships).mock.calls).toEqual([[{ organizationId: org }], [{ organizationId: org }]]);
   });
 });

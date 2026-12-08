@@ -12,13 +12,12 @@ type ChannelRow = { id: string; entityType: ChannelEntityType };
 interface DeleteChannelsProps<TRow extends ChannelRow> extends Pick<DeleteItemsProps<TRow, TRow[]>, 'callback'> {
   /** Channels of one type, at least one. */
   channels: TRow[];
-  /** Sends the delete of rows of one organization, of one tenant for organizations. */
+  /** Deletes rows that share one organization, or one tenant when they are organizations. */
   send: (channels: TRow[]) => Promise<unknown>;
-  /** The type's label-form noun, such as `c:organization`. */
+  /** The type's label-form noun. */
   resource: TKey;
 }
 
-/** Delete confirmation for channels of one type: they leave every list, and their details go once nothing reads them. */
 export function DeleteChannels<TRow extends ChannelRow>({ channels, send, ...props }: DeleteChannelsProps<TRow>) {
   const queryClient = useQueryClient();
   const keys = createEntityKeys(channels[0].entityType);

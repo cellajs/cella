@@ -22,7 +22,6 @@ import { scrollBehavior } from '~/utils/reduced-motion';
 
 const { navBar, menu } = appConfig.navigation;
 
-/** The organization a phone's menu per organization opens on, as its switcher would pick it. */
 function phoneMenuOrganization() {
   if (menu !== 'perOrganization') return undefined;
   const organizations = menuOrganizations(buildMenuFromCache(getCurrentUser().id));
@@ -31,7 +30,7 @@ function phoneMenuOrganization() {
 
 type FloatingNavConfig = { left: NavItemId[]; right: NavItemId[]; ownerPathname?: string };
 
-/** Floating nav buttons across matches, plus the owning route's path, which resets the floating nav on page change. */
+/** `ownerPathname` resets the floating nav when the page changes. */
 const serializeFloatingNavConfig = (matches: { pathname: string; staticData: StaticDataRouteOption }[]) => {
   const left = new Set<NavItemId>();
   const right = new Set<NavItemId>();
@@ -43,7 +42,7 @@ const serializeFloatingNavConfig = (matches: { pathname: string; staticData: Sta
   return JSON.stringify({ left: [...left], right: [...right], ownerPathname } satisfies FloatingNavConfig);
 };
 
-// The bar's buttons in their order; the template's leave home out, as the menu header links home
+// In `barItemIds` order; the template's default leaves out home because the menu header links home
 const barNavItems = barNavItemsFor(barItemIds, true);
 
 function BottomBarNav({ onNavItemClick }: { onNavItemClick: TriggerNavItemFn }) {
@@ -94,7 +93,7 @@ export function AppNav() {
   const triggerNavItem: TriggerNavItemFn = (id, ref) => {
     const triggerRef = ref || { current: document.activeElement instanceof HTMLButtonElement ? document.activeElement : null };
 
-    // On desktop the menu button turns a sheet of one organization into the full menu; on mobile it holds the switcher
+    // On desktop the menu button turns a one-organization sheet into the full menu; a phone's menu holds the switcher
     if (id === navSheetOpen && (isMobile || !navigationStore.getState().navSheetOrganizationId)) return closeNavSheet();
 
     const navItem: NavItem = navItems.find((item) => item.id === id)!;
@@ -103,16 +102,16 @@ export function AppNav() {
 
     if (navItem.href) {
       if (!navigationStore.getState().keepNavOpen) closeNavSheet();
-      // On the page already, the press takes it back to the top
+      // Already on that page: the press scrolls back to the top
       if (router.state.location.pathname === navItem.href) return window.scrollTo({ top: 0, behavior: scrollBehavior() });
       return navigate({ to: navItem.href });
     }
 
-    // A phone's menu holds its organization from the start, so a wider screen keeps it beside its rail button
+    // Only a phone's menu opens on an organization: a wider screen keeps the organization beside its rail button
     openItemSheet(navItem, triggerRef, id === 'menu' && isMobile ? phoneMenuOrganization() : undefined);
   };
 
-  // Opens the organization's menu sheet, over its lobby when the page is another organization's; a second press closes it
+  // Opens the organization's menu sheet, over its lobby when the page is another organization's
   const triggerOrganization: TriggerOrganizationFn = (organization, triggerRef) => {
     const { navSheetOpen: openItemId, navSheetOrganizationId } = navigationStore.getState();
     if (openItemId === 'menu' && navSheetOrganizationId === organization.id) return closeNavSheet();
@@ -122,7 +121,7 @@ export function AppNav() {
     openOrganizationLobby(organization);
   };
 
-  // Without a nav bar the menu is the navigation: beside the page on every screen above a phone, whatever the preference
+  // Without a nav bar, the menu stays beside the page on screens above a phone and ignores `keepOpenPreference`
   const isMenuAlwaysOpen = !navBar && !isMobile;
 
   useEffect(() => {
@@ -132,14 +131,14 @@ export function AppNav() {
     if (navigationStore.getState().keepNavOpen !== shouldPin) setKeepNavOpen(shouldPin);
   }, [isMenuAlwaysOpen, isDesktop, keepOpenPreference, navSheetOpen, setKeepNavOpen]);
 
-  // Reopens the menu after another nav sheet closes over it
+  // Reopens the menu after another nav sheet on top of it closes
   useEffect(() => {
     if (!isMenuAlwaysOpen || navSheetOpen) return;
     const menuItem: NavItem | undefined = navItems.find((item) => item.id === 'menu');
     if (menuItem) openItemSheet(menuItem, { current: null });
   }, [isMenuAlwaysOpen, navSheetOpen]);
 
-  // A primitive select: matches are new objects on every router write, so selecting them would re-render on each URL change.
+  // A string select: selecting `matches`, new objects on every router write, would re-render on each URL change.
   const floatingNavConfigJson = useRouterState({ select: (state) => serializeFloatingNavConfig(state.matches) });
   const floatingNavConfig: FloatingNavConfig = JSON.parse(floatingNavConfigJson);
   // Without a nav bar the floating menu button is the way into the navigation on every page

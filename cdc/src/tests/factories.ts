@@ -6,10 +6,7 @@ import type { ProductRow } from '../services/api-messages';
 import type { PendingEvent, TableMeta } from '../types';
 import { channelIdColumnKeys } from '../utils/channel-columns';
 
-/**
- * A DML message as the pgoutput plugin delivers it: snake_case columns, the old image on updates and deletes. The cast
- * stands in for the relation metadata the plugin adds, which nothing under test reads.
- */
+/** A DML message as pgoutput delivers it; the cast stands in for relation metadata that nothing under test reads. */
 export function dmlMessage(
   tag: 'insert' | 'update' | 'delete',
   table: string,
@@ -20,20 +17,17 @@ export function dmlMessage(
   return { tag, relation: { name: table }, new: row, old: oldRow ?? null } as unknown as DmlMessage;
 }
 
-/**
- * A table's registry entry with only what the pipeline reads: its kind, its type (a synthetic hierarchy's too) and the
- * drizzle table's SQL name, `${type}s`. The cast covers the rest of the table and the column map.
- */
+/** A registry entry with only what the pipeline reads; the cast covers the rest of the table and the column map. */
 export const tableMetaOf = (kind: TableMeta['kind'], type: string): TableMeta =>
   ({ kind, type, table: { [Symbol.for('drizzle:Name')]: `${type}s` }, auditedColumns: [] }) as unknown as TableMeta;
 
 const defaultEntity: NonNullable<CdcActivity['entityType']> = 'attachment';
 const defaultTable = 'attachments';
 
-/** The seeded mock is the same on every call, and reseeding faker for each one is slow in a test of many changes, so it is built once. */
+/** Built once: the seeded mock never changes, and reseeding faker per call slows a test of many changes. */
 let cdcActivityDefaults: CdcActivity | undefined;
 
-/** Activity with explicit test-friendly defaults, based on the backend mockActivity shape and named in every channel. */
+/** A CDC activity with test defaults from the backend `mockActivity`, with a key for every channel id column. */
 export function mockCdcActivity(overrides: Partial<CdcActivity> = {}): CdcActivity {
   cdcActivityDefaults ??= {
     ...recordFromKeys(channelIdColumnKeys, () => null),
@@ -82,7 +76,7 @@ export function mockParseResult(
 
 type Row = Record<string, unknown> & { id?: string };
 
-/** A change as the transaction buffer hands it on, in a source transaction of its own that commits at the change's position. */
+/** A change as the transaction buffer hands it on, alone in a source transaction that commits at its LSN. */
 export const pendingEvent = (lsn: string, result: ParseMessageResult): PendingEvent => ({
   lsn,
   commitLsn: lsn,
@@ -92,10 +86,7 @@ export const pendingEvent = (lsn: string, result: ParseMessageResult): PendingEv
   result,
 });
 
-/**
- * A parsed change of one row as the pipeline hands it on; the activity's organization defaults to the row's. A row of
- * an entity names its host column, null, as the replication stream carries every column.
- */
+/** A parsed change; an entity row gets its host column null, since the replication stream carries every column. */
 export function changeEvent({
   tableMeta,
   action,

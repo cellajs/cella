@@ -4,7 +4,6 @@ import { useCopyToClipboard } from '~/hooks/use-copy-to-clipboard';
 import { CopiedIcon } from '~/modules/common/copied-icon';
 import { Button } from '~/modules/ui/button';
 
-/** A secret the user copies or types once: shown in full, wrapping, selectable, with a copy button. */
 export function SecretBox({ value }: { value: string }) {
   const { t } = useTranslation();
   const { copied, copyToClipboard } = useCopyToClipboard();

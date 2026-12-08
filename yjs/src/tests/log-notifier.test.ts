@@ -63,7 +63,7 @@ describe('log notifier', () => {
     notifier.queue(one, 2);
     notifier.queue(two, 3);
     await vi.advanceTimersByTimeAsync(500);
-    // The first send waits, as a notify waits for the cluster-wide lock: no second one takes another pool connection.
+    // The first send waits like a notify on the cluster-wide lock: no second send takes another pool connection.
     expect(send).toHaveBeenCalledTimes(1);
     held.release();
     await vi.advanceTimersByTimeAsync(50);

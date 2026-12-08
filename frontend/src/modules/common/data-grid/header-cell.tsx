@@ -96,7 +96,7 @@ export function HeaderCell<R, SR>({
     }
   }
 
-  // Row 1 explicitly: the measuring cells hold row 1 of every column track, and an auto-placed header would drop below them
+  // The measuring cells hold row 1 of every column track: an auto-placed header would drop below them
   const style: React.CSSProperties = { ...getCellStyle(column), gridRowStart: 1, paddingInlineStart: getMergedHeaderPadding(column) };
 
   const content = column.renderHeaderCell({ column, sortDirection, priority, tabIndex: childTabIndex });
@@ -136,7 +136,6 @@ function ResizeHandle<R, SR>({ column, onColumnResize }: ResizeHandleProps<R, SR
     const headerCell = currentTarget.parentElement!;
     const { right, left } = headerCell.getBoundingClientRect();
     resizingOffsetRef.current = right - event.clientX;
-    // Capture stable left edge for consistent width calculation during overflow
     initialLeftRef.current = left;
   }
 

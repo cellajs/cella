@@ -20,7 +20,7 @@ type MockTenantEntityColumns<T extends TenantEntityType> = {
 
 type MockTenantEntityColumnOptions = Partial<Omit<MockTenantEntityColumns<TenantEntityType>, 'entityType'>>;
 
-/** Mirrors `tenantEntityColumns`. Runs inside the caller's faker seed, so composing it needs no nested reset. */
+/** Mirrors `tenantEntityColumns`, drawing from the caller's faker seed. */
 const mockTenantEntityColumns = <T extends TenantEntityType>(
   entityType: T,
   options: MockTenantEntityColumnOptions = {},
@@ -49,7 +49,7 @@ type MockProductColumns<T extends ProductEntityType> = MockTenantEntityColumns<T
 
 type MockProductColumnOptions = Partial<Omit<MockProductColumns<ProductEntityType>, 'entityType'>>;
 
-/** Mirrors `productColumns`. Entity-specific and hierarchy-derived columns stay in the owning module. */
+/** Mirrors `productColumns`; an entity's own and hierarchy-derived columns come from its module's mock. */
 export const mockProductColumns = <T extends ProductEntityType>(entityType: T, options: MockProductColumnOptions = {}): MockProductColumns<T> => {
   const createdBy = options.createdBy === undefined ? mockUuid() : options.createdBy;
   return {
@@ -84,7 +84,7 @@ type MockChannelColumnOptions = Partial<Omit<MockChannelColumns<ChannelEntityTyp
   channelIds?: Partial<EntityIdColumns<ChannelEntityType, string>>;
 };
 
-/** Mirrors `channelColumns` including the generated path; `channelIds` only feeds the DB path rule. */
+/** Mirrors `channelColumns`, generated `path` included; `channelIds` serve only to compute `path`. */
 export const mockChannelColumns = <T extends ChannelEntityType>(entityType: T, options: MockChannelColumnOptions = {}): MockChannelColumns<T> => {
   const base = mockTenantEntityColumns(entityType, options);
   return {

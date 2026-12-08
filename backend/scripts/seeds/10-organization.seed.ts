@@ -18,7 +18,7 @@ import { textDocument } from './description-document';
 import { membersPerOrganization, tenantCount } from './organization.app';
 import { toBatches } from './seed-volume';
 
-// Set mock context for seed script - UUIDs get '00000000-' prefix, nanoids get 'gen-' prefix
+// UUIDs get a '00000000-' prefix and nanoids a 'gen-' prefix
 setMockContext('script');
 
 // Seed scripts use admin connection for privileged operations
@@ -37,24 +37,22 @@ const isOrganizationSeeded = async () => {
 export const organizationsSeed = async () => {
   const spinner = startSpinner('Seeding organizations...');
 
-  // Records already exist → skip seeding
   if (await isOrganizationSeeded()) {
     warnSpinner('Organizations table not empty → skip seeding');
     return;
   }
 
-  // Create tenants (one organization each, matching the one-organization-per-tenant constraint)
+  // One organization per tenant: a constraint allows no more
   const tenantRecords = Array.from({ length: tenantCount }, (_, i) => ({
     name: `Tenant ${i + 1}`,
     createdBy: defaultAdminUser.id,
   }));
   const tenants = await db.insert(tenantsTable).values(tenantRecords).returning().onConflictDoNothing();
 
-  // Make organizations - one per tenant (1 tenant = 1 org)
   // Set createdBy to admin so system admin can access all orgs via RLS (createdBy match)
   const organizationRecords = mockMany(mockOrganization, tenantCount * ORGANIZATIONS_PER_TENANT).map((org, i) => ({
     ...org,
-    tenantId: tenants[Math.floor(i / ORGANIZATIONS_PER_TENANT)].id, // one org per tenant
+    tenantId: tenants[Math.floor(i / ORGANIZATIONS_PER_TENANT)].id,
     createdBy: defaultAdminUser.id,
     // The details editor reads only a block document: the mock's plain text opens as an empty editor
     welcomeText: textDocument(`Welcome to ${org.name}!`),
@@ -63,21 +61,18 @@ export const organizationsSeed = async () => {
 
   spinner.text = 'Seeding members and memberships...';
 
-  // Fetch the default admin user
   const [adminUser] = await db.select().from(usersTable).where(eq(usersTable.id, defaultAdminUser.id)).limit(1);
 
   const adminMemberships: InsertMembershipModel[] = [];
 
   for (const organization of organizations) {
-    // Make many users → Insert into the database, batched: thousands of ~20-column rows overrun the
-    // Postgres bind-parameter limit in one statement
+    // Batched: thousands of ~20-column rows overrun the Postgres bind-parameter limit in one statement
     const userRecords = mockMany(() => mockUser(), membersPerOrganization);
     const users: UserModel[] = [];
     for (const batch of toBatches(userRecords)) {
       users.push(...(await insertUsers({ var: { db } }, { users: batch, onConflictDoNothing: true })));
     }
 
-    // Make email row for each user, then insert into the database
     const emailRecords = users.map(mockEmail);
     for (const batch of toBatches(emailRecords)) {
       await db.insert(emailsTable).values(batch).onConflictDoNothing();
@@ -85,21 +80,18 @@ export const organizationsSeed = async () => {
 
     const membershipRecords = users.map((user) => mockChannelMembership('organization', organization, user));
 
-    // Insert memberships into the database
     for (const batch of toBatches(membershipRecords)) {
       await db.insert(membershipsTable).values(batch).onConflictDoNothing();
     }
 
-    // Add admin membership if the organization is in an even position
     addAdminMembership(adminUser, organization, adminMemberships);
   }
 
-  // Insert admin memberships into the database
   if (adminMemberships.length) {
     await db.insert(membershipsTable).values(adminMemberships).onConflictDoNothing();
   }
 
-  // One organization the seed admin administers starts as a draft, so publishing can be tried by hand
+  // One organization the seed admin administers starts as a draft: publishing can be tried by hand
   const draftOrganizationId = adminMemberships[0]?.channelId;
   if (draftOrganizationId && hierarchy.canDraft('organization')) {
     await db.update(organizationsTable).set({ publishedAt: null }).where(eq(organizationsTable.id, draftOrganizationId));
@@ -110,26 +102,17 @@ export const organizationsSeed = async () => {
   );
 };
 
-/**
- * Push an admin membership onto `adminMemberships` (mutates it), but only when the organization
- * is in an even position AND the existing admin-membership count is below the system limit.
- */
 const addAdminMembership = (adminUser: UserModel, organization: OrganizationModel, adminMemberships: InsertMembershipModel[]) => {
-  // Case: Organization is not in an even position → skip admin membership
   if (getMembershipOrderOffset(organization.id) % 2 !== 0) return;
 
-  // Case: Exceeded the system admin membership count → skip admin membership
   if (adminMemberships.length >= SYSTEM_ADMIN_MEMBERSHIP_COUNT) return;
 
-  // Make admin membership
   const membership = mockChannelMembership('organization', organization, adminUser);
 
-  // Adjust the admin membership: never hidden and always org admin, so every organization the seed admin
-  // belongs to shows in their menu and home feed, and they can administer each one
+  // Admin and not hidden: each of these organizations shows in the seed admin's menu and home feed
   membership.role = 'admin';
   membership.displayOrder = 1 + adminMemberships.length * 10;
 
-  // Add admin membership to the list
   adminMemberships.push(membership);
 };
 

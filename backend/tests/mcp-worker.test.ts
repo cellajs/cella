@@ -10,7 +10,6 @@ import { createTestClient, sdk } from './test-client';
 
 type Fetch = (request: Request) => Response | Promise<Response>;
 
-/** What the worker hands `serve`, so the test opens no port. */
 const worker = vi.hoisted(() => ({ fetch: undefined as Fetch | undefined }));
 
 vi.mock('@hono/node-server', async (importOriginal) => ({
@@ -29,10 +28,7 @@ vi.mock('#/lib/tracing', async (importOriginal) => {
   };
 });
 
-/**
- * Under singleVM the API process starts the MCP worker once it listens, so the API may have answered a request by
- * then. Hono takes no routes after its first request, so the worker serves an app of its own.
- */
+/** Hono takes no routes after its first request: under `singleVM` the MCP worker serves an app of its own. */
 describe('MCP worker folded into the API process', () => {
   afterAll(async () => (await import('#/modules/mcp/worker/mcp-worker-entry')).shutdownMcpWorker());
 
@@ -42,7 +38,7 @@ describe('MCP worker folded into the API process', () => {
 
     const { startMcpWorker } = await import('#/modules/mcp/worker/mcp-worker-entry');
     await startMcpWorker({ port: appConfig.services.mcp.port, inProcess: true });
-    // The API process owns telemetry and the shutdown: a handler of the worker's own would exit the process mid-cleanup.
+    // The API process owns telemetry and shutdown: a worker shutdown handler would exit the process mid-cleanup.
     expect(otel.start).not.toHaveBeenCalled();
     expect(setupGracefulShutdown).not.toHaveBeenCalled();
 

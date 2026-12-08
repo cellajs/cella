@@ -16,17 +16,17 @@ import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
 interface MenuSheetHiddenToggleProps {
-  /** The type of the rows it folds: its label takes their size and weight. */
+  /** Type of the folded rows: the toggle's label matches their text size and weight. */
   entityType: ChannelEntityType;
   isSubmenu?: boolean;
   onToggle: () => void;
-  /** Which rows it folds: the hidden ones, or the archived ones, which nothing drops on. */
+  /** Nothing drops on an `archived` toggle. */
   variant?: 'hidden' | 'archived';
   count: number;
   isOpen: boolean;
-  /** The channels its unseen count adds up; none while the menu is edited. */
+  /** Channels the unseen count sums; absent while the menu is edited. */
   channelIds?: string[];
-  /** The rows that may drop on it to cross, active and hidden; none outside edit mode. */
+  /** Rows that may drop on the toggle to cross; absent outside edit mode. */
   dropItems?: UserMenuItem[];
 }
 
@@ -84,8 +84,7 @@ function MenuSheetHiddenToggle({
         variant="ghost"
         aria-expanded={isOpen}
         aria-label={isOpen || dropAction ? undefined : foldedToggleLabel(t, label, count, unseenCount)}
-        // Borderless: the icon centers on the avatars and dots above it, the label starts where their names do. Open, it
-        // keeps its resting look.
+        // Borderless: the icon centers on the avatars above and the label starts where their names do
         className={cn(
           'group/chevron-host text-faint-foreground hover:text-faint-foreground aria-expanded:text-faint-foreground aria-expanded:hover:bg-hover w-full gap-0 border-0 p-0 pr-3 ring-offset-0 transition duration-300 ring-inset group-data-[submenu=true]/hidden:h-8 aria-expanded:bg-transparent',
           dropAction && 'bg-muted aria-expanded:bg-muted ring-primary ring-2',
@@ -108,7 +107,7 @@ function MenuSheetHiddenToggle({
           className="ml-3 transition duration-200 group-data-[has-hidden=false]/hidden:hidden group-data-[hidden-visible=true]/hidden:rotate-180 motion-reduce:transition-none"
         />
       </Button>
-      {/* In a submenu it joins the last row above, down to 0.5625rem above the icon */}
+      {/* In a submenu the connector joins the last row above, down to 0.5625rem above the icon */}
       <SubmenuConnector className="-top-2 hidden h-4.25 group-data-[submenu=true]/hidden:flex" />
     </div>
   );
@@ -120,21 +119,19 @@ interface MenuSheetHiddenGroupProps extends MenuSheetHiddenToggleProps {
   children: ReactNode;
 }
 
-/** The Hidden row with the hidden rows behind it, or the Archived row with the archived ones, for a section or a row's submenu. */
+/** A Hidden or Archived toggle with its rows, in a section or a row's submenu. */
 export function MenuSheetHiddenGroup({ movesWithRow, children, ...toggleProps }: MenuSheetHiddenGroupProps) {
   const { count, isOpen } = toggleProps;
 
-  // The toggle carries its own state attributes: on this wrapper, a submenu's toggle inside an open Hidden list would
-  // also match the list's attributes
+  // State attributes sit on the toggle: on this wrapper, a submenu toggle in an open Hidden list would match them too
   return (
     <div>
-      {/* Not a row with a layoutId, so it gets its own layout animation to travel with the rows a hide or show
-          shifts; only then, so other changes of place stay instant */}
+      {/* Travels with the rows a hide or show shifts; `layoutDependency` keeps other changes of place instant */}
       <motion.div layout="position" layoutDependency={movesWithRow ? undefined : count}>
         <MenuSheetHiddenToggle {...toggleProps} />
       </motion.div>
       <AnimatePresence initial={false}>
-        {/* Empty, it has nothing to fold: kept open, a first hidden row moves in without waiting for it to unfold */}
+        {/* An empty list stays open, which lets a first hidden row move in without waiting for an unfold */}
         {(isOpen || !count) && (
           <motion.ul key="hidden" {...menuListMotion}>
             {children}

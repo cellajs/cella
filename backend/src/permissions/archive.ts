@@ -10,11 +10,7 @@ export interface ArchiveContext {
   var: Partial<Pick<Env['Variables'], 'archivedChannelIds'>>;
 }
 
-/**
- * The archived ids of a context without `orgGuard`. `archiveCloses` asks them only for a write with an ancestor below the
- * organization, and such a write on that context means a route was defined without its guard: a server error, as
- * `requestOrganization` answers.
- */
+/** For a context without `orgGuard`: a write with an ancestor below the organization means a route lacks its guard. */
 const unguardedArchive: ReadonlySet<string> = new (class extends Set<string> {
   override has(): boolean {
     throw new AppError(500, 'server_error', 'error', { meta: { reason: 'Archive check without the organization guard' } });
@@ -22,7 +18,7 @@ const unguardedArchive: ReadonlySet<string> = new (class extends Set<string> {
 })();
 
 /**
- * Whether an archived channel `row` lies in or below refuses `action`: the bulk split's form of {@link requireUnarchived}.
+ * Whether an archived channel at or above `row` refuses `action`; the bulk split's form of `requireUnarchived`.
  * @throws AppError 500 for a write with an ancestor below the organization on a context without `orgGuard`.
  */
 export const archiveClosesFor = (ctx: ArchiveContext, action: EntityActionType, row: RowToCheck): boolean =>
@@ -37,10 +33,7 @@ export const requireUnarchived = (ctx: ArchiveContext, action: EntityActionType,
   if (archiveClosesFor(ctx, action, row)) throw new AppError(403, 'channel_archived', 'warn', { entityType: row.entityType });
 };
 
-/**
- * Whether the channel or one above it is archived, which refuses joining it: for a join without `orgGuard`, such as an
- * invitation's accept or an LTI launch or import, which reads its organization's archived ids itself.
- */
+/** For a join without `orgGuard`: whether the channel or a channel above it is archived, which refuses the join. */
 export const archiveClosesJoin = async (ctx: DbContext, channel: MembershipEntity): Promise<boolean> => {
   const { organizationId } = channelIdColumnsOf(channel);
   const archivedChannelIds = await loadArchivedChannelIds(ctx, { tenantId: channel.tenantId, organizationId });

@@ -20,10 +20,9 @@ import type { SideEffectBlock, SideEffectProducer } from '../types';
 
 const { retention } = appConfig;
 
-/** Tombstones one batch removes; a commit between batches keeps each transaction small for the CDC worker. */
+/** Rows one batch writes; a commit between batches keeps each transaction small for CDC. */
 const tombstoneBatchSize = 1000;
 
-/** How long a partitioned table keeps its rows, as the migration's header and notes state it. */
 const keptFor = ({ period }: PartitionConfig) => (period ? `${retention[period]} days` : 'indefinite');
 
 /** The condition under which no live row of one host names the embedded row `e`, in its organization. */
@@ -35,9 +34,8 @@ const notNamedBy = ({ table, column, isArray }: HostReference): string =>
           WHERE h.deleted_at IS NULL AND h.organization_id = e.organization_id AND h.${column} = e.id)`;
 
 /**
- * The soft delete of one batch of rows of an owned embedding that no live host names. A row inside the
- * unreferenced-items period stays: its host may not be written yet, as with a file uploaded into a form. The
- * tombstone takes ids of its own in `stx`: with the last writer's, that writer's tab takes the delete for an echo.
+ * Soft-deletes one batch of an owned embedding's rows that no live host names, past the unreferenced-items period.
+ * The tombstone takes new `stx` ids: with the last writer's ids, that writer's tab would take the delete for an echo.
  */
 export const unreferencedBatchSql = ({ table, hosts }: UnreferencedRule): string => `UPDATE ${table} t
     SET deleted_at = now(), deleted_by = NULL, updated_at = now(), updated_by = NULL,
@@ -49,7 +47,6 @@ export const unreferencedBatchSql = ({ table, hosts }: UnreferencedRule): string
       LIMIT ${tombstoneBatchSize}
     )`;
 
-/** A loop inside the procedure that runs `statement` until it touches no row, a commit between batches. */
 const batchLoop = (statement: string): string => `LOOP
     ${statement};
     GET DIAGNOSTICS removed = ROW_COUNT;
@@ -57,7 +54,7 @@ const batchLoop = (statement: string): string => `LOOP
     IF commit_batches THEN COMMIT; END IF;
   END LOOP;`;
 
-/** The procedure's block for the owned embeddings; empty without one, which leaves the procedure of such an app as it was. */
+/** Empty without an owned embedding: such an app's procedure stays unchanged. */
 const unreferencedBlock =
   unreferencedRules.length === 0
     ? ''
@@ -66,10 +63,7 @@ const unreferencedBlock =
 
   `;
 
-/**
- * The soft delete of one batch of the rows an expiry rule ages out, as `unreferencedBatchSql` writes it, and the
- * queueing of their stored files for the cleanup: a soft delete fires no delete trigger.
- */
+/** Soft-deletes one batch an expiry rule ages out and queues its files: a soft delete fires no delete trigger. */
 export const expiryBatchSql = (rule: ExpiryRule): string => {
   const table = expiryTableOf(rule);
   const storage = storageColumnsOf(table);
@@ -92,7 +86,6 @@ export const expiryBatchSql = (rule: ExpiryRule): string => {
     FROM expired`;
 };
 
-/** The procedure's block for the expiry rules; empty without one. */
 const expiryBlock =
   expiryRules.length === 0
     ? ''
@@ -101,7 +94,7 @@ const expiryBlock =
 
   `;
 
-/** The procedure's opening block for the app's steps; empty without one, which leaves the procedure as it was. */
+/** Empty without an app step: the procedure stays unchanged. */
 const appStepsBlock =
   appRetentionSteps.length === 0
     ? ''
@@ -110,15 +103,10 @@ const appStepsBlock =
 
   `;
 
-/** The procedure the jobs worker's nightly `retention` job calls (`runRetention`). */
+/** The procedure the nightly `retention` job calls. */
 export const retentionProcedure = 'apply_retention';
 
-/**
- * Generates an idempotent, catalog-driven conversion of a table to native range partitions.
- * Constraints, indexes, and triggers are captured and replayed after the source table is
- * dropped because their schema-wide names would otherwise collide. A DEFAULT partition catches
- * rows outside every range; `apply_retention()` moves them into place.
- */
+/** Converts a table to native range partitions, a no-op once it is partitioned. */
 function generateTablePartitionSql(config: PartitionConfig): string {
   return `  -- ==========================================================================
   -- ${config.name.toUpperCase()}: convert to partitioned by RANGE (${config.partitionColumn})
@@ -200,11 +188,9 @@ function generateTablePartitionSql(config: PartitionConfig): string {
 `;
 }
 
-/** One `(table, column, interval, retention)` row per config for the procedure's VALUES list. */
 const configRow = (c: PartitionConfig): string =>
   `('${c.name}', '${c.partitionColumn}', interval '${c.interval}', ${c.period ? intervalOf(c.period) : 'NULL::interval'})`;
 
-/** One product table's tombstone loop inside the procedure. */
 const generateTombstoneSql = (table: string): string =>
   batchLoop(`DELETE FROM ${table} t USING (
       SELECT d.ctid FROM ${table} d
@@ -212,15 +198,7 @@ const generateTombstoneSql = (table: string): string =>
       LIMIT ${tombstoneBatchSize}
     ) due WHERE t.ctid = due.ctid`);
 
-/**
- * The retention procedure: first the app's steps (`appRetentionSteps`), whose failure ends the call. Then it drops
- * partitions older than the retention window, trims the DEFAULT partition, then creates partitions from the newest upper
- * bound through two intervals ahead.
- * Rows that landed in DEFAULT for a new range are moved out first, because Postgres refuses a
- * partition whose range the DEFAULT partition already holds rows for. Then soft-deletes the rows of an owned embedding
- * that no live host names and the rows the expiry rules age out, removes tombstones past the deleted-items period and
- * ends with the row sweeps. `commit_batches` is false only inside a transaction, where a COMMIT is refused.
- */
+/** A range's rows leave DEFAULT before its partition is created: Postgres refuses a range DEFAULT holds rows for. */
 function generateRetentionProcedureSql(): string {
   return `CREATE OR REPLACE PROCEDURE public.${retentionProcedure}(commit_batches boolean DEFAULT true) LANGUAGE plpgsql AS $proc$
 DECLARE

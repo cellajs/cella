@@ -15,18 +15,17 @@ import { log } from '#/utils/logger';
 
 type SingleEntityType = ChannelEntityType | ProductEntityType;
 
-/** `*`, or the listed entity tags as their opaque text and whether they were weak (`W/`). */
 type TagList = '*' | { opaque: string; weak: boolean }[];
 
-/** A write's `If-Match` and `If-None-Match`, set by the precondition middleware for the read of the row its path names. */
+/** A write's `If-Match` and `If-None-Match`, set by the middleware for the read of the row its path names. */
 export type WritePreconditions = {
   entityType: SingleEntityType;
-  /** The path's id param before validation, lowercased as stored ids are. */
+  /** The path's id param before validation, lowercased like stored ids. */
   id: string;
   ifMatch?: TagList;
   ifNoneMatch?: TagList;
   evaluated: boolean;
-  /** The row and `updatedAt` a listed tag was compared with, which `preconditionWhere` keeps the write of that row to. */
+  /** The row version a listed tag was compared with: `preconditionWhere` writes that row only at this version. */
   pinned?: { id: string; updatedAt: string | null };
 };
 
@@ -37,11 +36,11 @@ export type PreconditionTarget = {
   entityType: SingleEntityType;
   param: string;
   write: boolean;
-  /** The route's 200 is the entity itself, so it carries the entity tag. */
+  /** The route's 200 is the entity itself and carries the entity tag. */
   representation: boolean;
 };
 
-/** The strong entity tag of one version of a channel or product, opaque to clients: every write moves `updatedAt`. */
+/** The strong entity tag of a row version: every write moves `updatedAt`. */
 const entityTag = (entityType: string, id: string, updatedAt: string | null) =>
   `"${createHash('sha256')
     .update(`${entityType}\n${id}\n${updatedAt ?? ''}`)
@@ -72,8 +71,7 @@ const weakMatch = (list: TagList, tag: string) => list === '*' || list.some(({ o
 const preconditionFailed = (entityType: SingleEntityType) => new AppError(412, 'precondition_failed', 'info', { entityType });
 
 /**
- * Evaluates a write's preconditions once, against the row its path names, in the read that authorizes the write
- * (`getValidProduct`, `getValidChannel`): after the 404 and 403 checks, as RFC 9110 orders them.
+ * Evaluates a write's preconditions once, in its authorizing read after the 404 and 403 checks (RFC 9110).
  * @throws AppError 412 `precondition_failed` when the row's tag fails `If-Match` or matches `If-None-Match`.
  */
 export const checkPreconditions = (ctx: PreconditionContext, entityType: string, row: { id: string; updatedAt: string | null }) => {
@@ -86,15 +84,13 @@ export const checkPreconditions = (ctx: PreconditionContext, entityType: string,
   if (Array.isArray(ifMatch) || Array.isArray(ifNoneMatch)) conditions.pinned = { id: row.id, updatedAt: row.updatedAt };
 };
 
-/** Preconditions no read compared, which a write must not pass: anything but `If-Match: *`, which any row meets. */
+/** Preconditions no read compared refuse the write, except `If-Match: *` alone, which any row meets. */
 const leftUnchecked = ({ evaluated, ifMatch, ifNoneMatch }: WritePreconditions) =>
   !evaluated && (Array.isArray(ifMatch) || ifNoneMatch !== undefined);
 
 /**
- * The WHERE condition of a single-entity write to `table`: the row the preconditions were compared with still holds
- * that version, to the millisecond the tag was computed from, and any other row of the table is left to the rest of
- * the condition. Preconditions no read compared match no row, so the write answers 412 (`requireNoWriteBetween`).
- * Undefined without preconditions or for another entity's table, which `and()` drops.
+ * Limits a single-entity write to the row version its preconditions were compared with, to the millisecond.
+ * @returns `false` for preconditions no read compared, undefined without preconditions or for another entity's table.
  */
 export const preconditionWhere = (ctx: PreconditionContext, table: { id: PgColumn; updatedAt: PgColumn }): SQL | undefined => {
   const conditions = ctx.var.preconditions;
@@ -107,10 +103,9 @@ export const preconditionWhere = (ctx: PreconditionContext, table: { id: PgColum
 };
 
 /**
- * For a single-entity write of row `id` that matched no row: with a pinned version (`preconditionWhere`) a write
- * landed between the check and this one, and preconditions no read compared refuse the write. Otherwise it leaves the
- * outcome to the caller.
- * @throws AppError 412 `precondition_failed`.
+ * For a single-entity write of row `id` that matched no row; any other cause of the miss is the caller's to answer.
+ * @throws AppError 412 `precondition_failed` when another write came between the precondition check and this one.
+ * @throws AppError 412 `precondition_failed` when no read compared the preconditions.
  */
 export const requireNoWriteBetween = (ctx: PreconditionContext, entityType: SingleEntityType, id: string) => {
   const conditions = ctx.var.preconditions;
@@ -120,9 +115,8 @@ export const requireNoWriteBetween = (ctx: PreconditionContext, entityType: Sing
 };
 
 /**
- * For a single-entity write that writes nothing: preconditions no read compared refuse it, as `preconditionWhere`
- * refuses an update that writes.
- * @throws AppError 412 `precondition_failed`.
+ * For a single-entity write that writes nothing.
+ * @throws AppError 412 `precondition_failed` when no read compared the preconditions.
  */
 export const requirePreconditionsChecked = (ctx: PreconditionContext, entityType: SingleEntityType) => {
   const conditions = ctx.var.preconditions;
@@ -135,10 +129,7 @@ const entityTypeOfIdParam = new Map<string, SingleEntityType>(
   ),
 );
 
-/**
- * The channel or product a route acts on as one resource: its path ends in that entity's id param (`/{attachmentId}`),
- * or in a `post` custom method on it. A safe custom method returns something other than the entity, so it takes none.
- */
+/** The channel or product a route acts on by id; a `get` custom method returns no entity and is skipped. */
 export const preconditionTarget = ({ method, path }: { method: string; path: string }): PreconditionTarget | undefined => {
   const match = /\/\{(\w+)\}(\/~[a-z][a-z0-9-]*)?$/.exec(path);
   const entityType = match && entityTypeOfIdParam.get(match[1]);
@@ -155,7 +146,7 @@ type ParameterDoc = NonNullable<RouteConfig['parameters']>[number];
 
 const tagListSchema = { type: 'string' as const, maxLength: maxLength.field };
 
-/** The conditional request headers a route documents: `If-None-Match` and `If-Match` on a read, `If-Match` on a write. */
+/** The conditional request headers a route documents. */
 export const preconditionHeaders = ({ write }: PreconditionTarget): ParameterDoc[] => [
   ...(write
     ? []
@@ -194,7 +185,7 @@ export const preconditionResponses = (target: PreconditionTarget, ok: ResponseDo
   };
 };
 
-/** A route that cannot keep the precondition contract is an authoring mistake: a test answers 500 naming it, any other mode logs it. */
+/** In a test the request answers 500 naming the problem; any other mode logs the problem. */
 const authoringMistake = (problem: string) => {
   if (appConfig.mode === 'test') throw new Error(problem);
   log.error(problem);
@@ -210,7 +201,6 @@ const readTagList = (ctx: Parameters<MiddlewareHandler<Env>>[0], name: string) =
   return list;
 };
 
-/** The `id` and `updatedAt` of a response body that is an entity of `entityType`. */
 const versionOf = (body: unknown, entityType: string) => {
   if (typeof body !== 'object' || body === null || !('entityType' in body) || !('id' in body) || !('updatedAt' in body)) return undefined;
   const { id, updatedAt } = body;
@@ -222,13 +212,8 @@ const versionOf = (body: unknown, entityType: string) => {
 const unsupportedHeaders = ['If-Modified-Since', 'If-Unmodified-Since'];
 
 /**
- * Conditional requests (RFC 9110 section 13) on one channel or product. A read answers 412 or 304 from the entity tag
- * of the entity it returns; a write leaves its preconditions for the read that authorizes it (`checkPreconditions`).
- * A 200 that is the entity carries its `ETag`, and `no-store`: its body holds counts and membership the tag does not
- * version, so a browser cache revalidating it would serve them stale, across sign-ins too. `no-transform` keeps the
- * compression middleware off it, which would weaken the tag to `W/` and so fail every `If-Match` it is sent back in.
- * It declares the statuses the contract answers with: the 400 of a header it refuses and the 412 of a precondition
- * that fails, here or in `checkPreconditions`.
+ * Conditional requests (RFC 9110 section 13) on one channel or product.
+ * `no-store`: the tag does not version the body's counts and membership. `no-transform`: compression weakens the tag.
  */
 export const preconditionsMiddleware = ({ entityType, param, write, representation }: PreconditionTarget): XMiddlewareHandler =>
   xMiddleware({ functionName: 'preconditionsMiddleware', errors: [400, 412] }, async (ctx, next) => {

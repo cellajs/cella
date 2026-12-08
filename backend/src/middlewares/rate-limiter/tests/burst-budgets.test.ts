@@ -16,14 +16,9 @@ const { appErrorHandler } = await import('#/lib/error');
 
 const budget = { points: 5, duration: 60 * 60, blockDuration: 60 * 30 };
 
-/** How the handler answers: a JSON status, a sign-in's 204 or an OAuth callback's redirect. */
 type Answer = 200 | 204 | 302 | 400 | 401;
 
-/**
- * A route behind a fresh limiter whose handler counts its runs and answers with `status`, or 401 at once for a request
- * sent with `failFast`. A request costs the points its `cost` says, 1 by default. While held, a request stays in the
- * handler until `release`.
- */
+/** A route behind a fresh limiter; after `hold`, a request waits in the handler until `release`. */
 function guardedRoute(
   mode: RateLimitMode,
   status: Answer,
@@ -40,7 +35,7 @@ function guardedRoute(
   app.post('/attempt', limiter, async (ctx) => {
     reached++;
     if (ctx.req.header('x-fail-fast')) return ctx.json({}, 401);
-    // The handler's own work (verifying a code, reading a token), which the rest of the burst overlaps.
+    // Stands in for the handler's own work, which the rest of the burst overlaps.
     await (held ?? new Promise((resolve) => setTimeout(resolve, 25)));
     if (status === 302) return ctx.redirect('http://localhost/app', 302);
     if (status === 204) return ctx.body(null, 204);
@@ -63,10 +58,7 @@ function guardedRoute(
 }
 
 const randomIp = () => `203.0.${Math.floor(Math.random() * 256)}.${1 + Math.floor(Math.random() * 254)}`;
-/**
- * Sends `size` requests at once and holds each one that reaches the handler until every other one is refused or held
- * too, so the whole burst is in flight together however slowly the database answers.
- */
+/** Sends `size` requests at once, held in the handler until the whole burst is in flight, however slow the database. */
 async function burst(route: ReturnType<typeof guardedRoute>, ip: string, size: number) {
   const reachedBefore = route.reached();
   let answered = 0;
@@ -94,10 +86,7 @@ const bucketOf = async (limiter: { keyPrefix: string }, ip: string) => {
   return row;
 };
 
-/**
- * A fail-mode budget (TOTP codes, token links, address probes) must hold against a parallel burst, not only against
- * requests sent one after another: every request of a burst passes a check that runs before any failure is recorded.
- */
+/** A burst's requests all pass checks run before any failure is recorded: a fail-mode budget must still hold. */
 describe('fail-mode budgets under a parallel burst', () => {
   it('must not let a parallel burst past a failure budget via checks that run before the handler', async () => {
     for (const mode of ['failseries', 'fail'] as const) {
@@ -132,13 +121,11 @@ describe('fail-mode budgets under a parallel burst', () => {
     const ip = randomIp();
     for (let attempt = 0; attempt <= budget.points; attempt++) await route.attempt(ip);
 
-    // The block runs out, as it does for every other process reading the database.
     await getAdminDb('rate limit test')
       .update(rateLimitsTable)
       .set({ expire: new Date(Date.now() - 1000) })
       .where(eq(rateLimitsTable.key, `${route.limiter.keyPrefix}:${subjectSegment('ip', ip)}`));
 
-    // A fresh budget: the process holds no block of its own that outlives the one in the database.
     const statuses: number[] = [];
     for (let attempt = 0; attempt <= budget.points; attempt++) statuses.push((await route.attempt(ip)).status);
     expect(statuses).toEqual([...Array(budget.points).fill(401), 429]);
@@ -149,21 +136,17 @@ describe('fail-mode budgets under a parallel burst', () => {
       const succeeding = guardedRoute(mode, 200);
       const ip = randomIp();
 
-      // More successes than the budget, sent one after another, and a burst of successes within the budget.
       for (let attempt = 0; attempt < 12; attempt++) expect((await succeeding.attempt(ip)).status, mode).toBe(200);
       expect(await burst(succeeding, ip, budget.points), mode).toEqual(Array(budget.points).fill(200));
       expect(succeeding.reached(), mode).toBe(12 + budget.points);
 
-      // The failure budget is still whole on that key: a success resets a series, and gives its attempt back otherwise.
+      // A success resets a `failseries` series and gives a `fail` attempt back: the budget stays whole.
       expect((await bucketOf(succeeding.limiter, ip))?.points ?? 0, mode).toBe(0);
     }
   });
 });
 
-/**
- * The other modes hold a budget of sends (magic links per address, emails per user) that a parallel burst must not
- * pass either: `limit` counts before the handler, `success` counted only after it.
- */
+/** A send budget (`limit` or `success`) must not let a parallel burst through either. */
 describe('send budgets under a parallel burst', () => {
   it('must not send more than a limit budget via a parallel burst on a new key', async () => {
     // The magic-link limiter's shape: two per address per window.
@@ -197,10 +180,7 @@ describe('send budgets under a parallel burst', () => {
   });
 });
 
-/**
- * The points limiter counts in process while a key is under 80% of its tenant budget and in the database past that. The
- * static ceiling must hold across both: for every request sent after the bucket is spent, and in every window.
- */
+/** The static ceiling must hold in process (a key under 80% of its budget) and in the database, in every window. */
 describe('a points budget at the static ceiling', () => {
   it('must not accept requests past the static ceiling via the in-process counter', async () => {
     // The points limiter's shape, scaled down: a tenant budget far above the ceiling, and no block past the window.
@@ -220,7 +200,6 @@ describe('a points budget at the static ceiling', () => {
   });
 
   it('must not reopen a tenant budget via a bulk request refused after requests counted in process', async () => {
-    // A tenant budget of 10 below the ceiling: 7 requests pass in process, then a 4-row bulk create is refused.
     const route = guardedRoute(
       'limit',
       200,
@@ -251,7 +230,6 @@ describe('a points budget at the static ceiling', () => {
       vi.useRealTimers();
     });
 
-    /** Sends `count` requests one after another at `minute` on the clock; returns how many were accepted. */
     const acceptedAt = async (route: ReturnType<typeof guardedRoute>, ip: string, minute: number, count: number) => {
       vi.setSystemTime(start + minutes(minute));
       let accepted = 0;
@@ -270,12 +248,10 @@ describe('a points budget at the static ceiling', () => {
       expect(await acceptedAt(route, ip, 0, 7)).toBe(7);
       expect(await acceptedAt(route, ip, 50, 5)).toBe(3);
 
-      // The next hour's budget, spent at its start...
       expect(await acceptedAt(route, ip, 61, 12)).toBe(10);
-      // ...stays spent for that hour: a row with an hour of its own, opened at minute 50, would restart here.
+      // A row with an hour of its own, opened at minute 50, would restart here.
       expect(await acceptedAt(route, ip, 111, 12)).toBe(0);
 
-      // Positive control: the hour after brings the budget back.
       expect(await acceptedAt(route, ip, 121, 12)).toBe(10);
     });
 
@@ -290,7 +266,7 @@ describe('a points budget at the static ceiling', () => {
       expect(accepted).toBe(27);
     });
 
-    /** The sync-read limiter's shape, scaled down: a pace in a five-minute window with no block, counted in process. */
+    /** The sync-read limiter's shape, scaled down. */
     const pacedRoute = () => guardedRoute('limit', 200, { points: 10, duration: 60 * 5, blockDuration: 0 }, { countsInProcess: true });
 
     it('must not accept more than a pace allows in its window via a budget handed out again inside it', async () => {
@@ -298,11 +274,11 @@ describe('a points budget at the static ceiling', () => {
       const ip = randomIp();
 
       expect(await acceptedAt(route, ip, 0, 12)).toBe(10);
-      // Spent at the window's start: no block ends inside it, so nothing passes until it is over.
+      // No block ends inside the window: nothing passes until the window is over.
       expect(await acceptedAt(route, ip, 1, 12)).toBe(0);
       expect(await acceptedAt(route, ip, 4.9, 12)).toBe(0);
 
-      // Positive control: the next window brings the budget back, an hour or a block never asked for.
+      // The next window brings the budget back: no hour-long window or block holds it.
       expect(await acceptedAt(route, ip, 5.1, 12)).toBe(10);
       expect(await acceptedAt(route, ip, 9, 12)).toBe(0);
     });
@@ -380,8 +356,7 @@ describe('a reported budget', () => {
  */
 describe('a parallel burst past the budget', () => {
   it('must not lock a client out via a parallel burst of successes past a failure budget', async () => {
-    // OAuth callbacks answer a success with a redirect and passkey sign-ins with 204, which a series neither counts nor
-    // resets; `fail` gives a success back.
+    // An OAuth callback's success is a 302 and a passkey sign-in's a 204: a series neither counts nor resets on them.
     for (const [mode, answer] of [
       ['failseries', 302],
       ['failseries', 204],
@@ -391,11 +366,9 @@ describe('a parallel burst past the budget', () => {
       const ip = randomIp();
 
       const statuses = await burst(route, ip, budget.points + 5);
-      // The burst outran the budget while it was in flight...
       expect(statuses, `${mode} ${answer}`).toContain(429);
       expect(route.reached(), `${mode} ${answer}`).toBeLessThanOrEqual(budget.points);
 
-      // ...and nothing failed: the next request passes, and the bucket holds nothing.
       expect((await route.attempt(ip)).status, `${mode} ${answer}`).toBe(answer);
       expect((await bucketOf(route.limiter, ip))?.points ?? 0, `${mode} ${answer}`).toBe(0);
     }
@@ -424,7 +397,6 @@ describe('a parallel burst past the budget', () => {
     ]);
     expect(statuses).toEqual([401, ...Array(budget.points - 1).fill(200)]);
 
-    // One failure of five: the key takes more attempts, and the failure stays counted.
     expect((await route.attempt(ip)).status).toBe(200);
     expect((await bucketOf(route.limiter, ip))?.points).toBe(1);
   });

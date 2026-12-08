@@ -3,13 +3,10 @@ import { isArrayDelta } from '#/core/stx/array-delta';
 import { generateServerHLC } from '#/core/stx/hlc';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
 
-/** Trusted server mutation metadata. Creates use it directly; `resolveServerUpdateOps` adds field timestamps. */
+/** Trusted server mutation metadata, with field timestamps left to `resolveServerUpdateOps`. */
 export const createServerStx = (): StxBase => ({ mutationId: uuidv7(), sourceId: 'server', fieldTimestamps: {} });
 
-/**
- * A server transaction that already stamps the scalar fields of `ops`, so a body built on the server passes the
- * update schema's timestamp check (a tool call, for instance) before the operation assigns its own HLC.
- */
+/** Stamps the scalar fields of `ops`: a body built on the server must pass the update schema's timestamp check. */
 export function createServerStxStamping(ops: Record<string, unknown>): StxBase {
   const stx = createServerStx();
   const scalarFields = Object.keys(ops).filter((field) => !isArrayDelta(ops[field]));

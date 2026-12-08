@@ -14,8 +14,7 @@ app.openapi(requestRoutes.createRequest, async (ctx) => {
   const input = ctx.req.valid('json');
   if (input.kind === 'waitlist') requireSwitchOn({ feature: 'waitlist' });
   const stored = createRequestOp(ctx, input);
-  // A waitlist or info answer waits for nothing: its time would tell an address with an account, or one listed
-  // already, from a new one. A contact message is stored alike for every address, so its sender hears when that fails.
+  // Waitlist and info answers never wait: their timing would reveal whether an address has an account or is listed.
   if (input.kind === 'contact') await stored;
   else stored.catch((err) => log.error('Failed to store a request', { err }));
   return ctx.body(null, 204);

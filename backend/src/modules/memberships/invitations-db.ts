@@ -10,14 +10,11 @@ import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { usersTable } from '#/modules/user/user-db';
 
-/**
- * `held`: made in a draft channel for a role that waits for its publish, never mailed. `pending`: waiting for an
- * answer. `declined`: answered no, which keeps the address from being invited again until the sweep removes the row.
- */
+/** `held` waits unmailed for the draft channel's publish; `declined` bars re-inviting the address until swept. */
 export const invitationStatuses = ['held', 'pending', 'declined'] as const;
 export type InvitationStatus = (typeof invitationStatuses)[number];
 
-/** Invitations to a channel. Accepting one replaces the row with a membership. */
+/** Invitations to a channel; an accept replaces the row with a membership. */
 export const invitationsTable = snakeCase.table(
   'invitations',
   {
@@ -40,9 +37,8 @@ export const invitationsTable = snakeCase.table(
     /** When the last mail went out; null until the first. */
     mailedAt: isoTimestamp(),
     /**
-     * The inviter who made the row, credited in its mails and its membership. The sender an accept asks again is
-     * `updatedBy`, the last manager who resent it or invited its address again, and this inviter until then: a bind, an
-     * invitee's resend from its link and a publish's release leave it, and `updatedAt` with it.
+     * The inviter, credited in its mails and membership; an accept re-checks `updatedBy`, the last manager to send it,
+     * else this inviter. A bind, an invitee's resend and a publish's release leave `updatedBy` and `updatedAt` alone.
      */
     createdBy: uuid()
       .notNull()

@@ -10,7 +10,7 @@ const ALLOWED = path.join(repoRoot, 'shared/src/permissions/check-access.ts');
 
 const SOURCE_ROOTS = ['shared/src', 'backend/src', 'frontend/src', 'yjs/src', 'cdc/src', 'mcp/src'];
 
-/** Matches an `import { … getAllDecisions … } from '…'` statement (not doc mentions). */
+/** Matches an import of `getAllDecisions`, not a mention in a doc comment. */
 const IMPORTS_ENGINE = /import\s*(?:type\s*)?\{[^}]*\bgetAllDecisions\b[^}]*\}\s*from\s*['"][^'"]+['"]/s;
 
 const walk = (dir: string): string[] => {
@@ -19,7 +19,7 @@ const walk = (dir: string): string[] => {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      // Skip build output and test-support infrastructure (the latter legitimately drives the engine).
+      // Test support in `testing` folders drives the engine by design.
       if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name === 'testing') continue;
       out.push(...walk(full));
     } else if (/\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) {
@@ -29,8 +29,7 @@ const walk = (dir: string): string[] => {
   return out;
 };
 
-// Production code must reach the raw permission engine through the actor-required wrapper.
-// Scan both barrel and deep imports so every row-condition check receives an actor.
+// Production code reaches the raw permission engine only through the wrappers in `check-access.ts`.
 describe('permission engine boundary', () => {
   it('only check-access.ts imports getAllDecisions directly', () => {
     const offenders = SOURCE_ROOTS.flatMap((root) => walk(path.join(repoRoot, root)))

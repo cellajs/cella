@@ -52,7 +52,7 @@ interface BaseCallbackProps {
   identity?: IdentityModel | null;
 }
 
-/** Routes connect, invite, verify and authentication callbacks; `processCallbackResult` then does session setup, MFA, verification and redirect. */
+/** Runs the callback's auth, connect, invite or verify flow, then signs in or sends a verification mail. */
 export const handleOAuthCallback = async (
   ctx: Context<Env>,
   oauthPayload: OAuthCookiePayload,
@@ -75,7 +75,7 @@ export const handleOAuthCallback = async (
   return processCallbackResult({ ctx, redirectPath, provider, ...result });
 };
 
-/** Basic OAuth authentication and signup: existing verified account, unverified account, or a sign-up that waits on its verification mail. */
+/** Sign-in or sign-up: yields a verified identity, an unverified identity or a pending sign-up. */
 const authCallbackFlow = async ({ providerUser, provider, identity = null }: BaseCallbackProps): Promise<OAuthFlowResult> => {
   if (identity && identity.verifiedAt !== null) {
     const user = await findUserById(dbCtx, { id: identity.userId });
@@ -83,28 +83,26 @@ const authCallbackFlow = async ({ providerUser, provider, identity = null }: Bas
     return { type: 'verified', user, identity };
   }
 
-  // An unverified identity is a connect awaiting its mail: prompt the (re-)verification, mailed to the account's own address
+  // An unverified identity is a connect awaiting its mail: the mail goes again, to the account's own address.
   if (identity) {
     const user = await findUserById(dbCtx, { id: identity.userId });
-    // Signed out, the provider holder has not shown they own this account, so verification never moves to another
-    // inbox: proving that one would add it to the account and sign its holder in. Moving it takes connect, signed in.
+    // Signed out, the mail never goes to another inbox: its click would sign that inbox's holder in to this account.
     if (providerUser.email !== user.email) throw new AppError(409, 'oauth_conflict', 'warn');
     await refreshIdentityEmail(identity, providerUser);
     return { type: 'unverified', identity };
   }
 
-  // An unverified provider address gets one answer whether or not an account holds it: refused while registration is
-  // closed (an invitee signs up from the invitation link), else a sign-up whose completion refuses a held address.
+  // An unverified address gets one answer whether or not an account holds it; sign-up completion refuses a held one.
   if (!providerUser.emailVerified) {
     if (!appConfig.has.selfRegistration) throw new AppError(403, 'sign_up_restricted', 'info');
     return pendingSignUp(providerUser, provider);
   }
 
-  // An account holds the address: its holder signs in to it and connects the provider from there.
+  // An account holds the address: its holder signs in to it, then connects the provider.
   const holder = await findUserByEmail(dbCtx, { email: providerUser.email });
   if (holder) throw new AppError(409, 'oauth_email_exists', 'warn');
 
-  // The gate the sign-up's completion checks again: open registration, or an invitation to the address.
+  // Open registration or an invitation to the address; the sign-up's completion checks it again.
   const signUpAllowed = await maySignUp(dbCtx, { email: providerUser.email });
   if (!signUpAllowed) throw new AppError(403, 'sign_up_restricted', 'info');
 
@@ -118,11 +116,7 @@ const pendingSignUp = (providerUser: TransformedUser, provider: EnabledOAuthProv
   return { type: 'pending', signUp, email: providerUser.email };
 };
 
-/**
- * Connects an OAuth provider to an existing user account: the account the `oauth-connect` pin names, which the user
- * issued signed in, right before leaving for the provider. The pin is spent here, so one start connects once; the
- * SameSite=Strict session cookie is absent on the provider's cross-site callback.
- */
+/** Connects a provider to the `oauth-connect` pin's account: the callback carries no SameSite=Strict session cookie. */
 const connectCallbackFlow = async ({
   ctx,
   providerUser,
@@ -143,8 +137,7 @@ const connectCallbackFlow = async ({
     return { type: 'unverified', identity };
   }
 
-  // A new identity: an address the provider verified must not belong to another account. An unverified one gets the
-  // same answer either way; the click on its mail refuses a held address (addProvenEmail).
+  // An unverified address gets one answer whether or not an account holds it; verifying refuses a held one.
   if (providerUser.emailVerified) {
     const holder = await findUserByEmail(dbCtx, { email: providerUser.email });
     if (holder && holder.id !== user.id) throw new AppError(409, 'oauth_conflict', 'warn');
@@ -157,14 +150,7 @@ const connectCallbackFlow = async ({
   return { type: 'unverified', identity: newIdentity };
 };
 
-/**
- * Sign-up via invitation, for a provider account that asserts the invited address. An invitation link can be
- * forwarded, so opening it proves the inbox only together with a provider that hosts the address (`provesAddress`):
- * then the account is created with its address and identity verified, in one transaction that also claims the
- * invitations waiting for the address, accepts the invitation of the link, and signs in without a second mail.
- * Otherwise the sign-up waits on the verification mail, a provider's verified flag alone included, and completing it
- * claims the invitations the same way.
- */
+/** An invitation link can be forwarded: only a provider that hosts the address (`provesAddress`) skips the mail. */
 const inviteCallbackFlow = async ({
   ctx,
   providerUser,
@@ -179,7 +165,7 @@ const inviteCallbackFlow = async ({
 
   if (identity) throw new AppError(409, 'oauth_conflict', 'warn', { meta });
 
-  // Address already held by an account, verified or not: every sign-up writes its email row, so one lookup covers both.
+  // Every sign-up writes its email row: this lookup finds a held address, verified or not.
   const holder = await findUserByEmail(dbCtx, { email: providerUser.email });
   if (holder) throw new AppError(409, 'oauth_email_exists', 'warn', { meta });
 
@@ -201,11 +187,7 @@ const inviteCallbackFlow = async ({
   return { type: 'verified', user, identity: created.identity, joined };
 };
 
-/**
- * Completes a verification link opened in this browser, once the same provider account signed in again: a pending
- * sign-up creates its account, an identity on an account is verified with its address. Both spend the verification,
- * so one link signs in once.
- */
+/** Completes this browser's verification link after the same provider account signs in again; a link signs in once. */
 const verifyCallbackFlow = async ({
   ctx,
   providerUser,
@@ -233,8 +215,7 @@ const verifyCallbackFlow = async ({
 
     await updateIdentity(txCtx, { id: identity.id, userId: user.id, values: { verifiedAt: now, lastSignInAt: now } });
 
-    // The click proved the inbox: the account's own address is stamped, a differing provider address joins the ledger
-    // (or is refused when another account holds it by now). Either way it is a magic-link sign-in identifier from here.
+    // The click proved the inbox: a magic link to the address now signs in to the account.
     if (verifyToken.email === user.email) {
       await requireEmailVerified(txCtx, { userId: user.id, email: verifyToken.email, via: provider });
     } else {
@@ -247,10 +228,7 @@ const verifyCallbackFlow = async ({
 };
 
 /**
- * Finishes an OAuth sign-up in the browser that opened its verification mail, once the same provider account signed
- * in again: the click proved the inbox, so the account is created now with its address and identity verified, in one
- * transaction that spends the verification, and accepts the invitation whose link this browser opened. An account or
- * identity that appeared meanwhile ends the sign-up.
+ * Creates the pending sign-up's account: the click on its verification mail proved the inbox.
  * @throws AppError 403 `sign_up_restricted` when the address may no longer sign up; the verification stays unspent.
  */
 const completeSignUp = async ({
@@ -280,8 +258,7 @@ const completeSignUp = async ({
   const followed = await findFollowedInvitation(ctx);
   const created = await baseDb.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
-    // Registration may have closed since the mail went out. Checked before the spend, so a refusal leaves the
-    // verification and this browser's cookie as they were.
+    // Checked before the spend: a refusal leaves the verification and this browser's cookie as they were.
     if (!(await maySignUp(txCtx, { email }))) throw new AppError(403, 'sign_up_restricted', 'info');
 
     await spendVerification(ctx, txCtx, verifyToken);
@@ -301,8 +278,8 @@ const completeSignUp = async ({
 };
 
 /**
- * Spends the verification this browser holds in the caller's transaction: of two concurrent completions only the one
- * that spends it creates or verifies anything. Its cookie is the caller's to delete once that transaction commits.
+ * Of two concurrent completions, only the one whose transaction spends the verification writes anything.
+ * The caller deletes the cookie after its transaction commits.
  * @throws AppError 401 `oauth-verification_expired` when it was spent or expired meanwhile.
  */
 const spendVerification = async (ctx: Context<Env>, txCtx: DbContext, verifyToken: TokenRecord) => {
@@ -310,28 +287,19 @@ const spendVerification = async (ctx: Context<Env>, txCtx: DbContext, verifyToke
   if (spent?.id !== verifyToken.id) throw new AppError(401, 'oauth-verification_expired', 'warn');
 };
 
-/**
- * Keeps an unverified identity's address snapshot at what the provider asserts now. The verification mail goes to the
- * snapshot and the verify click compares it with the provider's address, so a stale snapshot could never verify.
- */
+/** The verify click compares the identity's address with the provider's: a stale address could never verify. */
 const refreshIdentityEmail = async (identity: IdentityModel, providerUser: TransformedUser) => {
   if (identity.email === providerUser.email) return;
   await updateIdentity(dbCtx, { id: identity.id, values: { email: providerUser.email } });
 };
 
-/** A sign-in through the identity: record the use and refresh the address snapshot to what the provider asserts now. */
 const touchIdentity = async (identity: IdentityModel, providerUser: TransformedUser) => {
   await updateIdentity(dbCtx, { id: identity.id, values: { lastSignInAt: getIsoDate(), email: providerUser.email } });
 };
 
-/**
- * Post-callback handling: verified accounts may start an MFA challenge and/or set the session, then redirect to the post-login path.
- * Unverified identities and pending sign-ups get a verification email and are sent to the email-verification page.
- */
 const processCallbackResult = async (info: OAuthFlowResult & { ctx: Context<Env>; provider: EnabledOAuthProvider; redirectPath?: string }) => {
   const { ctx, provider, redirectPath } = info;
 
-  // A flow started with a path keeps it; a sign-in that joined a channel lands there
   if (info.type === 'verified') return finishSignIn(ctx, info.user, provider, redirectPath ?? (info.joined && buildNotificationPath(info.joined)));
 
   // Stored on the verification token; null means "use the default path" at the final hop.

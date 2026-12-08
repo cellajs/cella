@@ -8,18 +8,13 @@ import type { SideEffectBlock, SideEffectProducer } from '../types';
 
 interface TableSpec {
   tableName: string;
-  /** Publication row filter (draft boundary), e.g. `published_at IS NOT NULL`. */
+  /** Publication row filter at the draft boundary. */
   rowFilter?: string;
 }
 
 /**
- * Publication column lists are incompatible with REPLICA IDENTITY FULL (PG error 42P10).
- * Since the CDC worker needs REPLICA IDENTITY FULL for old-row diffs, we publish all columns.
- * The CDC worker strips large columns from the row data it sends the API (`cdc/src/utils/compact-row-data.ts`).
- *
- * Draft-lifecycle product tables get a ROW FILTER (PG 17+, see cdc/README.md): the
- * replication stream then contains only the synced world. Publish edges arrive as
- * INSERTs, unpublishes as DELETEs, draft edits never arrive (`publication-filter.ts`).
+ * Publishes all columns: a column list conflicts with the REPLICA IDENTITY FULL that CDC needs (PG error 42P10).
+ * A draft-lifecycle table's row filter (PG 17+) keeps draft edits out of the replication stream.
  */
 function buildTableSpecs(): TableSpec[] {
   const entitySpecs = Object.entries(entityTables).map(([entityType, table]) => ({
@@ -42,9 +37,7 @@ async function run(): Promise<SideEffectBlock> {
   const trackedTableNames = tableSpecs.map((s) => s.tableName);
   const filteredTables = tableSpecs.filter((s) => s.rowFilter);
 
-  // Table list for CREATE/ALTER PUBLICATION: no column lists; per-table WHERE for
-  // draft-lifecycle product tables (the draft boundary lives at the source). The bulk marker table keeps the replica
-  // identity of its key: the worker reads only its inserts.
+  // The bulk marker table keeps its key as replica identity: CDC reads only its inserts.
   const tableList = [
     ...tableSpecs.map((s) => (s.rowFilter ? `${s.tableName} WHERE (${s.rowFilter})` : s.tableName)),
     getTableName(syncBulkMarkersTable),

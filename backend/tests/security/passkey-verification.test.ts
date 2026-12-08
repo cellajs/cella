@@ -7,10 +7,7 @@ import { clearSecurityTestData, passkeyChallenge, passkeySignIn, passkeysOf } fr
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
-/**
- * A passkey response that does not verify is a failed sign-in: 401, no session. Answering 500 (the library throws for
- * most mismatches) also kept the failure out of the sign-in limiter, which counts only 401, 403 and 404.
- */
+/** A passkey response that fails verification answers 401: the sign-in limiter counts only 401, 403 and 404. */
 describe('Passkey verification', () => {
   afterEach(async () => await clearSecurityTestData());
 

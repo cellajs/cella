@@ -14,7 +14,7 @@ import { SidebarHashItem } from '~/modules/docs/sidebar/sidebar-hash-item';
 import type { OperationSearch } from '~/modules/docs/types';
 import { SidebarMenu } from '~/modules/ui/sidebar';
 
-/** The search in the URL: the sidebar sits in the docs layout, outside the operations route. */
+/** Reads the router state: the sidebar sits in the docs layout, outside the operations route. */
 function useOperationSearch(): OperationSearch {
   const q = useRouterState({ select: (state) => state.location.search.q });
   const filter = useRouterState({ select: (state) => state.location.search.filter });

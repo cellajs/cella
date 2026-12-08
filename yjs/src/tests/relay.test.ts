@@ -37,18 +37,17 @@ vi.mock('../sync/materialize', () => ({ postMaterialize: vi.fn().mockResolvedVal
 
 const relay = await import('../sync/relay');
 const { handleLeave, onLogNotice, peekMessageType, relayUnseen, relayUnseenEverywhere, runCompaction } = relay;
-/** A frame of a socket in the scope its context was authorized in, as the connection handler passes it once joined. */
+/** Passes the scope the socket's context was authorized in, like the connection handler once the socket joined. */
 const handleMessage = (c: SocketContext, ws: unknown, data: Uint8Array) => relay.handleMessage(c, c.scope!, ws as never, data);
 const { postMaterialize } = await import('../sync/materialize');
 const { stateToBlocksJson } = await import('#/modules/yjs/helpers/description-update');
 const { endCollab, getCollab, joinCollab, leaveCollab } = await import('../sync/session-manager');
 
-/** The blocks a document state holds. */
 const blocksOf = (state: Uint8Array) => JSON.parse(stateToBlocksJson(state)) as { type: string; content: { text: string }[] }[];
 
 const ctx = mockSocketContext();
 
-/** Decodes the sync frames a socket received, after the generation frame: [Step2 update, Step1 state vector, ...]. */
+/** Decodes the sync frames a socket received: [Step2 update, Step1 state vector, ...]. */
 function decodeFrames(sent: Uint8Array[]) {
   return sent.filter((frame) => frame[0] === 0).map((frame) => ({ sync: frame[1], payload: frame.subarray(3) }));
 }
@@ -63,7 +62,7 @@ function session(overrides: Partial<YjsDocScope> = {}) {
   return { ctx: c, scope, key: storageKey(scope), ws, collab: getCollab(scope)! };
 }
 
-/** A session whose row its socket's handshake seeded, from a null description: compaction writes only under one. */
+/** A session whose document row a handshake seeded from a null description: compaction writes only under a row. */
 function seededSession() {
   const opened = session();
   storage.bases.set(opened.key, new Uint8Array());
@@ -100,7 +99,7 @@ describe('handleMessage: sync step 1', () => {
     expect(storage.seedDocument).toHaveBeenCalledWith(scope, expect.any(Function));
     // From an empty fragment, two first writers would create two block groups, of which the editor shows one.
     expect(blocksOf(decodeSyncStep2(ws.sent[2])).map((block) => block.type)).toEqual(['paragraph']);
-    // The generation comes first, so a client of another one drops its document before it merges the state.
+    // The generation comes first: a client of another generation drops its document before it merges the state.
     expect(decodeGeneration(ws.sent[0])).toBe(storage.generations.get(storageKey(scope)));
     const frames = decodeFrames(ws.sent);
     expect(frames.map((f) => f.sync)).toEqual([1, 0]);
@@ -113,7 +112,6 @@ describe('handleMessage: sync step 1', () => {
     const [first, , , , second] = ws.sent.map(decodeGeneration);
     expect(first).toBe(second);
 
-    // Retired: the next handshake ends the session, and the reconnect's fresh session seeds a new generation.
     storage.bases.delete(key);
     storage.generations.delete(key);
     await handleMessage(c, ws as never, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
@@ -233,7 +231,7 @@ describe('handleMessage: sync step 1', () => {
     committing.release();
     await handshake;
 
-    // A client drops every sync frame before the `Generation`: the update comes after the answer, which lacks it.
+    // A client drops every sync frame before the `Generation`: the update follows the answer, which lacks the update.
     expect(joiner.sent.map(peekMessageType)).toEqual([4, 6, 0, 0, 0]);
     expect(joiner.sent.slice(2).map((frame) => frame[1])).toEqual([1, 0, 2]);
     expect(readMap(decodeSyncStep2(joiner.sent[2]))).toEqual({});
@@ -337,7 +335,7 @@ describe('handleMessage: sync update', () => {
     const { ctx: c, scope, ws, collab } = session();
     const peer = mockWebSocket();
     joinCollab(scope, peer as never);
-    // The fake log keeps no byte count: the append answers as the real one does at the cap.
+    // The fake log keeps no byte count: the mocked append answers like the real append at the cap.
     storage.appendUpdate.mockResolvedValueOnce({ status: 'too-large' } as never);
 
     await handleMessage(c, ws as never, buildSyncUpdate(mapUpdate('k', 1)));
@@ -350,14 +348,14 @@ describe('handleMessage: sync update', () => {
   });
 
   it('must not log an update a socket sent before its session ended under it, into no session or a newer one of its document', async () => {
-    // The document was retired while the update waited in the socket's queue: its session ended and it is closing.
+    // Retired while the update waited in the socket's queue: the session ended and the socket is closing.
     const { ctx: c, scope, key, ws, collab } = session();
     endCollab(collab);
     expect(ws.closed).toEqual({ code: 1013, reason: 'Document retired' });
     await handleMessage(c, ws as never, buildSyncUpdate(mapUpdate('k', 1)));
     expect(storage.logs.get(key)).toBeUndefined();
 
-    // A newer session of the document, opened by another socket meanwhile, takes nothing from it either.
+    // A newer session of the document, opened by another socket, takes nothing from the old socket either.
     const next = session({ entityId: scope.entityId });
     await handleMessage(c, ws as never, buildSyncUpdate(mapUpdate('k', 2)));
     expect(storage.logs.get(key)).toBeUndefined();
@@ -377,7 +375,6 @@ describe('handleMessage: sync update', () => {
     await handleMessage(c, ws as never, buildSyncUpdate(mapUpdate('early', 1)));
     expect(storage.appendUpdate).not.toHaveBeenCalled();
 
-    // The reply carries what the relay lacks, `early` included, and updates after it are logged again.
     await handleMessage(c, ws as never, buildSyncStep2(mapUpdate('early', 1)));
     await handleMessage(c, ws as never, buildSyncUpdate(mapUpdate('late', 2)));
     expect(storage.logs.get(key)?.map((row) => readMap(row.payload))).toEqual([{ early: 1 }, { late: 2 }]);
@@ -562,7 +559,6 @@ describe('handleMessage: awareness', () => {
     await handleMessage(c, ws as never, buildAwarenessMessage(awarenessUpdate({ clientId: 1, clock: 3 })));
     expect(peer.sent).toHaveLength(1);
 
-    // Another socket has a window of its own.
     const other = mockWebSocket();
     joinCollab(scope, other as never);
     await handleMessage(c, other as never, buildAwarenessMessage(awarenessUpdate({ clientId: 3 })));
@@ -616,7 +612,7 @@ describe('handleMessage: awareness', () => {
     handleLeave(scope, ws as never);
     vi.advanceTimersByTime(600);
 
-    // One clock past the last one relayed, which every peer holds.
+    // One past the last clock relayed, which every peer holds.
     expect(peer.sent.map(awarenessEntries)).toEqual([
       [{ clientId: 1, clock: 1, state: { user: { name: 'client 1', color: '#3366CC' } } }],
       [{ clientId: 1, clock: 2, state: null }],
@@ -640,8 +636,7 @@ describe('handleMessage: awareness', () => {
 
   it('reaches its sender as well as its peers, so an editor alone on its document keeps receiving frames', async () => {
     const { ctx: c, scope, ws, collab } = session();
-    // Alone on the document: after the handshake its own presence is the only frame the relay sends it, and y-websocket
-    // closes a socket that received nothing for 30 s.
+    // y-websocket closes a socket that received nothing for 30 s: an editor alone receives only its own presence.
     const own = buildAwarenessMessage(awarenessUpdate({ clientId: 1 }));
     await handleMessage(c, ws as never, own);
     expect(ws.sent).toEqual([own]);
@@ -661,7 +656,7 @@ describe('handleMessage: awareness', () => {
     const peer = mockWebSocket();
     joinCollab(scope, peer as never);
 
-    // Verified, but of a session that ended: it holds no client in this one.
+    // A verified socket of a session that ended holds no client in this session.
     await handleMessage(c, mockWebSocket() as never, buildAwarenessMessage(awarenessUpdate({ clientId: 4 })));
     expect(peer.sent).toHaveLength(0);
 
@@ -676,7 +671,7 @@ describe('handleMessage: awareness', () => {
     const peer = mockWebSocket();
     joinCollab(scope, peer as never);
 
-    // Peers' editors write the colour into a style attribute: this one covers their page and loads the attacker's image
+    // Peers' editors put the colour in a style attribute: this value covers their page and loads the attacker's image.
     const cover = '#000;position:fixed;inset:0;z-index:2147483647;background:url(https://evil.example/c4.png) center/cover;x:';
     const update = awarenessUpdate(
       { clientId: 1, state: { user: { name: 'Alice (admin)', color: cover }, cursor: null } },
@@ -745,7 +740,7 @@ describe('handleMessage: awareness ownership', () => {
     await handleMessage(sender.ctx, sender.ws as never, buildAwarenessMessage(awarenessUpdate({ clientId: 40 })));
     expect(peer.ws.sent.map(awarenessClientIds)).toEqual([[30], [40]]);
 
-    // Inside its window the same holds: the frame sent when the window ends carries its own client alone.
+    // Inside the sender's window too: the frame sent when the window ends carries the sender's client alone.
     await handleMessage(sender.ctx, sender.ws as never, buildAwarenessMessage(awarenessUpdate({ clientId: 30, clock: 9, state: null })));
     await handleMessage(sender.ctx, sender.ws as never, buildAwarenessMessage(awarenessUpdate({ clientId: 40, clock: 2 })));
     vi.advanceTimersByTime(500);
@@ -807,7 +802,6 @@ describe('handleMessage: awareness ownership', () => {
     for (const ws of [peer.ws, first.ws, later.ws]) leaveCollab(collab.scope, ws as never);
   });
 
-  /** The awareness client ids a socket holds in its session. */
   const heldBy = (collab: ReturnType<typeof session>['collab'], ws: unknown) =>
     [...collab.awarenessOwners].filter(([, owner]) => owner.ws === ws).map(([clientId]) => clientId);
 
@@ -844,7 +838,6 @@ describe('handleMessage: awareness ownership', () => {
     expect(peer.ws.sent.map(awarenessClientIds)).toEqual([[2000], [2001], [2002], [2003]]);
     // The refused frame comes back to no one, its sender included.
     expect(attacker.ws.sent.map(awarenessClientIds)).toEqual([[2000], [2001], [2002], [2003]]);
-    // The clients a socket held go with it.
     leaveCollab(collab.scope, attacker.ws as never);
     expect(collab.awarenessOwners.size).toBe(0);
     leaveCollab(collab.scope, peer.ws as never);
@@ -872,7 +865,7 @@ describe('handleMessage: awareness ownership', () => {
     const editor = joined(scope, 'user-editor');
     await handleMessage(editor.ctx, editor.ws as never, buildAwarenessMessage(awarenessUpdate({ clientId: 60 })));
 
-    // It times out ten clients whose socket left, and re-sends their removal.
+    // The editor's y-websocket times out ten clients whose socket left, and re-sends their removal.
     for (let i = 0; i < 10; i++) {
       vi.advanceTimersByTime(600);
       const removal = awarenessUpdate({ clientId: 3_000 + i, clock: 2, state: null });
@@ -882,7 +875,7 @@ describe('handleMessage: awareness ownership', () => {
     expect(heldBy(collab, editor.ws)).toEqual([60]);
     expect(peer.ws.sent).toHaveLength(11);
 
-    // Five more sockets of the same user, whose clients it re-sends: it keeps its own and never closes.
+    // Five more sockets of the same user, whose clients the editor re-sends: the editor keeps its own and stays open.
     const tabs = Array.from({ length: 5 }, () => joined(scope, 'user-editor'));
     for (const [i, tab] of tabs.entries()) {
       await handleMessage(tab.ctx, tab.ws as never, buildAwarenessMessage(awarenessUpdate({ clientId: 70 + i })));
@@ -892,7 +885,7 @@ describe('handleMessage: awareness ownership', () => {
     expect(editor.ws.closed).toBeNull();
     expect(heldBy(collab, editor.ws)).toContain(60);
 
-    // Its own removal frees its client.
+    // The editor's own removal frees its client.
     vi.advanceTimersByTime(600);
     const own = awarenessUpdate({ clientId: 60, clock: 3, state: null });
     await handleMessage(editor.ctx, editor.ws as never, buildAwarenessMessage(own));
@@ -964,7 +957,7 @@ describe('handleLeave: presence', () => {
     handleLeave(scope, first.ws as never);
     expect(peer.ws.sent).toHaveLength(before);
 
-    // Positive control: the socket holding it now removes it when it leaves.
+    // Positive control: the reconnect now holds client 50 and removes it when it leaves.
     handleLeave(scope, reconnect.ws as never);
     expect(awarenessEntries(peer.ws.sent.at(-1)!)).toEqual([{ clientId: 50, clock: 3, state: null }]);
     leaveCollab(collab.scope, peer.ws as never);
@@ -984,7 +977,7 @@ describe('handleLeave: presence', () => {
     handleLeave(scope, ws as never);
     expect(peer.ws.sent).toHaveLength(before);
 
-    // The last socket leaves to no one, and its session waits out the grace period as before.
+    // The last socket leaves to no one, and its session waits out the grace period.
     await announce(peer, { clientId: 40, clock: 1 });
     const sent = peer.ws.sent.length;
     handleLeave(scope, peer.ws as never);
@@ -1017,7 +1010,7 @@ describe('compaction', () => {
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(postMaterialize).toHaveBeenCalledTimes(1);
-    // As the system, in the document's scope: no joiner's context rides along.
+    // Posted by the system in the document's scope: no joiner's context rides along.
     expect(postMaterialize).toHaveBeenCalledWith(scope, ['user-2', 'user-1'], '[]', []);
     const [, merged, ids] = storage.foldLog.mock.calls[0] as [never, Uint8Array, number[]];
     expect(readMap(merged)).toEqual({ a: 1, b: 2 });
@@ -1049,7 +1042,6 @@ describe('compaction', () => {
       await typeFor(1, opened);
       expect(postMaterialize).toHaveBeenCalledTimes(Math.floor(second / 10));
     }
-    // Each run wrote the ten updates of its window.
     expect(storage.foldLog.mock.calls.map(([, , ids]) => (ids as number[]).length)).toEqual([10, 10]);
   });
 
@@ -1060,7 +1052,7 @@ describe('compaction', () => {
     expect(postMaterialize).toHaveBeenCalledTimes(1);
     expect(opened.collab.compactDueAt).toBeUndefined();
 
-    // Quiet for 20 s, inside the retry's first wait, which the burst's first update replaces: the burst waits ten seconds of its own, not the first one's long-past deadline.
+    // 20 s of quiet ends inside the retry's first wait, which the burst's first update replaces.
     await vi.advanceTimersByTimeAsync(20_000);
     await typeFor(9, opened);
     expect(postMaterialize).toHaveBeenCalledTimes(1);
@@ -1200,7 +1192,6 @@ describe('catch-up: log rows the session has not relayed', () => {
     expect(relayedTo(peer)).toEqual([{ outside: 1 }]);
     expect(collab.compactTimer).toBeDefined();
 
-    // The same notification again reads nothing and sends nothing.
     storage.findLog.mockClear();
     onLogNotice({ ...scope, logIds: [logId] });
     await flushMicrotasks();
@@ -1331,7 +1322,6 @@ describe('catch-up: log rows the session has not relayed', () => {
 
     const compaction = runCompaction(collab);
     await flushMicrotasks();
-    // The fold has not happened yet, and every socket holds the row.
     expect(relayedTo(ws)).toEqual([{ outside: 4 }]);
     expect(relayedTo(peer)).toEqual([{ typed: 1 }, { outside: 4 }]);
     gate.release();
@@ -1353,7 +1343,6 @@ describe('catch-up: log rows the session has not relayed', () => {
     const ids: number[] = [];
     for (let i = 0; i < 5; i++) ids.push(await outsideWrite(scope, key, i));
 
-    // The first notification starts a read; the four that arrive while it runs queue one more, which reads after them.
     onLogNotice({ ...scope, logIds: [ids[0]] });
     await flushMicrotasks();
     const runs = ids.slice(1).map((logId) => {

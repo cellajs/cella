@@ -19,7 +19,7 @@ const andLive = (entityType: EntityType, alias: string) => (hasDeletedAt(getEnti
 const andPublished = (entityType: EntityType, alias: string) =>
   hasPublishedAt(getEntityTable(entityType)) ? ` AND ${alias}.published_at IS NOT NULL` : '';
 
-/** CDC never counts or stamps a bound row, so recalculation must exclude them to agree. */
+/** CDC never counts or stamps a bound row: recalculation must exclude bound rows to agree. */
 const andUnbound = (entityType: EntityType, alias: string) => {
   const hostColumn = hostColumnOf(getEntityTable(entityType));
   return hostColumn ? ` AND ${alias}.${hostColumn.name} IS NULL` : '';
@@ -35,10 +35,7 @@ const membershipPairs = (alias: string, idColumn: string, channelType: string, c
   countPair('m:c:pending', 'invitations im', `im.${idColumn} = ${alias}.id AND im.channel_type = '${channelType}' AND im.status <> 'declined'`),
 ];
 
-/**
- * Upsert a SELECT into channel_counters with JSONB || merge. A forward-only key keeps the higher of the stored and the
- * counted value: the worker may have handed out sequence values the count's snapshot does not see yet.
- */
+/** A forward-only key keeps the stored value when higher: CDC may have handed out sequence values the count misses. */
 const upsertChannelCounters = (db: DbOrTx, selectSql: string) =>
   db.execute(
     sql.raw(`
@@ -54,11 +51,7 @@ const upsertChannelCounters = (db: DbOrTx, selectSql: string) =>
   `),
   );
 
-/**
- * Every SELECT that yields `(channel_key, counts)` rows of the channel counters as counted from the tables, in the
- * order they merge. The one body for the seed's rebuild and for the CDC worker's verify and rebuild, so the two can
- * never count differently.
- */
+/** SELECTs of `(channel_key, counts)` rows in merge order: the seed and CDC both recount through them to agree. */
 const channelCounterSelects = (): string[] => {
   const selects: string[] = [];
   // Every descendant counts on every ancestor level it has a non-null FK for, as in getEntityDeltas.
@@ -82,7 +75,7 @@ const channelCounterSelects = (): string[] => {
     `);
   }
 
-  // Rebuilt from the maximum stamped sequence; tombstones stay part of the frontier, as in CDC.
+  // Tombstones stay part of the sequence frontier, as in CDC.
   const sequenceMaxes = appConfig.productEntityTypes.map(
     (entityType) => `COALESCE((SELECT MAX(t.seq) FROM ${tableNameOf(entityType)} t WHERE t.organization_id = o.id), 0)`,
   );
@@ -95,7 +88,7 @@ const channelCounterSelects = (): string[] => {
 
   for (const entityType of appConfig.productEntityTypes) {
     const tableName = tableNameOf(entityType);
-    // The organization's frontier, as in CDC: unpublished drafts are not delta-fetchable so they are excluded; tombstones are retained.
+    // The organization's frontier, as in CDC: drafts are not delta-fetchable and stay out; tombstones stay in.
     selects.push(`
       SELECT t.organization_id, jsonb_build_object('e:f:${entityType}', COALESCE(MAX(t.seq), 0)), NOW()
       FROM ${tableName} t
@@ -105,7 +98,7 @@ const channelCounterSelects = (): string[] => {
 
     const homeExpr = hierarchy.deepestAncestorSql(entityType, 't');
     if (!homeExpr) continue;
-    // Home node only: e:c:h:{type} = COUNT of live and published homed rows.
+    // Home node only, with no fan-out to ancestors.
     selects.push(`
       SELECT ${homeExpr}, jsonb_build_object('e:c:h:${entityType}', COUNT(*)::int), NOW()
       FROM ${tableName} t
@@ -113,8 +106,7 @@ const channelCounterSelects = (): string[] => {
       GROUP BY ${homeExpr}
     `);
 
-    // Home-only stamps: no fan-out to ancestors, and null update maxima are omitted from the JSON.
-    // COALESCE mirrors CDC's e:li:h: stamp source (publishedAt ?? createdAt).
+    // The COALESCE mirrors CDC's e:li:h: stamp source (publishedAt ?? createdAt).
     const liSource = hasPublishedAt(getEntityTable(entityType)) ? 'COALESCE(t.published_at, t.created_at)' : 't.created_at';
     selects.push(`
       SELECT ${homeExpr}, jsonb_strip_nulls(jsonb_build_object(
@@ -127,8 +119,7 @@ const channelCounterSelects = (): string[] => {
     `);
   }
 
-  // A channel below the organization is homed too, at its deepest ancestor: the worker counts it there as it does a
-  // product row, and the channel counts of the API read that key for every descendant type.
+  // A channel below the organization counts at its deepest ancestor too, like a product row in CDC.
   for (const channelType of hierarchy.channelTypes.filter((type) => type !== 'organization')) {
     const homeExpr = hierarchy.deepestAncestorSql(channelType, 't');
     if (!homeExpr) continue;
@@ -144,8 +135,7 @@ const channelCounterSelects = (): string[] => {
 };
 
 /**
- * The channel counters as counted from the tables, without writing them. Run it in a REPEATABLE READ transaction to
- * count at one snapshot.
+ * Counts the channel counters from the tables without writing; run it in REPEATABLE READ to count at one snapshot.
  * @returns Counter keys and values per channel key.
  */
 export const computeChannelCounters = async (ctx: DbContext): Promise<Map<string, Record<string, number>>> => {
@@ -163,9 +153,8 @@ export const computeChannelCounters = async (ctx: DbContext): Promise<Map<string
 };
 
 /**
- * Replaces the channel counters by a recount from the tables: for a seed on a database no CDC worker reads yet, and
- * for the worker's rebuild. A plain count the tables give no row for is set to zero; the sequence counter and the
- * frontiers never go down. Run it in one transaction, so no reader sees the counts at zero.
+ * Replaces the channel counters by a recount from the tables; the sequence counter and the frontiers never go down.
+ * Run it in one transaction: no reader outside it sees the counts at zero.
  * @returns How many channels have a counter row afterwards.
  */
 export const recalculateCounters = async (ctx: DbContext) => {
@@ -185,9 +174,7 @@ export const recalculateCounters = async (ctx: DbContext) => {
 };
 
 /**
- * Recounts the view count of every product from `seen_by`: its unique users within the activity retention
- * (`appConfig.retention.activityDays`). The API keeps these counts itself with every view, and no sync client reads
- * them: a seed is the only caller.
+ * Recounts each product's view count from `seen_by`: its unique users within `appConfig.retention.activityDays`.
  * @returns How many products have a view count afterwards.
  */
 export const recalculateViewCounts = async (ctx: DbContext) => {

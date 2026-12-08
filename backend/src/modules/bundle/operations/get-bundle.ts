@@ -6,8 +6,7 @@ import { bundlesTable } from '#/modules/bundle/bundle-db';
 import { getValidProduct } from '#/permissions/get-valid-product';
 
 /**
- * A bundle the caller created and may read. No one else reads it, a system admin included: an export can hold
- * everything its creator reads.
+ * A bundle the caller created and may read; no one else reads it, a system admin included.
  * @throws AppError 404 for another actor's bundle, as for a missing one, and what `getValidProduct` throws.
  */
 export async function getOwnBundle(ctx: ActorContext, id: string, options?: { forUpdate?: boolean }) {
@@ -17,7 +16,7 @@ export async function getOwnBundle(ctx: ActorContext, id: string, options?: { fo
 }
 
 /**
- * One bundle the caller may read, with its writers resolved: only its creator reads it.
+ * One bundle the caller created, with its writers resolved.
  * @throws AppError 404 when the row is missing, deleted, outside the request or another actor's.
  */
 export async function getBundleOp(ctx: ActorContext, id: string) {

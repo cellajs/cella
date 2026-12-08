@@ -15,7 +15,7 @@ import { DriverClient, type DriverClientConfig } from '#/db/driver-client';
 
 // No `#/env` import and no pool opened at module load, so the cdc and yjs workers can import this.
 
-/** A drizzle client on a node-postgres pool, as `createPgConnection` returns it. */
+/** A drizzle client on a node-postgres pool. */
 export type DB = NodePgDatabase & { $client: NodePgClient };
 
 type TxOf<D extends { transaction: (...args: never[]) => unknown }> = Parameters<Parameters<D['transaction']>[0]>[0];
@@ -29,7 +29,7 @@ export type DbOrTx = DB | Tx;
 export interface SessionTimeouts {
   lockMs: number;
   statementMs: number;
-  /** `idle_in_transaction_session_timeout`: ends a session that holds a transaction, and its locks, without a statement. Absent = no limit. */
+  /** Sets `idle_in_transaction_session_timeout`; absent = no limit. */
   idleInTransactionMs?: number;
 }
 
@@ -42,25 +42,24 @@ interface CreatePgConnectionOptions {
   connectionTimeoutMillis?: number;
   /** Absent = the server defaults (no limit). */
   sessionTimeouts?: SessionTimeouts;
-  /** The client's own deadline (`DriverClient`), for a pool that serves requests: a frozen server answers no `statement_timeout`. */
+  /** Set for a pool that serves requests: a frozen server never sends its `statement_timeout` error. */
   clientDeadlineMs?: DriverClientConfig['clientDeadlineMs'];
-  /** Names the pool in the warning an idle connection's error logs. */
+  /** Names the pool in the warning logged when an idle connection fails. */
   name?: string;
 }
 
 /** A connection quiet this long gets TCP keepalive probes, so a dead peer or a middlebox idle timeout ends it. */
 const keepAliveIdleMs = 30_000;
 
-/** The dialect drizzle builds for a node-postgres client given neither `jit` nor `codecs`, as every client here is. */
+/** The dialect drizzle builds for a node-postgres client without `jit` or `codecs`: no client here sets either. */
 const dialect = new PgDialect({ codecs: nodePgCodecs });
 
-/** The query logger of each client that has one, so a transaction opened on its pool logs alike. */
+/** Each client's query logger, for a transaction opened on its pool to log alike. */
 const queryLoggers = new WeakMap<DB, Logger>();
 
 /**
- * A drizzle client on a pool of its own, for the API and both workers. Drizzle's query logger prints every query with
- * the values it bound (tokens, email addresses) to stdout, so `debug` turns it on in development only.
- * @param url - The connection string; its libpq TLS parameters are dropped, so `sslCa` alone decides TLS.
+ * A drizzle client on a pool of its own; `debug` logs queries in development only: the logger prints bound values.
+ * @param url - Its libpq TLS parameters are dropped: `sslCa` alone decides TLS.
  * @returns The client; its pool opens a connection on the first query.
  */
 export const createPgConnection = (
@@ -79,7 +78,7 @@ export const createPgConnection = (
       // Long-lived pooled connections (the job lock) sit idle for minutes.
       keepAlive: true,
       keepAliveInitialDelayMillis: keepAliveIdleMs,
-      // Every session runs in UTC: zone-less columns (the partition keys) and a migration's casts read as UTC wherever the server runs.
+      // Zone-less columns (the partition keys) and a migration's casts read as UTC wherever the server runs.
       // Names resolve in `public`, then in the session's temporary tables, and never in a schema named after the login.
       options: '-c TimeZone=UTC -c search_path=public,pg_temp',
       // Sent as startup parameters, so the server enforces them even after the client is gone.
@@ -89,19 +88,17 @@ export const createPgConnection = (
     logger,
   });
   if (logger) queryLoggers.set(db, logger);
-  // An idle connection the server ends (restart, failover) emits here; unhandled it ends the process. The next query connects afresh.
+  // An idle connection the server ends (restart, failover) errors here; unhandled, the error ends the process.
   db.$client.on('error', (error: Error) => console.warn(`Pool ${name} dropped an idle connection: ${error.message}`));
   return db;
 };
 
-/** Only a pg Pool counts its clients and hands out a connection of its own; the NODB stub yields undefined. */
+/** Whether `client` is a pg Pool, the only client with a `totalCount`; the NODB stub's `$client` is undefined. */
 export const isPool = (client: unknown): client is Pool => typeof client === 'object' && client !== null && 'totalCount' in client;
 
 /**
- * Runs `fn` in a transaction on a connection of its own from the client's pool, started by `opening`: BEGIN and the
- * statements that must precede the rest, sent as one simple-protocol message, so they cost one round trip where
- * drizzle's `transaction()` spends one on BEGIN alone. Otherwise it behaves like drizzle's: a nested `transaction()` is
- * a savepoint, a failure rolls back, and a connection that failed is destroyed, never returned to the pool.
+ * Runs `fn` like drizzle's `transaction()`, started by `opening` (BEGIN and its first statements) in one round trip.
+ * A connection that failed is destroyed, never returned to the pool.
  * @param opening - Text with no bound parameters: every value in it is already escaped.
  * @throws When the client has no pool, or whatever the opening or `fn` throws.
  */
@@ -117,7 +114,7 @@ export async function transactionOpenedWith<T>(db: DB, opening: string, fn: (tx:
   try {
     await client.query(opening);
   } catch (error) {
-    // BEGIN may have run before the statement that failed: destroying the connection ends what it started.
+    // BEGIN may have run before the statement that failed: destroying the connection ends that transaction.
     client.off('error', onError);
     client.release(true);
     throw error;

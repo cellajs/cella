@@ -6,7 +6,6 @@ import { streamSubscriberManager } from './subscriber-manager';
 
 const user = 'user-revoke';
 
-/** Registers a subscriber whose stream records SSE writes and whether the listener aborted it. */
 const register = (sessionId: string) => {
   const stream = { aborted: false, written: [] as unknown[] };
   Object.assign(stream, {

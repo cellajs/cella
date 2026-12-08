@@ -20,20 +20,16 @@ interface SsoCollision {
 }
 
 /**
- * Remembers, in this browser only, that an institution just asserted an address an existing account holds or that it
- * does not prove. The error page offers a sign-in link to that address on the strength of it, so the address never
- * travels in a URL and no one can ask for the link without having signed in at the institution first.
+ * Remembers the collision in this browser only, for the error page to offer a sign-in link to the address.
+ * The address never travels in a URL: only a browser that just signed in at the institution can ask for the link.
  */
 export const rememberSsoCollision = (ctx: Context<Env>, collision: SsoCollision) =>
   setAuthCookie(ctx, 'sso-recovery', JSON.stringify(collision), recoveryWindow);
 
-/** The path the recovery link opens on: the account page, offering to connect the institution account. */
 const ssoConnectPath = (connectionId: string) => `/account?connect=${connectionId}#authentication`;
 
 /**
- * Mails a magic link to the address of the collision this browser remembers, returning to the account page's connect.
- * The offer is spent by asking: another link takes another sign-in at the institution.
- * @returns The address the link went to, for the "check your inbox" step.
+ * Mails a magic link to the remembered collision's address once: another link takes another sign-in at the institution.
  * @throws AppError 400 `forbidden_strategy` while magic links are off, 401 `sso_recovery_expired` without a live offer.
  */
 export const sendSsoRecoveryLinkOp = async (ctx: Context<Env>) => {

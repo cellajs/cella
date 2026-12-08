@@ -2,10 +2,10 @@ import { nanoid } from 'shared/utils/nanoid';
 import slugify from 'slugify';
 import { maxLength } from '#/db/utils/constraints';
 
-/** Room the random suffixes of `generateUniqueSlugs` may take, so a slug from the longest name still fits its column. */
+/** Room for the random suffixes of `generateUniqueSlugs`: a slug from the longest name still fits its column. */
 const suffixRoom = 18;
 
-/** The name in the characters a slug may hold; empty when the name has none of them, as a name in Chinese characters has. */
+/** The name in the characters a slug may hold; empty for a name with none of them, e.g. in Chinese characters. */
 export const slugFromName = (name: string) =>
   slugify(name, { lower: true, strict: true })
     .slice(0, maxLength.field - suffixRoom)
@@ -14,9 +14,8 @@ export const slugFromName = (name: string) =>
 const emailSlugSuffixLength = 6;
 
 /**
- * A new account's default slug: the slug of the part before the `@`, a hyphen and six random lowercase letters and
- * digits. The random part keeps a slug check from telling whether an account holds an address. Empty when the part
- * before the `@` has no slug characters, for `generateUniqueSlugs` to fill.
+ * A new account's default slug; its random suffix keeps a slug check from telling whether an account holds an address.
+ * @returns Empty when the part before the `@` has no slug characters, for `generateUniqueSlugs` to fill.
  */
 export const slugFromEmail = (email: string) => {
   // Cut so that `generateUniqueSlugs`, which cuts a name at its suffix room, keeps the random part.
@@ -26,10 +25,7 @@ export const slugFromEmail = (email: string) => {
   return base && `${base}-${nanoid(emailSlugSuffixLength)}`;
 };
 
-/**
- * A name for an address whose holder gave none: the part before the `@` without a `+tag`, split into words on `.`, `_`
- * and `-`, each capitalized ("jonas.peeters" gives "Jonas Peeters"). The part before the `@` as it is when it holds no word.
- */
+/** A display name from the part before the `@`, for an address whose holder gave none. */
 export const displayNameFromEmail = (email: string) => {
   const [localPart] = email.split('@');
   const words = localPart

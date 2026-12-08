@@ -1,7 +1,7 @@
 import { hasEntityQueryKeys } from '~/query/basic/entity-query-registry';
 import { queryClient } from '~/query/query-client';
 
-/** True when an active list query carries the announced channel id. Prefetched queries have no observers and do not count as viewed. */
+/** True when an active list query carries the channel id: a prefetched query has no observer and does not count. */
 export const isObservedChannel = (channelId: string): boolean =>
   queryClient
     .getQueryCache()
@@ -12,7 +12,6 @@ export const isObservedChannel = (channelId: string): boolean =>
       return keyCarriesChannelId(query.queryKey, channelId);
     });
 
-/** True when any segment past [entity, 'list'] is the id itself (scope key) or a filter object holding it. */
 function keyCarriesChannelId(queryKey: readonly unknown[], channelId: string): boolean {
   for (let i = 2; i < queryKey.length; i++) {
     const segment = queryKey[i];

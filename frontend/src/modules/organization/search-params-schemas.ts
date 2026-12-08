@@ -10,6 +10,6 @@ export const organizationsSearchDefaults = listSearchDefaults(zListOrganizations
 export const organizationsTableSearchDefaults = { ...organizationsSearchDefaults, orderBy: 'createdAt desc' } as const;
 
 export const organizationsRouteSearchParamsSchema = listSearchSchema(zListOrganizationsQuery, organizationsTableSearchDefaults).extend({
-  /** The tenant kinds the system table covers; empty covers the kinds the app lists by default. */
+  /** Empty covers the tenant kinds the app lists by default. */
   kind: csvSearchParam(z.enum(tenantKindValues)),
 });

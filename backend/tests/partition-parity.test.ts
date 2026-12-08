@@ -15,8 +15,7 @@ const drizzleTables: Record<string, PgTable> = {
   ...Object.fromEntries(appPartitionConfigs.map(({ table }) => [getTableName(table), table])),
 };
 
-// Keep each Drizzle schema compatible with the structural requirements enforced when
-// the partition migration builds a partitioned clone from PostgreSQL catalog metadata.
+// The partition migration builds a partitioned clone of each table from Postgres catalog metadata.
 describe('partition configs satisfy partitioning preconditions of the Drizzle schemas', () => {
   it('covers every partition config with a known Drizzle table', () => {
     for (const config of partitionConfigs) {

@@ -10,10 +10,7 @@ interface RequestResponseStatic {
   kind: RequestKind;
 }
 
-/**
- * Confirms a waitlist signup, info request or contact form submission. Anyone can type any address into the
- * form, so the mail never repeats what they typed.
- */
+/** Confirms a request; the mail never repeats what was typed, since anyone can type any address into the form. */
 export const requestResponseEmail = defineEmailTemplate<RequestResponseStatic>()({
   translate(lng, { kind }) {
     const subject = i18n.t(`backend:email.${kind}_request.subject`, { lng, ...plainText });

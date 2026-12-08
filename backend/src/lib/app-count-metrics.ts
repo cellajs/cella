@@ -10,10 +10,10 @@ import { countChannelRows, countPublicUsers } from '#/modules/metrics/metrics-qu
 /** How often the totals are counted again; every export in between repeats the last count. */
 const refreshMs = 15 * 60_000;
 
-/** The first count waits past the worker's boot. */
+/** The first count waits past the jobs service's boot. */
 const firstRefreshMs = 10_000;
 
-/** A count's statement stops here: it holds a connection of the runtime pool. */
+/** Timeout of a count's statement, which holds a connection of the runtime pool. */
 const statementMs = 10_000;
 
 interface AppTotals {
@@ -23,7 +23,6 @@ interface AppTotals {
   organizations: number;
 }
 
-/** Counts the totals in one read-only transaction on the runtime pool, untraced. */
 const countTotals = () =>
   context.with(suppressTracing(context.active()), () =>
     baseDb.transaction(
@@ -41,12 +40,7 @@ const countTotals = () =>
     ),
   );
 
-/**
- * Reports the app's totals at every metric collection: the accounts the public user count stands for and the
- * organizations in tenants of a counted kind (`user.count`, `organization.count`). They are counted every 15 minutes,
- * the first time shortly after start, and a collection reports the last count, nothing before the first. A failed
- * count keeps the last one and logs, at most once an interval.
- */
+/** Reports `user.count` and `organization.count` at every metric collection, from the last count. */
 export function registerAppCountMetrics(): void {
   const pool: unknown = baseDb.$client;
   if (!isPool(pool)) return;

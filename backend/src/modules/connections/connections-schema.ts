@@ -10,7 +10,7 @@ import { auditShape } from '#/schemas/entity-base';
 
 const idpEntityIdSchema = z.string().min(1).max(maxLength.field);
 
-/** An SSO connection's protocol part. One IdP entity id skips the federation's picker; the logo comes from its metadata feed. */
+/** A single IdP entity id skips the federation's picker; the logo comes from the federation's metadata feed. */
 const ssoConnectionConfigSchema = z.object({
   idpEntityIds: z.array(idpEntityIdSchema).optional().describe("The institution's IdP entity ids, passed as login_hint"),
   logoUrl: z.url().max(maxLength.field).optional().describe("The institution's logo, for the entry page"),
@@ -38,7 +38,7 @@ const ltiConnectionConfigSchema = z.object({
 export type LtiConnectionConfig = z.infer<typeof ltiConnectionConfigSchema>;
 type SsoConnectionConfig = z.infer<typeof ssoConnectionConfigSchema>;
 
-/** One kind's config, its members absent from the other kind's: a reader of an SSO member needs no narrowing. */
+/** An SSO or an LTI config, each with the other's members typed absent: reading a member needs no narrowing. */
 export type ConnectionConfig =
   | (SsoConnectionConfig & { [K in keyof LtiConnectionConfig]?: never })
   | (LtiConnectionConfig & { [K in keyof SsoConnectionConfig]?: never });
@@ -49,7 +49,7 @@ export const connectionSchema = z
       kind: z.enum(connectionKinds),
       status: z.enum(connectionStatuses),
       claimValues: z.array(z.string()),
-      // The LTI shape goes first. Every SSO member is optional, and the SSO shape alone would match an LTI config too.
+      // LTI first: the SSO shape has only optional members and would also match an LTI config.
       config: z.union([ltiConnectionConfigSchema, ssoConnectionConfigSchema]),
     }).shape,
     ...auditShape,
@@ -83,7 +83,7 @@ export const createConnectionBodySchema = z.object({
   idpEntityIds: z.array(idpEntityIdSchema).min(1).max(10).describe("The institution's IdP entity ids, all passed as login_hint"),
   status: z.enum(connectionStatuses).optional(),
   jitProvisioning: z.boolean().optional().describe("Admit the institution's members without an invitation; off unless set"),
-  // The response keeps the field limit, and the frontend validates responses: a longer stored URL would fail every read.
+  // Same limit as the response: the frontend validates responses, and a longer stored URL would fail every read.
   logoUrl: z.string().max(maxLength.field).pipe(validUrlSchema).optional(),
 });
 

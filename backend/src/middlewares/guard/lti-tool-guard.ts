@@ -17,11 +17,7 @@ import type { RoleBinding } from '#/modules/service-accounts/service-accounts-sc
 
 const dbCtx = { var: { db: baseDb } };
 
-/**
- * An installed LTI tool's token: its installation, read at every use, must still be the approved, active one of the
- * registration the token was issued to, and still hold every scope the token carries. A disable, or a scope an admin
- * takes away, stops the token at its next request in every process.
- */
+/** Reads the installation at every use: a disable or withdrawn scope stops the token at its next request. */
 const resolveInstallationToken = async (token: VerifiedAccessToken) => {
   if (token.kind !== 'installation') throw unauthorized('lti_installation_token_required');
   const found = await findLtiInstallation(dbCtx, { id: token.actorId, tenantId: token.tenantId });
@@ -33,14 +29,9 @@ const resolveInstallationToken = async (token: VerifiedAccessToken) => {
 };
 
 /**
- * The access the installation's tab in the channel in the route's path implies, read at every request: the least
- * privileged role of the channel's type, when the installation has a tab in exactly that channel of the route's
- * organization, its id compared whatever its case, that opens (`ltiTabClosure`), and the channel is an LTI context
- * (`linkContext`). A tab in a channel above or below gives nothing. Nothing is stored: a tab switched off, a withdrawn
- * channel type or a deleted channel takes it away at the next request, and an archive once this process reads the
- * organization's archived channels again. Those are read only for a channel the installation has a tab in. A path that
- * names no such channel, or a channel type the app does not have, binds nothing: the tenant then refuses the actor with
- * a 403, before the route validates its path.
+ * The least privileged role in the path's channel, if it is an LTI context and the installation's tab in exactly that
+ * channel opens. Nothing is stored: a closed tab or a deleted channel takes the role away at the next request.
+ * An empty result makes the tenant refuse the actor with a 403, before the route validates its path.
  */
 const contextBindings = async (installationId: string, tenantId: string, ctx: Context<Env>): Promise<RoleBinding[]> => {
   const channelType = appConfig.channelEntityTypes.find((type) => type === ctx.req.param('channelType'));
@@ -56,13 +47,7 @@ const contextBindings = async (installationId: string, tenantId: string, ctx: Co
   return [{ channelType, channelId, organizationId, role: hierarchy.getLeastPrivilegedRole(channelType) }];
 };
 
-/**
- * The guard of the routes an installed LTI tool calls as itself (`ltiMemberRoutes`), each for the LTI context in its
- * path: only a token of an LTI installation, verified locally and bound to this route's tenant. The request acts as
- * the installation's service account with the binding its tab there implies (`contextBindings`), masked by the token's
- * scopes, and carries the installation. Every other proof is refused, a person's token and an API key
- * included.
- */
+/** Admits only an LTI installation's token bound to the route's tenant; any other proof gets a 401. */
 export const ltiToolGuard = xMiddleware(
   {
     functionName: 'ltiToolGuard',

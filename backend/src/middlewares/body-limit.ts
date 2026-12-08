@@ -11,9 +11,8 @@ const tooLarge = () => {
 const streamedBodyLimit = bodyLimit({ maxSize: appConfig.maxBodySize, onError: tooLarge });
 
 /**
- * Refuses (413) a body past `maxBodySize`, declared or streamed, whatever its Content-Type. A cap chosen by type would
- * hand a JSON route the larger one: the JSON validator parses any `+json` type. The method and a declared length answer
- * first: Hono's `bodyLimit` reads the request's `body`, which on the node server builds a native request.
+ * Refuses (413) a body past `maxBodySize` of any Content-Type: JSON routes parse every `+json` type.
+ * The method and a declared length go first: Hono's `bodyLimit` reads `body`, which builds a native request on node.
  */
 export const dynamicBodyLimit: MiddlewareHandler<Env> = (ctx, next) => {
   const { method, headers } = ctx.req.raw;

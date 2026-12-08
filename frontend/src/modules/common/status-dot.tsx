@@ -20,7 +20,6 @@ interface StatusDotProps {
   className?: string;
 }
 
-/** An 8px dot in a status color, with a ripple unless `pulse` is off; still under reduced motion. */
 export function StatusDot({ variant, label, pulse = true, className }: StatusDotProps) {
   return (
     <span

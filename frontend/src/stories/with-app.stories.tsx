@@ -24,7 +24,7 @@ function HarnessProbe() {
   );
 }
 
-/** Test harness: an in-memory router plus the app query client, for stories of app-level components. */
+/** An in-memory router plus the app query client, for stories of app-level components. */
 const meta = {
   title: 'stories/withApp',
   component: HarnessProbe,

@@ -8,6 +8,6 @@ export const askForHelp = (ref: RefObject<HTMLButtonElement | null>) => {
   window.Gleap.openConversations();
 };
 
-/** What a route shows for a path that matches nothing: informational, so there is nothing to reload or report. */
+/** Severity `info`: a path that matches nothing leaves nothing to reload or report. */
 export const pageNotFoundError = () =>
   new ApiError({ type: 'page_not_found', severity: 'info', status: 404, detail: i18n.t('error:page_not_found.text') });

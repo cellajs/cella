@@ -45,9 +45,7 @@ const intervalDays = (interval: string): number => {
 };
 
 /**
- * The retention schedule of the app's config, for the spec's `x-retention`: the entities walk the hierarchy, the
- * records and copies are the retention rules, and each job's wait comes from its cron. Call it once every module is
- * registered.
+ * The app's retention schedule for the spec's `x-retention`; call it after every module is registered.
  * @throws When no module declares a job a rule names, or its cron is neither hourly nor daily.
  */
 export function describeRetention(): RetentionSchedule {

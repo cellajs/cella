@@ -7,20 +7,14 @@ import { env } from '../env';
 import { log } from '../lib/pino';
 
 /**
- * Outcome of one materialize attempt. Only `ok` lets compaction fold the log into the base.
- * - `ok`: durable, safe to compact.
- * - `gone` (410): the entity no longer exists in the document's tenant; nothing can receive the
- *   log, so a finish and the sweep delete the document's rows.
- * - `retry`: the backend is unavailable or refused this write; the log stays, so the next window,
- *   the finish or the sweep tries again.
- * - a `YjsRefusal` (413, or 400 `nested_too_deep`): the log stays as for a retry, and the session tells its editors.
+ * Only `ok` lets compaction fold the log into the base.
+ * `gone` (410): the entity no longer exists in the document's tenant; a finish or the sweep deletes the document.
  */
 export type MaterializeResult = 'ok' | 'gone' | 'retry' | YjsRefusal;
 
 /** How long a materialize request may take before it counts as a retry: the caller holds the document lock. */
 const materializeTimeoutMs = 10_000;
 
-/** The problem `type` of an error body; null for a body that names none. */
 const problemType = (res: Response): Promise<unknown> =>
   res.json().then(
     (body: unknown) => (body && typeof body === 'object' && 'type' in body ? body.type : null),
@@ -28,10 +22,9 @@ const problemType = (res: Response): Promise<unknown> =>
   );
 
 /**
- * POST blocks JSON to the materialize route on the backend's internal listener, authenticated by the relay secret.
- * `editors` are the window's senders, newest first; `serverRowIds` the server-origin rows its merge holds, none
- * usually. The backend answers 409 when the log holds a server row the merge lacks: a retry. A 400 is a refusal of
- * the document only when its body names the depth: the route answers 400 for any body it does not take.
+ * Posts blocks JSON to the backend's materialize route; a 400 is `too-deep` only when its body names the depth.
+ * @param editors The window's senders, newest first.
+ * @param serverRowIds Server rows the merge holds; a 409 (a retry) means an outside write committed during the POST.
  */
 export async function postMaterialize(
   scope: YjsDocScope,
@@ -70,7 +63,7 @@ export async function postMaterialize(
   }
 }
 
-/** Converts a Y.Doc state to blocks JSON with the backend's headless converter; null, logged with `doc`, when it can't be parsed. */
+/** Converts a Y.Doc state to blocks JSON; null, logged, when the state does not parse. */
 export function stateToBlocksJsonOrNull(state: Uint8Array, doc: YjsDocKey): string | null {
   try {
     return stateToBlocksJson(state);

@@ -9,7 +9,7 @@ interface EmailMessageProps extends Omit<EmailLayoutProps, 'children'> {
   greeting?: string;
   /** Translated HTML: the i18n instance escaped every interpolated value. */
   bodyHtml: string;
-  /** Plain-text fine print under the action, such as when a link expires. */
+  /** Plain-text fine print under the action. */
   note?: string;
   action?: { label: string; href: string };
 }

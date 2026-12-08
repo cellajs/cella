@@ -11,7 +11,7 @@ import { i18n } from '../../emails/i18n';
 import type { EmailTemplateDef } from '../../emails/types';
 
 const maxTries = 3;
-// Waits before the second and the third try, unless a 429 names its own.
+// Waits before the second and the third try, unless a 429 names its own wait.
 const retryWaitsMs = [1000, 3000];
 // A 429 that asks for longer goes to the mail at once: the operator hears sooner that way.
 const maxRetryAfterMs = 10_000;
@@ -21,7 +21,6 @@ interface SystemRoom {
   roomId: string;
 }
 
-/** The system room and the bot that posts into it; null where the config or the token is absent. */
 const systemRoom = (): SystemRoom | null => {
   const { matrix } = appConfig;
   const accessToken = env.MATRIX_ACCESS_TOKEN;
@@ -32,7 +31,7 @@ const systemRoom = (): SystemRoom | null => {
 let connected = false;
 
 /**
- * Makes the bot a member of the room, accepting its own invite, and checks that the room has no encryption.
+ * Joins the bot to the room, accepting its invite, and checks that the room has no encryption.
  * @returns Null when the room takes messages, or the reason it does not: an `errcode` of `lib/matrix`, or `encrypted`.
  */
 async function connect({ bot, roomId }: SystemRoom): Promise<string | null> {
@@ -54,7 +53,7 @@ async function connect({ bot, roomId }: SystemRoom): Promise<string | null> {
 }
 
 /**
- * Posts one message. Every try carries the same transaction id: the room never shows it twice.
+ * Posts one message. Every try carries the same transaction id: the room never shows the message twice.
  * @returns Null once the room took the message, or the reason it did not.
  */
 async function post(room: SystemRoom, content: object): Promise<string | null> {
@@ -69,7 +68,7 @@ async function post(room: SystemRoom, content: object): Promise<string | null> {
     const sent = await send(bot, roomId, txnId, content);
     if (sent.ok) return null;
 
-    // The spec names no error for a sender outside the room: any 403 is read as "removed", and an invite lets the bot back in.
+    // The spec has no error for a sender outside the room: any 403 is read as "removed".
     if (sent.status === 403 && !rejoined) {
       rejoined = true;
       if (!(await join(bot, roomId)).ok) return sent.errcode;
@@ -84,9 +83,7 @@ async function post(room: SystemRoom, content: object): Promise<string | null> {
 }
 
 /**
- * Tells the operator of something the app did or received: in the system room, or by mail to `company.email` when the
- * app has no room, the template has no chat text, or the room could not be reached. That mail ends with the reason.
- * @param replyTo - The address a reply to the mail goes to.
+ * Tells the operator in the system room, or mails `company.email` when there is no room, no chat text or a failed post.
  * @throws What the mailer throws when the mail fails too.
  */
 export async function sendToSystemRoom<TStatic extends DeliveryNoteStatic>(
@@ -115,10 +112,7 @@ export async function sendToSystemRoom<TStatic extends DeliveryNoteStatic>(
   await mail({ ...statics, deliveryNote: i18n.t('backend:email.delivery_note', { reason, lng }) });
 }
 
-/**
- * Connects at start-up: the log then says whether the room takes messages, before the first one is due. Posts nothing,
- * never throws, and does nothing where the app has no room.
- */
+/** Connects at start-up, logging early whether the room takes messages; never throws. */
 export async function connectSystemRoom(): Promise<void> {
   const room = systemRoom();
   if (!room) return;

@@ -7,7 +7,6 @@ export { checkMark, crossMark, tildeMark, timestamp } from 'shared/utils/console
 let activeSpinner: Ora | null = null;
 let spinnerStartedAt = 0;
 
-/** Compact elapsed time: 340ms, 12.3s, 4m 07s. */
 const formatDuration = (ms: number): string => {
   if (ms < 1000) return `${Math.round(ms)}ms`;
   if (ms < 59_950) return `${(ms / 1000).toFixed(1)}s`;
@@ -15,7 +14,7 @@ const formatDuration = (ms: number): string => {
   return `${Math.floor(totalSeconds / 60)}m ${String(totalSeconds % 60).padStart(2, '0')}s`;
 };
 
-/** Dimmed elapsed-time suffix for a closing line, so slow steps stand out in the script output. */
+/** Dimmed elapsed-time suffix for a closing line. */
 export const durationSuffix = (startedAt: number) => pc.dim(` (${formatDuration(performance.now() - startedAt)})`);
 
 /** Stops any previous spinner. */
@@ -26,7 +25,6 @@ export const startSpinner = (message: string): Ora => {
   return activeSpinner;
 };
 
-/** Ends the spinner with the message, or its running text, plus the time since it started. */
 const closeSpinner = (method: 'succeed' | 'warn', message?: string): void => {
   if (!activeSpinner) return;
   activeSpinner[method](`${message ?? activeSpinner.text}${durationSuffix(spinnerStartedAt)}`);

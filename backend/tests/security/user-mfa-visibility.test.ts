@@ -26,11 +26,7 @@ assumeMembersReadPeople();
 type Session = { sessionCookie: string };
 type UserRow = { id: string; mfaRequired?: boolean };
 
-/**
- * `getUser` and the members list reach every user sharing an organization with the caller. Whether an account has MFA
- * on is opt-in (`include=mfa`) and for the account itself, system admins and the admins of an organization the user
- * is a member of: shown to any co-member, it lists the accounts without a second factor.
- */
+/** The MFA setting shows only to the user, a system admin or an admin of the user's organization, on `include=mfa`. */
 describe('The MFA setting of other users', async () => {
   const call = await createAppClient();
   let organization: { id: string; tenantId: string };
@@ -72,7 +68,7 @@ describe('The MFA setting of other users', async () => {
     coMember = await createOrgUser(call, tenantId, organizationId, 'mfa-co-member');
     admin = await createOrgUser(call, tenantId, organizationId, 'mfa-admin', adminRole);
 
-    // A member here who is an admin of another organization, one the target is not in.
+    // A member here who administers another organization, which the target is not in.
     const other = await createTestOrganization();
     const user = await createOrganizationAdminUser('mfa-admin-elsewhere-user@security-test.com', other.id, adminRole, other.tenantId);
     await insertOrgMembership(user.id, organization, { role: memberRole, displayOrder: 2, createdAt: mockPastIsoDate() });

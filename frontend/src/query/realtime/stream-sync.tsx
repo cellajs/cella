@@ -5,7 +5,7 @@ import { streamManager } from '~/query/realtime/stream-manager';
 
 const debugLabel = 'StreamSync';
 
-/** Seeds offline caches once the stream is live: the app route's `beforeLoad` connects it, and StreamManager owns every reconnect. Mount in AppLayout. */
+/** Seeds offline caches once the stream is live; the stream connects in the app route's `beforeLoad`. */
 export function StreamSync() {
   const streamState = useStore(streamManager.store, (state) => state.state);
 
@@ -14,7 +14,6 @@ export function StreamSync() {
     if (streamState === 'error') console.debug(`[${debugLabel}] Connection error, will retry...`);
   }, [streamState]);
 
-  // The cleanup aborts this fill on re-trigger or unmount.
   useEffect(() => {
     if (streamState !== 'live') return;
     const controller = new AbortController();

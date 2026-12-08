@@ -9,27 +9,27 @@ import { excerptLength } from '~/modules/common/blocknote/helpers/pasted-text';
 import type { AnyBlockNoteEditor, InsertedBlocks } from '~/modules/common/blocknote/types';
 import { toaster } from '~/modules/common/toaster/toaster';
 
-/** Levels blocks nest to in the editor, a top-level block being level 1. */
+/** Levels blocks may nest to in the editor; a top-level block is level 1. */
 const maxNestingLevels = 9;
 
-// Within this of the limit an edit is measured with what plugins append to it (an autolink, a trailing block): they go in or stay out with it
+// Within this margin of the limit, an edit is measured with what plugins append to it (an autolink, a trailing block).
 const boundMarginBytes = 4096;
-// What a tick, a heading level or a mark adds at most. It goes in up to the margin past the limit: a full description stays editable.
+// The most a tick, a heading level or a mark adds: such a toggle still goes in when the description is full.
 const toggleBytes = 16;
 const nearlyFullBytes = maxDocumentRequestBytes * 0.8;
 const fillDelayMs = 1000;
 // The editor a drop came from takes the dragged blocks out after the drop, on a timer
 const dropDeleteMs = 500;
 
-// A file block's id, type, default props, attachment id, size and pixel size, and its address but for the name in it
+// A file block's id, type, default props, attachment id, size, pixel size and address, minus the name in the address
 const fileBlockBaseBytes = 1024;
-// A control character is six characters in the JSON and seven bytes in the request: the most a character of an excerpt takes
+// Most an excerpt character takes: a control character is six characters in the JSON and seven bytes in the request.
 const excerptCharBytes = 7;
 
-/** The guard's plugin key; `measured` as its meta lets an edit through that the limit helpers measured with the edits after it. */
+/** Meta `measured` lets an edit through that the limit helpers measured with the edits after it. */
 export const documentGuardKey = new PluginKey('document-guard');
 
-/** A document against the server's rule: its request bytes (`documentRequestBytes`), its JSON's bracket depth (`bracketDepth`), its block levels. */
+/** A document measured by the server's rule: `documentRequestBytes`, `bracketDepth` and its block levels. */
 interface DocumentMeasure {
   bytes: number;
   brackets: number;
@@ -45,7 +45,7 @@ type Step = Transaction['steps'][number];
 // By node: ProseMirror shares an unchanged node between documents
 const blockMeasures = new WeakMap<PMNode, DocumentMeasure>();
 const docMeasures = new WeakMap<PMNode, DocumentMeasure>();
-// At least a document's request bytes: its measure, or the bound of the edits since the last one
+// At least a document's request bytes: its last measure plus the most the edits after that measure added
 const upperBounds = new WeakMap<PMNode, number>();
 
 const childGroup = (node: PMNode) => (node.lastChild?.type.isInGroup('childContainer') ? node.lastChild : undefined);
@@ -66,7 +66,7 @@ const measureBlock = (node: PMNode, doc: PMNode): DocumentMeasure => {
   return measure;
 };
 
-/** A document's blocks measured as `JSON.stringify(docToBlocks(doc))`, converting only the blocks no earlier document shared. */
+/** Measures `JSON.stringify(docToBlocks(doc))`; a block shared with an earlier document keeps its measure. */
 export const measureDocument = (doc: PMNode): DocumentMeasure => {
   const cached = docMeasures.get(doc);
   if (cached) return cached;
@@ -85,10 +85,9 @@ export const measureDocument = (doc: PMNode): DocumentMeasure => {
 /** The request bytes an editor's document may still grow by before the server refuses it. */
 export const documentRoom = (editor: AnyBlockNoteEditor) => Math.max(0, maxDocumentRequestBytes - measureDocument(editor.prosemirrorState.doc).bytes);
 
-/** Steps on one transaction of the editor's. */
 export type DocumentChange = (tr: Transaction) => void;
 
-/** Puts `blocks` in place of a block and its nested blocks after them, a level up: text typed under a file stays where the file was. */
+/** Replaces block `id` with `blocks`, then its nested blocks a level up: text typed under a file stays in place. */
 export const replaceBlock =
   (id: string, blocks: InsertedBlocks): DocumentChange =>
   (tr) => {
@@ -96,10 +95,10 @@ export const replaceBlock =
     if (block) removeAndInsertBlocks(tr, [id], [...blocks, ...block.children]);
   };
 
-/** The state with only the plugins that append to a change, which decide the document it leaves: a table filled to its grid, an autolink, the lift. */
+/** The state with only the plugins that append transactions: they decide the document an edit leaves. */
 export const documentState = (state: EditorState) => state.reconfigure({ plugins: state.plugins.filter(({ spec }) => spec.appendTransaction) });
 
-/** The state `changes` leave, each a transaction of its own applied as the editor applies one, without dispatching. */
+/** The state `changes` leave, each applied in a transaction of its own like the editor does, without dispatching. */
 export const applyChanges = (state: EditorState, changes: DocumentChange[]) =>
   changes.reduce((next, change) => {
     const tr = next.tr;
@@ -107,7 +106,7 @@ export const applyChanges = (state: EditorState, changes: DocumentChange[]) =>
     return next.apply(tr);
   }, state);
 
-/** The state `changes` leave where its document stays within the request bytes and bracket depth the server takes; undefined past them or where the editor cannot make them. */
+/** The state `changes` leave, or undefined when its document exceeds the server's limits or a change throws. */
 export const withinDocumentLimit = (state: EditorState, changes: DocumentChange[]) => {
   try {
     const next = applyChanges(state, changes);
@@ -118,7 +117,7 @@ export const withinDocumentLimit = (state: EditorState, changes: DocumentChange[
   }
 };
 
-/** Makes `changes` in the editor, a transaction each, where they pass `withinDocumentLimit`; false where nothing changed. */
+/** Makes `changes`, a transaction each, if they pass `withinDocumentLimit`; false when nothing changed. */
 export const changeWithinLimit = (editor: AnyBlockNoteEditor, changes: DocumentChange[]) => {
   if (!withinDocumentLimit(documentState(editor.prosemirrorState), changes)) return false;
   // Measured as a whole: the guard would judge the first of them with what the later ones take out still in
@@ -142,14 +141,14 @@ const holds = (slice: Slice, test: (node: PMNode) => boolean) => {
   return found;
 };
 
-// Inside the document's JSON a string is escaped once, and the request escapes that JSON again; its quote marks belong to the run
+// A string is escaped in the document's JSON and again in the request; its quote marks count in `runBytes`.
 const textBytes = (text: string) => documentRequestBytes(JSON.stringify(text)) - 4;
 
-// A run's object and the one it splits off, with each mark's attributes (a link's address) twice
+// A run's object plus the run it splits off: each mark's attributes (a link's address) count twice
 const runBytes = (marks: readonly Mark[]) =>
   120 + marks.reduce((sum, mark) => sum + 2 * documentRequestBytes(JSON.stringify(mark.attrs)) + 2 * mark.type.name.length + 24, 0);
 
-/** The most a file's block takes once its upload filled it in: its name twice (in the block and in its address), its type, an excerpt. */
+/** Most bytes a file's block takes once its upload filled it in; its name is in the block and in its address. */
 export const fileBlockRoom = (file: { name: string; type: string }) =>
   fileBlockBaseBytes + 2 * textBytes(file.name) + textBytes(file.type) + excerptCharBytes * excerptLength;
 
@@ -179,7 +178,7 @@ const cellAt = (doc: PMNode, pos: number) => {
   return undefined;
 };
 
-// prosemirror-tables fills a table's short rows in a transaction it appends to one that inserts table parts or spans cells
+// prosemirror-tables fills short rows in a transaction appended to an edit that inserts table parts or spans cells
 const touchesTable = (tr: Transaction) =>
   tr.steps.some((step, index) => {
     const replace = replaceOf(step);
@@ -210,7 +209,6 @@ const blockIds = (slice: Slice) => {
   return ids;
 };
 
-// The blocks a transaction takes out whole, by id
 const removedIds = (tr: Transaction) => {
   const removed = new Set<unknown>();
   for (const [index, step] of tr.steps.entries()) {
@@ -224,7 +222,8 @@ const removedIds = (tr: Transaction) => {
   return removed;
 };
 
-// A move puts back the blocks it took out, by id: a drag within the editor, a keyboard move. A copy or a drop from another editor takes nothing out.
+// A drag within the editor or a keyboard move puts back the blocks it took out, by id.
+// A copy or a drop from another editor takes nothing out.
 const isMove = (tr: Transaction) => {
   const inserted = tr.steps.flatMap((step) => {
     const replace = replaceOf(step);
@@ -234,7 +233,7 @@ const isMove = (tr: Transaction) => {
   return inserted.length > 0 && inserted.every((id) => removed.has(id));
 };
 
-// Local blocks going in with their content: a move keeps its nesting, Tab and Shift-Tab carry no content, and remote steps are never rewritten
+// Local blocks going in with their content; a move keeps its nesting and remote steps are never rewritten
 const lifts = (tr: Transaction) => !tr.getMeta(ySyncPluginKey) && holdsContent(tr) && !isMove(tr);
 
 const sameText = (before: PMNode, after: PMNode) =>
@@ -248,10 +247,9 @@ const takesOut = (tr: Transaction) =>
     return !!replace && replace.from < replace.to && !holds(replace.slice, (node) => node.isText || node.type.isInGroup('blockContent'));
   });
 
-// Every mounted editor's view: a refused drop finds the editor its blocks came from among them
 const views = new Set<EditorView>();
 
-// The blocks of a drop another editor refused, and the editor they came from, which then takes them out
+// The block ids of a drop another editor refused; BlockNote takes them out of `source` after the drop.
 let refusedDrop: { source: EditorView; ids: Set<unknown>; at: number } | undefined;
 
 const holdsBlock = (doc: PMNode, id: unknown) => {
@@ -263,14 +261,13 @@ const holdsBlock = (doc: PMNode, id: unknown) => {
   return found;
 };
 
-// BlockNote's drag gives every editor the dragged blocks as its drag; a drop from another app gives none
+// BlockNote's drag sets every editor's `dragging` to the dragged blocks; a drop from another app sets none
 const recordRefusedDrop = (target: EditorView) => {
   const ids = target.dragging ? blockIds(target.dragging.slice) : [];
   const source = ids.length ? [...views].find((other) => other !== target && holdsBlock(other.state.doc, ids[0])) : undefined;
   refusedDrop = source ? { source, ids: new Set(ids), at: performance.now() } : undefined;
 };
 
-// The editor a refused drop came from taking out its dragged blocks, in the moment after the drop
 const takesOutRefusedDrop = (tr: Transaction, view: EditorView) => {
   if (refusedDrop?.source !== view || performance.now() - refusedDrop.at >= dropDeleteMs || !takesOut(tr)) return false;
   const removed = [...removedIds(tr)];
@@ -292,7 +289,6 @@ const blocksAtCap = (doc: PMNode) => {
   return found;
 };
 
-// The block without its nested blocks, then each of those the same way: their text stays, their indentation goes
 const flattened = (node: PMNode): PMNode[] => {
   const children = childGroup(node);
   if (!children) return [node];
@@ -303,7 +299,7 @@ const flattened = (node: PMNode): PMNode[] => {
   return [node.copy(node.content.cut(0, node.content.size - children.nodeSize)), ...nested];
 };
 
-/** Refuses a local edit that makes the document larger past the server's rule (`documentLimitExceeded`) or `maxNestingLevels`, and says why. */
+/** Refuses a local edit that grows the document past the server's limits or `maxNestingLevels`, and says why. */
 export const documentGuardExtension = createExtension(() => {
   const store = createStore<{ fill: DocumentFill | undefined }>({ fill: undefined });
   let view: EditorView | undefined;
@@ -335,7 +331,7 @@ export const documentGuardExtension = createExtension(() => {
       if (upper !== undefined) upperBounds.set(tr.doc, upper);
       return undefined;
     }
-    // A paste is measured with what plugins append to it wherever it goes in: the links of pasted addresses
+    // A paste is always measured with what plugins append to it: the links of pasted addresses
     if (growth !== undefined && upper !== undefined && !table && !paste && upper + growth <= maxDocumentRequestBytes - boundMarginBytes) {
       upperBounds.set(tr.doc, upper + growth);
       return undefined;
@@ -367,7 +363,7 @@ export const documentGuardExtension = createExtension(() => {
     });
   };
 
-  // An undo is in the Y.Doc before the editor sees it and cannot be refused. The opposite step puts the document back before a window posts it.
+  // An undo reaches the Y.Doc before the editor and cannot be refused: the opposite step puts the document back.
   const reverseUndoPastLimit = (tr: Transaction, state: EditorState) => {
     const undoManager = yUndoPluginKey.getState(state)?.undoManager;
     const undoing = !!undoManager?.undoing;
@@ -389,13 +385,13 @@ export const documentGuardExtension = createExtension(() => {
     filterTransaction: (tr, state) => {
       if (!tr.docChanged || tr.getMeta(documentGuardKey) === 'measured') return true;
       try {
-        // The relay's, the HTTP pull's and an undo's steps are in the Y.Doc already: refusing them would part the editor from it
+        // Remote and undo steps are in the Y.Doc already: refusing them would part the editor from the Y.Doc
         const sync: { isChangeOrigin?: boolean; isUndoRedoOperation?: boolean } | undefined = tr.getMeta(ySyncPluginKey);
         if (sync?.isChangeOrigin) {
           if (sync.isUndoRedoOperation) reverseUndoPastLimit(tr, state);
           return true;
         }
-        // What a plugin appends to an edit arrives unmarked from a state that is not the view's: refused, it stays out without a word and the edit keeps its text
+        // What a plugin appends starts from a state that is not the view's: its refusal goes unreported, the edit stays
         const live = !!view && view.state === state;
         if (live && view && takesOutRefusedDrop(tr, view)) {
           refusedDrop = undefined;
@@ -405,7 +401,7 @@ export const documentGuardExtension = createExtension(() => {
         if (refusal && live) report(refusal, tr, state);
         return !refusal;
       } catch (error) {
-        // A throw here would lose the edit: one the block converter cannot read goes in unmeasured
+        // A throw here would lose the edit: an edit the block converter cannot read goes in unmeasured
         console.error('Document guard failed:', error);
         return true;
       }

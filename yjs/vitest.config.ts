@@ -5,7 +5,6 @@ import { testYjsTokenPublicKey } from 'shared/testing/yjs-token-keys';
 
 const testMode = process.env.TEST_MODE || 'core';
 
-// Exclude integration tests unless in full mode
 const excludePatterns = ['**/node_modules/**'];
 if (testMode === 'core') excludePatterns.push('src/tests/integration/**');
 

@@ -11,11 +11,10 @@ import type { StxBase } from '#/schemas/sync-transaction-schemas';
 type ProductTable = PgTable & { id: PgColumn; createdBy: PgColumn; deletedAt: PgColumn; tenantId: PgColumn; organizationId: PgColumn };
 
 /**
- * The rows an earlier attempt of a create already wrote, read by the ids the client gave them, so the answer is the
- * same whether or not the CDC worker has processed that attempt. Only the caller's own live rows in the request scope
- * count: an id another actor learned finds nothing, and so does an id whose row was deleted since (the tenant read
- * policy hides deleted rows too), whose insert then writes nothing.
- * @returns The rows found, empty for a new create. A create inserts only the items not among them.
+ * The rows an earlier attempt of this create wrote, read by client id: the answer does not wait for CDC.
+ * Only the caller's own live rows in the request scope count: an id another actor learned finds nothing.
+ * So does the id of a row deleted since, whose insert then writes nothing.
+ * @returns The rows found, empty for a new create; a create inserts only the items not among them.
  */
 export async function checkIdempotency<T extends ProductTable>(ctx: ActorContext, table: T, ids: string[]): Promise<InferSelectModel<T>[]> {
   return tenantRead(ctx, (readCtx) =>
@@ -27,11 +26,10 @@ export async function checkIdempotency<T extends ProductTable>(ctx: ActorContext
 }
 
 /**
- * `splitByPermission` for a product delete, which a client sends again when it never got the answer. The rows an
- * earlier attempt of the same delete soft-deleted count as deleted, neither allowed nor rejected, so a delete sent twice
- * answers the same both times. Only the caller's deletes in the request scope whose stored `stx` carries the request's
- * `mutationId` count: a row another mutation deleted stays rejected, and so does a mutation id another actor learned.
- * @param stx - The delete's `stx`; the soft delete stores its `mutationId` on each row it removes.
+ * Splits a product delete's ids by permission: a delete sent twice answers the same both times.
+ * A row an earlier attempt of this delete removed is in neither list.
+ * Only the caller's deletes whose `stx` holds this `mutationId` count: a row another mutation deleted stays rejected.
+ * @param stx - The delete's `stx`, whose `mutationId` the soft delete stores on each row it removes.
  * @param options.forUpdate - Inside the delete's transaction, locks the rows it decides on until that transaction ends.
  * @throws AppError 403 when the caller may delete none of the ids and no earlier attempt deleted any.
  */

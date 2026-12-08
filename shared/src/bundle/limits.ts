@@ -8,13 +8,13 @@ export interface BundleLimits {
   /** Bytes of text and files in one volume. */
   bytesPerVolume: number;
   volumesPerBundle: number;
-  /** Entries in a zip the browser writes: the classic zip counts them in 16 bits, whose top value 0xFFFF marks a zip64. */
+  /** Entries in a zip the browser writes: a classic zip counts them in 16 bits, and 0xFFFF marks a zip64. */
   browserZipEntries: number;
-  /** Bytes a zip the browser holds in memory, where it has no save picker, before it hands the download over. */
+  /** Bytes of a zip the browser holds in memory before the download, in a browser without a save picker. */
   browserMemoryBytes: number;
 }
 
-/** The caps a bundle is planned and packed within. Past one the export is refused, with a request to narrow it. */
+/** The caps a bundle is planned and packed within; an export past a cap is refused with a request to narrow it. */
 export const bundleLimits: BundleLimits = {
   filesPerVolume: 500,
   textEntriesPerVolume: 2000,
@@ -26,7 +26,7 @@ export const bundleLimits: BundleLimits = {
   browserMemoryBytes: 256 * 1024 * 1024,
 };
 
-/** The caps of an export without files, which the browser zips itself: it reads every entry into memory before it writes the zip. */
+/** Caps of an export without files, which the browser zips after reading every entry into memory. */
 export const browserZipLimits: BundleLimits = {
   ...bundleLimits,
   filesPerVolume: 0,
@@ -39,8 +39,8 @@ export const browserZipLimits: BundleLimits = {
 /** Live bundles one person holds at once: the tenant's quota is shared, and one person must not fill it. */
 export const liveBundlesPerCreator = 10;
 
-/** Time from a bundle's create in which its volumes may start: a zip lands within hours, before the deletion a day after the bundle's last change. */
+/** Window from a bundle's create for its volumes to start: each zip finishes before the bundle's deletion. */
 export const bundleStartWindowMs = 12 * 60 * 60 * 1000;
 
-/** UTF-8 bytes of one part of a product's JSON Lines: a larger type is written in numbered parts, below a string's length limit. */
+/** UTF-8 bytes of one JSON Lines part: a larger type is split into numbered parts, below a string's length limit. */
 export const dataPartBytes = 16 * 1024 * 1024;

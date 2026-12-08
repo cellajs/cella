@@ -1,5 +1,5 @@
 import { z } from 'zod';
 import { errorSearchSchema } from '~/modules/common/search-params-schemas';
 
-/** `error` and `severity` from a backend OAuth connect redirect; `connect` names an institution's connection the authentication card offers to connect, where an SSO recovery link leads. */
+/** `connect` names an institution's connection for the authentication card to offer; an SSO recovery link sets it. */
 export const accountRouteSearchParamsSchema = errorSearchSchema.extend({ connect: z.uuid().optional().catch(undefined) });

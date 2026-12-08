@@ -7,9 +7,8 @@ import type { TreeContextValue } from '~/modules/common/data-table/tree/tree-con
 import type { ReorderPosition } from '~/modules/common/reorder-handle/reorder-handle';
 
 interface UseTreeRowsOptions {
-  /** Initial expansion baseline. `true` = all expanded, `false` = all collapsed. */
   defaultExpanded?: boolean;
-  /** Pixel height of each row, forwarded to `TreeProvider`. */
+  /** In px */
   rowHeight: number;
   /** Maximum allowed nesting depth, inclusive. */
   maxDepth?: number;
@@ -34,7 +33,7 @@ function isSelfOrDescendantOf(rootId: string, candidateId: string, byId: Map<str
   return false;
 }
 
-// Rows are rebuilt each render, so their sibling places are computed once per rows array
+// Keyed by the rows array, which each render rebuilds: places are computed once per array.
 const siblingPlaces = new WeakMap<readonly TreeItem[], Map<string, ReorderPosition>>();
 
 /** The place of the row at `rowIdx` among its visible siblings. */
@@ -51,7 +50,7 @@ export function siblingPosition(rows: readonly TreeItem[], rowIdx: number): Reor
   return places.get(rows[rowIdx]?.id) ?? { index: 0, total: 1 };
 }
 
-/** The row at `rowIdx` as a treegrid row: pass `(rowIdx) => treeRowAttributes(rows, rowIdx)` as the table's `treeRow`. */
+/** ARIA treegrid attributes of the row at `rowIdx`, for the table's `treeRow`. */
 export function treeRowAttributes(rows: readonly TreeRow<TreeItem>[], rowIdx: number): TreeRowAttributes {
   const row = rows[rowIdx];
   const { index, total } = siblingPosition(rows, rowIdx);
@@ -66,10 +65,7 @@ export function treeRowAttributes(rows: readonly TreeRow<TreeItem>[], rowIdx: nu
 const sortedChildren = <T extends TreeItem>(items: readonly T[], parentId: string | null) =>
   items.filter((item) => item.parentId === parentId).toSorted((a, b) => a.displayOrder - b.displayOrder);
 
-/**
- * Owns expansion, drop validation, reordering, and reparenting; pair its context with `TreeProvider` and
- * `ExpandToggleColumn`, and give the table `treeRowAttributes` as its `treeRow`.
- */
+/** Pair with `TreeProvider` and `ExpandToggleColumn`, and give the table `treeRowAttributes` as its `treeRow`. */
 export function useTreeRows<T extends TreeItem>(options: UseTreeRowsOptions) {
   const [toggledIds, setToggledIds] = useState<Set<string>>(new Set());
   // The handlers below stay stable and read the current options through this ref; render reads `options` itself
@@ -93,11 +89,10 @@ export function useTreeRows<T extends TreeItem>(options: UseTreeRowsOptions) {
     if (!dragged || !target) return false;
     const { maxDepth } = optionsRef.current;
 
-    // Cycle prevention: target must not be the dragged row or any descendant.
+    // Prevents a cycle.
     const byId = new Map(rows.map((row) => [row.id, row] as const));
     if (isSelfOrDescendantOf(dragged.id, target.id, byId)) return false;
 
-    // 'center' makes a child, as does 'bottom' on an expanded parent; otherwise the target's depth is reused.
     const becomesChild = zone === 'center' || (zone === 'bottom' && target._hasChildren && target._isExpanded);
     const targetDepth = becomesChild ? target._depth + 1 : target._depth;
     if (maxDepth !== undefined && targetDepth + dragged._subtreeHeight > maxDepth - 1) return false;
@@ -111,7 +106,6 @@ export function useTreeRows<T extends TreeItem>(options: UseTreeRowsOptions) {
     if (!dragged || !target) return;
     if (!canDrop(rows, { fromIdx, toIdx, zone: edge })) return;
 
-    // Bottom-drop on an expanded parent becomes its first child; closed parents stay sibling drops.
     const dropAsFirstChild = edge === 'bottom' && target._hasChildren && target._isExpanded;
     const targetParentId = dropAsFirstChild ? target.id : target.parentId;
     const siblings = rows.filter((row) => row.parentId === targetParentId);
@@ -128,7 +122,7 @@ export function useTreeRows<T extends TreeItem>(options: UseTreeRowsOptions) {
     optionsRef.current.mutate(dragged.id, ops);
   };
 
-  // A new parent expands, so the row that moved into it stays visible
+  // Expands a new parent: the row that moved into it stays visible.
   const expand = (id: string) => {
     const { defaultExpanded = false } = optionsRef.current;
     setToggledIds((prev) => {
@@ -153,7 +147,7 @@ export function useTreeRows<T extends TreeItem>(options: UseTreeRowsOptions) {
     expand(target.id);
   };
 
-  /** Moves the row one place among its visible siblings, its subtree along; a reorder grip's ↑/↓. */
+  /** Moves the row and its subtree one place among its visible siblings. */
   const onStep = (rows: readonly TreeRow<T>[], rowIdx: number, step: -1 | 1) => {
     const row = rows[rowIdx];
     if (!row) return;
@@ -165,9 +159,8 @@ export function useTreeRows<T extends TreeItem>(options: UseTreeRowsOptions) {
   };
 
   /**
-   * A reorder grip's ←/→: outdent (-1) puts the row right after its parent, indent (1) makes it the last child of the
-   * sibling above it, within `maxDepth`. `items` is the full list, since a collapsed parent hides its children from `rows`.
-   * @returns The row's new place among its siblings, or null when it cannot go there.
+   * Outdents (-1) or indents (1) the row; `items` also holds the rows a collapsed parent hides from `rows`.
+   * @returns The row's new place among its siblings, or null when it cannot move.
    */
   const onShift = (items: readonly T[], rows: readonly TreeRow<T>[], rowIdx: number, direction: -1 | 1): ReorderPosition | null => {
     const row = rows[rowIdx];
@@ -210,9 +203,8 @@ export function useTreeRows<T extends TreeItem>(options: UseTreeRowsOptions) {
     onReparent,
     onStep,
     onShift,
-    /** Pass to `<TreeProvider value={tree.context}>`. */
     context,
-    /** Same value as `options.rowHeight`, so `<DataTable>` and `<TreeProvider>` share one source. */
+    /** Same as `options.rowHeight`: `<DataTable>` and `<TreeProvider>` share one source. */
     rowHeight: options.rowHeight,
   };
 }

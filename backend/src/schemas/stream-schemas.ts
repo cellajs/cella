@@ -6,7 +6,7 @@ import { validIdSchema } from '#/schemas/common-schemas';
 import { mockStreamChange, mockStreamError, mockStreamSignal } from '#/schemas/stream-mocks';
 import { stxIdsSchema } from '#/schemas/sync-transaction-schemas';
 
-/** The client patches every host column its own productEmbeddings config declares for the embedded product. */
+/** The client patches every host column its own `productEmbeddings` config declares for the embedded product. */
 const propagationHintSchema = z.object({
   embeddedProductType: z.enum(appConfig.productEntityTypes).describe('Embedded product type whose change triggered the propagation'),
   update: z.array(z.string()).describe('Embedded row IDs whose cached copies in host rows need a refresh'),
@@ -28,7 +28,7 @@ const catchupPropagationHintSchema = propagationHintSchema.extend({
     ),
 });
 
-/** One row a change frame names: no content, the client fetches it. */
+/** One row a change frame names, without its content: the client fetches the row. */
 const streamChangeRowSchema = z.object({
   subjectId: z.string(),
   seq: z
@@ -98,7 +98,7 @@ export const streamChangeSchema = z
 
 export type StreamChange = z.infer<typeof streamChangeSchema>;
 
-/** Ids only: what a handler shows, it reads through the regular API. */
+/** Ids only: a signal's handler reads what it shows through the regular API. */
 export const streamSignalSchema = z
   .object({
     type: z.string().describe('Registered signal type, `<module>.<past tense>` (e.g. membership.changed, notification.created)'),
@@ -128,12 +128,7 @@ export const streamSignalSchema = z
 
 export type StreamSignal = z.infer<typeof streamSignalSchema>;
 
-/**
- * Stable codes so a client can react beyond a generic transport failure. The client treats `unauthorized` as final;
- * `session_replaced` means the browser holds a newer session to reconnect with, and `access_changed` that the session
- * holds but the stream's access must be computed again. `resync` means the CDC worker corrected or rebuilt its books:
- * the client reconnects, and its catch-up brings the new generation.
- */
+/** Why a stream ends; `resync` means CDC corrected or rebuilt its books and a catch-up brings the new generation. */
 export const streamErrorSchema = z
   .object({
     code: z.enum(['unauthorized', 'session_replaced', 'access_changed', 'resync']),
@@ -148,7 +143,6 @@ export const streamErrorSchema = z
 
 export type StreamErrorPayload = z.infer<typeof streamErrorSchema>;
 
-/** One client view: the org-sequence cursor it has caught up to for one product type of one organization. */
 const catchupViewSchema = z.object({
   organizationId: validIdSchema,
   productType: z.enum(appConfig.productEntityTypes),
@@ -157,7 +151,7 @@ const catchupViewSchema = z.object({
 
 export type CatchupView = z.infer<typeof catchupViewSchema>;
 
-/** `views` is the sequence-sync contract: one view per organization and product type, answered after authorization. */
+/** The client's views, one per organization and product type, each answered after authorization. */
 export const streamCatchupBodySchema = z.object({
   views: z
     .array(catchupViewSchema)
@@ -166,12 +160,11 @@ export const streamCatchupBodySchema = z.object({
     .openapi({ description: 'Client-declared views: an organization, a product type and its org-sequence cursor per view' }),
 });
 
-/** Product entity sync is answered per view (`catchupViewAnswerSchema`); this carries the org-level concerns. */
 const catchupOrganizationSummarySchema = z.object({
   signals: z
     .record(z.string(), z.number().int())
     .openapi({ description: 'Versions by signal type: bump-only counters a client compares with the ones it stored' }),
-  /** Embedded-product changes that require patching the host's cache: one hint per embedded product. */
+  /** One hint per embedded product whose changes the host's cache must patch. */
   propagation: z.array(catchupPropagationHintSchema).optional(),
   spreadWindow: z.number().int().optional().openapi({
     description:
@@ -181,10 +174,7 @@ const catchupOrganizationSummarySchema = z.object({
 
 export type CatchupOrganizationSummary = z.infer<typeof catchupOrganizationSummarySchema>;
 
-/**
- * `frontier` is present only for `status: 'ok'` (unconditional read of every row of the type in the organization).
- * `opaque` views get no number and fall back to normal staleness; `forbidden` views must be dropped.
- */
+/** `frontier` comes only with `ok`: the caller reads every row of the type in the organization without a condition. */
 const catchupViewAnswerSchema = z.object({
   organizationId: z.string(),
   productType: z.enum(appConfig.productEntityTypes),
@@ -192,7 +182,7 @@ const catchupViewAnswerSchema = z.object({
   frontier: z.number().int().optional().openapi({ description: 'Newest sequence position of the type in the organization' }),
 });
 
-/** `views` answers the client-declared views; `organizations` holds per organization its signal versions and propagation hints. */
+/** Answers the client-declared views and gives each organization its signal versions and propagation hints. */
 export const streamCatchupResponseSchema = z.object({
   organizations: z.record(z.string(), catchupOrganizationSummarySchema).openapi({
     description:

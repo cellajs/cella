@@ -2,20 +2,15 @@ import { isStrategyEnabled } from 'shared';
 import type { StepUpProof } from '#/modules/auth/core/strategies';
 import { TimeSpan } from '#/utils/time-span';
 
-/**
- * What a user can offer to step up: a second factor they hold (`passkey`, `totp`), an emailed code (`email`), or
- * setting up a new factor (`enroll`), which steps the session up with it.
- */
+/** What a user can offer to step up; `enroll` sets up a new factor and steps the session up with it. */
 export const stepUpMethods = ['passkey', 'totp', 'email', 'enroll'] as const;
 export type StepUpMethod = (typeof stepUpMethods)[number];
 
 /**
  * How much an action asks of the session:
- * - `factor`: it hands out lasting access (an API key, a service account, an OAuth grant), so it needs a second factor
- *   the user holds, or an SSO sign-in whose institution asserted MFA. A user without a factor sets one up first.
- * - `account`: it changes or ends the account (a provider connect, a factor delete, MFA, account deletion): a factor
- *   the user holds, else a sign-in within the window or an emailed code.
- * - `enroll`: it sets up a factor. As `account`, and a user with a lost factor may use an emailed code while MFA is off.
+ * - `factor`, to hand out lasting access: a held second factor, or an SSO sign-in whose institution asserted MFA.
+ * - `account`, to change or end the account: a held factor, else a sign-in within the window or an emailed code.
+ * - `enroll`, to set up a factor: like `account`, plus an emailed code for a lost factor while MFA is off.
  */
 export const stepUpTiers = ['factor', 'account', 'enroll'] as const;
 export type StepUpTier = (typeof stepUpTiers)[number];
@@ -35,8 +30,8 @@ export interface StepUpState {
   methods: StepUpMethod[];
   /** The second factor that proves the session now, by a step-up or by its sign-in; null without one. */
   factor: Factor | null;
-  /** The stamp the stand rests on (a factor, an emailed code, an institution's asserted MFA); null when the sign-in itself stands, or nothing does. */
+  /** The step-up stamp that proves presence; null when the sign-in proves it, or nothing does. */
   proof: StepUpProof | null;
-  /** When the proof that stands was made (the step-up stamp, or the sign-in), an ISO timestamp; null while not stepped up. */
+  /** When the proving step-up stamp or sign-in was made, an ISO timestamp; null while not stepped up. */
   provenAt: string | null;
 }

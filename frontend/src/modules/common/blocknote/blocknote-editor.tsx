@@ -72,57 +72,52 @@ import { getRouter } from '~/routes/-router-instance';
 import { cn } from '~/utils/cn';
 import { onPageHide } from '~/utils/on-page-hide';
 
-/** Yjs connection and cursor identity; passing this bundle switches the editor into collaborative mode. */
+/** Yjs connection and cursor identity: an editor that gets this bundle is collaborative. */
 export interface CollaborationBundle {
-  /** BlockNote reads only the Awareness of a provider: the connection's own, which outlives a switch of transport. */
+  /** BlockNote reads only a provider's awareness; pass the connection's, which outlives a switch of transport. */
   provider: { awareness: Awareness };
   fragment: XmlFragment;
   user: { name: string; color: string };
-  /** Holds the document for an upload into these blocks: its end writes the file in once this editor is gone. */
+  /** Holds the document so an upload into these blocks can write its file in after this editor is gone. */
   holdDocument?: (blockIds: string[]) => DocumentHold | null;
-  /** True while presence reaches this editor: only then does a file block nobody claims show as an upload that did not finish. */
+  /** True while presence reaches this editor; only then does an unclaimed file block show as an unfinished upload. */
   presenceLive?: boolean;
 }
 
-/** Imperative handle for driving a warm/live editor instance from a parent (collaborative or standalone). */
 export interface BlockNoteContentApi {
-  /** The live document serialized to the stored blocks string (JSON.stringify(editor.document)). */
+  /** The live document as the stored blocks JSON. */
   getContent: () => string;
-  /** Focus and place the cursor at the end of the summary block: the first non-checklist text block. */
+  /** The summary block is the first non-checklist text block. */
   focusSummaryEnd: () => void;
-  /** Place the text cursor at viewport coordinates; relies on layout parity with the static view. */
+  /** Relies on the editor laying out like the static view. */
   placeCursorAtPoint: (clientX: number, clientY: number) => void;
-  /** Toggle a checklist item's `checked` prop by its checkboxId. Returns false if not found. */
+  /** False when no checklist item has this `checkboxId`. */
   toggleChecklist: (checkboxId: string) => boolean;
-  /** Opens or closes each toggle block to its stored state, which a static render may have changed since the editor drew it. */
+  /** Sets each toggle to its stored state, which a static render may have changed after the editor drew the toggle. */
   syncToggles: () => void;
-  /** Commit the document as blur does: a cache patch while collaborative, a write for a standalone editor once changed. */
+  /** Commits the document like a blur: a cache patch while collaborative, a write for a changed standalone editor. */
   commit: () => void;
-  /**
-   * Opens the upload dialog for new files, for a form's own "Add files" control. They go where the cursor is, or at the
-   * end of a document the person has not been in. Does nothing in an editor without uploads.
-   */
+  /** Opens the upload dialog; files go at the cursor, or at the end when the document was never focused. */
   addFiles: () => void;
-  /** Resolves once no file of this editor is uploading, undefined while none is: what holds the document waits for it. */
+  /** Resolves once this editor's uploads end; undefined when none is running. */
   uploadsSettled: () => Promise<void> | undefined;
-  /** Drops a write that waits for a pause in the typing, for a host that resets its form and remounts the editor: unmounted, it would write the old document back. */
+  /** Drops the write waiting for a typing pause: after a form reset, the unmount would write the old document back. */
   discardPendingWrite: () => void;
 }
 
 type BlockNoteProps = CommonBlockNoteProps & {
   updateData: (strBlocks: string) => void;
   autoFocus?: boolean;
-  /** When true, fire `updateData` on every change (form-binding mode). Default: only on blur/Escape/Cmd+Enter. */
+  /** Calls `updateData` on every change; otherwise only on blur, Escape or Cmd+Enter. */
   commitOnEveryChange?: boolean;
   collaboration?: CollaborationBundle;
   contentApiRef?: RefObject<BlockNoteContentApi | null>;
-  /** Fires once per editor instance, after it is created and mounted. */
   onEditorReady?: () => void;
 };
 
 const blockTypes = Object.keys(customSchema.blockSpecs) as CustomBlockTypes[];
 
-// A write while a paste waits for its upload puts the paste's fallback in (`settledDocument`), tens of ms: it waits for a pause in the typing, at most `maxWaitMs`.
+// A write while a paste uploads takes tens of ms (`settledDocument`): such a write waits for a typing pause.
 const settleDelays = { pauseMs: 400, maxWaitMs: 3000 };
 
 const userDictionary = (): Dictionary => {
@@ -135,7 +130,7 @@ const userDictionary = (): Dictionary => {
   return { ...locale };
 };
 
-/** BlockNote's texts, with the media a dialog takes several of at once named in the plural: their slash items and an empty block's button. */
+/** BlockNote's texts; with `manyFiles` the media slash items and an empty block's button read in the plural. */
 const getDictionary = (manyFiles: boolean): Dictionary => {
   const dictionary = userDictionary();
   if (!manyFiles) return dictionary;
@@ -197,7 +192,7 @@ export function BlockNote({
   const collaborative = !!collaboration;
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Without an upload the menus offer no media blocks: BlockNote's own panel only embeds a URL, which the media grammar refuses.
+  // Without an upload, no media block is offered: BlockNote's panel only embeds a URL, which the media grammar refuses.
   const upload = appConfig.has.uploads ? media?.upload : undefined;
   const uploadingMedia: UploadingMedia | undefined = media && upload ? { ...media, upload } : undefined;
   // A boolean, not `upload`: a host builds its media anew per render, and a new object would rebuild the menus' items.
@@ -208,7 +203,7 @@ export function BlockNote({
       : (type !== 'linkCard' || appConfig.has.linkCards) && !excludeBlockTypes?.includes(type),
   );
 
-  // A pasted or dropped file, and long pasted content, become attachment rows; a mode without rows leaves files to the dialog.
+  // Pasted or dropped files and long pastes become attachment rows; a mode without rows leaves files to the dialog.
   const getAttachmentMedia = useLatestCallback(() => (isAttachmentMedia(uploadingMedia) ? uploadingMedia : undefined));
   const getPastedTextMaxLines = useLatestCallback(() => pastedTextMaxLines);
   const getMediaOrganizationId = useLatestCallback(() => media?.organizationId);
@@ -240,10 +235,10 @@ export function BlockNote({
       documentGuardExtension(),
       ...(appConfig.has.linkCards ? [linkCardPasteExtension({ getScope: getLinkCardScope })] : []),
     ],
-    // Created once with the editor, and a host's `persist` changes between renders: media and the limit are read per paste.
+    // Created once with the editor, but a host's `persist` changes per render: media and the limit are read per paste.
     pasteHandler: (context: PasteContext) => pasteByKind(context, getAttachmentMedia(), getPastedTextMaxLines()),
     dropCursor: { hooks: { computeDropPosition: fileGroupDropPosition } },
-    // Tiptap's mark paste rules read pasted text looser than Markdown does (`a * b * c` loses its stars); its link rule stays
+    // Tiptap's mark paste rules are looser than Markdown (`a * b * c` loses its stars); only its link rule stays.
     _tiptapOptions: { enablePasteRules: ['link'] },
     // The org context is the fallback for a reference whose attachment is not cached.
     resolveFileUrl: (ref: string) => resolveBlockNoteFileRef(ref, { tenantId: media?.tenantId, organizationId: media?.organizationId }),
@@ -261,7 +256,7 @@ export function BlockNote({
     setUploadsDocument(editor, { unmounted: false, holdDocument });
     return () => {
       if (collaborative) {
-        // First, as in BlockNote's unmount: a React block the change adds renders in a microtask, never by flushSync in a commit
+        // First, like BlockNote's unmount: a block `settleUploads` adds renders in a microtask, not by flushSync
         editor._tiptapEditor.isEditorContentInitialized = false;
         settleUploads(editor);
       }
@@ -275,7 +270,7 @@ export function BlockNote({
   const presenceLive = collaboration ? !!collaboration.presenceLive : true;
   useEffect(() => setPresenceLive(editor, presenceLive), [editor, presenceLive]);
 
-  // Where a file whose row is not cached is signed, as `resolveFileUrl` resolves a reference
+  // The same context `resolveFileUrl` passes, for signing a file whose row is not cached
   const mediaTenantId = media?.tenantId;
   const mediaOrganizationId = media?.organizationId;
   useEffect(() => {
@@ -286,10 +281,10 @@ export function BlockNote({
 
   const checkUntrustedMedia = useUntrustedMediaWarning({ organizationId: media?.organizationId }, collaborative);
 
-  // Escape and blur both commit, so the same document is offered twice; the second call is skipped.
+  // Escape and blur both commit the same document; the second call is skipped.
   const lastCommittedRef = useRef<string | null>(null);
 
-  // A collaborative document is stored from Yjs, which holds the uploading block; a standalone one stores what this hands out
+  // Yjs stores a collaborative document with its uploading blocks; a standalone editor stores what `updateData` gets.
   const handleUpdateData = (editor: CustomBlockNoteEditor) => {
     // Before the skip: a failed paste puts in what a form's stored draft already held
     checkUntrustedMedia(editor.document);
@@ -329,11 +324,11 @@ export function BlockNote({
     pendingWriteRef.current = { since, timer: setTimeout(writePending, settleDelays.pauseMs) };
   };
 
-  // A layout cleanup writes while the editor is still mounted; on a hidden page the write goes ahead of the form's own flush, also after the editor remounted
+  // A layout cleanup writes while the editor is mounted; on page hide this write goes ahead of the form's own flush
   useLayoutEffect(() => writePending, [writePending]);
   useEffect(() => (commitOnEveryChange ? onPageHide(writePending, { first: true }) : undefined), [commitOnEveryChange, writePending]);
 
-  // A user change since mount: an untouched standalone editor never writes back a stale or merely re-serialized document.
+  // Set by a user change: an untouched standalone editor never writes back a stale or re-serialized document.
   const touchedRef = useRef(false);
   useEffect(
     () =>
@@ -343,7 +338,7 @@ export function BlockNote({
     [editor],
   );
 
-  // An empty collaborative editor may not have synced yet, so it is never written; a touched standalone one writes even when emptied.
+  // Skips an empty collaborative editor, which may not have synced; a touched standalone one writes even when emptied.
   const commitDocument = () => {
     if (collaborative ? editor.isEmpty : !touchedRef.current) return;
     writeNow(editor);
@@ -351,7 +346,7 @@ export function BlockNote({
 
   const handleKeyDown = useEditorKeyboard({ editor, onEscape, onCmdEnter, commit: commitDocument });
 
-  // A host dismissed by an outside press (a sheet) unmounts the editor while it has focus, so no blur fires: the cleanup commits.
+  // A host closed by an outside press unmounts the focused editor without a blur: the cleanup commits.
   const commit = useLatestCallback(commitDocument);
   useEffect(() => {
     if (!editable || commitOnEveryChange) return;
@@ -360,7 +355,7 @@ export function BlockNote({
     };
   }, [editable, commitOnEveryChange, commit]);
 
-  // Whether the person has been in the document: its cursor then says where new files go.
+  // Once the document was focused, its cursor says where new files go.
   const hasFocusedRef = useRef(false);
   const addFiles = useLatestCallback(() => {
     if (!upload || !editor.isEditable) return;
@@ -374,7 +369,7 @@ export function BlockNote({
       getContent: () => JSON.stringify(editor.document),
       focusSummaryEnd: () => {
         editor.focus();
-        // The block the derived summary shows, so the cursor stops where the collapsed view ends.
+        // The derived summary shows this block: the cursor stops where the collapsed view ends.
         const { source } = findSummarySource(editor.document);
         if (source) editor.setTextCursorPosition(source, 'end');
       },
@@ -397,7 +392,7 @@ export function BlockNote({
         for (const button of containerRef.current?.querySelectorAll(toggleButtonSelector) ?? []) {
           const blockId = toggleBlockId(button);
           if (!blockId || (button.getAttribute('aria-expanded') === 'true') === isToggleStoredOpen(blockId)) continue;
-          // BlockNote keeps a toggle's state in its arrow's click handler, the one way to change it. The event does not bubble.
+          // BlockNote changes a toggle's state only in its arrow's click handler. The event does not bubble.
           button.dispatchEvent(new MouseEvent('click'));
         }
       },
@@ -419,7 +414,7 @@ export function BlockNote({
     [editor, commit, addFiles],
   );
 
-  // It runs after the change subscription, so an edit the parent makes on ready (a queued checklist toggle) counts as a user change.
+  // Runs after the change subscription: an edit the parent makes on ready counts as a user change.
   const notifyEditorReady = useEffectEvent(() => onEditorReady?.());
   useEffect(() => {
     notifyEditorReady();
@@ -445,11 +440,11 @@ export function BlockNote({
   };
 
   const handleClick: MouseEventHandler = (event) => {
-    // The arrow's own handler has stored the toggle's state by now; static renders of the document follow it.
+    // The arrow's own handler stored the toggle's state before this runs; static renders follow that state.
     if (event.target instanceof Element && event.target.closest(toggleButtonSelector)) notifyToggleStates();
     if (!clickOpensPreview) return;
 
-    // While editing only a direct hit on the media element opens the carousel; read-only also opens wrapped file blocks.
+    // While editing, only a direct hit on the media opens the carousel; read-only also opens wrapped file blocks.
     const blockId = findClickedMediaBlockId(event.target, { includeWrapped: !editable });
     if (!blockId) return;
 
@@ -517,13 +512,11 @@ function DocumentFillStatus({ editor }: { editor: CustomBlockNoteEditor }) {
   return fill ? <EditorStatus text={t(fillTexts[fill])} /> : null;
 }
 
-/** The panel a media block opens: the upload dialog while the editor uploads, else none. */
 function EditorFilePanel({ media }: { media?: UploadingMedia }) {
   // Set only when an ancestor hoists the upload dialog outside this (possibly remounting) editor.
   const uploadHost = useUploadHost();
 
   if (!media) return null;
-  // The host renders the dialog outside this subtree; the bridge only relays panel state to it.
   if (uploadHost) return <FilePanelBridge host={uploadHost} />;
   return (
     <>

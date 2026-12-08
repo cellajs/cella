@@ -2,12 +2,7 @@ import { index, jsonb, primaryKey, snakeCase, varchar } from 'drizzle-orm/pg-cor
 import { maxLength } from '#/db/utils/constraints';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
 
-/**
- * The authorization server's store, one row per model instance (Grant, Session, Interaction, AuthorizationCode,
- * RefreshToken, ClientCredentials, ReplayDetection, …), as `node-oidc-provider`'s adapter contract wants it. Consent
- * grants and refresh tokens live here; "Connected apps" is a read over the Grant rows. `apply_retention()` deletes
- * rows past `expiresAt`, and spent ones after `appConfig.retention`.
- */
+/** `node-oidc-provider`'s adapter store, one row per model instance, pruned by `apply_retention()`. */
 export const oidcPayloadsTable = snakeCase.table(
   'oidc_payloads',
   {

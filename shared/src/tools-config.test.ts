@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type SlotToolsConfig, stackSlotConfigs } from './tools-config.ts';
 
-// Layers broadest first, as an organization, a course and a project would hold them for one slot of the project.
 describe('stackSlotConfigs', () => {
   it.each<[string, (SlotToolsConfig | undefined)[], SlotToolsConfig | undefined]>([
     ['no layer', [], undefined],

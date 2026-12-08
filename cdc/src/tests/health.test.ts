@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-/** What the grade reads outside the worker's own state: the socket, the last poll of the slot, the event loop. */
+/** What the grade reads outside CDC's own state. */
 const world = vi.hoisted(() => ({
   apiAwaySince: null as Date | null,
   slotActive: null as boolean | null,
@@ -84,7 +84,7 @@ describe('replicationStatus: the status the worker publishes', () => {
     world.apiAwaySince = minutesAgo(10);
     expect(replicationStatus()).toBe('paused');
 
-    // One fact, kept by the socket: no second stamp is left behind to turn health unhealthy later.
+    // The socket alone keeps the away stamp: no second stamp is left behind to turn health unhealthy later.
     world.apiAwaySince = null;
     expect(replicationStatus()).toBe('stopped');
     expect(grade()).toEqual({ status: 'degraded', reasons: ['replication_stopped'] });
@@ -131,7 +131,7 @@ describe('gradeWorker', () => {
         replicationState.recordFailure('0/50', refused);
         expect(grade()).toEqual({ status: 'unhealthy', reasons: ['reading_again'] });
 
-        // Progress ends it: the next position starts its own clock.
+        // Progress ends the stall: the next position starts its own clock.
         replicationState.recordFailure('0/60', refused);
         expect(grade()).toEqual({ status: 'degraded', reasons: ['reading_again'] });
       } finally {
@@ -197,7 +197,7 @@ describe('gradeWorker', () => {
         replicationState.recordFailure(null, held);
         expect(grade()).toEqual({ status: 'degraded', reasons: ['replication_stopped', 'reading_again'] });
 
-        // It never does: the worker reads nothing, as when it cannot make its slot or Postgres refuses the stream.
+        // The slot is never handed over: CDC reads nothing.
         vi.advanceTimersByTime(limits.rereadUnhealthyMs - 1000);
         replicationState.recordFailure(null, held);
         expect(grade().status).toBe('degraded');

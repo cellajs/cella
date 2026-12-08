@@ -24,7 +24,6 @@ export function SystemPage() {
   );
 }
 
-/** Renders a registry tab tool for the system panel: the `system.tabs` slot's `$tool` host. */
 export function SystemToolComponent() {
   const { tool } = systemToolApi.useParams();
   return <SlotTabHost slot="system.tabs" toolId={tool} context={undefined} />;

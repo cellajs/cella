@@ -7,9 +7,7 @@ import { findGrantsByUser } from '#/modules/oauth-server/oauth-server-queries';
 import { revokeGrant } from '#/modules/oauth-server/revoke-grant';
 
 /**
- * Ends every session of another user, for a system administrator helping someone locked out or compromised: the rows
- * stay revoked `admin_revoke` for the sessions list, every stream bound to them closes, every app the person consented
- * to loses its grant and tokens (a stolen session may have consented one), and the person is mailed.
+ * Ends every session of another user and every app consent they gave: a stolen session may have given one.
  * @throws What `findRecoveryTarget` throws.
  */
 export async function revokeUserSessionsOp(ctx: UserContext, userId: string) {

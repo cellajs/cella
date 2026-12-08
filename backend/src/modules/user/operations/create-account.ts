@@ -9,28 +9,20 @@ import { claimEmailForUser } from '#/modules/user/operations/claim-email';
 import type { InsertUserModel, UserModel } from '#/modules/user/user-db';
 import { insertEmail, insertUsers } from '#/modules/user/user-queries';
 
-/**
- * A unique violation on a user's address, on `users.email` or `emails.email`. Matched on the table and column part of
- * the constraint name, since the suffix differs between databases (`_key` from Postgres, `_unique` from older schemas).
- */
+/** Matches by prefix: the constraint suffix is `_key` from Postgres, `_unique` from older schemas. */
 const isAddressConstraint = (constraint = '') => /^(users|emails)_email_/.test(constraint);
 
 interface CreateAccountOpts {
-  /**
-   * What a sign-up may set on the new account. A provider's avatar is left out on purpose: avatars are served from
-   * the app's own CDN only, so a profile picture hosted elsewhere is never stored.
-   */
+  /** Holds no avatar: a picture hosted elsewhere is never stored. Avatars come from the app's own CDN only. */
   newUser: Pick<InsertUserModel, 'slug' | 'email' | 'name' | 'givenName' | 'familyName'>;
   /** The id another party named the person by first (an authenticator's subject): a person has one id everywhere. */
   id?: UserId;
-  /** What proved the inbox before the account is created: a magic-link click, or a provider's verification mail. */
   via: EmailProof;
 }
 
 /**
- * Creates an account for a proven inbox, in the caller's transaction: the user, its email row verified `via` the
- * proof, and the invitations waiting for the address bound to it. No path creates an account without a proof: an
- * unproven account would hold its address hostage, and nothing sweeps such accounts up.
+ * Creates an account with its email row for a proven inbox, in the caller's transaction.
+ * No path creates an account without a proof: an unproven account would hold its address hostage for good.
  * @throws AppError 409 `email_exists` when the address is taken.
  */
 export const createAccount = async (ctx: DbContext, { newUser, via, id }: CreateAccountOpts): Promise<UserModel> => {
@@ -54,15 +46,12 @@ export const createAccount = async (ctx: DbContext, { newUser, via, id }: Create
       ],
     });
 
-    // The account's one email row, proven at creation. A taken address never gets here: the users insert above
-    // already failed on its unique email.
+    // A taken address never gets here: the users insert above already failed on its unique email.
     await insertEmail(ctx, { userId: user.id, email: normalizedEmail, via });
     await claimEmailForUser(ctx, { userId: user.id, email: normalizedEmail });
 
     return user;
   } catch (error) {
-    // A taken address is the one conflict to name here. Anything else (a failed claim, a slug race, bad input) is
-    // thrown as it is.
     const pgError = extractPgError(error);
     const addressTaken = pgError?.code === '23505' && isAddressConstraint(pgError.constraint);
     if (addressTaken) throw new AppError(409, 'email_exists', 'warn');

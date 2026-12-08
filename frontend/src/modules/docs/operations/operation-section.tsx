@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { Button } from '~/modules/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/modules/ui/collapsible';
 
-/** A part of an operation's detail, such as its request or responses, open by default. */
 export function OperationSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <Collapsible defaultOpen className="mt-5">

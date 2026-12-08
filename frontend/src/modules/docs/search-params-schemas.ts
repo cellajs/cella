@@ -1,12 +1,12 @@
 import { z } from 'zod';
 
-/** The search both operations views share; the view toggle carries it across. */
+/** Search both operations views share: the view toggle carries it across. */
 export const operationSearchSchema = z.object({ q: z.string().optional(), filter: z.string().optional() });
 
-/** operationTag is a string because tag names are fetched at runtime. */
+/** `operationTag` is a string because tag names are fetched at runtime. */
 export const operationsRouteSearchParamsSchema = operationSearchSchema.extend({ operationTag: z.string().optional() });
 
-/** `orderBy` as a list route holds it (`method desc`); the columns are fetched at runtime, so any one with a direction. */
+/** `orderBy` in a list route's format (`method desc`). Columns are fetched at runtime: any column name passes. */
 export const operationsTableRouteSearchParamsSchema = operationSearchSchema.extend({
   orderBy: z
     .templateLiteral([z.string(), ' ', z.enum(['asc', 'desc'])])
@@ -14,5 +14,5 @@ export const operationsTableRouteSearchParamsSchema = operationSearchSchema.exte
     .catch(undefined),
 });
 
-/** schemaTag is a string because schema tag names are backend-configured (tags with `kind: 'schema'`). */
+/** `schemaTag` is a string because the backend configures the schema tag names. */
 export const schemasRouteSearchParamsSchema = z.object({ schemaTag: z.string().optional() });

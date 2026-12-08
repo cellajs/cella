@@ -11,10 +11,7 @@ export type ToggleName = 'rollout' | 'fallback' | 'questions';
 
 const toggleNames: ToggleName[] = ['rollout', 'fallback', 'questions'];
 
-/**
- * A document with a toggle list item holding a nested one, then a toggle heading, and helpers for their stored state.
- * Block ids carry `scope`: story files run side by side and share one localStorage.
- */
+/** Block ids carry `scope`: story files run side by side and share one localStorage. */
 export const toggleFixture = (scope: string) => {
   const id = (name: string) => `${scope}-${name}`;
   const key = (name: ToggleName) => `toggle-${id(name)}`;
@@ -46,7 +43,7 @@ export const toggleFixture = (scope: string) => {
     },
   ] satisfies FixtureBlock[]);
 
-  /** Drops the stored state of the toggles: a story starts as a first visit does. Returns itself, as a cleanup. */
+  /** Forgets the toggles' stored state; returns itself for use as a cleanup. */
   const forget = (): (() => void) => {
     for (const name of toggleNames) localStorage.removeItem(key(name));
     return forget;
@@ -58,7 +55,6 @@ export const toggleFixture = (scope: string) => {
     /** BlockNote's stored state of a toggle: 'true', 'false' or null when never toggled. */
     stored: (name: ToggleName) => localStorage.getItem(key(name)),
     store: (name: ToggleName, open: boolean) => localStorage.setItem(key(name), String(open)),
-    /** The arrow of a toggle under a container, static or editor. */
     arrow: (container: ParentNode, name: ToggleName) =>
       container.querySelector<HTMLButtonElement>(`[data-id="${id(name)}"] > ${toggleButtonSelector}`),
   };

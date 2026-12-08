@@ -15,14 +15,10 @@ const contrast = (a: string, b: string) => {
   return (light + 0.05) / (dark + 0.05);
 };
 
-/** The dark panels a client that recolors a mail on its own puts behind it. */
+/** Dark backgrounds a mail client puts behind a mail it recolors. */
 const darkPanels = ['#121212', '#1e1e1e', '#2d2d2d'];
 
-/**
- * An app sets its own mail colors in `brand/`: text and a button's label must read at 4.5:1, and the button show as a
- * shape at 3:1 (WCAG 1.4.11) on white and on a recolored dark panel, through its fill or its edge. A black button
- * vanishes on a recolored dark panel; this fails before such a color ships.
- */
+/** An app's `brand/` mail colors must meet WCAG contrast; a black button fails 1.4.11 on a recolored dark panel. */
 describe('mail colors', () => {
   const { page, panel, text, muted, button, buttonEdge, buttonLabel } = appConfig.theme.email;
 

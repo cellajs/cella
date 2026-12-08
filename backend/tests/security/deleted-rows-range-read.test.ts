@@ -17,7 +17,7 @@ setTestConfig({ enabledAuthStrategies: ['passkey'] });
 type SchemaNode = { $ref?: string; anyOf?: SchemaNode[]; items?: SchemaNode; properties?: Record<string, SchemaNode>; enum?: unknown[] };
 type Row = Record<string, unknown>;
 
-/** What a tombstone may carry: the fields that place a deleted row and let a client drop it, never its content. */
+/** Keys a tombstone may carry: the fields that place a deleted row, never its content. */
 const placingKeys = (entityType: string) =>
   new Set([
     'id',
@@ -28,11 +28,7 @@ const placingKeys = (entityType: string) =>
     ...hierarchy.getOrderedAncestors(entityType).map((type) => appConfig.entityIdColumnKeys[type]),
   ]);
 
-/**
- * A range read returns soft-deleted rows so client caches drop them, for the whole deleted-items period. A reader who
- * joined after the delete never saw the row live and its single-row read answers 404, so the range read must hand it a
- * tombstone and never the content. The table is every product list with a range read in the app's OpenAPI document.
- */
+/** A range read gives a reader who joined after a delete only a tombstone of the deleted row, never its content. */
 describe('Deleted rows in range reads', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
@@ -72,7 +68,6 @@ describe('Deleted rows in range reads', async () => {
     const adminDb = getAdminDb('test setup');
     const label = `deleted-${entityType}-range`;
 
-    // The writer, an organization admin, creates two rows and deletes one before the reader joins.
     const writer = await createTestTenant(call, label);
     const organization = { id: writer.organization.id, tenantId: writer.tenantId };
     const plan = toStrictHomePlan(buildTestEntityHierarchyPlan({ entityType, organizationId: organization.id, makeChannelId: () => generateId() }));
@@ -101,15 +96,14 @@ describe('Deleted rows in range reads', async () => {
     // buildInsertableProduct returns a config-derived Record, so the insert type needs a cast.
     await adminDb.insert(table).values([row(liveId, 1, null), row(deletedId, 2, now)] as (typeof table.$inferInsert)[]);
 
-    // The most privileged role in the organization and in each channel below it: the read scope then holds both rows
-    // under any app policy, and the reader needs no role that creates the product.
+    // The most privileged role at every level: the reader reads both rows unless the product is creator-only.
     const reader = await createOrgUser(call, organization.tenantId, organization.id, `${label}-late`, adminRole);
     await joinAttachmentHome(organization, plan, reader.id, (channelType) => hierarchy.getMostPrivilegedRole(channelType));
 
     const listPath = read.path.replace('{tenantId}', organization.tenantId).replace('{organizationId}', organization.id);
     const request = (url: string, cookie: string) => baseApp.request(url, { headers: { ...defaultHeaders, Cookie: cookie } });
 
-    // A product its creator alone reads hands another reader neither row; its creator, the writer, still gets the tombstone.
+    // A product only its creator reads: the reader gets neither row, and the writer still gets the tombstone.
     const creatorOnly = buildPolicyIndex(policyMatrix, entityType).get(`organization:${adminRole}`)?.read === 'own';
 
     // The writer, who saw the row live, gets the same tombstone: the projection is per row, not per viewer.

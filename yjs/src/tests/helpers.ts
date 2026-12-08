@@ -49,7 +49,7 @@ export function createExpiredToken(userId: string): string {
   return createSignedToken({ userId, exp: Date.now() - 1000 });
 }
 
-/** A document scope with sensible defaults, as authorization reads it from the entity row. */
+/** A document scope with defaults, in the shape authorization reads from the entity row. */
 export function mockScope(overrides?: Partial<YjsDocScope>): YjsDocScope {
   return { entityType: 'attachment', entityId: 'entity-1', tenantId: 'tenant-1', organizationId: 'org-1', ...overrides };
 }
@@ -66,7 +66,7 @@ export function mockSocketContext(overrides: { userId?: string; requested?: YjsD
   };
 }
 
-/** The fake storage's key for a document: its tenant, type and id. */
+/** The fake storage's key for a document. */
 export const storageKey = ({ tenantId, entityType, entityId }: YjsDocKey) => `${tenantId}:${entityType}:${entityId}`;
 
 const YMessage = { Sync: 0, Awareness: 1, Generation: 4, Saved: 5, Refusal: 6, Renewal: 7 } as const;
@@ -91,10 +91,10 @@ export function buildSyncUpdate(update: Uint8Array, syncType: number = YSync.Upd
   return encoding.toUint8Array(encoder);
 }
 
-/** A client's reply to the relay's Step1: the update it holds that the relay lacks (an empty one when nothing). */
+/** A client's reply to the relay's Step1: the update the relay lacks, empty by default. */
 export const buildSyncStep2 = (update: Uint8Array = Y.encodeStateAsUpdate(new Y.Doc())) => buildSyncUpdate(update, YSync.Step2);
 
-/** A renewal frame, as the editor sends a fresh token on its open socket. */
+/** The renewal frame the editor sends with a fresh token on its open socket. */
 export const buildRenewal = (token: string) =>
   encoding.encode((encoder) => {
     encoding.writeVarUint(encoder, YMessage.Renewal);
@@ -213,7 +213,7 @@ export const storageMock = () => ({
   findStaleDocuments: vi.fn().mockResolvedValue([]),
 });
 
-/** A logged row as the fake storage keeps it: a client's under its sender, a server-origin one with none. */
+/** A logged row; `userId` is null for a server-origin row. */
 interface FakeRow {
   id: number;
   payload: Uint8Array;
@@ -221,14 +221,12 @@ interface FakeRow {
 }
 
 /**
- * In-memory stand-in for the storage module with the real append/read/compact semantics, so relay
- * tests exercise ordering and durability. `delay` (a promise factory per call name) lets a test
- * hold one call open to interleave another. A seed converts the description a test sets in
- * `descriptions` (none by default), and an entity in `gone` has no live row to seed from.
+ * In-memory stand-in for the storage module with its real append, read and compact semantics.
+ * @param delay Per call name, a promise that holds the call open while the test interleaves another.
  */
 export function fakeStorage(delay?: (call: string) => Promise<void> | undefined) {
   const bases = new Map<string, Uint8Array>();
-  /** The generation of each base; a base a test sets without one reads as `gen-0`. Every seed gets a new one. */
+  /** A base a test sets without a generation reads as `gen-0`. */
   const generations = new Map<string, string>();
   const logs = new Map<string, FakeRow[]>();
   const descriptions = new Map<string, string | null>();
@@ -268,7 +266,7 @@ export function fakeStorage(delay?: (call: string) => Promise<void> | undefined)
       }
       return read(k);
     }),
-    /** A test arranges a log without a `generation`; the relay always names one, and appends only to its row. */
+    /** A test omits `generation` to arrange a log; the relay passes one and appends only to that generation's row. */
     appendUpdate: vi.fn(
       async (scope: YjsDocScope, userId: string | null, payload: Uint8Array, generation?: string, onLogged?: (id: number) => void) => {
         await wait('appendUpdate');
@@ -356,10 +354,7 @@ export function readMap(state: Uint8Array): Record<string, unknown> {
 /** Polls until `check` holds, failing after `timeout` ms. */
 export const until = (check: () => boolean | Promise<boolean>, timeout = 3000) => vi.waitUntil(check, { timeout, interval: 10 });
 
-/**
- * The relay's upgrade and connection handlers on a loopback HTTP server, as the worker mounts them. They are imported
- * when this runs, so the calling file's module mocks apply.
- */
+/** The relay's handlers on a loopback HTTP server, imported at call time so the calling file's module mocks apply. */
 export async function startRelayServer() {
   const { setupConnectionHandler, setupUpgradeHandler } = await import('../server/upgrade');
   // The sessions the handlers join, taken now: after a vi.resetModules() an import hands out a fresh session map.
@@ -375,7 +370,7 @@ export async function startRelayServer() {
     wss,
     port,
     baseUrl: `ws://127.0.0.1:${port}`,
-    /** Ends every socket and closes the server. The relay arms timers per document session: none of `docs` outlives the file. */
+    /** Ends every socket and closes the server, clearing the session timers of `docs`: none outlives the test file. */
     async close(docs: YjsDocKey[] = []) {
       for (const client of wss.clients) client.terminate();
       await until(() => wss.clients.size === 0);
@@ -407,10 +402,7 @@ export async function openSocket(url: string) {
   return { ws, received, closed };
 }
 
-/**
- * What would end the process while the calling describe block runs: an uncaught exception (a socket 'error' without a
- * listener, a throwing listener) or an unhandled rejection (a rejected upgrade handler). Emptied after each test.
- */
+/** Uncaught exceptions and unhandled rejections in the calling describe block, emptied after each test. */
 export function recordCrashes(): unknown[] {
   const crashes: unknown[] = [];
   const record = (err: unknown) => void crashes.push(err);

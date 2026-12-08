@@ -10,20 +10,13 @@ import { usersTable } from '#/modules/user/user-db';
 
 export type { UserGrantRefusal };
 
-/** A person's grant to a client, for one tenant's resource. */
 interface UserGrantSubject {
   userId: string;
   clientId: string;
   tenantId: string;
 }
 
-/**
- * Whether a person's grant still holds: null while it does, else why not. Consent asks before the grant exists, the
- * token endpoint at every code exchange and refresh, and the guards for every access token, so a grant ends as soon as
- * what it rests on does: the user, a membership in the resource's tenant and, per client, an active installation in
- * that tenant (a registered app) or the tenant's consent to unregistered clients (a client whose id is the URL of its
- * metadata document). A service account's token rests on the API key it was minted with (`apiKeyRefusal`).
- */
+/** Why a person's grant does not hold, or null while it does: the token endpoint and the guards ask at every use. */
 export async function grantRefusal({ userId, clientId, tenantId }: UserGrantSubject): Promise<UserGrantRefusal | null> {
   // The users row, not the actors row: an actor outlives its user.
   const [person] = await baseDb
@@ -51,7 +44,7 @@ export async function grantRefusal({ userId, clientId, tenantId }: UserGrantSubj
     .limit(1);
   if (app) return app.installationId ? null : 'app_not_installed';
 
-  // Any other id that is not a metadata document URL belonged to a registered app whose row is gone.
+  // An id that is no metadata document URL belonged to a registered app whose row is gone.
   if (!/^https:\/\//i.test(clientId)) return 'app_not_installed';
   return (await allowsUnregisteredClients(tenantId)) ? null : 'unregistered_clients_not_allowed';
 }
@@ -60,8 +53,7 @@ export async function grantRefusal({ userId, clientId, tenantId }: UserGrantSubj
 export type UsedGrantRefusal = UserGrantRefusal | 'connection_inactive';
 
 /**
- * The grant policy for a grant in use, asked by the token endpoint and the guards. A grant consented through a
- * connection ends once that connection is disabled or deleted, as the session that consented does.
+ * `grantRefusal` for a grant in use, which also ends once its connection is disabled or deleted.
  * @param connectionId - The connection stamped on the grant; null for a sign-in through none.
  */
 export async function usedGrantRefusal(subject: UserGrantSubject, connectionId: string | null): Promise<UsedGrantRefusal | null> {
@@ -70,8 +62,8 @@ export async function usedGrantRefusal(subject: UserGrantSubject, connectionId: 
 }
 
 /**
- * The tenant's stored restriction, whatever its status: `tenantGuard` refuses a suspended tenant at use, and a grant
- * deleted over a suspension would stay gone after it is lifted.
+ * Reads the stored restriction whatever the tenant's status: `tenantGuard` refuses a suspended tenant at use.
+ * A grant deleted for a suspension would never come back.
  */
 async function allowsUnregisteredClients(tenantId: string): Promise<boolean> {
   const tenant = await loadTenant(tenantId);

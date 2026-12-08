@@ -9,7 +9,7 @@ export function CollapsibleTrigger({ render, nativeButton = !render, ...props }:
   return <CollapsiblePrimitive.Trigger data-slot="collapsible-trigger" nativeButton={nativeButton} render={render} {...props} />;
 }
 
-/** `animated` (the default) animates the height from `md` only: below it the keyframes, which run on the main thread, drop frames while the panel mounts its content and relayout what stacks under it. */
+/** Animates from `md` up only: below `md` the main-thread keyframes drop frames while the panel mounts its content. */
 export function CollapsibleContent({ animated = true, className, ...props }: CollapsiblePrimitive.Panel.Props & { animated?: boolean }) {
   return (
     <CollapsiblePrimitive.Panel

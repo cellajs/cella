@@ -50,7 +50,7 @@ describe('System Invitation', async () => {
 
       expect(res.status).toBe(200);
       const response = data as { results: any[]; rejectedIds: string[]; invitationCount: number };
-      expect(response.invitationCount).toBe(1); // Only new user
+      expect(response.invitationCount).toBe(1);
       expect(response.rejectedIds).toContain('existing@example.com');
     });
 
@@ -60,7 +60,7 @@ describe('System Invitation', async () => {
 
       expect(res.status).toBe(200);
       const response = data as { results: any[]; rejectedIds: string[]; invitationCount: number };
-      expect(response.invitationCount).toBe(1); // Only one invitation sent
+      expect(response.invitationCount).toBe(1);
       expect(response.rejectedIds).toHaveLength(0);
     });
   });

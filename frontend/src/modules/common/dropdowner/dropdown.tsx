@@ -10,7 +10,7 @@ import { isTouchInteraction } from '~/utils/input-modality';
 
 const popupMorph: MorphTiming = { duration: 200, ease: 'out' };
 
-// Positioning and the popup's enter, with margin: after it the person's own scrolling is free
+// Outlasts positioning and the popup's enter animation; the scroll pin releases after this delay
 const pinReleaseMs = 400;
 
 export function DropdownerDropdown({ dropdown }: { dropdown: InternalDropdown }) {
@@ -35,9 +35,7 @@ export function DropdownerDropdown({ dropdown }: { dropdown: InternalDropdown })
     return () => cancelAnimationFrame(frame);
   }, [dropdown.key]);
 
-  // Portaled content can jump the document scroll to the top while the popup still sits at
-  // (0,0), across several async frames. Pin the pre-open scroll position and snap back on any
-  // programmatic scroll until a wheel/touch/key scroll releases the pin.
+  // Portaled content can jump the document scroll to the top across async frames while the popup sits at (0,0)
   useLayoutEffect(() => {
     const scroller = document.scrollingElement ?? document.documentElement;
     const pinned = { top: scroller.scrollTop, left: scroller.scrollLeft };
@@ -111,7 +109,7 @@ export function DropdownerDropdown({ dropdown }: { dropdown: InternalDropdown })
         align={dropdown.align}
         positionerClassName="z-301"
         className="p-0"
-        // After touch the focus trap places the initial focus: opened from code, Base UI cannot see a touch open and would focus a text field.
+        // After touch, `FocusTrap` sets focus: Base UI misses a touch open from code and would focus a text field
         initialFocus={() => !isTouchInteraction()}
         finalFocus={triggerFocusRef}
         aria-label={dropdown.triggerLabel}

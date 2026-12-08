@@ -11,10 +11,8 @@ import type { PageWindow } from '#/utils/list-page';
 type ListInvitationsInput = z.infer<typeof invitationListQuerySchema>;
 
 /**
- * A channel's held and pending invitations, for whoever may update it and read its people, as an inviter must. An
- * archived channel still lists them, since a withdrawal stays open there. Each row names the address the invitation
- * went to and nothing about an account that may hold it, not even whether a token was minted, since anyone may create
- * an organization and invite any address. A resend names the row by its id.
+ * A channel's held and pending invitations, also for an archived channel.
+ * A row names the invited address and nothing about an account that may hold it: anyone may invite any address.
  * @throws AppError 403 `forbidden` (`entityType` the channel's) when the caller may not update the channel.
  * @throws AppError 403 `forbidden` (`entityType: 'user'`) when the caller's roles do not read the channel's people.
  */
@@ -31,7 +29,7 @@ export async function listInvitationsOp(ctx: UserContext, input: ListInvitations
     limit,
   });
 
-  // From the last email, never the token: only an address no account holds has one, and a row may not tell them apart.
+  // From `mailedAt`, never the token: only an address without an account has a token, and a row must not show which.
   const linkMs = tokenPolicies.invitation.ttl.milliseconds();
   const withExpiry = rawItems.map((item) => ({
     ...item,

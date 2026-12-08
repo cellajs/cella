@@ -16,7 +16,7 @@ export interface ListTarget {
   readerUser: number;
 }
 
-/** A fresh client, on a connection of its own, reads the whole list `reads` times; the last read is compared with the database. */
+/** Reads the whole list `reads` times, each by a fresh client on its own connection, and checks the last read. */
 export async function runListRead(vu: ListVu, product: BenchProduct, target: ListTarget, { reads }: { reads: number }): Promise<void> {
   let rows: ReadonlyMap<string, string> = new Map();
   for (let i = 0; i < (vu.short ? 1 : reads); i++) {

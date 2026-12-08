@@ -19,14 +19,8 @@ type NotificationResponse = z.infer<typeof notificationSchema>;
 type GetNotificationsInput = Omit<FindNotificationsOpts, keyof InboxReader>;
 
 /**
- * The inbox page plus the unread count, with the actor, channel and subject names the card's
- * sentence needs, and the organization and channel references that place it.
- *
- * Both travel together so the badge can never disagree with the list the user is looking at; the
- * client treats this response as the source of truth and any realtime signal only as a hint to
- * refetch it. Rows of an organization the user left, or of a tenant the session may not act in
- * now, are gone from both, and a subject the user may no longer read keeps its row with no actor,
- * no channel and an empty subject name.
+ * The inbox page and its unread count in one response: the badge never disagrees with the list.
+ * A row whose subject the user may no longer read comes with no actor, no channel and an empty subject name.
  */
 export async function getNotificationsOp(ctx: UserContext, input: GetNotificationsInput) {
   const reader = {

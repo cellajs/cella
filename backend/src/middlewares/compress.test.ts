@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
 import { compressResponse } from './compress';
 
-// Preconditions answer an entity with `no-transform` to keep its tag strong, and the change stream is `text/event-stream`.
+// Preconditions answer an entity with `no-transform` to keep its tag strong; the change stream is `text/event-stream`.
 const small = { id: 1 };
 const large = { items: Array.from({ length: 200 }, (_, index) => ({ id: index, name: `row ${index}` })) };
 const decoders = { zstd: zstdDecompressSync, gzip: gunzipSync };

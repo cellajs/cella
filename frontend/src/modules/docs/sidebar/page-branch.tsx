@@ -26,7 +26,7 @@ interface PageBranchProps {
   onToggle: (id: string) => void;
 }
 
-/** Tier 0 (root) and tier 1 (parent) page rows. Both are collapsible; only visuals differ. */
+/** Tier 0 (root) and tier 1 (parent) page rows, both collapsible. */
 export function PageBranch({ node, variant, activePageId, expandedIds, onToggle }: PageBranchProps) {
   const { page, children } = node;
   const hasChildren = children.length > 0;
@@ -54,7 +54,7 @@ export function PageBranch({ node, variant, activePageId, expandedIds, onToggle 
     >
       <div className={cn('group/expand-row', isRoot ? sidebarStickyRowClass : 'relative')}>
         {isExpanderOnly ? (
-          // A page without content of its own: the whole row opens and closes it
+          // A page without content of its own: the whole row toggles its children
           <button
             type="button"
             aria-expanded={isExpanded}
@@ -80,7 +80,7 @@ export function PageBranch({ node, variant, activePageId, expandedIds, onToggle 
               onKeyDown={hasChildren ? (event) => handleExpandKeys(event, isExpanded, toggle) : undefined}
               onClick={(event) => {
                 if (isModifiedClick(event)) return;
-                // On the page itself a click collapses the subtree at the top, and further down scrolls back up with the subtree open
+                // On the active page a click at the top collapses the subtree; further down a click scrolls back up
                 if (hasChildren && isExpanded && isActive) {
                   event.preventDefault();
                   if (getSection() === pageSectionId) {
@@ -127,7 +127,6 @@ export function PageBranch({ node, variant, activePageId, expandedIds, onToggle 
   );
 }
 
-/** Tier 2: Leaf page row. */
 function PageLeaf({ page, isActive }: { page: DocPage; isActive: boolean }) {
   return (
     <Button

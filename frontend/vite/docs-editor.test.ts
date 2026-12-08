@@ -34,10 +34,6 @@ describe('file operations', () => {
 
   beforeEach(() => {
     contentDir = mkdtempSync(path.join(tmpdir(), 'docs-editor-'));
-    // architecture/          (directory page with a child)
-    //   index.md
-    //   overview.md
-    // guides.md              (leaf page, no directory)
     mkdirSync(path.join(contentDir, 'architecture'), { recursive: true });
     writeFileSync(path.join(contentDir, 'architecture', 'index.md'), '---\ntitle: Architecture\norder: 0\n---\nbody\n');
     writeFileSync(path.join(contentDir, 'architecture', 'overview.md'), '---\ntitle: Overview\norder: 1\n---\nbody\n');
@@ -66,17 +62,14 @@ describe('file operations', () => {
   });
 
   it('reparents a directory page by moving its whole subtree', () => {
-    // Move `architecture` (with its `overview` child) under `guides`, promoting
-    // the `guides` leaf to a directory page first.
     editDocPage(contentDir, 'architecture', { parentId: 'guides' }, NOW);
     expect(existsSync(path.join(contentDir, 'guides', 'index.md'))).toBe(true); // promoted
     expect(existsSync(path.join(contentDir, 'guides', 'architecture', 'index.md'))).toBe(true);
-    expect(existsSync(path.join(contentDir, 'guides', 'architecture', 'overview.md'))).toBe(true); // child moved with it
+    expect(existsSync(path.join(contentDir, 'guides', 'architecture', 'overview.md'))).toBe(true);
     expect(existsSync(path.join(contentDir, 'architecture'))).toBe(false);
   });
 
   it('keeps every relative import of a moved page pointing at the same file', () => {
-    // `howto.mdx` imports a document outside the moved tree, `architecture/deep.mdx` one outside and one inside it.
     mkdirSync(path.join(contentDir, 'assets'));
     writeFileSync(path.join(contentDir, 'assets', 'DOC.md'), '# Doc\n');
     writeFileSync(path.join(contentDir, 'architecture', 'part.md'), '# Part\n');

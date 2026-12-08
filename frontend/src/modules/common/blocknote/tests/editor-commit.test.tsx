@@ -12,7 +12,6 @@ vi.mock('~/query/query-client', async () => {
   const { QueryClient } = await import('@tanstack/react-query');
   return { queryClient: new QueryClient() };
 });
-// A collaborative host's relay: online with a token, and the connection a test sets up.
 vi.mock('~/hooks/use-online-manager', () => ({ useOnlineManager: () => true }));
 vi.mock('~/modules/common/yjs/use-yjs-token', () => ({ useYjsToken: () => ({ token: 'token', refused: false }) }));
 let liveConnection: unknown = null;
@@ -38,7 +37,7 @@ type CustomPartialBlock = PartialBlock<typeof customSchema.blockSchema, typeof c
 
 const headless = BlockNoteEditor.create({ schema: customSchema, _headless: true, extensions: [checkedExtension()] });
 
-/** The document as the editor serializes it, so an untouched editor holds exactly this string. */
+/** The editor's serialization of `blocks`: an untouched editor holds exactly this string. */
 const serialize = (blocks: CustomPartialBlock[]) => {
   headless.replaceBlocks(headless.document, blocks);
   return JSON.stringify(headless.document);
@@ -48,7 +47,6 @@ const checklist = (text: string): CustomPartialBlock[] => [{ id: 'item', type: '
 const stored = serialize(checklist('todo'));
 const otherStored = serialize(checklist('changed elsewhere'));
 
-/** Navigation listeners the editor subscribed on the router. */
 const beforeLoadListeners = new Set<() => void>();
 setRouter({
   subscribe: (_event: string, listener: () => void) => {
@@ -80,7 +78,6 @@ const editorElement = () => container.querySelector<HTMLElement>('.bn-editor') a
 const blur = () => act(() => editorElement().dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
 const pressEscape = () => act(() => editorElement().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
 const unmount = () => act(async () => root.unmount());
-/** A real edit through the editor: toggles the checklist item's checkbox. */
 const edit = () => act(() => expect(contentApi.current?.toggleChecklist('box-1')).toBe(true));
 
 // No Awareness: the editor runs without cursors.
@@ -95,7 +92,7 @@ const seededFragment = () => blocksToYXmlFragment(headless, checklist('todo') as
 type BlockNoteProps = Partial<ComponentProps<typeof BlockNote>>;
 type HostProps = Partial<ComponentProps<typeof CollaborativeBlockNote>>;
 
-/** A type with Yjs off: CollaborativeBlockNote hosts the standalone editor on the stored description. */
+/** With Yjs off, `CollaborativeBlockNote` hosts the standalone editor on the stored description. */
 const withYjsOff = () => {
   const enabled = appConfig.services.yjs.enabled;
   beforeEach(() => {
@@ -207,7 +204,7 @@ describe('CollaborativeBlockNote with Yjs off', () => {
     await navigate();
     expect(updateData).toHaveBeenCalledExactlyOnceWith(edited, false);
 
-    // The edit's own write landed in the description: nothing is left to write.
+    // The description now holds the edit's own write: nothing is left to write.
     await renderHost({ description: edited, updateData });
     await navigate();
     expect(updateData).toHaveBeenCalledOnce();
@@ -256,7 +253,6 @@ describe('BlockNote onEditorReady', () => {
     expect(first).toHaveBeenCalledOnce();
     expect(second).not.toHaveBeenCalled();
 
-    // A new editor instance reports itself ready again.
     await act(async () => root.render(<BlockNote key="rebuilt" id="doc" defaultValue={stored} updateData={() => {}} onEditorReady={second} />));
     expect(second).toHaveBeenCalledOnce();
   });

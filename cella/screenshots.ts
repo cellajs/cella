@@ -3,24 +3,19 @@ import { listMyMemberships, listOrganizations } from '../sdk/gen/index.ts';
 import { fileKindNames } from '../shared/src/file-kind.ts';
 import { apiClient, openMenuSheet } from './a11y.ts';
 
-/**
- * Hidden entities fold away: the list a visitor reads is the active one, and the row keeps its count. A fold takes
- * its row out of the match, so the loop asks for the first one each time.
- */
+/** A fold takes its row out of the match: the loop clicks the first unfolded row until none is left. */
 const foldHidden = async (page: Page) => {
   const unfolded = page.locator('#nav-sheet [data-hidden-visible="true"][data-has-hidden="true"] > button');
   while (await unfolded.count()) await unfolded.first().click();
 };
 
-/** Opens the menu sheet, which the shots that show the organization list want standing open. */
+/** Opens the menu sheet and keeps it open beside the content. */
 export const openMenu = async (page: Page) => {
   await openMenuSheet(page);
   await page.locator('#nav-sheet').waitFor();
 
-  // "Keep open" puts the sheet beside the content; without it the sheet covers the page. The preference lives in the
-  // per-user IndexedDB store, so it is set through its own switch, behind the sheet's preferences panel.
-  // By role, not by `#keepNavOpen`: that id belongs to the hidden checkbox Base UI keeps at 1x1 off-screen, which
-  // Playwright then refuses to click as outside the viewport.
+  // The preference lives in the per-user IndexedDB store: the run sets it through the sheet's own switch.
+  // By role: `#keepNavOpen` is Base UI's hidden 1x1 checkbox off-screen, which Playwright refuses to click.
   const preferences = page.getByRole('button', { name: 'Preferences', exact: true });
   await preferences.click();
   const keepOpen = page.getByRole('switch', { name: 'Keep menu open' });
@@ -30,25 +25,19 @@ export const openMenu = async (page: Page) => {
   await foldHidden(page);
 };
 
-/**
- * Hides what only a development stack shows: the debug button in the sidebar, and the health dot on the menu's Info row
- * when a testbed runs without every service. A stylesheet, so it also holds for the dot, which renders once the open
- * sheet's health check answers.
- */
+/** Hides dev-only UI by stylesheet: the health dot renders only once the sheet's health check answers. */
 export const hideDevUi = (page: Page) =>
   page.addStyleTag({ content: 'button[aria-label="toggle debug toolbar"], #nav-sheet .animate-status-pulse { visibility: hidden; }' });
 
-/** Waits for a member's activity and MFA columns: a row renders first, and its last cell holds "-" until they arrive. */
+/** Waits for the activity and MFA columns: a member row's last cell holds "-" until they arrive. */
 export const membersFilled = (page: Page) =>
   page.waitForFunction(() =>
     /\d/.test([...(document.querySelector('.rdg-row')?.querySelectorAll('[role="gridcell"]') ?? [])].at(-1)?.textContent ?? ''),
   );
 
 /**
- * Takes two things out of an organization's header that a visitor never meets: the entity id a development build
- * prints after the crumbs, and the "Upload cover" button an admin gets over an organization without a cover. Hidden,
- * never removed: React still owns both nodes. By text, never by role: the open menu sheet takes the page behind it
- * out of the accessibility tree, and a role locator then finds nothing.
+ * Hides, never removes, the header's dev-build entity id and "Upload cover" button: React still owns both nodes.
+ * Locates by text, never by role: the open menu sheet takes the page behind it out of the accessibility tree.
  */
 export const tidyHeader = async (page: Page) => {
   const hide = (elements: HTMLElement[]) => {
@@ -60,27 +49,22 @@ export const tidyHeader = async (page: Page) => {
 
 const marketing = 'frontend/public/static/marketing/screenshots';
 
-/**
- * The template's marketing screenshots for `pnpm cella shoot`, synced with the UI they show. An app adds, removes
- * or overrides shots, devices and the format in `cella/screenshots.app.ts`.
- */
+/** Marketing screenshots for `pnpm cella shoot`; `cella/screenshots.app.ts` adds, removes or overrides them. */
 export default defineScreenshotsBase({
-  // `marketing-config.tsx` and the README name the files by extension, so a change here is a change there
+  // `marketing-config.tsx` and the README name the files by extension: change them together.
   format: 'webp',
 
-  // The ratios are the frames in `frontend/src/modules/marketing/device-mockup-frame.tsx`, and the carousel renders a
-  // slide `object-contain`, so a shot that misses its ratio is letterboxed inside the mockup. The mockup draws a slide
-  // far smaller than the app, so the narrowest viewport that holds the page keeps its text readable.
+  // Ratios match the frames in `device-mockup-frame.tsx`; a shot at another ratio is letterboxed inside its mockup.
+  // A mockup draws a slide far smaller than the app: the narrowest viewport that fits the page keeps text readable.
   devices: {
     pc: { width: 1280, height: 720, scale: 2 }, // aspect-video
-    // For a shot with the menu sheet open: it only stands beside the content from `2xl` up (`isDesktop` in app-nav.tsx),
-    // which `appConfig.theme.screenSizes` puts at 1400px, and covers the table's first column below that.
+    // A menu sheet stands beside the content only from `2xl` up, which `appConfig.theme.screenSizes` puts at 1400px.
     pcWide: { width: 1408, height: 792, scale: 2 }, // aspect-video
     tablet: { width: 768, height: 1024, scale: 2 }, // aspect-3/4
     mobile: { width: 375, height: 667, scale: 2 }, // aspect-9/16
-    // The /about hero's floating screen: no mockup frame, so the ratio of a current phone
+    // The /about hero's floating screen, which has no mockup frame: the ratio of a current phone
     phone: { width: 390, height: 844, scale: 2 }, // 9:19.5
-    // The link preview: 1.91:1, which Open Graph readers show whole, and 1200px wide, which none draws wider
+    // The link preview: Open Graph readers show 1.91:1 whole, and none draws an image wider than 1200px
     card: { width: 1200, height: 630, scale: 1 },
   },
 
@@ -88,10 +72,7 @@ export default defineScreenshotsBase({
   suppress: { alerts: ['test-credentials'], hints: ['floating-menu-marketing', 'floating-menu-docs'] },
 
   placeholders: {
-    /**
-     * Path prefix of the first published organization in the shot user's menu that they administer. The seed makes the
-     * first one a draft, whose page opens under a "Publish" banner.
-     */
+    /** Prefers a published organization the user administers: the seed's first organization is a draft. */
     org: async (user) => {
       const client = apiClient(user);
       const [{ results: organizations }, { results: memberships }] = await Promise.all([
@@ -136,10 +117,8 @@ export default defineScreenshotsBase({
       device: 'pc',
       path: '/account',
       out: `${marketing}/settings`,
-      // The page opens on General, a short form, and the sessions card below it gains an "Unnamed device" row with every
-      // run: the sign-in methods fill the frame, the same on any database. `block: 'start'` puts the card's top at the
-      // frame's top, less the scroll margin. With MFA on the card holds a passkey and an authenticator app, and this
-      // margin ends the frame below the next card's description, above its empty state.
+      // The sign-in methods look the same on any database; the sessions card gains a row with every run.
+      // With MFA on, this margin ends the frame below the next card's description, above its empty state.
       open: async (page) => {
         await page.locator('#spy-authentication-anchor-wrap').evaluate((element: HTMLElement) => {
           element.style.scrollMarginTop = '1.5rem';
@@ -153,8 +132,8 @@ export default defineScreenshotsBase({
       device: 'pc',
       path: '/docs/operations/table',
       out: `${marketing}/docs-operations`,
-      // Module reads "auth" down the first screen and runs past the right edge at 1280px: off, the path column takes its
-      // room. The pencil beside "Documentation" is the pages shortcut only a system admin gets.
+      // Hides Module: it reads "auth" down the first screen and runs past the right edge at 1280px.
+      // The pencil beside "Documentation" is the pages shortcut only a system admin gets.
       open: async (page) => {
         await page.locator('.rdg-row').first().waitFor();
         // Its name ends in "Some columns hidden": the table hides a few by default
@@ -173,8 +152,8 @@ export default defineScreenshotsBase({
       device: 'phone',
       path: '{org}/organization/members',
       out: `${marketing}/hero-menu`,
-      // On a phone the menu covers the page; it opens holding the current organization, with no keep-open preference.
-      // The table shows name and role only there, so `membersFilled` would wait for a column it never renders.
+      // On a phone the menu covers the page and opens on the current organization, with no keep-open preference.
+      // The phone table shows name and role only: `membersFilled` would wait for a column it never renders.
       open: async (page) => {
         await page.locator('.rdg-row').first().waitFor();
         await tidyHeader(page);
@@ -209,7 +188,7 @@ export default defineScreenshotsBase({
       },
     },
     {
-      // The image `index.html` names for link previews. It shows the `readme` shot, and a full run writes that one first.
+      // The `index.html` link preview, which shows the `readme` shot: a full run writes that shot first.
       id: 'thumbnail',
       device: 'card',
       path: '/thumbnail',

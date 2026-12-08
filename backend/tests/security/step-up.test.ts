@@ -33,17 +33,13 @@ afterEach(async () => await clearSecurityTestData());
 
 type Tier = 'factor' | 'account' | 'enroll';
 
-/**
- * A step-up proves the user is present on one session again: with a factor they hold, or with a code mailed for that
- * session. It stamps that session only, and signs nobody in.
- */
+/** A step-up stamps only the session it proves presence on, and signs nobody in. */
 describe('step-up', async () => {
   const call = await createAppClient();
 
   const stateOf = async (session: TestSession, tier: Tier = 'account') =>
     (await call(getStepUp, { query: { tier }, headers: session.headers })).data as { steppedUp: boolean; methods: string[] };
 
-  /** A user holding a registered software passkey, with a session signed in before the window. */
   const passkeyHolder = async (label: string) => {
     const user = await createTestUser(`${label}@security-test.com`);
     return { user, passkey: await insertPasskey(user), session: await insertStaleSession(user) };
@@ -100,7 +96,7 @@ describe('step-up', async () => {
   it('must not step up a copy of the session cookie made before the step-up', async () => {
     const user = await createTotpUser('copied-before-step-up@security-test.com');
     const [owner, otherDevice] = [await insertStaleSession(user), await insertStaleSession(user)];
-    // The copy an infostealer or a synced profile took: the session cookie as the owner's browser held it then.
+    // A copy of the session cookie, taken before the step-up by an infostealer or a synced profile.
     const copy = asSession(owner.id, owner.cookie);
     const endOtherDevice = (session: TestSession) => call(revokeMySessions, { body: { ids: [otherDevice.id] }, headers: session.headers });
 
@@ -124,7 +120,7 @@ describe('step-up', async () => {
     const user = await createTestUser('no-factor@security-test.com');
     const session = await insertStaleSession(user);
 
-    // Only the user's own factors count: other accounts' passkeys and authenticator apps are not the user's to prove.
+    // Only the user's own factors count.
     expect(await stateOf(session)).toEqual({ steppedUp: false, methods: ['email'] });
     expect(await stateOf(session, 'factor')).toEqual({ steppedUp: false, methods: ['enroll'] });
     await askStepUpCode(session);
@@ -145,7 +141,6 @@ describe('step-up', async () => {
     expect(await sessionRow(asking.id)).toMatchObject({ steppedUpVia: 'email' });
     expect(await stateOf(keepCookiesOf(asking, stepped.response))).toEqual({ steppedUp: true, methods: ['email'] });
 
-    // The code opened its step-up and is gone.
     await expectRefusal(await call(stepUp, { body: { emailCode: code }, headers: asking.headers }), 401, 'invalid_credentials');
   });
 

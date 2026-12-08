@@ -19,11 +19,10 @@ export interface SyncedRows {
 
 type Handler<T> = (event: T) => void;
 
-/** One kind of in-process event: `publish` reaches every handler that `subscribe` registered, and `name` labels a failing handler's log line. */
 function createEmitter<T>(name: string) {
   const handlers = new Set<Handler<T>>();
 
-  /** A throwing handler is logged and skipped, so one bad subscriber cannot break the sync flow. */
+  /** A throwing handler is logged and skipped: one bad subscriber cannot break the sync flow. */
   const publish = (event: T): void => {
     for (const handler of handlers) {
       try {
@@ -47,10 +46,10 @@ function createEmitter<T>(name: string) {
 const changeEvent = createEmitter<AnnouncedChange>('AnnouncedChange');
 const syncedRows = createEmitter<SyncedRows>('SyncedRows');
 
-/** Subscribe to announced changes to trigger work: each row a change frame names, before any tier decision, muted and hidden channels included. */
+/** Fires for each row a change frame names, before any tier decision, muted and hidden channels included. */
 export const onChangeEvent = changeEvent.subscribe;
 export const publishChangeEvent = changeEvent.publish;
 
-/** Subscribe to fetched rows to derive state from them: the fetch prioritizer publishes the rows of each range it fetched, a muted scope's announced ranges when it is opened. */
+/** Fires with the rows of each fetched range; a muted scope's announced ranges arrive when it is opened. */
 export const onSyncedRows = syncedRows.subscribe;
 export const publishSyncedRows = syncedRows.publish;

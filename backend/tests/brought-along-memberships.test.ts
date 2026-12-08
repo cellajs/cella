@@ -16,8 +16,7 @@ import { setTestConfig } from './test-utils';
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
-// The menu nests sections under a course, and a project sits below the organization outside the menu. The template
-// declares none of these types: a fixture of the shape `menuStructure` gives them in an app.
+// The template declares no course or section type: this fixture takes the shape `menuStructure` gives them in an app.
 const sections = [{ entityType: 'course', subentityType: 'section' }] as unknown as MenuSection[];
 
 describe('endBroughtAlongMemberships', () => {
@@ -25,8 +24,7 @@ describe('endBroughtAlongMemberships', () => {
   let people = 0;
   let channelIdCheck: string;
 
-  // The rows below the organization are of types this worker's database does not know: the file lifts the check on
-  // `channel_id`, adds the `course_id` column a section's row names its course in, and restores both once the rows are gone.
+  // This worker's database knows none of these channel types: the `channel_id` check is off until the rows are gone.
   beforeAll(async () => {
     const { rows } = await adminDb.execute<{ definition: string }>(
       sql`SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conname = 'memberships_channel_id_check'`,
@@ -49,11 +47,9 @@ describe('endBroughtAlongMemberships', () => {
     broughtAlong?: boolean;
     courseId?: string;
     role?: string;
-    /** The file's organization when left out. */
     organization?: OrganizationModel;
   }
 
-  /** Inserts one membership of the user in the organization; the organization's own row takes its id. */
   const insertRow = async (
     userId: string,
     { organization = org, channelType, channelId = organization.id, broughtAlong = false, courseId, role = memberRole }: Row,
@@ -66,14 +62,13 @@ describe('endBroughtAlongMemberships', () => {
     return id;
   };
 
-  /** A person with an organization membership, marked as brought along or given directly. */
   const person = async (seatBroughtAlong: boolean, seat: Pick<Row, 'organization' | 'role'> = {}) => {
     const { id: userId, email } = await createTestUser(`brought-along-${++people}@example.com`);
     const seatId = await insertRow(userId, { ...seat, channelType: 'organization', broughtAlong: seatBroughtAlong });
     return { userId, email, seatId };
   };
 
-  const end = (userIds: string[], organization = org) => endBroughtAlongMemberships({ organizationId: organization.id, userIds }, sections);
+  const end = (userIds?: string[], organization = org) => endBroughtAlongMemberships({ organizationId: organization.id, userIds }, sections);
 
   const remove = (ids: string[]) => db.delete(membershipsTable).where(inArray(membershipsTable.id, ids));
 
@@ -176,11 +171,11 @@ describe('endBroughtAlongMemberships', () => {
     await remove([a1]);
     expect(await end([userId])).toEqual([]);
 
-    // A section under another course keeps nothing of this one.
+    // A section under course B keeps nothing of course A.
     await remove([a2]);
     expect(await end([userId])).toEqual([carriedA]);
 
-    // A project is no menu child of a course: it keeps the organization membership alone.
+    // A project is no menu child of a course: the project keeps only the organization membership.
     await remove([b1]);
     expect(await end([userId])).toEqual([carriedB]);
     expect(await heldIds(userId)).toEqual([seatId, project].sort());
@@ -206,6 +201,22 @@ describe('endBroughtAlongMemberships', () => {
 
     expect(await end([userId])).toEqual([]);
     expect(await heldIds(userId)).toEqual([seatId, course].sort());
+  });
+
+  it("ends every brought-along row nothing holds any more when no user is named, as after a channel's delete, in that organization alone", async () => {
+    const organization = await createTestOrganization();
+    const elsewhere = await person(true);
+    const alone = await person(true, { organization });
+    const nested = await person(true, { organization });
+    const carried = await insertRow(nested.userId, { organization, channelType: 'course', channelId: generateId(), broughtAlong: true });
+    const held = await person(true, { organization });
+    await insertRow(held.userId, { organization, channelType: 'project', channelId: generateId() });
+    const direct = await person(false, { organization });
+
+    expect((await end(undefined, organization)).sort()).toEqual([alone.seatId, nested.seatId, carried].sort());
+    expect(await isMarked(elsewhere.seatId)).toBe(true);
+    expect(await isMarked(held.seatId)).toBe(true);
+    expect(await isMarked(direct.seatId)).toBe(false);
   });
 
   it('ends the row once both of two removals that commit together are in, whichever check runs last', async () => {

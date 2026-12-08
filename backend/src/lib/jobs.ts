@@ -5,18 +5,16 @@ import { type BackendJob, type BackendQueue, type BackendQueueHandler, getBacken
 import { baseLog } from '#/lib/pino';
 import { runAsJob } from '#/lib/write-context';
 
-/** Queue options a cron job's singleton queue is created with; `expireInSeconds` comes from the job. */
 function cronQueueOptions(job: BackendJob): Omit<Queue, 'name'> {
   return { policy: 'singleton', retryLimit: 0, ...(job.expireInSeconds ? { expireInSeconds: job.expireInSeconds } : {}) };
 }
 
-/** The registry by default; tests pass their own. */
 interface JobDeclarations {
   jobs?: readonly BackendJob[];
   queues?: readonly BackendQueue[];
 }
 
-/** Every declared queue plus the singleton queue behind each cron job, as pg-boss queue definitions. */
+/** Every declared queue plus the singleton queue behind each cron job. */
 export function declaredQueues({
   jobs = getBackendJobs(),
   queues = getBackendQueues(),
@@ -27,9 +25,8 @@ export function declaredQueues({
 }
 
 /**
- * Checks the declarations once per process: unique names, every dead-letter target declared, cron expressions the
- * scheduler accepts, so a bad declaration fails before anything is created.
- * @param preview - Validates one cron expression by evaluating it (pg-boss's `previewSchedule`).
+ * Throws on a duplicate name, an undeclared dead-letter target or an invalid cron, before anything is created.
+ * @param preview - Evaluates one cron expression and throws when it is invalid (pg-boss's `previewSchedule`).
  */
 export function validateJobDeclarations(
   preview: (cron: string) => unknown,
@@ -57,9 +54,8 @@ export function validateJobDeclarations(
 }
 
 /**
- * Creates every declared queue that is missing and converges the options of the ones that exist,
- * dead-letter targets first because pg-boss requires them to exist. Runs as the table owner, from the job store's
- * installer: a partitioned queue creates a table, which the runtime role may not.
+ * Creates missing queues and updates existing ones, dead-letter targets first: pg-boss requires a target to exist.
+ * Runs as the table owner: a partitioned queue creates a table, which the runtime role may not.
  */
 export async function ensureQueues(boss: PgBoss): Promise<void> {
   const queues = declaredQueues();
@@ -75,16 +71,12 @@ export async function ensureQueues(boss: PgBoss): Promise<void> {
     if (current.partition !== (options.partition ?? false) || current.policy !== (options.policy ?? 'standard')) {
       throw new Error(`jobs: queue "${name}" cannot change policy or partitioning after creation; delete it first`);
     }
-    // Every retry, expiry, retention and warning option converges; policy and partitioning are fixed at creation.
     const { partition: _partition, policy: _policy, ...updatable } = options;
     await boss.updateQueue(name, { ...updatable, deadLetter: options.deadLetter ?? null });
   }
 }
 
-/**
- * Upserts one schedule per cron job (UTC, a missed period sends one catch-up job) and removes
- * schedules no declared job owns, so a renamed job never keeps firing under its old name.
- */
+/** Upserts a schedule per cron job and removes the others: a renamed job never keeps firing under its old name. */
 export async function scheduleJobs(boss: PgBoss): Promise<void> {
   const jobs = getBackendJobs();
   const declared = new Set(jobs.map((job) => job.name));
@@ -98,11 +90,7 @@ export async function scheduleJobs(boss: PgBoss): Promise<void> {
 
 const jobTracer = trace.getTracer('app-jobs');
 
-/**
- * Runs a job's work in a root span named after it, active for the queries and log lines inside. A failure records its
- * exception on the span, as a request answered 500 does, and ends the span with status ERROR: the run failed, so no
- * code caught the error.
- */
+/** Runs a job's work in a root span that records a failure the way a request answered 500 does. */
 const inJobSpan = <T>(name: string, work: () => Promise<T>): Promise<T> =>
   jobTracer.startActiveSpan(`job ${name}`, { root: true }, async (span) => {
     try {
@@ -138,7 +126,6 @@ export async function workDeclared(boss: PgBoss): Promise<void> {
   }
 }
 
-/** Wraps a queue's handler so a failure is logged with the ids of its jobs before it fails them. */
 const workHandler =
   (name: string, handler: BackendQueueHandler): BackendQueueHandler =>
   (jobs) =>

@@ -51,9 +51,5 @@ function subscribe(listener: () => void) {
 
 const getIsShown = () => isShown;
 
-/**
- * Whether the offline mark shows: once a visible tab has been offline for `showDelayMs`, and never within `resumeGraceMs`
- * after the tab became visible. A hidden tab or the app back online hides it at once: no frame after resume shows an
- * outage met while hidden. All callers share one state, which keeps the mark, the menu line and the explainer in step.
- */
+/** Whether the offline mark shows; no frame after resume shows an outage met while hidden. */
 export const useOfflineMark = () => useSyncExternalStore(subscribe, getIsShown);

@@ -25,11 +25,7 @@ setTestConfig({ enabledAuthStrategies: ['passkey'] });
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
-/**
- * Notifications were fanned out to readers, but access changes afterwards: a member who leaves the organization, or
- * stays but may no longer read an item, must not keep reading its current title and channel name through the inbox,
- * the digest or a mention mail, and a first digest must not reach back through the whole inbox.
- */
+/** A member who lost access to an item never reads its current title or channel name in the inbox or a mail. */
 describe('Notification access', async () => {
   assumeMemberAttachmentPolicy({ read: 1, update: 'own', delete: 'own' });
   const call = await createAppClient();
@@ -59,9 +55,8 @@ describe('Notification access', async () => {
     return row;
   };
 
-  /** The create of an attachment by the admin, as the bus delivers it to the fan-out. */
   const createdEvent = (subjectId: string): ProductActivityEvent =>
-    // Test mock: the CDC worker fills the remaining columns; the fan-out reads only these.
+    // Test mock: the fan-out reads only these fields.
     ({
       type: 'attachment.created',
       action: 'create',
@@ -71,7 +66,6 @@ describe('Notification access', async () => {
       rows: [{ activityId: `act:${generateId()}`, actorId: tenant.user.id, changedFields: null, stx: null, rowData: { id: subjectId } }],
     }) as unknown as ProductActivityEvent;
 
-  /** Fans out the admin's item that mentions both users, then forgets the rows it wrote. */
   const fanOutMention = async () => {
     onTestFinished(async () => void (await adminDb.delete(notificationsTable).where(eq(notificationsTable.subjectId, attachmentIds.mentioning))));
     await fanOutNotifications(createdEvent(attachmentIds.mentioning));
@@ -86,7 +80,7 @@ describe('Notification access', async () => {
     return data as ListNotificationsResponse;
   };
 
-  /** A digest run at noon UTC today, so the send hour has passed whenever the suite runs. */
+  /** Noon UTC today: the digest's send hour has passed whenever the suite runs. */
   const noon = () => {
     const now = new Date();
     now.setUTCHours(12, 0, 0, 0);
@@ -123,7 +117,6 @@ describe('Notification access', async () => {
       .where(eq(attachmentsTable.id, attachmentIds.mentioning));
 
     const now = noon();
-    // The leaver was told about an item while a member; a daily digest and mention mails are on for both users.
     await insertNotification(leaver.id, attachmentIds.secret, new Date(now.getTime() - HOUR));
     await insertNotification(stayer.id, attachmentIds.old, new Date(now.getTime() - 30 * DAY));
     await insertNotification(stayer.id, attachmentIds.fresh, new Date(now.getTime() - HOUR));
@@ -132,7 +125,6 @@ describe('Notification access', async () => {
       { userId: stayer.id, digest: 'daily' },
     ]);
 
-    // The leaver leaves; afterwards the item and the organization are renamed.
     await db.delete(membershipsTable).where(and(eq(membershipsTable.userId, leaver.id), eq(membershipsTable.organizationId, tenant.organization.id)));
     await adminDb.update(attachmentsTable).set({ name: 'Renamed secret plan' }).where(eq(attachmentsTable.id, attachmentIds.secret));
     await db
@@ -141,7 +133,6 @@ describe('Notification access', async () => {
       .where(eq(organizationsTable.id, tenant.organization.id));
   });
 
-  // Each test starts from unread, unmailed rows and users who never had a digest.
   beforeEach(async () => {
     const users = [leaver.id, stayer.id];
     await db.update(notificationsTable).set({ mailedAt: null, readAt: null }).where(inArray(notificationsTable.userId, users));
@@ -176,7 +167,6 @@ describe('Notification access', async () => {
     expect(mailsTo(leaver.email)).toEqual([]);
     const leaverRows = await db.select().from(notificationsTable).where(eq(notificationsTable.userId, leaver.id));
     expect(leaverRows.map((row) => row.subjectId)).toEqual([attachmentIds.secret]);
-    // A current member's mention goes out (positive control).
     expect(mailsTo(stayer.email).map(({ recipient }) => 'subjectName' in recipient && recipient.subjectName)).toEqual(['Mentioning item']);
   });
 
@@ -192,8 +182,7 @@ describe('Notification access', async () => {
     expect(sectionsHtml).not.toContain('Old item');
   });
 
-  // Attack: the operator suspends the tenant. Its inbox rows keep its organization's name and thumbnail, and its digest
-  // names its items and channels: none of that may reach a member while the tenant serves no one.
+  // Attack: a member reads a suspended tenant's organization, item or channel names through the inbox or digest.
   it("must not list, count or mail a suspended tenant's notifications", async () => {
     expect((await inbox(stayer)).unreadCount).toBe(2);
     const setStatus = async (status: 'active' | 'suspended') => {
@@ -211,12 +200,10 @@ describe('Notification access', async () => {
   });
 
   describe('with a member role that reads only its own attachments', () => {
-    // An app configuration the engine supports: `read: 'own'` hides the admin's items from the stayer, who stays in
-    // the organization, as leaving a channel below it does in an app that has them.
+    // `read: 'own'` hides the admin's items from the stayer, who stays in the organization.
     assumeMemberAttachmentPolicy({ read: 'own' });
 
     it('must not name an item the member may no longer read via the inbox, the mention mail or the digest', async () => {
-      // The stayer still belongs, so the rows stay, but none names its item or channel.
       const { results: items, unreadCount } = await inbox(stayer);
       expect(unreadCount).toBe(2);
       for (const item of items) expect(item).toMatchObject({ subjectName: '', channel: null });

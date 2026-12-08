@@ -30,10 +30,7 @@ const expectNoSecret = (text: string) => {
   for (const secret of Object.values(secrets)) expect(text).not.toContain(secret);
 };
 
-/**
- * Tokens travel in request URLs (magic links, invitations, unsubscribe links, OAuth callbacks). Every request span
- * records its full URL and every request log line its path, so both must reach the telemetry backend scrubbed.
- */
+/** A request span holds the full URL and a request log line the path: neither may export a token. */
 describe('telemetry redaction', () => {
   it('must not export a token via a request span', async () => {
     const exported: ExportedSpan[] = [];

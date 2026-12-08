@@ -20,21 +20,18 @@ setTestConfig({ enabledAuthStrategies: ['magic'], selfRegistration: true });
 
 afterEach(async () => await clearDatabase());
 
-/** Mark a user as returning; without a stamp `lastSignInAt` resolves to null (new user). */
+/** A user without `lastSignInAt` counts as new. */
 async function markReturning(userId: string) {
   await db.update(actorsTable).set({ lastSignInAt: new Date().toISOString() }).where(eq(actorsTable.id, userId));
 }
 
-/**
- * Insert a magic token directly: the raw secret for the invoke URL, and the cookie of the browser that asked for it, so
- * opening the link signs in directly (elsewhere it waits for a confirmation, see tests/security/magic-link.test.ts).
- */
+/** Returns the raw token and the requesting browser's cookie, which lets the link sign in without a confirmation. */
 async function createMagicToken(user: { id: string; email: string }, redirectPath: string | null = null) {
   const { raw, row } = await insertTestToken('magic', user, { redirectPath });
   return { rawToken: raw, requestedHere: authCookie('magic-requested', row.id) };
 }
 
-/** The single magic token row for a user, once the request that issues it has stored it after its answer. */
+/** Waits for the user's magic token row: the request stores the row after answering. */
 const getMagicToken = (userId: string) =>
   vi.waitFor(async () => {
     const [token] = await db
@@ -103,7 +100,6 @@ describe('Magic link authentication', async () => {
 
       expect(res.status).toBe(302);
       expect(cookieChange(res, 'session')).toBe('set');
-      // The link is used: the marker that let it open here directly has nothing left to say.
       expect(cookieChange(res, 'magic-requested')).toBe('cleared');
     });
 
@@ -199,7 +195,7 @@ describe('Magic link authentication', async () => {
         .select()
         .from(tokensTable)
         .where(and(eq(tokensTable.email, email), eq(tokensTable.kind, 'magic')));
-    /** Sends a link request for an address that gets none, and waits for its work after the answer to end. */
+    /** Requests a link for an address that gets none, and waits for the work that runs after the answer. */
     const requestNoLink = async (email: string) => {
       const logged = vi.spyOn(log, 'info');
       const { response } = await call(sendMagicLink, { body: { email }, headers: defaultHeaders });
@@ -265,8 +261,8 @@ describe('Magic link authentication', async () => {
 
   describe('Invoke token kind restriction', () => {
     it('should reject invoking a confirm-mfa token', async () => {
-      // confirm-mfa lives only in a cookie; the invoke route's param schema excludes it. Raw
-      // request because the generated SDK already rejects the kind client-side.
+      // A `confirm-mfa` token lives only in a cookie: the invoke route's param schema excludes the kind.
+      // A raw request: the generated SDK already refuses the `confirm-mfa` kind client-side.
       const { baseApp } = await import('#/routes');
       const res = await baseApp.request(`/auth/invoke-token/confirm-mfa/${nanoid(40)}`, { headers: defaultHeaders });
 

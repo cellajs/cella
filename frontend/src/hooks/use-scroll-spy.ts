@@ -1,10 +1,9 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { getSection, registerSections, subscribeSection, unregisterSections } from '~/hooks/scroll-spy-store';
 
-/** Register sections whose active ID the scroll-spy store writes to the URL hash. */
+/** The store writes the current section's id to the URL hash. */
 export const useScrollSpy = (sectionIds?: readonly string[]) => {
-  // Keyed on the ids, not the array: callers map a fresh array each render, and re-registering rebuilds the observer.
-  // Section ids are DOM id suffixes, which can't hold whitespace, so the newline join round-trips.
+  // Keyed on the ids: callers pass a fresh array each render. Section ids hold no whitespace, so the join round-trips.
   const idsKey = sectionIds?.join('\n') ?? '';
 
   useEffect(() => {
@@ -15,10 +14,10 @@ export const useScrollSpy = (sectionIds?: readonly string[]) => {
   }, [idsKey]);
 };
 
-/** Current scroll-spy section; updates once scrolling settles or immediately on an explicit action. */
+/** Updates once scrolling settles, and at once on `scrollToSectionById`. */
 export const useCurrentSection = () => useSyncExternalStore(subscribeSection, getSection);
 
-/** Render after lazy content inside its Suspense boundary: the spy only observes anchors that exist at registration time. */
+/** Render after lazy content inside its Suspense boundary: the spy observes only anchors present at registration. */
 export function RegisterSpySections({ ids }: { ids: readonly string[] }) {
   useScrollSpy(ids);
   return null;

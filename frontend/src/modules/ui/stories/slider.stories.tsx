@@ -14,13 +14,10 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The default form of the slider. */
 export const Default: Story = {};
 
-/** Reversed slider direction. */
 export const Inverted: Story = {
   args: { style: { direction: 'rtl' } },
 };
 
-/** Use the `disabled` prop to disable the slider. */
 export const Disabled: Story = { args: { disabled: true } };

@@ -12,15 +12,14 @@ import { createTestSession, createTestUser, expectRefusal } from '../helpers';
 import { createAppClient } from '../test-client';
 import { clearSecurityTestData } from './helpers';
 
-// The registration limiter is under test here; each test signs in a user of its own, so its budget starts empty.
+// The registration limiter is under test: each test signs in its own user, whose budget starts empty.
 vi.unmock('#/middlewares/rate-limiter/core');
 
-/** Keys as a browser's subscription holds them: a P-256 public key and a 16-octet auth secret, in base64url. */
 const subscriptionKeys = () => ({ p256dh: createECDH('prime256v1').generateKeys('base64url'), auth: randomBytes(16).toString('base64url') });
 
 const keys = subscriptionKeys();
 
-/** One endpoint per push service (FCM, Mozilla, Apple, WNS), in the shape it hands out, with a test token. */
+/** One endpoint per push service, in the shape the service hands out. */
 const realEndpoints = [
   'https://fcm.googleapis.com/fcm/send/test-fcm-token:APA91b-test_fcm_token',
   'https://updates.push.services.mozilla.com/wpush/v2/test-mozilla-token_0123',
@@ -34,9 +33,8 @@ const endpointsOf = async (userId: string) =>
   );
 
 /**
- * The server POSTs every push to the endpoint its subscription names, so a user who could register any URL would make
- * the server send requests to a host of their choosing: an internal listener, a cloud metadata address. Registration
- * takes only https on a `pushServiceHosts` host and the default port, read the same by `URL` and the legacy `url.parse`.
+ * The server POSTs each push to the registered endpoint: a user must not choose which host the server calls.
+ * Registration takes only https at the default port of a `pushServiceHosts` host, read alike by `URL` and `url.parse`.
  */
 describe('Push subscription endpoints', async () => {
   const call = await createAppClient();
@@ -107,13 +105,13 @@ describe('Push subscription endpoints', async () => {
     const ownerKeys = subscriptionKeys();
     expect((await call(createPushSubscription, { body: { endpoint, keys: ownerKeys }, headers: owner.headers })).response.status).toBe(201);
 
-    // Another user who learned the endpoint, a capability URL, holds no auth secret of the browser's subscription.
+    // Knowing the endpoint is not enough: the other user lacks the subscription's auth secret.
     const taken = await call(createPushSubscription, { body: { endpoint, keys: subscriptionKeys() }, headers: other.headers });
     await expectRefusal(taken, 403, 'forbidden');
     expect(await endpointsOf(owner.user.id)).toEqual([endpoint]);
     expect(await endpointsOf(other.user.id)).toEqual([]);
 
-    // Positive control: the browser that holds the subscription moves it to the user now signed in there.
+    // Positive control: the subscription's own keys move it to the user now signed in.
     const moved = await call(createPushSubscription, { body: { endpoint, keys: ownerKeys }, headers: other.headers });
     expect(moved.response.status).toBe(201);
     expect(await endpointsOf(owner.user.id)).toEqual([]);

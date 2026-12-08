@@ -97,8 +97,7 @@ describe('OAuth Authentication', async () => {
   const call = await createAppClient();
 
   describe('OAuth Flow Initiation', () => {
-    // The state cookie must hold what the provider URL was built with: the callback presents that verifier and
-    // nonce, so a mismatch would let a code minted for another challenge through, or fail every sign-in.
+    // The callback presents the cookie's verifier and nonce: a mismatch can admit a code minted for another challenge.
     it.each([
       { provider: 'github', fn: startGithubOAuth, client: githubAuth, oidc: false },
       { provider: 'google', fn: startGoogleOAuth, client: googleAuth, oidc: true },
@@ -170,7 +169,7 @@ describe('OAuth Authentication', async () => {
 
       const { response: res } = await call(githubCallback, { query: { state, code: 'mock-auth-code' }, headers: defaultHeaders });
 
-      // The callback treats the GitHub user as new: no session as the SSO identity's user, and that identity is untouched.
+      // The callback treats the GitHub user as new.
       expect(res.status).toBe(302);
       expect(res.headers.get('location')).toContain('/auth/email-verification');
       expect(cookieChange(res, 'session')).toBeUndefined();
@@ -179,9 +178,8 @@ describe('OAuth Authentication', async () => {
       expect(untouched.userId).toBe(user.id);
     });
 
-    // Signed out, the provider holder has not shown they own the account: its verification mail goes only to the
-    // account's own address. Otherwise a sign-up identity (created from an address the provider never verified) could
-    // later be pointed at the holder's inbox and verified into the account of whoever proved that address meanwhile.
+    // Signed out, a provider sign-in mails an identity's verification only to the account's own address.
+    // The provider holder's inbox could verify into the account an identity whose address the provider never verified.
     it("must not move an unverified identity's verification to another address via a signed-out sign-in", async () => {
       const user = await createTestUser('local-account@example.com');
       const identity = await linkIdentity(user, { verifiedAt: null, email: user.email });
@@ -292,16 +290,14 @@ describe('OAuth Authentication', async () => {
       const { response: res } = await call(startGithubOAuth, { query: { kind: 'auth', redirectPath: longRedirect }, headers: defaultHeaders });
 
       expect(res.status).toBe(302);
-      // A path the last hop would refuse is dropped at the start, so it never grows the state cookie past what a browser keeps.
+      // The start drops a path the last hop would refuse: the state cookie never grows past what a browser keeps.
       expect(JSON.parse(mockCookieStore.get('oauth-state') ?? '{}').redirectPath).toBeUndefined();
     });
   });
 
   describe('Account-linking safety (no implicit linking)', () => {
-    // GHSA-g38m-r43w-p2q7 (nOAuth-class): an OAuth sign-in whose email matches an existing
-    // local user must not link or authenticate that account.
+    // GHSA-g38m-r43w-p2q7 (nOAuth-class): an email match alone must not link or sign in to a local account.
     it('should refuse OAuth sign-in when the email matches an existing local user without a linked account', async () => {
-      // Local user owns the email, but there is NO linked OAuth account.
       await createTestUser('github-user@example.com');
 
       const state = 'mock-state-test';
@@ -317,10 +313,7 @@ describe('OAuth Authentication', async () => {
     const state = 'mock-state-connect';
     const providerEmail = 'github-user@example.com';
 
-    /**
-     * The pin startOAuthConnect leaves: a token row for the user and the session that asked, and its raw value in this
-     * browser's cookie. Returns that session's id.
-     */
+    /** Writes the pin `startOAuthConnect` leaves, and returns the id of the session the pin names. */
     const pinConnect = async (user: { id: string; email: string }) => {
       const { id: sessionId } = await insertTestSession(user, { expiresInMs: 60 * 60 * 1000 });
       const pin = await insertTestToken('oauth-connect', user, { sessionId, expiresInMs: 10 * 60 * 1000 });
@@ -353,7 +346,7 @@ describe('OAuth Authentication', async () => {
 
     it("sends a provider's refusal of a connect back to the account page, with the error to show", async () => {
       const denied = () => {
-        // Each callback reads, and so ends, the round trip its state cookie holds.
+        // A callback reads and ends the round trip in the state cookie.
         mockCookieStore.set('oauth-state', JSON.stringify({ state, provider: 'github', kind: 'connect', codeVerifier: 'verifier' }));
         return call(githubCallback, {
           query: { state, code: 'error-code', error: 'access_denied', error_description: 'User denied access' },
@@ -361,7 +354,7 @@ describe('OAuth Authentication', async () => {
         });
       };
 
-      // Tests read the refusal as JSON, like every other error.
+      // In test mode the refusal answers JSON, like every other error.
       await expectRefusal(await denied(), 400, 'oauth_failed');
 
       const testMode = appConfig.mode;
@@ -405,7 +398,7 @@ describe('OAuth Authentication', async () => {
       await expectRefusal(unpinned, 401, 'oauth-connect_not_found');
       expect(await identitiesOf(victim.id)).toHaveLength(0);
 
-      // The attacker's own pin with a state naming the victim: the pin decides, so it lands on the attacker.
+      // The attacker's own pin with a state naming the victim: the pin decides, and the identity goes to the attacker.
       await pinConnect(attacker);
       expect((await connectCallback({ connectUserId: victim.id })).response.status).toBe(302);
       expect(await identitiesOf(victim.id)).toHaveLength(0);
@@ -508,7 +501,6 @@ describe('OAuth Authentication', async () => {
 
       const [row] = await db.select().from(emailsTable).where(eq(emailsTable.email, providerEmail));
       expect(row).toMatchObject({ userId: user.id, verifiedAt: expect.any(String), lastVerifiedVia: 'github' });
-      // The primary is untouched.
       const [primary] = await db.select().from(emailsTable).where(eq(emailsTable.email, 'local-account@example.com'));
       expect(primary.userId).toBe(user.id);
     });
@@ -542,15 +534,13 @@ describe('OAuth Authentication', async () => {
   });
 
   describe('PKCE binding', () => {
-    // GHSA-wxw3-q3m9-c3jr / GHSA-9h47-pqcx-hjr4: a callback whose stored state has no code verifier is refused, so
-    // no round trip runs without the binding that stops an injected code (RFC 9700 §4.5), GitHub's included.
+    // GHSA-wxw3-q3m9-c3jr / GHSA-9h47-pqcx-hjr4: every round trip needs PKCE, GitHub's included (RFC 9700 §4.5).
     it.each([
       { name: 'github', fn: githubCallback },
       { name: 'google', fn: googleCallback },
       { name: 'microsoft', fn: microsoftCallback },
     ])('should reject $name callback when codeVerifier is missing from the state cookie', async ({ name, fn }) => {
       const state = 'mock-state-test';
-      // Cookie present, but WITHOUT a PKCE code verifier.
       mockCookieStore.set('oauth-state', JSON.stringify({ state, provider: name, kind: 'auth' }));
 
       const { response: res, error } = await call(fn, { query: { state, code: 'mock-auth-code' }, headers: defaultHeaders });
@@ -566,7 +556,7 @@ describe('OAuth Authentication', async () => {
       { provider: 'microsoft', fn: microsoftCallback, client: microsoftAuth, oidc: true },
     ] as const;
 
-    /** A state cookie as the provider's own start writes it: a code verifier, and a nonce for an OIDC provider. */
+    /** Writes a state cookie as the provider's own start writes it. */
     const pendingState = (provider: string, oidc: boolean) => {
       const state = `mock-state-${nanoid(6)}`;
       const payload = { state, provider, kind: 'auth', codeVerifier: 'verifier', ...(oidc && { nonce: 'nonce' }) };
@@ -604,7 +594,7 @@ describe('OAuth Authentication', async () => {
 
     it.each([
       { ...providers[0], urls: ['https://api.github.com/user', 'https://api.github.com/user/emails'] },
-      // An OIDC provider's profile is the claims its client verified, userinfo included: the round trip reads nothing more.
+      // An OIDC profile is the claims its client verified, userinfo included: the round trip reads nothing more.
       { ...providers[1], urls: [] },
       { ...providers[2], urls: [] },
     ])('reads the $provider profile with the exchanged token, its requests all at once', async ({ provider, fn, client, oidc, urls }) => {
@@ -635,7 +625,7 @@ describe('OAuth Authentication', async () => {
       expect(options).toEqual({ codeVerifier: 'verifier', nonce: oidc ? 'nonce' : undefined });
     });
 
-    // A state belongs to the provider whose start minted it, whatever else its cookie holds.
+    // A state belongs to the provider whose start minted it.
     it.each([
       { from: 'google', start: startGoogleOAuth, minter: googleAuth, to: 'github', fn: githubCallback, client: githubAuth },
       { from: 'microsoft', start: startMicrosoftOAuth, minter: microsoftAuth, to: 'google', fn: googleCallback, client: googleAuth },
@@ -673,8 +663,7 @@ describe('OAuth Authentication', async () => {
       expect(res.headers.get('location')).toBe(`${appConfig.frontendUrl}/orgs/acme?tab=files`);
     });
 
-    // An attacker-controlled redirectPath must never become the Location. The start of the flow stores it unchecked,
-    // so the check at sign-in is the only one: dot segments collapse to a scheme-relative path once resolved.
+    // The sign-in validates `redirectPath` again: dot segments collapse to a scheme-relative path once resolved.
     it('should redirect a verified OAuth sign-in to a frontend path, not an attacker redirectPath', async () => {
       await linkVerifiedAccount();
 
@@ -731,7 +720,7 @@ describe('OAuth Authentication', async () => {
     const inviteCallback = (fn: typeof githubCallback | typeof googleCallback = githubCallback) =>
       call(fn, { query: { state, code: 'mock-auth-code' }, headers: defaultHeaders });
 
-    /** The verified claims of a Google sign-in, read by the real transform, so its rule of which addresses Google hosts runs. */
+    /** Google sign-in claims for the real transform, which applies its rule of which addresses Google hosts. */
     const googleAsserts = async (claims: Record<string, unknown>) => {
       type TransformModule = typeof import('#/modules/auth/flows/oauth/helpers/transform-user-data');
       const { transformSocialUserData } = await import('#/modules/auth/flows/oauth/helpers/transform-user-data');
@@ -742,7 +731,7 @@ describe('OAuth Authentication', async () => {
     };
 
     it('creates the account verified, accepts the invitation and signs in, with no second verification mail', async () => {
-      // A Google Workspace account: Google hosts the address, so the sign-in proves the inbox.
+      // A Google Workspace account: the sign-in proves the inbox because Google hosts the address.
       const { inactiveMembership, organization } = await openedInvitation(providerEmail, 'google');
       await googleAsserts({ email: providerEmail, hd: 'example.com' });
 
@@ -753,21 +742,21 @@ describe('OAuth Authentication', async () => {
       expect(mailer.sendEmails).not.toHaveBeenCalled();
 
       const [account] = await db.select().from(usersTable).where(eq(usersTable.email, providerEmail));
-      // The account starts with the provider's names. Its avatar is not taken over: avatars come from the app's CDN only.
+      // The provider's avatar is not taken over: avatars come from the app's CDN only.
       expect(account).toMatchObject({ name: 'Test User', givenName: 'Test', familyName: 'User', thumbnailUrl: null });
       const [address] = await db.select().from(emailsTable).where(eq(emailsTable.email, providerEmail));
       expect(address).toMatchObject({ userId: account.id, verifiedAt: expect.any(String), lastVerifiedVia: 'google' });
       const [identity] = await db.select().from(identitiesTable).where(eq(identitiesTable.userId, account.id));
       expect(identity).toMatchObject({ provider: 'google', subject: 'google-user-id', verifiedAt: expect.any(String) });
 
-      // The invitation of the opened link is accepted with the sign-up, as at a magic-link sign-in.
+      // The sign-up accepts the invitation of the opened link, like a magic-link sign-in does.
       expect(await db.select().from(invitationsTable).where(eq(invitationsTable.id, inactiveMembership.id))).toEqual([]);
       const memberships = await db.select().from(membershipsTable).where(eq(membershipsTable.userId, account.id));
       expect(memberships.map(({ organizationId }) => organizationId)).toEqual([organization.id]);
     });
 
     it('must not create an account via an invite round trip whose provider has not verified the address', async () => {
-      // An invitation link can be forwarded, so only a provider's own verification stands for the inbox with it.
+      // An invitation link can be forwarded: only the provider's verification proves the inbox in an invite round trip.
       await openedInvitation(providerEmail);
       const { transformGithubUserData } = await import('#/modules/auth/flows/oauth/helpers/transform-user-data');
       vi.mocked(transformGithubUserData).mockReturnValueOnce({
@@ -799,8 +788,7 @@ describe('OAuth Authentication', async () => {
       ]);
     });
 
-    // A verified flag can date from before the address changed hands: a former holder who opens a forwarded invitation
-    // link first must not get the account on the invitee's address (pre-account takeover).
+    // A verified flag can predate the address changing hands: its former holder must not get the invitee's account.
     it.each([
       { name: 'a GitHub address, verified once', provider: 'github' as const, fn: githubCallback, signIn: async () => {} },
       {
@@ -819,7 +807,7 @@ describe('OAuth Authentication', async () => {
       expect(cookieChange(res, 'session')).toBeUndefined();
       expect(await db.select().from(usersTable).where(eq(usersTable.email, providerEmail))).toHaveLength(0);
       expect(await db.select().from(identitiesTable)).toHaveLength(0);
-      // The sign-up waits on the mail to the invited address, as any provider sign-up does.
+      // The sign-up waits on the mail to the invited address, like any provider sign-up.
       expect(mailsTo(providerEmail)).toHaveLength(1);
     });
 
@@ -838,7 +826,7 @@ describe('OAuth Authentication', async () => {
 
       const { response: res, error } = await inviteCallback();
       await expectRefusal({ response: res, error }, 409, 'oauth_wrong_email');
-      // The refusal names the invitation, so the error page can resume it with another method.
+      // The refusal names the invitation: the error page can resume it with another method.
       expect(membersOf(error)).toEqual({ tokenId: token.id });
       expect(await db.select().from(usersTable).where(eq(usersTable.email, providerEmail))).toHaveLength(0);
       expect(await db.select().from(identitiesTable)).toHaveLength(0);
@@ -855,7 +843,7 @@ describe('OAuth Authentication', async () => {
       return call(githubCallback, { query: { state, code: 'mock-auth-code' }, headers: defaultHeaders });
     };
 
-    /** Opens the verification link in a signed-out browser and confirms it on its page; the browser keeps its single-use cookie. */
+    /** Opens and confirms the verification link in a signed-out browser, which keeps its single-use cookie. */
     const openVerificationLink = (rawToken: string) => openHeldLink('oauth-verification', rawToken);
 
     /** The provider's callback for the verify round trip, in the browser that opened the link. */
@@ -911,13 +899,13 @@ describe('OAuth Authentication', async () => {
       expect(cookieChange(res, 'session')).toBe('set');
 
       const [account] = await accountsFor(providerEmail);
-      // The names the provider asserted at the start waited on the verification with the sign-up.
+      // The names the provider asserted at the start waited in `pendingSignUp` until the verification.
       expect(account).toMatchObject({ name: 'Test User', givenName: 'Test', familyName: 'User', thumbnailUrl: null });
       const [address] = await db.select().from(emailsTable).where(eq(emailsTable.email, providerEmail));
       expect(address).toMatchObject({ userId: account.id, verifiedAt: expect.any(String), lastVerifiedVia: 'github' });
       const [identity] = await db.select().from(identitiesTable).where(eq(identitiesTable.userId, account.id));
       expect(identity).toMatchObject({ provider: 'github', subject: 'github-user-id', verifiedAt: expect.any(String) });
-      // The verification is spent with the sign-up, and this browser's cookie for it goes once that has committed.
+      // The sign-up spends the verification; the browser's cookie for it is cleared after the sign-up commits.
       expect(await verificationTokens()).toHaveLength(0);
       expect(mockCookieStore.has('oauth-verification')).toBe(false);
     });

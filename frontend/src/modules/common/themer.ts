@@ -10,7 +10,7 @@ function setModeClass(mode: Mode) {
   setThemeColor();
 }
 
-/** Gives the browser chrome the page background as hex, which every browser parses: read from a painted pixel, since fillStyle keeps oklch. */
+/** Writes hex, which every browser parses, from a painted pixel: `fillStyle` keeps an oklch color unconverted. */
 function setThemeColor() {
   const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   const canvas = meta && document.createElement('canvas').getContext('2d', { willReadFrequently: true });
@@ -21,7 +21,7 @@ function setThemeColor() {
   meta.content = `#${[r, g, b].map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
 }
 
-/** `more` raises the edge tokens; `system` writes nothing: tailwind.css answers `prefers-contrast: more` itself, even if this never runs. */
+/** `system` sets no attribute: tailwind.css answers `prefers-contrast: more` itself, even when this never runs. */
 function setContrastAttribute(contrast: Contrast) {
   if (contrast === 'more') root.dataset.contrast = 'more';
   else delete root.dataset.contrast;
@@ -42,8 +42,7 @@ function setBrandColor(theme: Theme) {
 }
 
 export function Themer() {
-  // The listener fires on every uiStore write (overlay locks, focus view), so it acts only on the appearance changes.
-  // Before paint, so the first frame already has the stored appearance.
+  // Before paint: the first frame already has the stored appearance.
   useLayoutEffect(() => {
     const { mode, theme, contrast } = uiStore.getState();
     setModeClass(mode);
@@ -56,7 +55,7 @@ export function Themer() {
       if (state.contrast !== prev.contrast) setContrastAttribute(state.contrast);
     });
 
-    // Another tab, or a same-origin frame, has its own store: its change reaches this one only through storage
+    // A store in another tab or same-origin frame updates this store only through a `storage` event
     const onStorage = (event: StorageEvent) => {
       if (event.key === uiStore.persist.getOptions().name) void uiStore.persist.rehydrate();
     };

@@ -6,7 +6,6 @@ import { getAllDecisions } from './engine/check.ts';
 import { configurePermissions } from './policy-matrix.ts';
 import type { PolicyCallback, PolicyCellInput } from './types.ts';
 
-/** The wide fixture's root floor role; the callbacks below configure `wideOverrides`, not the app hierarchy. */
 const memberRole = wideHierarchy.getLeastPrivilegedRole('organization');
 const adminRole = wideHierarchy.getMostPrivilegedRole('organization');
 
@@ -70,7 +69,6 @@ type Cells = Partial<Record<EntityActionType, PolicyCellInput>>;
 const orderRoles = createRoleRegistry(['admin', 'member', 'owner'] as const);
 type OrderRole = (typeof orderRoles.all)[number];
 
-/** Loads an organization of `roles` with a channel and a product below it, `cells` of its roles keyed by entity type and role. */
 const loadOrder = (
   roles: readonly OrderRole[],
   cells: Partial<Record<string, Partial<Record<OrderRole, Cells>>>>,

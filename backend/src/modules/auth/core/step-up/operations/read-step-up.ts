@@ -14,20 +14,12 @@ import { isoDateAgo } from '#/utils/iso-date';
 
 const dbCtx = { var: { db: baseDb } };
 
-/** A session as one request presents it: its facts, and the step-up cookie this browser holds. */
 type StepUpContext = { var: Pick<Env['Variables'], 'session' | 'stepUpCookie'> };
 
 /**
- * Whether a session stands stepped up now for `tier`, and what its user can offer when it does not (see `stepUpTiers`).
- * A factor the user holds (for a method the app has on) counts when proven within the window: by a step-up, by setting
- * it up, by the MFA completion that minted the session or by a passkey sign-in. So does an SSO sign-in stamped `sso`.
- * A user without a factor proves a fresh first factor for `account` and `enroll`: a sign-in within the window or an
- * emailed code. An account without a proven address is offered nothing by mail, and so cannot enroll either. An app
- * with no factor method on reads `factor` as `account`, since nobody could set one up. Read fresh from the database,
- * so a stamp set in another process counts at once.
- *
- * The system role rests on the account's own factor: for a system-role account an SSO sign-in never counts as one, an
- * emailed code never replaces one it holds, and its first is set up with an emailed code alone.
+ * Whether a session stands stepped up now for `tier`, and what its user can offer when it does not.
+ * Read fresh from the database on every call: a stamp set in another process counts at once.
+ * For a system-role account an SSO sign-in never counts, and an emailed code never replaces a factor it holds.
  */
 export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<StepUpState> => {
   const { session, stepUpCookie } = ctx.var;
@@ -39,7 +31,7 @@ export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<
   });
   if (!row) return { steppedUp: false, methods: [], factor: null, proof: null, provenAt: null };
 
-  // An LTI launch is the platform's word, no proof of presence here: an embedded session steps up with nothing.
+  // An LTI launch is the platform's claim and proves no presence: an LTI sign-in never counts toward a step-up.
   const signedInRecently = row.signedInRecently && session.authStrategy !== 'lti';
   const canEnroll = countingFactorMethods().length > 0;
   const effectiveTier = tier === 'factor' && !canEnroll ? 'account' : tier;
@@ -72,7 +64,7 @@ export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<
   const signedInWith = signedInRecently ? factors.find((method) => method === session.authStrategy) : undefined;
   const factor = stampedWith ?? signedInWith ?? null;
 
-  // With MFA off the mailbox signs the account in, so it may also replace a lost factor without weakening anything.
+  // With MFA off the mailbox signs the account in: letting the mailbox replace a lost factor weakens nothing.
   const offersRecovery = canEnroll && row.hasProvenEmail && !row.mfaRequired && !row.hasSystemRole;
   const recovery: StepUpMethod[] = offersRecovery ? [effectiveTier === 'enroll' ? 'email' : 'enroll'] : [];
   const recovered = recovery.includes('email') && row.stampedVia === 'email';
@@ -82,13 +74,11 @@ export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<
   return { steppedUp: provenAt !== null, methods: [...factors, ...recovery], factor, proof: byStamp ? row.stampedVia : null, provenAt };
 };
 
-/** The refusal of an action the session has not stepped up for: 403 `step_up_required` with what the user can offer in `meta.methods`. */
+/** The 403 `step_up_required` refusal, with the methods the user can offer in `meta.methods`. */
 export const stepUpRequired = (methods: StepUpMethod[]) => new AppError(403, 'step_up_required', 'info', { meta: { methods } });
 
 /**
- * Refuses an action of `tier` on a session that does not stand stepped up for it. An anonymous session never reaches
- * this: the routes that step up admit none.
- * @returns The step-up state, with the factor that proves the session.
+ * Refuses a session not stepped up for `tier`; the routes that step up admit no anonymous session.
  * @throws AppError 403 `step_up_required` with what the user can offer in `meta.methods`.
  */
 export const requireStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<StepUpState> => {

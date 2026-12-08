@@ -11,7 +11,7 @@ export type ImageAssetContentType = (typeof imageAssetContentTypes)[number];
 
 export type LinkCardType = (typeof linkCardTypeValues)[number];
 
-/** On the default port, without sign-in details, and a host that is a name or a public address. */
+/** True for a URL on the default port, without sign-in details, whose host is a name or a public address. */
 const isLinkUrl = (value: string) => {
   if (!URL.canParse(value)) return false;
   const { username, password, port, hostname } = new URL(value);

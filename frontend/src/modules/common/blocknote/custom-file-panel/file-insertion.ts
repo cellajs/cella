@@ -57,7 +57,7 @@ export interface FileBlockProps {
   excerpt?: string;
 }
 
-/** The block type a file of this content type becomes; a text format's name makes a file whatever its type (`.ts` as an MPEG video). */
+/** A text format's name makes a `file` block even when the content type says otherwise (`.ts` reads as MPEG video). */
 const mediaTypeOf = (name: string | undefined, mimeType: string | undefined): CustomBlockMediaTypes => {
   if (textFileTypeOf(name)) return 'file';
   if (mimeType?.startsWith('image/')) return 'image';
@@ -66,10 +66,7 @@ const mediaTypeOf = (name: string | undefined, mimeType: string | undefined): Cu
   return 'file';
 };
 
-/**
- * An attachment as a block: referenced by id, or by cloud key in a public mode whose upload is in the public bucket
- * (images the mid-size preview, other types the converted variant, never the full-size file).
- */
+/** By id, or in a public mode by its public-bucket key: the preview or converted variant, else the original. */
 export const attachmentBlockProps = (attachment: Attachment, mediaMode: BlockNoteMediaMode): FileBlockProps => {
   const { keys, id, filename, contentType, size } = attachment;
   const publicKey = contentType.startsWith('image/') ? keys.preview || keys.converted || keys.original : keys.converted || keys.original;
@@ -77,7 +74,6 @@ export const attachmentBlockProps = (attachment: Attachment, mediaMode: BlockNot
   return { name: filename, url, attachmentId: id, mimeType: contentType, size };
 };
 
-/** Read an image blob's intrinsic pixel size by decoding it locally; returns null when it cannot decode. */
 const measureImageBlobSize = (blob: Blob): Promise<{ width: number; height: number } | null> =>
   new Promise((resolve) => {
     const url = URL.createObjectURL(blob);
@@ -94,17 +90,17 @@ const measureImageBlobSize = (blob: Blob): Promise<{ width: number; height: numb
     image.src = url;
   });
 
-// A format the browser cannot play may never answer: its video then takes one tile.
+// A video the browser cannot play may never fire `loadedmetadata`; with no size it takes one tile.
 const videoMetadataTimeoutMs = 5_000;
 
-/** Read a video blob's frame size from its metadata, rotation applied (a phone video reads as portrait); null when the browser cannot read it in time. */
+/** Frame size with rotation applied: a phone video reads as portrait. */
 const measureVideoBlobSize = (blob: Blob): Promise<{ width: number; height: number } | null> =>
   new Promise((resolve) => {
     const url = URL.createObjectURL(blob);
     const video = document.createElement('video');
     const finish = (size: { width: number; height: number } | null) => {
       clearTimeout(timer);
-      // Without a load the element keeps the media it fetched, the file's bytes included
+      // Without `load()` the element keeps the media it fetched, the file's bytes included.
       video.removeAttribute('src');
       video.load();
       URL.revokeObjectURL(url);
@@ -119,7 +115,7 @@ const measureVideoBlobSize = (blob: Blob): Promise<{ width: number; height: numb
     video.src = url;
   });
 
-/** What only the file itself tells: an image's or a video's pixel size, a text file's first lines. A binary file under a text name shows none. */
+/** Reads a media file's pixel size or a text file's first lines; a binary file under a text name gets no excerpt. */
 export const readFileFacts = async (blob: Blob, mimeType: string | undefined, name?: string): Promise<Partial<FileBlockProps>> => {
   const type = mediaTypeOf(name, mimeType);
   if (type === 'image') return (await measureImageBlobSize(blob)) ?? {};
@@ -131,17 +127,14 @@ export const readFileFacts = async (blob: Blob, mimeType: string | undefined, na
   return excerpt.includes('\u0000') || excerpt.includes('\uFFFD') ? {} : { excerpt };
 };
 
-/**
- * Writes uploaded files into the document: the first fills `targetBlockId`, which keeps its block type, the others
- * follow it. Every file stays referenced: with the target gone (an editor remount dropped it) they go after the last block.
- */
+/** The first file fills `targetBlockId`, whose type stays; without that block, all files go after the last block. */
 export const writeFileBlocks = (editor: CustomBlockNoteEditor, files: FileBlockProps[], targetBlockId: string) => {
   editor.transact(() => {
     const target = editor.getBlock(targetBlockId);
     let reference = target ?? editor.document[editor.document.length - 1];
     for (const [index, props] of files.entries()) {
       if (index === 0 && target) {
-        // The target may hold another file, a lost upload's: nothing that file told stays
+        // The target may hold a lost upload's file: none of that file's props may stay.
         const known = Object.fromEntries(Object.entries(props).filter(([, value]) => value !== undefined));
         const replaced = { attachmentId: '', mimeType: '', size: 0, width: 0, height: 0, excerpt: '', ...known };
         reference = editor.updateBlock(target, { props: replaced });
@@ -153,7 +146,6 @@ export const writeFileBlocks = (editor: CustomBlockNoteEditor, files: FileBlockP
 const isEmptyParagraph = (block: CustomBlock) =>
   block.type === 'paragraph' && Array.isArray(block.content) && block.content.length === 0 && block.children.length === 0;
 
-/** Puts uploaded files in after `atBlockId`, or in its place when it is an empty paragraph; with it gone, after the last block. */
 export const addFileBlocks = (editor: CustomBlockNoteEditor, files: FileBlockProps[], atBlockId: string) => {
   const blocks = files.map((props) => ({ type: mediaTypeOf(props.name, props.mimeType), props }));
   editor.transact(() => {
@@ -163,7 +155,7 @@ export const addFileBlocks = (editor: CustomBlockNoteEditor, files: FileBlockPro
   });
 };
 
-// A next paste goes on after this one, with no block selected (`undoSelectionExtension`); a new line between two files would split their group.
+// A next paste continues after these files; a new line between two files would split their group.
 const placeCaretAfter = (editor: CustomBlockNoteEditor, blockId: string) => {
   if (!editor.getBlock(blockId)) return;
   let last = blockId;
@@ -177,9 +169,9 @@ const placeCaretAfter = (editor: CustomBlockNoteEditor, blockId: string) => {
 };
 
 interface InsertFilesOptions {
-  /** Where the files go; without it, where the cursor is. */
+  /** Where the files go; absent means at the cursor. */
   at?: { blockId: string; placement: 'before' | 'after' };
-  /** The blocks a file's content goes in as when its upload fails, and a stored document holds while it uploads, within `putInLimits`; else its block is taken out. */
+  /** Blocks for a failed upload, held by a stored document while uploading; undefined removes the block. */
   fallback?: (file: File) => InsertedBlocks | undefined;
 }
 
@@ -191,7 +183,7 @@ const once = <T>(make: () => T) => {
   };
 };
 
-/** The document to store: a block waiting for its upload holds its fallback within `putInLimits`, or nothing, never a file that may not arrive. */
+/** The document to store: a waiting block holds its fallback or nothing, never a file that may not arrive. */
 export const settledDocument = (editor: CustomBlockNoteEditor): CustomBlock[] => {
   const current = editor.document;
   const waiting = waitingBlocks(editor, current);
@@ -221,7 +213,7 @@ const waitingBlocks = (editor: CustomBlockNoteEditor, blocks: CustomBlock[]) => 
   return waiting;
 };
 
-/** The ids of the waiting blocks `settledDocument` puts pasted content in for, what makes it cost, in the order their uploads started: found by id, without reading the whole document. */
+/** Waiting blocks that `settledDocument` fills with pasted content, in upload order, found without a document walk. */
 export const waitingFallbackIds = (editor: CustomBlockNoteEditor): string[] => {
   const { state } = uploadsStore(editor);
   if (!state.fallbacks.size) return [];
@@ -238,19 +230,19 @@ const outOfHistory =
     change(tr);
   };
 
-// Out of the history: undo then takes back the text put in, never a block without its file.
+// Out of the history: an undo takes back the text put in, never restoring a block without its file.
 const takeOut = (id: string) => outOfHistory(replaceBlock(id, []));
 
 const putInFallback = (editor: CustomBlockNoteEditor, id: string, fallback: InsertedBlocks | undefined) =>
   !!fallback && changeWithinLimit(editor, [(tr) => void insertBlocks(tr, fallback, id, 'before'), takeOut(id)]);
 
-/** Puts in each waiting block's fallback as a failed upload does, without a toast; a block without one, or past the limit, stays. */
+/** Replaces each waiting block with its fallback, without a toast; a block with no fallback or past the limit stays. */
 export const settleUploads = (editor: CustomBlockNoteEditor) => {
   const { fallbacks } = uploadsStore(editor).state;
   for (const id of waitingBlocks(editor, editor.document)) putInFallback(editor, id, fallbacks.get(id)?.());
 };
 
-// Not the origin of an editor's binding, which its undo tracks: an undo never takes back a file an upload's end wrote in
+// Differs from the editor binding's origin, which undo tracks: an undo never takes back a file an upload wrote in.
 const uploadEndOrigin = Symbol('upload-end');
 
 const isElement = (node: unknown): node is XmlElement => node instanceof XmlElement;
@@ -264,7 +256,7 @@ const blockContainerOf = (node: XmlFragment | XmlElement, blockId: string): XmlE
   return undefined;
 };
 
-// y-prosemirror keeps a node's attributes as they are: props set here read back as `updateBlock` writes them
+// y-prosemirror keeps a node's attributes unchanged: props set here read back like props `updateBlock` writes.
 const writeBlockProps = (fragment: XmlFragment, blockId: string, props: Partial<FileBlockProps>) => {
   const content: XmlElement<Record<string, string | number>> | undefined = blockContainerOf(fragment, blockId)
     ?.toArray()
@@ -283,7 +275,7 @@ const emptyParagraph = () => {
   return container;
 };
 
-// Its nested blocks stay, a level up, as `replaceBlock` leaves them in an open editor
+// Lifts the block's nested blocks a level up, matching `replaceBlock` in an open editor.
 const takeOutOfDocument = (fragment: XmlFragment, blockId: string) => {
   const container = blockContainerOf(fragment, blockId);
   const group = container?.parent;
@@ -292,7 +284,7 @@ const takeOutOfDocument = (fragment: XmlFragment, blockId: string) => {
   const lifted = (nested?.toArray() ?? []).filter(isElement).map((child) => child.clone());
   const holder = group.parent;
   fragment.doc?.transact(() => {
-    // The editor drops a group without a block, and the document with it: a nested group goes with its last block, the document keeps an empty line
+    // The editor drops an empty group: a nested group goes with its last block; the top group gets an empty line.
     if (lifted.length === 0 && group.length === 1 && holder instanceof XmlElement) holder.delete(holder.toArray().indexOf(group), 1);
     else {
       if (lifted.length === 0 && group.length === 1) lifted.push(emptyParagraph());
@@ -304,7 +296,7 @@ const takeOutOfDocument = (fragment: XmlFragment, blockId: string) => {
   return true;
 };
 
-// A put back file goes after the last block: nothing a colleague wrote meanwhile moves
+// A file put back goes after the last block: nothing a colleague wrote meanwhile moves.
 const appendFileBlocks = (fragment: XmlFragment, files: FileBlockProps[]) => {
   const group = fragment.get(0);
   if (!(group instanceof XmlElement)) return false;
@@ -321,7 +313,7 @@ const appendFileBlocks = (fragment: XmlFragment, files: FileBlockProps[]) => {
   return true;
 };
 
-// A colleague's Remove, where no claim reached them, takes out a block whose file still uploads: the end tells this tab, and this tab's own undo or Remove stays silent
+// A colleague who saw no claim may remove an uploading block; only such a remote removal is reported at the end.
 const watchRemovals = (fragment: XmlFragment | null, blockIds: string[]) => {
   const removed = new Set<string>();
   const doc = fragment?.doc;
@@ -343,17 +335,17 @@ const watchRemovals = (fragment: XmlFragment | null, blockIds: string[]) => {
   return { removed, stop: () => doc.off('afterTransaction', check) };
 };
 
-// Only a lost file, and one taken out elsewhere, is named in a toast: a gone block was removed in this tab (an undo, a Remove, a paste put in as text as its editor went), or its row's create failed and showed its own error
+// Only `lost` and `removed` get a toast: a `gone` block was removed in this tab, or its failed create showed an error.
 type BlockEnd = 'filled' | 'text' | 'gone' | 'removed' | 'lost';
 
-/** Adds a block per file at once and fills each in as one upload sends them all, outside the history: one undo takes a block out. */
+/** Adds a block per file at once and fills them in from one upload, outside the history: one undo takes a block out. */
 export async function insertFiles(
   editor: CustomBlockNoteEditor,
   files: File[],
   media: AttachmentMedia,
   { at, fallback }: InsertFilesOptions = {},
 ): Promise<void> {
-  // The upload fills in an excerpt, an address and ids later, which the document guard lets through: their room is kept now, wherever they are written
+  // The guard lets through the excerpt, address and ids the upload writes later: their room is reserved now.
   let room = documentRoom(editor);
   let fitting = 0;
   for (const file of files) {
@@ -382,7 +374,7 @@ export async function insertFiles(
   if (fallbacks) setUploadFallbacks(editor, blockIds, (index) => fallbacks[index]);
   flagUploading(editor, blockIds, true);
   const fillsEmptyParagraph = !at && isEmptyParagraph(anchor);
-  // A caret at a block's start puts the files before it, as the caret after an earlier paste of files sits there
+  // A caret at a block's start puts the files before it: after an earlier paste of files, the caret sits there.
   const atBlockStart = !at && editor.transact((tr) => tr.selection.empty && tr.selection.$from.parentOffset === 0);
   try {
     if (fillsEmptyParagraph) editor.replaceBlocks([anchor], placeholders);
@@ -402,7 +394,7 @@ export async function insertFiles(
 
   const fillIn = (props: Partial<FileBlockProps>[]) =>
     editor.transact((tr) => {
-      // Its room was kept as the block went in
+      // The room was reserved when the block went in.
       tr.setMeta('addToHistory', false).setMeta(documentGuardKey, 'measured');
       return props.map((blockProps, index): BlockEnd => {
         const block = editor.getBlock(blockIds[index]);
@@ -411,7 +403,7 @@ export async function insertFiles(
       });
     });
 
-  // Once its editor unmounted, the end goes into the held document; null where nothing written reaches a server, undefined where a standalone editor took its document along
+  // After unmount the end goes to the held document; null when no write reaches a server, undefined when standalone.
   const endDocument = () => {
     if (hold && !hold.saves()) return null;
     if (!uploads().unmounted) return 'editor';
@@ -442,7 +434,7 @@ export async function insertFiles(
     const [uploaded, read] = await Promise.all([uploadAttachmentFiles(files, media.organizationId), facts]);
     // The upload stores a slug of each name; the row and the block keep the name the file came with.
     const attachments = uploaded.map((attachment, index) => ({ ...attachment, name: splitFileName(files[index].name).base || attachment.name }));
-    // A failed create reports itself: its blocks go as a failed upload's, named in no second toast
+    // A failed create shows its own error: its blocks end like a failed upload's, with no second toast.
     const created = await Promise.resolve(media.upload.persist(attachments)).then(
       () => true,
       () => false,
@@ -468,7 +460,7 @@ export async function insertFiles(
     return ends;
   };
 
-  // The hold and the rows of what another client took out stay until the toast closes: Put back writes them in again
+  // The hold and the rows of blocks another client removed stay until the toast closes, for Put back to use.
   const offerPutBack = () => {
     if (!hold || removedFiles.length === 0) return false;
     const name = hold.label();
@@ -518,7 +510,7 @@ export async function insertFiles(
   };
 
   const endWithoutFiles = async (): Promise<BlockEnd[]> => {
-    // Put in for real below: a stored document must not hold them twice meanwhile
+    // The fallbacks go in for real below: a stored document must not hold the fallbacks twice.
     setUploadFallbacks(editor, blockIds);
     const end = endDocument();
     const document = end instanceof Promise ? await end : end;

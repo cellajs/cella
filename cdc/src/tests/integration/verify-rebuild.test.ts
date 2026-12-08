@@ -23,7 +23,7 @@ import { type AttachmentHome, type CdcPipelineHarness, seedAttachmentHome, start
 
 const wsPort = Number(new URL(process.env.BACKEND_INTERNAL_URL ?? 'http://127.0.0.1:4788').port || 4788);
 
-/** Probe whether the configured DB can support this suite. TEST_MODE gating lives in vitest.config.ts. */
+/** The TEST_MODE gate is in vitest.config.ts. */
 async function probeReady(): Promise<boolean> {
   try {
     if (await walLevelProblem()) return false;
@@ -36,24 +36,21 @@ async function probeReady(): Promise<boolean> {
 
 const ready = await probeReady();
 
-/**
- * Verify and rebuild on the real pipeline: rows are written to the database, read from the replication stream and
- * recorded, and the books are compared with the tables while that goes on.
- */
+/** Verify and rebuild on the real pipeline, while rows are written, streamed and recorded. */
 describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
   const tenantId = nanoidTenant();
   const organizationId = generateId();
-  /** An organization of its own, in its own tenant, for the test that needs an exact count. */
+  /** A second organization, in its own tenant, for the test that needs an exact count. */
   const smallTenantId = nanoidTenant();
   const smallOrganizationId = generateId();
   const attachmentIds: string[] = [];
-  /** Per organization, where its attachments live. */
+  /** Keyed by organization id. */
   const homes: Record<string, AttachmentHome> = {};
   let startedAt = '';
   let WebSocketServer: any;
   let wss: any = null;
   let harness: CdcPipelineHarness | null = null;
-  /** Whether the worker's loop runs: the steps below start and end it, whatever the test before left. */
+  /** Whether CDC's loop runs, which the test before may have left either way. */
   let reading = false;
 
   const insertAttachments = async (count: number, inOrganization = organizationId): Promise<string[]> => {
@@ -94,21 +91,17 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
   const syncState = async () => (await cdcDb.select().from(syncStateTable).where(eq(syncStateTable.id, 'sync')))[0];
   const generation = async () => (await syncState())?.generation ?? 1;
   const lastIncident = async () => (await cdcDb.select().from(syncIncidentsTable).orderBy(desc(syncIncidentsTable.createdAt)).limit(1))[0];
-  // ISO UTC text like every timestamp column, so the string comparisons below order correctly.
+  // ISO UTC text like every timestamp column: the string comparisons below rely on it.
   const dbNow = async () =>
     (await cdcDb.execute<{ now: string }>(sql`SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS now`)).rows[0]
       .now;
   const incidentsSince = async (since: string) =>
     await cdcDb.select().from(syncIncidentsTable).where(sql`${syncIncidentsTable.createdAt} > ${since}`).orderBy(syncIncidentsTable.createdAt);
-  /** The reasons of the rebuilds since a moment, in order. */
   const rebuildsSince = async (since: string) => (await incidentsSince(since)).map(({ reason }) => reason);
   const setCounts = (values: Record<string, number>, ofOrganization = organizationId) =>
     cdcDb.execute(sql`UPDATE channel_counters SET counts = counts || ${JSON.stringify(values)}::jsonb WHERE channel_key = ${ofOrganization}`);
 
-  /**
-   * Runs `fn` while a writer inserts rows in a loop, `perInsert` at a time, from a moment before `fn` starts until a
-   * moment after it ends. The ids of the rows it wrote are added to `written`.
-   */
+  /** Runs `fn` while a loop inserts `perInsert` rows at a time, adding their ids to `written`. */
   const whileWriting = async <T>(written: string[], perInsert: number, fn: () => Promise<T>): Promise<T> => {
     let writing = true;
     const writer = (async () => {
@@ -125,36 +118,32 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
     }
   };
 
-  /** Waits until the worker recorded these rows: each has its activity. */
   const recorded = (ids: string[]) => waitFor(async () => (await recordedFor(ids)) >= ids.length, 20_000, 'rows recorded');
 
-  /** Waits until the stream has passed the last rebuild: no fence is open, and the marker in `sync_state` is forgotten. */
+  /** Waits until the stream has passed the last rebuild. */
   const fencePassed = async () => {
     await waitFor(() => fence.mode === null, 20_000, 'the stream passed the rebuild');
     await waitFor(async () => !(await syncState())?.fence, 20_000, 'the marker of the rebuild forgotten');
   };
 
-  /** Ends the worker's loop and leaves the slot where it is, as a worker that stopped does. */
   const stopReading = async () => {
     if (reading) await harness?.stopReading();
     reading = false;
   };
 
-  /** A new subscription on the same slot, made by the worker's loop. */
   const readAgain = async () => {
     if (!reading) await harness?.readAgain();
     reading = true;
   };
 
-  /** The worker reads, and the stream has passed whatever rebuild the test before ran. */
   const readingWithNoFence = async () => {
     await readAgain();
     await fencePassed();
   };
 
   /**
-   * Runs `fn` while no recount can finish: every recount waits for a table it reads and no flush of these tests
-   * touches. The worker's sessions give up a lock after ten seconds, so `fn` is short.
+   * Runs `fn` while no recount can finish: every recount reads `invitations`, which no flush of these tests touches.
+   * CDC's sessions give up a lock after ten seconds: keep `fn` short.
    */
   const whileRecountsWait = (fn: () => Promise<void>) =>
     cdcDb.transaction(async (tx) => {
@@ -162,7 +151,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       await fn();
     });
 
-  /** Runs `fn` while no incident can be written, as a worker that dies before its rebuild commits. */
+  /** Runs `fn` while no incident can be written, like CDC dying before its rebuild commits. */
   const withoutIncidents = async (fn: () => Promise<void>) => {
     await cdcDb.execute(sql`ALTER TABLE sync_incidents RENAME TO sync_incidents_away`);
     try {
@@ -274,15 +263,13 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       const pair = await insertAttachments(2, smallOrganizationId);
       const deleted = pair[1];
       await recorded(pair);
-      // The books say none where the tables hold two rows.
       await setCounts({ 'e:c:attachment': 0 }, smallOrganizationId);
 
       let verifying: Promise<SyncCorrection[] | null> = Promise.resolve(null);
       await whileRecountsWait(async () => {
         verifying = verifyBooks();
         await waitFor(() => fence.mode === 'verify', 5000, 'the verify took its snapshot');
-        // Recorded while the fence is open. Taking one from a count of zero leaves zero: adding the difference of two
-        // to that would end at two, with one row left.
+        // Recorded inside the fence, the delete leaves the count at zero: adding the difference of two ends at two.
         await cdcDb.delete(attachmentsTable).where(eq(attachmentsTable.id, deleted));
         await waitFor(async () => (await recordedFor([deleted])) === 2, 5000, 'the delete recorded');
       });
@@ -304,7 +291,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
 
       await verifyBooks();
 
-      // One more than the backup's would be 4, a number a client may hold from before: the clock keeps it past them all.
+      // A client may already hold 4, the backup's 3 plus one: the clock keeps the generation above what clients hold.
       expect(await generation()).toBeGreaterThan(held);
     }, 60_000);
   });
@@ -313,7 +300,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
     it('must not count a row twice when the books are rebuilt while the worker reads and rows are written', async () => {
       await readingWithNoFence();
       const service = replicationState.service;
-      // Rows arrive faster than a flush records them, so one is in flight whenever the rebuild starts.
+      // Rows arrive faster than a flush records them: a flush is in flight whenever the rebuild starts.
       const written: string[] = [];
 
       await whileWriting(written, 20, () => rebuildBooks('requested'));
@@ -324,7 +311,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       expect(written.length).toBeGreaterThan(0);
       expect((await counts())['e:c:attachment']).toBe(await liveAttachments());
       expect((await counts()).sequence).toBe(await highestSeq());
-      // The subscription it ran beside is the one that still reads.
+      // The rebuild ran beside the same subscription, which still reads.
       expect(replicationState.service).toBe(service);
       expect(await verifyBooks()).toEqual([]);
     }, 120_000);
@@ -352,7 +339,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       await recorded([later]);
       await fencePassed();
 
-      // The two unread rows were in the count: recorded now, they add nothing. The row written after it adds one.
+      // The two unread rows were in the count and add nothing; the row written after the rebuild adds one.
       expect((await counts())['e:c:attachment']).toBe(live + 1);
       expect((await counts())['e:c:attachment']).toBe(await liveAttachments());
       // Their activities and sequence values are recorded as always.
@@ -365,7 +352,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       await stopReading();
       const before = await generation();
       const since = await dbNow();
-      // A count no table gives, so a rebuild that committed would show.
+      // No table gives this count: a rebuild that committed would change it.
       await setCounts({ 'e:c:attachment': 9999 });
 
       await withoutIncidents(() => expect(rebuildBooks('requested')).rejects.toThrow());
@@ -395,7 +382,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
 
       await restoreBooksState();
       await settleLostCases(false);
-      // The subscription after it.
+      // The second call stands for the subscription after the first.
       await settleLostCases(false);
 
       expect(await rebuildsSince(since)).toEqual(['interrupted']);
@@ -439,7 +426,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
 
       await rebuildBooks('lost_counters');
 
-      // The rebuild answers no verify: whoever asked still gets the answer of a verify.
+      // The rebuild leaves the verify request open: the requester still gets a verify's answer.
       expect(await findBooksRequest(cdcDb)).toBe('verify');
       await clearBooksRequest(cdcDb, 'verify');
     }, 60_000);
@@ -448,7 +435,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
   describe('the lost cases, between two subscriptions', () => {
     const refused = Object.assign(new Error('null value in column "organization_id"'), { code: '23502' });
 
-    /** Runs `fn` while the worker has failed at one change for longer than health allows: it reports unhealthy. */
+    /** Runs `fn` while CDC is stuck on one change for longer than health allows. */
     const whileStalled = async (fn: () => Promise<void>) => {
       replicationState.recordFailure('0/AB', refused);
       vi.useFakeTimers({ toFake: ['Date'] });
@@ -573,7 +560,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       const since = await dbNow();
 
       await settleLostCases(false);
-      // The subscription after it.
+      // The second call stands for the subscription after the first.
       await settleLostCases(false);
 
       expect(await rebuildsSince(since)).toEqual(['lost_counters']);
@@ -662,7 +649,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       await stopReading();
       const since = await dbNow();
 
-      // A day later the verify hour has come, whatever the time is now.
+      // A whole day ahead passes the verify hour at any time of day.
       vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime(Date.now() + 24 * 60 * 60e3);
       try {
@@ -671,7 +658,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
         vi.useRealTimers();
       }
 
-      // No subscription, so no verify: it stays asked for.
+      // Without a subscription no verify runs: the request stays.
       expect(await findBooksRequest(cdcDb)).toBe('verify');
       expect(((await syncState()).answeredAt ?? '') > since).toBe(false);
 

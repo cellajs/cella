@@ -42,7 +42,6 @@ function resolvePreparedOps<T extends Record<string, unknown>>(
 ): UpdateResult<T> {
   const acceptedFields = resolveFieldConflicts(prepared.scalarOps, stx.fieldTimestamps, entity.stx.fieldTimestamps);
 
-  // A delta whose result equals the stored array changes nothing.
   const resolvedArrays: Record<string, string[]> = {};
   for (const [key, delta] of Object.entries(prepared.deltaOps)) {
     const current = Array.isArray(entity[key]) ? entity[key] : [];
@@ -62,12 +61,8 @@ function resolvePreparedOps<T extends Record<string, unknown>>(
 }
 
 /**
- * Lens normalization, no-op filtering, HLC conflicts and AWSet deltas. Keys and expand-window twins are
- * canonicalized before conflict logic; returns unchanged when no operation survives.
- *
- * An online write is ordered by server arrival: its client timestamps are replaced by one server HLC, so an edit
- * from a device whose clock is behind the stored value is never discarded. Only a replayed offline write
- * (`stx.replayed`) keeps its client timestamps, the intent time that lets it lose to a later edit.
+ * Resolves update ops: an online write takes one server HLC, a replay (`stx.replayed`) keeps its client timestamps.
+ * An online edit from a device whose clock runs behind is never discarded; a replay can lose to a later edit.
  */
 export function resolveUpdateOps<T extends Record<string, unknown>>(
   entityType: ProductEntityType,
@@ -79,7 +74,7 @@ export function resolveUpdateOps<T extends Record<string, unknown>>(
   return resolveNormalizedUpdateOps<T>(entity, ops, stx);
 }
 
-/** {@link resolveUpdateOps} of ops and stx that `normalizeOps` already put in the current shape: it normalizes them once. */
+/** `resolveUpdateOps` for ops and stx that `normalizeOps` already brought to the current shape. */
 export function resolveNormalizedUpdateOps<T extends Record<string, unknown>>(
   entity: Record<string, unknown> & { stx: StxBase },
   ops: Record<string, unknown>,
@@ -89,8 +84,8 @@ export function resolveNormalizedUpdateOps<T extends Record<string, unknown>>(
 }
 
 /**
- * Resolve an update after assigning one causally-new server HLC to all changed scalar fields. `baseStx`
- * keeps a client's mutation and source ids for idempotency and echo recognition; server-origin writes omit it.
+ * Resolves an update with one server HLC, newer than the stored ones, on every changed scalar field.
+ * @param baseStx Keeps a client's mutation and source ids for idempotency and echo recognition; server writes omit it.
  */
 export function resolveServerUpdateOps<T extends Record<string, unknown>>(
   entityType: ProductEntityType,

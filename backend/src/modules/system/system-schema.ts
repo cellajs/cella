@@ -9,11 +9,11 @@ export const inviteBodySchema = z.object({ emails: validEmailSchema.array().min(
 
 export const systemInviteResponseSchema = batchResponseSchema().extend({ invitationCount: z.number() });
 
-/** What a system admin may change of another user; a preference (`contrast`, `languageCode`, `newsletter`) stays the user's own. */
+/** What a system admin may change of another user: everything but the user's own preferences. */
 export const systemUserUpdateBodySchema = userUpdateBodySchema.omit({ contrast: true, languageCode: true, newsletter: true });
 
 export const sendNewsletterBodySchema = z.object({
-  // An empty scope is allowed for the explicit toSelf preview mode.
+  // An empty list is allowed for a `toSelf` preview.
   organizationIds: uniqueIdsSchema(),
   roles: z
     .array(z.enum(roles.all))

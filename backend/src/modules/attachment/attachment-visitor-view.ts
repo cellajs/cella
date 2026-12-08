@@ -6,7 +6,6 @@ import { attachmentVariantSchema, attachmentVisitorViewSchema } from '#/modules/
 import type { VisitorView } from '#/modules/entities/visitor-view';
 import { pick } from '#/utils/pick';
 
-/** The word a link preview names a file's kind with. */
 const kindWords: Record<FileKindName, string> = {
   spreadsheet: 'Spreadsheet',
   presentation: 'Presentation',
@@ -21,7 +20,7 @@ const kindWords: Record<FileKindName, string> = {
   file: 'File',
 };
 
-/** A shared file: its name, type and size, the variants a visitor may sign, and an unfurl over a picture of its kind. */
+/** A shared file's name, type and size, the variants a visitor may sign, and an unfurl over a picture of its kind. */
 export const attachmentVisitorView: VisitorView<AttachmentModel, typeof attachmentVisitorViewSchema> = {
   schema: attachmentVisitorViewSchema,
   view: (_ctx, attachment) => ({

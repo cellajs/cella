@@ -14,7 +14,6 @@ interface TenantRemovedStatic extends DeliveryNoteStatic {
   counts: string[];
 }
 
-/** The record of a removal, one line each: the mail lists them and the chat text quotes them. */
 const recordLines = (lng: string, { tenantId, deletedAt, removedAt, counts }: TenantRemovedStatic) => [
   `Tenant: ${tenantId}`,
   `Deleted: ${formatMailTime(deletedAt, lng)}`,

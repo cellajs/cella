@@ -14,33 +14,26 @@ import type { CounterDeltas, PendingEvent, PendingItem, SecurityActivity } from 
 import { applyBatchUnifiedDeltas } from '../utils/apply-unified-deltas';
 import { computeBatchUnifiedDeltas, isStampable, signalVersionsOf } from '../utils/compute-unified-deltas';
 
-/** A change with the activity it is recorded as: the parsed activity plus its id. */
 interface PreparedEvent {
   event: PendingEvent;
   activity: ProductRow['activity'];
 }
 
-/** A security event's activity with the id its flush gave it. */
 type RecordedSecurityActivity = SecurityActivity & { id: string };
 
 /** Rows per activity insert: a row binds about thirty parameters, and one statement takes 65,535 at most. */
 const activityChunkSize = 1000;
 
-/** Row ids per read of the seq a change's row already holds, when the change is delivered again: one parameter each. */
+/** Row ids per read of the `seq` a redelivered change's row already holds: one parameter each. */
 const readBackChunkSize = 5000;
 
-/** The product type of a change's row; null for a row that is no product: a membership, a tenant, a channel. */
 function productTypeOf({ result: { tableMeta } }: PendingEvent): ProductEntityType | null {
   return tableMeta.kind === 'entity' && isProduct(tableMeta.type) ? tableMeta.type : null;
 }
 
 /**
- * Records a flush, in commit order and in one transaction: the activity rows, then the sequence values, counters and
- * row stamps of the changes whose activity this transaction inserted. An activity id comes from the commit position of
- * its source transaction and its index there, so a change delivered a second time inserts nothing and changes nothing:
- * its row keeps the seq it got the first time, read back here for the message. A security event is an activity row
- * alone, whose id and time are as stable.
- * @returns The versions each change this transaction recorded gave its versioned signals; a change delivered again has none.
+ * Records a flush in commit order in one transaction: a redelivered change keeps its activity id and changes nothing.
+ * @returns The versions each newly recorded change gave its versioned signals; a redelivered change has none.
  */
 async function recordFlush(
   prepared: PreparedEvent[],
@@ -94,16 +87,8 @@ async function recordFlush(
 }
 
 /**
- * One flush:
- *   1. wait for the API: a change the worker cannot hand over is left in the WAL
- *   2. record it in one transaction, in commit order across entity types and actions: activity rows, sequence values,
- *      counters, row stamps
- *   3. hand the changes to the API: the rows that are no product in commit order, then the product rows per type and
- *      action, each group followed by its embedding reference strip
- *
- * Step 2 happens exactly once per change however often the change is delivered; step 3 repeats when it is delivered
- * again, and each part of it is safe to repeat. Whatever fails rejects the flush: the caller then acknowledges nothing
- * and the stream is read again from the last acknowledged position. Nothing is retried here and nothing is left out.
+ * Records each change once however often it is delivered; the handover to the API that follows is safe to repeat.
+ * Any failure rejects the flush: nothing is acknowledged, and the slot delivers the changes again.
  */
 export async function processFlush(transactions: PendingItem[][]): Promise<void> {
   const startMs = performance.now();
@@ -125,11 +110,7 @@ export async function processFlush(transactions: PendingItem[][]): Promise<void>
     if (productTypeOf(event)) continue;
     const { rowData, movedFrom } = event.result;
     await withSpan(cdcSpanNames.processWal, cdcAttrs({ lsn: event.lsn, tag: activity.action, table: activity.tableName }), async (traceContext) =>
-      sendMessageToApi(activity, rowData, traceContext, {
-        movedFrom,
-        signalVersions: signalVersions.get(event),
-        formerMemberIds: event.formerMemberIds,
-      }),
+      sendMessageToApi(activity, rowData, traceContext, { movedFrom, signalVersions: signalVersions.get(event) }),
     );
   }
 

@@ -65,10 +65,7 @@ export type PersonalViewKey = (typeof personalViewKeys)[number];
 const personalViewMask = recordFromKeys(personalViewKeys, () => true as const);
 const optionalPersonalView = membershipBaseSchema.pick(personalViewMask).partial().shape;
 
-/**
- * A membership in a response that may be about another member (the members list, the memberships an invitation
- * creates): hide, mute and menu order are each member's own view, so they come with the caller's own row only.
- */
+/** A membership that may be another member's: hide, mute and menu order come with the caller's own row only. */
 export const memberMembershipSchema = membershipBaseSchema.omit(personalViewMask).extend(optionalPersonalView);
 
 /** An updated membership with its audit fields; hide, mute and menu order as in `memberMembershipSchema`. */
@@ -115,7 +112,7 @@ export const membershipInviteResponseSchema = z.object({
   /** Memberships of organization members added at once. */
   results: memberMembershipSchema.array(),
   outcomes: inviteOutcomeSchema.array(),
-  /** Addresses left out without an outcome: the channel's invitation to each holds a role the caller may not hand out. */
+  /** Addresses left out without an outcome: each one's invitation holds a role the caller may not hand out. */
   rejectedEmails: validEmailSchema.array(),
   /** The channel is a draft and the role waits for its publish: the invitations are saved, their emails held. */
   held: z.boolean(),
@@ -124,7 +121,7 @@ export const membershipInviteResponseSchema = z.object({
 /** The path of one membership in its organization. */
 export const membershipParamSchema = tenantOrgParamSchema.extend({ membershipId: validIdSchema });
 
-/** The path of one pending invitation, named by its own id, in its organization. */
+/** The path of one pending invitation in its organization. */
 export const invitationParamSchema = tenantOrgParamSchema.extend({ invitationId: validIdSchema });
 
 export const membershipUpdateBodySchema = z
@@ -137,7 +134,7 @@ export const memberListQuerySchema = listQuerySchema.extend({
   /** `lastPostedAt` orders by the member's latest product row in the viewed channel. */
   orderBy: orderByQuerySchema(['id', 'name', 'email', 'role', 'createdAt', 'lastSeenAt', 'lastPostedAt'], 'lastSeenAt desc'),
   role: entityRoleSchema.optional(),
-  /** `counts` adds per-member counts, as `include=counts` does on the channel lists; `mfa` adds `mfaRequired`. */
+  /** `counts` adds per-member counts; `mfa` adds `mfaRequired`. */
   include: includeQuerySchema,
   userIds: csvQuerySchema(validUuidSchema),
 });
@@ -150,13 +147,12 @@ export const invitationListQuerySchema = pageQuerySchema.extend({
 /** An invitation as the channel sees it: nothing here tells whether an account holds the invited address. */
 export const invitationSchema = z.object({
   id: z.string(),
-  /** The address the invitation went to. */
   email: validEmailSchema,
   role: entityRoleSchema,
   /** `held` waits for its draft channel's publish to mail it; a declined invitation is not listed. */
   status: z.enum(invitationStatuses),
   createdAt: membershipSchema.shape.createdAt,
-  /** The last mail; null until the first went out. */
+  /** When the last email went out; null before the first. */
   mailedAt: z.string().nullable(),
   /** When a link in the last email stops working, derived for every row alike; null while no email went out. */
   linkExpiresAt: z.string().nullable(),

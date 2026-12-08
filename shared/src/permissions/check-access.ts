@@ -19,27 +19,24 @@ import { mayAssignRole, type RoleAssignment } from './engine/role-assignment.ts'
 import type { Binding, PermissionCheckOptions, RowToCheck } from './engine/types.ts';
 
 /**
- * A signed-in actor as the checks read it. `actorId` is a user or service account id. `scopes` is the mask of the API
- * key or access token that proved the caller, required so a hand-built actor states its mask (null = unmasked, what a
- * session passes) and can never fail open by omission.
+ * `actorId` is a user or service account id; `scopes` is the API key's or access token's mask, null for a session.
+ * `scopes` is required: a hand-built actor must state its mask and never fails open by omission.
  */
 type ActorFields = { actorId: string; isSystemAdmin?: boolean; scopes: readonly AccessScope[] | null };
 
-/**
- * Bindings and actor travel together: no call site can pair one user's bindings with another's actor. A visitor (a
- * request with no actor) carries no bindings, and the share code it presents, if any.
- */
+/** Bindings travel with their actor: no call site can pair one user's bindings with another user's actor. */
 export type Access<T extends Binding = Binding> = (ActorFields & { bindings: T[] }) | { visitor: true; shareCode?: string };
 
 /**
- * The access scopes: an API key or access token that holds some (`scopes`) may do less than its actor's grants allow,
- * never more. Access without any (a session, or `scopes: null`) passes untouched. A key or token whose scopes leave out
- * `user:read` reads no one.
+ * `scopes` of an API key or access token narrow what its actor's grants allow, never widen it; null (a session) passes.
+ * A key or token whose scopes leave out `user:read` reads no one.
  */
 export const scopeAllows = (access: Access, entityType: EntityType, action: EntityActionType): boolean =>
   'visitor' in access || accessScopes.allows(access.scopes, entityType, action);
 
-/** System admins bypass every check; a visitor holds nothing but the share code it presents. */
+/**
+ * A system admin passes every policy cell, but not the product draft rule, a bound row's host check or access scopes.
+ */
 const toEngineAccess = <T extends Binding>(access: Access<T>): EngineAccess<T> =>
   'visitor' in access
     ? { bindings: [], shareCode: access.shareCode }
@@ -47,14 +44,12 @@ const toEngineAccess = <T extends Binding>(access: Access<T>): EngineAccess<T> =
 
 export interface PermissionResult<T extends Binding = Binding> {
   allowed: boolean;
-  /** The decision's `membership` (`PermissionDecision`). */
   membership: T | null;
 }
 
-/** The product bindings a check reads: the app's own (`undefined`), or a test's own through `checksUnderBindings`. */
+/** `undefined` reads the app's own product bindings. */
 type ProductBindings = readonly ProductBinding[] | undefined;
 
-// Every entry point injects the same visitor views and reads elevation off the app's hierarchy.
 const accessOptions = <T extends Binding>(engineAccess: EngineAccess<T>, productBindings: ProductBindings): PermissionCheckOptions => ({
   visitorViews,
   actorId: engineAccess.actorId,
@@ -85,7 +80,7 @@ const isBoundHost = (row: RowToCheck, host: RowToCheck | null, productBindings: 
 
 const actorIdOf = (access: Access): string | undefined => ('visitor' in access ? undefined : access.actorId);
 
-/** The draft rule of the bound row itself; its host's is the host check's. */
+/** Applies the draft rule to the bound row itself; the host's own read check applies it to the host. */
 const hidesBoundDraft = (row: RowToCheck, access: Access): boolean => hidesProductDraft(row, actorIdOf(access), resolveHierarchy().hierarchy);
 
 const decide = <T extends Binding>(
@@ -155,10 +150,9 @@ const decideFanout = (
 };
 
 /**
- * The request-path check. A bound row is decided through `host`, its host row as the caller loaded it
- * (`findBoundHosts`): read where the host reads, and any other action where the host reads and the bound type's cell
- * allows it. A host that is missing, another row than the one named or homed elsewhere denies, and a draft
- * host or bound row decides as the engine's draft rule says. @see cella/docs/PERMISSIONS.md
+ * A bound row reads where `host` reads, and takes another action only where the bound type's cell allows it too.
+ * A `host` that is missing, not the named row or homed elsewhere denies; drafts follow the draft rule.
+ * @see cella/docs/PERMISSIONS.md
  */
 export const checkAccess = <T extends Binding>(
   access: Access<T>,
@@ -168,16 +162,13 @@ export const checkAccess = <T extends Binding>(
 ): PermissionResult<T> => decide(undefined, access, action, row, host);
 
 /**
- * What the access reads of a product type or `user` inside one organization, as the grants a list turns into SQL
- * (`readGrantsOf`). An API key or access token whose access scopes leave out `<type>:read` reads none, system admin or not.
+ * What the access reads of a product type or `user` in one organization, as grants a list turns into SQL.
+ * None when its access scopes leave out `<type>:read`, also for a system admin.
  */
 export const readGrants = <T extends OrganizationBinding>(access: Access<T>, entityType: EntityType, organizationId: string): Grant[] =>
   scopeAllows(access, entityType, 'read') ? readGrantsOf(policyMatrix, toEngineAccess(access), entityType, organizationId) : [];
 
-/**
- * What the access reads of the channels of `channelType`, as the grants a channel list turns into SQL
- * (`channelReadGrantsOf`). An API key or access token whose access scopes leave out `<type>:read` reads none.
- */
+/** What the access reads of `channelType` channels; none when its access scopes leave out `<type>:read`. */
 export const channelReadGrants = (access: Access, channelType: ChannelEntityType): ChannelReadGrants =>
   scopeAllows(access, channelType, 'read') ? channelReadGrantsOf(policyMatrix, toEngineAccess(access), channelType) : { everyRow: false, read: [] };
 
@@ -190,8 +181,8 @@ export const checkRoleAssignment = <T extends Binding>(access: Access<T>, assign
 };
 
 /**
- * One actor, many rows (bulk splits and list reads), in one engine pass. A bound row is decided as `checkAccess` decides
- * it, through its host in `hosts`, keyed by host id: a bound row whose host is absent is refused.
+ * One actor, many rows, in one engine pass; a bound row decides as in `checkAccess`, through its host in `hosts`.
+ * `hosts` is keyed by host id: a bound row whose host is absent is refused.
  * @returns Keyed by row id, or `_idx:<position>` for a row without one.
  */
 export const checkAccessPerRow = <T extends Binding>(
@@ -202,14 +193,13 @@ export const checkAccessPerRow = <T extends Binding>(
 ): Map<string, PermissionResult<T>> => decideBatch(undefined, access, action, rows, hosts);
 
 /**
- * Many actors, one row: stream fan-out and notifications. A bound row is decided as `checkAccess` decides it, through
- * `host`. An access whose bindings the engine cannot read is denied alone.
+ * Many actors, one row (bound rows decide as in `checkAccess`); an access with unreadable bindings is denied alone.
  * @returns Whether each access may take the action, in their order.
  */
 export const checkAccessPerActor = (accesses: Access[], action: EntityActionType, row: RowToCheck, host: RowToCheck | null = null): boolean[] =>
   decideFanout(undefined, accesses, action, row, host);
 
-/** Test-only, through `shared/testing/policies`: the three checks under bindings of a test's own, where the app declares none. */
+/** Test-only: the three checks under product bindings a test declares, for an app that declares none. */
 export const checksUnderBindings = (productBindings: readonly ProductBinding[]) => ({
   checkAccess: <T extends Binding>(
     access: Access<T>,

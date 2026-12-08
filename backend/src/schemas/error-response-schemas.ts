@@ -7,7 +7,6 @@ import { apiErrorSchema } from '#/schemas/api-error-schemas';
 /** The media type of every error body (RFC 9457), in the document and on the wire. */
 export const problemJsonType = 'application/problem+json';
 
-/** A header an error response component documents. */
 type HeaderDoc = { description: string; schema: { type: 'string' } | { type: 'integer'; minimum: number } };
 
 const requestIdHeader = {
@@ -26,7 +25,7 @@ const retryAfterHeader = {
   'Retry-After': { description: 'Seconds to wait before trying again, at least 1.', schema: { type: 'integer', minimum: 1 } },
 } satisfies Record<string, HeaderDoc>;
 
-/** What a rate limiter's refusal adds, in the fields of the IETF httpapi draft. */
+/** Headers a rate limiter's refusal adds, defined by the IETF httpapi draft. */
 const refusedBudgetHeaders = {
   'RateLimit-Policy': {
     description: 'From a rate limiter: the one that refused, by its key, with its quota and window (`"read";q=1000;w=300`).',
@@ -38,7 +37,7 @@ const refusedBudgetHeaders = {
   },
 } satisfies Record<string, HeaderDoc>;
 
-/** One entry per documented error status: its response component, its short label, the description of its body schema, and its headers beyond `X-Request-Id`. */
+/** One entry per error status a route declares; its `headers` come on top of `X-Request-Id`. */
 const errorResponseOptions = [
   {
     code: 400,
@@ -105,7 +104,7 @@ const errorResponseOptions = [
   },
 ] as const;
 
-/** The 503 any operation answers while the database cannot be reached: documented once here, and no route declares it. */
+/** Any operation answers 503 while the database is unreachable; it is documented once here and no route declares it. */
 const serviceUnavailableOption = {
   code: 503,
   name: 'ServiceUnavailableError',
@@ -125,13 +124,10 @@ const errorBodySchema = ({ code, name, schemaDescription }: ErrorOption) =>
     .extend({ status: z.literal(code) })
     .openapi(name, { description: schemaDescription, example: mockApiError(code), 'x-tags': schemaTags('errors', 'cella') });
 
-/** A Zod-backed response, as `json()` builds one, whose body is the error body of one status. */
+/** The Zod-backed response shape `json()` builds, carrying the error body of one status. */
 type ErrorResponse = { description: string; content: { [problemJsonType]: { schema: ReturnType<typeof errorBodySchema> } } };
 
-/**
- * The shared response of each documented error status, built once so a route's `responses` and the registry hold the
- * same schema instance. A route carries it as a Zod-backed response, which keeps the handler's return type exact.
- */
+/** Each declared error status's response, built once: route `responses` and the registry share one schema instance. */
 export const sharedErrorResponses = Object.fromEntries(
   errorResponseOptions.map((option) => [
     option.code,
@@ -142,7 +138,7 @@ export const sharedErrorResponses = Object.fromEntries(
 /** Each error response component by name, with the description a folded response must carry. */
 export const errorResponseComponents: ReadonlyMap<string, string> = new Map(errorResponseOptions.map(({ name, description }) => [name, description]));
 
-/** Registers each error body under `components/schemas` and its response, headers included, under `components/responses`. */
+/** Registers each error body under `components/schemas` and its response with headers under `components/responses`. */
 export const registerAllErrorResponses = (registry: OpenAPIRegistry) => {
   for (const option of [...errorResponseOptions, serviceUnavailableOption]) {
     registry.register(option.name, option.code === 503 ? errorBodySchema(option) : sharedErrorResponses[option.code].content[problemJsonType].schema);

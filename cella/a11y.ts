@@ -2,7 +2,7 @@ import { auditContrast, defineA11yBase, type Page, type Session, settle } from '
 import { createClient, createConfig } from '../sdk/gen/client/index.ts';
 import { getMe, listMyMemberships, listOrganizations, updateMe } from '../sdk/gen/index.ts';
 
-/** The SDK as the signed-in user: its functions check each response against the spec, and a failed one names its request. */
+/** An SDK client for the signed-in user that checks responses against the spec; an error names its request. */
 export const apiClient = ({ backendUrl, header }: Session) => {
   const client = createClient(createConfig({ baseUrl: backendUrl, headers: { cookie: header }, throwOnError: true }));
   client.interceptors.error.use((error, response, _request, options) =>
@@ -11,10 +11,7 @@ export const apiClient = ({ backendUrl, header }: Session) => {
   return client;
 };
 
-/**
- * Presses a main nav button by its English name, in whichever nav the layout draws. A dispatched click leaves no hover
- * state or tooltip behind, which a screenshot would show.
- */
+/** Presses a nav button by its English name; a dispatched click leaves no hover state or tooltip for a screenshot. */
 const pressNavItem = async (page: Page, name: string) => {
   const navs = page.locator('#sidebar-nav, #bottom-bar-nav, #floating-nav');
   // A substring: a count badge or the account's avatar adds to the label
@@ -28,16 +25,12 @@ export const openSearchSheet = (page: Page) => pressNavItem(page, 'Search');
 
 export const openAccountSheet = (page: Page) => pressNavItem(page, 'Account');
 
-/**
- * The template's pages and states for `pnpm cella a11y`, synced with the UI they describe: every page type plus the
- * overlays that render outside it (WCAG-EM steps 2 and 3). An app adds, removes or overrides states in `cella/a11y.app.ts`.
- */
+/** The `pnpm cella a11y` states: every page type plus the overlays rendered outside a page (WCAG-EM steps 2 and 3). */
 export default defineA11yBase({
   prepare: async (user) => {
     const client = apiClient(user);
     const { user: me } = await getMe({ client });
-    // The browser context asks for more contrast, but `/me` overwrites the seeded UI store on every authenticated page.
-    // Without this the run would quietly measure the default edges on exactly the pages richest in form controls.
+    // `/me` overwrites the contrast the browser context seeds into the UI store, on every authenticated page.
     if (me.contrast !== auditContrast) await updateMe({ client, body: { contrast: auditContrast } });
   },
 
@@ -45,7 +38,7 @@ export default defineA11yBase({
   suppress: { alerts: ['test-credentials'] },
 
   placeholders: {
-    /** Path prefix of an organization the audit user administers, the first in their menu: settings and the invite dialog need that role. */
+    /** Prefers the first organization the audit user administers: settings and the invite dialog need an admin. */
     org: async (user) => {
       const client = apiClient(user);
       const [{ results: organizations }, { results: memberships }] = await Promise.all([
@@ -63,7 +56,6 @@ export default defineA11yBase({
   sources: ['frontend/src/**/*.ts', 'frontend/src/**/*.tsx', 'frontend/src/**/*.css', ':!**/*.test.*', ':!**/*.stories.*', ':!**/tests/**'],
 
   states: [
-    // Public website
     { id: 'marketing-home', path: '/about', auth: false },
     { id: 'features', path: '/features', auth: false },
     { id: 'sync-engine', path: '/sync-engine', auth: false },
@@ -71,7 +63,6 @@ export default defineA11yBase({
     { id: 'legal-privacy', path: '/legal/privacy', auth: false },
     { id: 'legal-accessibility', path: '/legal/accessibility', auth: false },
 
-    // Docs
     { id: 'docs-overview', path: '/docs/overview', auth: false },
     { id: 'docs-operations', path: '/docs/operations', auth: false },
     { id: 'docs-schemas', path: '/docs/schemas', auth: false },
@@ -90,7 +81,6 @@ export default defineA11yBase({
       },
     },
 
-    // Authentication
     { id: 'sign-in', path: '/auth/authenticate', auth: false, forms: ['required', 'personal', 'sign-in'] },
     {
       id: 'sign-in-email',
@@ -104,7 +94,6 @@ export default defineA11yBase({
     },
     { id: 'auth-error', path: '/auth/error', auth: false },
 
-    // App
     { id: 'home', path: '/home', auth: true },
     { id: 'account', path: '/account', auth: true, forms: ['personal'] },
     { id: 'org-attachments', path: '{org}/organization/attachments', auth: true },
@@ -113,7 +102,7 @@ export default defineA11yBase({
     { id: 'system-users', path: '/system/users', auth: true },
     { id: 'system-organizations', path: '/system/organizations', auth: true },
 
-    // No overlay: the page beside a pinned sheet stays in use, so axe must find it exposed. Pinning takes the width of `2xl`
+    // No overlay: the page beside a pinned sheet stays in use and must be exposed. Pinning needs the `2xl` width.
     {
       id: 'menu-sheet-pinned',
       path: '/home',
@@ -130,7 +119,6 @@ export default defineA11yBase({
       },
     },
 
-    // Overlays
     { id: 'menu-sheet', overlay: true, path: '/home', auth: true, open: openMenuSheet },
     { id: 'search-sheet', overlay: true, path: '/home', auth: true, open: openSearchSheet },
     { id: 'account-sheet', overlay: true, path: '/home', auth: true, open: openAccountSheet },

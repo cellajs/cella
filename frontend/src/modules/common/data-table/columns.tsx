@@ -14,7 +14,7 @@ import { cn } from '~/utils/cn';
 import { dateShort } from '~/utils/date-short';
 import { formatCount } from '~/utils/format-count';
 
-/** The label inside a `cell` Button: its underline shows while the button is hovered and darkens while it is pressed. */
+/** Label inside a `cell` Button: the underline follows the button's hover and press. */
 export function CellLabel({ className, ...props }: ComponentProps<'span'>) {
   return (
     <span
@@ -29,15 +29,14 @@ type DateValue = string | Date | null | undefined;
 interface DateColumnOptions<T> {
   name: string;
   sortable?: boolean;
-  /** The first sort lists the newest date first; false for a date that reads forward, such as a deadline */
   newestFirst?: boolean;
-  /** Null shows it at every width */
+  /** Null shows the column at every width */
   minBreakpoint?: BreakpointKey | null;
   hidden?: boolean;
   get?: (row: T) => DateValue;
 }
 
-/** A short relative date at the app's list precision with the exact moment on hover, hidden below md unless told otherwise; exports write the full date. */
+/** Short relative date with the exact moment on hover; exports write the full date. */
 export const dateColumn = <T,>(
   key: string,
   {
@@ -71,7 +70,7 @@ interface CountColumnOptions<T> {
   get: (row: T) => number | null | undefined;
 }
 
-/** A compact count under a header that turns to its icon when slim, hidden below md; hover and exports give the exact number. */
+/** Abbreviated count whose header turns to its icon when slim; hover and exports give the exact number. */
 export const countColumn = <T,>(key: string, { name, icon = BoxIcon, hidden, get }: CountColumnOptions<T>): ColumnOrColumnGroup<T> => ({
   key,
   name,
@@ -99,7 +98,6 @@ interface EmailColumnOptions {
   cellClass?: string;
 }
 
-/** The address as a mailto link; a row without one shows the placeholder. */
 export const emailColumn = <T extends { email?: string | null }>(options: EmailColumnOptions): ColumnOrColumnGroup<T> => ({
   key: 'email',
   minWidth: 140,
@@ -118,13 +116,11 @@ export const emailColumn = <T extends { email?: string | null }>(options: EmailC
     ) : null,
 });
 
-/** A column header for assistive technology only, over a column of controls that need no visible title. */
 export function SrOnlyHeader({ label }: { label: TKey }) {
   const { t } = useTranslation();
   return <span className="sr-only">{t(label)}</span>;
 }
 
-/** Row actions behind an ellipsis button; a row without options gets an empty cell. */
 export const ellipsisColumn = <T extends EllipsisRow>(
   getOptions: (row: T) => EllipsisOption<T>[],
   maxBreakpoint?: BreakpointKey,
@@ -133,7 +129,6 @@ export const ellipsisColumn = <T extends EllipsisRow>(
   name: '',
   ...(maxBreakpoint && { maxBreakpoint }),
   width: 32,
-  // The whole cell marks the row whose menu is open, padding included
   cellClass: 'has-data-dropdowner-active:bg-muted',
   renderHeaderCell: () => <SrOnlyHeader label="c:actions" />,
   renderCell: ({ row, tabIndex }) => {

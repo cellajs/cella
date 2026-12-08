@@ -11,11 +11,7 @@ import { Spinner } from '~/modules/common/spinner';
 import { Alert, AlertDescription } from '~/modules/ui/alert';
 import { Button } from '~/modules/ui/button';
 
-/**
- * The entry of an institution's sign-in: the link an institution shares with its members. Says where the sign-in leads
- * and through which account, refuses before any redirect when the connection is not active (the federation's own
- * refusal pages never return here), and sends the browser to the federation.
- */
+/** Refuses an inactive connection before any redirect: the federation's own refusal pages never return here. */
 export function SsoEntryPage() {
   const { t } = useTranslation();
   const { connectionId } = useParams({ from: '/_public/auth/sso/$connectionId' });

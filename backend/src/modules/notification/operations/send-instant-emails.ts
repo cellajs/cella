@@ -20,19 +20,14 @@ import { findContextNames } from '#/modules/notification/notification-sources';
 import { log } from '#/utils/logger';
 import { pick } from '#/utils/pick';
 
-/** Excerpt length in the email body; longer bodies are truncated. */
 const excerptLength = 250;
 
 /** Runs from the fan-out, outside any request. */
 const dbCtx = { var: { db: baseDb } };
 
 /**
- * Mails the rows a fan-out just wrote: a mention, and a comment or reply when the app sets `has.commentEmails`
- * (`instantEmailKinds`), each to a recipient with a verified address who keeps that category on (comment email is
- * opt-in). The mail is titled with the context name the inbox shows and quotes the subject's body. A row is stamped
- * `mailedAt` right after its mail went out, and the digest skips it; any other row, a failed send included, stays for
- * the digest.
- * @param subjects - The subject rows the fan-out read, with their body, keyed by id.
+ * Mails the `instantEmailKinds` rows to each recipient with a verified address who keeps that category on.
+ * Only a mailed row is stamped `mailedAt`: any other row, a failed send included, stays for the digest.
  */
 export async function sendInstantEmails(rows: WrittenNotification[], subjects: Map<string, NotificationSubjectRow>): Promise<void> {
   const kinds = instantEmailKinds();
@@ -93,7 +88,7 @@ export async function sendInstantEmails(rows: WrittenNotification[], subjects: M
   if (mailed > 0) log.info('Instant notification emails sent', { count: mailed });
 }
 
-/** Plain text of a stored body for the excerpt: block documents flatten, legacy HTML passes through. */
+/** A block document flattens to plain text; legacy HTML passes through. */
 function descriptionText(description: NotificationSubjectRow['description']): string {
   if (!description) return '';
   return textFromDocument(description) ?? description;

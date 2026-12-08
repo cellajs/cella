@@ -30,7 +30,6 @@ export function ThumbnailCell({ row, tabIndex }: AttachmentCellProps) {
   const { id, filename, contentType, groupId } = row;
   const navigate = useNavigate();
 
-  // Table cells prefer the tiny thumbnail; a file without one falls back to a local preview, else the original.
   const { url } = useAttachmentUrl(row, { preferredVariant: 'thumbnail' });
 
   const handleClick = () => {
@@ -45,7 +44,7 @@ export function ThumbnailCell({ row, tabIndex }: AttachmentCellProps) {
   );
 }
 
-/** This device's own upload of the file; a file only another device holds shows in the download column. */
+/** Shows this device's upload of the file; a file only another device holds shows in the download column. */
 function UploadStatusBadge({ row }: Pick<AttachmentCellProps, 'row'>) {
   const { t } = useTranslation();
   const { isUploaded, isUploading, isFailed, isPending, isLocalOnly } = useBlobUploadStatus(row.id);
@@ -105,7 +104,6 @@ export function DownloadCell({ row, tabIndex }: AttachmentCellProps) {
   const pending = !hasLocalBlob && isPendingUpload(row) ? pendingUploadMessage({ uploader: row.createdBy }) : null;
   const tooltip = pending ? t(pending.key, pending.params) : t('c:download');
 
-  // Local-first: a stored blob saves without the network, and the cloud URL is the fallback.
   const handleDownload = async () => {
     if (pending || isInProgress) return;
     try {
@@ -139,7 +137,7 @@ export function DownloadCell({ row, tabIndex }: AttachmentCellProps) {
   );
 }
 
-/** Opens the description sheet for a table cell; a row not in the cache (unsynced upload) has nothing to edit yet. */
+/** A row not in the cache (an unsynced upload) has nothing to edit yet. */
 export function openDescriptionSheetFromCell(attachmentId: string, cell: HTMLElement | null) {
   const attachment = findAttachmentInCache(attachmentId);
   if (!attachment) return;
@@ -152,7 +150,7 @@ interface DescriptionCellProps {
   editable: boolean;
 }
 
-/** Plain text so it can be selected and copied in place; null when empty, so the column placeholder shows. */
+/** Plain text, selectable in place; renders null when empty to show the column placeholder. */
 export function DescriptionCell({ row, editable }: DescriptionCellProps) {
   const text = textFromDocument(row.description);
 

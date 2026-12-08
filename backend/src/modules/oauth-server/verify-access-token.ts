@@ -17,10 +17,7 @@ interface VerifiedToken {
   clientId: string;
 }
 
-/**
- * A person's token names the grant it was issued under, a service account's the API key it was minted with, and an
- * installed LTI tool's its installation, which is its actor; its `clientId` is the LTI tool's registration.
- */
+/** A verified token; an LTI tool's `actorId` is its installation, and its `clientId` the tool's registration. */
 export type VerifiedAccessToken =
   | (VerifiedToken & { kind: 'user'; grantId: string; authStrategy: AuthStrategy | null; connectionId: string | null })
   | (VerifiedToken & { kind: 'service'; keyId: string })
@@ -38,9 +35,7 @@ export function bearerJwtFrom(ctx: Context<Env>): string | null {
 }
 
 /**
- * Verifies an access token this server issued, locally against the keystore (no self-HTTP, no DB row per token) and binds it
- * to the route's tenant and organization: the audience must be one of this route's resources (RFC 8707). The token
- * must name the grant, API key or LTI installation it rests on, which the guard then reads.
+ * Verifies an access token locally: its audience must be one of the route's resources (RFC 8707).
  * @throws AppError 401 `unauthorized` with `meta.reason` `token_expired` for an expired token, else `invalid_token`.
  */
 export async function verifyAccessToken(jwt: string, route: { tenantId: string; organizationId?: string }): Promise<VerifiedAccessToken> {

@@ -46,12 +46,11 @@ export function MenuSheet() {
     <MenuSheetSection key={entityType} options={menuSection} items={menu[entityType]} isCollapsible={menuSections.length > 1} />
   ));
 
-  // The header, switcher and panels stay while the organization, or the full menu, fades in between them
   return (
     // The open page's row takes the hover fill until another control in the sheet has the pointer: one fill at a time
     <NavSheetFrame panels className="group/menu-sheet">
       <MenuSheetHeader />
-      {/* Not in the header, which hides from sm up when the nav bar goes home */}
+      {/* Not in the header, which hides from sm up when the nav bar has the home button */}
       <OfflineMenuAlert />
       {organization && !hasOrganizationButtons && <OrganizationSwitcher organization={organization} />}
       <ContentKeyTransition contentKey={organization?.id ?? 'all'}>

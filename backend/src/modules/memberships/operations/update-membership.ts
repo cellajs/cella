@@ -17,9 +17,7 @@ import { log } from '#/utils/logger';
 type UpdateMembershipInput = z.infer<typeof membershipUpdateBodySchema>;
 
 /**
- * Updates a membership's role, which needs the actor to manage members at both the new and the old role
- * (`requireMemberManagement`), or the member's own hide, mute and menu order. Its route admits sessions only, so a service
- * account never edits a membership.
+ * Updates a membership's role, or the member's own hide, mute and menu order; its route admits sessions only.
  * @throws 400 `invalid_request` when hiding a channel type whose menu section sets `hideable: false`.
  * @throws 409 `write_conflict` when the role changed or the membership went after the checks read it.
  */
@@ -28,7 +26,7 @@ export async function updateMembershipOp(ctx: UserContext, membershipId: string,
   const { role, hidden, muted, displayOrder } = input;
 
   const setsPersonalView = personalViewKeys.some((key) => input[key] !== undefined);
-  // Refused here as well as by the body schema, so the rule holds for every caller of the operation.
+  // Also refused by the body schema; this check holds for every caller of the operation.
   if (role === undefined && !setsPersonalView) throw new AppError(400, 'invalid_request', 'warn');
 
   const membershipToUpdate = await findMembershipByIdInOrg(ctx, { membershipId });
@@ -55,8 +53,7 @@ export async function updateMembershipOp(ctx: UserContext, membershipId: string,
   const heldRole = role === undefined ? undefined : membershipToUpdate.role;
 
   const updatedMembership = await writeTransaction(ctx, async (txCtx) => {
-    // A role change is an act on the channel: nobody raises a member past their own role or changes one who outranks
-    // them. A member's own view needs no more than reading the channel.
+    // Nobody raises a member past their own role or changes one who outranks them; a view change needs only a read.
     if (role !== undefined) {
       const roles = [role, countedRole(updatedType, membershipToUpdate.role)];
       await requireMemberManagement(txCtx, channel, roles, 'update', { userIds: [membershipToUpdate.userId] });
@@ -77,7 +74,7 @@ export async function updateMembershipOp(ctx: UserContext, membershipId: string,
   if (!updatedMembership && heldRole !== undefined) {
     throw new AppError(409, 'write_conflict', 'warn', { entityType: 'user', meta: { membership: membershipId } });
   }
-  // Deleted after the read above (the member removed, the user deleted): the same 404 as a membership never found.
+  // Deleted after the read above: the same 404 as a membership never found.
   if (!updatedMembership) throw new AppError(404, 'not_found', 'warn', { entityType: 'user', meta: { membership: membershipId } });
   invalidateCache.user(updatedMembership.userId);
 

@@ -18,7 +18,7 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { getTableColumnNames } from '#/modules/yjs/yjs-queries';
 import { withRlsTx } from './db';
 
-/** The user's memberships in the tenant, for the permission engine. */
+/** The user's memberships in the tenant, which no RLS policy covers: the query filters by tenant itself. */
 async function findMemberships(tx: Tx, { userId, tenantId }: { userId: string; tenantId: string }): Promise<Binding[]> {
   return tx
     .select({ channelType: membershipsTable.channelType, channelId: membershipsTable.channelId, role: membershipsTable.role })
@@ -26,32 +26,26 @@ async function findMemberships(tx: Tx, { userId, tenantId }: { userId: string; t
     .where(and(eq(membershipsTable.userId, userId), eq(membershipsTable.tenantId, tenantId)));
 }
 
-/** Entity row carrying just the ancestor id and ownership columns the permission engine needs. */
 type EntityScopeRow = Partial<ChannelIdColumns> & {
   id: string;
   tenantId: string;
   organizationId: string;
   createdBy?: string | null;
-  /** Set on a soft-deleted row, which a read that includes deleted rows returns. */
   deletedAt?: Date | null;
 };
 
-/**
- * The entity row's scope and ownership columns. Table and column names come from the app's schema conventions,
- * filtered to the columns the table has. Null when the table has no `id` column or the row does not exist.
- */
+/** The row's scope and ownership columns; null when the table has no `id` column or no such row exists. */
 async function findEntityScope(tx: Tx, entityType: ProductEntityType, entityId: string): Promise<EntityScopeRow | null> {
   const table = toTableName(entityType);
   const existing = await getTableColumnNames({ var: { db: tx } }, { table });
   if (!existing.has('id')) return null;
 
-  // Every product table holds its tenant and organization NOT NULL. Of the other keys the permission engine may read,
-  // `publishedAt` exists on a type that declares drafts, and `deletedAt` tells a soft-deleted row under a read that includes them.
+  // Product tables hold `tenantId` and `organizationId` NOT NULL; `publishedAt` exists only on a type with drafts.
   const candidateKeys = ['createdBy', 'publishedAt', 'deletedAt'];
   for (const ancestor of hierarchy.getOrderedAncestors(entityType)) {
     candidateKeys.push(appConfig.entityIdColumnKeys[ancestor]);
   }
-  // A row of a bound type whose host column is not read is refused: a bound row is not edited through the relay.
+  // Read the host column: the engine refuses a bound type's row without it, and the relay edits no bound row.
   const binding = productBindingOf(entityType);
   if (binding) candidateKeys.push(binding.column);
   const selectKeys = [...new Set(['id', 'tenantId', 'organizationId', ...candidateKeys.filter((key) => existing.has(toColumnName(key)))])];
@@ -75,23 +69,13 @@ async function isUnderArchive(tx: Tx, entityType: ProductEntityType, entity: Ent
   return false;
 }
 
-/** The verdict on a socket: the document's scope, as its entity row states it; `denied` (4003); or `deleted` (4410). */
+/** A socket's verdict: the document's scope read from its entity row, `denied` (close 4003) or `deleted` (4410). */
 export type DocumentAuthorization = { scope: YjsDocScope } | 'denied' | 'deleted';
 
 /**
- * Authorizes a user to edit the document a token asks for, as the backend's `getValidProduct(update)` does: one tenant
- * transaction reads the entity row under the tenant policy and the user's memberships, which no policy covers and the
- * query filters by tenant, then the shared permission engine decides.
- * The document's scope comes from the row, never the token: the result is the scope the session, its stored rows and
- * the materialize write use.
- *
- * The row is read with soft-deleted rows included, so a deletion is told apart from a refusal:
- * - `deleted`: the row is soft-deleted and the user may update it, or no row exists in the token's tenant. The token
- *   proves the user could update the entity within its lifetime, so a missing row was deleted.
- * - `denied`: a row in another tenant or organization than the token names, a draft the user did not author, a row
- *   homed in or below an archived channel, or a row the user may not update, deleted or not. The close code tells no
- *   one without access that an entity exists.
- *
+ * Authorizes an edit like `getValidProduct(update)` does; the document's scope comes from the row, never the token.
+ * A user who may not update the row gets `denied`, also for a soft-deleted row.
+ * A row missing in the token's tenant gets `deleted`: the token proves the user could update it within its lifetime.
  * @throws MissingAncestorError if the resolved entity is missing a required ancestor id.
  */
 export async function authorizeDocument(userId: string, requested: YjsDocScope): Promise<DocumentAuthorization> {
@@ -109,7 +93,7 @@ export async function authorizeDocument(userId: string, requested: YjsDocScope):
       if (entity.tenantId !== requested.tenantId) return 'denied';
       if (entity.organizationId !== requested.organizationId) return 'denied';
 
-      // An archived channel closes the products homed in it or below, as `archiveCloses` does for the API.
+      // An archived channel closes the products homed in it or below, like `archiveCloses` in the API.
       if (await isUnderArchive(tx, entityType, entity)) return 'denied';
 
       // The row itself goes in as `fields`: without it, every row-derived grant ('own') fails closed.

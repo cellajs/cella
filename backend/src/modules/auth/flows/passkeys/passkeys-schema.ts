@@ -66,21 +66,17 @@ export type WebAuthnAssertion = z.infer<typeof webAuthnAssertionSchema>;
 export const passkeyCreateBodySchema = z.object({
   attestation: webAuthnAttestationSchema,
   nameOnDevice: z.string().max(maxLength.field),
-  /** The user id the browser registered the credential under, kept for an export; a client from before it is sent sends none. */
+  /** The user id the browser registered the credential under, kept for an export; an older client sends none. */
   userHandle: userHandleString.optional(),
 });
 
 export const passkeyChallengeBodySchema = z.object({ kind: challengeKindSchema });
 
-/** The transports WebAuthn names (§5.8.4). A browser ignores any other, so a challenge offers only these. */
+/** The transports WebAuthn names (§5.8.4): a browser ignores any other. */
 export const passkeyTransportSchema = z.enum(['ble', 'cable', 'hybrid', 'internal', 'nfc', 'smart-card', 'usb']);
 export type PasskeyTransport = z.infer<typeof passkeyTransportSchema>;
 
-/**
- * `credentials` lists the account's passkeys, each with the transports its registration reported (none when it
- * reported none): for an MFA or step-up challenge to allow, for a registration challenge of a signed-in user to
- * exclude. Empty for a sign-in challenge.
- */
+/** `credentials` are the passkeys an MFA or step-up allows or a registration excludes; empty for a sign-in. */
 export const passkeyChallengeSchema = z.object({
   challenge: z.string(),
   credentials: z.array(z.object({ id: z.string(), transports: z.array(passkeyTransportSchema).optional() })),

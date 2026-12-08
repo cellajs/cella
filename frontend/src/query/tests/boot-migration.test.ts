@@ -59,7 +59,6 @@ const queuedMutation = (variables: Record<string, unknown>) => ({
   },
 });
 
-/** Seed an old-shape attachment cache at a given persisted schema ordinal, with the queue a closed tab left. */
 async function seedCache(schemaVersion: number) {
   const db = getLocalUserDb()!;
   await db.meta.put({ key: 'rq', timestamp: Date.now(), clientCacheVersion: 1, schemaVersion, bundledQueries: [] });
@@ -102,7 +101,7 @@ describe('persister lens boot migration', () => {
     expect(attachmentQuery!.state.data).toEqual([{ id: 'a1', title: 'pic' }]);
     expect(restored!.clientState.mutations[0].state.variables).toEqual({ title: 'offline edit' });
 
-    // Pointer advanced on disk, a second restore runs no migration.
+    // The pointer advanced on disk: a second restore runs no migration.
     const meta = await getLocalUserDb()!.meta.get('rq');
     expect(meta!.schemaVersion).toBe(1);
     vi.mocked(migrateCachedEntity).mockClear();
@@ -116,7 +115,6 @@ describe('persister lens boot migration', () => {
       await persister.persistClient({ timestamp: 999, buster: '', clientState: { queries: [], mutations: [] } });
       await persister.flush();
     };
-    /** The pointer on disk, and whether the attempted write reached it. */
     const onDisk = async () => {
       const meta = await db.meta.get('rq');
       return { schemaVersion: meta?.schemaVersion, written: meta?.timestamp === 999 };

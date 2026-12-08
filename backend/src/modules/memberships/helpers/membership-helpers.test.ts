@@ -31,18 +31,13 @@ describe('resolveAssociatedMembershipRole', () => {
 });
 
 describe('resolveOrganizationMembershipRole', () => {
-  // The organization cannot declare organizationRoles; mapping resolution against a declared map is
-  // covered by the config-builder tests (entity-hierarchy.test.ts).
+  // The organization cannot declare `organizationRoles`: entity-hierarchy.test.ts covers a declared map.
   it('throws for a channel without an organizationRoles map: explicit escalation is required', () => {
     expect(() => resolveOrganizationMembershipRole('organization', mostPrivileged)).toThrow(/organizationRoles/);
   });
 });
 
-/**
- * An invitation hands out its role and, at the accept, those of the memberships it brings along. The wide project brings
- * along an organization row of its own role and carries it to the workspace it is filed under, as a section its course.
- * Organization admins are elevated: they manage the channels below.
- */
+/** An accept brings along the organization at its `organizationRoles` role and the workspace at the invited role. */
 describe("must not create an organization or parent-channel role above the inviter's through a channel invitation", () => {
   const hierarchy = makeWideHierarchy({ organization: ['admin'] });
   const { policyMatrix } = configureWidePermissions(({ entityType, channels }) => {
@@ -66,7 +61,7 @@ describe("must not create an organization or parent-channel role above the invit
   const workspace = (role: WideRole) => wideBinding('workspace', project.workspaceId, role);
   const inProject = (role: WideRole) => wideBinding('project', project.id, role);
 
-  /** The channels on which an invitation to the project at `role` hands out a role the inviter may not grant. */
+  /** Channel types where an invitation to the project at `role` hands out a role the inviter may not assign. */
   const refusedOn = (inviter: Binding[], role: WideRole, isSystemAdmin = false) =>
     [{ channelType: 'project' as const, channelId: project.id, role }, ...membershipsBroughtAlong(project, role, menuParent, hierarchy)]
       .filter((grant) => {
@@ -96,15 +91,10 @@ describe("must not create an organization or parent-channel role above the invit
   });
 });
 
-/**
- * Every inviter may hand out the least role, and no default role above it. The organization starts people at `member`
- * and declares `guest` last; the guest inviting here may update the organization, the cell an app sets to let guests
- * invite.
- */
+/** The least role, `guest` here, is open to every inviter; the default role `member` above it is not. */
 describe('must not hand out the default role through the least role every inviter may give', () => {
   const startsAtMember = createEntityHierarchy(wideRoles).user().organization({ roles: wideRoles.all, defaultRole: 'member' }).build();
   const row = wideRow({ entityType: 'organization', id: 'org-1', channelIds: {} });
-  // The inviter's own membership is all they hold: nothing reaches the organization from above.
   const noAncestorGrant = () => false;
   const mayGrant = (role: WideRole, inviterRole: WideRole) =>
     mayAssignRole([wideBinding('organization', 'org-1', inviterRole)], { channel: row, role, action: 'update' }, noAncestorGrant, {

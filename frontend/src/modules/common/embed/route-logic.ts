@@ -12,13 +12,8 @@ import { getEmbeddedChannelRoute } from '~/utils/channel-route';
 type RouteCause = 'preload' | 'enter' | 'stay';
 
 /**
- * `beforeLoad` of the embedded layout: the session gate of every page below it, then the boot on entry. The first
- * visit redeems the launch's handoff, and the user comes from the API. A visit without a session (a reload, a frame
- * no launch opened, a session that ended) ends in the router's error notice for `embedded_session_missing`, which asks
- * the person to open the app again from the platform. A frame cannot sign anyone in.
- * @throws `embedded_handoff_failed` on a network failure while the visit holds a handoff code, which it took: only a new
- * launch hands one over again. `embedded_session_missing` on a 401. Any other network failure or 5xx rethrows to the
- * error boundary.
+ * A frame cannot sign anyone in: a visit without a session ends in the error notice for `embedded_session_missing`.
+ * @throws `embedded_handoff_failed` on a network failure after taking the code: only a new launch brings a new code.
  */
 export async function embedLayoutBeforeLoad(cause: RouteCause): Promise<void> {
   if (!userStore.getState().user) {
@@ -35,7 +30,7 @@ export async function embedLayoutBeforeLoad(cause: RouteCause): Promise<void> {
   if (cause === 'enter') await startSignedInApp();
 }
 
-/** `beforeLoad` of `/embed/n`, where a finished LTI launch lands: forwards to the embedded page of its channel. */
+/** A finished LTI launch lands on `/embed/n`, which forwards to the channel's embedded page. */
 export function embeddedLinkBeforeLoad(search: NotificationLinkSearch): never {
   const route = getEmbeddedChannelRoute(search);
   throw redirect({ to: route.to, params: route.params, replace: true });

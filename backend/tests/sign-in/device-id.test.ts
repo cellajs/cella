@@ -29,8 +29,7 @@ describe('device id on sign-in', async () => {
     const res = await signIn(user);
 
     expect(setCookieOf(res, 'device-id').line).toContain('SameSite=Lax');
-    // `__Host-`: Secure, Path=/ and no Domain, so no other host or subdomain can set or read it; HttpOnly keeps it from
-    // scripts; Strict keeps it off requests another site starts.
+    // `__Host-` requires Secure, Path=/ and no Domain: no other host or subdomain can set or read the cookie.
     const session = setCookieOf(res, 'session').line;
     expect(session).toMatch(/^__Host-/);
     expect(session).toContain('Secure');
@@ -51,7 +50,6 @@ describe('device id on sign-in', async () => {
     const deviceCookie = setCookiePair(first, 'device-id');
     await signIn(user, deviceCookie);
 
-    // The earlier session stays as a revoked row; only the newer one authenticates.
     const sessions = await sessionsOf(user.id);
     expect(sessions).toHaveLength(2);
     const earlier = sessions.find((session) => session.id === firstSession.id);
@@ -71,7 +69,6 @@ describe('device id on sign-in', async () => {
     const sessions = await sessionsOf(user.id);
     expect(sessions).toHaveLength(2);
     expect(sessions[0].deviceIdHash).not.toBe(sessions[1].deviceIdHash);
-    // Neither browser's sign-in ended the other's session.
     expect(sessions.map((session) => session.revokedAt)).toEqual([null, null]);
   });
 });

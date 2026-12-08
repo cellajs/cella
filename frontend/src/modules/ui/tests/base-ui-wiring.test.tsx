@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('i18next', () => ({ default: { t: (key: string) => key }, t: (key: string) => key }));
-// jsdom has none, and a segmented control's pill follows its track through one.
+// jsdom lacks `ResizeObserver`, which a segmented control's pill needs to follow its track.
 vi.stubGlobal(
   'ResizeObserver',
   class {
@@ -45,7 +45,6 @@ async function render(node: ReactNode) {
   return container;
 }
 
-/** Types `text` into an input the way a browser does: set the value, then fire `input`. */
 async function typeInto(input: HTMLInputElement, text: string) {
   const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
   await act(async () => {
@@ -215,7 +214,7 @@ describe('Textarea', () => {
     const textarea = el.querySelector('textarea') as HTMLTextAreaElement;
 
     expect(ref.current).toBe(textarea);
-    // Auto-resize writes an explicit height once it holds the node; without it the height stays unset.
+    // Auto-resize writes an explicit height only after it receives the node.
     expect(textarea.style.height).not.toBe('');
   });
 });

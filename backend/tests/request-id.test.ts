@@ -8,7 +8,7 @@ import { collectingExporter, defaultHeaders, type ExportedSpan } from './fixture
 
 type Answer = { status: number; header: string | null; body: Record<string, unknown> };
 
-/** A user quotes one id for a failed request: the server makes it, and the header, error body and request span carry it. */
+/** A user quotes one id for a failed request: the server makes it, and the header, error body and span carry it. */
 describe('request id', () => {
   const exported: ExportedSpan[] = [];
   const answers: Answer[] = [];
@@ -18,7 +18,7 @@ describe('request id', () => {
     otel.start();
     const { baseApp } = await import('#/routes');
     const { instrumentRequest } = await import('#/middlewares/app');
-    // As the HTTP instrumentation runs a request to a port of `tracedPorts`: the tracing middleware lifts it.
+    // The HTTP instrumentation suppresses tracing on a port of `tracedPorts`; the middleware lifts the suppression.
     const asTracedPort = (send: () => Response | Promise<Response>) => context.with(suppressTracing(context.active()), send);
 
     // Without a session `/me` answers 401 with an error body; the second request brings an id of its own.
@@ -27,7 +27,7 @@ describe('request id', () => {
       answers.push({ status: response.status, header: response.headers.get('X-Request-Id'), body: await response.json() });
     }
 
-    // A dispatch into the app from inside a request's span, as an MCP tool call makes.
+    // A dispatch into the app from inside a request's span, like an MCP tool call.
     const outer = new Hono<Env>().use('*', instrumentRequest).get('/outer', async (ctx) => {
       await baseApp.request('/me', { headers: defaultHeaders });
       return ctx.body(null, 204);

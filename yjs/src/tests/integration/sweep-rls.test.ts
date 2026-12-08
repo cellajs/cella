@@ -75,7 +75,6 @@ describe('startup sweep under RLS (yjs_role)', () => {
     await retireDocument({ entityType, entityId: docs.staleA, tenantId: tenants.a });
     const { rowCount } = await admin.query('SELECT 1 FROM yjs_documents WHERE entity_id = $1', [docs.staleA]);
     expect(rowCount).toBe(0);
-    // The other tenant's row is untouched.
     const other = await admin.query('SELECT 1 FROM yjs_documents WHERE entity_id = $1', [docs.staleB]);
     expect(other.rowCount).toBe(1);
   });

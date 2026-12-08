@@ -23,7 +23,6 @@ import type { MergePatch } from '#/utils/merge-patch';
 import { getOrderColumns } from '#/utils/order-column';
 import { searchFilter } from '#/utils/sql';
 
-/** EXISTS filter limiting user rows to members of one of `organizationIds`. */
 const sharesOrgFilter = (ctx: DbContext, organizationIds: string[]) =>
   exists(
     ctx.var.db
@@ -32,7 +31,7 @@ const sharesOrgFilter = (ctx: DbContext, organizationIds: string[]) =>
       .where(and(eq(membershipsTable.userId, usersTable.id), inArray(membershipsTable.organizationId, organizationIds))),
   );
 
-/** Whether the account holds a proven address; false for an anonymous one, which binds nothing lasting to itself. */
+/** Whether the account holds a proven address; false for an anonymous account. */
 export const isProvenAccount = async (ctx: DbContext, { userId }: { userId: string }) => {
   const [row] = await ctx.var.db
     .select({ proven: hasProvenEmail(usersTable.id) })
@@ -45,9 +44,8 @@ interface FindUsersPaginatedOpts extends Pick<z.infer<typeof userListQuerySchema
   /** Searches name and email. */
   q?: string;
   role?: SystemRoleModel['role'];
-  /** The caller: limits the list to the people it sees (`visibleUsersWhere`); unset lists every user. */
+  /** The caller, to list only the people they see; unset lists every user. */
   visibleTo?: VisibleTo;
-  /** Leaves out the accounts without a proven address. */
   provenOnly?: boolean;
   limit: number;
   offset: number;
@@ -101,7 +99,7 @@ export const findUsersPaginated = async (ctx: DbContext, opts: FindUsersPaginate
   return resolveListTotal(itemsQuery, exactTotal(totalQuery));
 };
 
-/** Resolves through emailsTable, the owner of address uniqueness; every row there is a proven inbox. */
+/** Matches proven addresses only: every `emailsTable` row is a proven, unique address. */
 export const findUserByEmail = async (ctx: DbContext, { email }: { email: string }) => {
   const [user] = await ctx.var.db
     .select(userSelect)
@@ -119,7 +117,7 @@ export const findUserById = async (ctx: DbContext, { id }: { id: string }) => {
   return user;
 };
 
-/** The user as the API serves a full account (`User`): a proven address or null, and `isAnonymous`; undefined when no user has `id`. */
+/** The user as served in `User`: `email` is a proven address or null; undefined when no user has `id`. */
 export const findServedUserById = async (ctx: DbContext, { id }: { id: string }) => {
   const [user] = await ctx.var.db
     .select(servedUserSelect)
@@ -134,7 +132,7 @@ interface FindMemberUserOpts {
   /** An id, or a slug when `bySlug`. */
   identifier: string;
   bySlug?: boolean;
-  /** The caller: limits the read to a person it sees (`visibleUsersWhere`). */
+  /** The caller, to read only a person they see. */
   visibleTo?: VisibleTo;
 }
 
@@ -151,7 +149,7 @@ export const findMemberUser = async (ctx: DbContext, { identifier, bySlug = fals
   return user;
 };
 
-/** Locks the user's row for the rest of the transaction; returns the MFA switch the factor rules read under that lock. */
+/** Locks the user's row until the transaction ends; the factor rules read `mfaRequired` under that lock. */
 export const findUserForUpdate = async (ctx: DbContext, { id }: { id: string }) => {
   const [user] = await ctx.var.db
     .select({ id: usersTable.id, mfaRequired: usersTable.mfaRequired })
@@ -174,14 +172,11 @@ export const updateLastSignInAt = async (ctx: DbContext, { userId, lastSignInAt 
 
 interface InsertUsersOpts {
   users: InsertUserModel[];
-  /** Skip rows that already exist (seed re-runs); a skipped user leaves no actor behind. */
+  /** Skips users that already exist; a skipped user leaves no actor behind. */
   onConflictDoNothing?: boolean;
 }
 
-/**
- * The only way to insert users: the `actors` row of kind `user` goes first, in one transaction, so a failed user
- * insert (taken email, slug race) leaves no orphan actor and a missed call site fails on the foreign key.
- */
+/** The only way to insert users: after their `actors` rows in one transaction, which a failed insert rolls back. */
 export const insertUsers = async (ctx: DbContext, { users, onConflictDoNothing = false }: InsertUsersOpts): Promise<UserModel[]> => {
   if (users.length === 0) return [];
   const withIds = users.map((user) => ({ ...user, id: user.id ?? generateId() }));
@@ -201,7 +196,7 @@ export const insertUsers = async (ctx: DbContext, { users, onConflictDoNothing =
   });
 };
 
-/** The email row of an address, whichever account holds it; undefined when none does. */
+/** The email row of an address, of any account; undefined when no account holds the address. */
 export const findEmail = async (ctx: DbContext, { email }: { email: string }) => {
   const [row] = await ctx.var.db.select().from(emailsTable).where(eq(emailsTable.email, email)).limit(1);
   return row;
@@ -213,7 +208,6 @@ export interface EmailProofOpts {
   via: EmailProof;
 }
 
-/** The row a first proof of an address writes: verified now, `via` the proof. */
 const provenEmailRow = ({ userId, email, via }: EmailProofOpts, now: string) => ({
   email,
   userId,
@@ -222,14 +216,13 @@ const provenEmailRow = ({ userId, email, via }: EmailProofOpts, now: string) => 
   lastVerifiedAt: now,
 });
 
-/** The columns a later proof writes: the stamps every time, `verifiedAt` only when it was never set. */
 const proofStamps = (via: EmailProof, now: string) => ({
   verifiedAt: sql<string>`coalesce(${emailsTable.verifiedAt}, ${now})`,
   lastVerifiedVia: via,
   lastVerifiedAt: now,
 });
 
-/** Stores an address as proven now, `via` the proof. Fails on the unique address when any account holds it. */
+/** Stores an address as proven now; fails on the unique constraint when any account holds the address. */
 export const insertEmail = async (ctx: DbContext, opts: EmailProofOpts) => {
   await ctx.var.db.insert(emailsTable).values(provenEmailRow(opts, getIsoDate()));
 };
@@ -244,10 +237,7 @@ export const updateEmailProof = async (ctx: DbContext, { userId, email, via }: E
   return stamped;
 };
 
-/**
- * Stores a proven address for the user, or stamps the proof when the row is already theirs, in one statement: insert, or
- * on a taken address update only when this user holds it. Undefined when another account holds the address.
- */
+/** Inserts a proven address or stamps the user's own row for it; undefined when another account holds the address. */
 export const upsertProvenEmail = async (ctx: DbContext, opts: EmailProofOpts) => {
   const now = getIsoDate();
   const [row] = await ctx.var.db
@@ -288,10 +278,7 @@ export const findUserModelsByIds = async (ctx: DbContext, { ids }: UserIdsOpts) 
 export const findExistingUserIds = async (ctx: DbContext, { ids }: UserIdsOpts) =>
   ctx.var.db.select({ id: usersTable.id }).from(usersTable).where(inArray(usersTable.id, ids));
 
-/**
- * The ids among `ids` of anonymous accounts nothing holds any more: no proven address and no membership left. A
- * removed tenant's demo account is one; a member who signed up stays, and so does one who belongs elsewhere.
- */
+/** The ids among `ids` of anonymous accounts left with no proven address and no membership. */
 export const findOrphanedAnonymousUserIds = async (ctx: DbContext, { ids }: UserIdsOpts): Promise<string[]> => {
   if (ids.length === 0) return [];
   const rows = await ctx.var.db
@@ -318,8 +305,7 @@ interface UpdateUserOpts {
 }
 
 /**
- * Writes `values` to one user: an undefined value leaves its column, and `userFlags` is a merge patch (RFC 7396) of
- * the stored flags. Flags are flat booleans, so `||` with the nulls stripped is that merge, in one statement.
+ * Writes `values` to one user; `userFlags` is an RFC 7396 merge patch, applied by `||` because flags are flat booleans.
  * @returns The updated row, undefined when no user has `id`.
  */
 export const updateUser = async (ctx: DbContext, { id, values }: UpdateUserOpts) => {

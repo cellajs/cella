@@ -9,20 +9,14 @@ import { clearOrgCache, setOrgCache } from './org-cache';
 import { orgGuard } from './org-guard';
 import { thrownBy } from './tests/thrown-by';
 
-// The org row is served from the cache, so the database is reached only on a miss, where this stub
-// returns no row. Membership shape is what the guard actually reads.
 const tenantId = 'tenant-1';
 const orgId = 'org-1';
 const otherOrgId = 'org-2';
 
 const orgRow = { id: orgId, tenantId: tenantId, entityType: 'organization', name: 'Org', slug: 'org', organizationFlags: {}, setupConfig: {} };
 
-/**
- * Membership row as the guard sees it. `channelType` is widened past cella's own vocabulary on
- * purpose: the case this guard has to get right only exists in apps whose hierarchy has channels
- * below the organization, and those rows carry organizationId as an ancestor column.
- */
-// A user's grant is its membership row: `userId` is what tells it apart from a service account's grant.
+/** `channelType` is a plain string: channels below the organization exist only in an app's hierarchy. */
+// `userId` tells a user's membership row apart from a service account's binding.
 const membership = (channelType: string, organizationId: string) =>
   ({ channelType, organizationId, channelId: 'channel-1', role: 'member', userId: 'user-1' }) as never;
 
@@ -34,7 +28,7 @@ const mockCtx = (opts: { memberships: unknown[]; isSystemAdmin?: boolean; organi
   var: {
     db: (opts.db ?? emptyDb) as never,
     memberships: opts.memberships,
-    // The guard reads the actor's bindings; for a session those are the memberships.
+    // For a user, bindings and memberships hold the same rows.
     actor: { kind: 'user', id: 'user-1', bindings: opts.memberships, scopes: null },
     isSystemAdmin: opts.isSystemAdmin ?? false,
     tenantId: opts.tenantId ?? tenantId,
@@ -84,7 +78,7 @@ describe('orgGuard: organization access', () => {
     expect((organization as { membership: unknown }).membership).toBeNull();
   });
 
-  // A caller without a foothold gets the answer a missing organization gets, so the id is never confirmed.
+  // A caller without a foothold gets the 404 of a missing organization: the id is never confirmed.
   it('must not confirm the organization to a caller whose only membership is in another organization', async () => {
     const ctx = mockCtx({ memberships: [membership('course', otherOrgId)] });
 
@@ -110,8 +104,7 @@ describe('orgGuard: organization access', () => {
   });
 });
 
-// The lookup on a cache miss runs against the database: the request's tenant bounds it, so an organization id
-// from another tenant does not resolve, whoever asks.
+// On a cache miss the lookup is bound to the request's tenant: another tenant's organization never resolves.
 describe('orgGuard: organization lookup within the tenant', () => {
   const seedDb = getSeedDb();
   let organization: { id: string; tenantId: string; name: string };
@@ -168,7 +161,6 @@ describe('orgGuard: organization lookup within the tenant', () => {
     };
     await rename('renamed');
     onTestFinished(() => rename(organization.name));
-    // What an update operation does once its write commits.
     invalidateCache.org(organization.tenantId, organization.id);
 
     expect((await read()).name).toBe('renamed');

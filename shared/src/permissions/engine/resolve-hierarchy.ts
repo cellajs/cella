@@ -16,17 +16,13 @@ export interface ResolvedHierarchy {
   /** Empty for a type that is no channel. */
   getRoles: (type: string) => readonly EntityRole[];
   /**
-   * The channels whose bindings decide on an entity type, most specific first: a channel itself, then its
-   * ancestors; a product only its ancestors; `user` every channel, since a membership row lies in any of them. The
-   * first entry is the primary channel, whose binding a decision returns.
+   * The channels whose bindings decide on an entity type, most specific first; the first is the primary channel.
+   * `user` takes every channel: a membership row lies in any of them.
    */
   orderedChannels: (entityType: string) => ChannelEntityType[];
 }
 
-/**
- * The injected hierarchy, or the app's: the one place an injected hierarchy is narrowed. A synthetic hierarchy brings
- * its own channel types and roles, which pass under the app's unions.
- */
+/** The injected hierarchy, or the app's: the one place an injected hierarchy is narrowed. */
 export const resolveHierarchy = (overrides?: HierarchyOverrides): ResolvedHierarchy => {
   // Cast: an injected hierarchy is typed `EntityHierarchy`, whose channel types and roles are `string`.
   const h = (overrides?.hierarchy ?? appHierarchy) as typeof appHierarchy;

@@ -60,7 +60,7 @@ describe('TransactionBuffer', () => {
     small.onBegin({ tag: 'begin', xid: 9, commitLsn: '0/90', commitTime: BigInt(0) });
     for (let index = 0; index < 4; index++) await small.onEvent(`0/${index}`, mockParseResult({ action: 'create', entityType: 'attachment' }), index);
 
-    // The changes that follow are only counted: a migration of any size passes through here.
+    // Later changes are only counted: a migration of any size passes through the buffer.
     expect(small.isDiscarding).toBe(true);
     expect(small.isBuffering).toBe(true);
     for (let index = 4; index < 10; index++) small.onDiscardedChange('attachments');
@@ -90,7 +90,6 @@ describe('TransactionBuffer', () => {
     });
     expect(onSurvivingEvents).not.toHaveBeenCalled();
 
-    // The next transaction is held and emitted as any other.
     buffer.onBegin({ tag: 'begin', xid: 11, commitLsn: '0/A0', commitTime: BigInt(0) });
     await buffer.onEvent('0/A1', mockParseResult({ action: 'create', entityType: 'attachment' }), 0);
     expect(await buffer.onCommit('0/A8')).toBeNull();
@@ -98,7 +97,7 @@ describe('TransactionBuffer', () => {
   });
 
   it('gives each event its transaction commit time, the same on every delivery', async () => {
-    // As the replication client reports it: microseconds since the Unix epoch.
+    // The replication client reports microseconds since the Unix epoch.
     const commitTime = BigInt(Date.parse('2026-10-09T00:00:00.123Z')) * 1000n;
 
     for (const xid of [7, 8]) {
@@ -139,10 +138,8 @@ describe('TransactionBuffer', () => {
 
     const proj = mockParseResult({ action: 'delete', entityType: 'organization', subjectId: 'org-1', organizationId: 'org-1' });
 
-    // Different org: not suppressed.
     const t1 = mockParseResult({ action: 'delete', entityType: 'attachment', subjectId: 'attachment-99', organizationId: 'org-other' });
 
-    // Deleted org: suppressed.
     const t2 = mockParseResult({ action: 'delete', entityType: 'attachment', subjectId: 'attachment-1', organizationId: 'org-1' });
 
     await buffer.onEvent('0/1', proj, 0);
@@ -192,7 +189,7 @@ describe('TransactionBuffer', () => {
     small.onBegin({ tag: 'begin', xid: 100, commitLsn: '0/90', commitTime: BigInt(0) });
     await small.onEvent('0/0', mockParseResult({ action: 'delete', entityType: 'organization', subjectId: 'org-1' }), 0);
 
-    // Far more cascaded deletes than the buffer holds: each is dropped as it arrives, so none of them is held.
+    // Far more cascaded deletes than `maxEvents`: each is dropped on arrival and none is held.
     for (let i = 0; i < 50; i++) {
       await small.onEvent(
         `0/${i + 1}`,
@@ -209,7 +206,6 @@ describe('TransactionBuffer', () => {
   it('suppresses child deletes that arrive before parent channel entity delete', async () => {
     buffer.onBegin({ tag: 'begin', xid: 101, commitLsn: '0/90', commitTime: BigInt(0) });
 
-    // Non-standard WAL order: children before parent.
     const t1 = mockParseResult({ action: 'delete', entityType: 'attachment', subjectId: 'attachment-1', organizationId: 'org-1' });
     const t2 = mockParseResult({ action: 'delete', entityType: 'attachment', subjectId: 'attachment-2', organizationId: 'org-1' });
     const proj = mockParseResult({ action: 'delete', entityType: 'organization', subjectId: 'org-1', organizationId: 'org-1' });
@@ -220,7 +216,7 @@ describe('TransactionBuffer', () => {
 
     await buffer.onCommit('0/98');
 
-    // Tasks are caught by the second pass at commit.
+    // The second pass at commit catches the child deletes.
     expect(processedEvents).toHaveLength(1);
     expect(processedEvents[0].result.activity.entityType).toBe('organization');
   });

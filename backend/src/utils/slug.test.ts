@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { displayNameFromEmail } from '#/utils/slug';
 
-/** Addresses as people type them, and the name a new account gets from each. */
 const cases = [
   ['founder@example.com', 'Founder'],
   ['jonas.peeters@example.com', 'Jonas Peeters'],

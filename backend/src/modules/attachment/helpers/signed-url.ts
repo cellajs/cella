@@ -4,24 +4,18 @@ import { AppError } from '#/core/error';
 import { getS3Client } from '#/lib/object-storage';
 
 /**
- * Covers the client's 60-minute URL memo plus a media session's range requests; an issued URL outlives a removal by at most this.
+ * Covers the client's 60-minute URL memo and a media session's range requests; a URL outlives a removal by up to this.
  * @public
  */
 export const urlLifetimeSeconds = 2 * 60 * 60;
 
-/** The most a URL signed under a share lives: it opens its file for this long after `~unshare`, a delete or the share's end. */
+/** A URL signed under a share opens its file at most this long after `~unshare`, a delete or the share's end. */
 export const shareUrlLifetimeSeconds = 15 * 60;
 
-/**
- * Types a browser shows without running a page: raster images (no SVG), audio, video and PDF. No `+` subtype: a `+xml`
- * type renders as an XML document.
- */
+/** Types a browser shows without running a page; no `+xml` subtype (SVG included): those render as documents. */
 const inlineTypePattern = /^(?:image\/(?:png|jpeg|gif|webp|avif)|(?:audio|video)\/[a-z0-9][a-z0-9.-]*|application\/pdf)$/;
 
-/**
- * A `Content-Disposition` naming the file (RFC 6266): `filename` in printable ASCII for every client, plus `filename*`
- * in UTF-8 (RFC 8187) when the ASCII form cannot hold the name as it is.
- */
+/** `Content-Disposition` with the filename (RFC 6266), plus `filename*` (RFC 8187) when ASCII cannot hold the name. */
 function dispositionOf(type: 'inline' | 'attachment', filename: string | null): string {
   if (!filename) return type;
   const ascii = filename.replace(/[^\x20-\x7e]|["\\%]/g, '_');
@@ -32,14 +26,12 @@ function dispositionOf(type: 'inline' | 'attachment', filename: string | null): 
 }
 
 /**
- * Presigns a download URL of an object in `bucketName` of Scaleway Object Storage, with the response type
- * and the file's name pinned in the signature: a `contentType` on the inline list is served inline as itself, anything
- * else as an `application/octet-stream` download. The type is the client's claim, so a page declared as an image opens
- * as a broken image, never as a page on the bucket's host. A `blob:` key names no stored object, only a browser's local
- * file: it throws, and is never signed.
+ * Presigns a download URL with the response type and the filename pinned in the signature.
+ * A page the client declared as an image opens as a broken image, never as a page on the bucket's host.
  * @param filename - The name a browser saves the file under; null saves it under its key.
- * @param expiresIn - Seconds the link lives from `signingDate`; `urlLifetimeSeconds` when absent.
+ * @param expiresIn - Seconds the link lives from `signingDate`.
  * @param signingDate - The moment its lifetime counts from; now when absent.
+ * @throws AppError 500 `server_error` for a `blob:` key, which names no stored object.
  */
 export async function getSignedUrlFromKey(
   Key: string,
@@ -62,9 +54,8 @@ export async function getSignedUrlFromKey(
 }
 
 /**
- * Presigns a two-hour link for a server to fetch an object. It is typed `application/octet-stream`: a browser that
- * opens it downloads the file and never renders it. It names no disposition, which the fetcher has no use for and every
- * link of a packing job pays for in bytes. A `blob:` key throws, as for {@link getSignedUrlFromKey}.
+ * Presigns a URL for a server to fetch, typed `application/octet-stream`: a browser downloads it and never renders it.
+ * @throws AppError 500 `server_error` for a `blob:` key.
  */
 export async function getFetchUrlFromKey(Key: string, bucketName: string): Promise<string> {
   if (Key.startsWith('blob:')) throw new AppError(500, 'server_error', 'error', { message: 'A blob: key names no stored object to sign' });

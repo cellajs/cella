@@ -4,11 +4,7 @@ import { xMiddleware } from '#/core/x-middleware';
 import { sendSecurityInboxEmail, stepUpRequired } from '#/modules/auth/core';
 import { getIp } from '#/utils/get-ip';
 
-/**
- * Only users holding the 'admin' system role proceed: `isSystemAdmin`, which `userGuard` sets only from an address on
- * `SYSTEM_ADMIN_IP_ALLOWLIST` and with a second factor. A session whose role `userGuard` withheld is asked to step up.
- * Anyone else is refused and logged every time, and raises a security notification at most once an hour.
- */
+/** Admits only `isSystemAdmin`, which `userGuard` sets only from an allow-listed IP with a second factor. */
 export const sysAdminGuard = xMiddleware(
   {
     functionName: 'sysAdminGuard',

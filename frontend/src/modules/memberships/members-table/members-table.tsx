@@ -21,7 +21,6 @@ import type { Member, MembersRouteSearchParams } from '~/modules/memberships/typ
 export interface MembersTableProps {
   channel: EnrichedChannel;
   isSheet?: boolean;
-  /** Opens the invite form as the table mounts, for a prompt elsewhere that asked to invite. */
   inviteOnOpen?: boolean;
 }
 
@@ -36,7 +35,7 @@ export function MembersTable({ channel, isSheet = false, inviteOnOpen }: Members
 
   const can = useCan();
   const canUpdate = can('update', channel.entityType, channel);
-  // A removal deletes rows, which the server allows in an archived channel and below one.
+  // The server allows a member's removal in an archived channel and in the channels below it.
   const canRemove = useCan({ ignoreArchive: true })('delete', channel.entityType, channel);
 
   const { q, role, orderBy } = search;

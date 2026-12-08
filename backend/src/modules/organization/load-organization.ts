@@ -5,7 +5,7 @@ import { type OrganizationModel, organizationsTable } from '#/modules/organizati
 
 interface LoadOrganizationOpts {
   tenantId: string;
-  /** Lowercased, as the stored id is. */
+  /** Lowercase, like the stored id. */
   organizationId: string;
 }
 

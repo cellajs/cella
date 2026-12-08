@@ -14,9 +14,9 @@ export interface RequestDetailRow {
 export interface EmailFrame {
   /** Rows at the end of the body panel; set only for a template that declares them and a send inside a request. */
   requestDetails?: RequestDetailRow[];
-  /** "Sent to <address> by <app>", the recipient's address as the mailer's placeholder fills it per recipient. */
+  /** "Sent to <address> by <app>"; the mailer fills the address placeholder per recipient. */
   sentTo?: string;
-  /** The company's postal address on one line, its country named in the mail's language; unset without one in the config. */
+  /** The company's postal address on one line, country in the mail's language; unset when the config has none. */
   postalAddress?: string;
 }
 
@@ -38,16 +38,13 @@ const mailTimeFormat = (lng: string) =>
     timeZoneName: 'short',
   });
 
-/**
- * A moment for a mail reader in `lng`, always in UTC: no user row stores a timezone. "October 27, 2026 at 09:30 UTC". A
- * value that is no date stays as it is: a mail never fails on one detail.
- */
+/** Formats `iso` for `lng` in UTC, since no user row stores a timezone; returns a non-date `iso` unchanged. */
 export const formatMailTime = (iso: string, lng: string) => {
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? iso : mailTimeFormat(lng).format(date);
 };
 
-/** The request details as rows in `lng`. A row whose value is unknown is left out; the time is always known and comes last. */
+/** Rows in `lng`, a row with an unknown value left out; the time row is always there and comes last. */
 const requestDetailRows = (lng: string, { at, regionCode, browser, os }: RequestDetails): RequestDetailRow[] => {
   const t = (key: 'browser' | 'browser_value' | 'country' | 'country_value' | 'time', values: Record<string, string> = {}) =>
     i18n.t(`backend:email.request_details.${key}`, { lng, ...values, ...plainText });
@@ -60,10 +57,7 @@ const requestDetailRows = (lng: string, { at, regionCode, browser, os }: Request
   return rows;
 };
 
-/**
- * Where a request came from on one line, for a chat text: "Netherlands (approximate), Firefox on macOS". The time is
- * left out: a room stamps every message. Undefined outside a request, or when neither value is known.
- */
+/** A request's origin on one line, without the time a room stamps; undefined outside a request or when unknown. */
 export const requestOrigin = (lng: string, details: RequestDetails | null) => {
   if (!details) return undefined;
   const origin = requestDetailRows(lng, details).slice(0, -1);
@@ -71,8 +65,8 @@ export const requestOrigin = (lng: string, details: RequestDetails | null) => {
 };
 
 /**
- * The frame of one send in `lng`. Request details only when the template declares them for these statics and the send
- * runs inside a request: a mail about what another person did never shows that person's whereabouts.
+ * The frame of one send in `lng`; request details need the template's declaration and a request.
+ * A mail about what another person did never shows that person's whereabouts.
  */
 export function emailFrame<TStatic>(
   template: Pick<EmailTemplateDef<TStatic>, 'requestDetails'>,

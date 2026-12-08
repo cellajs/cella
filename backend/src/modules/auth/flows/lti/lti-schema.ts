@@ -13,7 +13,7 @@ export const ltiRegisterQuerySchema = z.object({
   registration_token: z.string().max(maxLength.url).optional().describe("The platform's token for the registration request"),
 });
 
-/** An LTI id: a person, a deployment, a context or a resource link, at most 255 characters (LTI Core 1.3, section 5). */
+/** An LTI id of a person, a deployment, a context or a resource link (LTI Core 1.3, section 5). */
 export const ltiIdSchema = z.string().min(1).max(255);
 
 /** A profile claim, kept only when it fits a column; a longer or empty one is dropped. */
@@ -41,7 +41,7 @@ export const ltiPlatformConfigurationSchema = z.object({
     product_family_code: z.string().max(maxLength.field),
     version: z.string().max(maxLength.field),
     messages_supported: z.array(z.object({ type: z.string().max(maxLength.field) })).max(100),
-    // It goes into a page's `frame-ancestors`: a value that is no bare host, such as a wildcard or a list, is refused.
+    // The domain goes into a page's `frame-ancestors`: a value that is no bare host is refused.
     [canvasMembers.accountDomain]: validDomainSchema.optional(),
   }),
 });
@@ -60,10 +60,7 @@ const idTokenSchema = z
   .max(32 * 1024)
   .optional();
 
-/**
- * A platform's login initiation (1EdTech Security Framework 1.1, section 5.1.1.1; LTI Core 1.3, section 4.1), as GET
- * query or POST form. Every member is optional here: the login refuses a missing one with its own page.
- */
+/** A login initiation (Security Framework 1.1, 5.1.1.1); the login, not this schema, refuses a missing member. */
 export const ltiLoginParamsSchema = z.object({
   iss: z.string().max(maxLength.field).optional().describe("The platform's issuer"),
   login_hint: platformValueSchema.describe("The platform's hint of who launches, echoed in the authentication request"),
@@ -74,7 +71,7 @@ export const ltiLoginParamsSchema = z.object({
   lti_storage_target: z.string().max(maxLength.field).optional().describe('The frame that answers platform storage messages'),
 });
 
-/** What a platform posts to the launch address (1EdTech Security Framework 1.1, section 5.1.1.3): an ID token, or an error. */
+/** What a platform posts to the launch address (Security Framework 1.1, 5.1.1.3): an ID token, or an error. */
 export const ltiLaunchFormSchema = z.object({
   id_token: idTokenSchema.describe('The signed launch'),
   state: z.string().max(maxLength.url).optional().describe('The state the login sent'),
@@ -89,7 +86,7 @@ export const ltiFinishFormSchema = z.object({
   storage_value: z.string().max(maxLength.field).optional(),
 });
 
-/** The one-use code a finished launch hands the embedded page, which it redeems for its session token. */
+/** The one-use code a finished launch hands the embedded page, to redeem for its session token. */
 export const ltiHandoffBodySchema = z.object({ code: z.string().max(maxLength.field) });
 
 /** The embedded session's token, which the page keeps in memory and sends as `X-Embedded-Session`. */
@@ -112,7 +109,7 @@ export const ltiKeySetSchema = z.object({
   ),
 });
 
-/** The LTI contexts of an organization, those launched most recently first by default. */
+/** The LTI contexts of an organization, the most recently recorded first by default. */
 export const listLtiContextsQuerySchema = pageQuerySchema.extend({
   connectionId: validUuidSchema.optional().describe('Lists the contexts of this LTI connection only'),
   orderBy: orderByQuerySchema(['createdAt'], 'createdAt desc'),

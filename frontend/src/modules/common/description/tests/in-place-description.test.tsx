@@ -31,7 +31,7 @@ interface EditorProps {
   onEditorReady: () => void;
 }
 
-/** The editor once synced: it exposes its api and reports ready once, as BlockNote does. */
+/** Exposes its api and reports ready once, like BlockNote. */
 function SyncedEditor({ apiRef, onEditorReady }: EditorProps) {
   useImperativeHandle(apiRef, () => api, []);
   useEffect(() => {
@@ -126,13 +126,9 @@ const editorLayer = (id = 'a') => card(id).querySelector('[data-editor], [data-c
 const shownText = (id = 'a') => card(id).querySelector('[data-text]')?.textContent;
 const invisible = (layer: Element | null) => layer?.classList.contains('invisible') ?? false;
 
-/** No editor; the static in the layout. */
 const isCold = (id = 'a') => editorLayer(id) === null && staticLayer(id) !== null && !invisible(staticLayer(id));
-/** The editor behind the static, invisible and out of the layout. */
 const isWarm = (id = 'a') => invisible(editorLayer(id)) && !invisible(staticLayer(id));
-/** The outgoing editor in the layout, the static rendering invisibly under it. */
 const isHolding = (id = 'a') => editorLayer(id) !== null && !invisible(editorLayer(id)) && invisible(staticLayer(id));
-/** The editor alone, in the layout. */
 const isEditing = (id = 'a') => staticLayer(id) === null && editorLayer(id) !== null && !invisible(editorLayer(id));
 
 const warm = (reason: string, id = 'a') => act(() => descriptions[id].warm(reason));
@@ -146,7 +142,7 @@ const hideTab = () =>
     document.dispatchEvent(new Event('visibilitychange'));
   });
 
-/** A click as the browser dispatches it, returned so a test can read whether the default was prevented. */
+/** Returns the event: a test reads whether the default was prevented. */
 const click = (target: Element) => {
   const event = new MouseEvent('click', { bubbles: true, cancelable: true });
   act(() => {
@@ -259,7 +255,7 @@ describe('safety cooling', () => {
     await render({ id: 'a', editing: true }, { id: 'b' }, { id: 'c' });
     await warm('hover', 'b');
     await warm('hover', 'c');
-    // The editing description is the most recently warmed, yet counts not toward the cap.
+    // The editing description is the most recently warmed, yet does not count toward the cap.
     await warm('hover', 'a');
     expect([isEditing('a'), isWarm('b'), isWarm('c')]).toEqual([true, true, true]);
 
@@ -284,7 +280,7 @@ describe('an upload when editing ends', () => {
     await render({ editing: true });
     await warm('hover');
     api.uploadsSettled.mockReturnValue(settled);
-    // The pointer's leave lands in a later lane than the click that ends editing, still pending as that renders
+    // The pointer's leave runs in a lane after the click that ends editing, still pending while the click renders
     await act(() => {
       startTransition(() => descriptions.a.cool('hover'));
       flushSync(() => root.render([<Card key="a" holdOnExit={holdOnExit} />]));

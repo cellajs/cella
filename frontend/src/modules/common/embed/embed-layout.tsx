@@ -13,16 +13,13 @@ import { StreamSync } from '~/query/realtime/stream-sync';
 import { TabCoordinator } from '~/query/realtime/tab-coordinator';
 import { lazyNamed } from '~/utils/lazy-named';
 
-// Both render null until something opens them, so each loads with that interaction.
+// Both render null until opened: lazy loading defers each to the interaction that opens it.
 const AttachmentDialogHandler = lazyNamed(() => import('~/modules/attachment/dialog/attachment-dialog-handler'), 'AttachmentDialogHandler');
 const Uploader = lazyNamed(() => import('~/modules/common/uploader/uploader'), 'Uploader');
 
-/**
- * The layout of the pages an LTI platform shows in its frame: the stream, the overlay hosts and uploads a signed-in page
- * needs, without the app's navigation, account menu and user sheet, whose links lead out of the frame.
- */
+/** Leaves out the app's navigation, account menu and user sheet: their links lead out of the LTI frame. */
 export function EmbedLayout() {
-  // A session that ends leaves the page blank until its load: every page below reads the user.
+  // Every page below reads the user: a session that ends leaves the page blank until the layout's next `beforeLoad`.
   const signedIn = useUserStore((state) => state.user !== null);
   if (!signedIn) return null;
 

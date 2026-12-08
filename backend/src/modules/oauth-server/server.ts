@@ -19,7 +19,7 @@ import { runWithLogContext } from '#/utils/logger';
 
 const oauthMount = servicePaths.oauth;
 
-/** The `?depth=full` diagnostics, in the API's component shape: the store answers and a signing key exists, else 503. */
+/** The `?depth=full` diagnostics: 503 unless the store answers and a signing key exists. */
 async function probeHealth(): Promise<FullHealth> {
   const components: Record<string, HealthComponent> = {};
   const startedAt = Date.now();
@@ -29,7 +29,7 @@ async function probeHealth(): Promise<FullHealth> {
     components.database = mapDatabaseComponent(true, Date.now() - startedAt);
     signingKey = (await currentSigningKeyId()) !== undefined;
   } catch {
-    // The store did not answer, or the key query it reached first did not: reported below.
+    // A failed store or key query shows as an unhealthy component below.
     components.database ??= mapDatabaseComponent(false, null);
   }
   components.signingKey = signingKey
@@ -42,10 +42,8 @@ async function probeHealth(): Promise<FullHealth> {
 type Listener = (req: IncomingMessage, res: ServerResponse) => void;
 
 /**
- * The provider with each request bound as the ambient request for its client metadata fetch hook, as the interaction
- * routes are: the hook charges the per-IP fetch budget only when a client id is about to be fetched, so a request that
- * fetches nothing, a known client's refresh among them, never counts. The provider answers on the raw response and
- * reads the request body itself.
+ * Binds each request for the metadata fetch hook, which charges the fetch budget only when a client id is fetched.
+ * The provider reads the body and answers on the raw response.
  */
 function withAmbientRequest(handle: (req: IncomingMessage, res: ServerResponse) => unknown): Listener {
   const app = new Hono<Env>();
@@ -59,10 +57,7 @@ function withAmbientRequest(handle: (req: IncomingMessage, res: ServerResponse) 
   return (req, res) => void listener(req, res);
 }
 
-/**
- * One Node request listener for the authorization server process: the provider (a plain Node handler, mounted with
- * the prefix stripped), the interaction routes the app renders itself, the LTI platform's routes and the health endpoint.
- */
+/** One Node request listener for the whole authorization server process. */
 export function createOauthListener(provider: Provider): Listener {
   const oidc = withAmbientRequest(provider.callback());
   const interactions = getRequestListener(createInteractionsApp(provider).fetch);
@@ -85,8 +80,7 @@ export function createOauthListener(provider: Provider): Listener {
       return;
     }
     if (url === oauthMount || url.startsWith(`${oauthMount}/`) || url.startsWith(`${oauthMount}?`)) {
-      // The provider expects paths relative to the mount and rebuilds absolute URLs (resume, redirects) from
-      // `originalUrl`, the Express convention it reads for the mount path.
+      // The provider takes paths relative to the mount and rebuilds absolute URLs from `originalUrl`.
       Object.assign(req, { originalUrl: url });
       req.url = url.slice(oauthMount.length) || '/';
       oidc(req, res);

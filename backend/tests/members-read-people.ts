@@ -3,10 +3,7 @@ import { configurePolicyMatrix } from 'shared/testing/policies';
 import { afterAll, beforeAll } from 'vitest';
 import { memberRole } from './fixtures';
 
-/**
- * Declares that the file's organization members at `role`, the plain member's (`memberRole`) unless given, read the
- * organization's people: the file runs with that grant patched into the policy, for every role declared above it too.
- */
+/** For the whole file, organization members at `role` or any role above it read the organization's people. */
 export const assumeMembersReadPeople = (role: OrganizationRole = memberRole) => {
   let configured: typeof policyMatrix.user;
   const readers = hierarchy.getRoles('organization').filter((held) => !hierarchy.outranks('organization', role, held));

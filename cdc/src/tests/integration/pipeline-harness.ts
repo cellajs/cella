@@ -29,16 +29,15 @@ export async function slotActive(): Promise<boolean> {
 
 /** Where the attachments of one organization live in a test. */
 export interface AttachmentHome {
-  /** Every ancestor column of an attachment below the organization: the id of a seeded channel, null where the ancestor is optional. */
+  /** Ancestor columns below the organization: a seeded channel's id, or null for an optional ancestor. */
   columns: Record<string, string | null>;
   /** Removes the seeded channels with their activities and counters, once the attachments in them are gone. */
   remove(): Promise<void>;
 }
 
 /**
- * Seeds the channels between an organization and where its attachments live: none in the template, whose attachments
- * live in the organization itself. An app that homes them deeper has a foreign key on that channel, so a row needs one
- * that exists. Call it before the books are counted and the pipeline starts: they then start from these channels.
+ * Seeds the channels an attachment's foreign key needs, from an organization down to its parent: none in the template.
+ * Call it before the counters are recalculated and the pipeline starts: both then start from these channels.
  */
 export async function seedAttachmentHome(organization: { id: string; tenantId: string }): Promise<AttachmentHome> {
   const plan = buildTestEntityHierarchyPlan({ entityType: 'attachment', organizationId: organization.id, makeChannelId: () => generateId() });
@@ -82,22 +81,19 @@ export async function seedAttachmentHome(organization: { id: string; tenantId: s
 }
 
 export interface CdcPipelineHarness {
-  /** Ends the worker's subscription loop as its shutdown does, and leaves the slot where it is. */
+  /** Ends the subscription loop like CDC's shutdown does, and leaves the slot where it is. */
   stopReading(): Promise<void>;
-  /** Starts the loop again on the same slot, as a worker that starts does, and waits until it reads. */
+  /** Starts the loop again on the same slot, like CDC at startup, and waits until the loop reads. */
   readAgain(): Promise<void>;
   /** Stops the worker for good: the loop, the socket to the API, and the slot. */
   stop(): Promise<void>;
 }
 
 /**
- * Starts the worker's real subscription loop in this process, on a slot made at the current position, and waits until
- * it reads. The loop checks the setup and settles the lost cases as in production, so a test arranges its database
- * first: counters that are empty on a database with a history are rebuilt. A downstream WebSocket server must already
- * be listening. Import after runtime environment setup because CDC modules parse configuration at load time.
+ * Starts CDC's real subscription loop in this process, on a new slot, and waits until the loop reads.
+ * Arrange the database and start a downstream WebSocket server first: the loop settles lost cases like in production.
  */
 export async function startCdcPipeline(): Promise<CdcPipelineHarness> {
-  // Drop a leftover slot from a previous run; bail if one is actively held.
   const existing = await cdcDb.execute<{ active: boolean }>(sql`SELECT active FROM pg_replication_slots WHERE slot_name = ${cdcSlotName}`);
   if (existing.rows[0]?.active) {
     throw new Error(`Replication slot '${cdcSlotName}' is already active: another worker is using the test DB`);
@@ -106,7 +102,7 @@ export async function startCdcPipeline(): Promise<CdcPipelineHarness> {
     await cdcDb.execute(sql`SELECT pg_drop_replication_slot(${cdcSlotName})`);
   }
 
-  // Made here, so the loop finds it: a slot the loop makes on a database with a history is a lost case.
+  // The loop must find the slot: a slot the loop makes on a database with a history is a lost case.
   await cdcDb.execute(sql`SELECT pg_create_logical_replication_slot(${cdcSlotName}, 'pgoutput')`);
 
   const plugin = new PgoutputPlugin({ protoVersion: 1, publicationNames: [cdcPublicationName], messages: true });
@@ -121,9 +117,8 @@ export async function startCdcPipeline(): Promise<CdcPipelineHarness> {
     await waitFor(() => replicationState.subscribed && slotActive(), 15_000, 'replication slot active');
   };
 
-  /** Resolves once the loop has ended and Postgres shows the slot as free. */
   const loopEnded = async () => {
-    // The loop ends with its subscription, or after the wait it is in: at most the longest wait before a read.
+    // The loop ends with its subscription or after its current wait, which is at most the longest wait before a read.
     await waitFor(() => !looping, 35_000, 'the subscription loop ended');
     await waitFor(async () => !(await slotActive()), 10_000, `replication slot '${cdcSlotName}' released`);
   };
@@ -142,7 +137,7 @@ export async function startCdcPipeline(): Promise<CdcPipelineHarness> {
     stopReading,
     readAgain,
     async stop() {
-      // The worker's own shutdown: what is pending is recorded while the API can take it, then the socket and the loop end.
+      // CDC's own shutdown records what is pending while the API can take it, then ends the socket and the loop.
       await stopCdcWorker().catch(() => {});
       await loopEnded().catch(() => {});
       await cdcDb

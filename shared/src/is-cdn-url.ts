@@ -1,7 +1,6 @@
 import { appConfig } from './config-builder/app-config.ts';
 import { isOriginIn } from './utils/url-origin.ts';
 
-/** True when `url` sits on the CDN base `base`: the exact parsed origin, and below the base path when it has one. */
 const isUnderBase = (url: string, base: string) => {
   if (!isOriginIn(url, [base])) return false;
   const basePath = new URL(base).pathname.replace(/\/$/, '');

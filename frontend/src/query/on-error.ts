@@ -10,7 +10,6 @@ import { isNetworkError } from '~/query/offline/network-retry';
 import type { QueryMeta } from '~/query/react-query';
 import { getErrorInfo, getErrorMessage } from '~/utils/get-error-info';
 
-/** The toast an API error's severity shows as. */
 export const toastTypeBySeverity: Record<NonNullable<ApiError['severity']>, 'error' | 'warning' | 'info'> = {
   fatal: 'error',
   error: 'error',
@@ -20,11 +19,7 @@ export const toastTypeBySeverity: Record<NonNullable<ApiError['severity']>, 'err
   trace: 'info',
 };
 
-/**
- * What an error toast says under its title: the wait of a rate-limited request, after the sentence of a refusal type
- * of its own, else what happened in a sentence, the cause as a development server names it, and for severity `error`
- * the request id to quote to support.
- */
+/** For severity `error`, the description adds the request id for the user to quote to support. */
 const getToastDescription = (error: ApiError, message: string): ReactNode => {
   if (error.status === 429 && error.retryAfter) {
     const wait = createElement(RetryWait, { until: Date.now() + Number(error.retryAfter) * 1000 });
@@ -41,9 +36,9 @@ const getToastDescription = (error: ApiError, message: string): ReactNode => {
   return createElement(ApiErrorDescription, { message, cause, report });
 };
 
-/** Global handler for API request errors: network errors, ApiErrors, and a lost session's 401, which ends the session on any page. */
+/** Global handler for API request errors; a lost session's 401 ends the session on any page. */
 export const onError = (error: Error | ApiError, meta?: QueryMeta) => {
-  // The API client reports a request without a response; an ApiError means the server answered, so it falls through.
+  // The API client reports a request without a response.
   if (isNetworkError(error)) return;
 
   if (!(error instanceof ApiError)) return;
@@ -51,13 +46,12 @@ export const onError = (error: Error | ApiError, meta?: QueryMeta) => {
   // A /me probe without a valid session shows no error: it is how a guard learns that nobody is signed in.
   const probe = path === '/me' && status === 401;
 
-  // The console line with the request id is for developers. The server reports its own error, in the trace this request carried.
+  // For developers only: the server reports its own error in the trace this request carried.
   if (status >= 500) console.error('[api]', type ?? 'server_error', { instance, path, status });
 
-  // A query or mutation with a local toast opts out through `meta`.
   const suppress = meta?.suppressGlobalErrorToast;
   const optedOut = typeof suppress === 'function' ? suppress(error) : suppress === true;
-  // The API client raised the down alert for a service that is down; it lies over the toast stack, so no toast follows.
+  // For `service_unavailable` the API client shows its down alert, which lies over the toast stack.
   const skipToast = type === 'service_unavailable' || optedOut || probe;
 
   if (!skipToast) {

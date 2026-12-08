@@ -5,10 +5,8 @@ import { appConfig } from 'shared';
 import { findSession } from '#/modules/auth/core';
 
 /**
- * The user of the live app session a request to the authorization server presents, or null without one. It is read as
- * the API reads it, from the session cookie.
- * @param req - The request as Node delivers it; only its cookies, forwarding header and socket are read.
- * @param res - Its response, which the reader never writes.
+ * The user of the live app session the request presents, or null without one.
+ * @param res - The request's response, which this function never writes.
  */
 async function appSessionUserId(req: IncomingMessage, res: ServerResponse): Promise<string | null> {
   const headers = new Headers();
@@ -21,11 +19,8 @@ async function appSessionUserId(req: IncomingMessage, res: ServerResponse): Prom
 }
 
 /**
- * The provider's prompts plus one login check: the authorization server's own session in a browser counts only while
- * that browser's app session is live and belongs to the same user. Without the check the server answers a client at
- * once for whoever consented in the browser before, so the next person on a shared computer gets a code for them.
- * Where the app session cookie does not reach the request (a navigation another site starts), the login prompt sends
- * the person through the consent page, which reads the session itself.
+ * Adds a login check: the provider's session counts only while the browser's app session belongs to the same user.
+ * Without it, the next person on a shared computer gets a code for the previous person who consented.
  */
 export function appInteractionPolicy(): interactionPolicy.DefaultPolicy {
   const policy = interactionPolicy.base();
@@ -35,7 +30,7 @@ export function appInteractionPolicy(): interactionPolicy.DefaultPolicy {
     new interactionPolicy.Check(
       'app_session',
       'the app session in this browser does not belong to the signed-in account',
-      // A request that may ask nobody (`prompt=none`) hears that someone has to sign in.
+      // The error a `prompt=none` request gets.
       'login_required',
       async (ctx) => {
         const accountId = ctx.oidc.session?.accountId;

@@ -20,7 +20,7 @@ import { formResolver } from '~/utils/form-resolver';
 
 const magicLinkEnabled = isStrategyEnabled('magic');
 
-/** A browser past its lookup budget counts as any other: that is the whole answer to a 429, and no toast follows it. */
+/** A browser past its lookup budget (a 429) counts as unrecognized, and no toast follows. */
 const isRecognizedBrowser = async (body: CheckEmailData['body']) => {
   try {
     return (await checkEmail({ body })).recognized;
@@ -50,7 +50,7 @@ export function CheckEmailStep({ invitation }: { invitation?: TokenInvitation })
 
   const { mutate: sendLink, isPending: isSending } = useSendMagicLinkMutation();
 
-  // Only a browser that signed in to the address hears that it has an account. Any other gets the same link and the same page, account or not.
+  // Only a browser that signed in to the address learns it has an account; any other gets the same link and page.
   const { mutate: submitEmail, isPending: isChecking } = useMutation({
     mutationFn: async (body: CheckEmailData['body']) => !restrictedMode && (await isRecognizedBrowser(body)),
     onSuccess: (recognized, { email }) => {
@@ -63,7 +63,7 @@ export function CheckEmailStep({ invitation }: { invitation?: TokenInvitation })
 
   return (
     <Form {...form}>
-      {/* An invitation in hand needs no sign-up, so its own line stands alone */}
+      {/* An invitation in hand needs no sign-up: its line shows without the sign-up notice */}
       <AuthHeader
         image={invitation && <InvitationAvatar invitation={invitation} />}
         title={title}

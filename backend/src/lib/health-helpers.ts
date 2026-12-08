@@ -33,7 +33,7 @@ export const mapDatabaseComponent = (connected: boolean, latencyMs: number | nul
     ? { status: 'healthy', checkedVia: 'local', latencyMs }
     : { status: 'unhealthy', checkedVia: 'local', latencyMs: null, reason: 'database_unreachable' };
 
-/** Worker reports are considered stale (and therefore degrading) after this long without an update. */
+/** Age at which a worker report counts as stale, which degrades the component. */
 export const workerHealthStaleMs = 45_000;
 
 /** The worker socket as the API holds it. */
@@ -51,10 +51,7 @@ export interface CdcWorkerReport {
 }
 
 /**
- * The `cdc` component. The worker grades itself, and the API passes that grade and its reasons on unchanged. The API
- * adds only what the worker cannot tell: no socket (`worker_disconnected`), no report within `workerHealthStaleMs`
- * (`worker_report_stale`), or one it cannot read (`worker_report_unreadable`). The last two degrade at least, and a
- * stale report still shows what it said.
+ * The `cdc` component: the worker's own grade and reasons unchanged, plus what only the API can tell.
  * @param worker - The worker's latest report, or null when none arrived on this connection.
  */
 export function mapCdcComponent(socket: CdcSocketSnapshot, worker: CdcWorkerReport | null): HealthComponent {
@@ -84,7 +81,7 @@ export function mapCdcComponent(socket: CdcSocketSnapshot, worker: CdcWorkerRepo
   };
 }
 
-/** A probe that reached the worker carries its health body; one that did not, why. */
+/** A probe that reached the worker carries its health body; a failed probe carries its reason. */
 export type ProbeResult = { ok: true; latencyMs: number; body: Record<string, unknown> } | { ok: false; latencyMs: number; reason: string };
 
 /** Maps an active probe of a worker's `/health?depth=full`; an unreachable worker is `unhealthy` here. */

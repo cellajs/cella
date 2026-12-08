@@ -22,16 +22,16 @@ interface InTenantOpts {
 /** A service account with the activity time its `actors` row holds. */
 export type ServiceAccountWithActivity = ServiceAccountModel & { lastSeenAt: string | null };
 
-/** The activity time comes from `actors` ({@link serviceAccountActorJoin}), outside CDC. */
+/** `lastSeenAt` comes from the `actors` row, outside CDC. */
 const serviceAccountSelect = { ...getColumns(serviceAccountsTable), lastSeenAt: actorsTable.lastSeenAt };
 
-/** Joins an account's `actors` row; every query that selects {@link serviceAccountSelect} needs it. */
+/** Every query that selects `serviceAccountSelect` needs this join. */
 const serviceAccountActorJoin = eq(actorsTable.id, serviceAccountsTable.id);
 
-/** The accounts a tenant's admins manage: every one but the account an LTI connection writes as. */
+/** Accounts a tenant's admins manage: all but the account an LTI connection writes as. */
 const managedInTenant = (tenantId: string) => and(eq(serviceAccountsTable.tenantId, tenantId), isNull(serviceAccountsTable.connectionId));
 
-/** The account by id inside a tenant, or undefined; undefined too for the account an LTI connection writes as. */
+/** The account by id in a tenant; undefined when missing or when an LTI connection writes as it. */
 export async function findServiceAccountInTenant(ctx: DbContext, { id, tenantId }: InTenantOpts & { id: string }) {
   const [account] = await ctx.var.db
     .select(serviceAccountSelect)
@@ -48,10 +48,7 @@ interface FindServiceAccountsPaginatedOpts extends InTenantOpts {
   limit: number;
 }
 
-/**
- * A page of the accounts the tenant's admins manage, newest first, and the total. A tenant holds one organization, so
- * tenant scope is organization scope.
- */
+/** A page of the accounts a tenant's admins manage, filtered by tenant only: a tenant holds one organization. */
 export async function findServiceAccountsPaginated(ctx: DbContext, { tenantId, q, offset, limit }: FindServiceAccountsPaginatedOpts) {
   const where: (SQL | undefined)[] = [managedInTenant(tenantId)];
   const search = searchFilter([serviceAccountsTable.name], q);
@@ -102,10 +99,7 @@ export async function updateServiceAccount(ctx: DbContext, { id, tenantId, value
   return account;
 }
 
-/**
- * Disables the account an LTI connection writes as, at the connection's delete. The account stays, and what it wrote
- * keeps naming it. It keeps the connection's id too: no admin comes to manage it.
- */
+/** Disables, never deletes, the account an LTI connection writes as; its `connectionId` stays: no admin manages it. */
 export async function disableConnectionServiceAccount(ctx: DbContext, { connectionId, by }: { connectionId: string; by: ActorId }) {
   await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
@@ -115,7 +109,7 @@ export async function disableConnectionServiceAccount(ctx: DbContext, { connecti
   );
 }
 
-/** The id of the account an LTI connection writes as; undefined before one was made. */
+/** The id of the account an LTI connection writes as; undefined until that account exists. */
 export async function findConnectionServiceAccountId(ctx: DbContext, { connectionId }: { connectionId: string }) {
   const [account] = await ctx.var.db
     .select({ id: serviceAccountsTable.id })
@@ -144,10 +138,9 @@ interface FindApiKeyWithAccountOpts {
 }
 
 /**
- * A key with its service account, then the organizations the account is bound in with its issuer's memberships there,
- * in two reads, for `apiKeyRefusal`. The row includes the hash: for the machine guard and the token endpoint only.
- * @returns The key, its account, the organizations (each once) and the issuer's memberships in them, none once the
- * issuer is gone; undefined when no such key exists.
+ * A key with its service account, the account's organizations and the issuer's memberships in them.
+ * The row includes the hash: for the machine guard and the token endpoint only.
+ * @returns Undefined when no such key exists; no memberships once the issuer is gone.
  */
 export async function findApiKeyWithAccount(ctx: DbContext, { key, actorId }: FindApiKeyWithAccountOpts) {
   const [row] = await ctx.var.db
@@ -179,7 +172,7 @@ export async function findApiKeyWithAccount(ctx: DbContext, { key, actorId }: Fi
   return { ...row, organizations, issuerMemberships };
 }
 
-/** The actor's keys without the hash, newest first; revoked and expired ones included. */
+/** The actor's keys without the hash, revoked and expired ones included. */
 export async function findApiKeysByActor(ctx: DbContext, { actorId }: { actorId: string }) {
   return ctx.var.db.select(apiKeySafeColumns).from(apiKeysTable).where(eq(apiKeysTable.actorId, actorId)).orderBy(desc(apiKeysTable.createdAt));
 }

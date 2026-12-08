@@ -23,7 +23,6 @@ import { Skeleton } from '~/modules/ui/skeleton';
 
 const statusVariant: Record<HealthStatus, StatusDotVariant> = { healthy: 'success', degraded: 'warning', unhealthy: 'destructive' };
 
-/** One status entry; hover or focus shows what it covers and, when not healthy, which check failed and why. */
 function StatusEntryCard({ graded: { entry, status, component, reason } }: { graded: GradedStatusEntry }) {
   const { t } = useTranslation();
 
@@ -48,11 +47,10 @@ function StatusEntryCard({ graded: { entry, status, component, reason } }: { gra
   );
 }
 
-/** A dot after the closed info panel's label while the server reports a service degraded or unhealthy, in that status's color. */
 export function InfoIndicator() {
   const { t } = useTranslation();
   const isOnline = useOnlineManager();
-  // Checks when the sheet opens and the last result is older than the poll interval; only the open panel polls
+  // Fetches when the sheet opens with a stale result; only the open panel polls
   const { data: health } = useQuery({ ...healthQueryOptions(), enabled: isOnline, refetchInterval: false });
 
   const status = isOnline && health ? worstStatus(gradeStatusEntries(health)) : 'healthy';
@@ -81,10 +79,7 @@ export function InfoContent() {
   );
 }
 
-/**
- * The worst status of the services with the app version; while one is not healthy, the entries follow in a grid.
- * Offline no check runs and the status reads unknown; online it is a skeleton until the first answer.
- */
+/** Offline, no health check runs and the status reads unknown. */
 function StatusTile() {
   const { t } = useTranslation();
   const isOnline = useOnlineManager();
@@ -103,10 +98,10 @@ function StatusTile() {
   const sourceUrl = appConfig.repositoryUrl;
 
   return (
-    // Not a button, since its entries and status page link are; the transparent border keeps a NavSheetRow's box
+    // Not a button: its entries and status page link are. The transparent border matches a NavSheetRow's box.
     <div className="flex flex-col border border-transparent px-3 py-2.5">
       <div className="flex min-h-6 items-center gap-2 text-sm">
-        {/* The dot takes a NavSheetRow's 16px icon column, so the label lines up with the rows above */}
+        {/* Fills a NavSheetRow's 16px icon column: the label lines up with the rows above */}
         <span className="flex size-4 shrink-0 items-center justify-center">
           <StatusDot variant={status ? statusVariant[status] : 'muted'} pulse={!!status} />
         </span>

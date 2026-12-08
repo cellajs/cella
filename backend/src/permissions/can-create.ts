@@ -5,10 +5,7 @@ import { accessFrom } from '#/permissions/access';
 import { requireUnarchived } from '#/permissions/archive';
 import { getIsoDate } from '#/utils/iso-date';
 
-/**
- * The row as the insert writes it: a host column the values leave out is null (the new row is not bound), a
- * product's `publishedAt` is null (a draft), a channel's is now (its column default), and the writer is the caller.
- */
+/** The row as the insert writes it, omitted fields filled in and the caller as writer. */
 const asInserted = (row: RowToCheck, actorId: string | undefined): RowToCheck => {
   const { entityType, fields } = row;
   if (!fields) return row;
@@ -21,13 +18,10 @@ const asInserted = (row: RowToCheck, actorId: string | undefined): RowToCheck =>
 };
 
 /**
- * Create check for a product or channel entity, separate from read/update/delete because the row does not exist yet.
- * The row comes from `rowToCheckFrom` or `rowToCheck`, which refuse an omitted ancestor id: the check never falls
- * back to a channel above. Synchronous: the archive check reads the ids `orgGuard` put on the context.
- * @param host - For a bound row, the host row it names as the caller loaded it (`findBoundHosts`): without it the
- *   create is refused.
- * @throws AppError 403 `forbidden` when the placement denies the create. A caller who cannot read the home channel never
- *   gets here: `resolvePlacement` answers 404 for that home.
+ * Create check with no fallback to a channel above: `rowToCheck` and `rowToCheckFrom` refuse an omitted ancestor id.
+ * `resolvePlacement` calls it after answering 404 to a caller who cannot read the home channel.
+ * @param host - For a bound row, its host loaded by the caller (`findBoundHosts`); without it the create is refused.
+ * @throws AppError 403 `forbidden` when the placement denies the create.
  * @throws AppError 403 `channel_archived` when the channel the new row would be homed in, or one above it, is archived.
  * @throws AppError 409 when the row names another organization than the request.
  * @throws AppError 500 for a row below the organization on a context without `orgGuard`.

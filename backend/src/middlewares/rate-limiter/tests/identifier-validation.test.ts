@@ -37,7 +37,6 @@ function keyedRoute(identifiers: RateLimitKeyPart[], actorId?: string) {
   const store = memoryStores.get(limiter.keyPrefix)!;
   return {
     app,
-    /** The keys the route counted requests under. */
     keys: () => store.dump().storage.map(({ key }) => key),
     counted: async (key: string) => (await store.get(key))?.consumedPoints ?? 0,
   };

@@ -1,4 +1,4 @@
-// Boot smoke for a checkout or a new app: starts the dev stack, waits for it, signs in as the seeded admin and opens the first pages. See SKILL.md.
+// Boot smoke for a checkout or a new app: starts the dev stack, signs in as the seeded admin and opens the first pages.
 // Usage, from the app's repo root: [START='pnpm dev'] [EMAIL=<admin email>] [OUT_DIR=<dir>] node <cella>/cella/skills/verify/smoke-driver.mjs
 // START= (empty) attaches to a stack that already answers at the app's URLs.
 import { spawn, spawnSync } from 'node:child_process';
@@ -9,11 +9,10 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { parseEnv } from 'node:util';
 
-// create-cella's nightly runs this file from a cella clone it never installs, against an app whose `@cellajs/cli` may
-// predate its drive library, so Playwright and the session come from the app under test, not from `@cellajs/cli/drive`.
+// No `@cellajs/cli/drive`: create-cella's nightly runs this from an uninstalled clone, on apps whose CLI may lack it.
 const { chromium } = createRequire(join(process.cwd(), 'frontend/package.json'))('playwright');
 
-/** A two-hour session for `email`; the mint prints the cookie and a curl line with the API URL of this checkout's config. */
+/** A two-hour session; the mint prints the cookie and a curl line holding this checkout's API URL. */
 function mintSession(email) {
   const minted = spawnSync('pnpm', ['--silent', '--filter', 'backend', 'session:mint', email, '2'], { encoding: 'utf8' });
   const cookieMatch = /^([\w-]+-session-v\d+)=(\S+)$/m.exec(minted.stdout);
@@ -58,11 +57,11 @@ const answers = (url, accept) =>
     () => false,
   );
 
-// The session is a database row, so the stack need not run yet; the mint output names the API URL and so the app origin.
+// The session is a database row: the mint needs no running stack, and its output names the API URL.
 const session = mintSession(EMAIL);
 const { base, api } = session;
 log('target', { base, api, email: EMAIL, start: START || '(attached)' });
-// Every service is a path under the app origin; a backendUrl on a port of its own is a config from before that (create-cella < 0.3.8)
+// Every service is a path under the app origin; a backend on its own port means a config from create-cella < 0.3.8
 if (!check('the API is a path under the app origin', new URL(api).pathname !== '/', { api })) {
   writeFileSync(join(OUT, 'evidence.json'), JSON.stringify({ checks, evidence }, null, 2));
   process.exit(1);
@@ -84,7 +83,7 @@ process.on('SIGINT', () => {
   process.exit(130);
 });
 
-// The way in the Quickstart gives a new app, which a minted session skips: the link the backend prints in its console.
+// The Quickstart's sign-in for a new app, which a minted session skips: the magic link the backend prints.
 const signInWithPrintedLink = async () => {
   const context = await browser.newContext({ userAgent: BROWSER_UA, serviceWorkers: 'block' });
   const page = await context.newPage();
@@ -93,7 +92,7 @@ const signInWithPrintedLink = async () => {
   await emailInput.waitFor({ timeout: PAGE_MS });
   await emailInput.fill(EMAIL);
 
-  // The email step mails a browser the app has not seen its link at once
+  // For a browser the app has not seen, the email step sends the magic link at once
   const logStart = statSync(logPath).size;
   const [sent] = await Promise.all([
     page.waitForResponse((response) => response.url().endsWith('/auth/send-magic-link'), { timeout: PAGE_MS }),
@@ -144,8 +143,7 @@ try {
   }
   check('the frontend and the API answer', true, { base, api, ms: Date.now() - t0 });
 
-  // The API passes on the grade CDC gives itself. A CDC process kept from reading by its setup check, stuck at one
-  // change or without a subscription grades itself below healthy, and then no change reaches another tab.
+  // The API reports the grade CDC gives itself; below healthy, no change reaches another tab.
   const cdcDeadline = Date.now() + 60_000;
   let cdc = null;
   while (Date.now() < cdcDeadline) {

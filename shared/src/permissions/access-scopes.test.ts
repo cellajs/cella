@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { deriveAccessScopes } from './access-scopes.ts';
 import type { PolicyMatrix } from './types.ts';
 
-// Two entity types carry a policy; the vocabulary is derived from them, never listed by hand.
+// Two entity types carry a policy: the vocabulary derives from them.
 const matrix = { attachment: {}, organization: {} } as unknown as PolicyMatrix;
 const accessScopes = deriveAccessScopes(matrix);
 
@@ -11,7 +11,7 @@ describe('deriveAccessScopes', () => {
     expect(accessScopes.all).toEqual(['attachment:read', 'attachment:write', 'organization:read', 'organization:write']);
   });
 
-  // A people policy grants only `read`: a token that names people can never be read as one that changes them.
+  // A people policy grants only `read`: no scope lets a token change people.
   it('derives `user:read` alone for people, and reads no one without it', () => {
     const withPeople = deriveAccessScopes({ ...matrix, user: {} } as unknown as PolicyMatrix);
     expect(withPeople.all).toEqual([...accessScopes.all, 'user:read']);

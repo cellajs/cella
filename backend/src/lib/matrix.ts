@@ -14,13 +14,13 @@ export type MatrixResult<T> =
       ok: false;
       /** The HTTP status; null when no answer came. */
       status: number | null;
-      /** The homeserver's `M_*` code, `http_<status>` for an answer without one, or `timeout`, `unreachable`, `bad_response`. */
+      /** The homeserver's `M_*` code, else `http_<status>`, or `timeout`, `unreachable`, `bad_response`. */
       errcode: string;
       /** How long a 429 asks the sender to wait; absent when it names no wait. */
       retryAfterMs?: number;
     };
 
-// One call's limit. A slow homeserver holds no one long: the sender tries again or gives the message to the mail.
+// A slow homeserver holds no one long: the sender tries again or gives the message to the mail.
 const timeoutMs = 5000;
 
 const errorSchema = z.object({ errcode: z.string(), retry_after_ms: z.number().optional() });
@@ -34,7 +34,7 @@ const retryAfterMs = (res: Response, error: z.infer<typeof errorSchema> | undefi
   return seconds > 0 ? seconds * 1000 : error?.retry_after_ms;
 };
 
-/** One client-server call as the bot. Never throws and never retries: the caller decides what a failure means. */
+/** Never throws and never retries: the caller decides what a failure means. */
 async function call<T>(bot: MatrixBot, method: 'GET' | 'POST' | 'PUT', path: string, schema: z.ZodType<T>, body?: object): Promise<MatrixResult<T>> {
   let res: Response;
   try {
@@ -80,8 +80,7 @@ export async function isEncrypted(bot: MatrixBot, roomId: string): Promise<Matri
 
 /**
  * Posts a message into a room.
- * @param txnId - Unique per message for this token. A repeat with the same id posts nothing new: the homeserver answers
- *   with the first event's id, so a retry never doubles a message.
+ * @param txnId - Unique per message for this token: a retry with the same id never doubles a message.
  * @param content - The `m.room.message` content.
  */
 export const send = (bot: MatrixBot, roomId: string, txnId: string, content: object) =>

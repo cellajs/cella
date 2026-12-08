@@ -32,7 +32,7 @@ export const memberInviteEmail = defineEmailTemplate<MemberInviteStatic, MemberI
       previewText: i18n.t('backend:email.member_invite.preview', { lng, entityName, ...plainText }),
       headerHtml: i18n.t('backend:email.member_invite.title', { lng, entityName }),
       hiText: i18n.t('backend:email.hi', { lng, name: param('name'), ...plainText }),
-      // The sender is translated HTML whose name and address were escaped there; the text splices it in as it is.
+      // `senderHtml` already escaped the name and address; the translation inserts `sender` unescaped.
       bodyHtml: i18n.t(`backend:email.member_invite.text${scope}`, {
         lng,
         entityName,

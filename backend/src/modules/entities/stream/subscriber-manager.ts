@@ -16,11 +16,6 @@ class StreamSubscriberManager {
   /** Every topic each subscriber registered on, so unregister leaves its id in none. */
   private topicsOf = new Map<string, Set<string>>();
 
-  /**
-   * Registers on `subscriber.topic` and on each of `additionalTopics`, such as one per organization.
-   * @example
-   * manager.register(subscriber, [...organizationIds].map(organizationTopic));
-   */
   register(subscriber: StreamSubscriber, additionalTopics: string[] = []): void {
     this.subscribers.set(subscriber.id, subscriber);
 
@@ -35,7 +30,6 @@ class StreamSubscriberManager {
     this.topicsOf.set(subscriber.id, topics);
   }
 
-  /** Removes the subscriber from every topic it registered on. */
   unregister(id: string): void {
     for (const topic of this.topicsOf.get(id) ?? []) {
       const set = this.byTopic.get(topic);
@@ -53,7 +47,6 @@ class StreamSubscriberManager {
     return this.subscribers.size;
   }
 
-  /** Every registered subscriber, for checks that cover all open streams. */
   all(): StreamSubscriber[] {
     return Array.from(this.subscribers.values());
   }
@@ -67,9 +60,8 @@ class StreamSubscriberManager {
 export const streamSubscriberManager = new StreamSubscriberManager();
 
 /**
- * Updates the memberships a user's open streams in this process decide every read on: `removedIds` leave them and each
- * of `added` replaces the one of its id. A write may apply it after its commit: the CDC delivery that follows applies
- * it again and changes nothing.
+ * Updates the memberships that decide every read on a user's open streams in this process.
+ * A write may apply it after its commit: the CDC delivery that follows applies it again and changes nothing.
  */
 export function updateStreamMemberships(userId: string, removedIds: string[], added: MembershipBaseModel[] = []): void {
   const replaced = new Set([...removedIds, ...added.map(({ id }) => id)]);
@@ -84,9 +76,8 @@ const spreadMsPerSubscriber = 20;
 const maxSpreadWindowMs = backgroundTierMs.max;
 
 /**
- * A spread window scaled by the organization topic's online audience and DB pool pressure. Identical for every
- * subscriber, so it rides in a change frame's serialize-once body and in the catchup answer, and each client picks a
- * slot in it: for the rows a frame announces, and for the refetch a new generation owes.
+ * A spread window scaled by the organization's online audience and DB pool pressure; each client picks a slot in it.
+ * It is identical for every subscriber: a change frame's body is serialized once for all of them.
  */
 export function computeSpreadWindow(organizationId: string): number {
   const audience = streamSubscriberManager.getByTopic(organizationTopic(organizationId)).length;

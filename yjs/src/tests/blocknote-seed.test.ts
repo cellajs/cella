@@ -2,11 +2,10 @@ import { buildYjsSeed } from 'shared/documents/yjs-seed';
 import { describe, expect, it } from 'vitest';
 import { stateToBlocksJson } from '#/modules/yjs/helpers/description-update';
 
-/** A seed's state, for tests that need a document's first state and not its generation. */
 const seedState = (description: string | null) =>
   buildYjsSeed({ entityType: 'attachment', entityId: '00000000-0000-7000-8000-000000005eed' }, description).state;
 
-/** Blocks → the seed the relay stores → blocks, as materialization reads them. */
+/** Blocks → the seed the relay stores → blocks, read the way materialization reads them. */
 const roundTrip = (blocks: unknown[]) =>
   JSON.parse(stateToBlocksJson(seedState(JSON.stringify(blocks)))) as {
     type: string;
@@ -25,8 +24,7 @@ const block = (type: string, props: Record<string, unknown> = {}, content?: unkn
 
 const text = (t: string) => [{ type: 'text', text: t, styles: {} }];
 
-// Guards schema parity: every custom block/inline type the frontend editor supports
-// must survive blocks → Y.Doc → blocks through the server schema, headless.
+// Every custom block and inline type of the frontend editor must survive blocks → Y.Doc → blocks on the server.
 describe('seed and materialize round-trip', () => {
   it('round-trips default blocks (paragraph, heading, table-free basics)', () => {
     const blocks = [

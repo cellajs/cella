@@ -1,7 +1,4 @@
 import type { Pgoutput } from 'pg-logical-replication';
 
-/**
- * When the transaction of a BEGIN message committed, in Unix milliseconds. Postgres sends microseconds since
- * 2000-01-01; the replication client has already moved them to the Unix epoch.
- */
+/** When a BEGIN's transaction committed, in Unix ms: the replication client gives Unix-epoch microseconds. */
 export const commitTimeMs = (msg: Pgoutput.MessageBegin): number => Number(msg.commitTime.valueOf() / 1000n);

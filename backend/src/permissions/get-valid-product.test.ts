@@ -21,7 +21,7 @@ vi.mock('#/permissions/access', () => ({ accessFrom: vi.fn(() => ({})) }));
 const tenant = 'tenant-a';
 const org = 'org-a';
 
-/** Scope check unit: the entity lookup, permission engine and RLS wrapper are mocked, so only the tenant/organization comparison is under test. */
+/** The lookup, the engine and the RLS wrapper are mocked: the tests cover the organization check and each refusal. */
 describe('getValidProduct request scope', () => {
   const ctx = (scope: Partial<{ tenantId: string; organizationId: string }> = { tenantId: tenant, organizationId: org }) =>
     ({

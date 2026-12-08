@@ -15,24 +15,21 @@ import { log } from '#/utils/logger';
 
 const dbCtx = { var: { db: baseDb } };
 
-/** The context whose list was read, through which connection, and the organization it belongs to. */
 interface ListedContext {
   connection: LtiConnection;
   context: LtiContextModel;
   organization: OrganizationModel;
 }
 
-/** A person the context gave memberships, by their account and the subject its platform knows them by. */
+/** A person the context gave memberships; `subject` is their platform's `sub`. */
 type Person = { userId: string; subject: string };
 
 const organizationRoles: readonly string[] = hierarchy.getRoles('organization');
 
 /**
- * Ends what only the context gave one person after a list of it held them, under the lock a launch and an import of
- * them take. The seat goes too when the person holds nothing else in the organization and its role administers nothing:
- * only the app gives another role. A seat that stays keeps its record, and a later import tries again.
- * @returns The ids of the memberships that ended, empty for none; `connection_gone` once the connection was deleted,
- *   with nothing written.
+ * Ends what only this context gave one person, under the lock a launch and an import of them take.
+ * A seat whose role administers anything stays: only the app gives such a role.
+ * @returns The ids of the ended memberships; `connection_gone`, with nothing written, once the connection is deleted.
  */
 const endPersonLtiMemberships = async (ctx: DbContext, { connection, context, organization }: ListedContext, person: Person, before: string) => {
   if (!(await holdConnection(ctx, { id: connection.id }))) return 'connection_gone';
@@ -53,16 +50,14 @@ const endPersonLtiMemberships = async (ctx: DbContext, { connection, context, or
 interface EndUnlistedOpts {
   /** Every person a complete read of the context's members listed as active. */
   listed: LtiMember[];
-  /** When the read began: a launch or an import that admitted someone since keeps what it gave. */
+  /** When the read began: memberships a launch or an import gave after that moment stay. */
   before: string;
   signal?: AbortSignal;
 }
 
 /**
- * Ends the memberships an LTI context gave the people an earlier list held and a complete read of its members no
- * longer lists as active: a list takes away only what a list held. A person who holds a membership another way, by
- * another context or by a launch alone keeps it. Each person goes in a transaction of their own, and the next launch
- * or import admits them again by the ordinary rules.
+ * Ends the memberships an LTI context gave to people whom a complete read of its members no longer lists as active.
+ * A list takes away only what a list held: a membership from another context or a launch alone stays.
  * @returns `connection_gone` once the connection was deleted, before the next person; `done` otherwise.
  * @throws An abort of `signal` before the next person.
  */

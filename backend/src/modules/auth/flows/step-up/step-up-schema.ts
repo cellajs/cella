@@ -17,10 +17,7 @@ export const stepUpStateSchema = z.object({
   methods: z.array(z.enum(stepUpMethods)).describe('What the user can offer to step up for the tier.'),
 });
 
-/**
- * One proof: a passkey assertion to a step-up passkey challenge, a current TOTP code, or the code a step-up mail
- * carries, which has the authenticator code's format.
- */
+/** One proof: a passkey assertion to a step-up challenge, a current TOTP code or the code of a step-up mail. */
 export const stepUpBodySchema = z.object({
   passkeyData: webAuthnAssertionSchema.optional(),
   totpCode: totpCodeBodySchema.shape.code.optional(),

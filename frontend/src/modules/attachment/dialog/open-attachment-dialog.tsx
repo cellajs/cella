@@ -12,7 +12,7 @@ interface OpenAttachmentDialogParams {
   triggerRef?: TriggerRef;
 }
 
-/** Open resolved cloud or blob attachments without URL-driven dialog state or deep linking; answers the viewer for `updateAttachmentDialog`. */
+/** Opens resolved attachments without URL state or deep linking; returns the viewer for `updateAttachmentDialog`. */
 export function openAttachmentDialog({ attachmentIndex, attachments, triggerRef }: OpenAttachmentDialogParams): OpenedViewer {
   const viewer = <AttachmentsCarousel items={attachments} isDialog itemIndex={attachmentIndex} saveInSearchParams={false} />;
   dialoger.getState().create(
@@ -25,7 +25,7 @@ export function openAttachmentDialog({ attachmentIndex, attachments, triggerRef 
   return viewer;
 }
 
-/** Replaces the items of an opened viewer while it is still open: a close or a later open leaves the dialog alone. */
+/** Replaces the items while `viewer` is still the open dialog's content. */
 export function updateAttachmentDialog(viewer: OpenedViewer, attachments: CarouselItemData[]) {
   const dialog = dialoger.getState().get(attachmentDialogId);
   if (dialog?.open && dialog.content === viewer)

@@ -14,21 +14,19 @@ import { cn } from '~/utils/cn';
 
 const oauthProviderNames = { github: 'GitHub', google: 'Google', microsoft: 'Microsoft' } satisfies Record<BaseOAuthProviders, string>;
 
-/** The providers the app config enables, in its order. */
 export const enabledOAuthProviders = appConfig.enabledOAuthProviders.map((id) => ({
   id,
   name: oauthProviderNames[id],
   icon: (() => <OAuthProviderIcon id={id} />) satisfies IconComponent,
 }));
 
-/** A provider's logo, beside text that names the provider. */
+/** Decorative: text beside the logo names the provider. */
 export function OAuthProviderIcon({ id }: { id: EnabledOAuthProvider }) {
   return (
     <img src={`/static/auth/${id}-icon.svg`} alt="" className={cn('size-4', id === 'github' && 'dark:invert')} loading="lazy" draggable={false} />
   );
 }
 
-/** A way in per enabled provider, worded for `authStep`; none when the strategy is off. */
 export function useOAuthAlternatives(authStep: AuthStep): AuthAlternative[] {
   const { t } = useTranslation();
   const { tokenId, redirect } = useSearch({ from: '/_public/auth/authenticate' });
@@ -36,7 +34,7 @@ export function useOAuthAlternatives(authStep: AuthStep): AuthAlternative[] {
 
   const [loadingProvider, setLoadingProvider] = useState<EnabledOAuthProvider | null>(null);
 
-  // Back from the provider can restore this page from the back/forward cache, still loading.
+  // Going back from the provider can restore this page from the back/forward cache, still loading.
   useEventListener('pageshow', (event) => {
     if (event.persisted) setLoadingProvider(null);
   });
@@ -47,7 +45,7 @@ export function useOAuthAlternatives(authStep: AuthStep): AuthAlternative[] {
     setLoadingProvider(provider);
     const params = new URLSearchParams();
 
-    // Only forward an explicit deep link: a default reads as explicit server-side and skips the welcome page for new users.
+    // Forward only an explicit deep link: the server takes a default as explicit and skips a new user's welcome page.
     const redirectPath = safeRedirectPath(redirect);
     if (redirectPath) params.set('redirectPath', redirectPath);
 

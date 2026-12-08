@@ -26,11 +26,7 @@ const accountAvatar = 'https://avatars.example.test/pending-account.png';
 /** An address no account holds. */
 const newcomer = 'pending-newcomer@security-test.com';
 
-/**
- * Anyone can create a tenant with an organization and invite any address to it, so the inviter is the attacker here: an
- * invitation must look the same whether an account holds the address or not. Only a member who may invite sees who is
- * invited (`cella/docs/PERMISSIONS.md`, What members see).
- */
+/** An invitation looks the same whether an account holds the address or not: anyone may invite any address. */
 describe('Pending invitations list', async () => {
   const call = await createAppClient();
   let organization: { id: string; tenantId: string };
@@ -54,7 +50,7 @@ describe('Pending invitations list', async () => {
       headers: { ...defaultHeaders, Cookie: inviter.sessionCookie },
     });
 
-  /** A response with each outcome's address left out: the address is the inviter's own input, the rest is the answer. */
+  /** The response minus each outcome's address, which is the inviter's own input. */
   const answer = (data: unknown) => {
     const { outcomes, ...rest } = data as { outcomes: { email: string }[] };
     return { ...rest, outcomes: outcomes.map(({ email: _, ...outcome }) => outcome) };
@@ -111,7 +107,6 @@ describe('Pending invitations list', async () => {
     expect(toAccount.response.status).toBe(204);
     expect(toNewcomer.response.status).toBe(204);
 
-    // Each resend mailed the invited address itself.
     expect(
       sentMails()
         .map(({ recipient }) => recipient.email)

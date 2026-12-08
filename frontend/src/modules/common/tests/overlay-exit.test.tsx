@@ -39,7 +39,6 @@ afterEach(async () => {
   Reflect.deleteProperty(Element.prototype, 'getAnimations');
 });
 
-/** Presses Escape inside the open popup, the way Base UI's dismiss handling expects it. */
 async function pressEscape() {
   const popup = document.querySelector('[role="dialog"]') as HTMLElement;
   await act(async () => {
@@ -49,7 +48,7 @@ async function pressEscape() {
   await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
 }
 
-/** Holds Base UI exits until the returned function runs: jsdom has no getAnimations, so an exit otherwise ends at once. */
+/** Holds Base UI exits until the returned function runs: in jsdom, without `getAnimations`, an exit ends at once. */
 function holdExits() {
   let finish = () => {};
   const finished = new Promise<void>((resolve) => {
@@ -66,7 +65,6 @@ function holdExits() {
   };
 }
 
-/** Opens a sheet with a focusable button inside, returning focus to `trigger` on close. */
 async function openSheetWithButton(trigger: HTMLElement) {
   await act(async () => {
     sheeter.getState().create(<button type="button">Inside</button>, { id: 'sheet', side: 'left', triggerRef: { current: trigger }, title: 'Sheet' });

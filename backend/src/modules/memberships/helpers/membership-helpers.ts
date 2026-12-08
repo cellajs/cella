@@ -11,10 +11,7 @@ import {
 } from 'shared';
 import type { MembershipEntity } from '#/lib/module';
 
-/**
- * Role for an auto-created associated membership (menuStructure): the invited role carries over
- * when `carryRole` is set and valid, else the target vocabulary's least-privileged (last) role.
- */
+/** The invited role when `carryRole` is set and the channel type has it, else the type's least-privileged role. */
 export const resolveAssociatedMembershipRole = (
   channelType: string,
   invitedRole: string,
@@ -26,11 +23,7 @@ export const resolveAssociatedMembershipRole = (
   return carried ?? resolved.getLeastPrivilegedRole(channelType);
 };
 
-/**
- * Role for the auto-created organization membership, from the source channel's `organizationRoles`
- * map. No implicit fallback: a channel that auto-creates organization rows must declare the complete
- * map (config-time validation makes a miss here a programming error, not a data-dependent one).
- */
+/** Organization role the source channel's `organizationRoles` names; config validation makes a missing entry a bug. */
 export const resolveOrganizationMembershipRole = (
   sourceChannelType: string,
   invitedRole: string,
@@ -46,7 +39,7 @@ export const resolveOrganizationMembershipRole = (
   return explicit;
 };
 
-/** The organization roles a membership below the organization brings along: those some channel's `organizationRoles` names. */
+/** Organization roles a membership below the organization can bring along, from every channel's `organizationRoles`. */
 export const broughtAlongOrganizationRoles = (hierarchy: EntityHierarchy = appHierarchy): ReadonlySet<string> =>
   new Set(
     hierarchy.channelTypes.flatMap((channelType) =>
@@ -54,7 +47,6 @@ export const broughtAlongOrganizationRoles = (hierarchy: EntityHierarchy = appHi
     ),
   );
 
-/** A channel's parent in `menuStructure`, whose membership one below it brings along. */
 interface MenuParent<C extends string = ChannelEntityType> {
   channelType: C;
   carryRole: boolean;
@@ -67,18 +59,13 @@ export const findMenuParent = (channelType: string): MenuParent | null => {
   return { channelType: relation.entityType, carryRole: relation.carryRole === true };
 };
 
-/** A membership above a channel that a membership in it brings along. */
 interface BroughtAlong<C extends string> {
   channelType: C | 'organization';
   channelId: string;
   role: EntityRole;
 }
 
-/**
- * The memberships above a channel that a membership in it at `role` brings along, inserted when the member lacks them:
- * the organization's, at the role the channel's `organizationRoles` names, and the menu parent's, at the role
- * `resolveAssociatedMembershipRole` gives it.
- */
+/** The organization and menu parent memberships that a membership in the channel at `role` brings along. */
 export const membershipsBroughtAlong = <C extends string = ChannelEntityType>(
   channel: { entityType: string; organizationId?: unknown } & Record<string, unknown>,
   role: string,
@@ -99,9 +86,8 @@ export const membershipsBroughtAlong = <C extends string = ChannelEntityType>(
 };
 
 /**
- * The channel id columns a membership of the entity carries: the entity's own id under its type's column, plus each one
- * the row holds, null for an ancestor level the row leaves empty.
- * @throws Error for a row below the organization without an `organizationId`: a partial row, since every channel table requires it.
+ * The entity's channel id columns for a membership: its own id plus its ancestors', null for an empty ancestor level.
+ * @throws Error for a row below the organization without `organizationId`: every channel table requires it.
  */
 export const channelIdColumnsOf = (entity: MembershipEntity): { organizationId: string } & Partial<ChannelIdColumns> => {
   const columns: Partial<ChannelIdColumns> = {};
@@ -115,9 +101,6 @@ export const channelIdColumnsOf = (entity: MembershipEntity): { organizationId: 
   return { ...columns, organizationId };
 };
 
-/**
- * Whether a new invitation to the channel starts `held`, waiting for its publish: one to a draft channel, its mail
- * unsent and its invitee kept out, unless its role is one of the channel's prepare roles (`drafts.prepareRoles`).
- */
+/** Whether a new invitation starts `held` until the channel's publish, its mail unsent and its invitee kept out. */
 export const isHeldInvitation = (channelType: ChannelEntityType, channel: { publishedAt: string | null }, role: EntityRole) =>
   channel.publishedAt === null && !appHierarchy.getPrepareRoles(channelType).includes(role);

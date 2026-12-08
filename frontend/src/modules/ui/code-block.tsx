@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 import { cn } from '~/utils/cn';
 
-/** Frame around code. `not-prose` keeps the typography plugin's `pre` styles out of a docs body. */
+/** `not-prose` keeps the typography plugin's `pre` styles out of a docs body. */
 export function CodeBlock({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
@@ -12,7 +12,6 @@ export function CodeBlock({ className, ...props }: ComponentProps<'div'>) {
   );
 }
 
-/** Floats its buttons over the frame's top corner, shown on hover and focus, always on a touch screen. */
 export function CodeBlockActions({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
@@ -26,7 +25,7 @@ export function CodeBlockActions({ className, ...props }: ComponentProps<'div'>)
   );
 }
 
-/** The `pre`; children bring their own `code`, highlighted with `code-theme.ts`. Focusable so a keyboard can scroll it sideways. */
+/** Children bring their own `code`, highlighted with `code-theme.ts`. */
 export function CodeBlockContent({ className, ...props }: ComponentProps<'pre'>) {
   return (
     <pre

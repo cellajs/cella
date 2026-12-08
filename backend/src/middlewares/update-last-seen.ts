@@ -7,16 +7,10 @@ import { log } from '#/utils/logger';
 
 const throttleMs = 5 * 60 * 1000;
 
-/**
- * When each actor was last stamped. An entry expires with its throttle window, so memory holds the recently active
- * actors alone; past capacity the oldest entry goes, and that actor is stamped again early.
- */
+/** When each actor was last stamped; past `maxSize` the oldest entry goes, and that actor is stamped again early. */
 const lastStamped = new TTLCache<number>({ maxSize: 50_000, defaultTtl: throttleMs });
 
-/**
- * Writes lastSeenAt at most once per throttleMs, deciding from memory. The write is fire-and-forget: a failed one is
- * logged and the actor waits out the window like any other, so a database fault adds no write per request.
- */
+/** Writes `lastSeenAt` at most once per `throttleMs`; a failed write is not retried within the window. */
 export const updateLastSeenAt = (actorId: string): void => {
   const now = Date.now();
   const last = lastStamped.get(actorId);

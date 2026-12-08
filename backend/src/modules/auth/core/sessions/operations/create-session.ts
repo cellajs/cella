@@ -30,14 +30,12 @@ import { TimeSpan } from '#/utils/time-span';
 /** Sessions are written on the base pool: tests and scripts create them without a request. */
 const dbCtx = { var: { db: baseDb } };
 
-/** How long a session lasts; the cookie that carries it expires with it. */
+/** How long a session lasts; its cookie expires with the session. */
 export const sessionLifetime = new TimeSpan(1, 'w');
 
 /**
- * Revokes the user's oldest live sessions of one kind beyond its cap before a sign-in inserts one: embedded sessions
- * count against `maxEmbeddedSessionsPerUser` and never push out an ordinary one. Regular and mfa sessions count
- * together, since an mfa session is the full session of a user with MFA on. Concurrent sign-ins may exceed the cap by
- * one.
+ * Revokes the oldest live sessions over the cap before a sign-in inserts one; embedded sessions have their own cap.
+ * Concurrent sign-ins may exceed the cap by one.
  */
 export const revokeExcessSessions = async (userId: string, { embedded = false }: { embedded?: boolean } = {}): Promise<void> => {
   const cap = embedded ? appConfig.maxEmbeddedSessionsPerUser : appConfig.maxSessionsPerUser;
@@ -47,11 +45,7 @@ export const revokeExcessSessions = async (userId: string, { embedded = false }:
   await revokeSessions(dbCtx, { userId, sessionIds: excess.map(({ id }) => id), reason: 'session_cap', by: null });
 };
 
-/**
- * Enrolls the browser and, when the user has not signed in from it before, returns its hash with the sign-in that preceded this
- * one (null for a brand-new account). Must run before lastSignInAt is overwritten. A failure here never fails the sign-in, but it
- * is loud: without enrollment no new sign-in notice ever goes out.
- */
+/** Must run before `lastSignInAt` changes; a failure skips the new sign-in notice and never fails the sign-in. */
 const enrollNewDevice = async (userId: string, deviceId: string): Promise<NewDevice | null> => {
   try {
     const { deviceIdHash, isNew } = await enrollDevice(userId, deviceId);
@@ -66,23 +60,19 @@ const enrollNewDevice = async (userId: string, deviceId: string): Promise<NewDev
 
 /** What a sign-in may record on the session besides its method. */
 export interface SessionExtras {
-  /** The second factor an MFA completion presented, or `sso` for an institution's asserted MFA: the session starts stepped up by it. */
+  /** Starts the session stepped up: the second factor of an MFA completion, or `sso` for an institution's MFA. */
   steppedUpVia?: StepUpProof | null;
-  /** When that proof was made, an ISO timestamp; default now. An institution's MFA dates from its authentication. */
+  /** ISO time of the step-up proof, default now; an institution's MFA dates from its authentication. */
   steppedUpAt?: string;
   /** The connection (an institution's trust) an SSO sign-in came through. */
   connectionId?: string | null;
   /** When the session ends, within `sessionLifetime`: a demo session ends with its tenant. */
   expiresAt?: string;
-  /** The browser key of the partition an embedded session lives in, which the session then counts only beside. */
+  /** The browser key of an embedded session's partition; such a session counts only against the embedded cap. */
   browserKey?: string;
 }
 
-/**
- * Stores a session for the user and returns what its cookies need: the random token, which exists only there, since the
- * row keeps its hash, and for a session that starts stepped up the content of its step-up cookie. `strategy` is the
- * method that started the sign-in; a second factor goes in `steppedUpVia`. Database only, so it runs without a request.
- */
+/** Stores a session and returns what its cookies need; the row keeps only the token's hash, never the raw token. */
 export const createSession = async (
   user: Pick<UserModel, 'id'>,
   context: SignInContext,
@@ -92,7 +82,7 @@ export const createSession = async (
 ) => {
   const { rawIp, regionCode, asn, device, deviceId } = context;
 
-  // Pseudonymize network identity. Raw IP is never persisted.
+  // The raw IP is never persisted.
   const subnet = rawIp ? toSubnet(rawIp) : null;
 
   const { raw: sessionToken, hash: secretHash } = newHashedToken();
@@ -125,8 +115,7 @@ export const createSession = async (
     connectionId,
   };
 
-  // Repeated sign-ins do not stack up: a browser holds at most one live ordinary session. A launch records no device
-  // and replaces none: every frame of the person keeps its own session.
+  // A browser holds at most one live ordinary session; a launch records no device and replaces no session.
   if (session.deviceIdHash) {
     const replaced = await findLiveSessionsHeldByUser(dbCtx, { userId: user.id, embedded: false, deviceIdHash: session.deviceIdHash });
     await revokeSessions(dbCtx, { userId: user.id, sessionIds: replaced.map(({ id }) => id), reason: 'replaced', by: null });
@@ -148,7 +137,7 @@ interface StartSessionOpts {
   extras: SessionExtras;
 }
 
-/** Stores a session after the system admin's address check and sends the sign-in notices; returns what `createSession` returns. */
+/** Stores a session once a system admin passes the IP allow-list, then sends the sign-in notices. */
 const startSession = async (ctx: Context<Env>, user: UserModel, { strategy, kind, extras }: StartSessionOpts) => {
   const isSystemAdmin = !!(await findSystemRole(dbCtx, { userId: user.id, role: 'admin' }));
 
@@ -169,11 +158,7 @@ const startSession = async (ctx: Context<Env>, user: UserModel, { strategy, kind
   return created;
 };
 
-/**
- * Signs the user in on this browser: stores a session, sets its cookie and sends the sign-in notices. The session the
- * request presents in that cookie ends, another account's too; a provider callback arrives cross-site without the
- * Strict cookie. An embedded session stays as it is.
- */
+/** Signs the user in on this browser and ends the ordinary session the request presents, another account's too. */
 export const setUserSession = async (
   ctx: Context<Env>,
   user: UserModel,
@@ -191,21 +176,14 @@ export const setUserSession = async (
   if (stepUpCookie) setAuthCookie(ctx, 'session-step-up', stepUpCookie, stepUpWindow);
 };
 
-/**
- * Starts an embedded session for the user after an LTI launch, with the connection and the browser key recorded, and
- * returns its token for the frame's memory. It starts stepped up for nothing and no MFA challenge: the launch is the
- * proof. No ordinary session ends.
- */
+/** Starts an embedded session from an LTI launch, with no MFA challenge or step-up, and ends no ordinary session. */
 export const setEmbeddedSession = async (
   ctx: Context<Env>,
   user: UserModel,
   { connectionId, browserKey }: { connectionId: string; browserKey: string },
 ) => (await startSession(ctx, user, { strategy: 'lti', kind: 'regular', extras: { connectionId, browserKey } })).sessionToken;
 
-/**
- * The browser key of this partition, kept from its cookie or set there at a first launch, and refreshed to outlive
- * the session a launch starts. Two first launches at the same moment each set one, and the earlier frame's is lost.
- */
+/** Refreshes or sets this partition's browser key; of two first launches at once, the earlier frame's key is lost. */
 export const keepBrowserKey = (ctx: Context<Env>) => {
   const browserKey = getAuthCookie(ctx, 'embedded-browser-key') ?? newHashedToken().raw;
   setAuthCookie(ctx, 'embedded-browser-key', browserKey, sessionLifetime);

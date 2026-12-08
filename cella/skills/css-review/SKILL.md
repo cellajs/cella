@@ -58,6 +58,6 @@ Scope comes from `fileScope` in [tools/lib.mjs](./tools/lib.mjs), against the up
 
 What does not carry over from the template:
 
-- **Conclusions about usage.** An app may emit an attribute the template only reads, or call a prop the template never passes. In the template, deleting a hook needs the grep across apps and counts as breaking.
+- **Conclusions about usage.** An app may emit an attribute the template only reads, or call a prop the template never passes. Deleting a hook needs the grep across apps and counts as breaking.
 - **Performance rankings.** Measure the app's own heavy surface; a static read of it is a lead.
 - **New classes.** An app writes its own `@utility` and `@custom-variant` blocks in `tailwind.app.css`, the stylesheet that imports the template's `tailwind.css`. `cn.ts` belongs to the template. A repeated set in an app follows the template's order (frontend README, Class strings), and a plain CSS class takes no variants.

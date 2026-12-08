@@ -23,7 +23,7 @@ describe('Self update', async () => {
     expect((await call(updateMe, { body: { givenName: 'Anna' }, headers })).response.status).toBe(200);
     expect(await nameOf(user.id)).toBe('Anna Smith');
 
-    // A cleared first name leaves the name too.
+    // A cleared first name is dropped from the name too.
     expect((await call(updateMe, { body: { givenName: null }, headers })).response.status).toBe(200);
     expect(await nameOf(user.id)).toBe('Smith');
   });

@@ -12,10 +12,9 @@ export interface Federation extends FederationConfig {
   redirectUri: string;
 }
 
-/** Whether the key names a federation of `appConfig.federations`; `isFederationConfigured` says whether this deployment holds its client. */
+/** Whether the key names a federation of `appConfig.federations`; this deployment may still lack its client. */
 export const isFederationKey = (key: string | null): key is FederationKey => key !== null && Object.hasOwn(appConfig.federations, key);
 
-/** The client id and secret of a federation, from `SSO_<KEY>_CLIENT_ID` and `SSO_<KEY>_CLIENT_SECRET`. */
 const clientOf = (key: FederationKey) => {
   const values: Record<string, unknown> = env;
   const read = (suffix: string) => {

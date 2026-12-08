@@ -9,7 +9,6 @@ import { otel } from '#/lib/tracing';
 /** A skipped or cut read logs at most this often; development collects every 5 s. */
 const failureLogIntervalMs = 60_000;
 
-/** The states `postgresql.backends` splits on. */
 const backendStates = ['active', 'idle', 'idle in transaction', 'other'] as const;
 
 interface SlotRow {
@@ -43,8 +42,8 @@ interface StatisticsRow {
 }
 
 /**
- * One statement, so the statement timeout bounds the whole read. A client backend of another role reads with a null
- * `backend_type` and state without `pg_read_all_stats`: a row with a database and a role is counted as one, in `other`.
+ * One statement, for `statement_timeout` to bound the whole read.
+ * Without `pg_read_all_stats`, another role's sessions show no type, state, wait or transaction, and count in `other`.
  */
 const statisticsQuery = `
   SELECT d.datname AS name,
@@ -73,14 +72,13 @@ const statisticsQuery = `
   ) a
   WHERE d.datname = current_database()`;
 
-/** Why a collection reports no statistics. */
 class SkippedRead extends Error {}
 
-/** Whether a connection asked for after its time is still awaited: no second request queues behind it. */
+/** True while a timed-out connection request is still pending; no second request queues behind it. */
 let lateConnectPending = false;
 
 /**
- * A connection of the pool within `ms`. One that arrives later goes back at once.
+ * A pool connection within `ms`; a connection that arrives later goes back to the pool at once.
  * @throws SkippedRead when none comes in time, or while an earlier late one is still awaited.
  */
 async function connectWithin(pool: Pool, ms: number): Promise<PoolClient> {
@@ -102,7 +100,6 @@ async function connectWithin(pool: Pool, ms: number): Promise<PoolClient> {
   throw new SkippedRead(`no connection of the runtime pool came within ${ms}ms`);
 }
 
-/** Reads the statistics on a connection of its own, the connection wait and the statement each bounded. */
 async function readStatistics(pool: Pool, connectMs: number, statementMs: number): Promise<StatisticsRow> {
   const client = await connectWithin(pool, connectMs);
   let failed = false;
@@ -120,18 +117,7 @@ async function readStatistics(pool: Pool, connectMs: number, statementMs: number
   }
 }
 
-/**
- * Reports the database's statistics at every metric collection: the server's client sessions by state against its
- * connection limit, the oldest transaction and the sessions waiting for a lock among them, and this database's size,
- * transaction and deadlock counters, transaction id age and the WAL its replication slots hold.
- *
- * Each collection reads on the runtime pool, untraced, within the time the SDK gives a callback: a read that gets no
- * connection in time or runs out of time reports nothing and logs once a minute at most.
- *
- * A role without `pg_read_all_stats` sees another role's client sessions without their state, wait or transaction:
- * they count as `other`, together with the few database-bound background workers it cannot tell apart from them (the
- * pg_cron launcher), and the oldest transaction and the lock waits cover the role's own sessions alone.
- */
+/** Reports the database's statistics at every metric collection; a read that runs out of time reports nothing. */
 export function registerPostgresMetrics(): void {
   const pool: unknown = baseDb.$client;
   if (!isPool(pool)) return;

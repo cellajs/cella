@@ -9,7 +9,7 @@ const storageLowUsedRatio = 0.9;
 const warnedKey = `${appConfig.slug}:storage-low-warned`;
 let warnedHere = false;
 
-/** True once this tab session showed the warning; a reload keeps it, so each boot's eviction does not repeat it. */
+/** True once this tab session warned; a reload keeps it, and each boot's eviction does not warn again. */
 function hasWarned(): boolean {
   if (warnedHere) return true;
   try {
@@ -24,20 +24,18 @@ function markWarned() {
   try {
     sessionStorage.setItem(warnedKey, '1');
   } catch {
-    // Storage blocked: the module flag holds it for this page.
+    // Storage blocked: `warnedHere` alone remembers the warning for this page.
   }
 }
 
-/** Whether an estimate says the device runs low on storage; unknown sizes are not low. */
 function isStorageLow({ usage, quota }: StorageEstimate): boolean {
   if (usage === undefined || !quota) return false;
   return quota - usage < storageLowFreeBytes || usage / quota > storageLowUsedRatio;
 }
 
 /**
- * Runs after each eviction of stored documents: warns once per session when the device runs low on storage, or when
- * the stored documents reached their limits with nothing left to evict, since every one holds unsynced edits. Edits
- * stored here survive a closed tab only while there is room for them.
+ * Edits stored on the device survive a closed tab only while there is room for them.
+ * `limitsReached`: the stored documents hit their limits and none can be evicted, since each holds unsynced edits.
  */
 export async function warnOnStoragePressure({ limitsReached = false }: { limitsReached?: boolean } = {}): Promise<void> {
   if (hasWarned()) return;

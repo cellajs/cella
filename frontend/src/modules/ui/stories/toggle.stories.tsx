@@ -20,10 +20,9 @@ export default meta;
 
 type Story = StoryObj<typeof Toggle>;
 
-/** The default form of the toggle. */
 export const Default: Story = {};
 
-/** Use the text element to add a label to the toggle. */
+/** Text beside the icon labels the toggle. */
 export const WithText: Story = {
   render: (args) => (
     <Toggle {...args}>
@@ -34,11 +33,7 @@ export const WithText: Story = {
   args: { 'aria-label': 'Toggle italic' },
 };
 
-/**
- * Use the `sm` size for a smaller toggle, suitable for interfaces needing
- * compact elements without sacrificing usability.
- */
+/** The `sm` size suits interfaces that need compact elements. */
 export const Small: Story = { args: { size: 'sm' } };
 
-/** Add the `disabled` prop to prevent interactions with the toggle. */
 export const Disabled: Story = { args: { disabled: true } };

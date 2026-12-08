@@ -54,12 +54,7 @@ async function backgroundLoad(vu: PropagationVu, product: BenchProduct, perSecon
   );
 }
 
-/**
- * One writer edits one row at a time and one reader views its channel (reads what it hears at once). Each sample counts
- * from the writer's call to three independent observations: the writer's answer, the reader's change frame naming the
- * edit, and the reader's read returning the new value. The next edit waits until the reader holds the last one, and
- * `gapMs` longer. With `loadPerSecond`, background writers edit other rows meanwhile.
- */
+/** Times one row's edits from the writer's call to its answer, the reader's change frame and the reader's read. */
 export async function runPropagation(
   vu: PropagationVu,
   product: BenchProduct,
@@ -106,7 +101,7 @@ export async function runPropagation(
         vu.counter('sync.lost');
         continue;
       }
-      // At rest each probe is the first change after a quiet interval: the API sends that one at once.
+      // At rest each probe is the first change after a quiet interval, and the API sends such a change at once.
       if (gapMs > 0) await vu.think(vu.short ? Math.min(gapMs, 100) : gapMs);
       if (i < skipped) continue;
       vu.histogram('sync.accepted_ms', acceptedAt - current.sentAt);

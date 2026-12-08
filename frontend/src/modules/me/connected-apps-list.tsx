@@ -10,7 +10,6 @@ import { Accordion } from '~/modules/ui/accordion';
 import { Button } from '~/modules/ui/button';
 import { dateShort } from '~/utils/date-short';
 
-/** The OAuth consents of the current user: MCP clients and registered apps. */
 export function ConnectedAppsList() {
   const { t } = useTranslation();
   const items = useSuspenseQuery(meConnectedAppsQueryOptions()).data.results;

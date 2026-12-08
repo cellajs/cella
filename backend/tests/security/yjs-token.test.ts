@@ -20,11 +20,7 @@ setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
 const TOKEN_TTL_MS = 90 * 1000;
 
-/**
- * The relay trusts every claim of a Yjs token without asking the backend: a token names one entity the caller may
- * update, with the tenant and organization of its row, and lives 90 seconds. The route is tenant- and
- * organization-guarded and checks update on the row itself.
- */
+/** The relay trusts every claim of a Yjs token: the backend signs a token only for an entity the caller may update. */
 describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', async () => {
   assumeMemberAttachmentPolicy({ read: 1, update: 'own', delete: 'own' });
   const call = await createAppClient();
@@ -34,9 +30,9 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
   let ownersAttachment: Awaited<ReturnType<typeof seedAttachment>>;
   let membersAttachment: Awaited<ReturnType<typeof seedAttachment>>;
   let otherTenantAttachment: Awaited<ReturnType<typeof seedAttachment>>;
-  /** The row the probe module closes to collaborative editing, as a deadline closes a submission. */
+  /** The row the probe module closes to collaborative editing. */
   let closedId: string | undefined;
-  /** A row of this name is closed too: a field a write may change together with the description. */
+  /** A row with this name is closed too: `name` is a field one write can change together with the description. */
   const closedName = 'Closed';
 
   const tokenFor = (cookie: string, scope: { tenantId: string; organizationId: string }, entityId: string) =>
@@ -74,7 +70,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
     const { data, response } = await tokenFor(owner.sessionCookie, ownScope(), ownersAttachment.id);
     expect(response.status).toBe(200);
 
-    // The relay's check: the public half of the backend's key, the only key the relay holds.
+    // Verifies as the relay does: the relay holds only the public half of the backend's key.
     const verified = verifyYjsToken((data as { token: string }).token, yjsTokenVerifyKey(testYjsTokenPublicKey));
     if (!verified.ok) throw new Error(`token did not verify: ${verified.reason}`);
     const { exp, ...claims } = verified.payload;
@@ -88,12 +84,10 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
     expect(exp).toBeGreaterThanOrEqual(before + TOKEN_TTL_MS);
     expect(exp).toBeLessThanOrEqual(Date.now() + TOKEN_TTL_MS);
 
-    // A member edits what they created.
     expect((await tokenFor(member.sessionCookie, ownScope(), membersAttachment.id)).response.status).toBe(200);
   });
 
   it('must not sign a token for an entity the caller may not update', async () => {
-    // Members update their own attachments only ('own' in the permission config).
     const { data, error, response } = await tokenFor(member.sessionCookie, ownScope(), ownersAttachment.id);
     await expectRefusal({ response, error }, 403, 'forbidden');
     expect(data).toBeUndefined();
@@ -139,11 +133,11 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
       });
     const lastWords = paragraph('last words');
     try {
-      // Open as stored: the write that closes it takes its description too.
+      // The stored row is open: the write that closes the row also saves its description.
       expect((await write({ name: closedName, description: lastWords })).response.status).toBe(200);
       expect((await attachment.read())?.description).toBe(lastWords);
 
-      // Closed as stored: a write that reopens it in the same request is refused whole.
+      // The stored row is closed: a write that also reopens the row is refused whole.
       const { error, response } = await write({ name: 'Reopened', description: paragraph('too late') });
       await expectRefusal({ response, error }, 403, 'forbidden');
       expect((await attachment.read())?.description).toBe(lastWords);
@@ -153,7 +147,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
   });
 
   it("must not sign a token for another tenant's entity", async () => {
-    // Through that tenant's path, the tenant guard refuses.
+    // Through the other tenant's path, the tenant guard refuses.
     const viaTheirPath = await tokenFor(
       owner.sessionCookie,
       { tenantId: other.tenantId, organizationId: other.organization.id },
@@ -162,7 +156,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
     await expectRefusal(viaTheirPath, 403, 'forbidden');
     expect(viaTheirPath.data).toBeUndefined();
 
-    // Through the caller's own path, the row is outside the request's scope and reads as missing.
+    // Through the caller's own path, the row is outside the request's tenant and reads as missing.
     const viaOwnPath = await tokenFor(owner.sessionCookie, ownScope(), otherTenantAttachment.id);
     await expectRefusal(viaOwnPath, 404, 'not_found');
     expect(viaOwnPath.data).toBeUndefined();
@@ -175,7 +169,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
     await expectRefusal({ response, error }, 403, 'forbidden');
     expect(data).toBeUndefined();
 
-    // Positive control: a system admin whose membership grants update gets one, as the relay would accept.
+    // Positive control: a system admin whose membership grants update gets a token the relay would accept.
     const member = await createOrganizationAdminUser('yjs-token-sysadmin-member@security-test.com', owner.organization.id, adminRole, owner.tenantId);
     await getAdminDb('yjs token test').insert(systemRolesTable).values({ id: member.id, userId: member.id, role: 'admin' });
     const memberCookie = await createTestSession(member);

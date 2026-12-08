@@ -22,18 +22,14 @@ interface SigningKey {
   privateKey: CryptoKey | Uint8Array;
 }
 
-/** A key pair minted as the keystore mints one, whose row is gone: a key taken out of the keystore. */
+/** A key minted like the keystore's keys but with no row: a key taken out of the keystore. */
 async function removedKey(): Promise<SigningKey> {
   const { privateKey, publicKey } = await generateKeyPair('RS256');
   const kid = await calculateJwkThumbprint({ ...(await exportJWK(publicKey)), alg: 'RS256', use: 'sig' });
   return { kid, privateKey };
 }
 
-/**
- * Whoever holds a private signing key mints any token they like. Taking a key out of the keystore is what revokes its
- * tokens: the verifier knows only the keys the keystore holds. A rotation keeps the retired signer as `previous`, and
- * the rotation after it takes that key out.
- */
+/** The verifier trusts only keys the keystore holds; a retired key stays as `previous` for one more rotation. */
 describe('signing key rotation', async () => {
   const call = await createAppClient();
   let current: SigningKey;
@@ -46,10 +42,7 @@ describe('signing key rotation', async () => {
 
   afterEach(async () => await clearSecurityTestData());
 
-  /**
-   * A well-formed service token for a live API key, as the authorization server mints one for `client_credentials`,
-   * signed with `key`: what the holder of a leaked key forges.
-   */
+  /** A well-formed service token for a live API key, signed with `key` as the holder of a leaked key would. */
   async function forgedServiceToken(key: SigningKey) {
     const org = await createTestOrganization();
     const admin = await createFactorOrgUser(call, org.tenantId, org.id, `admin-${nanoid(8)}`, adminRole);
@@ -70,8 +63,7 @@ describe('signing key rotation', async () => {
     expect(await forgedServiceToken(await removedKey())).toMatchObject({ status: 401, error: { reason: 'invalid_token' } });
   });
 
-  // A row the runtime role can insert: its ciphertext is a real key's, copied, since only a holder of the encryption key
-  // writes one that decrypts.
+  // The runtime role can insert this row, but without the encryption key only a copied real ciphertext decrypts.
   it('must not act via a token signed by a key planted in the keystore', async () => {
     const planted = await removedKey();
     const [real] = await baseDb.select().from(signingKeysTable).where(eq(signingKeysTable.status, 'current'));
@@ -88,7 +80,6 @@ describe('signing key rotation', async () => {
     expect(await forgedServiceToken(current)).toMatchObject({ status: 200 });
   });
 
-  /** Makes the next rotation due, as the passing of the rotation period does. */
   async function ageNextKey() {
     await baseDb
       .update(signingKeysTable)

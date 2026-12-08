@@ -4,9 +4,8 @@ import { organizationsTable } from '#/modules/organization/organization-db';
 import { usersTable } from '#/modules/user/user-db';
 
 /**
- * A user's last active day in an organization and the active day before it, in the organization's zone, which a
- * request span names (`middlewares/active-days.ts`). The pair outlives a membership: a member who returns reads as
- * returning. It goes with the user row and with the organization. Per user: no tenant policy, no CDC.
+ * A user's last two active days in an organization, in the organization's zone; the pair outlives a membership.
+ * Per user: no tenant policy, no CDC.
  */
 export const activeDaysTable = snakeCase.table(
   'active_days',

@@ -4,14 +4,14 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { idbKvStorage } from '~/query/idb-kv-storage';
 
-/** How much of the organizations' files this device keeps for offline use, in slider order. */
+/** The slider shows the tiers in this order. */
 export const offlineFilesTiers = ['off', 'previews', 'recent', 'all'] as const;
 export type OfflineFilesTier = (typeof offlineFilesTiers)[number];
 
 export interface OfflineFilesRules {
   /** Thumbnail and preview variants. */
   previews: boolean;
-  /** The file as the viewer shows it: the converted variant, else the original. */
+  /** The file in the variant the viewer shows: converted, else original. */
   files: boolean;
   /** Bytes the downloads may take on this device; the newest attachments are kept. */
   budget: number;
@@ -26,7 +26,6 @@ const tierRules: Record<OfflineFilesTier, OfflineFilesRules> = {
   all: { previews: true, files: true, budget: Number.POSITIVE_INFINITY },
 };
 
-/** What a tier keeps; `localBlobStorage.maxTotalSize` caps every budget. */
 export const offlineFilesRules = (tier: OfflineFilesTier): OfflineFilesRules => {
   const rules = tierRules[tier];
   return { ...rules, budget: Math.min(rules.budget, appConfig.localBlobStorage.maxTotalSize) };
@@ -66,5 +65,4 @@ export const useOfflineFilesStore = create<OfflineFilesState>()(
 
 export { useOfflineFilesStore as offlineFilesStore };
 
-/** The tier the download service works to now. */
 export const currentOfflineFilesTier = (): OfflineFilesTier => useOfflineFilesStore.getState().tier ?? defaultOfflineFilesTier();

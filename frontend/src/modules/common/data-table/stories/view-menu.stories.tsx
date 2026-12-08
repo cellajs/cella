@@ -11,7 +11,7 @@ const selected = [{ id: 't1' }, { id: 't2' }];
 const onExport = fn();
 const fetchRows = fn(async () => ({ results: [], totalSize: 0 }));
 
-/** A View menu whose table exports through its own dialog: one Export group whose item names the format and whose note counts the rows it exports. */
+/** A View menu whose table exports through its own dialog. */
 function ZipViewMenu() {
   return (
     <>
@@ -21,7 +21,7 @@ function ZipViewMenu() {
   );
 }
 
-/** A template table's View menu: a CSV of every row, read from the server, and one of the selection, written from memory. */
+/** A View menu with CSV exports: every row read from the server, and the selection from memory. */
 function MembersTableViewMenu({ count, selectedRows }: { count: number; selectedRows: { id: string }[] }) {
   return (
     <>

@@ -1,7 +1,7 @@
 import { i18n } from '../../../../emails/i18n';
 import { escapeString } from '../../../../emails/renderer/escape-string';
 
-/** One channel's part of a digest: its quoted lines, and `overflow`, the rows past them it counts as "and N more". */
+/** One channel's part of a digest; `overflow` counts the rows past `lines`, shown as "and N more". */
 export interface DigestSection {
   channelId: string;
   channelName: string;
@@ -9,13 +9,10 @@ export interface DigestSection {
   overflow: number;
 }
 
-// A body reaches here as plain text or older HTML. Markup is reduced to plain text, since it would fight the template's
-// styling. The text is escaped once, where it is placed: Brevo escapes a param it fills, the renderer escapes JSX text.
-// A tag holds no `<`, so a run of them fails each start at the next one: linear in the body, which is the whole description.
+// A tag holds no `<`: the match stays linear on a run of `<`, and the body can be a whole description.
 const tag = /<[^<>]*>/g;
 const namedEntities: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&nbsp;': ' ' };
 
-/** Strip markup, decode the entities a stored body carries, and collapse whitespace. */
 function htmlToPlainText(html: string): string {
   return html
     .replace(tag, ' ')
@@ -24,7 +21,7 @@ function htmlToPlainText(html: string): string {
     .trim();
 }
 
-/** Plain text, truncated on a word boundary. Not escaped: it goes out as a Brevo param, which Brevo escapes. */
+/** Plain text truncated on a word boundary, unescaped: Brevo escapes the param it fills. */
 export function htmlToExcerpt(html: string, maxLength: number): string {
   const text = htmlToPlainText(html);
   if (text.length <= maxLength) return text;
@@ -35,22 +32,18 @@ export function htmlToExcerpt(html: string, maxLength: number): string {
 }
 
 /**
- * One digest line as HTML, from `c:email.digest_line.<kind>` (apps add theirs to `common.app.json`) with the
- * generic line as fallback. Kept short: the email links through and never reproduces the thread.
- * The title is interpolated escaped; any markup around it lives in the translation string.
- * @param kind - Notification kind, selecting the line's translation key.
+ * One digest line as HTML from `c:email.digest_line.<kind>`, which an app extends in `common.app.json`.
  * @param contextTitle - Title of the item the notification is about; empty renders as `-`.
  * @returns The line, safe to place in the digest's HTML list.
  */
 export function describeDigestRow(kind: string, contextTitle: string, lng: string): string {
-  // The types cannot close a key built from the kind: `defaultValue` opens them, and the generic line always resolves first
+  // `defaultValue` opens the types to a key built from the kind; the generic line always resolves before it.
   return i18n.t([`c:email.digest_line.${kind}`, 'c:email.digest_line.default'], { lng, title: contextTitle || '-', defaultValue: '' });
 }
 
 /**
- * Digest sections as HTML with every user-derived fragment escaped: the digest mail's declared HTML param.
- * @param lng - Recipient language, for the line that counts the rows left out.
- * @returns The sections, safe to place in the digest mail.
+ * Digest sections as HTML, the digest mail's declared HTML param.
+ * Only the channel names are escaped here: each line goes in as given and must come from `describeDigestRow`.
  */
 export function renderSectionsHtml(sections: DigestSection[], lng: string): string {
   return sections

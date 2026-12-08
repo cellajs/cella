@@ -24,14 +24,13 @@ const scopeOf = (): YjsDocScope => ({ entityType: appConfig.productEntityTypes[0
 
 let admin: pg.Client;
 let listener: pg.Client;
-/** Every payload heard on the log channel, in delivery order, which is commit order. */
+/** Payloads heard on the log channel, in commit order. */
 const heard: string[] = [];
 
-/** The notices heard for one document. */
 const heardFor = ({ entityId }: YjsDocScope) =>
   heard.map(decodeLogNotice).filter((notice): notice is LogNotice => notice !== null && notice.entityId === entityId);
 
-/** Returns once a notification sent now is heard: notifications arrive in commit order, so every earlier one has too. */
+/** Returns once a notice sent now is heard: notices arrive in commit order, and every earlier one has arrived too. */
 async function barrier(): Promise<void> {
   const token = `barrier-${randomUUID()}`;
   await admin.query('SELECT pg_notify($1, $2)', [yjsLogChannel, token]);

@@ -15,9 +15,7 @@ const itemMeta = () => tableMetaOf('entity', 'item');
 const itemActivity = (action: CdcActivity['action'], organizationId: string | null = 'o1') => mockCdcActivity({ action, organizationId });
 
 const fullDepthRow = { id: 'i1', projectId: 'p1', courseSectionId: 's1', courseId: 'c1', organizationId: 'o1', deletedAt: null };
-/** Item attached to a course section (no project). */
 const sectionRow = { ...fullDepthRow, projectId: null };
-/** Course-stream item: lives directly on the course. */
 const courseStreamRow = { ...fullDepthRow, projectId: null, courseSectionId: null };
 
 const mockEvent = (
@@ -31,10 +29,7 @@ beforeEach(() => {
   vi.mocked(log.warn).mockClear();
 });
 
-// Deepest-non-null-ancestor attribution on a synthetic 4-level hierarchy (organization > course >
-// courseSection > project) where an `item` product attaches at any depth.
-
-// ── Seq scope ────────────────────────────────────────────────────────────────
+// A synthetic hierarchy, organization > course > courseSection > project, where an `item` attaches at any depth.
 
 describe('home channel: deepest non-null ancestor (resolveChannelKey)', () => {
   const activity = (organizationId: string | null = 'o1') => mockCdcActivity({ organizationId });
@@ -80,8 +75,6 @@ describe('sequence groups per organization (computeBatchUnifiedDeltas)', () => {
   });
 });
 
-// ── Counters ─────────────────────────────────────────────────────────────────
-
 describe('counter attribution: org + every non-null ancestor (getCountDeltas)', () => {
   it('full-depth create bumps org, course, section AND project; stamps the project only', () => {
     const deltas = getCountDeltas(itemMeta(), itemActivity('create'), fullDepthRow, null, h);
@@ -91,7 +84,6 @@ describe('counter attribution: org + every non-null ancestor (getCountDeltas)', 
         { channelKey: 'p1', deltas: { 'e:c:item': 1 } },
         { channelKey: 's1', deltas: { 'e:c:item': 1 } },
         { channelKey: 'c1', deltas: { 'e:c:item': 1 } },
-        // Home-scoped signals stay at the home context and never fan out to higher ancestors.
         { channelKey: 'p1', deltas: { 'e:c:h:item': 1 } },
         { channelKey: 'p1', deltas: { 'e:li:h:item': expect.any(Number) } },
       ]),
@@ -135,7 +127,6 @@ describe('counter attribution: org + every non-null ancestor (getCountDeltas)', 
 
   it('batch merge: two rows at different depths accumulate per context', () => {
     const plan = computeBatchUnifiedDeltas([mockEvent('create', fullDepthRow), mockEvent('create', { ...courseStreamRow, id: 'i2' })], h);
-    // Activity stamps go to each row's home context only.
     expect(plan.countDeltasByChannelKey.get('o1')).toEqual({ 'e:c:item': 2 });
     expect(plan.countDeltasByChannelKey.get('c1')).toEqual({ 'e:c:item': 2, 'e:c:h:item': 1, 'e:li:h:item': expect.any(Number) });
     expect(plan.countDeltasByChannelKey.get('s1')).toEqual({ 'e:c:item': 1 });
@@ -225,8 +216,6 @@ describe('soft-delete / restore transitions on variable-depth rows', () => {
   });
 });
 
-// ── Versioned signals ────────────────────────────────────────────────────────
-
 describe('the versions of channel.deleted and channel.updated (getCountDeltas)', () => {
   const channelChange = (type: string, action: CdcActivity['action'], organizationId: string | null = 'o1') =>
     getCountDeltas(
@@ -293,13 +282,11 @@ describe('the versions of channel.deleted and channel.updated (getCountDeltas)',
 
     expect(computeBatchUnifiedDeltas(events, h).countDeltasByChannelKey.get('o1')?.['s:channel.deleted']).toBe(2);
 
-    // The API sends no live signal for a covered delete, which carries an empty record.
+    // A covered delete carries an empty record: the API sends no live signal for it.
     const signalVersions = signalVersionsOf(events, new Map([['o1', { 's:channel.deleted': 9 }]]), h);
     expect(events.map((event) => signalVersions.get(event))).toEqual([{}, {}, { 'channel.deleted': 8 }, { 'channel.deleted': 9 }]);
   });
 });
-
-// ── Nullable-ancestor warnings ───────────────────────────────────────────────
 
 describe('missing-ancestor warnings respect nullableAncestors', () => {
   it('a variable-depth row with only nullable ancestors missing warns nothing', () => {

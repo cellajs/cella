@@ -12,7 +12,7 @@ interface DropdownToggleItemProps {
   children: ReactNode;
 }
 
-/** A dropdowner row that turns one setting on or off and keeps its menu open: a checkbox item in the popup, a pressed row in the drawer. */
+/** Turns one setting on or off and keeps the menu open. */
 export function DropdownToggleItem({ checked, onCheckedChange, icon: Icon, children }: DropdownToggleItemProps) {
   const inDrawer = useInDropdownerDrawer();
 

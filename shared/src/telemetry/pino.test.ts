@@ -98,7 +98,7 @@ describe('trace link on exported logs', () => {
   });
 });
 
-// A monitor joins a log record to spans, and counts it per tenant kind, by the ids it names as spans name them.
+// A monitor joins a log record to spans, and counts it per tenant kind, by ids under the keys spans use.
 describe('ids on exported logs', () => {
   it.each([
     ['the tenant', { tenantId: 't1', tenantKind: 'test' }, { 'tenant.id': 't1', 'tenant.kind': 'test' }],

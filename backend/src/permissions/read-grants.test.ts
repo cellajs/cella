@@ -37,18 +37,17 @@ import { actorMembership } from './tests/actor-membership';
 
 const seedDb = getSeedDb();
 
-// attachment's ancestor chain, most-specific → root. raak: [project, organization]; cella: [organization].
+// The ancestor chain of `attachment`, most specific first.
 const chain = hierarchy.getOrderedAncestors('attachment') as ChannelEntityType[];
-const root = chain[chain.length - 1]; // organization (the collection is scoped to one root instance)
-const homeType = chain.length > 1 ? chain[0] : null; // narrowable home-channel, null on an org-only app
+const root = chain[chain.length - 1]; // organization
+const homeType = chain.length > 1 ? chain[0] : null;
 const rootId = 'org1';
-const homeInstances = homeType ? ['s1', 's2', 's3'] : []; // home-channel instance ids (empty when there is no home-channel)
+const homeInstances = homeType ? ['s1', 's2', 's3'] : [];
 
-// Home-channel id column, derived from config. Null on an org-only app, where the read is org-wide.
-const homeIdKey = homeType ? appConfig.entityIdColumnKeys[homeType] : null; // 'projectId' | null
-const homeColumnName = homeIdKey ? toColumnName(homeIdKey) : null; // 'project_id' | null
+const homeIdKey = homeType ? appConfig.entityIdColumnKeys[homeType] : null;
+const homeColumnName = homeIdKey ? toColumnName(homeIdKey) : null;
 
-// Root id column: home-scoped grants compile against it, so the scratch table carries it.
+// The scratch table carries the root id column: home-scoped grants compile against it.
 const rootIdKey = appConfig.entityIdColumnKeys[root];
 const rootColumnName = toColumnName(rootIdKey);
 
@@ -62,8 +61,7 @@ const baseColumns = {
   createdBy: varchar('created_by'),
   ...(drafts && { publishedAt: varchar('published_at') }),
   [rootIdKey]: varchar(rootColumnName).notNull(),
-  // Intermediate nullable ancestors (always null here, rows home at homeType or root), so the
-  // compiled scope conditions of elevated intermediate-channel grants find their columns.
+  // Intermediate ancestor columns, null in every row: the SQL of intermediate-channel grants reads them.
   ...Object.fromEntries(
     chain
       .filter((channelType) => channelType !== root && channelType !== homeType)
@@ -87,7 +85,6 @@ interface ParityRow {
   publishedAt: string | null;
 }
 
-/** Fixed row set: every home-channel (or the single org) × creator. */
 const homeSlots: (string | null)[] = homeType ? homeInstances : [null];
 const parityRows: ParityRow[] = homeSlots.flatMap((homeChannelId) =>
   [...users, null].flatMap((createdBy) =>
@@ -100,7 +97,7 @@ const parityRows: ParityRow[] = homeSlots.flatMap((homeChannelId) =>
   ),
 );
 
-/** Deterministic PRNG (mulberry32) so failures reproduce exactly. */
+/** Deterministic PRNG: a failure reproduces exactly. */
 const mulberry32 = (seed: number) => {
   let a = seed;
   return () => {
@@ -118,7 +115,6 @@ const pick = <T>(random: () => number, values: readonly T[]): T => {
   return value;
 };
 
-/** Random read policy value; other actions stay denied (only `read` matters here). */
 const randomReadValue = (random: () => number): PolicyCellInput => pick(random, [0, 1, 'own'] as const);
 
 /** Policies for `attachment` with random read cells for every channel × role in the real chain. */
@@ -189,7 +185,6 @@ const rowToCheckOf = (row: ParityRow): RowToCheck => ({
   fields: { createdBy: row.createdBy, ...liveRowColumns('attachment'), publishedAt: row.publishedAt },
 });
 
-/** Path 1: the engine's per-row read decision. */
 const engineReadableIds = (scenario: Scenario): Set<string> => {
   const readable = new Set<string>();
   for (const row of parityRows) {
@@ -202,13 +197,12 @@ const engineReadableIds = (scenario: Scenario): Set<string> => {
   return readable;
 };
 
-/** What the engine reads of the grants in SQL: the list's rows and the actor's own drafts beside them. */
 const engineRowsWhere = (grants: Grant[], actorId: string | undefined) => {
   const granted = grantsWhere(grants, parityTable, 'attachment', actorId);
   return or(listedWhere(granted, parityTable), ownDraftsAmong(granted, parityTable, actorId));
 };
 
-/** Path 2: the same grants as SQL, executed against Postgres. A visitor holds no binding. */
+/** The same grants as SQL against Postgres; a visitor holds no binding. */
 const sqlReadableIds = async (scenario: Scenario): Promise<Set<string>> => {
   const actor = { bindings: scenario.memberships, isSystemAdmin: scenario.isSystemAdmin };
   const where = engineRowsWhere(readGrantsOf(scenario.policies, actor, 'attachment', rootId), scenario.userId);
@@ -218,7 +212,7 @@ const sqlReadableIds = async (scenario: Scenario): Promise<Set<string>> => {
 
 beforeAll(async () => {
   await seedDb.execute(sql`drop table if exists test_permission_parity_rows`);
-  // Intermediate nullable ancestor columns follow the chain (see baseColumns above).
+  // Intermediate ancestor columns, as in `baseColumns`.
   const intermediateColumnsDdl = chain
     .filter((channelType) => channelType !== root && channelType !== homeType)
     .map((channelType) => `,\n      ${toColumnName(appConfig.entityIdColumnKeys[channelType])} varchar`)
@@ -256,7 +250,6 @@ describe('row-condition parity: engine check ⊆⊇ the scope as SQL', () => {
         .map((m) => `${m.channelType}:${m.channelId}:${m.role}`)
         .join(', ')}; user: ${scenario.userId ?? 'anonymous'}; sysadmin: ${scenario.isSystemAdmin})`;
 
-      // Engine ⊆⊇ SQL: identical readable row sets.
       const fromEngine = engineReadableIds(scenario);
       const fromSql = await sqlReadableIds(scenario);
       expect(fromSql, label).toEqual(fromEngine);
@@ -264,10 +257,10 @@ describe('row-condition parity: engine check ⊆⊇ the scope as SQL', () => {
   });
 });
 
-// The shared deep fixture exercises intermediate ancestor grants; engine and SQL both take its hierarchy.
+// The deep fixture exercises intermediate ancestor grants.
 const deepItem = 'item' as unknown as ProductEntityType;
 
-// Column keys follow the `${channelType}Id` fallback `readGrantsWhere` uses for levels absent from `appConfig.entityIdColumnKeys`.
+// Column keys are the `entityIdColumnKey` of each level, which `grantsWhere` reads.
 const deepParityTable = pgTable('test_permission_parity_deep_rows', {
   id: varchar('id').primaryKey(),
   organizationId: varchar('organization_id').notNull(),
@@ -286,7 +279,6 @@ interface DeepParityRow {
   createdBy: string | null;
 }
 
-/** Placements across all four depths; p1 sits under s1/c1, p2 under c2, p3 is org-level. */
 const deepPlacements = [
   { key: 'org', courseId: null, courseSectionId: null, projectId: null },
   { key: 'c1', courseId: 'c1', courseSectionId: null, projectId: null },
@@ -296,7 +288,6 @@ const deepPlacements = [
   { key: 'p3', courseId: null, courseSectionId: null, projectId: 'p3' },
 ] as const;
 
-/** Fixed row set: every placement × creator. */
 const deepRows: DeepParityRow[] = [...users, null].flatMap((createdBy) =>
   deepPlacements.map((placement) => ({
     id: `${createdBy ?? 'nobody'}:${placement.key}`,
@@ -328,7 +319,7 @@ interface DeepScenario {
   entityType?: ProductEntityType | 'user';
 }
 
-/** An anonymous scenario holds no memberships, as the `Access` union has it. A `user` cell is 0 or 1 alone. */
+/** The `Access` union gives an anonymous scenario no memberships. */
 const randomDeepScenario = (random: () => number, entityType: ProductEntityType | 'user' = deepItem): DeepScenario => {
   const memberships: MembershipBaseModel[] = [];
   if (random() < 0.5) memberships.push(deepMembership('organization', rootId, pick(random, deepChannelRoles.organization)));
@@ -406,7 +397,7 @@ afterAll(async () => {
   await seedDb.execute(sql`drop table if exists test_permission_parity_deep_rows`);
 });
 
-// A consumer that pushes this SQL alone still stops at the organization, and an empty list of grants reads nothing.
+// The grants' SQL alone stops at the organization, and an empty list of grants reads nothing.
 describe('the bounds of a collection read', () => {
   const idsFor = async (grants: Grant[]) => {
     const where = listedWhere(grantsWhere(grants, deepParityTable, deepItem, 'u1'), deepParityTable);
@@ -428,8 +419,7 @@ describe('the bounds of a collection read', () => {
   });
 });
 
-// Every role elevated: each grant reaches its channel's whole subtree, so intermediate grants cover deeper rows.
-// `user` reads the same rows as membership rows: a person is visible through any row the engine and SQL agree on.
+// Every role elevated: a grant reaches its channel's whole subtree, deeper rows included.
 describe('deep-chain parity: intermediate ancestor grants agree between engine and SQL', () => {
   it.each([deepItem, 'user' as const])('agrees on every %s row across random policies, multi-level memberships and actors', async (entityType) => {
     const random = mulberry32(0xdeec);
@@ -445,7 +435,7 @@ describe('deep-chain parity: intermediate ancestor grants agree between engine a
   });
 });
 
-// Non-elevated product roles see rows homed at their grant level; elevated roles keep subtree scope.
+// A non-elevated role reads rows homed at its grant's level; an elevated role reads the whole subtree.
 describe('elevated-role parity: home-scoped grants agree between engine and SQL', () => {
   it.each([deepItem, 'user' as const])(
     'agrees on every %s row across random policies and memberships with admins and staff elevated',
@@ -465,12 +455,11 @@ describe('elevated-role parity: home-scoped grants agree between engine and SQL'
 
   it('scopes a non-elevated course grant to course-HOMED rows only', async () => {
     const scenario: DeepScenario = {
-      // Staff hold the cell too: the least role holds none another role lacks.
+      // Staff hold the cell too: the least privileged role holds no cell another role lacks.
       policies: deepPolicies((channelType) => (channelType === 'course' ? 1 : 0)),
       memberships: [deepMembership('course', 'c1', 'student')],
       userId: 'u1',
     };
-    // Rows homed at c1 itself, excluding section/project rows physically below it.
     const expected = new Set(deepRows.filter((r) => r.courseId === 'c1' && r.courseSectionId === null && r.projectId === null).map((r) => r.id));
     expect(deepEngineReadableIds(scenario, deepElevatedHierarchy)).toEqual(expected);
     expect(await deepSqlReadableIds(scenario, deepElevatedHierarchy)).toEqual(expected);
@@ -482,7 +471,6 @@ describe('elevated-role parity: home-scoped grants agree between engine and SQL'
       memberships: [deepMembership('course', 'c1', 'staff')],
       userId: 'u1',
     };
-    // Everything physically below c1: the course row plus its section and project rows.
     const expected = new Set(deepRows.filter((r) => r.courseId === 'c1').map((r) => r.id));
     expect(deepEngineReadableIds(scenario, deepElevatedHierarchy)).toEqual(expected);
     expect(await deepSqlReadableIds(scenario, deepElevatedHierarchy)).toEqual(expected);
@@ -502,7 +490,6 @@ describe('elevated-role parity: home-scoped grants agree between engine and SQL'
   });
 });
 
-// Real-config scenarios must agree across collection SQL, single-row checks, and SSE dispatch.
 const realMembership = (channelType: ChannelEntityType, channelId: string, role: string, organizationId: string) =>
   actorMembership(channelType, channelId, role, organizationId);
 
@@ -520,9 +507,7 @@ const randomRealScenario = (random: () => number): { memberships: MembershipBase
   return { memberships, userId: random() < 0.85 ? pick(random, users) : 'outsider', isSystemAdmin: random() < 0.15 };
 };
 
-/** Channel id columns as they appear on an activity event (and its row). */
-// Intermediate nullable ancestors ride as null, exactly as a real row carries them;
-// rowToCheckFrom's validateAncestorIds requires every ancestor key present on chains deeper than 2.
+// Intermediate ancestors ride as null, like a real row's: `validateAncestorIds` refuses an absent ancestor key.
 const rowChannelColumns = (row: ParityRow): Record<string, unknown> => ({
   [appConfig.entityIdColumnKeys[root]]: rootId,
   ...Object.fromEntries(
@@ -533,7 +518,6 @@ const rowChannelColumns = (row: ParityRow): Record<string, unknown> => ({
   ...(homeIdKey ? { [homeIdKey]: row.homeChannelId } : {}),
 });
 
-/** The permission fields of a row, as a product event carries them. */
 const dispatchRow = (row: ParityRow): PermissionRowData => ({
   id: row.id,
   createdBy: row.createdBy,
@@ -562,7 +546,6 @@ describe('three-way mirror parity: SQL ≍ engine ≍ dispatch under the real ap
       const fromSql = new Set((await seedDb.select({ id: parityTable.id }).from(parityTable).where(where)).map((r) => r.id));
 
       for (const row of parityRows) {
-        // The shape dispatch builds: the ancestor ids and the row itself
         const toCheck = rowToCheckOf(row);
         const engineAllowed = checkAccess(access, 'read', toCheck).allowed;
         const dispatchAllowed = canReceiveProductEvent({ userId, isSystemAdmin, memberships }, dispatchEvent(row), dispatchRow(row));
@@ -574,7 +557,6 @@ describe('three-way mirror parity: SQL ≍ engine ≍ dispatch under the real ap
     }
   });
 
-  // Drafts live outside the sync engine: dispatch drops them for the author and elevated readers alike.
   it('drops an unpublished draft at dispatch for everyone', async () => {
     const random = mulberry32(0xd2af);
 
@@ -591,7 +573,6 @@ describe('three-way mirror parity: SQL ≍ engine ≍ dispatch under the real ap
         const published = { ...draft, publishedAt: '2026-07-06T12:00:00Z' };
 
         const engineAllowed = checkAccess({ actorId: userId, isSystemAdmin, bindings: memberships, scopes: null }, 'read', rowToCheckOf(row)).allowed;
-        // A published row dispatches exactly like the engine decides; the same row as a draft never dispatches.
         expect(canReceiveProductEvent(subscriber, event, published), `${label} → row ${row.id} published`).toBe(engineAllowed);
         expect(canReceiveProductEvent(subscriber, event, draft), `${label} → row ${row.id} draft`).toBe(false);
       }

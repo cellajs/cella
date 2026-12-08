@@ -1,7 +1,7 @@
 import { type HealthResponse, type HealthStatus, statusRank } from 'shared/health-status';
 import type { TKey } from '~/lib/i18n-locales';
 
-/** One status entry users recognise, graded by the worst of the backend health components it is built from. */
+/** A status users recognise, graded by the worst backend health component it rolls up. */
 interface StatusEntry {
   id: string;
   label: TKey;
@@ -10,7 +10,7 @@ interface StatusEntry {
   components: readonly string[];
 }
 
-/** A graded entry; `component` and `reason` name the worst check when it is not healthy. */
+/** `component` and `reason` name the worst check, set only when `status` is not healthy. */
 export interface GradedStatusEntry {
   entry: StatusEntry;
   status: HealthStatus;
@@ -18,7 +18,7 @@ export interface GradedStatusEntry {
   reason?: string;
 }
 
-/** The info panel's status entries in display order: the one place to show, group or describe a service. */
+/** In display order; the one place to show, group or describe a service. */
 const statusEntries: readonly StatusEntry[] = [
   { id: 'app', label: 'c:app', description: 'c:app_status.text', components: ['api', 'database'] },
   { id: 'live_updates', label: 'c:live_updates', description: 'c:live_updates_status.text', components: ['cdc'] },
@@ -27,11 +27,11 @@ const statusEntries: readonly StatusEntry[] = [
   { id: 'connected_apps', label: 'c:connected_apps', description: 'c:connected_apps_status.text', components: ['oauth'] },
 ];
 
-/** The worst status among graded entries; healthy when there are none. */
+/** Healthy when `graded` is empty. */
 export const worstStatus = (graded: GradedStatusEntry[]) =>
   graded.reduce<HealthStatus>((worst, { status }) => (statusRank[status] > statusRank[worst] ? status : worst), 'healthy');
 
-/** Grades each entry by its worst component; an entry none of whose components the response carries (the service is off) drops out. */
+/** An entry drops out when the response carries none of its components: the service is off. */
 export function gradeStatusEntries(health: HealthResponse): GradedStatusEntry[] {
   return statusEntries.flatMap((entry) => {
     const present = entry.components.filter((name) => health.components[name]);

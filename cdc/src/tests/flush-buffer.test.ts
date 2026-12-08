@@ -5,10 +5,6 @@ import { mockPendingEvent } from './factories';
 
 const position = (offset: number) => `0/${offset.toString(16).toUpperCase()}`;
 
-/**
- * A source transaction of `count` changes whose positions start at `first`; its commit record ends at `commitEndLsn`,
- * by default the position of its last change.
- */
 const transaction = (first: number, count = 1, commitEndLsn = position(first + count - 1)): PendingItem[] =>
   Array.from({ length: count }, (_, i) => ({ ...mockPendingEvent({ lsn: position(first + i) }), commitEndLsn }));
 
@@ -29,7 +25,7 @@ const heldFlushes = (flushes: PendingItem[][][]) => {
   return { processFlush, releases, failures };
 };
 
-/** Flushes one change at `0/0`: what follows waits for the rest of that flush's window. */
+/** Flushes one change at `0/0`: a change enqueued next waits until that flush's window ends. */
 const flushFirst = async (buffer: FlushBuffer) => {
   await buffer.enqueue(transaction(0));
   await vi.advanceTimersByTimeAsync(0);
@@ -192,13 +188,12 @@ describe('FlushBuffer', () => {
       const buffer = new FlushBuffer(processFlush, acknowledge, 10);
       await flushFirst(buffer);
 
-      // Two source transactions in one flush. The commit record of each lies after its last change.
+      // The commit record of each source transaction lies after its last change.
       await buffer.enqueue(transaction(1, 2, '0/50'));
       await buffer.enqueue(transaction(3, 2, '0/90'));
       await vi.advanceTimersByTimeAsync(10);
 
-      // 0/4, the last change, lies before the commit at 0/90: acknowledging it would leave the second
-      // transaction to be delivered again.
+      // The commit at 0/90 lies after the last change, 0/4: acknowledging 0/4 would replay the second transaction.
       expect(acknowledged).toEqual(['0/0', '0/90']);
     });
 
@@ -264,7 +259,6 @@ describe('FlushBuffer', () => {
       release();
       await run;
       await vi.advanceTimersByTimeAsync(0);
-      // What arrived meanwhile is flushed right after it, in commit order.
       expect(lsnsOf(flushes[1])).toEqual([['0/2'], ['0/3']]);
     });
   });
@@ -372,7 +366,6 @@ describe('FlushBuffer', () => {
       held.failures[0](new Error('connection lost'));
       await resetting;
 
-      // The failure is reported, and the buffer takes the changes of the next subscription.
       expect(onFailed).toHaveBeenCalledOnce();
       expect(buffer.failed).toBe(false);
       await buffer.enqueue(transaction(1));

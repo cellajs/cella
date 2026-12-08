@@ -54,10 +54,8 @@ export const legalConfig = {
 
 export const legalSubjects = Object.keys(legalConfig) as [LegalSubject, ...LegalSubject[]];
 
-/** Default legal subject used when no or an unknown subject is requested. */
 export const defaultLegalSubject = legalSubjects[0];
 
-/** The template's subprocessors handling personal data; `processorInUse` leaves out one whose feature the app has off. */
 const templateSubprocessors: Subprocessor[] = [
   {
     slug: 'scaleway',
@@ -124,17 +122,16 @@ const templateSubprocessors: Subprocessor[] = [
   },
 ];
 
-/** Whether the app uses a template processor that serves one feature, by slug; any other processor is always in use. */
+/** Keyed by slug; a processor without an entry is always in use. */
 const processorInUse: Partial<Record<string, boolean>> = {
   transloadit: appConfig.has.uploads,
   gleap: appConfig.has.chatSupport,
   surfconext: isStrategyEnabled('sso') && 'surfconext' in appConfig.federations,
 };
 
-/** The template's processors in use, then the app's own. */
 export const subprocessors = [...templateSubprocessors.filter(({ slug }) => processorInUse[slug] !== false), ...appSubprocessors];
 
-/** Personal data we process as controller; content an organization controls is left out (we process it on its behalf). */
+/** Personal data the company processes as controller; content an organization controls is left out. */
 const templateDataTypes: SharedDataType[] = [
   {
     slug: 'account',
@@ -219,13 +216,11 @@ const templateDataTypes: SharedDataType[] = [
   },
 ];
 
-/** The template's personal data the app's sign-in strategies keep, then the app's own. */
 export const sharedDataTypes = [
   ...templateDataTypes.filter(({ slug }) => slug !== 'institution_sign_in' || isStrategyEnabled('sso')),
   ...appDataTypes,
 ];
 
-/** The template's records in words, then the app's, whose entry wins for the same `what`. */
 export const retentionRecordLabels: RetentionRecordLabels = {
   'Demo tenants, with everything in them': 'c:retention.demo',
   'Activity history': 'c:retention.activities',
@@ -250,10 +245,7 @@ export const retentionRecordLabels: RetentionRecordLabels = {
   ...appRetentionRecordLabels,
 };
 
-/**
- * Rows of the privacy page's retention schedule that state several records together. A row forms only while the schedule
- * holds all its `records` under one period; otherwise each record keeps a row of its own, worded by `retentionRecordLabels`.
- */
+/** Retention rows for several records each; a row forms only while all its `records` share one period. */
 export const retentionRows: RetentionRowWording[] = [
   { label: 'c:retention.history_and_notifications', records: ['Activity history', 'Seen marks', 'Notifications'] },
   {

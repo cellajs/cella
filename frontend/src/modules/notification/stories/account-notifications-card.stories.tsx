@@ -7,7 +7,7 @@ import { withApp } from '~/stories/with-app';
 
 const preferences = { mentionEmails: true, commentEmails: false, digest: 'weekly' };
 
-/** The notification settings card: email switches and the digest cadence, over the stored preferences. */
+/** Email switches and the digest cadence, read from the stored preferences. */
 const meta = {
   title: 'notification/AccountNotificationsCard',
   component: AccountNotificationsCard,
@@ -30,9 +30,9 @@ export const MentionEmailOnly: Story = {
     const canvas = within(canvasElement);
 
     await expect(await canvas.findByRole('switch', { name: /mention_email/ })).toBeChecked();
-    // No send path reads the comment preference, so the app shows it only when its config turns it on.
+    // No send path reads the comment preference: the switch shows only when `appConfig.has.commentEmails` is on.
     await expect(canvas.queryByRole('switch', { name: /comment_email/ })).toBeNull();
-    // The seeded cadence owns its tile. i18next runs without resources here, so the name is the bare key.
+    // i18next runs without resources here: the accessible name is the bare key.
     await expect(await canvas.findByRole('radio', { name: /digest_weekly/ })).toBeChecked();
   },
 };

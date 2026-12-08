@@ -58,11 +58,11 @@ export function UserProfile({ user, organizationId, isSheet }: UserProfileProps)
             {appConfig.mode === 'development' && <span className="ml-2 shrink-0 text-xs max-sm:hidden">{user.id}</span>}
           </div>
         }
-        // On the line's 48px avatar the badge takes the smallest target size, 24px
+        // On the 48px avatar of the 'line' header, the badge takes the smallest target size, 24px
         avatarBadge={isSelf && <ProfilePictureButton user={user} className={appConfig.theme.pageHeader === 'line' ? 'size-6' : 'sm:size-8'} />}
       />
       <Suspense>
-        {/* No wrapper: the slot's tools bring their own container, so one can run a full-width tab nav */}
+        {/* No wrapper: each tool brings its own container, and may run a full-width tab nav */}
         <UserProfileContent user={user} organizationId={organizationId} isSheet={isSheet} />
       </Suspense>
     </>

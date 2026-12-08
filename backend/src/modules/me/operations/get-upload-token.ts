@@ -13,9 +13,8 @@ import { loadTenant } from '#/modules/tenants/load-tenant';
 import { accessFrom } from '#/permissions/access';
 
 /**
- * Whether the system role takes this token past what the user's memberships give. The role counts only with a factor
- * step-up inside the window, as on any write: the token signs one, although its route is a `GET`.
- * @throws AppError 403 `step_up_required` for a system admin without one.
+ * Whether the system role counts: only after a factor step-up, because the token signs a write on a `GET`.
+ * @throws AppError 403 `step_up_required` for a system admin without a factor step-up.
  */
 const actsAsSystemAdmin = async (ctx: UserContext) => {
   if (!ctx.var.isSystemAdmin) return false;
@@ -23,16 +22,12 @@ const actsAsSystemAdmin = async (ctx: UserContext) => {
   return true;
 };
 
-/** A system upload (newsletter images) belongs to no organization and is stored under the system prefix. */
 const systemUploadSub = async (ctx: UserContext) => {
   if (!(await actsAsSystemAdmin(ctx))) throw new AppError(403, 'no_sysadmin', 'warn', { meta: { user: ctx.var.user.id } });
   return `${systemUploadPrefix}/${ctx.var.user.id}`;
 };
 
-/**
- * The organization id becomes the upload's storage prefix, which attachments must name: members only, and to anyone
- * else the organization reads as missing.
- */
+/** Only members and the system role upload under an organization; others get a 404, whether or not it exists. */
 const organizationUploadSub = async (ctx: UserContext, organizationId?: string) => {
   const isMember = ctx.var.actor.bindings.some((binding) => binding.organizationId === organizationId);
   const outsideOrganization = organizationId && !isMember && !(await actsAsSystemAdmin(ctx));
@@ -40,18 +35,14 @@ const organizationUploadSub = async (ctx: UserContext, organizationId?: string) 
   return [organizationId, ctx.var.user.id].filter((part): part is string => typeof part === 'string').join('/');
 };
 
-/**
- * Private storage is read only through an attachment row, so a private upload names an organization the user may
- * create attachments in, there or in a channel of it they belong to: no row could name files stored outside one, and
- * no sweep would remove them.
- */
+/** A private upload needs an organization: only an attachment row reads or sweeps private files. */
 const requireUploadAllowed = async (ctx: UserContext, organizationId?: string) => {
   if (!organizationId) {
     throw new AppError(400, 'invalid_request', 'warn', { entityType: 'attachment', meta: { reason: 'organization_required' } });
   }
   // With attachments switched off no row can name the files.
   if (!isSwitchOn({ product: 'attachment' })) throw new AppError(403, 'forbidden', 'warn', { entityType: 'attachment' });
-  // A membership row holds its channel's id and the ids above it: the scope of an attachment homed in that channel.
+  // A membership row holds the same channel ids as an attachment homed in its channel.
   const homes = ctx.var.memberships
     .filter((membership) => membership.organizationId === organizationId)
     .map((membership) => rowToCheckFrom('attachment', membership));
@@ -61,8 +52,7 @@ const requireUploadAllowed = async (ctx: UserContext, organizationId?: string) =
 };
 
 /**
- * The attachments the organization's tenant may still take, up to one upload's worth: its quota less the rows it holds.
- * Checked here, before the files are stored, since the row insert alone would refuse them only afterwards.
+ * Files the tenant's attachment quota still allows in one upload; the row insert would refuse them only after storage.
  * @throws AppError 403 `restrict_by_app` at the quota, with the cap in `meta.quota`.
  */
 const attachmentsLeft = async (ctx: UserContext, organizationId?: string) => {
@@ -90,14 +80,13 @@ const attachmentsLeft = async (ctx: UserContext, organizationId?: string) => {
 };
 
 /**
- * Signs an upload under `<organizationId>/<userId>`, or under the system prefix for a system template. The template
- * decides the bucket and ACL: an avatar, banner or newsletter image is public by design, an attachment (any file type,
- * HTML and SVG included) is private and needs an organization, and is signed for no more files than its tenant's
- * attachment quota leaves.
- * @throws AppError 400 `invalid_request` for a private template without an organization; 403 `forbidden` when the user
- * may create no attachment in it, 403 `restrict_by_app` at its tenant's attachment quota, 403 `step_up_required` where
- * only the system role reaches and the session has no factor step-up; 404 `not_found` for an organization the user is
- * no member of.
+ * Signs an upload for its template's bucket; an avatar, banner or newsletter image is public by design.
+ * An attachment of any file type, HTML and SVG included, is private.
+ * @throws AppError 400 `invalid_request` for a private template without an organization.
+ * @throws AppError 403 `forbidden` when the user may create no attachment in the organization.
+ * @throws AppError 403 `restrict_by_app` at the tenant's attachment quota.
+ * @throws AppError 403 `step_up_required` where only the system role reaches and the session has no factor step-up.
+ * @throws AppError 404 `not_found` for an organization the user is no member of.
  */
 export async function getUploadTokenOp(ctx: UserContext, { organizationId, templateId }: { organizationId?: string; templateId: UploadTemplateId }) {
   const { publicBucket } = uploadStorage(templateId);

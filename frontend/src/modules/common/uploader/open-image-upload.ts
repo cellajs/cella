@@ -6,16 +6,15 @@ import { uploader } from '~/modules/common/uploader/use-uploader';
 
 interface ImageUploadOptions {
   templateId: 'thumbnail' | 'banner';
-  /** The organization the image belongs to; without one the upload is personal. */
+  /** Without it the upload is personal. */
   organizationId?: string;
   /** The uploader dialog's title. */
   title: string;
   onUploaded: (url: string) => void;
-  /** Offers to delete the current image from the dialog; omit it when there is no image or the caller has its own delete button. */
+  /** Omit it when there is no image or the caller has a delete button of its own. */
   onDelete?: () => void;
 }
 
-/** Opens the uploader for one image, cropped as its template says, and hands over the image's public URL. */
 export const openImageUpload = ({ templateId, organizationId, title, onUploaded, onDelete }: ImageUploadOptions) => {
   if (!onlineManager.isOnline()) return toastOffline();
 

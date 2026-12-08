@@ -10,7 +10,7 @@ import { useOperationFilterOptions } from '~/modules/docs/operations/operations-
 import type { OperationSearch } from '~/modules/docs/types';
 import { SegmentedNav, segmentClassName } from '~/modules/ui/segmented-control';
 
-/** The search goes along; the sort and the expanded tag belong to one view. */
+/** A view switch keeps the search and filter; the sort and the expanded tag stay with their view. */
 const carrySearch = ({ q, filter }: OperationSearch) => ({ q, filter });
 
 /** The path alone picks the active view: the current URL can hold search params the links do not carry. */
@@ -46,7 +46,6 @@ interface OperationsBarProps {
   sticky?: boolean;
 }
 
-/** The search, filter and view controls of both operations views. */
 export function OperationsBar({ operations, total, search, setSearch, columns, setColumns, sticky }: OperationsBarProps) {
   const { t } = useTranslation();
   const barFilters = useTableBarFilters({ searchVars: search, setSearch, reset: { q: '', filter: undefined } });

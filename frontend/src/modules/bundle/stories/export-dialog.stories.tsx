@@ -27,7 +27,7 @@ const form = (props: Partial<Parameters<typeof ExportForm>[0]> = {}) => (
   </Frame>
 );
 
-/** The export dialog's views, each rendered alone: at rest, with a reason the files level is off, during a run and after it. */
+/** The export dialog's views, each rendered alone: at rest, with the files level off, during and after a run. */
 const meta = {
   title: 'bundle/ExportDialog',
   decorators: [withApp],
@@ -51,7 +51,7 @@ export const AtRest: Story = {
     const levels = canvas.getAllByRole('radio');
     await expect(levels).toHaveLength(3);
     await expect(levels[1]).toBeChecked();
-    // A screen reader hears the title as the name and the hint once, as the description
+    // The title gives the accessible name and the hint the description: a screen reader hears the hint once
     await expect(levels[1]).toHaveAccessibleName('Data and documents');
     await expect(levels[1]).toHaveAccessibleDescription(i18n.t('c:export.level.documents.text'));
     await expect(canvas.getByText('.zip')).toBeVisible();

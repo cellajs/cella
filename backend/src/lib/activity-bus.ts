@@ -9,19 +9,13 @@ import { activitySchema, type WireActivity } from '#/modules/activities/activiti
 import type { TrackedModel, TrackedType } from '#/tables';
 import { log } from '#/utils/logger';
 
-/**
- * The activity columns that differ between the rows of one product event: a row carries its own, its subject as
- * `rowData.id`, and no commit time.
- */
+/** Activity columns that differ per row of a product event; a row carries its subject as `rowData.id`. */
 export const ownActivityColumns = { id: true, actorId: true, subjectId: true, changedFields: true, stx: true, createdAt: true } as const;
 
 /** One of the `ownActivityColumns`. */
 export type OwnActivityColumns = keyof typeof ownActivityColumns;
 
-/**
- * One product row: the activity it was recorded as, its permission fields, its org-sequence position, and for a moved
- * row the permission fields it had before.
- */
+/** One product row: `seq` is its org-sequence position, `movedFrom` a moved row's permission fields before the move. */
 export const messageRowSchema = z.object({
   activityId: activitySchema.shape.id,
   actorId: activitySchema.shape.actorId,
@@ -32,32 +26,23 @@ export const messageRowSchema = z.object({
   movedFrom: permissionRowDataSchema.nullable().optional(),
 });
 
-/**
- * One product row of an event: the activity it was recorded as (its id, writer, changed fields and stx), the fields
- * that decide who may read it, its org-sequence position, and for a row whose path changed the same fields of the row
- * before the move.
- */
+/** One product row of an event, with the activity it was recorded as. */
 export type ActivityRow = z.infer<typeof messageRowSchema>;
 
-/** What every event carries: its type, action and place. `trace` stays internal for OTel correlation. */
+/** Fields every event carries; `trace` stays internal, for OTel correlation. */
 interface ActivityEventBase extends Omit<WireActivity, OwnActivityColumns> {
   trace: TraceContext | null;
 }
 
-/** In-memory CDC event of a row that is no product (a membership, a tenant, a channel): its activity and the whole row. */
+/** In-memory CDC event of a row that is no product: its activity and the whole row. */
 export interface RowActivityEvent extends ActivityEventBase, Pick<WireActivity, OwnActivityColumns> {
   rowData: unknown;
   rows: null;
-  /** The versions of the signals this change moved, as the worker counted them: empty when it moved none, absent when delivered again. */
+  /** Versions of the signals this change moved: empty when it moved none, absent when delivered again. */
   signalVersions?: Record<string, number>;
-  /** On the delete of a channel below the organization: the users whose memberships went with it, which send no event of their own. */
-  formerMemberIds?: string[];
 }
 
-/**
- * In-memory CDC event of product rows one audience may read, one or more, each with its own activity. A row holds its
- * permission fields and no content: a listener that needs more reads the row.
- */
+/** In-memory CDC event of product rows one audience may read; a row holds its permission fields and no content. */
 export interface ProductActivityEvent extends ActivityEventBase {
   entityType: ProductEntityType;
   organizationId: string;
@@ -72,8 +57,7 @@ export type ActivityEvent = RowActivityEvent | ProductActivityEvent;
 export type ActivityEventOf<T extends TrackedEventType> = T extends `${ProductEntityType}.${string}` ? ProductActivityEvent : RowActivityEvent;
 
 /**
- * The row of an event of a tracked type that is no product, typed. A product event has no whole row: see `rows`.
- * @param trackedType - The entity or resource type the caller expects.
+ * The typed row of an event that is no product; a product event has no whole row, only `rows`.
  * @returns The row, or undefined when the event is of another type.
  */
 export function getEventData<T extends Exclude<TrackedType, ProductEntityType>>(

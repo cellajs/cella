@@ -6,10 +6,8 @@ import type { SideEffectBlock, SideEffectProducer } from '../types';
 export const findSharedRowFunctionName = 'find_shared_row';
 
 /**
- * `find_shared_row(code)`: the tenant, type and id of the row a share code opens, the one read without a tenant. It
- * runs as `admin_role`, the owner the tenant policy does not bind, and probes every shareable table by its unique code
- * index: a hit and a miss do the same work. It answers ids for an exact code and nothing else. The visitor's read runs
- * after it, in the row's tenant, where the permission engine decides.
+ * `find_shared_row(code)`, the one read without a tenant, answers ids for an exact code and nothing else.
+ * It probes every shareable table by its unique code index: a hit and a miss do the same work.
  */
 function run(): SideEffectBlock {
   const shareable = appConfig.productEntityTypes.filter((type) => visitorViews[type]);

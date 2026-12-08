@@ -4,7 +4,6 @@ import { schemaTags } from '#/core/openapi-helpers';
 import { mockApiError } from '#/schemas/api-error-mocks';
 import { entityTypeSchema } from '#/schemas/common-schemas';
 
-/** OpenAPI represents this as a number with min and max. */
 const errorStatusCodeSchema = z.number().int().min(400).max(599);
 
 /** The value of an extension member: each dynamic value of `detail`, and any other fact a client can act on. */

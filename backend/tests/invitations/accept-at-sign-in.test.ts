@@ -29,8 +29,8 @@ setTestConfig({ enabledAuthStrategies: ['passkey', 'magic'], selfRegistration: t
 afterEach(async () => await clearDatabase());
 
 /**
- * Following the invitation mail and signing in through the link it offers answers the invitation. Only the browser that
- * opened the invitation's own link, signing in to the invited address, skips the explicit step.
+ * A magic-link sign-in to the invited address accepts the invitation when the browser that asked for the link opened
+ * the invitation's own link, and never by the address alone.
  */
 describe('Accept the followed invitation at the magic-link sign-in', async () => {
   const call = await createAppClient();
@@ -41,7 +41,6 @@ describe('Accept the followed invitation at the magic-link sign-in', async () =>
     return { organization, inviter };
   };
 
-  /** Opens a magic link for `owner` in the browser that asked for it, which also holds `cookies`; returns the account. */
   const openMagicLink = async (owner: { id?: string | null; email: string }, cookies: string[] = []) => {
     const { raw, row } = await insertTestToken('magic', owner);
     const { response } = await call(invokeToken, {
@@ -71,7 +70,6 @@ describe('Accept the followed invitation at the magic-link sign-in', async () =>
 
       const { response, user } = await openMagicLink(existing ?? { email: invitedEmail }, [invitationCookie]);
       expect(cookieChange(response, 'session')).toBe('set');
-      // The sign-in lands on the joined organization, through the link the frontend resolves to its route
       const location = new URL(response.headers.get('location') ?? '');
       expect(`${location.pathname}${location.search}`).toBe(
         buildNotificationPath({
@@ -92,7 +90,6 @@ describe('Accept the followed invitation at the magic-link sign-in', async () =>
     const { inactiveMembership } = await createInvitation({ organization, email: invitedEmail, createdBy: inviter.id });
     const { raw, row } = await insertTestToken('magic', { email: invitedEmail }, { followedInvitationId: inactiveMembership.id });
 
-    // The browser that opens the link holds no invitation cookie, only its own request marker.
     const { response } = await call(invokeToken, {
       path: { kind: 'magic', token: raw },
       headers: { ...defaultHeaders, Cookie: authCookie('magic-requested', row.id) },

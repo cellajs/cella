@@ -7,7 +7,7 @@ interface CommonUploadData {
   plugins?: Plugins;
   restrictions?: Partial<CustomUppyOptions['restrictions']>;
   onComplete?: (results: UploadResults<UploadTemplateId>) => void | Promise<void>;
-  /** The dialog's title; without one the dialog is named "Upload" for screen readers only. */
+  /** Without it the dialog is named "Upload" for screen readers only. */
   title?: string;
   description?: string;
   /** Replaces the description with a link that deletes the image being changed. */

@@ -11,7 +11,7 @@ interface TableBarContainerProps {
   pinned?: boolean;
 }
 
-/** Row above a data table holding its filters and actions. Scrolls back to the top whenever the search vars change. */
+/** Scrolls back to the top when `searchVars` change. */
 export function TableBarContainer({ children, className, searchVars, pinned = false }: TableBarContainerProps) {
   const scrollToReset = useScrollReset();
   const barRef = useRef<HTMLDivElement>(null);
@@ -25,7 +25,7 @@ export function TableBarContainer({ children, className, searchVars, pinned = fa
     if (resetForRef.current === serialized) return;
     resetForRef.current = serialized;
     scrollToReset();
-    // The reset lands a step above a pinned bar's own place, which would leave a gap under the stack
+    // The reset lands a step above a pinned bar's place, which would leave a gap under the stack.
     if (pinned && barRef.current) scrollToPinLine(barRef.current);
   }, [serialized]);
 
@@ -35,7 +35,7 @@ export function TableBarContainer({ children, className, searchVars, pinned = fa
       style={pinStyle}
       className={cn(
         'flex items-center gap-2 py-2 max-sm:justify-between',
-        // What the pinned bar covers neither shows nor takes a tap beside it: its fill reaches the screen edges, where the body clips the overflow
+        // Covered content neither shows nor takes taps: the fill reaches the screen edges, where the body clips it.
         pinned && 'bg-background before:bg-background z-70 before:absolute before:-inset-x-[100vmax] before:inset-y-0 before:-z-10 before:border-b',
         className,
       )}

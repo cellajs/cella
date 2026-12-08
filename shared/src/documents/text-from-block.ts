@@ -8,22 +8,16 @@ export type MediaBlockType = (typeof mediaBlockTypeNames)[number];
 
 export const mediaBlockTypes: ReadonlySet<string> = new Set(mediaBlockTypeNames);
 
-/**
- * The attachment a media block names: its `attachmentId` prop, else an id-shaped `url` from before that prop.
- * Undefined for a block without a row, and for an id that is no UUID.
- */
+/** The `attachmentId` prop, else an id-shaped `url` from older blocks; undefined when neither is a UUID. */
 export const attachmentIdOf = (props: { attachmentId?: unknown; url?: unknown } | undefined): string | undefined => {
   for (const ref of [props?.attachmentId, props?.url]) if (typeof ref === 'string' && isUuid(ref)) return ref;
   return undefined;
 };
 
-/** One inline item of a stored block: styled text, a link with its words in `content`, or a custom node such as a mention. */
+/** One inline item: styled text, a link with its words in `content`, or a custom node such as a mention. */
 export type DescriptionInline = { type?: string; text?: unknown; href?: unknown; content?: unknown; props?: Record<string, unknown> };
 
-/**
- * A stored block, tolerant of custom block types. `content` is inline items, a table's rows of cells, or absent for a
- * block without content; BlockNote's `Block` and the editor's blocks both fit it.
- */
+/** A stored block, loose enough that BlockNote's `Block` and the editor's blocks both fit it. */
 export type DescriptionBlock = {
   type: string;
   props?: Record<string, unknown>;
@@ -49,10 +43,7 @@ const parseUrl = (rawUrl: string): URL | null => {
   }
 };
 
-/**
- * Search terms from a URL, excluding query strings and fragments so tokens and tracking params
- * stay unindexed while domain, path and slug remain searchable.
- */
+/** Search terms from a URL's host and path; the query and fragment, which may hold tokens, are never indexed. */
 export const getSearchableTextFromUrl = (rawUrl: string): string => {
   const url = parseUrl(rawUrl);
   if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:')) return '';
@@ -75,10 +66,6 @@ export const getSearchableTextFromUrl = (rawUrl: string): string => {
 
 const collapseWhitespace = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
-/**
- * Visible text of one inline item. Styled text carries `text`, a link keeps its words in nested
- * `content`, and a mention has only props: it reads as the editor renders it, `@name`.
- */
 const inlineText = (inline: DescriptionInline): string => {
   if (typeof inline.text === 'string') return inline.text;
   if (inline.type === 'mention') return typeof inline.props?.name === 'string' ? `@${inline.props.name}` : '';
@@ -88,13 +75,12 @@ const inlineText = (inline: DescriptionInline): string => {
 
 const inlineContentText = (content: DescriptionInline[]): string => collapseWhitespace(content.map(inlineText).join(' '));
 
-/** The inline content of every cell of a table block, row by row; none for any other content or a cell in the older array form. */
+/** Every cell's inline content, row by row; empty for non-table content and for a cell in the older array form. */
 const tableCellContents = (content: Exclude<DescriptionBlock['content'], unknown[]>): DescriptionInline[][] =>
   content?.type === 'tableContent' && Array.isArray(content.rows)
     ? content.rows.flatMap((row) => row.cells.map((cell) => (isRecord(cell) && Array.isArray(cell.content) ? cell.content : [])))
     : [];
 
-/** Text of inline content, or of every cell when the block holds a table. */
 const contentText = (content: DescriptionBlock['content']): string =>
   Array.isArray(content) ? inlineContentText(content) : collapseWhitespace(tableCellContents(content).map(inlineContentText).join(' '));
 
@@ -115,7 +101,6 @@ export const getTextFromBlock = (block: DescriptionBlock): string => {
   return text.trim();
 };
 
-/** `inlineText` plus link URL metadata, so the domain and slug of a link are searchable too. */
 const getSearchableTextFromInlineContent = (content: DescriptionInline[]): string =>
   collapseWhitespace(
     content
@@ -126,7 +111,7 @@ const getSearchableTextFromInlineContent = (content: DescriptionInline[]): strin
       .join(' '),
   );
 
-/** For search indexing: adds URL metadata from link and media URLs to `getTextFromBlock`. */
+/** `getTextFromBlock` plus terms from link and media URLs. */
 export const getSearchableTextFromBlock = (block: DescriptionBlock): string => {
   const { content, children, props } = block;
   const parts: string[] = [];
@@ -147,11 +132,11 @@ export const getSearchableTextFromBlock = (block: DescriptionBlock): string => {
     .trim();
 };
 
-/** {@link getSearchableTextFromBlock} of every block, joined by spaces. */
+/** `getSearchableTextFromBlock` of every block, joined by spaces. */
 export const getSearchableTextFromBlocks = (blocks: DescriptionBlock[]): string =>
   blocks.map(getSearchableTextFromBlock).filter(Boolean).join(' ').trim();
 
-/** Blocks of a stored document (`description` as composer output); null for an absent, HTML or malformed body. */
+/** Blocks of a stored document; null for an absent, HTML or malformed body. */
 export const parseBlocks = (description: string | null | undefined): DescriptionBlock[] | null => {
   if (!description) return null;
   try {
@@ -162,28 +147,22 @@ export const parseBlocks = (description: string | null | undefined): Description
   }
 };
 
-/** The block with fresh ids down its children: every document starts from the same `initialBlockId`, and a document holds each id once. */
+/** The block with fresh ids down its children: every document starts from the same `initialBlockId`. */
 export const rekeyBlock = (block: DescriptionBlock): DescriptionBlock & { id: string } => ({
   ...block,
   id: crypto.randomUUID(),
   ...(Array.isArray(block.children) && { children: block.children.map(rekeyBlock) }),
 });
 
-/** Plain text of a stored block document, for captions and excerpts; null when the input is not a block document. */
+/** Plain text of a stored block document; null when the input is not a block document. */
 export const textFromDocument = (description: string | null | undefined): string | null => {
   const blocks = parseBlocks(description);
   return blocks ? blocks.map(getTextFromBlock).filter(Boolean).join(' ') : null;
 };
 
-/**
- * A block's own inline text as the editor shows it: runs joined without a separator, so a style change mid-word
- * adds no space. Children and media file names are left out; empty for a block without inline content.
- */
+/** A block's own inline text, children excluded; runs join without a space: a style change may fall mid-word. */
 export const getInlineTextFromBlock = (block: { content?: unknown } | undefined): string =>
   block && Array.isArray(block.content) ? block.content.map(inlineText).join('').trim() : '';
 
-/**
- * Title of a stored title document: block 0's inline text, whatever its type. Empty when block 0 holds no inline
- * content (an image moved to the top) or the input is not a block document.
- */
+/** Block 0's inline text, of any block type; empty when block 0 has none or the input is not a block document. */
 export const titleFromDocument = (description: string | null | undefined): string => getInlineTextFromBlock(parseBlocks(description)?.[0]);

@@ -13,10 +13,7 @@ export const activityCategories = ['content', 'access', 'admin', 'auth'] as cons
 
 export const activityOutcomes = ['success', 'denied', 'failed'] as const;
 
-/**
- * Where a write came from: `none` is a write outside the API and the jobs service (a console, a migration, the
- * retention procedure), `legacy` a row recorded before activities carried their context.
- */
+/** `none`: written outside the API and the jobs service; `legacy`: recorded before activities carried their context. */
 export const activitySources = ['request', 'job', 'none', 'legacy'] as const;
 
 /** The proof a request acted with. */
@@ -26,7 +23,7 @@ export type ActivityCategory = (typeof activityCategories)[number];
 export type ActivityOutcome = (typeof activityOutcomes)[number];
 export type ProofType = (typeof proofTypes)[number];
 
-/** Append-only CDC log in weekly partitions, kept for `appConfig.retention.activityDays`. LSN-derived IDs make WAL replay idempotent; no foreign keys. */
+/** Append-only history in weekly partitions, without foreign keys; LSN-derived ids make a WAL replay idempotent. */
 export const activitiesTable = snakeCase.table(
   'activities',
   {
@@ -36,7 +33,7 @@ export const activitiesTable = snakeCase.table(
     actorId: uuid().$type<ActorId>(),
     entityType: varchar({ enum: appConfig.entityTypes }),
     resourceType: varchar({ enum: appConfig.resourceTypes }),
-    /** Null for a security event, as `tableName` is. */
+    /** Null for a security event, like `tableName`. */
     action: varchar({ enum: activityActions }),
     tableName: varchar({ length: maxLength.field }),
     type: varchar().$type<TrackedEventType | SecurityEventType>().notNull(),

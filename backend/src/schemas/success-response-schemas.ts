@@ -2,13 +2,10 @@ import { z } from '@hono/zod-openapi';
 import type { ProductEntityType } from 'shared';
 import { tombstoneKeys } from '#/utils/seq-range';
 
-/** The `totalSize` of a list page; a list whose count is no exact count describes its own. */
+/** A list whose count is not exact passes a `totalSize` with its own description. */
 const totalSizeSchema = z.int().min(0).describe('Results across all pages, after filters: an exact count.');
 
-/**
- * A page of a list (AEP-132, AEP-158): its `results`, a `nextPageToken` while more results follow, the `totalSize`
- * across all pages, and `positionLost` on a page that cannot show it starts where the page before it ended.
- */
+/** A page of a list (AEP-132, AEP-158). */
 export const paginationSchema = <O, I>(schema: z.ZodType<O, I>, totalSize = totalSizeSchema) =>
   z.object({
     results: z.array(schema),
@@ -34,7 +31,7 @@ export const productListResponseSchema = <T extends z.ZodObject>(entityType: Pro
   return paginationSchema(z.union([schema, tombstone]), totalSize);
 };
 
-/** Passing an item schema produces `results: T[]`, as a list page names its rows; omitting it requires an empty array. */
+/** `results` holds rows of `itemSchema`, and must be empty when no `itemSchema` is passed. */
 export const batchResponseSchema = <T extends z.ZodType>(itemSchema?: T) =>
   z.object({
     results: itemSchema ? z.array(itemSchema) : z.array(z.unknown()).max(0),

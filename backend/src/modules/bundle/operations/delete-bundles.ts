@@ -8,10 +8,7 @@ import { deleteProductsOp } from '#/modules/entities/operations/delete-products'
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
 import { log } from '#/utils/logger';
 
-/**
- * Stops what a deleted bundle still has running and removes its zips at once, best effort: the delete has committed.
- * The tombstone's removal after the deleted-items period queues the same keys for the stored-file cleanup.
- */
+/** Cancels a deleted bundle's uploading volumes and removes its zips, best effort: the delete has committed. */
 async function releaseBundles(removed: BundleModel[]) {
   for (const bundle of removed) {
     const running = bundle.volumes.flatMap(({ state }, index) => {
@@ -30,10 +27,7 @@ async function releaseBundles(removed: BundleModel[]) {
   }
 }
 
-/**
- * Soft-deletes the bundles the caller may delete, their creator's alone, as {@link deleteProductsOp} does for every
- * product, then releases them and records each delete as a security event.
- */
+/** Soft-deletes the bundles the caller may delete, which only their creator may, then releases them. */
 export async function deleteBundlesOp(ctx: ActorContext, ids: string[], stx?: Pick<StxBase, 'mutationId' | 'sourceId'>) {
   const {
     results,

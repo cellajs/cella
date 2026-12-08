@@ -11,7 +11,7 @@ import type { ItemData, OrgRoutableItemData } from '~/query/basic/types';
 export const matchesCanonicalHome = (queryKey: readonly unknown[], organizationId: string, homeChannelId: string): boolean =>
   queryKey.length === 4 && queryKey[2] === organizationId && queryKey[3] === homeChannelId;
 
-/** Only the channel id columns both copies carry count, so a partial row never reads as moved. */
+/** Compares only the channel id columns both copies carry: a partial row never reads as moved. */
 function hasParentChannelChanged(cached: ItemData, incoming: ItemData): boolean {
   const cachedRow = asRecord(cached);
   const incomingRow = asRecord(incoming);
@@ -27,16 +27,11 @@ interface SpliceResult {
   seen: Set<string>;
   /** Rows newly inserted into their canonical home list, by id. */
   spliced: Set<string>;
-  /** At least one filtered list was scanned. Its server-side filter cannot be replicated locally, so callers invalidate those separately. */
+  /** True after scanning a filtered list, which the caller invalidates: its server filter cannot run locally. */
   sawFilteredList: boolean;
 }
 
-/**
- * Applies rows of one entity type and organization, with distinct ids, across its list caches by canonical-home placement,
- * writing each list once: existing rows update in place, unknown rows enter only an unfiltered home list, and a row that
- * `isRemoved` matches leaves every list. A parent move removes the cached row when `removeOnParentChannelChange` is set;
- * `rowFor` builds each list's row from its cached copy.
- */
+/** Rows must have distinct ids; a row no list holds enters only its unfiltered home list. */
 export function spliceEntitiesIntoListCaches(
   queryClient: QueryClient,
   entityType: EntityType,
@@ -81,8 +76,8 @@ export function spliceEntitiesIntoListCaches(
 }
 
 /**
- * Mutation-path counterpart of the realtime splice: creates enter only the canonical home list live sync owns, never a filtered or search list, and a row present anywhere updates in place.
- * That includes a cached detail: an edit issued while the row's create is out writes one from the optimistic row, which the stored row replaces here.
+ * Creates enter only the home list, never a filtered or search list.
+ * Replaces a cached detail, which an edit made while the create was pending wrote from the optimistic row.
  */
 export function insertEntitiesIntoHome(queryClient: QueryClient, entities: OrgRoutableItemData[]): void {
   for (const entity of entities) {

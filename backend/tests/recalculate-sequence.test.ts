@@ -16,18 +16,17 @@ const seedDb = getSeedDb();
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
 /**
- * Recalculation must agree with CDC's incremental writes: `sequence` = max stamped seq across
- * the org's product tables, `e:f:{type}` = max seq per (organization, type), `e:c:{type}` = live published.
+ * Recalculation must agree with CDC's incremental writes: `sequence` is the max stamped seq, `e:f:{type}` the max
+ * seq per type, `e:c:{type}` the count of live published rows.
  */
 describe('recalculateCounters (sequence + frontier)', async () => {
   const call = await createAppClient();
   let tenant: TestTenant;
 
-  // Shared ancestor ids make all rows roll into one assertable self-counter node.
+  // All rows share ancestor ids: they roll into one home node to assert on.
   const PRODUCT = 'attachment';
   const ANCESTORS = hierarchy.getOrderedAncestors(PRODUCT); // deepest → root
-  // Nullable ancestors stay null (their FKs would reject invented ids), so rows home at the
-  // deepest strict ancestor; invented ids remain only for strict deeper ancestors.
+  // Nullable ancestors stay null: the rows home at the deepest strict ancestor.
   const nullableAncestors = new Set<string>(hierarchy.getNullableAncestors(PRODUCT));
   const deeperAncestorIds = Object.fromEntries(
     ANCESTORS.filter((type) => type !== 'organization' && !nullableAncestors.has(type)).map((type) => [type, crypto.randomUUID()]),
@@ -44,8 +43,7 @@ describe('recalculateCounters (sequence + frontier)', async () => {
   beforeAll(async () => {
     tenant = await createTestTenant(call, 'recalc-sequence');
 
-    // Relation columns reference strict deeper ancestors, so their rows must exist: one minimal
-    // channel row per strict deeper ancestor, root-first, under the test organization (none in cella).
+    // The FKs need a channel row per strict deeper ancestor, inserted root-first (none in the template).
     for (const type of [...ANCESTORS].reverse().filter((type) => type in deeperAncestorIds)) {
       const ownAncestors = Object.fromEntries(
         hierarchy
@@ -97,7 +95,7 @@ describe('recalculateCounters (sequence + frontier)', async () => {
   };
 
   it('rebuilds sequence, frontier, subtree and home counters from row state', async () => {
-    // Recalculation is an admin path (seed and CDC recovery): it reads every RLS table without tenant context.
+    // Recalculation is an admin path: it reads every RLS table without tenant context.
     await recalculateCounters({ var: { db: seedDb } });
 
     const orgRow = await readCounts(tenant.organization.id);
@@ -109,7 +107,7 @@ describe('recalculateCounters (sequence + frontier)', async () => {
     // Subtree live count excludes the soft-deleted row.
     expect(orgCounts[`e:c:${PRODUCT}`]).toBe(2);
 
-    // Home keys land at the home node, the deepest ancestor.
+    // Home keys go to the home node, the deepest strict ancestor.
     const homeCounts = (await readCounts(homeChannelId())).counts as Record<string, number>;
     expect(homeCounts[`e:c:h:${PRODUCT}`]).toBe(2);
   });
@@ -123,14 +121,14 @@ describe('recalculateCounters (sequence + frontier)', async () => {
 
     const counted = (await computeChannelCounters({ var: { db: seedDb } })).get(tenant.organization.id);
 
-    // One SQL body for both: every key the count yields is the key the rebuild stored.
+    // One SQL body serves both: each key the count yields holds the value the rebuild stored.
     expect(counted).toBeDefined();
     for (const [key, value] of Object.entries(counted ?? {})) expect((stored.counts as Record<string, number>)[key], key).toBe(value);
     expect(counted?.sequence).toBe(47);
   });
 
   it('must not set the sequence counter or a frontier back via a rebuild that counts less than is stored', async () => {
-    // The worker has handed out values up to 60 that the table rows do not show: in flight, or held by rows deleted since.
+    // Values up to 60 were handed out that no table row shows: in flight, or held by rows deleted since.
     await seedDb.execute(sql`
       UPDATE channel_counters SET counts = counts || ${JSON.stringify({ sequence: 60, [`e:f:${PRODUCT}`]: 60, [`e:c:${PRODUCT}`]: 9 })}::jsonb
       WHERE channel_key = ${tenant.organization.id}
@@ -156,7 +154,7 @@ describe('recalculateCounters (sequence + frontier)', async () => {
     expect(homeBefore[`e:c:h:${PRODUCT}`]).toBe(2);
     expect(orgBefore.sequence).toBeGreaterThanOrEqual(47);
 
-    // Every row of the home goes: the recount has no row to count for it any more, and yields nothing for its home count.
+    // With every row gone, the recount yields no entry for the home's count.
     await seedDb.execute(sql`DELETE FROM attachments WHERE organization_id = ${tenant.organization.id}`);
     await recalculateCounters({ var: { db: seedDb } });
 

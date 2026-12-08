@@ -23,7 +23,6 @@ import { log } from '#/utils/logger';
 
 type Candidate = { userId: string; kind: NotificationKind };
 
-/** The ids every row of one event shares. */
 interface EventIds {
   organizationId: string;
   tenantId: string;
@@ -33,21 +32,15 @@ interface EventIds {
 const dbCtx = { var: { db: baseDb } };
 
 /**
- * Turn one CDC event into per-recipient inbox rows, for entity types whose module declared a
- * notification source. Mentions come from the row's stored body when its change
- * can carry new ones; further recipients from the source's `resolveRecipients`. Every recipient
- * passes the same read check, so a mention in a body the client wrote never reaches a user who
- * may not read the row. Each row is told under its own activity and writer, and only the recipients it wrote an inbox
- * row for hear of it: a signal and a push per row, then the instant mail once every row is written.
- *
- * Runs post-commit off the activity bus, so the row is durable before anyone is told about it.
+ * Turns one CDC event into inbox rows; a mention never reaches a user who may not read the row.
+ * A signal and a push go only to recipients of a new inbox row, after it commits; the instant mail waits for every row.
  */
 export async function fanOutNotifications(event: ProductActivityEvent): Promise<void> {
   const source = getNotificationSource(event.entityType);
   if (!source) return;
   const { organizationId, tenantId } = event;
 
-  // Mentions and the source's recipient rule are the only ways a row notifies anyone: with neither, nothing to read.
+  // A row notifies only through mentions or the source's recipient rule: a row with neither is not re-read.
   const changes = event.rows.flatMap((row) => {
     if (isTouch(event.action, row)) return [];
     const readsMentions = mayAddMentions(event.action, row);
@@ -55,7 +48,7 @@ export async function fanOutNotifications(event: ProductActivityEvent): Promise<
   });
   if (changes.length === 0) return;
 
-  // An event carries only the permission columns of its rows, never the body, so the rows are re-read with it.
+  // An event carries only the rows' permission columns: the rows are re-read with their body.
   const subjectIds = [...new Set(changes.map(({ subjectId }) => subjectId))];
   const subjects = new Map(
     (await tenantReadById(tenantId, (tx) => loadSubjectRows(source, tx, subjectIds, { body: true }))).map((subject) => [subject.id, subject]),
@@ -63,7 +56,7 @@ export async function fanOutNotifications(event: ProductActivityEvent): Promise<
 
   const ids: EventIds = { organizationId, tenantId };
   const told: WrittenNotification[] = [];
-  // In commit order, so a later write of a subject sees who an earlier one told.
+  // In commit order: a later write of a subject sees who an earlier write told.
   for (const { row, subjectId, readsMentions } of changes) {
     const subject = subjects.get(subjectId);
     if (!subject) continue;
@@ -77,23 +70,18 @@ export async function fanOutNotifications(event: ProductActivityEvent): Promise<
   await sendInstantEmails(told, subjects);
 }
 
-/** Whether a host's update is a touch alone: a bound row of it changed, which notifies through that row's own type. */
+/** True for a host update that only moves `boundVersion`: the changed bound row notifies through its own type. */
 const isTouch = (action: ActivityAction, { changedFields }: ActivityRow): boolean =>
   action === 'update' && !!changedFields?.length && changedFields.every((field) => field === 'boundVersion');
 
-/**
- * Whether a row's change can add mentions: a create, or an update whose changed fields include the
- * body. Publishing a draft arrives as a create (replication emits an insert for a row that enters
- * the publication), so a mention written in a draft notifies at publish. A missing list says
- * nothing, so it counts as a body change; users told before are skipped either way.
- */
+/** Replication emits a published draft as a create: a mention written in the draft notifies at publish. */
 function mayAddMentions(action: ActivityAction, { changedFields }: ActivityRow): boolean {
   if (action === 'create') return true;
   if (action !== 'update') return false;
   return !changedFields || changedFields.includes('description');
 }
 
-/** Writes one row's notifications under its activity and writer, and signals and pushes the recipients written; returns their rows. */
+/** Writes one row's notifications, then signals and pushes the recipients written; returns their rows. */
 async function fanOutRow(
   { organizationId, tenantId }: EventIds,
   { activityId, actorId }: ActivityRow,
@@ -104,7 +92,7 @@ async function fanOutRow(
   const { entityType } = source;
 
   const candidates = new Map<string, Candidate>();
-  // First writer wins, so a mention outranks the activity classification for the same user.
+  // The first kind added wins: a mention outranks the kind `resolveRecipients` gives the same user.
   const add = (userId: string | null | undefined, kind: NotificationKind) => {
     if (!userId || userId === actorId) return;
     if (!candidates.has(userId)) candidates.set(userId, { userId, kind });
@@ -133,7 +121,7 @@ async function fanOutRow(
   if (told.length === 0) return [];
   log.debug('Notifications created', { activityId, subjectId: row.id, recipientCount: told.length });
 
-  // An open stream hears of its inbox row at once; a recipient with none gets the push below (`isOnline` skips the rest).
+  // An open stream hears of its inbox row at once; the push below goes only to users with no open stream (`isOnline`).
   await Promise.all(told.map(({ userId }) => sendSignal('notification.created', toUser(userId), { organizationId, subjectId: row.id })));
 
   if (isPushSendConfigured()) {
@@ -147,11 +135,7 @@ async function fanOutRow(
   return told;
 }
 
-/**
- * Keep only recipients who belong to the row's organization and may read the row, then drop candidates other than
- * mentions whose home membership is muted. A candidate that names no user, or a user outside the organization (whose row
- * the inbox would never list), is left out by the lookup and the membership.
- */
+/** Keeps members of the row's organization, or system admins, who may read the row; muting drops all but mentions. */
 async function filterByReadAccess(
   tenantId: string,
   entityType: ProductEntityType,

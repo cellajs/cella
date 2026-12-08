@@ -12,12 +12,11 @@ interface Device {
 
 type DeviceTileProps = Omit<ExpandableTileProps, 'icon' | 'iconLabel' | 'title'> & { device: Device };
 
-/** A session or a passkey as a tile, named after its browser, with the device model among the details. */
 export function DeviceTile({ device, details, ...props }: DeviceTileProps) {
   const { t } = useTranslation();
 
   const isDesktop = device.deviceType === 'desktop';
-  // A browser on its OS tells two browsers on one machine apart; the user agent names a model for Apple and Android devices only
+  // A browser on its OS tells two browsers on one machine apart. Only Apple and Android user agents name a model.
   const browserOnOs = device.browser && device.deviceOs ? t('c:browser_on', { browser: device.browser, os: device.deviceOs }) : null;
   const name = browserOnOs || device.deviceName || device.browser || device.deviceOs || t('c:unknown_device');
 

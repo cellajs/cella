@@ -2,10 +2,10 @@ import { existsSync } from 'node:fs';
 import { defineConfig } from 'drizzle-kit';
 import { localDatabaseUrl } from 'shared/local-database';
 
-// drizzle-kit evaluates this file in its own process, from backend/, so load the repo's .env here; variables already set win.
+// drizzle-kit runs this file from backend/ in a process of its own; variables already set win over .env.
 if (existsSync('../.env')) process.loadEnvFile('../.env');
 
-// Drizzle Studio and push use the admin URL, which RLS does not restrict: the dev container's superuser unless the env names one.
+// Drizzle Studio and push use the admin URL, which RLS does not restrict; the fallback is the dev superuser.
 const databaseAdminUrl = process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL || localDatabaseUrl('dev', 'postgres');
 
 /**
@@ -13,15 +13,11 @@ const databaseAdminUrl = process.env.DATABASE_ADMIN_URL || process.env.DATABASE_
  * @link https://orm.drizzle.team/docs/drizzle-config-file
  */
 export default defineConfig({
-  // Schemas are discovered by location, not via a barrel file. Every table lives
-  // alongside its module as `*-db.ts`. drizzle-kit statically scans this glob, so new
-  // tables self-register simply by existing (apps add their tables as `*-db.ts` too).
+  // drizzle-kit scans this glob: every table in a `*-db.ts` file registers by existing, an app's included.
   schema: ['./src/modules/**/*-db.ts', './src/middlewares/**/*-db.ts'],
   out: './drizzle',
   dialect: 'postgresql',
-  // Roles are provisioned outside drizzle (see scripts/db/create-db-roles.ts).
-  // drizzle-kit defaults to not managing roles (entities.roles = false), so no
-  // explicit exclusion list is needed.
+  // Roles come from scripts/db/create-db-roles.ts; drizzle-kit leaves roles alone by default (entities.roles = false).
   dbCredentials: {
     url: databaseAdminUrl,
   },

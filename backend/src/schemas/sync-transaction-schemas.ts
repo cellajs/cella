@@ -26,8 +26,8 @@ export const nullableStxBaseSchema = z.union([stxBaseSchema, z.null()]);
 
 export type StxBase = z.infer<typeof stxBaseSchema>;
 
-/** The stx fields that name a write and its source, by which a client tells its own echo. */
+/** The stx fields by which a client tells its own echo. */
 export const stxIdsSchema = stxBaseSchema.pick({ mutationId: true, sourceId: true });
 
-/** The optional stx is what prevents echoing the change back to its source. */
+/** The optional `stx` prevents echoing the change back to its source. */
 export const idsWithStxBodySchema = (maxItems = 50) => idsBodySchema(maxItems).extend({ stx: stxIdsSchema.optional() });

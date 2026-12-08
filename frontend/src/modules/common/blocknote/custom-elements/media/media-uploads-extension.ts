@@ -10,7 +10,7 @@ import { getFirstName } from '~/utils/get-first-name';
 
 type Fallback = () => InsertedBlocks | undefined;
 
-/** Who uploads a block's file in another editor: this tab, this user on another tab or device, or a colleague by first name. */
+/** Who uploads a block's file in another editor: `tab` is this tab, `you` this user on another tab or device. */
 export interface Uploader {
   by: 'tab' | 'you' | 'colleague';
   /** A colleague's first name; empty otherwise, or when their presence names none. */
@@ -18,27 +18,27 @@ export interface Uploader {
 }
 
 interface MediaUploadsState {
-  /** Blocks whose file is uploading from this editor: each shows its file name and a spinner until the upload ends. */
+  /** Blocks whose file uploads from this editor. */
   uploading: ReadonlySet<string>;
-  /** While an "Add files" dialog is open, the block its files go in at (`addFileBlocks`). */
+  /** The block an open "Add files" dialog inserts at (`addFileBlocks`); null with no dialog open. */
   addAt: string | null;
-  /** What an uploading block holds in a stored document until its file is in: the pasted content it was made from. */
+  /** The pasted content each uploading block came from, which a stored document holds until the file is in. */
   fallbacks: ReadonlyMap<string, Fallback>;
-  /** Blocks whose file uploads in another editor, as the document's presence claims them. */
+  /** Blocks whose file uploads in another editor, by the claims in the document's presence. */
   elsewhere: ReadonlyMap<string, Uploader>;
   /** Every block presence claimed since the editor mounted. */
   everClaimed: ReadonlySet<string>;
   /** True while presence reaches the editor; a standalone editor's document has no other writer. */
   presenceLive: boolean;
-  /** False while a client uploads into more blocks than its presence lists: a block nobody claims may still be one of them. */
+  /** False while a client uploads into more blocks than its presence lists: an unclaimed block may be among them. */
   claimsComplete: boolean;
-  /** Set once the editor unmounted: an upload it started then ends in the document `holdDocument` held, or nowhere. */
+  /** Set after unmount: an upload the editor started ends in the document `holdDocument` held, or nowhere. */
   unmounted: boolean;
   /** Holds a collaborative document for an upload into these blocks; null for a standalone editor. */
   holdDocument: (blockIds: string[]) => DocumentHold | null;
 }
 
-/** What this editor is doing with its media blocks, kept beside the document: none of it is stored or synced. */
+/** This editor's upload state for its media blocks; none of it is stored or synced. */
 export const mediaUploadsExtension = createExtension(() => ({
   key: 'mediaUploads' as const,
   store: createStore<MediaUploadsState>({
@@ -54,7 +54,7 @@ export const mediaUploadsExtension = createExtension(() => ({
   }),
 }));
 
-/** The editor's uploads store, which every editor of the custom schema registers with its media blocks. */
+/** Every editor of the custom schema has this store: its media blocks register the extension. */
 export const uploadsStore = (editor: AnyBlockNoteEditor) => {
   const extension = editor.getExtension(mediaUploadsExtension);
   if (!extension) throw new Error('The editor has no media uploads extension');
@@ -74,7 +74,7 @@ export const flagUploading = (editor: AnyBlockNoteEditor, blockIds: string[], on
 
 export const isFlaggedUploading = (editor: AnyBlockNoteEditor, blockId: string): boolean => uploadsStore(editor).state.uploading.has(blockId);
 
-/** Opens the upload dialog for files that go in at `blockId` (`addAt`); null ends it. */
+/** Opens the upload dialog for files inserted at `blockId`; null closes the dialog. */
 export const setAddAt = (editor: AnyBlockNoteEditor, blockId: string | null) => {
   uploadsStore(editor).setState((state) => (state.addAt === blockId ? state : { ...state, addAt: blockId }));
 };
@@ -91,7 +91,7 @@ export const setUploadFallbacks = (editor: AnyBlockNoteEditor, blockIds: string[
   });
 };
 
-/** Where the editor's uploads end: in it while it is mounted, then through `holdDocument`. */
+/** Uploads end in the editor while it is mounted and through `holdDocument` after it unmounts. */
 export const setUploadsDocument = (editor: AnyBlockNoteEditor, document: Pick<MediaUploadsState, 'unmounted' | 'holdDocument'>) => {
   uploadsStore(editor).setState((state) => ({ ...state, ...document }));
 };
@@ -103,11 +103,11 @@ export const setPresenceLive = (editor: AnyBlockNoteEditor, presenceLive: boolea
 const sameEntries = (a: ReadonlyMap<string, Uploader>, b: ReadonlyMap<string, Uploader>) =>
   a.size === b.size && [...a].every(([id, { by, name }]) => b.get(id)?.by === by && b.get(id)?.name === name);
 
-// Presence is any client's input: a claim that is not one names nothing
+// Presence is any client's input: a value without a `blocks` array claims nothing.
 const isClaim = (value: unknown): value is YjsUploadsClaim =>
   typeof value === 'object' && value !== null && 'blocks' in value && Array.isArray(value.blocks);
 
-/** Keeps `elsewhere` to the blocks the document's presence claims, until the returned stop. */
+/** Keeps `elsewhere` in step with the presence claims until the returned function runs. */
 export const watchUploadsElsewhere = (editor: AnyBlockNoteEditor, awareness: Awareness) => {
   const read = () => {
     const elsewhere = new Map<string, Uploader>();
@@ -115,7 +115,7 @@ export const watchUploadsElsewhere = (editor: AnyBlockNoteEditor, awareness: Awa
     for (const [clientId, state] of awareness.getStates()) {
       const claim: unknown = state?.[yjsUploadsField];
       if (!isClaim(claim)) continue;
-      // A short list with `more` would hide every unfinished upload: only a full one can have blocks past it
+      // Only a full list can leave blocks out; trusting `more` on a short list would hide every unfinished upload.
       if (claim.more && claim.blocks.length >= yjsMaxClaimedBlocks) claimsComplete = false;
       const you = !!claim.by && claim.by === userStore.getState().user?.id;
       const name = typeof state.user?.name === 'string' ? (getFirstName(state.user.name) ?? '') : '';
@@ -135,13 +135,13 @@ export const watchUploadsElsewhere = (editor: AnyBlockNoteEditor, awareness: Awa
   return () => awareness.off('change', read);
 };
 
-/** When the upload that made a block began: its placeholder took a UUID v7 id, whose first 48 bits are that time in ms; null for any other id. */
+/** Upload start in ms, from the placeholder's UUID v7 id (first 48 bits); null for any other id. */
 export const uploadStartOf = (blockId: string) =>
   isUuid(blockId) && blockId[14] === '7' ? Number.parseInt(blockId.slice(0, 8) + blockId.slice(9, 13), 16) : null;
 
 let runningUploads = 0;
 
-/** Counts an upload of this tab until the returned end runs: while one runs, the browser asks before a reload or a closed tab. */
+/** While an upload runs, the browser asks before a reload or tab close; the returned function ends the count. */
 export const trackUpload = () => {
   if (runningUploads++ === 0) window.addEventListener('beforeunload', warnBeforeUnload);
   let ended = false;

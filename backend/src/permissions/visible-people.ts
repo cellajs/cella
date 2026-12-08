@@ -7,10 +7,7 @@ import { usersTable } from '#/modules/user/user-db';
 import { type AccessContext, accessFrom } from '#/permissions/access';
 import { grantsWhere } from '#/permissions/read-grants';
 
-/**
- * A filter on `membershipsTable`: the rows the caller may read, in `organizationIds`, else in every organization it
- * holds a binding in. A person is visible to the caller when one of their rows matches.
- */
+/** Membership rows the caller may read, in `organizationIds` or else every organization it holds a binding in. */
 export const readableMembershipsWhere = (access: Access<ActorBinding>, organizationIds?: string[]): SQL => {
   const actor = 'visitor' in access ? undefined : access;
   const bound = actor?.bindings.map((membership) => membership.organizationId) ?? [];
@@ -21,9 +18,8 @@ export const readableMembershipsWhere = (access: Access<ActorBinding>, organizat
 };
 
 /**
- * Filter on `usersTable`: the caller (`userId`) and the people holding a membership row it may read, as one id list
- * Postgres plans as a semi-join. A system admin's access reads the organizations it is bound to; the user routes pass
- * no filter for one, who sees everyone.
+ * The caller (`userId`) and the people holding a membership row the caller may read, in one semi-join.
+ * A system admin's access reads only its bound organizations; the user routes skip this filter for a system admin.
  */
 export const visibleUsersWhere = (ctx: DbContext, { access, userId }: { access: Access<ActorBinding>; userId: string }): SQL => {
   const readable = ctx.var.db.select({ userId: membershipsTable.userId }).from(membershipsTable).where(readableMembershipsWhere(access));
@@ -35,8 +31,7 @@ export const readsPeople = (access: Access<ActorBinding>, channelType: ChannelEn
   checkAccess(access, 'read', peopleToCheck(channelType, channel)).allowed;
 
 /**
- * Refuses what lists or invites a channel's people (members, invitations) to a caller whose roles do not read the
- * membership rows of that channel. The caller reads the channel, so the answer is a 403.
+ * Refuses a caller who may not read the channel's membership rows, with a 403 since the caller reads the channel.
  * @throws AppError 403 `forbidden` with `entityType: 'user'`
  */
 export const requirePeopleRead = (ctx: AccessContext, channelType: ChannelEntityType, channel: { id: string } & Partial<ChannelIdColumns>) => {

@@ -1,4 +1,4 @@
-/* MapLibre's attribution control in the app's colors, so it reads in dark mode too. */
+/* MapLibre's attribution control takes the app's colors to stay readable in dark mode. */
 .contact-map .maplibregl-ctrl-attrib {
   background-color: color-mix(in oklch, var(--background) 80%, transparent);
   color: var(--muted-foreground);

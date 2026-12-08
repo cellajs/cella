@@ -6,11 +6,7 @@ import { classifyUpdate } from '#/modules/yjs/helpers/yjs-state';
 import { notifyYjsLog } from '#/modules/yjs/operations/notify-yjs-log';
 import { findYjsDocumentGeneration, insertYjsUpdate } from '#/modules/yjs/yjs-queries';
 
-/**
- * The outcome of an append. `empty`: the update carries nothing, so nothing was logged and nothing is missing.
- * `too-large`: the update passes yjsMaxUpdateBytes, or would take the document past yjsMaxDocumentBytes.
- * `no-document`: never seeded, or retired. `stale-generation`: reseeded since, with the generation that holds now.
- */
+/** An append's outcome: `empty` logs nothing and loses nothing; `no-document` means never seeded or retired. */
 export type AppendResult =
   | { status: 'appended'; id: number }
   | { status: 'empty' }
@@ -18,24 +14,19 @@ export type AppendResult =
   | { status: 'stale-generation'; generation: string };
 
 export interface AppendYjsUpdateOpts {
-  /** The document the update extends, with the organization its log row carries. */
   doc: YjsDocScope;
   update: Uint8Array;
-  /** The client whose update this is, whom a materialization may credit; null for a server-origin row. */
+  /** The update's sender, whom a materialization may credit; null for a server-origin row. */
   userId: UserId | null;
   /** The generation the update extends: a client's own, or the one an outside write just read. */
   generation: string;
-  /** False skips the notification: the relay announces its appends after they commit, batched. */
+  /** False skips the `pg_notify`, for a caller that announces the append after its commit. */
   notify?: boolean;
 }
 
 /**
- * The one way into the log, for the relay, outside writes and client updates over HTTP (`pushYjsUpdateOp`). An update
- * larger than yjsMaxUpdateBytes, one Yjs cannot decode and one that carries nothing are answered before any query.
- * Then the document row of `generation` is held under FOR KEY SHARE until the caller's transaction ends, so a
- * retirement, which deletes that row first, waits for the insert and then deletes the log row too. The row is inserted
- * and, unless `notify` is false, announced on yjsLogChannel in the same transaction: relays hear of it at commit, and
- * never of a row that rolled back. Runs under the document's tenant context, as `findYjsDocument` does.
+ * The one way into the log; an update over `yjsMaxUpdateBytes`, undecodable or empty is answered before any query.
+ * Runs under the document's tenant context; with `notify`, relays hear of the row at commit, never after a rollback.
  */
 export async function appendYjsUpdate(
   ctx: DbContext,

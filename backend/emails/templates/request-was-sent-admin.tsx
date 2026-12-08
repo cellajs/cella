@@ -33,7 +33,6 @@ export const requestReceivedEmail = defineEmailTemplate<RequestReceivedStatic>()
         <EmailText>Email: {email}</EmailText>
         {message && (
           <EmailText>
-            {/* A message keeps its lines: escaped text joined by line breaks, as the chat's quote does */}
             <SafeHtml html={message.split(/\r?\n/).map(escapeString).join('<br>')} policy="inline" />
           </EmailText>
         )}

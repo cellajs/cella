@@ -10,10 +10,10 @@ interface FileEntryOptions {
   getMedia: () => AttachmentMedia | undefined;
 }
 
-/** The formats BlockNote pastes as content. With one on the clipboard, a file beside it is a picture of that content (a copied spreadsheet cell). */
+/** Formats BlockNote pastes as content; a file on the clipboard beside them is an image of that content. */
 const contentFormats = ['blocknote/html', 'text/markdown', 'text/html', 'text/plain', 'vscode-editor-data'];
 
-// "Copy image" puts the picture beside its tag: HTML of that one image and no text, its plain text at most the address
+// "Copy image" puts the file beside HTML of that one image, with plain text empty or the image's address.
 const isCopiedImage = (data: DataTransfer) => {
   if (!data.types.includes('Files')) return false;
   const [file, ...more] = data.files;
@@ -30,7 +30,7 @@ const filesOf = (data: DataTransfer | null): File[] => {
   return !contentFormats.some((format) => data.types.includes(format)) || isCopiedImage(data) ? [...data.files] : [];
 };
 
-/** The block a drop lands on and the side of it: above the block's middle goes before it. A drop on no block goes after the last. */
+/** A drop above a block's middle goes before it; a drop on no block goes after the last block. */
 const dropTarget = (editor: AnyBlockNoteEditor, event: DragEvent) => {
   const element = event.target instanceof Element ? event.target.closest('[data-id]') : null;
   const blockId = element?.getAttribute('data-id');
@@ -42,7 +42,7 @@ const dropTarget = (editor: AnyBlockNoteEditor, event: DragEvent) => {
   return { blockId, placement: event.clientY < (top + bottom) / 2 ? 'before' : 'after' } as const;
 };
 
-/** How files enter a document that keeps attachment rows: a paste or a drop of them takes one upload (`insertFiles`), ahead of BlockNote's file-by-file handlers. */
+/** Sends pasted or dropped files as one upload (`insertFiles`), ahead of BlockNote's file-by-file handlers. */
 export const fileEntryExtension = createExtension(({ editor, options }: ExtensionOptions<FileEntryOptions>) => ({
   key: 'fileEntry' as const,
   prosemirrorPlugins: [

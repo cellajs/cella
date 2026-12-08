@@ -3,14 +3,14 @@ import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import type { DbOrTx } from '#/db/db';
 import { type SyncCorrection, syncIncidentsTable, syncStateId, syncStateTable } from '#/modules/entities/sync-state-db';
 
-/** What the CDC worker can be asked for: to verify its books against the tables, or to rebuild them from the tables. */
+/** A request to the CDC worker: `verify` its books against the tables, or `rebuild` them from the tables. */
 export type BooksRequest = NonNullable<typeof syncStateTable.$inferSelect.requested>;
 
 /** The worker's answer to a request. */
 export interface BooksAnswer {
   /** False when the worker stamped nothing within the wait: it is not running, or it reads no stream. */
   answered: boolean;
-  /** What a verify found different from the tables. The worker has rebuilt the books for it. Empty for right books, and for a rebuild. */
+  /** Counters a verify found wrong, then rebuilt by the worker; empty for right books and for a rebuild. */
   differences: SyncCorrection[];
   /** The generation of the books after the answer. */
   generation: number;
@@ -19,11 +19,10 @@ export interface BooksAnswer {
 const answerPollMs = 500;
 
 /**
- * Asks the CDC worker to verify its books or to rebuild them, by writing the request into `sync_state`. A worker that
- * reads the stream finds it within seconds; a rebuild is also found by a worker at its next start.
- * @param db - A connection that may write `sync_state`: the worker's own, or an admin one.
+ * Asks the CDC worker to verify or rebuild its books; a rebuild request also reaches a worker at its next start.
+ * @param db - A connection that may write `sync_state`.
  * @param options - `unlessRequested` leaves a request that already waits as it is.
- * @returns The database's clock right before the request was written: whatever the worker stamps after it is its answer.
+ * @returns The database's clock right before the write: an `answered_at` after it answers this request.
  */
 export const requestBooks = async (db: DbOrTx, request: BooksRequest, { unlessRequested = false } = {}): Promise<string> => {
   const [{ since }] = (await db.execute<{ since: string }>(sql`SELECT clock_timestamp()::timestamp::text AS since`)).rows;
@@ -38,20 +37,13 @@ export const requestBooks = async (db: DbOrTx, request: BooksRequest, { unlessRe
   return since;
 };
 
-/**
- * The request that waits for the worker.
- * @param db - A connection that may read `sync_state`.
- * @returns The request, or null when nothing is asked for.
- */
+/** The request that waits for the worker, or null when nothing is asked for. */
 export const findBooksRequest = async (db: DbOrTx): Promise<BooksRequest | null> => {
   const [state] = await db.select({ requested: syncStateTable.requested }).from(syncStateTable).where(eq(syncStateTable.id, syncStateId));
   return state?.requested ?? null;
 };
 
-/**
- * Takes a request out of `sync_state` once it is given up. A request of the other kind, written since, stays.
- * @param db - A connection or transaction that may write `sync_state`.
- */
+/** Takes a given-up request out of `sync_state`; a request of the other kind, written since, stays. */
 export const clearBooksRequest = async (db: DbOrTx, request: BooksRequest): Promise<void> => {
   await db
     .update(syncStateTable)
@@ -59,7 +51,7 @@ export const clearBooksRequest = async (db: DbOrTx, request: BooksRequest): Prom
     .where(and(eq(syncStateTable.id, syncStateId), eq(syncStateTable.requested, request)));
 };
 
-/** {@link clearBooksRequest} for a request the worker answered: it stamps `answered_at`, which ends the wait of whoever asked. */
+/** Clears a request the worker answered and stamps `answered_at`, which ends the asker's wait. */
 export const answerBooksRequest = async (db: DbOrTx, request: BooksRequest): Promise<void> => {
   await db
     .update(syncStateTable)
@@ -68,9 +60,7 @@ export const answerBooksRequest = async (db: DbOrTx, request: BooksRequest): Pro
 };
 
 /**
- * Waits until the worker has answered a request (`answerBooksRequest`). A verify that finds the books wrong ends in a
- * rebuild, whose incident lists what differed. A request nobody
- * answered in time is taken back, so it does not run later with nobody waiting for it.
+ * Waits for the worker's answer; a request unanswered in time is taken back and does not run later.
  * @param db - The connection the request was written on.
  * @param since - What `requestBooks` returned.
  */

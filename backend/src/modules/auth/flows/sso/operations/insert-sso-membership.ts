@@ -17,12 +17,7 @@ type InsertSsoMembershipOpts = Pick<SsoSignInFacts, 'federation' | 'connection' 
   organization: OrganizationModel;
 };
 
-/**
- * The membership an institution sign-in grants in its tenant's organization, with the role `roleFromClaims` gives for
- * every verified claim of the sign-in, lowered by `capFederationRole`, when the tenant's member limit leaves a seat
- * (`hasFreeSeats`). Without one the user signs in with no membership. The caller decides whether the user gets one, in
- * its own transaction.
- */
+/** Inserts an SSO sign-in's membership in the tenant's organization; without a free seat the user gets none. */
 export const insertSsoMembership = async (ctx: DbContext, { userId, organization, federation, connection, claims }: InsertSsoMembershipOpts) => {
   const { tenantId } = organization;
   const tenant = await findTenant(ctx, { where: eq(tenantsTable.id, tenantId) });

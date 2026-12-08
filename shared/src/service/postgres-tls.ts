@@ -6,10 +6,7 @@ interface VerifiedPostgresSslOptions {
   checkServerIdentity?: (host: string, cert: PeerCertificate) => Error | undefined;
 }
 
-/**
- * The connection string without its libpq ssl params: Scaleway's carry them, and node-postgres may let them override an
- * explicit verified `ssl` object. An unparseable string is returned as it is.
- */
+/** node-postgres may let a URL's libpq ssl params, which Scaleway's carry, override the verified `ssl` object. */
 const stripPostgresSslParams = (url: string): string => {
   try {
     const parsed = new URL(url);
@@ -22,8 +19,7 @@ const stripPostgresSslParams = (url: string): string => {
 };
 
 /**
- * The database CA as PEM, decoded from the single-line base64 runtime secret; callers pass the raw env value. A deployed
- * mode (`appConfig.isDeployed`) requires the Pulumi-provisioned CA and verified TLS.
+ * Decodes the database CA from its single-line base64 runtime secret to PEM.
  * @returns undefined without a CA when none is required.
  * @throws Error when the CA is required and absent.
  */
@@ -47,22 +43,14 @@ const postgresHost = (connectionString: string): string | undefined => {
   }
 };
 
-/**
- * The `ssl` option for a verified connection, or undefined without a CA. node-postgres omits the connection host from TLS
- * identity checking, so Node would verify against `localhost`: this pins verification to the dialed host and keeps
- * CA-chain verification.
- */
+/** node-postgres leaves the host out of TLS identity checks, which Node then runs against `localhost`. */
 const verifiedPostgresSsl = (connectionString: string, ca: string | undefined): VerifiedPostgresSslOptions | undefined => {
   if (!ca) return undefined;
   const host = postgresHost(connectionString);
   return { ca, rejectUnauthorized: true, checkServerIdentity: host ? (_passedHost, cert) => tlsCheckServerIdentity(host, cert) : undefined };
 };
 
-/**
- * The `connectionString` and `ssl` options of a connection to `url`, taken together. With a CA, the string loses its
- * ssl params, which could downgrade the verified `ssl`. Without one, `ssl` is undefined and the string keeps its
- * `sslmode`.
- */
+/** The `connectionString` and `ssl` options of one connection: with a CA, the string loses its ssl params. */
 export const verifiedPostgresConnection = (url: string, ca: string | undefined) => ({
   connectionString: ca ? stripPostgresSslParams(url) : url,
   ssl: verifiedPostgresSsl(url, ca),

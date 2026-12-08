@@ -24,11 +24,7 @@ import { setTestConfig } from './test-utils';
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
-/**
- * A REST caller that reads a resource, changes it and writes it back sends the `ETag` it read in `If-Match`. A write
- * that landed in between, before its check or between its check and its update, answers 412 and keeps the other
- * write: the caller's change never overwrites one it did not see.
- */
+/** A write with a stale `If-Match` answers 412: it never overwrites a write its caller did not see. */
 describe('Conditional writes', async () => {
   const call = await createAppClient();
   let tenant: TestTenant;
@@ -153,7 +149,7 @@ describe('Conditional writes', async () => {
     expect(unchanged.response.headers.get('etag')).toBe(tag);
     expect((await rename('changed', tag)).response.status).toBe(200);
 
-    // The content write replaced the tag, which a same-value write then still has to match.
+    // The content write replaced the tag; a same-value write must still match the new tag.
     expect((await rename('changed', tag)).response.status).toBe(412);
   });
 });
@@ -162,11 +158,7 @@ const httpMethods = ['get', 'post', 'patch', 'delete'] as const;
 
 const entityTypeOfIdParam = new Map<string, string>(Object.entries(appConfig.entityIdColumnKeys).map(([type, key]) => [key, type]));
 
-/**
- * Every route that documents `If-Match` answers a tag the entity never had with 412 and writes nothing, whatever its
- * operation does. The table is the app's own OpenAPI document, so an app's channel and product routes are walked too;
- * a write sends the request body its route documents as the example.
- */
+/** Each route the app's OpenAPI document gives `If-Match` answers a stale tag with 412 and writes nothing. */
 describe('Stale If-Match on every conditional route', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
@@ -177,7 +169,7 @@ describe('Stale If-Match on every conditional route', async () => {
       const operation = item[method];
       const parameters = (operation?.parameters ?? []).flatMap((parameter) => ('$ref' in parameter ? [] : [parameter]));
       if (!operation || !parameters.some(({ in: at, name }) => at === 'header' && name === 'If-Match')) return [];
-      // The app's own document spells a custom method as its route declares it (`/~verb`), the published one `:verb`.
+      // A custom method reads `/~verb` in the app's own document, `:verb` in the published document.
       const [, entityPath = path, idParam = '', verb] = /^(.*\/\{(\w+)\})(?:\/~([a-z][a-z0-9-]*))?$/.exec(path) ?? [];
       const body = operation.requestBody && !('$ref' in operation.requestBody) ? operation.requestBody : undefined;
       const query = parameters.flatMap(({ in: at, name, required, schema }) => {
@@ -209,13 +201,13 @@ describe('Stale If-Match on every conditional route', async () => {
 
   const organization = () => ({ id: tenant.organization.id, tenantId: tenant.tenantId });
 
-  /** Seeds the plan's channels and makes the tenant's admin an admin of each, so every action reaches the row. */
+  /** The tenant's admin joins each channel of the plan as admin: every action must reach the row. */
   const seedHome = async (plan: TestEntityHierarchyPlan) => {
     await seedEntityHierarchy(adminDb, plan, { tenantId: tenant.tenantId, createdBy: tenant.user.id, slugPrefix: 'stale-if-match' });
     await joinAttachmentHome(organization(), plan, tenant.user.id, adminRole);
   };
 
-  /** A channel below the organization: its plan seeds the channels above it, and the row itself is added to it. */
+  /** A channel below the organization, seeded after the channels above it. */
   const seedChannel = async (channelType: ChannelEntityType) => {
     const plan = buildTestEntityHierarchyPlan({ entityType: channelType, organizationId: tenant.organization.id, makeChannelId: () => generateId() });
     const parentChannelType = hierarchy.getParent(channelType);

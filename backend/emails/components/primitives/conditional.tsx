@@ -8,7 +8,7 @@ export interface ConditionalProps {
   mso?: boolean;
 }
 
-/** Wraps its children in a conditional comment: `mso` for Outlook only (`false`: all but Outlook), or an `expression`. */
+/** Wraps children in a conditional comment: `mso` for Outlook only (`false`: all but Outlook), or an `expression`. */
 export const Conditional: JsxEmailComponent<ConditionalProps> = ({ children, expression, mso }) => {
   if (typeof expression === 'undefined' && typeof mso === 'undefined')
     throw new RangeError('jsx-email: Conditional expects the `expression` or `mso` prop to be defined');
@@ -27,7 +27,7 @@ export const Conditional: JsxEmailComponent<ConditionalProps> = ({ children, exp
     );
   }
 
-  // Older Outlook/Word parsers need the self-closing `<![endif]/-->` terminator: adjacent comments otherwise spill over.
+  // Older Outlook/Word parsers need the `<![endif]/-->` terminator: adjacent comments otherwise spill over.
   return (
     <>
       <Raw content={`<!--[if ${expression ?? 'mso'}]>`} />

@@ -21,10 +21,7 @@ interface ListenOptions {
   hostname?: string;
 }
 
-/**
- * The public listener: the API routes and nothing else. No upgrade handler is attached, so an upgrade request is
- * answered like any other request, and `/internal/*` answers 404 whatever the path's encoding.
- */
+/** The public listener: it attaches no upgrade handler, and `/internal/*` answers 404 in any encoding. */
 export function serveApi(
   { fetch, port, hostname = listenHost() }: ListenOptions & { fetch: FetchHandler },
   onListening?: (info: AddressInfo) => void,
@@ -33,23 +30,17 @@ export function serveApi(
 }
 
 /**
- * Why a peer may not use the internal listener, or undefined. Its routes serve the app's own workers, which reach it
- * over the private network or loopback, so a public address is refused before any route reads its secret: a VM port a
- * deploy exposes by mistake still answers only its own network. Forwarding headers are not read, so behind the
- * internal load balancer every peer is the balancer, and its ACL decides who reaches the listener.
+ * Refuses a public peer before any route reads its secret: a port exposed by mistake still serves only private peers.
+ * Forwarding headers are not read: behind the internal load balancer, its ACL decides who reaches the listener.
  */
 function internalSourceRefusal(remoteAddress: string | undefined): string | undefined {
   if (!remoteAddress) return 'no peer address';
   return isPublicPeer(remoteAddress) ? 'public address' : undefined;
 }
 
-/**
- * The internal listener's routes: the health path, for a private peer such as a co-hosted worker, and the Yjs relay's routes.
- * Every request passes {@link internalSourceRefusal} ahead of its routes; the CDC worker's socket is accepted by the upgrade
- * handler {@link serveInternal} attaches, under the same policy.
- */
+/** The internal listener's routes; `serveInternal` admits the CDC socket's upgrade under the same source policy. */
 export const internalApp = new Hono<Env>();
-// The request's one server span, as the API's routes have it. Mounted ahead of the refusal: a refused request has one too.
+// Mounted ahead of the refusal: a refused request gets its server span too.
 internalApp.use('*', instrumentRequest);
 internalApp.use('*', async (ctx, next) => {
   // A request that reaches the app without its node connection (`app.fetch` in-process) has no peer to admit.
@@ -59,7 +50,7 @@ internalApp.use('*', async (ctx, next) => {
   log.warn('Internal listener refused a request', { ip: peer, reason: refusal });
   return ctx.body(null, 403);
 });
-// A write a relay route makes records the request as its source.
+// A relay route's write records this request as its source.
 internalApp.use('*', (ctx, next) => runWithLogContext(ctx, () => next()));
 internalApp.use('*', dynamicBodyLimit);
 internalApp.route('/', healthApp);
@@ -68,35 +59,24 @@ internalApp.onError(appErrorHandler);
 
 const cdcPath = '/internal/cdc';
 
-/**
- * Whether an upgrade targets the CDC socket, by its raw request target up to the query string. A WHATWG-normalized
- * pathname would also match `/api/../internal/cdc` and `/api/%2e%2e/internal/cdc`, so a prefix-routing proxy in front
- * of the listener could alias another route to the socket.
- */
+/** Compares the raw target: a normalized path would let a proxy alias `/api/%2e%2e/internal/cdc` to the socket. */
 export function isCdcUpgradePath(rawUrl: string | undefined): boolean {
   if (!rawUrl) return false;
   const queryStart = rawUrl.indexOf('?');
   return (queryStart === -1 ? rawUrl : rawUrl.slice(0, queryStart)) === cdcPath;
 }
 
-/** Answers a refused upgrade with a bare status line and ends the socket. */
 function refuseUpgrade(socket: Duplex, status: 401 | 403 | 404): void {
   socket.write(`HTTP/1.1 ${status} ${STATUS_CODES[status]}\r\n\r\n`);
   socket.destroy();
 }
 
-/**
- * The internal listener: server-to-server routes on their own port, which the infra routes only from the private
- * network (the internal load balancer pool, or loopback for co-hosted workers). The listener admits private-network
- * and loopback peers only, and each route still checks its own shared secret.
- * @returns The HTTP server and a close that also ends the CDC socket.
- */
+/** The internal listener admits private-network and loopback peers only, and each route still checks its own secret. */
 export function serveInternal(
   { port, hostname = listenHost() }: ListenOptions,
   onListening?: (info: AddressInfo) => void,
 ): { server: ServerType; close: () => void } {
   const server = serve({ fetch: internalApp.fetch, hostname, port }, onListening);
-  // An upgrade is the CDC worker's, or nothing: the exact raw path, the source policy, then the worker's own secret.
   server.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) => {
     const peer = request.socket.remoteAddress;
     if (!isCdcUpgradePath(request.url)) return refuseUpgrade(socket, 404);

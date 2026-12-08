@@ -1,12 +1,6 @@
 import { createCn } from 'cnfast';
 
-/**
- * Merges Tailwind classes, resolving conflicts. Built with cnfast, a faster drop-in for the `twMerge(clsx(...))`
- * pattern with byte-identical output. The app's own utilities join the group of the property they set, so
- * `cn('text-muted-foreground', 'soft-text')` keeps `soft-text` only, and `intent-*` forms a group of its own. The
- * default groups already read the theme's `text-2xs` and `text-md` as font sizes.
- * @see https://github.com/aidenybai/cnfast
- */
+/** A faster `twMerge(clsx(...))`; the default groups already read `text-2xs` and `text-md` as font sizes. */
 export const cn = createCn({
   extend: {
     theme: { container: ['measure', 'page', 'aside', 'content'] },

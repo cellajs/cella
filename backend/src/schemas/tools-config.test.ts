@@ -7,7 +7,7 @@ import { channelToolsConfigSchema } from '#/schemas/tools-config';
 const takes = (entityType: string, entityHierarchy: EntityHierarchy, slot: string) =>
   channelToolsConfigSchema(entityType, entityHierarchy).safeParse({ [slot]: { order: ['members'], hidden: ['attachments'] } }).success;
 
-// A row stores no arrangement for a channel above it or beside it: that key never reaches its column.
+// A row stores no arrangement for a channel type above or beside its own: such a key never reaches the column.
 describe('channelToolsConfigSchema', () => {
   it.each([
     ['organization', 'project.tabs', true],

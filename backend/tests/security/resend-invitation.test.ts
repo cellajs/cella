@@ -36,28 +36,26 @@ const invitedEmail = 'invitee@example.com';
 
 afterEach(async () => await clearSecurityTestData());
 
-/** Every invitation token row addressed to `email`, whatever invitation it belongs to. */
 const invitationTokensOf = (email: string) =>
   db
     .select()
     .from(tokensTable)
     .where(and(eq(tokensTable.kind, 'invitation'), eq(tokensTable.email, email)));
 
-/** The raw token at the end of the invite link in the mail handed to the mailer. */
 const mailedRawToken = () => {
   const { url, token } = mailedLink('inviteLink');
   expect(url.startsWith(`${appConfig.backendAuthUrl}/invoke-token/invitation/`)).toBe(true);
   return token;
 };
 
-/** A system invitation (no membership row) for an address nobody has an account on, its week long since over. */
+/** An expired system invitation, with no membership row, for an address without an account. */
 const createSystemInvitation = async (email: string, createdBy: string) =>
   (await insertTestToken('invitation', { email }, { createdBy, expiresInMs: -60_000 })).row;
 
 describe('Resend an invitation', async () => {
   const call = await createAppClient();
 
-  /** A membership invitation whose emailed link expired, the state in which the invitee asks for a new one. */
+  /** A membership invitation whose emailed link expired: the state in which an invitee asks for a new link. */
   const expiredInvitation = async () => {
     const organization = await createTestOrganization();
     const inviter = await createOrganizationAdminUser('inviter@example.com', organization.id, adminRole, organization.tenantId);
@@ -84,7 +82,6 @@ describe('Resend an invitation', async () => {
     const recipient = expect.objectContaining({ email: invitedEmail });
     expect(sentMails()).toEqual([expect.objectContaining({ template: memberInviteWithTokenEmail, recipient })]);
 
-    // One live token under a new id, pointing at its invitation, holding the mailed link's hash.
     const tokens = await invitationTokensOf(invitedEmail);
     expect(tokens).toHaveLength(1);
     const [fresh] = tokens;
@@ -155,7 +152,7 @@ describe('Resend an invitation', async () => {
 
   it('must not re-mint an accepted or revoked invitation via resend-invitation', async () => {
     const { token, inactiveMembership } = await expiredInvitation();
-    // Accepting deletes the invitation row, and so does deleting its channel; its links go with the row.
+    // Accepting the invitation or deleting its channel deletes the row, and its tokens with it.
     await db.delete(invitationsTable).where(eq(invitationsTable.id, inactiveMembership.id));
     expect(await invitationTokensOf(invitedEmail)).toHaveLength(0);
 
@@ -168,7 +165,7 @@ describe('Resend an invitation', async () => {
 
   it("must not mail past its tenant's caps via resend-invitation, and mails in its organization's language", async () => {
     const languages: readonly Language[] = appConfig.languageCodes;
-    // Another language than the app's default shows the mail follows the organization; an app with one has no other
+    // A non-default language proves the mail follows the organization, when the app has more than one language.
     const language = languages.find((code) => code !== appConfig.defaultLanguageCode) ?? appConfig.defaultLanguageCode;
     const organization = await createTestOrganization({ defaultLanguageCode: language });
     const restrictions = defaultRestrictions();
@@ -183,7 +180,7 @@ describe('Resend an invitation', async () => {
     expect((await resend({ tokenId: first.token.id })).response.status).toBe(204);
     expect(sentMails()).toEqual([expect.objectContaining({ recipient: expect.objectContaining({ email: invitedEmail, lng: language }) })]);
 
-    // The address had its mail for the day and the tenant its one mail: each answers as an unknown id does.
+    // The address had its daily mail and the tenant its one mail: both resends answer like an unknown id.
     const [fresh] = await invitationTokensOf(invitedEmail);
     expect((await resend({ tokenId: fresh.id })).response.status).toBe(204);
     expect((await resend({ tokenId: second.token.id })).response.status).toBe(204);
@@ -196,7 +193,7 @@ describe('Resend an invitation', async () => {
     const admin = await createOrganizationAdminUser('org-admin@example.com', organization.id, adminRole, organization.tenantId);
     const { inactiveMembership } = await createInvitation({ organization, email: invitedEmail, createdBy: admin.id });
 
-    // The answer deletes the row and keeps its transaction open until the reminder waits on the row's lock.
+    // `answer` deletes the row and holds its transaction open until the reminder waits on the row's lock.
     let release = () => {};
     const released = new Promise<void>((resolve) => {
       release = resolve;
@@ -217,7 +214,7 @@ describe('Resend an invitation', async () => {
     });
     await deleted;
 
-    // Inviting the address again names it again: the plan still reads the row the answer has not committed.
+    // Inviting the address again still reads the row: `answer` has not committed its delete.
     const reminder = call(inviteMembers, {
       path: { tenantId: organization.tenantId, organizationId: organization.id },
       query: { channelId: organization.id, channelType: 'organization' },
@@ -257,13 +254,13 @@ describe('Resend an invitation', async () => {
     const resendByEmail = (email: string) =>
       baseApp.request('/auth/resend-invitation', { method: 'POST', headers: defaultHeaders, body: JSON.stringify({ email }) });
 
-    // An address is no key: the invited and the unknown one get the same refusal.
+    // An address is no key: an invited and an unknown address get the same refusal.
     const invited = await resendByEmail(invitedEmail);
     const unknown = await resendByEmail('stranger@example.com');
     await expectRefusal(invited, 400, 'form.invalid_type');
     await expectRefusal(unknown, 400, 'form.invalid_type');
 
-    // An id that names no invitation answers like one that does.
+    // An id that names no invitation also answers 204.
     const { response } = await resend({ tokenId: generateId() });
     expect(response.status).toBe(204);
 
@@ -319,7 +316,7 @@ describe('Resend a pending invitation from the pending list', async () => {
 
     const { response, error } = await call(resendInvitation, { path, headers });
 
-    // A declined invitation is no longer pending: it answers like a missing one.
+    // A declined invitation is no longer pending: the resend answers 404 like a missing invitation.
     await expectRefusal({ response, error }, 404, 'not_found');
     expect(mailer.sendEmails).not.toHaveBeenCalled();
     expect(await invitationTokensOf(invitedEmail)).toEqual([token]);

@@ -10,19 +10,9 @@ export const assignNumberFunctionName = 'assign_product_number';
 export const numberTriggerName = (tableName: string) => `${tableName}_number_trigger`;
 
 /**
- * Numbers the rows of each numbered product type per home channel, the deepest channel the row sits in. A row inserted
- * at 0, which is what the client placeholder and every insert path send, takes the next value of its channel's counter
- * row; the upsert's row lock serializes concurrent inserts into one channel, and each table's unique index is the
- * backstop. A number above 0 passes through on insert: a backfill or an import can bring its own.
- *
- * An update keeps the number, with two exceptions. A table with drafts passes `drafts` to the trigger: a draft is
- * inserted at 0 and takes its number in the update that publishes it. And a numbered row that moves to another channel
- * takes the next number there. Numbers left behind are never handed out again.
- *
- * The trigger runs as `admin_role`, the owner of the counter rows, which the runtime role may not read or write: a
- * number comes only from an insert, a publish or a move.
- *
- * A newly numbered table's rows at 0 are numbered once, oldest first, before its trigger exists, which would refuse that update.
+ * The runtime role may not read or write the counter rows: a number comes only from an insert, a publish or a move.
+ * A number left behind is never reused, and the counter row's lock serializes inserts into one channel.
+ * A new numbered table's rows at 0 are numbered before its trigger exists, which would refuse that update.
  */
 function run(): SideEffectBlock {
   const counter = getTableName(productNumberingTable);

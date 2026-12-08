@@ -25,10 +25,7 @@ export async function migrateDatabase() {
   await migrate(db, { migrationsFolder });
 }
 
-/**
- * Delete order respects the foreign key constraints. One transaction: the organization-keeps-an-admin check is deferred to
- * commit, when the organizations are gone too.
- */
+/** Empties the test tables in one transaction: the organization-keeps-an-admin check is deferred to commit. */
 export async function clearDatabase() {
   await db.transaction(async (tx) => {
     await tx.delete(activitiesTable);
@@ -72,7 +69,7 @@ export async function waitFor(holds: () => boolean | Promise<boolean>, timeoutMs
   throw new Error(`Timeout waiting for: ${label}`);
 }
 
-/** Host the real internal listener on an ephemeral local port for the CDC worker to dial; `url` is its http base. */
+/** Hosts the real internal listener on an ephemeral local port for the CDC pipeline to dial. */
 async function startInternalListener(): Promise<{ url: string; close(): Promise<void> }> {
   const listener = serveInternal({ port: 0, hostname: '127.0.0.1' });
   await once(listener.server, 'listening');
@@ -92,7 +89,7 @@ async function startInternalListener(): Promise<{ url: string; close(): Promise<
   };
 }
 
-/** Run the CDC worker pipeline in-process, so full-flow tests need no external worker. */
+/** Runs the CDC pipeline in-process: full-flow tests need no separate CDC service. */
 export async function startInProcessCdcWorker(): Promise<CdcTestHarness> {
   process.env.DATABASE_CDC_URL = testDatabaseUrl;
   process.env.CDC_SECRET = process.env.CDC_SECRET ?? 'test-cdc-secret-min16chars';
@@ -113,7 +110,7 @@ export async function startInProcessCdcWorker(): Promise<CdcTestHarness> {
   };
 }
 
-/** The migration creates the publication and slot in CI; this only verifies they exist. */
+/** Throws when the CDC publication is missing; only reports whether the replication slot exists. */
 export async function ensureCdcSetup() {
   const CDC_PUBLICATION_NAME = 'cdc_pub';
   const CDC_SLOT_NAME = process.env.CDC_SLOT_NAME ?? defaultCdcSlotName;

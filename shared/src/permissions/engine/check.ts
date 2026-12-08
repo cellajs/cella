@@ -16,7 +16,6 @@ interface RoleChannels {
   channelIds: Set<string>;
 }
 
-/** A bindings array as the engine reads it. */
 interface BindingIndex<T extends Binding> {
   /** Bindings keyed by `${channelType}:${channelId}`. */
   byChannel: Map<string, T[]>;
@@ -27,14 +26,10 @@ interface BindingIndex<T extends Binding> {
 /** Permissions keyed by `${channelType}:${role}`. */
 export type PolicyIndex = Map<string, EntityActionPermissions>;
 
-/**
- * Validated indexes cached by array identity. A membership update replaces the array: a stable reference is safe to
- * reuse, and the WeakMap releases entries with them. Never mutate a bindings array after passing it to a check.
- */
+/** Validated indexes cached by array identity: never mutate a bindings array after passing it to a check. */
 const bindingIndexMemo = new WeakMap<object, BindingIndex<Binding>>();
 
 /**
- * Memoized by input identity.
  * @throws Error for a binding `validateBinding` refuses.
  */
 const getBindingIndex = <T extends Binding>(bindings: readonly T[]): BindingIndex<T> => {
@@ -56,7 +51,7 @@ const getBindingIndex = <T extends Binding>(bindings: readonly T[]): BindingInde
   return index;
 };
 
-/** Indexes one entity type's policies by channel type and role: the matrix's one reader, for the row check and a list's filter alike. */
+/** Indexes one entity type's policies by channel type and role: the policy matrix's one reader. */
 export const buildPolicyIndex = (policies: PolicyMatrix, entityType: EntityType): PolicyIndex => {
   const index: PolicyIndex = new Map();
   const entityPolicies = policies[entityType] ?? [];
@@ -64,7 +59,6 @@ export const buildPolicyIndex = (policies: PolicyMatrix, entityType: EntityType)
   return index;
 };
 
-/** A channel row's own id for its own type, else the id the row carries of a channel above. */
 const channelIdAt = (row: RowToCheck, channelType: ChannelEntityType): string | null | undefined => {
   if (row.entityType === channelType && row.id) {
     return row.id;
@@ -73,10 +67,8 @@ const channelIdAt = (row: RowToCheck, channelType: ChannelEntityType): string | 
 };
 
 /**
- * Whether the row is a draft: false for one without `fields` (a create, or a place a question names) and for
- * a type that declares no drafts.
- * @throws Error when the type declares drafts and a row the server read lacks `publishedAt`: a narrowed select must not
- * read as published. A `served` row without it reads as published.
+ * A narrowed select must not read as published, but a `served` row without `publishedAt` does.
+ * @throws Error when a drafting type's row has `fields` but no `publishedAt`, and is not `served`.
  */
 const isDraftRow = (row: RowToCheck, hierarchy: EntityHierarchy): boolean => {
   if (!row.fields || !hierarchy.canDraft(row.entityType)) return false;
@@ -88,15 +80,13 @@ const isDraftRow = (row: RowToCheck, hierarchy: EntityHierarchy): boolean => {
   return publishedAt === null;
 };
 
-/** The product draft rule: a draft is its author's alone, system admins included, and missing to anyone else. */
+/** The product draft rule: a draft is missing to everyone but its author, system admins included. */
 export const hidesProductDraft = (row: RowToCheck, actorId: string | undefined, hierarchy: EntityHierarchy): boolean =>
   hierarchy.isProduct(row.entityType) && isDraftRow(row, hierarchy) && (!actorId || row.createdBy !== actorId);
 
 /**
- * What one role gives on the rows of an entity type, in the channels it is held in: the rows whose `channelType` id is
- * in `channelIds`. A `condition` bounds them to the rows it matches, and `notIn` to the rows that carry no id of the
- * channel types it names: the ones below `channelType` for a role the hierarchy does not elevate, which reaches only
- * the rows homed at its own channel, and none for a role that reaches every row below it.
+ * What one role gives on an entity type's rows: those whose `channelType` id is in `channelIds`.
+ * A `condition` keeps the rows it matches, and `notIn` drops rows that carry an id of a channel type it lists.
  */
 export interface Grant {
   channelType: ChannelEntityType;
@@ -105,14 +95,12 @@ export interface Grant {
   notIn: readonly ChannelEntityType[];
 }
 
-/** The grants for each action on one entity type, OR-combined: an action without one is denied. */
+/** The grants for each action on one entity type, OR-combined: an action with no grant is denied. */
 export type GrantsByAction = Record<EntityActionType, Grant[]>;
 
 /**
- * The matrix's one reader of bindings: what they allow on an entity type, per action. A binding counts on the
- * channels of `channels` alone, through the cell of its role. A product or `user` row lies at a home channel, and a
- * role that `hierarchy.elevatedGrants` does not hold reaches only the rows homed at its own channel; a channel row
- * counts every binding above it. The single-row check and the SQL of a list both read these grants.
+ * A product or `user` row counts a role held above its home channel only if `hierarchy.elevatedGrants` holds that role.
+ * A channel row counts every binding above it; the row check and a list's SQL both read these grants.
  */
 const grantsFrom = (
   policyIndex: PolicyIndex,
@@ -127,7 +115,7 @@ const grantsFrom = (
     // Missing policy rows deny by default, like omitted actions.
     const cells = channels.includes(channelType) ? policyIndex.get(`${channelType}:${role}`) : undefined;
     if (!cells) continue;
-    // `channels` lists the most specific first: the ones before `channelType` lie below it.
+    // `channels` lists the most specific first: entries before `channelType` lie below it.
     const homeOnly = isHomed && !hierarchy.elevatedGrants.has(`${channelType}:${role}`);
     const notIn = homeOnly ? channels.slice(0, channels.indexOf(channelType)) : [];
     for (const action of appConfig.entityActions) {
@@ -139,8 +127,7 @@ const grantsFrom = (
 };
 
 /**
- * What `bindings` allow on `entityType`, per action, under `policies`. Neither the system admin bypass nor a key's
- * access scopes are in them.
+ * Leaves out the system admin bypass and access scopes.
  * @throws Error for a binding `validateBinding` refuses.
  */
 const grantsOf = (policies: PolicyMatrix, bindings: readonly Binding[], entityType: EntityType, overrides?: HierarchyOverrides): GrantsByAction => {
@@ -149,19 +136,15 @@ const grantsOf = (policies: PolicyMatrix, bindings: readonly Binding[], entityTy
   return grantsFrom(buildPolicyIndex(policies, entityType), heldRoles, entityType, orderedChannels(entityType), hierarchy);
 };
 
-/**
- * The grants that show a draft channel of `channelType`: an update grant, and a role held on the channel itself. A draft
- * is missing to everyone they do not reach. The row check and a channel list both read them.
- */
+/** A draft channel shows only where an update grant or a role held on the channel itself reaches it. */
 const draftChannelGrants = (update: readonly Grant[], heldRoles: Iterable<RoleChannels>, channelType: ChannelEntityType): Grant[] => [
   ...update,
   ...[...heldRoles].flatMap((held) => (held.channelType === channelType ? [{ channelType, channelIds: held.channelIds, notIn: [] }] : [])),
 ];
 
 /**
- * One row's decision from the grants on its type, on `channels` (most specific first). Named row conditions are
- * matched against the row's `fields`. A draft product decides as missing to all but its author; a draft channel
- * to all but the holder of a role on it and whoever may update it (`draftChannelGrants`).
+ * A draft product is missing to all but its author, system admins included.
+ * A draft channel is missing to all but a system admin and an actor whose `draftChannelGrants` reach it.
  */
 const decide = <T extends Binding>(
   index: BindingIndex<T>,
@@ -196,7 +179,7 @@ const decide = <T extends Binding>(
   // A share widens only a visitor's read, of the one row whose code they present.
   if (visitorViews?.[row.entityType] && matchesRowCondition('shared', conditionRow, conditionActor)) can.read = true;
 
-  // A channel is its own primary channel. The grants are asked first: a row they reach needs no `publishedAt`.
+  // The grants are asked first: a row they reach needs no `publishedAt`.
   const isChannel = row.entityType === primaryChannel;
   if (isChannel && !draftChannelGrants(grants.update, index.byRole.values(), primaryChannel).some(admits) && isDraftRow(row, hierarchy)) {
     return { can: { ...allActionsDenied }, membership: binding };
@@ -204,7 +187,7 @@ const decide = <T extends Binding>(
   return { can, membership: binding };
 };
 
-/** One actor's inputs to a decision: bindings plus the actor fields the engine reads. A visitor holds no bindings and no `actorId`. */
+/** One actor's inputs to a decision; a visitor holds no bindings and no `actorId`. */
 export interface EngineAccess<T extends Binding = Binding> {
   bindings: T[];
   actorId?: string;
@@ -212,14 +195,13 @@ export interface EngineAccess<T extends Binding = Binding> {
   shareCode?: string;
 }
 
-/** A binding that names its organization, as a membership row and a stored binding do. */
+/** A binding that names its organization. */
 export type OrganizationBinding = Binding & { organizationId: string };
 
 /**
- * What an actor reads of a product type or `user` inside one organization, as the grants a list turns into SQL: the rows
- * the row check admits there, product drafts and bound rows aside. Only the bindings of that organization count, and a
- * system admin holds one grant on the whole organization. A visitor holds no binding and so no grant: a share opens one
- * row, never a list.
+ * Grants for the product or `user` rows the row check admits in one organization, product drafts and bound rows aside.
+ * Only that organization's bindings count; a system admin holds one grant on the whole organization.
+ * A visitor holds no grant: a share opens one row, never a list.
  * @throws Error for a binding `validateBinding` refuses.
  */
 export const readGrantsOf = <T extends OrganizationBinding>(
@@ -239,13 +221,12 @@ export interface ChannelReadGrants {
   /** A system admin reads every channel of the type. */
   everyRow: boolean;
   read: Grant[];
-  /** Set for a type whose channels can be drafts: a draft among the rows `read` reaches shows only where one of these reaches it too. */
+  /** Set for a drafting type: a draft that `read` reaches shows only where one of these grants reaches it too. */
   drafts?: Grant[];
 }
 
 /**
- * What an actor reads of the channels of `channelType`, in every organization: the rows the row check admits, its
- * draft rule included.
+ * What an actor reads of `channelType` in every organization: the rows the row check admits, draft rule included.
  * @throws Error for a binding `validateBinding` refuses.
  */
 export const channelReadGrantsOf = (
@@ -261,9 +242,8 @@ export const channelReadGrantsOf = (
 };
 
 /**
- * Whether the grants read every row at or below a channel, whoever wrote it and wherever below it the row lies: a grant
- * on the channel or one above it, with no row condition and no `notIn`. Only such a reader may see a total or a newest
- * stamp of the type: it tells nothing they could not list.
+ * Whether the grants read every row at or below a channel: only that reader may see the type's total or newest stamp.
+ * Such a total or stamp tells nothing the reader could not list.
  * @param idAt - The channel's id and the ids of the channels above it, by channel type.
  */
 export const readsWholeChannel = (grants: readonly Grant[], idAt: Partial<Record<string, string | null>>): boolean =>
@@ -272,7 +252,7 @@ export const readsWholeChannel = (grants: readonly Grant[], idAt: Partial<Record
     return !condition && notIn.length === 0 && !!id && channelIds.has(id);
   });
 
-/** One row returns a `PermissionDecision`; an array returns a `Map` keyed by row id, or `_idx:<position>` without one. */
+/** For an array of rows, the `Map` is keyed by row id, or `_idx:<position>` for a row without one. */
 export function getAllDecisions<T extends Binding>(
   policies: PolicyMatrix,
   bindings: T[],
@@ -304,7 +284,6 @@ export function getAllDecisions<T extends Binding>(
   const index = getBindingIndex(bindings);
   const engineOptions = options ?? {};
 
-  // Resolved once per entity type of the call: its grants and the channels its bindings sit on.
   const perEntityType = new Map<EntityType, { grants: GrantsByAction; channels: ChannelEntityType[] }>();
   const decideOne = (row: RowToCheck): PermissionDecision<T> => {
     let resolved = perEntityType.get(row.entityType);
@@ -326,9 +305,7 @@ export function getAllDecisions<T extends Binding>(
 }
 
 /**
- * Many actors against one row, each decided from its own bindings. An access whose bindings fail
- * `validateBinding` is denied every action and the rest still resolve: one corrupt stream subscriber never takes
- * the batch down with it.
+ * Many actors, one row; an access whose bindings fail `validateBinding` is denied everything without failing the rest.
  * @returns One action record per access, in their order.
  */
 export const getDecisionsForAccesses = <T extends Binding>(

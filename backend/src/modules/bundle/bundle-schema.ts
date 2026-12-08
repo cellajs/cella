@@ -115,7 +115,7 @@ export const bundleDownloadSchema = z.object({
   url: z.string().describe('A link to the zip, valid for five minutes, that saves it under a name made from the bundle name and the volume.'),
 });
 
-/** The packer's callback: the Assembly status as JSON text and its signature, as form fields. */
+/** The packer's callback form: the Assembly status as JSON text and its signature. */
 export const bundleNotifyFormSchema = z.object({
   /** As sent: the signature covers these exact characters. */
   transloadit: z.string().max(1_000_000),

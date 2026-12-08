@@ -15,10 +15,7 @@ import { adminDb, createTestOrganization, createTestUser, expectRefusal, insertO
 import { createAppClient } from '../test-client';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 
-/**
- * Another process or a write outside the API changes access without telling this one: CDC reports, or the session
- * cache's 10 seconds pass. Memberships are cached under the bindings version a trigger replaces.
- */
+/** Access written outside this process applies once CDC reports it or the session cache's 10 seconds pass. */
 describe('access written outside this process', async () => {
   const call = await createAppClient();
 
@@ -49,7 +46,7 @@ describe('access written outside this process', async () => {
     versions.push(await bindingsVersionOf(user.id));
     await db.update(membershipsTable).set({ muted: true }).where(eq(membershipsTable.userId, user.id));
     versions.push(await bindingsVersionOf(user.id));
-    // Deleting the organization takes the membership by cascade; only its owner deletes one.
+    // Deleting the organization takes the membership by cascade; only the table owner (`adminDb`) deletes its row.
     await adminDb.delete(organizationsTable).where(eq(organizationsTable.id, org.id));
     versions.push(await bindingsVersionOf(user.id));
 

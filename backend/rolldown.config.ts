@@ -17,7 +17,7 @@ export default defineConfig(
   Object.entries(entries).map(([name, input], index): RolldownOptions => ({
     input: { [name]: input },
     platform: 'node',
-    // One tsconfig for every file. Unset, each file takes its nearest one, and a builder stage without it loses `#/*`.
+    // Unset, each file takes its nearest tsconfig, and a builder stage that lacks that tsconfig loses `#/*`.
     tsconfig: 'tsconfig.json',
     external,
     resolve: { mainFields: ['module', 'main'] },

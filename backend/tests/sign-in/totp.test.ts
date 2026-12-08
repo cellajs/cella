@@ -93,7 +93,6 @@ describe('TOTP Authentication', async () => {
       const headers = { ...defaultHeaders, Cookie: await createTestSession(user, { steppedUpVia: 'totp' }) };
       const deletionMails = () => mailsTo(user.email).filter(({ statics }) => statics.type === 'totp-deleted');
 
-      // A second click on delete finds no authenticator app: still 204, and no second mail.
       expect((await call(deleteTotp, { headers })).response.status).toBe(204);
       expect((await call(deleteTotp, { headers })).response.status).toBe(204);
       expect(deletionMails()).toHaveLength(1);
@@ -113,7 +112,7 @@ describe('TOTP Authentication', async () => {
       expect(res.status).toBe(204);
       expect(cookieChange(res, 'session')).toBe('set');
 
-      // The session records the method the sign-in started with; the factor is its step-up, not its method.
+      // The session records the method the sign-in started with, and the TOTP factor as its step-up.
       const [session] = await sessionsOf(user.id);
       expect(session).toMatchObject({ kind: 'mfa', authStrategy: 'magic', steppedUpVia: 'totp' });
       expect(session.steppedUpAt).not.toBeNull();
@@ -143,7 +142,6 @@ describe('TOTP Authentication', async () => {
 
       const mfaToken = await createMfaToken(user);
 
-      // No TOTP registered for the user.
       const { response: res, error } = await call(signInWithTotp, {
         body: { code: totpCode() },
         headers: { ...defaultHeaders, Cookie: authCookie('confirm-mfa', mfaToken) },

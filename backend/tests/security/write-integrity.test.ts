@@ -21,9 +21,8 @@ const farFutureStamp = '9999999999999999:0000:abcde';
 type RenameStx = ReturnType<typeof mockStxFor> & { replayed?: boolean };
 
 /**
- * The server merges field edits by HLC stamps from one clock per process, which client stamps advance, and the stored
- * `stx` tells the CDC worker and the writer's tab who made a row's last write. A stamp from any tenant must not order
- * every later write, and a delete must not pass as the previous writer's edit.
+ * Field edits merge by HLC stamps from one clock per process: all tenants share it, and client stamps advance it.
+ * A stamp from any tenant must not order every later write, and a delete must not pass as the previous writer's edit.
  */
 describe('Write integrity', async () => {
   const call = await createAppClient();
@@ -156,7 +155,7 @@ describe('Write integrity', async () => {
     expect((await send()).response.status).toBe(200);
     const stored = await storedRows();
 
-    // The answer to the first attempt was lost and the client sends the same batch again.
+    // The first answer was lost: the client sends the same batch again.
     const { response, data } = await send();
     expect(response.status).toBe(200);
     expect(data).toMatchObject({
@@ -182,7 +181,7 @@ describe('Write integrity', async () => {
     expect(await remove({ ids: [withoutStx.id] })).toBe(200);
 
     expect((await storedRow(withStx.id)).stx).toEqual({ ...stx, fieldTimestamps });
-    // A client that sends no stx (an API key) gets a server one, which no tab takes for its own.
+    // A client that sends no stx (an API key) gets a server stx, which no tab takes for its own.
     const { stx: serverStx } = await storedRow(withoutStx.id);
     expect(serverStx).toMatchObject({ sourceId: 'server' });
   });

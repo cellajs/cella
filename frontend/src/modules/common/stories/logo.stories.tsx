@@ -17,7 +17,7 @@ export const ExtraLarge: Story = { args: { size: 'xl' } };
 
 export const CustomColors: Story = { args: { iconColor: '#FF6B00', textColor: '#1a1a1a' } };
 
-/** The art's boxes outlined: the mark touches its square box on its long side, and the text its box left and right. */
+/** The mark's long side touches its square box, and the text touches its box left and right. */
 export const ArtBoxes: Story = {
   render: () => (
     <div className="flex items-center gap-4">

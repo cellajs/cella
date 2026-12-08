@@ -10,8 +10,7 @@ afterEach(() => {
 });
 
 describe('AppError', () => {
-  // Contract: the text a person reads fills `{{resource}}` with the entity type's label, and with nothing without one,
-  // in its plain and lowercased form alike: never with the slot's braces.
+  // Contract: the slot never shows its braces, in its plain or its lowercased form.
   it("fills the resource slot of its text with the entity type's label, or with nothing", () => {
     i18n.addResourceBundle('en', 'error', { 'channel_archived.text': 'Plain {{resource}}, lowercased {{resource, lowercase}}.' }, true, true);
 

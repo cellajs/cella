@@ -12,7 +12,7 @@ interface DbOp {
 const dbOps: DbOp[] = [];
 let upsertReturnValue: Record<string, number> = {};
 
-/** Stands in for the flush's transaction: records each statement as a counter upsert or another one. */
+/** Stands in for the flush's transaction. */
 const db = {
   execute: vi.fn(async (query: any) => {
     const chunks = query?.queryChunks ?? [];
@@ -49,7 +49,6 @@ describe('applyBatchUnifiedDeltas', () => {
 
     await applyBatchUnifiedDeltas(plan, db);
 
-    // Sequential seq values: 3, 4, 5.
     expect(events[0].seq).toBe(3);
     expect(events[1].seq).toBe(4);
     expect(events[2].seq).toBe(5);
@@ -81,8 +80,7 @@ describe('applyBatchUnifiedDeltas', () => {
   });
 
   it('every stamped event bumps the frontier: tombstones of published rows included', async () => {
-    // Drafts never reach apply: the publication row filter and the parse-message guard remove them,
-    // so whatever is stamped here is delta-fetchable and bumps the frontier.
+    // Drafts never reach apply: the publication row filter and the parse-message guard remove them.
     upsertReturnValue = { sequence: 2 };
 
     const tombstoneEvent = (id: string) => {
@@ -101,7 +99,7 @@ describe('applyBatchUnifiedDeltas', () => {
 
     expect(events[0].seq).toBe(1);
     expect(events[1].seq).toBe(2);
-    // Phase-1 org reservation + one phase-2 frontier write on the org, which both events bump; no channel below it.
+    // Phase-1 org reservation and one phase-2 frontier write on the org; no channel below it.
     expect(dbOps.filter((op) => op.type === 'upsert')).toHaveLength(2);
     expect(dbOps.filter((op) => op.type === 'execute')).toHaveLength(2);
   });
@@ -129,7 +127,6 @@ describe('applyBatchUnifiedDeltas', () => {
 });
 
 describe('mergeDelta', () => {
-  /** Merges `deltas` into what channel `org-1` holds, and returns the result. */
   const merged = (held: Record<string, number>, ...deltas: Record<string, number>[]) => {
     const map = new Map([['org-1', held]]);
     for (const delta of deltas) mergeDelta(map, 'org-1', delta);

@@ -1,11 +1,7 @@
 import { useEffect, useState } from 'react';
 import { uiStore } from '~/modules/ui/ui-store';
 
-/**
- * True while a one-time hint should show: `canShow` is met and `key` was not seen before this mount.
- * The key is marked seen as soon as the hint first shows, but the mount keeps reading its own pre-mark
- * snapshot, so the hint (and its enter/exit animations) stays alive for the whole first visit.
- */
+/** The hint stays for the whole first visit: the mount reads its seen state once, before `key` is marked seen. */
 export const useFirstTimeHint = (key: string, canShow: boolean) => {
   const [isFirstTime] = useState(() => !uiStore.getState().hintsSeen.includes(key));
   const isShowing = isFirstTime && canShow;

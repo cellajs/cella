@@ -13,11 +13,7 @@ const hourly: BucketLimits = { points: 5, duration: 60 * 60, blockDuration: 60 *
 const threeWeeks = 60 * 60 * 24 * 21;
 const long: BucketLimits = { points: 100, duration: threeWeeks, blockDuration: threeWeeks };
 
-/**
- * The failures one account may make at TOTP checks, whatever IP or route they come from: 5 within an hour lock its TOTP
- * checks for 30 minutes, 100 within a day for 3 hours and 100 within three weeks for three weeks. A verified code ends
- * the hourly series only, so a guesser who waits out every block still tries at most 100 codes in three weeks.
- */
+/** A guesser who waits out every block, from any IP or route, still tries at most 100 codes in three weeks. */
 const tiers: Tier[] = [
   {
     store: getRateLimiterInstance({ ...hourly, keyPrefix: 'totpAccount' }),
@@ -35,16 +31,12 @@ const tiers: Tier[] = [
 ];
 
 /**
- * Counts a TOTP attempt against the account's budget before its code is checked, so a parallel burst checks at most
- * the budget's codes.
+ * Counts a TOTP attempt before its code is checked: a parallel burst checks no more codes than the budget holds.
  * @throws AppError 429 `too_many_requests` while a tier is spent, even for the right code.
  */
 export const takeTotpAttempt = (userId: string) => reserveTiers(tiers, `userId:${userId}`);
 
-/**
- * Settles an attempt once its code is checked. A failure that spent a tier locks the account's TOTP checks for that
- * tier's block and mails the owner once, naming the longest block when it spent several tiers.
- */
+/** Settles an attempt after its code is checked; a lockout mails the user once, naming the longest block. */
 export const settleTotpAttempt = async (attempt: Reservation, user: TotpUser, verified: boolean) => {
   const lockedOut = await settleTiers(attempt, verified ? 'success' : 'fail');
   const [longest] = lockedOut.map(({ limits }) => limits).sort((a, b) => b.blockDuration - a.blockDuration);

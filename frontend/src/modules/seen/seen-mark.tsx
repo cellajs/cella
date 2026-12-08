@@ -55,12 +55,11 @@ interface SeenMarkProps {
   productId: string;
   tenantId: string;
   organizationId: string;
-  /** Parent channel id for badge grouping. */
   channelId?: string;
   productType: ProductEntityType;
 }
 
-/** Invisible viewport marker that records an entity as seen. All instances share one IntersectionObserver. */
+/** Invisible marker that records the entity as seen once it enters the viewport. */
 export function SeenMark({ productId, tenantId, organizationId, channelId = organizationId, productType }: SeenMarkProps) {
   if (markedIds.has(productId)) return null;
 

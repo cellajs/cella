@@ -8,7 +8,6 @@ export function pickContentType(content: Record<string, unknown>): string | unde
 }
 
 function resolveRef(ref: string, spec: OpenApiSpec): { schema: OpenApiSchema | undefined; name: string } {
-  // Refs take the form "#/components/schemas/User" or "#/components/responses/BadRequestError".
   const parts = ref.split('/');
   const name = parts[parts.length - 1];
 
@@ -31,7 +30,7 @@ interface NullableReference {
   targetDescription?: string;
 }
 
-/** Matches a schema whose only alternatives are a reference and null, inline or behind a named alias, so callers can collapse it to a nullable type. */
+/** Matches a schema whose only alternatives are a `$ref` and null, which a caller collapses to a nullable type. */
 function matchNullableReference(schema: OpenApiSchema, spec: OpenApiSpec): NullableReference | undefined {
   if (schema.anyOf && schema.oneOf) return undefined;
   const alternatives = schema.anyOf ?? schema.oneOf;
@@ -117,22 +116,21 @@ function mergeAllOfSchemas(allOfSchemas: readonly OpenApiSchema[], spec: OpenApi
 }
 
 type ResolveOptions = {
-  /** Nested nodes (properties, map values, array items) collapse nullable references; top-level nodes keep both alternatives so component schemas stay expanded. */
+  /** A nested node collapses a nullable reference; a top-level node keeps both alternatives expanded. */
   nested: boolean;
-  /** Inline required flag. Left out for top-level nodes and array items. */
+  /** Left out for top-level nodes and array items. */
   required?: boolean;
 };
 
 const numericConstraints = ['minimum', 'maximum', 'minLength', 'maxLength', 'minItems', 'maxItems'] as const;
 
-/** Copies the given keys onto `target` where `source` has them set. */
 function copyDefined<K extends keyof GenSchema>(source: GenSchema, target: GenSchema, keys: readonly K[]) {
   for (const key of keys) {
     if (source[key] !== undefined) target[key] = source[key];
   }
 }
 
-/** Dereferences $refs, folds the required array into inline flags, and keeps reference metadata on the resolved node. */
+/** Dereferences $refs, folds the required array into inline flags, and keeps reference metadata on the node. */
 function resolveNode(schema: OpenApiSchema, spec: OpenApiSpec, opts: ResolveOptions, visited: Set<string> = new Set()): GenSchema {
   const node = (type: GenSchema['type']): GenSchema => (opts.required === undefined ? { type } : { type, required: opts.required });
 
@@ -157,7 +155,6 @@ function resolveNode(schema: OpenApiSchema, spec: OpenApiSpec, opts: ResolveOpti
     return result;
   }
 
-  // Inline nullable reference: collapse to a nullable type, keeping the ref metadata.
   const nullableRef = opts.nested ? matchNullableReference(schema, spec) : undefined;
   if (nullableRef) {
     const result: GenSchema = { ...node(nullableRef.type), ref: nullableRef.ref };
@@ -177,7 +174,6 @@ function resolveNode(schema: OpenApiSchema, spec: OpenApiSpec, opts: ResolveOpti
 
   const result = node(schema.type || 'object');
 
-  // example is not copied: it belongs at the GenComponentSchema level only.
   if (schema.description) result.description = schema.description;
   if (schema.format) result.format = schema.format;
   if (schema.enum) result.enum = schema.enum as GenSchema['enum'];
@@ -194,13 +190,11 @@ function resolveNode(schema: OpenApiSchema, spec: OpenApiSpec, opts: ResolveOpti
     }
   }
 
-  // additionalProperties carries record/map types from z.record().
   if (schema.additionalProperties && typeof schema.additionalProperties === 'object') {
     result.additionalProperties = resolveNode(schema.additionalProperties, spec, { nested: true, required: false }, visited);
   }
 
   if (schema.items) {
-    // Array items carry no required flag; their scalar facets lift onto the array node.
     const item = resolveNode(schema.items, spec, { nested: true }, visited);
     result.itemType = item.type;
     copyDefined(item, result, ['enum', 'format', 'ref', 'refDescription', 'minimum', 'maximum', 'minLength', 'maxLength']);

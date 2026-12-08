@@ -1,5 +1,5 @@
 import { createMockPinoModule } from 'shared/testing/pino';
 import { vi } from 'vitest';
 
-// Mocks pino so env.ts is not parsed at import time; applied to every CDC test via setupFiles.
+// Keeps env.ts from being parsed at import time.
 vi.doMock('../lib/pino', () => createMockPinoModule(() => vi.fn()));

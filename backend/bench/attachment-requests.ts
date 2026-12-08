@@ -42,13 +42,13 @@ export function attachmentEdit(userIndex: number): { path: string; json: object 
   return { path, json };
 }
 
-/** The placement field of a create body: the deepest home id alone, since the server reads the chain above it off that channel. None for an attachment in the organization. */
+/** Sends only the deepest home id: the server reads the ids above it from that channel. */
 function createHomeField(index: number): Record<string, string> {
   const [home] = hierarchy.resolveNonNullAncestors('attachment', benchAttachmentHome(index));
   return home ? { [home.idColumn]: home.id } : {};
 }
 
-/** One batch of new attachments and the body that deletes them again. The files never exist: an empty key names no stored object. */
+/** A batch of attachments to create and delete again, with empty keys that name no stored file. */
 export function churnBatch(): {
   create: z.input<typeof attachmentCreateManyStxBodySchema>;
   remove: z.input<ReturnType<typeof idsWithStxBodySchema>>;

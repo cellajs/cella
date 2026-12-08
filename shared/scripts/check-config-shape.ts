@@ -12,7 +12,7 @@ if (mode !== 'template' && mode !== 'app') {
   process.exit(1);
 }
 
-/** Read before the swap: compose names the test database by slug and binds it by port, so another slug or app number starts a second container. */
+/** Read before the swap: a changed slug or port makes compose start a second test database container. */
 const { slug } = config;
 const testDatabaseEnv = { ...process.env, DATABASE_TEST_PORT: String(localDatabasePort('test')) };
 
@@ -22,7 +22,7 @@ const templatePath = join(configDir, 'config.template.ts');
 
 const run = (command: string, args: string[]) => execFileSync(command, args, { cwd: repoRoot, env: testDatabaseEnv, stdio: 'inherit' });
 
-/** Runs before the config swap, in the caller's env: with `DATABASE_TEST_PORT` set, as `testDatabaseEnv` sets it, `docker:test` starts nothing. */
+/** Runs before the swap and without `testDatabaseEnv`, whose `DATABASE_TEST_PORT` makes `docker:test` start nothing. */
 const startTestDatabase = () => execFileSync('pnpm', ['docker:test'], { cwd: repoRoot, stdio: 'inherit' });
 
 if (!existsSync(templatePath)) {
@@ -32,11 +32,7 @@ if (!existsSync(templatePath)) {
 
 let failed = false;
 
-/**
- * Runs `run`, which may rewrite files under `paths`, and restores those paths from git afterwards: also when `run`
- * throws, and when the process is interrupted while a command of `run` is under way. Exits 1 without running when
- * a path holds uncommitted changes, since the restore would discard them.
- */
+/** Restores `paths` from git after `run`, even on a throw or interrupt; refuses paths with uncommitted changes. */
 function withRestoredPaths(paths: string[], run: () => void): void {
   const git = (args: string[]) => execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8' });
   if (git(['status', '--porcelain', '--', ...paths]).trim()) {
@@ -56,9 +52,9 @@ function withRestoredPaths(paths: string[], run: () => void): void {
   }
 }
 
-/** Typechecks the repo as a new app has it; `--tests` adds the sign-in, connections and SSO federation client suites. */
+/** Typechecks the repo with a new app's config; `--tests` also runs `suites`. */
 const checkTemplateShape = () => {
-  /** Ignored by git: the spec the SDK is generated from and the fingerprint that lets a later run skip generating it. */
+  /** Ignored by git: the spec the SDK is generated from and its fingerprint. */
   const specFiles = ['backend/openapi.cache.json', 'backend/openapi.manifest.json'];
   const suites = ['tests/sign-in', 'tests/connections.test.ts', 'tests/sso-federation-client.test.ts'];
   withRestoredPaths(['shared/config', 'sdk/gen'], () => {
@@ -82,7 +78,7 @@ const checkTemplateShape = () => {
       }
     } catch (error) {
       failed = true;
-      // A failed command has printed its own output; anything else is this script's.
+      // A failed command has printed its own output; any other error is printed here.
       if (!(error instanceof Error && 'status' in error)) console.error(error);
     } finally {
       specFiles.forEach((file, index) => {
@@ -94,7 +90,7 @@ const checkTemplateShape = () => {
   });
 };
 
-/** Runs the core suites with the config edited to an app's shape and no template, as an app has none; a missing leaf throws after the restore. */
+/** Runs the core suites on an app-shaped config with the template removed, since an app has none. */
 const checkAppShape = () => {
   withRestoredPaths(['shared/config'], () => {
     startTestDatabase();

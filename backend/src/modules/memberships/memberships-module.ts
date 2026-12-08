@@ -11,7 +11,6 @@ defineBackendModule({
     hierarchical context available. Routes under members address people by their user ID; routes under
     memberships address the row that holds a role and preferences by its own ID.`,
   routes: [{ path: '/tenants/:tenantId/organizations/:organizationId', app: membershipHandlers }],
-  // Sent by the entities stream listeners, which keep each open stream's memberships current in the same step: to the
-  // member about their own membership, and as a versioned signal to the organization's readers about its member lists.
+  // Sent by the entities stream listeners: to the member, and with a version to the organization's readers.
   signals: [{ type: 'membership.changed', audiences: ['user', 'readers'] }],
 });

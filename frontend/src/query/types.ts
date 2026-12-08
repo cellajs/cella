@@ -3,29 +3,27 @@ import type { ChannelEntityType, EntityType } from 'shared';
 import type { ApiError } from '~/lib/api';
 import type { EnrichedChannel } from '~/modules/entities/types';
 
-/** Mutation variables of a generated `*Data` type: the request without its `url`. */
+/** Mutation variables of a generated `*Data` type. */
 export type MutationData<T> = Omit<T, 'url'>;
 
-/** A list page as the API sends it, or a whole list read page by page, which names no next page. */
+/** A list page from the API, or a whole list read page by page; the whole list has no `nextPageToken`. */
 export type QueryData<TItem> = { results: TItem[]; totalSize: number; nextPageToken?: string };
 
-/** A list request's own params as its cache key holds them: no paging and no range read. */
+/** A list request's params as its cache key holds them. */
 export type ListFilters<TQuery> = Omit<TQuery, 'pageToken' | 'maxPageSize' | 'skip' | 'afterSeq' | 'untilSeq'>;
 
-/** The page token an infinite list reads a page with: the previous page's `nextPageToken`, '' for the first page. */
+/** The previous page's `nextPageToken` in an infinite list, '' for the first page. */
 export type PageParam = string;
 export type InfiniteQueryData<TItem, TPageParam = PageParam> = InfiniteData<QueryData<TItem>, TPageParam>;
 
 export type BaseQueryItem<TItem, TPageParam = PageParam> = QueryData<TItem> | InfiniteQueryData<TItem, TPageParam>;
 export type BaseQueryResponse<TItem, TPageParam = PageParam> = [QueryKey, BaseQueryItem<TItem, TPageParam> | undefined];
 
-/** Org context needed by mutation defaults for offline persistence. */
 export type QueryOrgContext = { tenantId: string; organizationId: string };
 
-/** Minimal structural query shape shared across heterogeneous query factories. */
 export type QueryOptionsWithKey = { queryKey: readonly unknown[] };
 
-/** Filters the menu, the search sheet and parent pickers pass to a channel's list query; a list ignores the ones it does not take. */
+/** Filters for a channel's list query; a list ignores the filters it does not take. */
 export interface ChannelListParams {
   q?: string;
   /** Channels this user is a member of. */
@@ -34,7 +32,6 @@ export interface ChannelListParams {
   organizationId?: string;
 }
 
-/** A channel list query as the menu, the search sheet and parent pickers read it: pages of enriched channel rows. */
 export type ChannelListQueryOptions = UseInfiniteQueryOptions<
   QueryData<EnrichedChannel>,
   ApiError,
@@ -46,10 +43,9 @@ export type ChannelListQueryOptions = UseInfiniteQueryOptions<
 export type ChannelListQuery = (params: ChannelListParams) => ChannelListQueryOptions;
 export type ChannelListQueryMap = Partial<Record<ChannelEntityType, ChannelListQuery>>;
 
-/** Structural query shape used by the background fill for both standard and infinite queries. */
+/** Options of a standard or an infinite query. */
 export type EntitySyncQueryOptions = QueryOptionsWithKey & { getNextPageParam?: unknown };
 
-/** Input for building the set of queries to proactively sync for a target entity. */
 export interface BuildEntitySyncQueriesParams {
   targetEntityId: string;
   targetEntityType: EntityType;

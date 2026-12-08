@@ -11,7 +11,7 @@ import { findUserById } from '#/modules/user/user-queries';
 
 type TokenData = z.infer<typeof tokenWithDataSchema>;
 
-/** What a validated single-use token stands for. An invitation names its sender; a membership invitation also says what it grants, for the confirm step. */
+/** What a validated single-use token stands for, including an invitation's sender, channel and role. */
 export async function getTokenDataOp(ctx: DbContext, tokenRecord: TokenRecord): Promise<TokenData> {
   // An absent id is left out of the answer: JSON drops an undefined field.
   const tokenData: TokenData = {
@@ -35,7 +35,7 @@ export async function getTokenDataOp(ctx: DbContext, tokenRecord: TokenRecord): 
       channelType === 'organization' ? null : resolveEntity(ctx, { entityType: 'organization', identifier: organizationId, tenantId }),
       findSsoConnectionByTenant(ctx, { tenantId }),
     ]);
-    // The invited organization's institution, so the invitee is offered that sign-in first.
+    // The invitee is offered the sign-in of the invited organization's institution first.
     if (
       connection &&
       (await connectionServes(connection)) &&

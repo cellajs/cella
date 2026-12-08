@@ -2,10 +2,7 @@ import { defineScenario } from '@cellajs/cli/bench';
 import { attachmentEdit } from '../attachment-requests';
 import { benchUser } from '../bench-user';
 
-/**
- * How many edits per second the mutation path takes (guard chain, RLS transaction, per-field merge). Each VU edits its
- * own attachment 20 times. Steps up 25 → 50 → 75 → 100 arrivals/s (~1200 req/s peak), past what a laptop takes.
- */
+/** Measures how many edits per second the mutation path takes, stepping up past what a laptop handles. */
 export default defineScenario({
   description: 'the write path under a step-up, one rename per request',
   phases: [

@@ -1,11 +1,6 @@
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
-/**
- * `fold_search(text)`: the database side of `foldText` (shared/utils/text-match). Lowercase, NFD,
- * combining marks removed, so a term folded in the application matches a column folded here.
- * `normalize()` is core PostgreSQL (14+), no extension. IMMUTABLE admits an expression index on
- * `fold_search(column)` once a table needs one.
- */
+/** The database side of `foldText` (shared/utils/text-match): both must fold alike for a term to match a column. */
 async function run(): Promise<SideEffectBlock> {
   const migrationSql = `-- Search folding
 -- fold_search(text): case- and accent-insensitive comparison for text search filters.

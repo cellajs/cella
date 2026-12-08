@@ -22,7 +22,7 @@ export function AttachmentDialog() {
 
   const groupId = useSearch({ strict: false, select: (s) => s[attachmentGroupParam] });
 
-  // Capture the initial attachment id once so carousel URL updates cannot re-render this component.
+  // Read once: carousel URL writes must not re-render this component.
   const [initialAttachmentId] = useState(() => new URLSearchParams(window.location.search).get(attachmentDialogParam) ?? '');
 
   // Once the carousel has rendered, never fall back to the spinner: Embla and <img> stay mounted across refetches.

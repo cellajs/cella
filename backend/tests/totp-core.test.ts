@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTOTPKeyURI, generateTOTP, matchTOTPStep } from '#/modules/auth/flows/totps/helpers/totp-core';
 
-// RFC 6238 Appendix B test vectors: HMAC-SHA1, 8 digits, 30s interval, ASCII secret "12345678901234567890"
+// RFC 6238 Appendix B test vectors: HMAC-SHA1, 8 digits, 30s interval.
 const rfcKey = new TextEncoder().encode('12345678901234567890');
 const rfcVectors: [number, string][] = [
   [59, '94287082'],
@@ -32,7 +32,6 @@ describe('matchTOTPStep', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(1111111111 * 1000));
 
-    // Current step and the previous one (30s earlier, within a 60s grace period)
     expect(matchTOTPStep(rfcKey, 30, 8, '14050471', 60)).toBe(Math.floor(1111111111 / 30));
     expect(matchTOTPStep(rfcKey, 30, 8, '07081804', 60)).toBe(Math.floor(1111111109 / 30));
   });

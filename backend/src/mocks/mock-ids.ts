@@ -8,7 +8,7 @@ export const scriptUuidPrefix = '00000000';
 
 let currentMockContext: MockContext = 'example';
 
-/** Sets the context every later mock id is prefixed for (`idPrefixes`, `uuidPrefixes`). */
+/** Sets the context whose prefix every later mock id carries. */
 export const setMockContext = (context: MockContext) => {
   currentMockContext = context;
 };
@@ -24,7 +24,7 @@ export const withMockContext = <T>(context: MockContext, fn: () => T): T => {
   }
 };
 
-/** Examples carry no prefix; seeded and load-test rows carry their own, so load-test data never collides with real or seed data. */
+/** Seed and load-test ids carry a prefix of their own: load-test data never collides with real or seed data. */
 const idPrefixes: Record<MockContext, string> = { example: '', script: scriptIdPrefix, loadtest: 'lt-' };
 const uuidPrefixes: Record<MockContext, string> = { example: '', script: scriptUuidPrefix, loadtest: '00000001' };
 

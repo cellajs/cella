@@ -3,7 +3,6 @@ import type { SlotToolsConfig, ToolsConfig } from 'shared/tools-config';
 import { describe, expect, it } from 'vitest';
 import { ancestorIdsToRead, inheritedLayer } from '#/modules/entities/inherited-tools-config';
 
-// Two projects under one section and one under another, every section in one course of one organization.
 const rows = [
   { id: 'p1', organizationId: 'o1', courseId: 'c1', courseSectionId: 's1' },
   { id: 'p2', organizationId: 'o1', courseId: 'c1', courseSectionId: 's1' },

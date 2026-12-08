@@ -10,13 +10,9 @@ import { yjsHandlers } from '#/modules/yjs/yjs-handlers';
 import { getYjsMaterializer } from '#/modules/yjs/yjs-materializers';
 
 /**
- * A description written by anything but the relay (a REST update, an MCP tool, an import) becomes an update of the
- * collaborative document of each row whose description the write wrote, in the writing transaction, and is refused
- * (403) for a row its module's `yjsEditable` closes as stored before the write. A batch asks that check per row
- * ahead of its dispatch (`writeEachRow`), which rejects the row alone. The relay's own write is the row of the
- * materialize window's entity: it records nothing, and is refused (409) when its merge lacks an outside write. Another
- * row written inside the window (a sibling the materializer moves) is an outside write. Only entity types with a
- * materializer hold documents.
+ * Records each description written outside the relay into its document; 403 for a row its `yjsEditable` closes.
+ * A batch runs that check per row before its dispatch (`writeEachRow`) and rejects the closed row alone.
+ * The relay's write records nothing for its window's row; any other row written inside the window is an outside write.
  */
 const recordOnUpdate =
   (entityType: ProductEntityType): MutationHandler<`${ProductEntityType}.updated`> =>
@@ -25,7 +21,6 @@ const recordOnUpdate =
     // The bus runs handlers in the write's transaction, after its UPDATE.
     await requireMaterializeWindow(ctx, { entityType, rows: after });
     const relayEntityId = yjsMaterializeWindow.getStore()?.entityId;
-    // The write's own field list says whether it wrote the description.
     const written = after.flatMap((row, index) =>
       row.id !== relayEntityId && changedFields[index]?.includes('description') ? [{ row, index }] : [],
     );
@@ -37,7 +32,6 @@ const recordOnUpdate =
     await recordYjsOutsideWrite(ctx, { entityType, rows: written.map(({ row }) => row) });
   };
 
-/** A deleted entity's document goes with it, and relays end its sessions at once. */
 const retireOnDelete =
   (entityType: ProductEntityType): MutationHandler<`${ProductEntityType}.deleted`> =>
   async (ctx, { before = [] }) => {

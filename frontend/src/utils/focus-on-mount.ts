@@ -1,2 +1,2 @@
-/** Moves focus when an element mounts: what held focus is gone. A stable reference, so a rerender moves nothing. */
+/** A ref callback with a stable reference: React calls it on mount, not on each rerender. */
 export const focusOnMount = (node: HTMLElement | null) => node?.focus();

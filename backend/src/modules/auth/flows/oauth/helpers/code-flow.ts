@@ -3,7 +3,7 @@ import * as oauth from 'oauth4webapi';
 /** How long a provider or federation may take to answer one request: the browser waits on the redirect meanwhile. */
 const providerTimeoutMs = 10_000;
 
-/** The abort signal of one request to a provider or federation: past the deadline the request rejects with a `TimeoutError`. */
+/** A signal that aborts one provider or federation request past the deadline, with a `TimeoutError`. */
 export const providerDeadline = () => AbortSignal.timeout(providerTimeoutMs);
 
 interface AuthorizationUrlParams {
@@ -18,7 +18,7 @@ interface AuthorizationUrlParams {
   loginHint?: string;
 }
 
-/** The authorization URL of one code flow round trip, for a social provider and a federation alike. */
+/** The authorization URL of one code flow round trip. */
 export const authorizationUrl = async (
   endpoint: string,
   { clientId, redirectUri, scopes, state, codeVerifier, nonce, loginHint }: AuthorizationUrlParams,
@@ -38,7 +38,7 @@ export const authorizationUrl = async (
   return url;
 };
 
-/** An authorization response the callback validated: `code`, `state` and the issuer `iss`, when the server sends it. */
+/** An authorization response the callback validated. */
 export interface AuthorizationResponse {
   code: string;
   state: string;
@@ -52,11 +52,7 @@ export const authorizationResponseParams = ({ code, state, iss }: AuthorizationR
   return params;
 };
 
-/**
- * Whether oauth4webapi refused what the provider or federation answered: the code was rejected, or the response or
- * its tokens failed verification. Both clients answer it 401 `invalid_credentials`; any other error is a fault on this
- * side.
- */
+/** True when oauth4webapi refused what the provider or federation answered; any other error is a fault on this side. */
 export const isProviderRefusal = (error: unknown): error is Error =>
   error instanceof oauth.ResponseBodyError ||
   error instanceof oauth.AuthorizationResponseError ||

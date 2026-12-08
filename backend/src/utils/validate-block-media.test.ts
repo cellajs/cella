@@ -12,7 +12,6 @@ const attachmentId = '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c';
 
 const makeBlocks = (...blocks: Record<string, unknown>[]) => JSON.stringify(blocks);
 
-/** The references a stored document's media blocks hold that the grammar refuses. */
 const refusedUrls = (blocksJson: string, context: MediaRefContext = ctx) =>
   findRefusedMediaBlocks(JSON.parse(blocksJson), context).map(({ url }) => url);
 

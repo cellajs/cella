@@ -70,12 +70,11 @@ describe('Attachment range reads', async () => {
     const result = await readAttachments({ afterSeq: 0, untilSeq: 999999, maxPageSize: 2, orderBy: 'createdAt desc' });
 
     expect(result.status).toBe(200);
-    // Rows in seq order are 10, 20, 30 (tombstone), 40, 50; the cap takes the two lowest.
     expect(result.items.map((a) => a.seq)).toEqual([10, 20]);
   });
 
   it('B2: range reads include tombstones; normal reads never do', async () => {
-    // Range read: tombstones flow through so client caches can drop soft-deleted rows
+    // Tombstones let client caches drop soft-deleted rows.
     const range = await readAttachments({ afterSeq: 0, untilSeq: 999999, maxPageSize: 100 });
     expect(range.items.map((a) => a.seq)).toEqual([10, 20, 30, 40, 50]);
     const tombstone = range.items.find((a) => a.seq === 30);
@@ -131,8 +130,7 @@ describe('Attachment range reads', async () => {
   });
 });
 
-// Seed data, a recreated replication slot or a restore leave rows the change stream never stamped: they hold seq 0, and a
-// reader built on range reads alone must still find them.
+// Rows the change stream never stamped hold seq 0; a reader built on range reads alone must still find them.
 describe('Attachment range reads of unstamped rows', async () => {
   const call = await createAppClient();
   const nilUuid = '00000000-0000-0000-0000-000000000000';

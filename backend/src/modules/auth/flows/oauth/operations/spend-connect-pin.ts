@@ -7,9 +7,7 @@ import type { UserWithActivity } from '#/modules/user/helpers/select';
 import { findUserById } from '#/modules/user/user-queries';
 
 /**
- * Spends this browser's `oauth-connect` pin and returns the account it names: the one a provider or institution
- * connect goes to. Spent only while the session that issued it lives: a connect abandoned before a sign-out cannot be
- * finished.
+ * Spends this browser's `oauth-connect` pin, only while the session that issued it lives, and returns its account.
  * @throws AppError 401 `oauth-connect_not_found` without a live pin, 404 `not_found` when its user is gone.
  */
 export const spendConnectPin = async (ctx: Context<Env>): Promise<UserWithActivity> => {

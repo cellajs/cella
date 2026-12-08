@@ -52,7 +52,7 @@ describe('createActivity channel ids', () => {
     const row = { id: 'm1', tenantId: 't1', channelType: 'organization', channelId: 'o1', organizationId: 'o1', userId: 'u1', role: 'member' };
     const activity = createActivity(metaFor('memberships'), row, 'create');
 
-    // Without it the organization's membership signal never moves and the API has no stream to route the event to.
+    // Without `organizationId` the organization's membership signal never moves and the API cannot route the event.
     expect(activity).toMatchObject({ resourceType: 'membership', type: 'membership.created', organizationId: 'o1' });
   });
 

@@ -5,12 +5,11 @@ import { addRecentSearch, withoutRecentSearch } from '~/utils/recent-searches';
 
 interface DocsSearchStoreState {
   recentSearches: string[];
-  /** Records a submitted query: most recent first, a value contained in another kept once. */
   saveRecentSearch: (value: string) => void;
   removeRecentSearch: (value: string) => void;
 }
 
-/** Recent docs searches, in localStorage: the per-user idb store no-ops while signed out, which would drop an anonymous visitor's history. */
+/** In localStorage: the per-user idb store no-ops while signed out and would drop an anonymous visitor's history. */
 export const useDocsSearchStore = create<DocsSearchStoreState>()(
   persist(
     (set, get) => ({

@@ -3,10 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { parseMessage } from '../pipeline/parse-message';
 import { dmlMessage } from './factories';
 
-/**
- * Snake-cased ancestor id columns for attachment, derived from the hierarchy config so the fixture passes under any
- * app topology: a row missing an ancestor column would fire the missing-ancestor warning on every edit.
- */
+/** Derived from the hierarchy: a row that lacks an app's ancestor column fires the missing-ancestor warning. */
 const ancestorIdColumns = Object.fromEntries(
   hierarchy
     .getOrderedAncestors('attachment')

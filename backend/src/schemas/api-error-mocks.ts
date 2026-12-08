@@ -1,4 +1,4 @@
-/** An error type for each documented status, with the `title` and `detail` `AppError` gives it and the members it adds. */
+/** Per documented status, an error type and the `title`, `detail` and extra members `AppError` gives that type. */
 const errorTexts = {
   400: { type: 'invalid_request', title: "Something's missing or wrong", detail: 'Check what you entered and try again.' },
   401: { type: 'unauthorized', title: 'Not signed in', detail: 'Sign in to continue.' },
@@ -22,10 +22,7 @@ const errorTexts = {
   },
 };
 
-/**
- * The body `AppError(status, <its type>, 'warn')` answers, at the severity an entry names: the example of `ApiError`
- * and of each error schema.
- */
+/** The body `AppError(status, <its type>)` answers, at `warn` unless the entry names a severity. */
 export const mockApiError = (status: keyof typeof errorTexts = 400) => {
   const { type, title, detail, ...members } = errorTexts[status];
   return {

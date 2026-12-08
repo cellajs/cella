@@ -41,11 +41,11 @@ describe('LTI launch', async () => {
 
   afterEach(async () => await clearSecurityTestData());
 
-  /** A fake LTI tool on `host` in the organization's tenant, approved with `releasedFields` unless null, and not placed. */
+  /** Installs a fake LTI tool on `host`, not placed; a null `releasedFields` leaves it pending. */
   const installTool = (org: LtiSide, host: string, releasedFields: ('name' | 'email')[] | null = []) =>
     installFakeLtiTool(oauth.issuer, org, { host, approval: releasedFields && { releasedFields }, placed: false });
 
-  /** Starts a launch as the session of `cookie` and loads its login initiation page, as the frame does. */
+  /** Starts a launch as the session of `cookie` and loads its login initiation page like the frame does. */
   async function startLaunch(org: LtiSide, resourceLinkId: string, cookie = org.admin.sessionCookie) {
     const started = await call(startLtiLaunch, {
       path: { ...org.path, ltiResourceLinkId: resourceLinkId },
@@ -59,9 +59,8 @@ describe('LTI launch', async () => {
   type StartedLaunch = Awaited<ReturnType<typeof startLaunch>>;
 
   /**
-   * What the fake LTI tool sends the browser to: the authentication request of a started launch's login fields, with
-   * `changes` over it, in the browser that holds `browserCookie`, by default the one that started the launch; null is a
-   * browser without a session.
+   * Sends the fake LTI tool's authentication request for a started launch's login fields, with `changes` over it.
+   * @param browserCookie null for a browser without a session
    */
   async function authorize(
     { login, cookie }: StartedLaunch,
@@ -86,7 +85,7 @@ describe('LTI launch', async () => {
     return { params, ...(await sendLtiAuthenticationRequest(oauth.issuer, query, browserCookie ?? undefined)) };
   }
 
-  // Commit 4's LTI tool verifies these tokens: the claims LTI Core requires and the ones the app-owned file decides.
+  // The app as LTI tool verifies such tokens: the claims LTI Core requires and those the app-owned file decides.
   it('launches with an ID token the issuer key set verifies, carrying the required claims and no personal field unless released', async () => {
     const org = await orgWithAdmin();
     const tool = await installTool(org, 'peer-review.example.com');
@@ -127,7 +126,7 @@ describe('LTI launch', async () => {
     });
     for (const claim of ['name', 'given_name', 'family_name', 'email', 'picture']) expect(payload).not.toHaveProperty(claim);
 
-    // An approval that releases the name releases its claims the LTI tool asked for, and nothing else.
+    // Releasing the name adds only the name claims the LTI tool asked for.
     const named = await installTool(org, 'named.example.com', ['name']);
     const namedLaunch = await authorize(await startLaunch(org, await placeLtiTool(org, named.installationId)), named.redirectUri);
     const { payload: namedPayload } = await jwtVerify(namedLaunch.fields.id_token, keySet, { issuer: appConfig.oauthUrl, audience: named.clientId });
@@ -162,7 +161,6 @@ describe('LTI launch', async () => {
     const started = await startLaunch(org, resourceLinkId);
     expect((await authorize(started, tool.redirectUri)).fields).toHaveProperty('id_token');
     expect((await authorize(started, tool.redirectUri)).fields).toMatchObject({ error: 'login_required' });
-    // The login initiation page of a spent record is refused too.
     const reloaded = await baseApp.fetch(new Request(`http://localhost/lti-launches/~initiate-login?token=${started.login.fields.lti_message_hint}`));
     expect(reloaded.status).toBe(401);
 
@@ -172,9 +170,7 @@ describe('LTI launch', async () => {
     expect(foreign.fields).not.toHaveProperty('id_token');
   });
 
-  // Attack: both hints pass through the LTI tool. A member who starts a launch and has another person's browser run
-  // the login with it would sign that person in to a cookie based LTI tool as the member. The endpoint issues the
-  // token only to the session that started the launch (Security Framework 1.1, section 5.1.1.3).
+  // Attack: another person's browser runs a member's launch and is signed in as the member (LTI Security 5.1.1.3).
   it('issues the ID token only in the browser session that started the launch', async () => {
     const org = await orgWithAdmin();
     const tool = await installTool(org, 'peer-review.example.com');
@@ -182,8 +178,7 @@ describe('LTI launch', async () => {
     const otherPerson = await createFactorOrgUser(call, org.org.tenantId, org.org.id, `lti-${nanoid(8)}`, memberRole);
     const started = await startLaunch(org, resourceLinkId);
 
-    // A browser without a session, another person's, and another browser of the same person, all with one answer: the
-    // LTI tool learns nothing of whether a visitor is signed in.
+    // All three get one answer: the LTI tool never learns whether a visitor is signed in.
     for (const browser of [null, otherPerson.sessionCookie, await createTestSession(org.admin)]) {
       const launch = await authorize(started, tool.redirectUri, {}, browser);
       expect(launch.action).toBe(tool.redirectUri);
@@ -191,7 +186,7 @@ describe('LTI launch', async () => {
       expect(launch.fields).not.toHaveProperty('id_token');
     }
 
-    // None of them spent the record: the browser that started the launch still gets its token.
+    // None of them spent the record.
     const own = await authorize(started, tool.redirectUri);
     expect(decodeJwt(own.fields.id_token).sub).toBe(org.admin.id);
   });
@@ -217,14 +212,13 @@ describe('LTI launch', async () => {
     await expectRefusal(placed, 409, 'lti_installation_not_active');
   });
 
-  // Attack: the operator suspends the tenant between a launch's start and its ID token, which would carry the person's
-  // roles in the tenant to the LTI tool.
+  // Attack: a launch started before the tenant's suspension would carry the person's roles to the LTI tool.
   it('refuses a launch whose tenant was suspended after its start', async () => {
     const org = await orgWithAdmin();
     const tool = await installTool(org, 'peer-review.example.com');
     const resourceLinkId = await placeLtiTool(org, tool.installationId);
 
-    // Positive control: while the tenant serves, the launch signs.
+    // Positive control: before the suspension, the launch gets an ID token.
     expect((await authorize(await startLaunch(org, resourceLinkId), tool.redirectUri)).fields).toHaveProperty('id_token');
 
     const started = await startLaunch(org, resourceLinkId);
@@ -257,10 +251,8 @@ describe('LTI launch', async () => {
     expect(launch.fields).not.toHaveProperty('id_token');
   });
 
-  // Attack: a tab opens for its audience alone, and its list, its start and its launch decide alike. A system admin's
-  // power opens no tab: a launch judges the person's own memberships, and one without a membership is refused at the
-  // list and the start as for a tab that does not exist. A tab for its editors is not for a member who may only read it,
-  // also for a launch the member started before, and an audience the app does not know opens for nobody.
+  // Attack: a system admin, or a launch started before the audience narrowed, opens a tab outside its audience.
+  // The list and the start answer such a tab as one that does not exist. An unknown audience opens for nobody.
   it('lists, starts and launches a tab for its audience alone', async () => {
     const org = await orgWithAdmin();
     const tool = await installTool(org, 'peer-review.example.com');

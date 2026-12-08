@@ -13,9 +13,8 @@ import { log } from '#/utils/logger';
 import { TimeSpan } from '#/utils/time-span';
 
 /**
- * Issues a key; with `rollFrom`, a successor with the predecessor's scopes and expiry, while the predecessor keeps
- * working for the overlap window so the caller can deploy the new key first. The plaintext is in the response once and
- * nowhere else.
+ * Issues a key; with `rollFrom`, a successor while the predecessor keeps working for the overlap window.
+ * The plaintext is in the response once and nowhere else.
  */
 export async function createApiKeyOp(ctx: UserContext, serviceAccountId: string, input: CreateApiKeyInput) {
   const { tenantId } = ctx.var;
@@ -23,8 +22,7 @@ export async function createApiKeyOp(ctx: UserContext, serviceAccountId: string,
   requireKeyIssuer(ctx, organization, organizationRole(account));
   requireTenantQuota(ctx, 'apiKey', await countLiveApiKeys(ctx, { tenantId }));
 
-  // The predecessor is checked before the new key exists, and both writes commit or neither does: a bad `rollFrom`
-  // never leaves an orphan live key whose plaintext nobody received.
+  // One transaction: a bad `rollFrom` never leaves a live key whose plaintext nobody received.
   const { apiKey, secret } = await ctx.var.db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
     if (!('rollFrom' in input)) return issueApiKey(txCtx, { account, createdBy: ctx.var.actor.id, key: input });

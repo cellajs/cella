@@ -10,10 +10,7 @@ import { log } from '#/utils/logger';
 
 type DeleteMembershipsInput = z.infer<typeof channelRefSchema> & { userIds: string[] };
 
-/**
- * What follows the commit of a removal of memberships, whatever removed them: their holders' open streams in this
- * process stop reading through them at once, ahead of the CDC delivery, and their cached memberships go.
- */
+/** Call after a removal commits: holders' streams in this process stop reading these memberships ahead of CDC. */
 export const afterMembershipsRemoved = (removed: { id: string; userId: string }[]) => {
   const removedIds = removed.map(({ id }) => id);
   for (const userId of new Set(removed.map((row) => row.userId))) {
@@ -23,14 +20,13 @@ export const afterMembershipsRemoved = (removed: { id: string; userId: string }[
 };
 
 /**
- * Deletes the channel's memberships of these users, which needs the actor to manage members at each of their roles
- * (`requireMemberManagement`, `delete`); a user id without one comes back rejected.
+ * Deletes the channel's memberships of these users; a user id without a membership comes back rejected.
  * @throws AppError 403 `forbidden` (`entityType: 'user'`) when the actor's roles do not read the channel's people.
- * @throws AppError 403 `role_exceeds_actor` when one of them outranks the actor (`requireRoleAssignment`): nobody is removed.
- * @throws AppError 409 `write_conflict` when one of them changed role or left after the checks read them: nobody is removed.
+ * @throws AppError 403 `role_exceeds_actor` when one outranks the actor: nobody is removed.
+ * @throws AppError 409 `write_conflict` when one changed role or left after the checks read them: nobody is removed.
  */
 export async function deleteMembershipsOp(ctx: UserContext, { userIds, channelId, channelType }: DeleteMembershipsInput) {
-  // Read first for their roles: nothing about them answers before the checks have.
+  // Read first for their roles: no detail about them is returned before the checks pass.
   const targets = await findMembershipsByUserIdsAndChannel(ctx, { userIds, channelId });
   const rejectedIds = userIds.filter((id) => !targets.some((target) => target.userId === id));
 

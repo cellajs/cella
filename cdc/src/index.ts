@@ -12,11 +12,7 @@ import { startCdcWorker, stopCdcWorker } from './pipeline/worker';
 
 let healthServer: ServerType | null = null;
 
-/**
- * Entrypoint of the worker: as its own process (`cdc-worker.ts`), and inside the API process under `singleVM`, with
- * `inProcess`. In-process it waits for no API, starts no telemetry and registers no shutdown handler: the API's own
- * cleanup calls `shutdownCdcWorker`. Resolves once the worker has stopped.
- */
+/** Resolves once CDC stops; with `inProcess` (under `singleVM`) the API's cleanup calls `shutdownCdcWorker`. */
 export async function runCdcWorker(options: { inProcess?: boolean } = {}): Promise<void> {
   if (!options.inProcess) {
     if (env.NODE_ENV === 'development') await waitForBackend();
@@ -33,8 +29,7 @@ export async function runCdcWorker(options: { inProcess?: boolean } = {}): Promi
     },
   });
 
-  // hostname doubles as the Host fallback for the load balancer's host-less HTTP/1.0 health probe,
-  // which @hono/node-server otherwise rejects with 400 Missing host header.
+  // `hostname` is the Host fallback for a host-less HTTP/1.0 probe, which @hono/node-server otherwise answers 400.
   const { port } = appConfig.services.cdc;
   healthServer = serve({ fetch: healthApp.fetch, hostname: listenHost(), port }, () => {
     log.info(`CDC health server listening on port ${port}`);
@@ -55,7 +50,7 @@ export async function runCdcWorker(options: { inProcess?: boolean } = {}): Promi
   await startCdcWorker();
 }
 
-/** Closes the health server and stops the worker: its own process's shutdown, and the API's cleanup under `singleVM`. */
+/** Closes the health server and stops CDC. */
 export async function shutdownCdcWorker(): Promise<void> {
   healthServer?.close();
   await stopCdcWorker();

@@ -2,7 +2,7 @@ import { replaceEqualDeep } from '@tanstack/react-query';
 
 type WithIncluded = { included?: Record<string, unknown> };
 
-/** `structuralSharing` for entity detail queries: keeps cached `included` sub-fields when incoming data omits them, so a partial refetch or `setQueryData` does not wipe cached enrichment. */
+/** `structuralSharing` for detail queries: data that omits an `included` field keeps the cached value. */
 export function preserveIncluded(oldData: unknown, newData: unknown): unknown {
   const oldEntity = oldData as WithIncluded | undefined;
   const newEntity = newData as WithIncluded;

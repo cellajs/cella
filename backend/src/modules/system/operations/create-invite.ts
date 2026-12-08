@@ -6,13 +6,10 @@ import { findVerifiedEmails } from '#/modules/system/system-queries';
 import { isExpiredDate } from '#/utils/is-expired-date';
 import { log } from '#/utils/logger';
 
-/**
- * Invites addresses to the app by mail, outside any organization. An address a verified account holds, or one with an
- * unexpired invitation, is refused and comes back in `rejectedIds`.
- */
+/** Invites addresses outside any organization; a verified or still-invited address comes back in `rejectedIds`. */
 export async function createInviteOp(ctx: UserContext, emails: string[]) {
   const user = ctx.var.user;
-  // The body schema trims and lowercases each address; the set drops repeats.
+  // The body schema trims and lowercases each address.
   const uniqueEmails = [...new Set(emails)];
 
   const verifiedEmails = await findVerifiedEmails(ctx, { emails: uniqueEmails });
@@ -28,7 +25,7 @@ export async function createInviteOp(ctx: UserContext, emails: string[]) {
 
   if (recipientEmails.length === 0) return { results: [], rejectedIds, invitationCount: 0 };
 
-  // One independent random secret per recipient, so one link never authenticates another's invitation.
+  // A secret per recipient: no link authenticates another recipient's invitation.
   const issued = await issueTokens(
     ctx,
     recipientEmails.map((email) => ({ kind: 'invitation' as const, email, createdBy: user.id })),
@@ -36,8 +33,7 @@ export async function createInviteOp(ctx: UserContext, emails: string[]) {
 
   await Promise.all(issued.map(({ token }) => stampWaitlistRequestMailed(ctx, { email: token.email })));
 
-  // No account holds these addresses (a verified one is rejected above) and no organization is involved: the mail
-  // goes out in the app's language.
+  // No account holds these addresses and no organization is involved: the mail goes out in the app's language.
   const invited = issued.map(({ token, rawToken }) => ({ email: token.email, rawToken }));
   await sendInvitationMails(ctx, { sender: user, invited });
 

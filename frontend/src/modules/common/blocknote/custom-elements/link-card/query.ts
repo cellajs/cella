@@ -5,7 +5,7 @@ import type { MutationData } from '~/query/types';
 
 export const linkCardKeys = { resolve: ['linkCards', 'resolve'] as const };
 
-/** The card of a pasted link. A link without one shows as the link, and its block says so: no global toast. */
+/** No global toast: a link without a card shows as the link, and its block says so. */
 export const resolveLinkCardOptions = mutationOptions<ResolveLinkCardResponse, ApiError, MutationData<ResolveLinkCardData>>({
   mutationKey: linkCardKeys.resolve,
   mutationFn: ({ path, body }) => resolveLinkCard({ path, body }),

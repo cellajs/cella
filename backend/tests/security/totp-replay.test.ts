@@ -27,15 +27,11 @@ setTestConfig({ enabledAuthStrategies: ['passkey', 'totp'] });
 
 afterEach(async () => await clearSecurityTestData());
 
-/**
- * A TOTP code counts once. Whoever sees a code go by (over a shoulder, in a phishing proxy, in a log) must not use it
- * again within its step, on any route that checks codes. A code verifies only within one step of now, so a guess
- * matches at most three codes.
- */
+/** A TOTP code counts once on every route that checks codes, and verifies only within one step of now. */
 describe('TOTP replay', async () => {
   const call = await createAppClient();
 
-  /** A second-factor challenge of its own, as each sign-in gets one, answered with `code`. */
+  /** Answers a new second-factor challenge with `code`: each sign-in gets its own challenge. */
   const answerChallenge = async (user: { id: string; email: string }, code: string) => {
     const mfaToken = await createMfaToken(user);
     const result = await call(signInWithTotp, { body: { code }, headers: { ...defaultHeaders, Cookie: authCookie('confirm-mfa', mfaToken) } });
@@ -49,7 +45,6 @@ describe('TOTP replay', async () => {
     const first = await answerChallenge(user, code);
     expect(first.response.status).toBe(204);
 
-    // Another challenge (another sign-in), answered with the code the first one used.
     const replay = await answerChallenge(user, code);
     await expectRefusal(replay, 401, 'totp_code_used');
     expect(cookieChange(replay.response, 'session')).toBeUndefined();
@@ -118,7 +113,7 @@ describe('TOTP replay', async () => {
       vi.setSystemTime(Math.floor(Date.now() / stepMs) * stepMs + stepMs / 2);
       for (const steps of [2, -2]) await expectRefusal(await answerChallenge(user, totpCode(testTotpSecret, steps)), 401, 'invalid_token');
 
-      // Positive control: one step either side verifies, the earlier one first, since a code spends the steps before it.
+      // Positive control: one step either side verifies, the earlier first because a code spends the steps before it.
       expect((await answerChallenge(user, totpCode(testTotpSecret, -1))).response.status).toBe(204);
       expect((await answerChallenge(user, totpCode(testTotpSecret, 1))).response.status).toBe(204);
     } finally {

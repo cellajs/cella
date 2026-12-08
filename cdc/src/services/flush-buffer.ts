@@ -3,17 +3,9 @@ import { log } from '../lib/pino';
 import type { PendingItem } from '../types';
 
 /**
- * Collects the surviving changes of committed source transactions and hands them to `processFlush` in commit order,
- * so one database transaction records many independent single-row commits. A security event takes a place of its own
- * in that order. A flush takes every whole source transaction that is pending, and its position is acknowledged only
- * after `processFlush` resolved.
- *
- * Below the batch size flushes start at least a window apart. A change that arrives a window or more after the last
- * start is flushed at once, and under sustained change each flush takes what arrived during the window before it.
- *
- * A flush that rejects acknowledges nothing: the buffer drops what it holds, refuses new changes and calls `onFailed`,
- * so the worker reads again from the last acknowledged position. That is the one way a failure is handled: nothing is
- * retried in place and nothing is left out.
+ * Batches whole source transactions in commit order into flushes at least a window apart, or at once at the batch size.
+ * A flush's position is acknowledged only after `processFlush` resolves.
+ * A rejected flush acknowledges nothing: CDC reads the stream again from the last acknowledged position.
  */
 export class FlushBuffer {
   /** Source transactions in commit order, each with its surviving changes, and security events, each alone. */
@@ -24,10 +16,7 @@ export class FlushBuffer {
   private lastFlushStart = Number.NEGATIVE_INFINITY;
   /** True while `processFlush` runs: its end schedules what arrived meanwhile. */
   private recording = false;
-  /**
-   * Settles when the last flush or run that was asked for has ended. Each takes its turn after the one asked for
-   * before it, so a run between two flushes gets the next gap, also while changes keep arriving.
-   */
+  /** Settles when the last flush or `exclusive` run asked for has ended; they run in the order they are asked for. */
   private turn: Promise<void> = Promise.resolve();
   /** Flushes and runs that are in progress or wait for their turn. */
   private turns = 0;
@@ -41,13 +30,11 @@ export class FlushBuffer {
   /** Called after a flush that left nothing pending. */
   onDrained: (() => void) | null = null;
 
-  /** Called once when a flush rejected, with the position of its first change; the buffer stays closed until `reset`. */
+  /** Called once on the first failure, with its position; the buffer stays closed until `reset`. */
   onFailed: ((error: unknown, position: string) => void) | null = null;
 
   /**
-   * @param processFlush - Records the changes of whole source transactions and hands them to the API.
-   * @param acknowledge - Called after every flush that was recorded, with the commit position of its last source transaction.
-   * @param windowMs - The shortest time between the starts of two flushes.
+   * @param acknowledge - Called after each recorded flush, with the commit end position of its last source transaction.
    * @param batchSize - Pending changes from which a flush starts at once and the caller is held.
    */
   constructor(
@@ -62,10 +49,7 @@ export class FlushBuffer {
     this.batchSize = batchSize;
   }
 
-  /**
-   * Takes the surviving changes of one committed source transaction. Resolves at once below the batch size; at or above
-   * it only after the pending changes are flushed, which holds the replication stream while the worker is behind.
-   */
+  /** At the batch size, resolves only after the flush: the wait holds back the replication stream. */
   async enqueue(events: PendingItem[]): Promise<void> {
     if (events.length === 0 || this.closedByFailure) return;
 
@@ -80,7 +64,6 @@ export class FlushBuffer {
     if (!this.recording) this.scheduleFlush();
   }
 
-  /** Flushes at once at the batch size or a window after the last flush started; otherwise when that window ends. */
   private scheduleFlush(): void {
     if (this.flushTimer) return;
     const wait = this.lastFlushStart + this.windowMs - performance.now();
@@ -94,10 +77,7 @@ export class FlushBuffer {
     }, wait);
   }
 
-  /**
-   * Flushes what is pending, whatever the window: resolves once every change that was pending at the call is recorded.
-   * What arrives meanwhile goes into a later flush, after whatever waits for the gap between the two.
-   */
+  /** Flushes now, ignoring the window: resolves once every change pending at the call is recorded. */
   async flush(): Promise<void> {
     this.clearTimer();
     await this.inTurn(() => this.flushPending());
@@ -122,8 +102,7 @@ export class FlushBuffer {
       this.recording = false;
     }
 
-    // The end of the commit of the last source transaction: everything up to it is recorded. A change's own position
-    // lies before that commit, and would leave its transaction to be delivered again.
+    // A change's own position lies before its commit: acknowledging it would deliver the transaction again.
     const lastTransaction = transactions[transactions.length - 1];
     await this.acknowledge(lastTransaction[lastTransaction.length - 1].commitEndLsn);
 
@@ -131,11 +110,7 @@ export class FlushBuffer {
     else this.onDrained?.();
   }
 
-  /**
-   * Runs `fn` while no flush is in progress and holds the next flush until it resolved: what `fn` reads sits exactly
-   * between two flushes. It takes the gap after the flush in progress, however many changes are pending by then.
-   * Changes keep arriving meanwhile and are flushed after it.
-   */
+  /** Runs `fn` while no flush is in progress and holds the next flush until `fn` resolves. */
   async exclusive<T>(fn: () => Promise<T>): Promise<T> {
     try {
       return await this.inTurn(fn);
@@ -144,7 +119,6 @@ export class FlushBuffer {
     }
   }
 
-  /** Runs `task` once every flush and run that was asked for before it has ended, whatever their outcome. */
   private inTurn<T>(task: () => Promise<T>): Promise<T> {
     this.turns += 1;
     const run = this.turn.then(task);
@@ -156,10 +130,8 @@ export class FlushBuffer {
   }
 
   /**
-   * Closes the buffer on a failure: of a flush, or of a message that could not be handled before it reached one. What
-   * is pending is dropped, because the stream is read again from the last acknowledged position.
-   * @param error - What failed.
-   * @param position - The position the failure belongs to: a failed flush's first change.
+   * Closes the buffer and drops what is pending: the stream is read again from the last acknowledged position.
+   * @param position - The position of the failed message, or of a failed flush's first change.
    * @param events - How many changes the failed flush held.
    */
   fail(error: unknown, position: string, events = 0): void {
@@ -170,12 +142,7 @@ export class FlushBuffer {
     this.onFailed?.(error, position);
   }
 
-  /**
-   * Before a new subscription: drops what is pending, waits for the flush in flight to end, whatever its outcome, and
-   * opens the buffer again. The stream starts over from the acknowledged position, so what is dropped is delivered
-   * again, and nothing of the subscription that ended is still being recorded when this resolves. The first change of
-   * the new subscription is flushed at once.
-   */
+  /** Drops what is pending and reopens the buffer once no flush of the ended subscription is still being recorded. */
   async reset(): Promise<void> {
     this.dropPending();
     while (this.turns > 0) await this.turn;
@@ -189,7 +156,6 @@ export class FlushBuffer {
     return this.closedByFailure;
   }
 
-  /** True when nothing is buffered and no flush is in flight. */
   get isIdle(): boolean {
     return this.pendingCount === 0 && this.turns === 0;
   }

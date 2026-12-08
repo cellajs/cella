@@ -11,18 +11,15 @@ import { log } from '#/utils/logger';
 import { accountExistsEmail, requestReceivedEmail, requestResponseEmail } from '../../../../emails';
 
 const addressMailLimits = { points: 1, duration: 60 * 60 * 24 };
-/** One mail per address a day from the form, whatever its kind: anyone may type anyone's address into it. */
+/** One form mail per address a day, for every request kind: anyone may type any address into the form. */
 const addressMails = getRateLimiterInstance({ keyPrefix: 'requestFormMail', ...addressMailLimits });
 const mayMail = async (email: string) => (await reserveAttempt(addressMails, subjectSegment('email', email), addressMailLimits)).granted;
 
 type CreateRequestInput = z.infer<typeof requestCreateBodySchema>;
 
 /**
- * Stores a waitlist, info or contact request and confirms it by mail. The caller answers every submission alike,
- * a waitlist or info one before this runs. The form tells nobody whether an address has an account or is
- * listed already: a waitlist request from an address with an account gets a mail pointing to sign-in and is not stored,
- * and a repeat of a waitlist or info request is dropped. An address gets one mail from the form a day. Notifying
- * the team runs in the background.
+ * Stores a waitlist, info or contact request and confirms it by mail; a waitlist request from an account's address
+ * is not stored. The form never tells whether an address has an account or is listed already.
  */
 export async function createRequestOp(ctx: DbContext, input: CreateRequestInput) {
   // The body schema trims and lowercases the address.
@@ -44,12 +41,12 @@ export async function createRequestOp(ctx: DbContext, input: CreateRequestInput)
   // The unique index drops a repeat of a waitlist or info request, concurrent ones included.
   if (!(await insertRequest(ctx, { email: normalizedEmail, kind, message }))) return;
 
-  // Replies go to the requester, who typed this address: answering means writing back.
+  // The team's replies go to the address the requester typed.
   sendToSystemRoom(requestReceivedEmail, { kind, message, email: normalizedEmail }, normalizedEmail).catch((err) =>
     log.error('Failed to notify the team of a request', { err }),
   );
 
-  // Reserved by the call that stored the row: a concurrent repeat that reserved first would leave it unconfirmed.
+  // Reserve after the insert: a concurrent repeat that reserved first would leave the stored request unconfirmed.
   if (!(await mayMail(normalizedEmail))) return;
   mailer
     .sendEmails(requestResponseEmail, { kind }, [{ email: normalizedEmail, lng }])

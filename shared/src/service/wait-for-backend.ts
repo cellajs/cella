@@ -10,18 +10,14 @@ interface WaitForBackendOptions {
   timeout?: number;
 }
 
-/**
- * Delays a worker's startup until the backend answers. On a local stack, backendUrl points at the Vite dev server or
- * the tunnel, which may not be up when a worker boots, so this probes the backend's own port.
- */
+/** Waits for the backend to answer, locally on its own port: `backendUrl` may point at a dev server not yet up. */
 export async function waitForBackend({ interval = 2000, timeout = 60_000 }: WaitForBackendOptions = {}): Promise<void> {
   const healthUrl = appConfig.isLocal ? `http://localhost:${appConfig.services.backend.port}/health` : `${appConfig.backendUrl}/health`;
   const start = Date.now();
 
   while (Date.now() - start < timeout) {
     try {
-      // The probe makes no span. Its refused connections are the expected wait, and their recorded exceptions would
-      // reach the monitor as errors.
+      // No span: a refused connection is the expected wait, and its exception would reach the monitor as an error.
       const res = await context.with(suppressTracing(context.active()), () =>
         fetch(healthUrl, { method: 'HEAD', signal: AbortSignal.timeout(2000) }),
       );

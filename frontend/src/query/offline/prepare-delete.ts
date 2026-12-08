@@ -5,11 +5,7 @@ import { removePendingMutations } from '~/query/basic/invalidation-helpers';
 import type { PreparedVars } from '~/query/offline/prepared-mutation';
 import { removePausedCreates } from '~/query/offline/squash-utils';
 
-/**
- * The prepare step of a product's delete mutation. A row whose create never left the device (`isUnsent`) has its create
- * and queued updates cancelled, and leaves the list under `listKey` and the detail cache here without a request. The
- * other rows become the mutation's variables through `toVars`; `noop` when none is left.
- */
+/** A row whose create never left the device has its queued writes cancelled and leaves the cache without a request. */
 export function prepareProductDelete<TRow extends { id: string }, TVars>(
   queryClient: QueryClient,
   keys: ProductKeys,

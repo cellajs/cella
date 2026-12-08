@@ -9,7 +9,6 @@ vi.mock('~/modules/common/toaster/toaster', () => ({ toaster }));
 
 const { defaultOnInvalid } = await import('~/utils/form-on-invalid');
 
-/** The lines of the toast the handler showed. */
 const toastedLines = () => {
   const description = toaster.error.mock.lastCall?.[1]?.description as ReactElement<{ children: ReactElement<{ children: string }>[] }>;
   expect(isValidElement(description)).toBe(true);
@@ -36,7 +35,6 @@ describe('defaultOnInvalid', () => {
     expect(toastedLines()).toEqual(['Description: Add a file or a description', 'Name: Use at least 2 characters', 'Organization ID: Required']);
   });
 
-  /** A submitted form holding a visible `name` input and a hidden `email` one, as the submit event names it. */
   const submitOf = () => {
     const form = document.body.appendChild(document.createElement('form'));
     const name = form.appendChild(Object.assign(document.createElement('input'), { name: 'name' }));

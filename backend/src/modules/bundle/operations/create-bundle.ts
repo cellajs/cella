@@ -25,9 +25,10 @@ type CreateBundleInput = z.infer<typeof bundleCreateBodyStxSchema>;
 /**
  * Creates a bundle as a draft of `volumeCount` pending volumes.
  * @returns The bundle, and `created` when this request inserted it.
- * @throws AppError 404 for a scope the caller does not read or outside the organization; 503 `bundle_unavailable` on a
- * server that cannot pack or store a bundle; 403 `restrict_by_app` past the tenant's quota, `bundle_limit_reached` past
- * `liveBundlesPerCreator`; 409 `resource_already_exists` when the id names a row that is not the caller's live bundle.
+ * @throws AppError 404 for a scope the caller does not read or outside the organization.
+ * @throws AppError 503 `bundle_unavailable` on a server that cannot pack or store a bundle.
+ * @throws AppError 403 `restrict_by_app` past the tenant's quota, `bundle_limit_reached` past `liveBundlesPerCreator`.
+ * @throws AppError 409 `resource_already_exists` when the id names a row that is not the caller's live bundle.
  */
 export async function createBundleOp(ctx: OrgContext, rawInput: CreateBundleInput) {
   const [{ stx, volumeCount, ...input }] = await bundleContract.normalizeCreateItems(ctx, [rawInput]);
@@ -43,7 +44,7 @@ export async function createBundleOp(ctx: OrgContext, rawInput: CreateBundleInpu
   await getValidChannel(ctx, scope.id, scope.entityType, 'read');
 
   const [inserted] = await tenantContext(ctx, async (txCtx) => {
-    // The tenant's quota lock, which the insert takes again: two creates of one person count after each other
+    // Locked before the count: two creates by one person count one after the other.
     await lockTenantQuota(txCtx, { tenantId: organization.tenantId, key: 'bundle' });
     if ((await countLiveBundlesOf(txCtx, ctx.var.actor.id)) >= liveBundlesPerCreator) {
       throw new AppError(403, 'bundle_limit_reached', 'warn', { entityType: 'bundle', meta: { quota: liveBundlesPerCreator } });
@@ -68,7 +69,7 @@ export async function createBundleOp(ctx: OrgContext, rawInput: CreateBundleInpu
   });
 
   if (!inserted) {
-    // An attempt running at the same time committed it first; any other row with this id is not the caller's to answer with.
+    // A concurrent attempt committed it first, or the id names a row that is not the caller's to answer with.
     const [committed] = await checkIdempotency(ctx, bundlesTable, [input.id]);
     if (committed) return { bundle: await withActorRef(ctx, servedRow(bundlesTable, committed)), created: false };
     throw new AppError(409, 'resource_already_exists', 'warn', { entityType: 'bundle' });

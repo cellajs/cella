@@ -57,11 +57,7 @@ afterEach(async () => await clearSecurityTestData());
 
 const expectStepUpRequired = (result: TestResult) => expectRefusal(result, 403, 'step_up_required');
 
-/**
- * Account-security routes need the user present again on the very session: a stale session, a step-up of another
- * session or past its window, and a recent sign-in without the factor the user holds are refused; the same request
- * passes once this session stepped up (the positive control).
- */
+/** An account-security route needs a recent proof that the user is present on the very session that calls it. */
 describe('account-security routes need a step-up', async () => {
   const call = await createAppClient();
 
@@ -83,7 +79,6 @@ describe('account-security routes need a step-up', async () => {
     const session = await insertStaleSession(user);
     const authenticator = softwarePasskey();
 
-    /** A registration ceremony in this browser: a registration challenge, and the authenticator's answer to it. */
     const register = async () => {
       const issued = await passkeyChallenge('registration');
       return call(createPasskey, {
@@ -137,7 +132,7 @@ describe('account-security routes need a step-up', async () => {
     const authenticator = softwarePasskey();
 
     await stepUpByEmail(session);
-    // The code replaces a lost factor: it sets up a new one, and the new one, proven here, opens everything else.
+    // The emailed code only sets up a new factor; the new factor, proven here, opens everything else.
     await expectStepUpRequired(await call(deletePasskey, { path: { passkeyId: passkey.id }, headers: session.headers }));
     const issued = await passkeyChallenge('registration');
     const created = await call(createPasskey, {
@@ -230,7 +225,7 @@ describe('account-security routes need a step-up', async () => {
     expect(await sessionRow(signingOut.id)).toMatchObject({ revocationReason: 'sign_out' });
   });
 
-  /** An organization with an admin who has no second factor, and the calls that mint an API key in it. */
+  /** An organization whose admin has no second factor. */
   const keyMinting = async (label: string) => {
     const org = await createTestOrganization();
     const admin = await createOrgUser(call, org.tenantId, org.id, label, adminRole);
@@ -255,7 +250,7 @@ describe('account-security routes need a step-up', async () => {
     const minting = await keyMinting('key-minter');
     const session = await insertSession(minting.admin);
 
-    // A fresh sign-in and an emailed code prove presence, not a factor: the user is asked to set one up.
+    // A fresh sign-in and an emailed code prove presence, not a factor: the user is asked to set a factor up.
     const fresh = await minting.createAccount(session);
     await expectStepUpRequired(fresh);
     expect(membersOf(fresh.error)).toEqual({ methods: ['enroll'] });
@@ -263,7 +258,7 @@ describe('account-security routes need a step-up', async () => {
     await expectStepUpRequired(await minting.createAccount(session));
     expect(await minting.accounts()).toHaveLength(0);
 
-    // Setting up a passkey proves it on this session, which opens the way at once.
+    // Setting up a passkey counts as a factor proven on this session.
     const issued = await passkeyChallenge('registration');
     const registered = await call(createPasskey, {
       body: { attestation: softwarePasskey().attest(issued.challenge), nameOnDevice: 'Laptop' },
@@ -337,7 +332,6 @@ describe('account-security routes need a step-up', async () => {
   it('must not pass the guard via a recent sign-in that proved no factor the user holds', async () => {
     const user = await totpHolder('recent-magic-sign-in');
     const totpsOf = () => db.select().from(totpsTable).where(eq(totpsTable.userId, user.id));
-    /** A session of this user signed in a minute ago with `authStrategy`. */
     const signedIn = async (authStrategy: AuthStrategy) => {
       const { id, cookie } = await insertTestSession(user, { authStrategy, ageMs: 60 * 1000 });
       return asSession(id, cookie);
@@ -347,8 +341,7 @@ describe('account-security routes need a step-up', async () => {
     await expectStepUpRequired(await call(deleteTotp, { headers: (await signedIn('magic')).headers }));
     expect(await totpsOf()).toHaveLength(1);
 
-    // Positive control: a magic-link sign-in that completed MFA with the authenticator app a minute ago stands as its
-    // proof; the mfa session carries the factor as its step-up, never as its method.
+    // Positive control: an mfa session carries its second factor as its step-up, never as its sign-in method.
     const mfa = await insertTestSession(user, { authStrategy: 'magic', kind: 'mfa', steppedUpVia: 'totp', ageMs: 60 * 1000 });
     expect((await call(deleteTotp, { headers: asSession(mfa.id, mfa.cookie).headers })).response.status).toBe(204);
     expect(await totpsOf()).toHaveLength(0);

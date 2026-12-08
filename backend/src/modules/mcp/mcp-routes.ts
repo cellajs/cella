@@ -7,22 +7,21 @@ import { mockProtectedResourceResponse } from '#/modules/oauth-server/oauth-serv
 import { protectedResourceSchema } from '#/modules/oauth-server/oauth-server-schema';
 import { tenantOrgParamSchema, translatedError } from '#/schemas';
 
-/** Where the MCP endpoint is mounted, in the API process and the MCP worker alike: the path a token's audience names. */
+/** The MCP endpoint's mount path: a token's audience names it. */
 export const mcpMountPath = '/tenants/:tenantId/organizations/:organizationId/mcp';
 
-/** A JSON-RPC 2.0 error response: what one call outside the token's scopes answers with. */
 const jsonRpcErrorSchema = z.object({
   jsonrpc: z.literal('2.0'),
   id: z.union([z.string(), z.number(), z.null()]),
   error: z.object({ code: z.number().int(), message: z.string(), data: z.unknown().optional() }),
 });
 
-/** Messages one JSON-RPC batch may carry: the handler runs them one after another, and the limiter charges the batch once. */
+/** Caps a batch: the limiter charges it once, and the handler runs its messages one after another. */
 const mcpMaxBatchSize = 20;
 
 /**
- * One JSON-RPC message, or a batch; the handler answers a message that is no request object with Invalid Request. An
- * array reaches the second branch only when it is longer than a batch may be, so that refusal names the cap.
+ * One JSON-RPC message or a batch; the handler answers a message that is no request object with Invalid Request.
+ * An array reaches the second branch only when it is over the cap: that branch's refusal names the cap.
  */
 const mcpBodySchema = z.union([
   z.array(z.unknown()).max(mcpMaxBatchSize),
@@ -46,7 +45,7 @@ export const mcpRoutes = createXRoutes(['mcp', 'cella'], {
     path: '/',
     xEnabledBy: { service: 'mcp' },
     xGuard: [tokenGuard, tenantGuard, orgGuard],
-    // Each tool call checks its own scope; a token that holds none of them reaches nothing here.
+    // Each tool call checks its own scope; a token holding none of these scopes is refused here.
     xScope: accessScopes.all,
     xRateLimiter: [mcpRequestLimiter],
     summary: 'MCP endpoint',

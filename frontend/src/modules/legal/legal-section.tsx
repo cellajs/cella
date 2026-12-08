@@ -11,7 +11,6 @@ interface LegalSectionProps<S extends LegalSubject> {
   children: ReactNode;
 }
 
-/** A section of a legal text, labelled as its subject's config declares it. */
 export function LegalSection<S extends LegalSubject>({ subject, id, lastUpdated, children }: LegalSectionProps<S>) {
   const label = legalConfig[subject].sections.find((section) => section.id === id)?.label ?? null;
   // No id on the overview: its anchor sits on the page wrapper, and an id names one element.

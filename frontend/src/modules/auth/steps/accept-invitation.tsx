@@ -10,11 +10,7 @@ import type { MeUser } from '~/modules/me/types';
 import { Alert, AlertDescription, AlertTitle } from '~/modules/ui/alert';
 import { Button } from '~/modules/ui/button';
 
-/**
- * Confirm step for a signed-in visitor holding an invitation token. Accepting joins as the signed-in account, which must
- * hold the invited address: an account on another address is offered a link to that address, and opening it there lets
- * it join. Nothing happens without an explicit click, and both addresses are named.
- */
+/** Joins as the signed-in account, which must hold the invited address; nothing happens without an explicit click. */
 export function AcceptInvitationStep({ tokenData, user }: { tokenData: TokenData; user: MeUser }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -22,14 +18,14 @@ export function AcceptInvitationStep({ tokenData, user }: { tokenData: TokenData
   const { invitation, email: invitedEmail } = tokenData;
   const accountEmail = user.email;
   const otherAddress = invitedEmail !== accountEmail;
-  // Linked to another account: the backend refuses it, so the step says so and offers no accept button.
+  // The backend refuses a token linked to another account.
   const boundToOther = !!tokenData.userId && tokenData.userId !== user.id;
-  // Linked to this account on another address: the link came through the invited inbox, and the account joins without it.
+  // Linked to this account through the invited inbox: the account joins without holding the invited address.
   const confirmedByLink = otherAddress && tokenData.userId === user.id;
 
   const leave = () => navigate({ to: appConfig.defaultRedirectPath, replace: true });
 
-  // Accepted: open the channel joined, through the link that resolves its route
+  // `/n` resolves the route of the channel joined
   const open = () => {
     if (!invitation) return leave();
     const { tenantId, organizationId, channelId, channelType } = invitation;

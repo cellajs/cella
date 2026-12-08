@@ -4,8 +4,7 @@ import { testDatabaseUrl, testRuntimeDatabaseUrl } from 'shared/testing/test-db'
 import { testYjsTokenKeyMaterial } from 'shared/testing/yjs-token-keys';
 
 const testMode = process.env.TEST_MODE || 'core';
-// `runtime` runs the same suite as the RLS-subject runtime_role: the parity proof that
-// application authorization does not depend on RLS (the default superuser run bypasses it).
+// `runtime` runs the suite as `runtime_role` under RLS, the parity proof that authorization does not depend on RLS.
 const dbRole = process.env.TEST_DB_ROLE === 'runtime' ? 'runtime' : 'admin';
 
 const includePatterns = ['src/**/*.test.ts', 'tests/**/*.test.ts', 'bench/**/*.test.ts'];
@@ -54,7 +53,7 @@ export default defineConfig({
       S3_ACCESS_KEY_ID: 'test-s3-access-key-id',
       S3_ACCESS_KEY_SECRET: 'test-s3-access-key-secret',
       DATABASE_URL: dbRole === 'runtime' ? testRuntimeDatabaseUrl : testDatabaseUrl,
-      // Seeds and admin-only paths use the superuser in both roles; point it at the test DB
+      // Seeds and admin-only paths use the superuser in both roles.
       DATABASE_ADMIN_URL: testDatabaseUrl,
     },
   },

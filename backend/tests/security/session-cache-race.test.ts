@@ -8,10 +8,7 @@ import { createAppClient } from '../test-client';
 import { clearSecurityTestData } from './helpers';
 import { expectSignedOut, insertSession, warmSession } from './session-helpers';
 
-/**
- * The session lookup, counted: `asked` per request that asks the cache, `started` and `read` per database read. While
- * `held` is set, a lookup that has read its row waits for it before it answers, as a slow database does.
- */
+/** Counts session lookups; a lookup that has read its row waits on `held` before it answers. */
 const lookup = vi.hoisted(() => ({ asked: 0, started: 0, read: 0, held: undefined as Promise<void> | undefined }));
 
 vi.mock('#/middlewares/guard/session-cache', async (importOriginal) => {
@@ -39,7 +36,7 @@ vi.mock('#/modules/auth/core/sessions/sessions-queries', async (importOriginal) 
   };
 });
 
-/** Holds the answer of every lookup from now on; returns what lets them answer. */
+/** Holds every lookup's answer from now on; returns the function that releases them. */
 function holdLookups() {
   let release = () => {};
   lookup.held = new Promise<void>((resolve) => {
@@ -56,11 +53,7 @@ afterEach(async () => {
   await clearSecurityTestData();
 });
 
-/**
- * A request that finds no cached session reads it and caches what it read. The read takes time, and the session can
- * change meanwhile: what was read before a revocation must not be cached after it, where it would serve for the cache's
- * 10 seconds.
- */
+/** A session read before a revocation is never cached after the revocation: the cache keeps an entry 10 seconds. */
 describe('a session read in flight', async () => {
   const call = await createAppClient();
 

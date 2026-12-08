@@ -23,7 +23,6 @@ vi.mock('~/modules/common/toaster/toaster', () => ({
 }));
 const discardAttachments = vi.fn();
 vi.mock('~/modules/attachment/helpers/persist-attachments', () => ({ discardAttachments: (...args: unknown[]) => discardAttachments(...args) }));
-// A text shows its key and the values it was given
 vi.mock('i18next', () => {
   const t = (key: string, options?: object) => (options ? `${key} ${JSON.stringify(options)}` : key);
   return { default: { t }, t };
@@ -60,7 +59,7 @@ const media = { organizationId, tenantId: 'tenant-1', upload: { mediaMode: 'priv
 const label = '“Login fails on Safari”';
 
 let rowCounter = 0;
-/** Uploads that wait until the test refuses or releases them; a release answers a row per file. */
+/** Uploads that wait until the test refuses or releases them. */
 const heldUploads = () => {
   const held: { refuse: () => void; release: () => Attachment[] }[] = [];
   uploadAttachmentFiles.mockImplementation(
@@ -90,7 +89,7 @@ const heldUploads = () => {
   return held;
 };
 
-/** The holds an upload took on its document, as the connection hands them out: `fragment` answers what the document holds then. */
+/** Holds an upload took on its document, shaped like the connection's; `fragment` reads the document when called. */
 const holds: { blockIds: string[]; released: boolean }[] = [];
 const holdOf =
   (fragment: () => XmlFragment | null, connection: { saves?: () => boolean; deleted?: () => boolean } = {}) =>
@@ -119,7 +118,6 @@ const mediaIn = (blocks: AnyBlock[]): AnyBlock[] =>
   blocks.flatMap((block) => [...(isMediaBlock(block as never) ? [block] : []), ...mediaIn(block.children)]);
 const references = (blocks: AnyBlock[]) => mediaIn(blocks).map((block) => [block.props?.name, block.props?.attachmentId || '']);
 
-/** Two documents synced both ways, as two devices are through the relay. */
 const syncedDocs = () => {
   const mine = new Doc();
   const theirs = new Doc();
@@ -135,7 +133,7 @@ interface MountOptions {
   user?: string;
   presenceLive?: boolean;
 }
-/** The app's editor of a collaborative description, as its host mounts it: the upload's end may hold its document. */
+/** Mounts the app's editor of a collaborative description the way its host does. */
 const mount = async (doc: Doc, options: MountOptions = {}) => {
   const container = document.body.appendChild(document.createElement('div'));
   const root = createRoot(container);
@@ -157,7 +155,6 @@ const mount = async (doc: Doc, options: MountOptions = {}) => {
   return { editor, root, container, fragment, rerender: render, unmount: () => act(async () => root.unmount()) };
 };
 
-/** An editor holding a paragraph and the empty line the caret is on. */
 const mountWithCaret = async (...args: Parameters<typeof mount>) => {
   const mounted = await mount(...args);
   const { editor } = mounted;
@@ -190,7 +187,6 @@ describe('an upload whose editor closed before it ended', () => {
     const blockIds = mediaIn(me.editor.document as AnyBlock[]).map((block) => block.id);
     await me.unmount();
 
-    // The colleague adds a heading above the files while they upload
     const colleague = await mount(theirs, { user: 'Ben Jansen' });
     await act(async () => colleague.editor.insertBlocks([{ type: 'heading', content: 'Added meanwhile' }], colleague.editor.document[0], 'before'));
     const rows = held[0].release();
@@ -223,7 +219,7 @@ describe('an upload whose editor closed before it ended', () => {
     expect(toastError).not.toHaveBeenCalled();
   });
 
-  // A colleague who saw no claim (the uploader on HTTP, or reconnecting after a relay restart) removed a file still uploading: it was deleted and nobody was told
+  // A colleague who saw no claim removed a file still uploading: it was deleted and nobody was told
   it('must not delete a file another client took out while it uploaded without telling: a toast names it, and Put back puts it at the end', async () => {
     const { mine, theirs } = syncedDocs();
     const held = heldUploads();
@@ -252,7 +248,7 @@ describe('an upload whose editor closed before it ended', () => {
   it('must not keep the row of a file taken out elsewhere and not put back: it goes once the toast closes', async () => {
     const { mine, theirs } = syncedDocs();
     const held = heldUploads();
-    // The uploader's editor stays open: its end goes through it
+    // The uploader's editor stays open: the upload's end goes through that editor
     const me = await mountWithCaret(mine, { holdDocument: holdOf(() => mine.getXmlFragment('document-store')) });
     await act(async () => pasteFiles(me.editor, [png('removed.png')]));
     const colleague = await mount(theirs, { user: 'Ben Jansen' });
@@ -296,7 +292,7 @@ describe('an upload whose editor closed before it ended', () => {
     expect(discardAttachments.mock.calls.map(([discarded]) => discarded.map((row: Attachment) => row.id))).toEqual([rows.map((row) => row.id)]);
   });
 
-  // Pasted content goes in as text when its editor goes, and nothing about its upload is lost then
+  // Pasted content goes in as text when its editor closes, and nothing of its upload is lost
   it.each(['refused', 'released'] as const)('must not toast about a paste put in as text as its editor closed, its upload %s', async (end) => {
     const doc = new Doc();
     const held = heldUploads();
@@ -328,7 +324,7 @@ describe('an upload whose editor closed before it ended', () => {
     expect(toastError).not.toHaveBeenCalled();
   });
 
-  // A token that ran out leaves the editor mounted and read-only: what it took in could never be saved
+  // A token that ran out leaves the editor mounted and read-only: what the editor took in could never be saved
   it('must not keep a file in a document that can no longer be saved while its editor stays: it is named as lost and its row deleted', async () => {
     const doc = new Doc();
     const held = heldUploads();
@@ -367,7 +363,7 @@ describe('an upload whose editor closed before it ended', () => {
 
 describe('a file block without its file, in an editor', () => {
   const lostImage = { type: 'image' as const, props: { name: 'shot.png', mimeType: 'image/png', size: 412_000 } };
-  // A lone file uploading elsewhere shows as the tile it becomes; one nobody uploads any more is a row
+  // A lone file uploading elsewhere shows as the tile it becomes; a file nobody uploads any more shows as a row
   const texts = (container: HTMLElement) =>
     [...container.querySelectorAll('.bn-file-block-content-wrapper, .bn-file-tile')].map((block) => block.textContent);
   const unfinished = (container: HTMLElement) => texts(container).map((text) => !!text?.includes('c:upload_not_finished.text'));
@@ -392,7 +388,7 @@ describe('a file block without its file, in an editor', () => {
     });
   });
 
-  // A colleague on HTTP or between sockets hears no presence: one of them removed a file still uploading, and it was gone
+  // A colleague on HTTP or between sockets heard no presence and removed a file that was still uploading
   it('must not say an upload did not finish before presence could tell: a neutral row until presence is live and nobody claimed it for 5 s', async () => {
     const doc = new Doc();
     const { editor, container, rerender } = await mount(doc, { presenceLive: false });
@@ -402,7 +398,7 @@ describe('a file block without its file, in an editor', () => {
 
     await wait(10_000);
     expect([lost.textContent, lost.querySelectorAll('button').length]).toEqual(['shot.pngc:image · 402 KB', 0]);
-    // No upload made these: a picture whose outside address was blanked keeps its alt text as name, a slash item's block has none
+    // No upload made these: a blanked outside picture keeps its alt text as name, a slash item's block has none
     expect([outside, empty].map((block) => !!block.querySelector('.bn-add-file-button'))).toEqual([true, true]);
 
     await rerender({ presenceLive: true });
@@ -475,7 +471,7 @@ describe('a file block without its file, in an editor', () => {
     expect(unfinished(container)).toEqual([true]);
   });
 
-  // An uploader on HTTP, or reconnecting, claims nothing a colleague can see: Remove there deleted a file that was still uploading
+  // An uploader on HTTP, or reconnecting, claims nothing a colleague sees: their Remove deleted a file still uploading
   it('must not offer to remove a block an upload may still fill: never claimed here, it waits until 6 min after its paste; one whose claim went waits 5 s', async () => {
     const doc = new Doc();
     const awareness = new Awareness(doc);

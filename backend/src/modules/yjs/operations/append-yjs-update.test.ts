@@ -16,11 +16,7 @@ import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';
 import { findYjsDocument } from '#/modules/yjs/yjs-queries';
 import { adminDb, createTestOrganization } from '../../../../tests/helpers';
 
-/**
- * The one way into the log, with the read (`findYjsDocument`) and the retirement it is checked against, on the worker's
- * database. Transactions run as the relay's do: under the document's tenant with no user, so the suite holds under
- * runtime_role too. Rows are arranged and read on the admin connection.
- */
+/** Transactions run like the relay's: the suite holds under `runtime_role` too. */
 describe('the Yjs log', () => {
   const entityType = 'attachment' as const;
   let tenantId: string;
@@ -50,7 +46,6 @@ describe('the Yjs log', () => {
 
   const scopeOf = (): YjsDocScope => ({ entityType, entityId: randomUUID(), tenantId, organizationId });
 
-  /** The context the log's queries and operations take: the transaction they join. */
   const ctxOf = (tx: Tx): DbContext => ({ var: { db: tx } });
 
   /** A transaction under the document's tenant with no user, as the relay's storage opens one. */
@@ -95,7 +90,6 @@ describe('the Yjs log', () => {
     return { done, waitsForLock };
   };
 
-  /** Seeds the document row as the relay does; returns its generation. */
   const seed = async (scope: YjsDocScope, state: Uint8Array = new Uint8Array()) => {
     const [row] = await adminDb
       .insert(yjsDocumentsTable)
@@ -115,10 +109,9 @@ describe('the Yjs log', () => {
     log: (await adminDb.select().from(yjsUpdatesTable).where(eq(yjsUpdatesTable.entityId, entityId))).length,
   });
 
-  /** The notices heard for one document. */
   const heardFor = ({ entityId }: YjsDocScope) => heard.map(decodeLogNotice).filter((notice) => notice?.entityId === entityId);
 
-  /** Returns once a notification sent now is heard: notifications arrive in commit order, so every earlier one has too. */
+  /** Waits for a notice sent now; notices arrive in commit order, and every earlier one arrives first. */
   const barrier = async () => {
     const token = `barrier-${randomUUID()}`;
     await adminDb.execute(sql`SELECT pg_notify(${yjsLogChannel}, ${token})`);
@@ -277,7 +270,6 @@ describe('the Yjs log', () => {
     // An append holds the row FOR KEY SHARE, which the read's FOR SHARE lets through.
     const appended = await asSystem((tx) => appendYjsUpdate(ctxOf(tx), { doc: scope, update: textUpdate('more'), userId: null, generation }));
     if (appended.status !== 'appended') throw new Error('the append must land');
-    // A compaction replaces the base (an UPDATE of the row) and deletes the rows it folded, after the read ends.
     const folded = Y.mergeUpdates([textUpdate('base'), textUpdate('more')]);
     const compact = tracked(async (tx) => {
       await tx
@@ -291,7 +283,6 @@ describe('the Yjs log', () => {
     await read.done;
     await compact.done;
 
-    // A compaction in flight: the read waits for it, then sees the new base and none of the rows folded into it.
     const refold = Y.mergeUpdates([folded, textUpdate('again')]);
     const again = await asSystem((tx) =>
       appendYjsUpdate(ctxOf(tx), { doc: scope, update: textUpdate('again'), userId: null, generation, notify: false }),

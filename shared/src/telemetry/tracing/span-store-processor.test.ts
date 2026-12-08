@@ -89,8 +89,6 @@ describe('createSpanStoreProcessor', () => {
     const store = createSpanStore();
     const processor = createSpanStoreProcessor({ store });
 
-    // startTime: 2 seconds + 500ms = 2500ms
-    // endTime: 2 seconds + 600ms = 2600ms
     processor.onEnd(mockReadableSpan({ startTime: [2, 500_000_000], endTime: [2, 600_000_000] }));
 
     const span = store.getSpans()[0];

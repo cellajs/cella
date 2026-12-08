@@ -10,10 +10,10 @@ vi.mock('~/routes/-router-instance', () => ({ getRouter: () => ({ state: { match
 type Row = { id: string; seq: number; deletedAt: string | null };
 type Query = { afterSeq?: number; untilSeq?: number; afterId?: string; maxPageSize: number };
 
-/** The attachments the server holds; a row CDC has not stamped yet holds seq 0. */
+/** A row CDC has not stamped yet holds seq 0. */
 const server = { rows: [] as Row[] };
 
-// The attachments route as it serves a range read: a request that lost `afterId` on its way reads no unstamped row.
+// Serves range reads like the attachments route: a request that lost `afterId` on its way reads no unstamped row.
 vi.mock('sdk', async (importOriginal) => {
   const actual: object = await importOriginal();
   return {

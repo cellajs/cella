@@ -8,18 +8,13 @@ import { findMembershipsByUserIds } from '#/modules/memberships/memberships-quer
 import { accessFrom } from '#/permissions/access';
 import { mayInvite } from '#/permissions/role-assignment';
 
-/** An invitation with the row of the channel it invites to. */
 type Judged = { invitation: InvitationModel; channel: MembershipEntity };
 
-/** The sender an accept asks again: the last manager who vouched for the invitation (`updatedBy`), else its inviter. */
+/** The sender an accept rechecks: the last manager who vouched for the invitation (`updatedBy`), else its inviter. */
 export const invitationSenderId = (invitation: Pick<InvitationModel, 'createdBy' | 'updatedAt' | 'updatedBy'>) =>
   invitation.updatedAt === null ? invitation.createdBy : invitation.updatedBy;
 
-/**
- * The invitations whose sender may no longer send them (`mayInvite`): they lapse. A sender is judged by `bindings`, their
- * memberships as stored, and the system power their account holds now (`findSystemPowerHolders`); one whose account is
- * gone may not send.
- */
+/** Invitations whose sender is gone or, judged by `bindings` and current system power, may no longer send them. */
 export const findLapsedInvitations = async <T extends Judged>(ctx: DbContext, items: T[], bindings: MembershipBaseModel[]): Promise<T[]> => {
   const senderIds = [...new Set(items.flatMap(({ invitation }) => invitationSenderId(invitation) ?? []))];
   const powered = new Set<string>(senderIds.length ? (await findSystemPowerHolders(ctx, { userIds: senderIds })).map(({ userId }) => userId) : []);
@@ -34,9 +29,8 @@ export const findLapsedInvitations = async <T extends Judged>(ctx: DbContext, it
 };
 
 /**
- * Deletes the invitations whose sender may no longer send them, as their accept does, and returns the others. The
- * senders' memberships are read in one query, unlocked: an invitation judged while its sender is being raised lapses,
- * and a manager sends it again.
+ * Deletes the lapsed invitations and returns the others.
+ * Senders are read unlocked: an invitation judged while its sender is being raised lapses and needs a resend.
  */
 export const dropLapsedInvitations = async <T extends Judged>(ctx: DbContext, items: T[]): Promise<T[]> => {
   const senderIds = [...new Set(items.flatMap(({ invitation }) => invitationSenderId(invitation) ?? []))];

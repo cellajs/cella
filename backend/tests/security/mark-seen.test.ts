@@ -19,10 +19,7 @@ import { clearSecurityTestData, createOrgUser } from './helpers';
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
-/**
- * markSeen answers how many of the posted ids it newly recorded as seen, and bumps their view counts. It counts only
- * rows the caller may read, like the reads do, so the answer never confirms that a hidden row exists.
- */
+/** `markSeen` counts only rows the caller may read: its count never confirms that a hidden row exists. */
 describe.skipIf(!isSeenTracked('attachment'))('markSeen and rows the caller cannot read', async () => {
   assumeMemberAttachmentPolicy({ read: 1, update: 'own', delete: 'own' });
   const call = await createAppClient();
@@ -80,7 +77,6 @@ describe.skipIf(!isSeenTracked('attachment'))('markSeen and rows the caller cann
     expect(await seenRows(member.id, deleted)).toHaveLength(0);
     expect(await viewCounters(deleted)).toHaveLength(0);
 
-    // Positive control: the live row next to it is recorded.
     expect(await markAs(member, [live])).toBe(1);
     expect(await seenRows(member.id, live)).toHaveLength(1);
   });
@@ -92,7 +88,7 @@ describe.skipIf(!isSeenTracked('attachment'))('markSeen and rows the caller cann
     const productId = await insertAttachment(admin.id);
     const mark = (tx: Tx) => insertSeenBy({ var: { db: tx } }, { userId: member.id, productType, productIds: [productId] });
 
-    // The first mark stays uncommitted until the second one waits on it, as two tabs that flush at once do.
+    // Two tabs that flush at once: the first mark stays uncommitted until the second mark waits on its lock.
     const firstMarked = Promise.withResolvers<void>();
     const secondWaiting = Promise.withResolvers<void>();
     const secondPid = Promise.withResolvers<number>();

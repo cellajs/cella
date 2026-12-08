@@ -11,9 +11,9 @@ import { clearDatabase } from '../test-utils';
 afterEach(async () => await clearDatabase());
 
 /**
- * Hanko's own schema for `hanko user import` (backend/json_schema/hanko.user_import.json at v3.1.0) is the gate. Its
- * generator renders Go's `uuid.UUID` as 16 bytes, while the importer reads the text form. The AAGUID is checked as the
- * text form here; an AAGUID is any 128 bits, not an RFC 4122 UUID.
+ * Hanko's own schema for `hanko user import` (backend/json_schema/hanko.user_import.json at v3.1.0) is the gate.
+ * Its generator renders Go's `uuid.UUID` as 16 bytes, but the importer reads the text form checked here.
+ * An AAGUID is any 128 bits, not an RFC 4122 UUID: the pattern checks no version digit.
  */
 const importSchema = JSON.parse(readFileSync(new URL('./hanko.user_import.schema.json', import.meta.url), 'utf8'));
 importSchema.$defs.UUID = { type: 'string', pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' };
@@ -66,7 +66,7 @@ describe('exportAccounts', () => {
       }),
     ]);
 
-    // A passkey from before the portability columns: the unknown AAGUID, no backup, no handle.
+    // A passkey from before the portability columns.
     const legacy = accounts.find((account) => account.user_id === other.id)?.webauthn_credentials?.[0];
     expect(legacy).toMatchObject({
       aaguid: '00000000-0000-0000-0000-000000000000',

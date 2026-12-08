@@ -14,19 +14,14 @@ import { usersTable } from '#/modules/user/user-db';
 export const digestFrequencies = ['off', 'daily', 'weekly'] as const;
 export type DigestFrequency = (typeof digestFrequencies)[number];
 
-/** The preferences of a user without a row, and the column defaults: every reader answers a missing row with these. */
+/** Column defaults; every reader answers these for a user without a row. */
 export const defaultPreferences = { mentionEmails: true, commentEmails: false, digest: 'weekly' } as const satisfies z.infer<
   typeof preferencesSchema
 >;
 
 /**
- * Per-recipient inbox rows for mentions and addressed activity, fanned out from the product
- * modules that declare a `notifications` source. Ambient posts stay out:
- * menu-sheet unseen counts already cover them.
- *
- * Partitioned by `created_at` (weekly, kept `retention.activityDays`) like `seen_by`, so clearing is automatic. Two
- * consequences follow from that and must not be undone: the primary key has to include the partition column, and no
- * other unique constraint may exist. Excluded from CDC: it is per-user state, not synced content.
+ * Per-recipient inbox rows for mentions and addressed activity; per-user state that CDC excludes.
+ * Partitioned weekly by `created_at`: the primary key must include it, and no other unique constraint may exist.
  */
 export const notificationsTable = snakeCase.table(
   'notifications',
@@ -40,9 +35,9 @@ export const notificationsTable = snakeCase.table(
     /** Product type of the row the notification is about (`subjectId`). */
     productType: varchar({ enum: appConfig.productEntityTypes }).notNull(),
     subjectId: uuid().notNull(),
-    /** Grouping/deep-link context (e.g. the host thread), from the source's `resolveContextId`; equals `subjectId` by default. */
+    /** Grouping and deep-link context from the source's `resolveContextId`; `subjectId` by default. */
     contextId: uuid().notNull(),
-    /** The subject's home channel (`homeChannelOf`): the channel its seen count keys on, so badges and inbox agree. */
+    /** The subject's home channel (`homeChannelOf`), also the key of its seen count: badges and inbox agree. */
     channelId: uuid().notNull(),
     channelType: varchar({ length: maxLength.field, enum: appConfig.channelEntityTypes }).notNull(),
     organizationId: uuid().notNull(),
@@ -62,10 +57,7 @@ export const notificationsTable = snakeCase.table(
   ],
 );
 
-/**
- * Per-user delivery preferences. Deliberately NOT partitioned: `lastDigestAt` is mutable state
- * whose loss would reset everyone's digest cadence.
- */
+/** Per-user delivery preferences, not partitioned: losing `lastDigestAt` would reset everyone's digest cadence. */
 export const notificationPreferencesTable = snakeCase.table('notification_preferences', {
   userId: uuid()
     .primaryKey()
@@ -75,7 +67,7 @@ export const notificationPreferencesTable = snakeCase.table('notification_prefer
   mentionEmails: boolean().notNull().default(defaultPreferences.mentionEmails),
   commentEmails: boolean().notNull().default(defaultPreferences.commentEmails),
   digest: varchar({ enum: digestFrequencies }).notNull().default(defaultPreferences.digest),
-  /** Start of the next digest window. Null means "never digested", handled as the first run. */
+  /** Start of the next digest window; null means never digested. */
   lastDigestAt: isoTimestamp(),
   ...auditColumns(),
 });

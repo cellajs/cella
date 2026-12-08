@@ -4,23 +4,20 @@ import { createPgConnection, type DB } from '#/db/create-connection';
 import { resourceLimits } from '../constants';
 import { env } from '../env';
 
-// A deployed mode requires the Pulumi-provisioned database CA and verified TLS.
 export const sslCa = resolvePostgresSslCa(env.DATABASE_SSL_CA, appConfig.isDeployed);
 
-/** What a statement runs through: the worker's pool or one of its transactions. Only `execute`, so a test can pass a stand-in. */
+/** The pool or one of its transactions, narrowed to `execute` for a test's stand-in. */
 export type Executor = Pick<DB, 'execute'>;
 
 /**
- * DATABASE_CDC_URL uses admin_role because Scaleway grants the REPLICATION attribute, required to
- * open a logical replication slot, to admin users only. Append-only behaviour on the activities table
- * comes from the immutability triggers, not from role privileges.
+ * `DATABASE_CDC_URL` is an `admin_role` URL: Scaleway grants REPLICATION to admin users only.
+ * The activities table stays append-only through its immutability triggers, not role privileges.
  */
 export const cdcDb: DB = createPgConnection(env.DATABASE_CDC_URL, {
   name: 'cdc',
   max: 10,
   sslCa,
   debug: env.DEBUG,
-  // A flush locks the product rows it stamps. Postgres ends a session of this pool that waits, runs or sits in a
-  // transaction for too long, so a worker that hangs or is cut off cannot keep those rows from the API.
+  // A flush locks the product rows it stamps: these timeouts keep a hung or cut-off session from holding them.
   sessionTimeouts: resourceLimits.database,
 });

@@ -20,10 +20,7 @@ import { defaultOnInvalid } from '~/utils/form-on-invalid';
 import { formResolver } from '~/utils/form-resolver';
 import { isTouchInteraction } from '~/utils/input-modality';
 
-/**
- * The pricing page's waitlist dialog, which a `dialog` form closes on success; that page writes the id as a literal.
- * @public
- */
+/** @public Id of the pricing page's waitlist dialog; the pricing page repeats it as a literal. */
 export const waitlistDialogId = 'waitlist-form';
 
 const formSchema = zCreateRequestBody;
@@ -42,19 +39,18 @@ interface WaitlistFormProps {
 
 export function WaitlistForm({ email, inputClassName, buttonContent, buttonSize, dialog: isDialog, callback, className }: WaitlistFormProps) {
   const { t } = useTranslation();
-  // Set once a page form is sent; a dialog form closes and toasts.
   const [sentTo, setSentTo] = useState<string | null>(null);
 
   const { mutate: createRequest, isPending } = useCreateRequestMutation();
 
   const form = useForm<FormValues>({ resolver: formResolver(formSchema), defaultValues: { email: email ?? '', kind: 'waitlist', message: null } });
-  // An address carried over from the sign-in step stays editable until it is a valid one
+  // A valid address from the sign-in step hides the email field; an invalid address stays editable.
   const prefilled = formSchema.shape.email.safeParse(email).success;
 
   const onSubmit = (body: FormValues) => {
     if (!onlineManager.isOnline()) return toastOffline();
 
-    // Every submission gets the same answer; an address with an account hears it by email.
+    // Every submission gets the same answer; an address with an account gets an email that points to sign-in.
     createRequest(body, {
       onSuccess: () => {
         if (isDialog) {

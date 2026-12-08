@@ -6,14 +6,10 @@ const monthAndDay = { month: 'short', day: 'numeric' } as const;
 /** The local time on a 24-hour clock: "9:05", "20:29". */
 export const clockTime = (date: Date) => `${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`;
 
-/** Days since the epoch on the local calendar, so two dates subtract to whole days whatever the clock change between them. */
+/** Days since the epoch on the local calendar: two dates subtract to whole days across a clock change. */
 const calendarDay = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / dayMs;
 
-/**
- * A past or future date in the active language, or null for a nullish date.
- * 'day' reads "Today", "Yesterday", "Tomorrow", "Sep 23", or "Sep 23, 2024" outside this year.
- * 'minute' reads "Today, 20:29", "Monday, 20:29" within a week, "Sep 23, 20:29" within ~3 months, else "Sep 23, 2024".
- */
+/** 'minute' reads "Today, 20:29", "Monday, 20:29", "Sep 23, 20:29", and "Sep 23, 2024" past about 3 months. */
 export const dateShort = (date?: string | null | Date, precision: 'day' | 'minute' = 'minute') => {
   if (!date) return null;
   const local = new Date(date);

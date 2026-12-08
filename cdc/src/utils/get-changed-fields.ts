@@ -1,6 +1,6 @@
 import type { RowData } from '../types';
 
-/** The columns whose value differs between two images of a row. Expects camelCase keys, so run convertRowKeys first. */
+/** Columns whose value differs between two row images; both need camelCase keys from `convertRowKeys`. */
 export function getChangedFields(oldRow: RowData, newRow: RowData): string[] {
   const changedFields: string[] = [];
 

@@ -26,13 +26,13 @@ export function DropdownerDrawer({ dropdown }: { dropdown: InternalDropdown }) {
   return (
     <Drawer key={id} open onOpenChange={closeDropdown}>
       <DrawerVirtualKeyboardProvider>
-        {/* While typing, the sheet fills the space above the keyboard: sized by a filtering list, it would shrink and move its search field. */}
+        {/* While typing, a full height stops a filtering list from moving the search field */}
         <DrawerContent id={String(id)} data-overlay="dropdown" className="max-h-[70dvh] in-[.keyboard-open]:h-[calc(100%-1.25rem)]">
           {triggerLabel && <DrawerTitle className="sr-only">{triggerLabel}</DrawerTitle>}
           <DropdownerContent dropdown={dropdown} surface="drawer">
             <div ref={containerRef}>
               <div ref={contentRef} className="flex flex-col gap-2 p-4 pb-[calc(1rem+var(--bottom-inset))]">
-                {/* A pushed confirmation asks its own question about the same thing */}
+                {/* A pushed confirmation asks its own question about the item the lead names */}
                 {lead && !history.length && <DrawerLead className="line-clamp-2">{lead}</DrawerLead>}
                 {kind === 'menu' ? <DrawerRowGroup>{content}</DrawerRowGroup> : content}
               </div>

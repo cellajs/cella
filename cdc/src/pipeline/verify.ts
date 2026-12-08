@@ -22,21 +22,12 @@ const { countTimeoutMs, verifyTimeoutMs, verifyRetryMs, verifyHourUtc, requestPo
 
 type Incident = typeof syncIncidentsTable.$inferInsert;
 
-/** Why the books were rebuilt, as the incident says it. */
 type IncidentReason = Incident['reason'];
 
-/**
- * What an incident says besides its reason: the failure the worker read again from when its slot was lost, what a
- * verify found different, the transaction a discard dropped and its changes per table, and the commit times between
- * which changes got no activity.
- */
 type IncidentDetails = Pick<Incident, 'positionFrom' | 'error' | 'xid' | 'discardedChanges' | 'corrections' | 'unrecordedFrom' | 'unrecordedUntil'>;
 
 /**
- * Compares the stored counters with a count from the tables taken at one snapshot. A plain count must equal what was
- * stored at the snapshot plus the changes the count already saw and the worker recorded later. The sequence counter
- * and a frontier may be ahead of the tables (values handed out to rows deleted since) but never behind them. Only
- * channels the count yields are compared: a counter row of a channel that is gone is nobody's book.
+ * Compares stored counters with a snapshot count from the tables; a forward-only counter may be ahead, never behind.
  * @returns One difference per key that is wrong; empty when the books are right.
  */
 export function compareBooks(stored: CounterDeltas, counted: CounterDeltas, alreadyCounted: CounterDeltas): SyncCorrection[] {
@@ -64,10 +55,8 @@ async function readStoredCounters(db: Executor): Promise<CounterDeltas> {
 }
 
 /**
- * Opens a recount in its REPEATABLE READ transaction. The first query fixes the snapshot: everything the transaction
- * reads afterwards is as of that snapshot. The marker follows right after it: the logical message that tells the
- * stream it has passed the snapshot, written outside the transaction so it is in the WAL at once, whatever becomes of
- * the count. Then the statement timeout of the count.
+ * The first query fixes the recount's snapshot, and the marker that tells the stream it passed follows right after it.
+ * The marker is written outside the transaction: it is in the WAL at once, whatever becomes of the count.
  * @returns The snapshot, as `pg_current_snapshot()` gives it.
  */
 async function openRecount(tx: Tx, marker: string, timeoutMs: number): Promise<string> {
@@ -77,15 +66,11 @@ async function openRecount(tx: Tx, marker: string, timeoutMs: number): Promise<s
   return snapshot;
 }
 
-/**
- * The next generation: one more, and never below the clock in minutes. A database restored from a backup holds an
- * older number, and its next one must not be a number some client already holds.
- */
+/** Never below the clock in minutes: a database restored from a backup must not reuse a generation a client holds. */
 const nextGeneration = sql`GREATEST(${syncStateTable.generation} + 1, floor(extract(epoch FROM now()) / 60)::int)`;
 
 /**
- * What every rebuild leaves in the database: the next generation, which makes every client refetch, and a row in
- * `sync_incidents`. Written in the transaction that replaces the books, so the books never change without it.
+ * Runs in the transaction that replaces the books: they never change without the next generation and an incident.
  * @returns The new generation.
  */
 async function writeIncident(tx: Tx, reason: IncidentReason, details: IncidentDetails): Promise<number> {
@@ -99,14 +84,10 @@ async function writeIncident(tx: Tx, reason: IncidentReason, details: IncidentDe
   return state.generation;
 }
 
-/** A rebuild somebody asked for, or one a declared bulk transaction owed: no failure. An oversized transaction is one. */
 const isExpectedRebuild = (reason: IncidentReason, details: IncidentDetails): boolean =>
   reason === 'requested' || (reason === 'bulk_write' && !details.error?.startsWith('oversized:'));
 
-/**
- * After that transaction committed: health carries the generation to the API at once, and the log gets its line. An
- * error, so a rare failure is not missed; an expected rebuild is no failure.
- */
+/** Runs after the rebuild commits: health carries the new generation to the API at once. */
 function announceIncident(reason: IncidentReason, generation: number, details: IncidentDetails): void {
   replicationState.generation = generation;
   pushHealth();
@@ -119,25 +100,18 @@ function announceIncident(reason: IncidentReason, generation: number, details: I
   });
 }
 
-/**
- * How many books operations run: a verify, a rebuild, or the rebuild a verify ends in. The schedule starts one only at
- * zero, so a rebuild that was asked for never opens its fence over the one of a verify.
- */
+/** The schedule starts a verify or rebuild only at zero: a requested rebuild never opens its fence over a verify's. */
 let operations = 0;
 
-/** True when the worker found a rebuild's fence in `sync_state` at its start: it ended before the stream had passed that rebuild. */
+/** A rebuild's fence was in `sync_state` at start: the previous process ended before the stream passed that rebuild. */
 let fenceLeftOpen = false;
 
-/** Whether `sync_state` was read since the worker started; a read that failed is made again before the lost cases. */
 let booksStateRestored = false;
 
-/** When a verify last started and ended without an answer: it timed out, failed, or the rebuild it asked for did. */
+/** Epoch ms of the last verify that gave no answer: it timed out, failed, or its rebuild failed. */
 let verifyGaveUpAt = 0;
 
-/**
- * Closes a rebuild's fence once the stream has passed its marker, and forgets it in the database. A fence another
- * rebuild took over is that rebuild's to close.
- */
+/** A fence another rebuild took over is left for that rebuild to close. */
 function closeFenceWhenPassed(marker: string): void {
   void fence
     .whenPassed()
@@ -154,13 +128,8 @@ function closeFenceWhenPassed(marker: string): void {
 }
 
 /**
- * The one repair of books that are wrong or lost: they are replaced by a recount from the tables, and every client
- * refetches. Runs exactly between two flushes, with or without a subscription. The recount is taken at a snapshot, and
- * until the stream has passed it, a source transaction the recount already saw adds nothing to the plain counts. The
- * new counters, the fence, the incident and the next generation are one transaction: a worker that dies leaves either
- * all of it or none.
- * @param reason - Why the books are rebuilt.
- * @param details - What the incident records besides the reason.
+ * Replaces the books with a recount from the tables between two flushes, and every client refetches.
+ * The counters, fence, incident and next generation commit together: a process that dies leaves all of them or none.
  */
 export async function rebuildBooks(reason: IncidentReason, details: IncidentDetails = {}): Promise<void> {
   operations += 1;
@@ -175,15 +144,13 @@ export async function rebuildBooks(reason: IncidentReason, details: IncidentDeta
           const next = await writeIncident(tx, reason, details);
           const kept: SyncFence = { marker };
           await tx.update(syncStateTable).set({ fence: kept }).where(eq(syncStateTable.id, syncStateId));
-          // A rebuild answers a request for one, whatever started it. A verify asked for during another rebuild still gets its
-          // own answer; one waiting when a lost slot writes its rebuild request is replaced by that rebuild.
+          // Any rebuild answers a rebuild request; a verify request stays unless a later rebuild request replaced it.
           await answerBooksRequest(tx, 'rebuild');
           return next;
         },
         { isolationLevel: 'repeatable read' },
       );
-      // Still between two flushes: the next one already leaves out what the recount saw. A verify's fence that was
-      // open ends here, and that verify gives no answer.
+      // Still between two flushes: the next flush already leaves out what the recount saw.
       fence.open('rebuild', snapshot, marker);
       closeFenceWhenPassed(marker);
       return committed;
@@ -191,8 +158,7 @@ export async function rebuildBooks(reason: IncidentReason, details: IncidentDeta
 
     announceIncident(reason, generation, details);
     fenceLeftOpen = false;
-    // Only a new slot starts past the failing position. After any other rebuild the same change is read again, and its
-    // failure goes on counting.
+    // Only a new slot starts past the failing position; after another rebuild the failing change is read again.
     if (reason === 'lost_slot') replicationState.clearFailure();
   } finally {
     operations -= 1;
@@ -200,10 +166,7 @@ export async function rebuildBooks(reason: IncidentReason, details: IncidentDeta
 }
 
 /**
- * Checks the books against the tables while the worker reads on. The snapshot is taken exactly between two flushes;
- * the recount runs beside the stream, and the comparison waits until the stream has passed the snapshot. A verify only
- * detects: when the books are right it writes nothing but the answer to a verify request, and when they differ the books
- * are rebuilt, with the differences in the incident.
+ * Checks the books against the tables while CDC reads on; a verify that finds them right writes only its answer.
  * @returns The differences found (empty when the books were right), or null when it could not run or finish.
  */
 export async function verifyBooks(): Promise<SyncCorrection[] | null> {
@@ -262,7 +225,7 @@ export async function verifyBooks(): Promise<SyncCorrection[] | null> {
   }
 }
 
-/** Reads the sync state when the worker starts: the generation health reports, and whether a rebuild's fence was left open. */
+/** At start, reads the generation that health reports and whether a rebuild's fence was left open. */
 export async function restoreBooksState(): Promise<void> {
   const [state] = await cdcDb.select().from(syncStateTable).where(eq(syncStateTable.id, syncStateId));
   replicationState.generation = state?.generation ?? 1;
@@ -270,24 +233,17 @@ export async function restoreBooksState(): Promise<void> {
   booksStateRestored = true;
 }
 
-/** Reads the sync state if the read at the worker's start failed: without it an interrupted rebuild goes unnoticed. */
+/** Reads the sync state if the read at start failed: without that state an interrupted rebuild goes unnoticed. */
 export async function ensureBooksStateRestored(): Promise<void> {
   if (!booksStateRestored) await restoreBooksState();
 }
 
-/**
- * Whether the worker before this one ended inside the fence of a rebuild. What that fence left out is gone with its
- * process, so the changes it covered would count twice: the books are rebuilt again.
- */
+/** Whether the previous process ended inside a rebuild's fence: the changes that fence covered would count twice. */
 export function rebuildWasInterrupted(): boolean {
   return fenceLeftOpen;
 }
 
-/**
- * What the lost-case checks before a subscription start from, in one query. `lastActivityAt`: when the newest activity
- * was recorded, null without a history; a slot that had to be made on a database with one missed the changes since.
- * `countersAreLost`: the counters are gone while it has a history, which a truncate or a partial restore leaves behind.
- */
+/** Lost-case facts in one query; `lastActivityAt` is the newest activity, null on a database without a history. */
 export async function readLostCaseFacts(): Promise<{ lastActivityAt: string | null; countersAreLost: boolean }> {
   const result = await cdcDb.execute<{ counters: boolean; last_activity_at: string | null }>(
     sql`SELECT EXISTS (SELECT 1 FROM ${channelCountersTable}) AS counters,
@@ -298,7 +254,6 @@ export async function readLostCaseFacts(): Promise<{ lastActivityAt: string | nu
   return { lastActivityAt, countersAreLost: lastActivityAt !== null && !counters };
 }
 
-/** The next time the clock shows the verify hour, in epoch ms. */
 function nextVerifyAt(now = Date.now()): number {
   const next = new Date(now);
   next.setUTCHours(verifyHourUtc, 0, 0, 0);
@@ -306,16 +261,11 @@ function nextVerifyAt(now = Date.now()): number {
   return next.getTime();
 }
 
-/** When the worker asks itself for the next daily verify. */
 let dailyVerifyAt = nextVerifyAt();
 
 let scheduleTimer: NodeJS.Timeout | null = null;
 
-/**
- * One poll of the schedule. At the verify hour the worker asks itself for a verify, as `pnpm sync:verify` does: one
- * that cannot run now stays asked for, and a later poll finds it. Then it answers what is asked for while the
- * subscription stays: a verify beside the stream, a rebuild between two flushes.
- */
+/** One schedule poll; the daily verify is written as a request, which stays until a later poll can run it. */
 export async function answerBooksRequests(): Promise<void> {
   if (Date.now() >= dailyVerifyAt) {
     await requestBooks(cdcDb, 'verify', { unlessRequested: true });
@@ -323,18 +273,17 @@ export async function answerBooksRequests(): Promise<void> {
   }
 
   const requested = await findBooksRequest(cdcDb);
-  // Between two subscriptions the loop settles the books itself. Checked after the read, with nothing awaited before
-  // the start: one books operation runs at a time.
+  // Between two subscriptions the loop settles the books itself.
+  // Checked after the read, with nothing awaited before the start: one books operation runs at a time.
   if (!requested || operations > 0 || !replicationState.subscribed) return;
 
   if (requested === 'rebuild') return rebuildBooks('requested');
-  // A verify that started and gave no answer stays asked for, and waits: a recount that cannot finish must not run
-  // back to back.
+  // A verify that gave no answer stays requested and waits: a recount that cannot finish must not run back to back.
   if (Date.now() - verifyGaveUpAt < verifyRetryMs) return;
   await verifyBooks();
 }
 
-/** Starts the poll for what the worker is asked for: by `pnpm sync:verify`, `pnpm sync:rebuild` or a seed, and by itself once a day. */
+/** Starts polling for books requests from `pnpm sync:verify`, `pnpm sync:rebuild`, a seed or the daily verify. */
 export function startBooksSchedule(): void {
   if (scheduleTimer) return;
   scheduleTimer = setInterval(() => {
@@ -343,7 +292,7 @@ export function startBooksSchedule(): void {
   scheduleTimer.unref?.();
 }
 
-/** Ends that poll, at shutdown. A verify or a rebuild that runs is left to finish. */
+/** Stops polling; a running verify or rebuild is left to finish. */
 export function stopBooksSchedule(): void {
   if (scheduleTimer) clearInterval(scheduleTimer);
   scheduleTimer = null;

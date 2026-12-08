@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { stubLocalStorage } from '~/query/tests/query-client-env';
 
-// Real shared config, real sync-store, real query-client: the cached memberships decide the
-// organization views of a first catchup.
+// Real config, sync store and query client: the cached memberships decide the organization views of a first catchup.
 stubLocalStorage();
 
 const { createEntityKeys } = await import('~/query/basic/create-query-keys');

@@ -26,12 +26,10 @@ type View = 'choose' | 'totp' | 'code' | 'add' | 'totp-setup';
 
 const isFactor = (method: StepUpMethod): method is Factor => method === 'passkey' || method === 'totp';
 
-/** A user without a factor, asked for one, starts at setting one up; everyone else at the ways to confirm. */
 const firstView = (methods: StepUpMethod[]): View => (methods.includes('enroll') && !methods.some(isFactor) ? 'add' : 'choose');
 
 const confirmHeading = () => ({ title: i18n.t('c:step_up'), description: i18n.t('c:step_up.text') });
 
-/** The dialog's title and description per view; setting up reads as a replacement for a user who holds a factor. */
 const headings: Record<View, (holdsFactor: boolean) => { title: string; description: string }> = {
   choose: confirmHeading,
   totp: confirmHeading,
@@ -43,11 +41,7 @@ const headings: Record<View, (holdsFactor: boolean) => { title: string; descript
   'totp-setup': () => ({ title: i18n.t('c:totp_qr'), description: i18n.t('c:totp_qr.text') }),
 };
 
-/**
- * Asks the user to prove it's them, in this dialog: with a passkey or TOTP they hold, or an emailed code. An action
- * that needs a factor the user lacks sets one up here, after the code when the sign-in is not recent; setting it up
- * steps the session up. A user who lost their factor sets up a new one the same way.
- */
+/** Asks the user to prove it's them; setting up a missing or lost factor here also steps the session up. */
 function StepUpDialog({ methods, onStepUp }: { methods: StepUpMethod[]; onStepUp: () => void }) {
   const { t } = useTranslation();
   const holdsFactor = methods.some(isFactor);
@@ -198,7 +192,7 @@ function StepUpDialog({ methods, onStepUp }: { methods: StepUpMethod[]; onStepUp
   );
 }
 
-/** Opens the re-auth dialog; resolves once this session is stepped up, rejects with `StepUpDismissedError` when closed. */
+/** Resolves once this session is stepped up; rejects with `StepUpDismissedError` when the dialog closes. */
 export const openStepUpDialog = (methods: StepUpMethod[]) =>
   new Promise<void>((resolve, reject) => {
     let steppedUp = false;

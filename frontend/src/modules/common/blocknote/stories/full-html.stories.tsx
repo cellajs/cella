@@ -10,13 +10,13 @@ import { withApp } from '~/stories/with-app';
 
 const { document: toggleDocument, forget: forgetToggles, stored: storedToggle, store: storeToggle, arrow: toggleArrow } = toggleFixture('full-html');
 
-/** A one-block document, as `deriveDocument` stores a summary. */
+/** A one-block document like the summary `deriveDocument` stores. */
 const summary = (type: string, value: string, props: Record<string, unknown> = {}) =>
   JSON.stringify([{ id: 'summary', type, props: { ...blockProps, ...props }, content: text(value), children: [] }]);
 
 const longSummary = 'Check the release notes against the changelog, then publish them to every channel that announced the previous release';
 
-/** A summary followed by a badge, in a box narrow enough to wrap the text over several lines. */
+/** The box is narrow enough to wrap the summary over several lines. */
 function SummaryWithBadge({ document, inline }: { document: string; inline: boolean }) {
   return (
     <div className="w-72 rounded-md border p-3" data-testid="row">
@@ -40,7 +40,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The last line box of the summary's text and the badge's box. */
 const lastLineAndBadge = (canvasElement: HTMLElement) => {
   const lines = (canvasElement.querySelector('.bn-inline-content') as HTMLElement).getClientRects();
   return { lines: lines.length, lastLine: lines[lines.length - 1], badge: within(canvasElement).getByTestId('badge').getBoundingClientRect() };
@@ -53,14 +52,13 @@ export const InlineSummary: Story = {
     const { lines, lastLine, badge } = lastLineAndBadge(canvasElement);
 
     await expect(lines).toBeGreaterThan(1);
-    // On the last line and to the right of its text.
     await expect(badge.left).toBeGreaterThanOrEqual(lastLine.right);
     await expect(badge.top).toBeLessThan(lastLine.bottom);
     await expect(badge.bottom).toBeGreaterThan(lastLine.top);
   },
 };
 
-/** A heading as the summary block flows inline as well. */
+/** A heading summary block flows inline too. */
 export const InlineHeadingSummary: Story = {
   args: { document: summary('heading', longSummary, { level: 3, isToggleable: false }) },
   play: InlineSummary.play,
@@ -79,7 +77,7 @@ export const BlockSummary: Story = {
 /** Every height the toggle document's box took, each before its frame painted. */
 const paintedHeights: number[] = [];
 
-/** The toggle document as static HTML, in a box that logs its heights and a click handler the arrows must not reach. */
+/** The toggle document as static HTML in a box that records its heights; the arrows must not reach `onBoxClick`. */
 function StaticToggles({ onBoxClick }: { onBoxClick?: () => void }) {
   const [mount, setMount] = useState(0);
   return (
@@ -141,7 +139,7 @@ export const TogglesStartClosed: Story = {
 
 const boxClicked = fn();
 
-/** The arrow opens and closes its toggle by pointer and keyboard, stores the state the editor reads, and nothing around it acts. */
+/** The arrow toggles by pointer and keyboard and stores the state the editor reads; nothing around it acts. */
 export const ToggleArrow: Story = {
   render: () => <StaticToggles onBoxClick={boxClicked} />,
   beforeEach: () => {
@@ -190,7 +188,7 @@ function SearchedToggles() {
   );
 }
 
-/** While a search has terms, a closed toggle whose children hold a match shows open, stored closed; without them it closes. */
+/** A search opens a closed toggle whose children match, still stored closed; clearing the search closes it. */
 export const ToggleSearchReveal: Story = {
   render: () => <SearchedToggles />,
   beforeEach: forgetToggles,
@@ -220,7 +218,7 @@ export const ToggleSearchReveal: Story = {
   },
 };
 
-/** A static render stays mounted beside an editor of its document and follows its arrows; closed, both have one height. */
+/** A static render beside an editor of the same document follows the editor's arrows; closed, both have one height. */
 export const ToggleFollowsEditor: Story = {
   render: () => (
     <div className="flex items-start gap-4">

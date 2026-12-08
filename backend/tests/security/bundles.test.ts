@@ -43,10 +43,7 @@ const day = 24 * hour;
 
 type EntityActionPermissions = NonNullable<ReturnType<PolicyIndex['get']>>;
 
-/**
- * The bundle policy these tests assume for the organization's most privileged role and its default one, set for each
- * test and restored after: the suite runs on an app whose matrix grants bundles otherwise.
- */
+/** Sets the bundle policy these tests assume: the suite runs on an app whose matrix grants bundles otherwise. */
 function assumeBundlePolicy() {
   const assumed: [string, EntityActionPermissions][] = [
     [adminRole, { create: 1, read: 'own', update: 0, delete: 'own' }],
@@ -103,13 +100,11 @@ describe('Bundles', async () => {
     return { id, ...(await call(createBundle, { path: path(), body, headers: as(user) })) };
   };
 
-  /** The answer Transloadit gives to the next Assembly create. */
   const answerCreate = (assemblyId = `asm-${generateId()}`) => {
     vi.mocked(fetch).mockResolvedValueOnce(assemblyCreatedAnswer(assemblyId));
     return assemblyId;
   };
 
-  /** The params text and the callback token of the Assembly creates sent in this test, in order. */
   const sentAssemblies = () =>
     vi
       .mocked(fetch)
@@ -122,7 +117,6 @@ describe('Bundles', async () => {
         return { params, expected: form.get('num_expected_upload_files'), token: notifyUrl.searchParams.get('token') ?? '' };
       });
 
-  /** The Assemblies cancelled in this test, by URL. */
   const cancelled = () => vi.mocked(guardedFetch).mock.calls.flatMap(([url, init]) => (init?.method === 'DELETE' ? [url] : []));
 
   const start = (bundleId: string, body: StartBundleVolumeData['body'], user = creator) =>
@@ -130,7 +124,7 @@ describe('Bundles', async () => {
 
   const fileOf = (attachmentId: string, filePath = `files/${attachmentId}.pdf`) => ({ attachmentId, path: filePath, variant: 'original' as const });
 
-  /** Creates a bundle and starts each of its volumes with one file; returns the id, each volume's Assembly and token, and the first's. */
+  /** Creates a bundle and starts each volume with one file; `volume` is the first volume's Assembly and token. */
   const started = async (volumeCount = 1) => {
     const { id } = await create(creator, volumeCount);
     const assemblies: { assemblyId: string; token: string }[] = [];
@@ -145,7 +139,6 @@ describe('Bundles', async () => {
     return { id, assemblies, volume };
   };
 
-  /** Transloadit's callback for a volume's Assembly, as a signed form post. */
   const notify = (bundleId: string, volume: number, token: string, status: Record<string, unknown>, signWith = secret) => {
     const transloadit = JSON.stringify(status);
     const signature = crypto.createHmac('sha1', signWith).update(transloadit).digest('hex');
@@ -156,7 +149,6 @@ describe('Bundles', async () => {
       body: new URLSearchParams({ transloadit, signature }).toString(),
     });
   };
-  /** Transloadit's answer to a status read or a cancel. */
   const statusAnswer = (text: string) => ({
     url: 'https://api2.transloadit.com/assemblies/x',
     status: 200,
@@ -212,7 +204,7 @@ describe('Bundles', async () => {
     });
   });
 
-  // No test reaches Transloadit: status reads find a job uploading, and cancels succeed, unless a test answers otherwise.
+  // No test reaches Transloadit: these are the default answers, which a test may override.
   beforeEach(() => {
     vi.mocked(guardedFetch).mockImplementation(async (_url, init) =>
       statusAnswer(init?.method === 'DELETE' ? '{"ok":"ASSEMBLY_CANCELED"}' : '{"ok":"ASSEMBLY_UPLOADING"}'),
@@ -266,7 +258,7 @@ describe('Bundles', async () => {
     expect(sent?.params).not.toContain('a/seed.pdf');
     expect((answer.data as StartBundleVolumeResponse).bundle.volumes[0]).toMatchObject({ fileCount: 2, filesMissing: 1 });
 
-    // A file the packer then cannot fetch adds to the count the start left
+    // A file the packer cannot fetch adds one to the `filesMissing` the start counted
     expect((await notify(id, 1, sent?.token ?? '', completed(assemblyId, ['f0001']))).status).toBe(204);
     expect(await rowOf(id)).toMatchObject({ status: 'ready', fileCount: 2, filesMissing: 2 });
   });
@@ -347,7 +339,7 @@ describe('Bundles', async () => {
     expect(answer.bundle.volumes[0]?.startedAt).toEqual(expect.any(String));
     expect(again.data).toMatchObject({ tusUrl: answer.tusUrl, assemblyUrl: answer.assemblyUrl });
     expect(sentAssemblies()).toHaveLength(1);
-    // The stored write is the server's: the creating tab takes its frame for no echo of its own and fetches the row.
+    // The stored `stx` is the server's: the creating tab sees the frame as not its own echo and fetches the row.
     expect((await rowOf(id))?.stx).toMatchObject({ sourceId: 'server' });
   });
 
@@ -615,7 +607,7 @@ describe('Bundles', async () => {
     // buildInsertableProduct returns a config-derived Record, so the insert type needs a cast.
     await adminDb.insert(bundlesTable).values(Object.values(rows) as (typeof bundlesTable.$inferInsert)[]);
 
-    // The procedure's expiry batches, as `apply_retention()` runs them: the whole procedure would age out this suite's files too.
+    // Runs only the expiry batches of `apply_retention()`: the whole procedure would age out this suite's files too.
     for (const rule of expiryRules) await adminDb.execute(sql.raw(expiryBatchSql(rule)));
 
     const stored = await adminDb

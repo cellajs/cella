@@ -19,10 +19,7 @@ import { runWithLogContext } from '#/utils/logger';
 /** The consent page's decision; a missing `accept` refuses. */
 const decisionBodySchema = z.object({ accept: z.boolean().optional() });
 
-/**
- * Where the authorization code goes, as the consent page names it: the host of a web or loopback redirect, and the
- * whole URI without its query for an app's private-use scheme (RFC 8252 §7.1), which often has no host.
- */
+/** A web redirect's host, or the URI without its query for a private-use scheme (RFC 8252 7.1), often hostless. */
 const redirectTarget = (redirectUri: string) => {
   const url = new URL(redirectUri);
   if (url.protocol === 'http:' || url.protocol === 'https:') return url.host;
@@ -34,18 +31,14 @@ const redirectTarget = (redirectUri: string) => {
 /** The details route's 401 body: no session is present, and the page sends the person to sign in. */
 type SignedOutConsentDetails = Omit<ConsentDetails, 'user'> & { user: null };
 
-/**
- * The consent routes the app serves beside the provider: the details and the decision, behind the app session. The
- * interaction cookie the provider set is scoped to `/oauth/interaction/<uid>`, so every route here sees it.
- */
+/** The consent routes, under `/oauth/interaction/<uid>`: the path the provider scopes its interaction cookie to. */
 export function createInteractionsApp(provider: Provider): Hono<Env> {
   const app = new Hono<Env>();
-  // An interaction this browser does not hold (expired, or ended with a sign-out) is the request's refusal, not a fault.
+  // An interaction this browser no longer holds (expired, or ended by a sign-out) is a refusal, not a fault.
   app.onError((err, c) => appErrorHandler(err instanceof errors.SessionNotFound ? new AppError(400, 'oauth_consent_expired', 'info') : err, c));
-  // Consent resolves the client again, which may fetch its metadata document: that fetch draws on the budget the
-  // provider's own routes charge (`server.ts`), for the request bound here.
+  // Consent may fetch the client's metadata document: the fetch budget in `server.ts` charges the request bound here.
   app.use((ctx, next) => runWithLogContext(ctx, next));
-  // The provider caps the bodies of its own routes only, and the decision below is parsed whatever its Content-Type.
+  // The provider caps only its own routes' bodies, and the decision below is parsed for any Content-Type.
   app.use(dynamicBodyLimit);
 
   /** The provider sends the browser here; the React consent page takes over and calls the JSON routes below. */
@@ -77,8 +70,7 @@ export function createInteractionsApp(provider: Provider): Hono<Env> {
     // A grant hands a client lasting access: it needs a second factor proven on this session.
     const { proof, provenAt } = await requireStepUp({ var: { session, stepUpCookie: getAuthCookie(c, 'session-step-up') } }, 'factor');
 
-    // The authorization server's session in this browser may name someone who consented here before: it ends, and
-    // the resume signs this user in to a fresh one.
+    // A provider session of another user in this browser ends; the resume signs this user in to a fresh one.
     const previous = interaction.session;
     if (previous && previous.accountId !== user.id) {
       await deleteProviderSession({ var: { db: baseDb } }, { id: previous.cookie });
@@ -94,7 +86,6 @@ export function createInteractionsApp(provider: Provider): Hono<Env> {
     grant.addOIDCScope(scope);
     grant.addResourceScope(String(interaction.params.resource), scope);
     const grantId = await grant.save();
-    // The tokens issued under this grant carry how this session signed in and was proven.
     await stampGrantSignIn(
       { var: { db: baseDb } },
       { grantId, authStrategy: session.authStrategy, connectionId: session.connectionId, proof, authTime: provenAt },
@@ -129,16 +120,14 @@ async function loadInteraction(provider: Provider, c: Context<Env>) {
   // The session's user is gone since the session was read: consent starts over from sign-in.
   if (refusal === 'unknown_user') throw new AppError(401, 'no_session', 'warn');
 
-  // Where the grant reaches is named by the server, as the client is, and never to someone outside it.
+  // Target names come from the server and are never shown to someone outside the tenant.
   const target =
     user && refusal !== 'not_a_member'
       ? await findConsentTargetNames({ var: { db: baseDb } }, { userId: user.id, resource })
       : { tenant: null, organization: null };
 
   const shown: Omit<ConsentDetails, 'user'> = {
-    // A metadata document is written by the client's author, who would learn every consenting viewer's address from a
-    // logo and could claim any name: such a client shows the host serving its client id. A registered app shows the
-    // name and logo a system admin set.
+    // A metadata document's author could claim any name, and a logo would show them each viewer's address.
     client:
       clientKindOf(client) === 'cimd'
         ? { id: clientId, name: new URL(clientId).host, logoUri: null, kind: 'cimd' }

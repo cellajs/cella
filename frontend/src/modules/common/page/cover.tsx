@@ -18,7 +18,7 @@ export interface PageCoverProps {
 
 function PageCoverBase({ id, canUpdate, organizationId, url, onCoverUpdate, onCoverDelete }: PageCoverProps) {
   const { t } = useTranslation();
-  // A fresh upload shows at once and holds until `url` moves: to the saved cover, or to one written elsewhere
+  // A fresh upload shows at once and holds until `url` moves off the value the upload replaced
   const [upload, setUpload] = useState<{ url: string; replaces: PageCoverProps['url'] } | null>(null);
   const coverUrl = upload && upload.replaces === url ? upload.url : url;
 
@@ -36,7 +36,7 @@ function PageCoverBase({ id, canUpdate, organizationId, url, onCoverUpdate, onCo
       onDelete:
         coverUrl && onCoverDelete
           ? () => {
-              // Else a cover uploaded over no cover shows again once `url` is back to null
+              // Without this, a cover uploaded over no cover shows again once `url` is back to null
               setUpload(null);
               onCoverDelete();
             }

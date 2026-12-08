@@ -3,7 +3,7 @@ import { brand } from 'shared/config/brand.gen';
 import { LogoMark, LogoText } from '~/modules/common/logo-art.gen';
 import { cn } from '~/utils/cn';
 
-// Heights in rem, which mark and text share: the viewBoxes alone set their proportion, and `brand.lockupGap` of it parts them.
+// Heights in rem, shared by mark and text; the viewBoxes alone set their proportion.
 const heights = { sm: 1.25, md: 1.75, lg: 2, xl: 2.25 } as const;
 
 interface LogoProps {
@@ -15,7 +15,7 @@ interface LogoProps {
   title?: string | null;
 }
 
-/** The app's mark and text side by side. For the mark alone, or to place the two on a layout's columns, use `LogoMark` and `LogoText`. */
+/** For the mark alone, or to place mark and text on a layout's columns, use `LogoMark` and `LogoText`. */
 export function Logo({ className, size = 'md', iconColor, textColor, title = appConfig.name }: LogoProps) {
   const labelProps = title ? { role: 'img', 'aria-label': title, title } : { 'aria-hidden': true };
   const height = heights[size];

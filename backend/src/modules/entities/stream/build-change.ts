@@ -6,10 +6,6 @@ import { computeSpreadWindow } from '#/modules/entities/stream/subscriber-manage
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
 import type { StreamChange } from '#/schemas';
 
-/**
- * What a frame over the row cap names: the sequence range of a create's or update's rows, none of a delete's, and the
- * rows' ids up to `maxStreamChangeIds`.
- */
 function overflowOf(action: StreamChange['action'], entries: StreamChange['rows']): NonNullable<StreamChange['overflow']> {
   const subjectIds = entries.length <= maxStreamChangeIds ? entries.map(({ subjectId }) => subjectId) : null;
   if (action === 'delete') return { afterSeq: null, untilSeq: null, subjectIds };
@@ -24,11 +20,8 @@ function overflowOf(action: StreamChange['action'], entries: StreamChange['rows'
 }
 
 /**
- * The change frame of rows of a product event, with no entity data, in two tiers by weight: up to
- * `maxStreamChangeRows` each row with its seq, its writer and its write's mutation and source ids; past that their ids up to
- * `maxStreamChangeIds` and their range, and past those the range alone.
- * @param rows - The rows to name: those of the event its receivers may read, a create's, update's or soft delete's each with its seq.
- * @returns What every receiver of these rows gets.
+ * Builds the change frame that every receiver of these rows gets; it never carries entity data.
+ * @param rows - The event's rows that its receivers may read.
  */
 export function buildStreamChange(event: StreamProductEvent, rows: ActivityRow[] = event.rows): StreamChange {
   const { entityType } = event;
@@ -48,8 +41,7 @@ export function buildStreamChange(event: StreamProductEvent, rows: ActivityRow[]
   let propagation: StreamChange['propagation'] = null;
   const embedded = appConfig.productEmbeddings.some(({ embeddedProductType }) => embeddedProductType === entityType);
   if (embedded && !overflowed) {
-    // Every row the frame names is in the hint: a host learns of an embedded change by it, or past the cap by its lists'
-    // refetch.
+    // A host learns of an embedded change from this hint, or past the row cap from refetching its lists.
     const ids = entries.map(({ subjectId }) => subjectId);
     const [update, remove] = event.action === 'delete' ? [[], ids] : [ids, []];
     propagation = { embeddedProductType: entityType, update, remove };
@@ -70,12 +62,10 @@ export function buildStreamChange(event: StreamProductEvent, rows: ActivityRow[]
 }
 
 /**
- * Sent only to subscribers who could read rows where they were but not where they are: no range fetch returns those
- * rows for them, so this change is itself the removal instruction, in the tiers of `buildStreamChange`.
- * @param event - The update the rows moved in.
- * @param rows - The moved rows its receivers lost, each with `movedFrom`, its permission fields where it was.
- * @returns One frame of the rows, under their old path and home channel (unseen grouping) when they share one, else
- * under the organization and no channel.
+ * Builds the removal frame for subscribers who could read the rows before their move but not after it.
+ * @param event - The update that moved the rows.
+ * @param rows - The moved rows the receivers lost, each with `movedFrom` set to its permission fields before the move.
+ * @returns A frame under the rows' shared old path and home channel, else under the organization with no channel.
  */
 export function buildMoveOut(event: StreamProductEvent, rows: ActivityRow[]): StreamChange {
   const base = buildStreamChange(event, rows);

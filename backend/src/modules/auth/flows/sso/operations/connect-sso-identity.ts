@@ -19,10 +19,7 @@ import { log } from '#/utils/logger';
 
 const dbCtx = { var: { db: baseDb } };
 
-/**
- * A sign-in through an SSO identity: records the use and refreshes the asserted address (kept when the institution
- * released none), the claims snapshot and the connection it came through.
- */
+/** Records a sign-in on an SSO identity and refreshes its address, claims snapshot and connection. */
 export const touchSsoIdentity = async (
   identity: IdentityModel,
   { profile, snapshot, connection }: Pick<SsoSignInFacts, 'profile' | 'snapshot' | 'connection'>,
@@ -34,11 +31,7 @@ export const touchSsoIdentity = async (
 };
 
 /**
- * Connects an institution account to the user the `oauth-connect` pin names, issued signed in right before leaving
- * for the federation. The identity is verified at once (the institution's assertion is the proof), the asserted address
- * joins the account when the institution proves it (`provesAddress`), and with the connection's `jitProvisioning` the
- * user becomes a member of the institution's organization, with the role `roleFromClaims` gives, when they hold no
- * membership there yet.
+ * Connects an institution account to the user the `oauth-connect` pin names; the new identity is verified at once.
  * @throws AppError 401 `oauth-connect_not_found` without a live pin, 409 `oauth_conflict` when the institution account
  *   belongs to another user, and `addProvenEmail`'s 409 when another account holds the asserted address.
  */

@@ -5,7 +5,7 @@ import { PgTable } from 'drizzle-orm/pg-core';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { secretColumnPattern, secretColumns, secretLookingColumns, spreadSecretColumns } from '#/db/secret-columns';
 
-/** Every table in the schema, from the same folders drizzle-kit reads (`backend/src/{modules,middlewares}/** /*-db.ts`). */
+/** Every table in the schema, from the folders drizzle-kit reads (`backend/src/{modules,middlewares}/** /*-db.ts`). */
 const srcDir = path.resolve(import.meta.dirname, '../../../backend/src');
 const dbFiles = ['modules', 'middlewares'].flatMap((dir) =>
   readdirSync(path.join(srcDir, dir), { recursive: true, encoding: 'utf8' })

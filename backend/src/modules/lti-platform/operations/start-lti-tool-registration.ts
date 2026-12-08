@@ -5,10 +5,8 @@ import { getValidChannel } from '#/permissions/get-valid-channel';
 import { log } from '#/utils/logger';
 
 /**
- * Starts an LTI tool's Dynamic Registration for the organization's tenant, for a caller who may update the
- * organization. The answer is the LTI tool's registration address with the platform's configuration address and a
- * one-use registration token added, its own query kept. The token is answered once and stored only as a hash: the
- * registration it admits is private to the tenant and waits for an admin's approval.
+ * Starts an LTI tool's Dynamic Registration; its one-use token is answered once and stored only as a hash.
+ * The registration it admits is private to the tenant and waits for an admin's approval.
  */
 export async function startLtiToolRegistrationOp(ctx: UserContext, { registrationUrl }: { registrationUrl: string }) {
   const { tenantId, organizationId } = ctx.var;

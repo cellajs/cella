@@ -30,7 +30,6 @@ import { holdAttachmentRow, lockWaiters, seedAttachment } from './security/yjs-h
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
-/** A seed's state, for tests that need a document's first state and not its generation. */
 const seedState = (description: string | null) =>
   buildYjsSeed({ entityType: 'attachment', entityId: '00000000-0000-7000-8000-000000005eed' }, description).state;
 
@@ -41,7 +40,6 @@ const block = (id: string, text: string) => ({ id, type: 'paragraph', props: {},
 
 const description = (...blocks: object[]) => JSON.stringify(blocks);
 
-/** The text of each top-level block a state holds. */
 const texts = (state: Uint8Array | null) =>
   state
     ? (JSON.parse(stateToBlocksJson(state)) as { content: { text?: string }[] }[]).map((one) => one.content.map((part) => part.text ?? '').join(''))
@@ -57,9 +55,8 @@ const blockGroups = (state: Uint8Array) => {
 };
 
 /**
- * A description written outside the relay (REST, an MCP tool) becomes a server-origin update of the entity's live
- * document, in the writing transaction, and the relays hear of it at commit. Only a deletion retires the document. The
- * Yjs tables sit under RLS, so rows are arranged and read on the admin connection.
+ * An outside write appends a server-origin update in the writing transaction; only a deletion retires the document.
+ * The Yjs tables sit under RLS: rows are arranged and read on the admin connection.
  */
 describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', async () => {
   const call = await createAppClient();
@@ -84,7 +81,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
     await clearSecurityTestData();
   });
 
-  /** An attachment holding `initial`, with its document as the relay seeds it from the row unless `seeded` is false. */
+  /** An attachment holding `initial`, with a document seeded like the relay seeds it, unless `seeded` is false. */
   const arrange = async (initial: string, { seeded = true } = {}) => {
     const attachment = await seedAttachment(tenant, { description: initial });
     removals.push(async () => {
@@ -99,7 +96,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
       organizationId: tenant.organization.id,
     };
     if (!seeded) return { attachment, scope, generation: '', seed: new Uint8Array() };
-    // Each seed is a history of its own: an update that extends the document is diffed against this one.
+    // Each seed is a history of its own: an update that extends the document is diffed against this seed.
     const seed = seedState(initial);
     const [row] = await adminDb
       .insert(yjsDocumentsTable)
@@ -108,7 +105,6 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
     return { attachment, scope, generation: row.generation, seed };
   };
 
-  /** The document as stored: its generation, its log oldest first, and base and log merged. */
   const stored = async (entityId: string) => {
     const [document] = await adminDb
       .select({ state: yjsDocumentsTable.state, generation: yjsDocumentsTable.generation })
@@ -131,7 +127,6 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
       headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
     });
 
-  /** A PUT of the name alone, which leaves the description to the row. */
   const putName = (entityId: string, name: string) =>
     call(updateAttachment, {
       path: { organizationId: tenant.organization.id, tenantId: tenant.tenantId, attachmentId: entityId },
@@ -139,7 +134,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
       headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
     });
 
-  /** The context an MCP tool call runs its operation in: the tenant's user acting in the organization. */
+  /** An MCP tool call's context: the tenant's user acting in the organization. */
   const toolContext = async () => {
     const [user] = await baseDb.select().from(usersTable).where(eq(usersTable.id, tenant.user.id));
     const bindings = await baseDb.select().from(membershipsTable).where(eq(membershipsTable.userId, user.id));
@@ -157,17 +152,16 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
     } as unknown as ActorContext; // a stand-in for the guards' context, with the fields the operation reads
   };
 
-  /** The notices heard for one document. */
   const heardFor = (entityId: string) => heard.map(decodeLogNotice).filter((notice) => notice?.entityId === entityId);
 
-  /** Returns once a notification sent now is heard: notifications arrive in commit order, so every earlier one has too. */
+  /** Waits until every notification committed before now is heard: Postgres delivers them in commit order. */
   const barrier = async () => {
     const token = `barrier-${randomUUID()}`;
     await adminDb.execute(sql`SELECT pg_notify(${yjsLogChannel}, ${token})`);
     await vi.waitUntil(() => heard.includes(token), { timeout: 5000, interval: 10 });
   };
 
-  /** A relay append of a client's update, as the relay's storage makes it, held uncommitted until released. */
+  /** Appends a client's update like the relay's storage does, and holds it uncommitted until released. */
   const holdAppend = async (scope: YjsDocScope, update: Uint8Array, generation: string) => {
     const appended = Promise.withResolvers<void>();
     const released = Promise.withResolvers<void>();
@@ -249,7 +243,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
     await barrier();
     expect(heardFor(attachment.id)).toEqual([]);
 
-    // With no document, the description is the row's alone, as before.
+    // With no document, the description belongs to the row alone.
     const { attachment: plain } = await arrange(initial, { seeded: false });
     expect((await put(plain.id, undrawable)).response.status).toBe(200);
     expect((await plain.read())?.description).toBe(undrawable);
@@ -263,7 +257,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
     const reviewed = description(block('one', 'Status: review'), two[1]);
     const earlier = descriptionToUpdate(seed, reviewed)!;
     await adminDb.insert(yjsUpdatesTable).values({ ...scope, userId: tenant.user.id, payload: Buffer.from(earlier) });
-    // A client edit in the other block, which the relay appends while the write runs and commits after its read.
+    // A client edit in the other block, which the relay appends during the write and commits after the write's read.
     const later = descriptionToUpdate(
       mergeState(seed, [earlier]),
       description(block('one', 'Status: review'), block('two', 'Could you have a look? Again')),
@@ -299,7 +293,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
   });
 
   it('must not record a write that left the description alone, though a materialization changed it after the write read the row', async () => {
-    // A rename, and a write that changes nothing, as an unchanged name.
+    // Runs for a rename and for a write of the unchanged name, which changes nothing.
     for (const renamed of [true, false]) {
       const { attachment, scope, seed } = await arrange(description(block('one', 'Status: draft')));
       const [{ name }] = await adminDb.select({ name: attachmentsTable.name }).from(attachmentsTable).where(eq(attachmentsTable.id, attachment.id));
@@ -308,7 +302,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
       const merged = descriptionToUpdate(seed, typed)!;
       await adminDb.insert(yjsUpdatesTable).values({ ...scope, userId: tenant.user.id, payload: Buffer.from(merged) });
 
-      // The materialization queues on the row first; the write reads the row, with the old description, and queues next.
+      // The materialization queues on the row first; the write reads the old description and queues second.
       const holder = await holdAttachmentRow(attachment.id);
       const materialized = materializeDescriptionOp({ ...scope, description: typed, editors: [tenant.user.id], serverRowIds: [] });
       await lockWaiters(1);
@@ -334,7 +328,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
 
   it('records a server-clock write outside the relay, as an MCP tool makes it, like a REST write (11)', async () => {
     const { attachment } = await arrange(description(block('a', 'original')));
-    // The MCP update tool builds its transaction on the server, so it takes the server clock; it is no materialization.
+    // The MCP tool's transaction takes the server clock, and its write is no materialization.
     await updateAttachmentOp(await toolContext(), attachment.id, {
       ops: { description: description(block('a', 'written by a tool')) },
       stx: mockStxFor(),
@@ -360,7 +354,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
     const relayed = await arrange(description(block('a', 'original')));
     const sibling = await arrange(description(block('a', 'sibling')));
     const context = await toolContext();
-    // A materializer that writes a second row of its type, as an app's op moves a pin off a sibling.
+    // A materializer that writes a second row of its type, e.g. an app op moving a pin off a sibling.
     await yjsMaterializeWindow.run({ entityId: relayed.attachment.id, serverRowIds: [] }, async () => {
       await updateAttachmentOp(context, sibling.attachment.id, {
         ops: { description: description(block('a', 'sibling written')) },

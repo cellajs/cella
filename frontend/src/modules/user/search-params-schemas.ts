@@ -4,7 +4,7 @@ import { csvSearchParam, listSearchDefaults, listSearchSchema, userSheetSearchSc
 
 export const usersSearchDefaults = listSearchDefaults(zListUsersQuery);
 
-/** The account sets the system table lists beside the proven ones: `anonymous`, accounts without a proven address, such as a demo's. */
+/** Account sets the system table can list beside proven accounts; `anonymous` ones have no proven address. */
 export const accountSetValues = ['anonymous'] as const;
 
 export const usersRouteSearchParamsSchema = listSearchSchema(zListUsersQuery).extend({

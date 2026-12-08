@@ -29,7 +29,7 @@ export const useAttachmentsUploadDialog = (
         return;
       }
 
-      // The mutation gives optimistic insertion, SSE-safe upsert and offline replay; a direct request could upload bytes without creating the row.
+      // The mutation replays offline: a direct request could leave uploaded bytes without a row.
       createAttachments.mutate(attachments);
     };
 

@@ -57,7 +57,7 @@ type PanelReorderDragData = { dragItem: true; type: 'panelReorder'; panelId: str
 const isPanelReorderDragData = (data: Record<string | symbol, unknown>): data is PanelReorderDragData =>
   data.dragItem === true && data.type === 'panelReorder' && typeof data.panelId === 'string';
 
-/** Compute new panel order after dragging sourceId relative to targetId. Returns null if unchanged. */
+/** Null when an id is missing or the order does not change. */
 function reorderPanels(currentOrder: string[], sourceId: string, targetId: string, edge: Edge | null): string[] | null {
   const fromIndex = currentOrder.indexOf(sourceId);
   const toIndex = currentOrder.indexOf(targetId);
@@ -72,7 +72,7 @@ function reorderPanels(currentOrder: string[], sourceId: string, targetId: strin
   return newOrder;
 }
 
-// Panel widths are pixel-based (not percentage); the wrapping ScrollArea adds auto-scroll during drag-and-drop.
+// Panel widths are in pixels, not percentages.
 export function BoardLayout({
   boardId,
   panels,
@@ -94,7 +94,7 @@ export function BoardLayout({
 
   const handlePanelToggle = (panelId: string) => panelGroupApiRef.current?.togglePanel(panelId);
 
-  // The store only holds the state, so a panel marked open from outside, to reveal a form in it, gets its width here
+  // The store holds only the state: a panel opened from outside the layout gets its width here
   useEffect(
     () =>
       useBoardStore.subscribe((state, prev) => {
@@ -118,7 +118,6 @@ export function BoardLayout({
     },
   }));
 
-  // Keep a ref to current panel IDs so drag wrappers can read it without needing deps
   const panelIdsRef = useLatestRef(panels.map((p) => p.panelId));
 
   const [dropIndicator, setDropIndicator] = useState<{ panelId: string; edge: Edge } | null>(null);
@@ -159,8 +158,8 @@ export function BoardLayout({
       {panels.map(({ panelId, label }, i) => (
         <motion.div
           key={panelId}
-          // With nothing to reorder, this would only slide panels while a fit snaps their widths. No layoutId: keys are stable, and
-          // with one, motion snapshots a panel on unmount, which StrictMode's simulated remount turns into a slide from its pre-fit place.
+          // Without reordering, layout animation would only slide panels while a fit snaps their widths.
+          // No layoutId: with one, StrictMode's remount slides the panel from its pre-fit place.
           layout={reorderable ? 'position' : false}
           className="relative flex shrink-0"
         >
@@ -197,7 +196,7 @@ export function BoardLayout({
     </ResizablePanelGroup>
   );
 
-  // none on x: on auto the overscroll chains to the page, which Chrome slides sideways as a whole
+  // `overscroll-x-none`: with auto, the overscroll chains to the page, which Chrome slides sideways as a whole
   return (
     <ScrollArea
       className="isolate transition sm:h-[calc(100dvh-var(--board-offset-sm,4rem))] md:h-[calc(100dvh-var(--board-offset-md,4.88rem))]"
@@ -214,7 +213,6 @@ function PanelCollapseScope({ panelId, onToggle, children }: { panelId: string; 
   return <PanelCollapseContext.Provider value={{ panelId, onToggleCollapsed: () => onToggle(panelId) }}>{children}</PanelCollapseContext.Provider>;
 }
 
-/** Wraps a panel with drag-and-drop reorder support. Provides drag handle ref via context. */
 function PanelDragWrapper({
   panelId,
   index,
@@ -289,7 +287,7 @@ function PanelDragWrapper({
 
     if (handleEl) {
       cleanups.push(
-        // The handle, not the panel, is the drag source: a draggable element turns off text selection for everything in it
+        // The handle is the drag source: a draggable element turns off text selection for everything in it
         draggable({
           element: handleEl,
           getInitialData: () => ({ dragItem: true, type: 'panelReorder' as const, panelId }),

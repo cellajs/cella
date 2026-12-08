@@ -28,9 +28,8 @@ export const getEdgeOrder = (existingOrders: number[], edge: 'top' | 'bottom', a
 };
 
 /**
- * Order of a membership a hide or show moves when the request names none: the top of the hidden rows or the bottom of
- * the active rows, next to the line it crossed, so the opposite move undoes it. The server writes it and the client
- * predicts it, so a moved menu row moves once.
+ * Order of a membership after a hide or show whose request names no order, next to the active/hidden line it crossed.
+ * The opposite move undoes it. The server writes it and the client predicts it: a moved menu row moves once.
  */
 export const getHideMoveOrder = (
   memberships: { channelType: string; hidden: boolean; displayOrder: number }[],
@@ -45,10 +44,7 @@ export const getHideMoveOrder = (
     hidden ? 'top' : 'bottom',
   );
 
-/**
- * An integer in the open interval `(prev, next)` absent from `taken`, closest to the midpoint.
- * Falls back to the float midpoint only when every integer position is occupied.
- */
+/** Integer in `(prev, next)` absent from `taken` and closest to the midpoint, else the float midpoint. */
 const pickCleanOrder = (prev: number, next: number, taken: Set<number>): number => {
   const midpoint = (prev + next) / 2;
 
@@ -66,10 +62,7 @@ const pickCleanOrder = (prev: number, next: number, taken: Set<number>): number 
   return midpoint;
 };
 
-/**
- * Order for inserting an item next to a target, from the drop edge. Pass `ascending = false` for
- * descending lists such as board columns.
- */
+/** Order for an item dropped on a target's edge; pass `ascending = false` for a descending list. */
 export const getRelativeOrder = (items: OrderedItem[], targetOrder: number, sourceId: string, edge: string, ascending = true): number => {
   const insertBefore = ascending ? edge === 'top' : edge === 'bottom';
 
@@ -77,7 +70,6 @@ export const getRelativeOrder = (items: OrderedItem[], targetOrder: number, sour
   const sorted = items.filter((item) => item.id !== sourceId).toSorted((a, b) => a.displayOrder - b.displayOrder);
   const taken = new Set(sorted.map((item) => item.displayOrder));
 
-  // Past the target on the drop side, snapped to a clean integer even when targetOrder is fractional.
   const pastTarget = () => (insertBefore ? Math.floor(targetOrder) - orderGap : Math.ceil(targetOrder) + orderGap);
 
   const targetIdx = sorted.findIndex((item) => item.displayOrder === targetOrder);
@@ -94,7 +86,6 @@ export const getRelativeOrder = (items: OrderedItem[], targetOrder: number, sour
   const staysInSlot = sourceOrder !== undefined && (prev === undefined || prev < sourceOrder) && (next === undefined || sourceOrder < next);
   if (staysInSlot) return sourceOrder;
 
-  // No neighbor on the drop side.
   if (prev === undefined || next === undefined) return pastTarget();
   if (next - prev < minOrderGap) return targetOrder + (insertBefore ? -orderGap : orderGap);
   return pickCleanOrder(prev, next, taken);

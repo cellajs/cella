@@ -3,16 +3,13 @@ import { appConfig } from 'shared';
 import { env } from '#/env';
 import { checkMark, crossMark, startSpinner, succeedSpinner, warnSpinner } from '#/utils/console';
 
-// Origins to add. Accept a comma-separated CLI arg, else the configured frontend URL, which in a worktree or an
-// app with a port offset carries that offset.
+// Origins from a comma-separated argument, else the frontend URL, which includes any dev port offset.
 const originArg = process.argv[2];
 const requestedOrigins = [...new Set((originArg?.split(',') ?? [appConfig.frontendUrl]).map((o) => o.trim()).filter(Boolean))];
 
-// Buckets to configure: the two shared development buckets.
 const buckets = [appConfig.s3.publicBucketName, appConfig.s3.privateBucketName];
 
-// CORS rule tuned for browser reads: GET/HEAD plus the headers PDF.js needs for
-// range requests. Exposed headers let the browser read content length/range.
+// Browser reads only; the exposed headers let PDF.js make range requests.
 const corsRule = (origins: string[]) => ({
   AllowedOrigins: origins,
   AllowedHeaders: ['*'],
@@ -33,7 +30,6 @@ const s3Client = new S3Client({
   credentials: { accessKeyId, secretAccessKey },
 });
 
-/** Origins the bucket allows now; a bucket without a CORS configuration allows none. */
 async function readOrigins(bucket: string): Promise<string[]> {
   try {
     const current = await s3Client.send(new GetBucketCorsCommand({ Bucket: bucket }));
@@ -44,7 +40,7 @@ async function readOrigins(bucket: string): Promise<string[]> {
   }
 }
 
-// Every app and checkout that shares these buckets adds its own origin, so a run keeps the origins already allowed.
+// Keeps the origins already allowed: every app and checkout that shares these buckets adds its own.
 async function addOrigins(bucket: string): Promise<void> {
   startSpinner(`Adding CORS origins on ${bucket}...`);
 
@@ -54,7 +50,6 @@ async function addOrigins(bucket: string): Promise<void> {
     await s3Client.send(new PutBucketCorsCommand({ Bucket: bucket, CORSConfiguration: { CORSRules: [corsRule([...before, ...added])] } }));
   }
 
-  // Read back to report what the bucket now allows.
   const after = await readOrigins(bucket);
   succeedSpinner(`${checkMark} ${bucket}: ${added.length ? `added ${added.join(', ')}` : 'nothing to add'}. Allowed origins:`);
   for (const origin of after.toSorted((a, b) => a.localeCompare(b, 'en', { numeric: true }))) {

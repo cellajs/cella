@@ -16,10 +16,7 @@ import { createAppClient } from './test-client';
 type Counts = { products: Record<string, number>; activity: Record<string, number | null> };
 type MemberItem = { id: string; counts?: Counts };
 
-/**
- * Member counts read RLS-guarded product tables, so the route reads them as the request's tenant. Under the RLS-subject
- * runtime role (`pnpm test:core:runtime`) a read without the tenant sees no rows, and every count comes back zero.
- */
+/** Under the runtime role (`pnpm test:core:runtime`) a count read without the request's tenant sees no rows. */
 describe('member counts (include=counts)', async () => {
   const call = await createAppClient();
   const statType = appConfig.memberStatProductTypes[0];
@@ -33,7 +30,6 @@ describe('member counts (include=counts)', async () => {
     const member = await createOrgUser(call, tenant.tenantId, tenant.organization.id, `${label}-member`, memberRole);
     memberId = member.id;
 
-    // The member authors rows in the organization, at the channels the product type lives under.
     const adminDb = getAdminDb('test setup');
     const plan = buildTestEntityHierarchyPlan({ entityType: statType, organizationId: tenant.organization.id, makeChannelId: () => generateId() });
     await seedEntityHierarchy(adminDb, plan, { tenantId: tenant.tenantId, createdBy: memberId, slugPrefix: label });

@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { floor, max, min } from '../utils/grid-utils';
 
-/** Bound the pre-measurement row set until the real overscan window is available. */
 const unmeasuredRowCount = 30;
 
 interface ViewportRowsArgs<R> {
@@ -11,7 +10,7 @@ interface ViewportRowsArgs<R> {
   scrollTop: number;
   enableVirtualization: boolean;
   measured: boolean;
-  /** Height a rendered row was measured at; rows without one are positioned at their estimate. */
+  /** Height a rendered row was measured at; `undefined` positions the row at its estimate. */
   getMeasuredHeight?: (row: R, rowIdx: number) => number | undefined;
 }
 
@@ -23,7 +22,7 @@ interface RowPosition {
 
 const emptyRowPosition: RowPosition = { top: 0, height: 0, estimate: 0 };
 
-/** Run-length encoded track list, so rows of equal height share one `repeat()`. */
+/** Run-length encodes the track list: rows of equal height share one `repeat()`. */
 function buildTemplate(tracks: Iterable<string>) {
   let template = '';
   let run: string | null = null;
@@ -67,8 +66,7 @@ export function useViewportRows<R>({
       };
     }
 
-    // Computing all row heights upfront is an accepted performance cost. For a variable-height
-    // indexing approach, see https://github.com/bvaughn/react-window/blob/b0a470cc264e9100afcaa1b78ed59d88f7914ad4/src/VariableSizeList.js#L68
+    // Computing all row heights upfront is an accepted performance cost.
     let totalRowHeight = 0;
     const positions = rows.map((row, rowIdx): RowPosition => {
       const estimate = rowHeight(row);
@@ -78,7 +76,7 @@ export function useViewportRows<R>({
       return position;
     });
 
-    // Header rows use the position of the closest row, or an empty position at the top when there are no rows
+    // Header rows take the position of the closest row.
     const getRowPosition = (rowIdx: number): RowPosition => {
       if (positions.length === 0) return emptyRowPosition;
       return positions[max(0, min(positions.length - 1, rowIdx))];
@@ -128,8 +126,7 @@ export function useViewportRows<R>({
     }
   }
 
-  // With measurement the template follows the render window: rendered rows may grow past their estimate
-  // (minmax with max-content), the others hold the height they were measured at, so leaving the window moves nothing.
+  // When measuring, rows outside the render window keep their measured height: leaving the window moves nothing.
   const isMeasuring = getMeasuredHeight !== undefined;
   const windowStart = isMeasuring ? rowOverscanStartIdx : 0;
   const windowEnd = isMeasuring ? rowOverscanEndIdx : rows.length - 1;
