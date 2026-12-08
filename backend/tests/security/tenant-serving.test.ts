@@ -26,10 +26,7 @@ assumeMembersReadPeople();
 
 const hour = 60 * 60 * 1000;
 
-/**
- * The operator suspends Acme, or Acme's demo runs out, while Ben is signed in. Acme's own routes refuse him in
- * tenantGuard; his user-level reads must leave Acme out just as fast, and the demo's end must need no write.
- */
+/** A suspended tenant or an ended demo drops out of a signed-in member's user-level reads at once. */
 describe('A tenant that no longer serves its members', async () => {
   const call = await createAppClient();
 
@@ -38,7 +35,6 @@ describe('A tenant that no longer serves its members', async () => {
     await clearDatabase();
   });
 
-  /** Acme with Ben (its admin) and a colleague, and an invitation bound to Cas. */
   const seedAcme = async (tenant: Partial<typeof tenantsTable.$inferInsert> = {}) => {
     const label = nanoid(6).toLowerCase();
     const [{ id: tenantId }] = await db
@@ -121,7 +117,7 @@ describe('A tenant that no longer serves its members', async () => {
     const { id, cookie } = await insertTestSession(acme.ben);
     const stream = await openStream(acme.ben.id, asSession(id, cookie));
 
-    // Positive control: before its end the demo admits the session, and the recheck leaves the stream open.
+    // Positive control: before the demo's end, the recheck leaves the stream open.
     await recheckStreamSessions();
     expectStillOpen(acme.ben.id, stream);
 

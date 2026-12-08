@@ -11,7 +11,6 @@ const isTest = appConfig.mode === 'test';
 /** Censored in every backend log line: secret columns and transport keys, plus the auth headers of a logged request. */
 export const backendRedactPaths = [...redactPaths, 'req.headers.authorization', 'req.headers.cookie', 'req.headers["x-embedded-session"]'];
 
-/** What both loggers share: a level, sink or redaction list set here reaches each. */
 const loggerOptions = {
   level: env.PINO_LOG_LEVEL,
   isProduction,
@@ -22,7 +21,7 @@ const loggerOptions = {
   redactPaths: backendRedactPaths,
 };
 
-/** Request logger: pino-pretty via messageFormat in dev, JSON to stdout in production, the OTLP sink when one is set. */
+/** Request logger: pino-pretty in dev, JSON to stdout in production, the OTLP sink when one is set. */
 export const requestLogger = createLogger({
   ...loggerOptions,
   transportOptions: {
@@ -34,8 +33,5 @@ export const requestLogger = createLogger({
   },
 });
 
-/**
- * The context-free log facade, the only way to the event logger, so every line keeps the `err` convention. Code that
- * runs in a request or a job uses `log` from #/utils/logger, which adds the ambient ids.
- */
+/** Context-free log facade; request and job code uses `log` from `#/utils/logger`, which adds the ambient ids. */
 export const baseLog = createLog(createLogger(loggerOptions));

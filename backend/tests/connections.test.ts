@@ -10,7 +10,7 @@ import { clearDatabase, setTestConfig } from './test-utils';
 
 setTestConfig({ enabledAuthStrategies: ['passkey', 'sso'] });
 
-// The deployment under test holds no federation client; the registry answers as if it did, except where a test says otherwise.
+// The test deployment holds no federation client: the mock reports one configured unless a test says otherwise.
 vi.mock('#/modules/auth/core/federations/federations', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#/modules/auth/core/federations/federations')>()),
   isFederationConfigured: vi.fn(() => true),
@@ -20,7 +20,6 @@ afterEach(async () => {
   await clearDatabase();
 });
 
-/** The institution an admin connects: a SURFconext institution with two IdPs and two domains. */
 const institution = {
   federation: 'surfconext' as const,
   name: 'Hogeschool Utrecht',
@@ -77,7 +76,7 @@ describe('connections, managed per tenant by system admins', async () => {
     await expectRefusal(taken, 409, 'resource_already_exists', 'domain of another tenant');
   });
 
-  // An unknown federation never reaches the API: the OpenAPI schema enumerates the app's federations, so the SDK refuses it first.
+  // An unknown federation never reaches the API: the SDK refuses a federation the OpenAPI schema does not list.
   it('refuses a federation this deployment holds no client for', async () => {
     const headers = await adminHeaders();
     const organization = await createTestOrganization();
@@ -121,7 +120,7 @@ describe('connections, managed per tenant by system admins', async () => {
     expect(await me()).toBe(200);
 
     expect((await call(updateConnection, { path, body: { status: 'disabled' }, headers })).response.status).toBe(200);
-    // Stands in for the 10 seconds a process keeps a session.
+    // Skips the 10 seconds a process caches a session.
     clearSessionCache();
     expect(await me()).toBe(401);
 

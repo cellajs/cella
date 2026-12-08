@@ -9,11 +9,7 @@ export const imageColumns = ['thumbnail_url', 'banner_url'] as const;
 /** An attachment's shape: the bucket and the keys of a stored file's variants. */
 const fileColumns = ['bucket_name', 'keys'] as const;
 
-/**
- * The columns of an entity table that name stored files, by table name: what its delete trigger copies into
- * `deleted_storage`, from which the cleanup job deletes the files of a row that is gone. A product table with
- * `bucket_name` and `keys` takes both without an entry; another shape is an entry of `storage-columns.app.ts`.
- */
+/** Columns of an entity table that name stored files: its delete trigger copies them into `deleted_storage`. */
 export const storageColumnsOf = (tableName: string): readonly string[] => {
   if (tableName === 'users' || Object.values(channelTables).some((table) => getTableName(table()) === tableName)) return imageColumns;
   const listed = appStorageColumns[tableName];

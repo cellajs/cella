@@ -4,8 +4,7 @@ import { readerFrames, type SubscriberAccess } from '#/modules/entities/helpers/
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 
-// Attachments bound to a bundle through `bundleId`. The template declares no binding: the test adds one to the stream
-// and to the engine behind it.
+// The template declares no product binding: the mock binds attachments to a bundle through `bundleId`.
 vi.mock('shared', async (importOriginal) => {
   const shared = await importOriginal<typeof import('shared')>();
   const { getDecisionsForAccesses } = await import('shared/permissions/engine/check');

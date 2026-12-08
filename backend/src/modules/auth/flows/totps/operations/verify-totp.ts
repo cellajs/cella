@@ -9,10 +9,9 @@ import { decodeBase32 } from '#/utils/base32';
 
 const { intervalInSeconds, digits, gracePeriodInSeconds } = appConfig.totp;
 
-/** The secret and its last used step are read and written on the base pool, whatever the route's context holds. */
+/** The secret and its last used step go through the base pool, never a route context's `db`. */
 const dbCtx = { var: { db: baseDb } };
 
-/** The account's stored Base32 secret. */
 const findStoredSecret = async (userId: string) => {
   const totp = await findTotp(dbCtx, { userId });
   if (!totp) throw new AppError(404, 'not_found', 'warn');
@@ -23,17 +22,16 @@ const findStoredSecret = async (userId: string) => {
 interface VerifyTotpOpts {
   user: TotpUser;
   code: string;
-  /** The Base32 secret TOTP setup is confirming, not stored yet. Without it, the account's stored secret is used. */
+  /** The Base32 secret a TOTP setup confirms, not stored yet; without it the stored secret is checked. */
   pendingSecret?: string;
 }
 
 /**
- * The one TOTP check: the second factor of an MFA challenge, the proof on the MFA toggle and the confirmation of TOTP
- * setup all come here. A code verifies within ±`gracePeriodInSeconds` of now, and only for a time step later than the
- * last one used, which it then spends: each code counts once. Every check draws on the account's failure budget.
- * @returns The time step the code belongs to; TOTP setup stores it with the secret.
- * @throws AppError 404 `not_found` without a stored secret, 429 `too_many_requests` while the account's budget is
- *   spent, 401 `invalid_token` for a wrong code and 401 `totp_code_used` for a code whose step was used.
+ * A code verifies within ±`gracePeriodInSeconds` and only for a step after the last used one: each code counts once.
+ * @returns The time step the code belongs to.
+ * @throws AppError 404 `not_found` without a stored secret.
+ * @throws AppError 429 `too_many_requests` while the account's budget is spent.
+ * @throws AppError 401 `invalid_token` for a wrong code, 401 `totp_code_used` for a code whose step was used.
  */
 export const verifyTotp = async ({ user, code, pendingSecret }: VerifyTotpOpts) => {
   const secret = pendingSecret ?? (await findStoredSecret(user.id));

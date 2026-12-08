@@ -16,7 +16,7 @@ export const Container: JsxEmailComponent<ContainerProps> = ({
   return (
     <div style={{ tableLayout: 'fixed', width: '100%' }}>
       <div style={{ margin: '0 auto', maxWidth: containerWidth }}>
-        {/* For Outlook versions < 2013: we need a table wrapper width set to `max-width` */}
+        {/* Outlook before 2013 needs a table wrapper as wide as `max-width` */}
         <span
           dangerouslySetInnerHTML={{
             __html: `<!--[if mso]><table align="${alignment}" width="${containerWidth}" style="border-spacing: 0; width:${containerWidth}px;" role="presentation"><tr><td><![endif]-->`,

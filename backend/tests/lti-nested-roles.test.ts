@@ -6,15 +6,13 @@ import { holdsLtiTabs, linkContext, ltiTabClosure } from '#/modules/lti-platform
 import { ltiLaunchRoles } from '#/modules/lti-platform/helpers/lti-roles';
 import { opensFor } from '#/modules/lti-platform/helpers/tab-audience';
 
-// The permission engine on the nested fixture: courses, sections and projects below the organization, where power from
-// above reaches a channel a person may hold a membership in. Admins and staff, elevated, may update their channel and
-// those below, owners their project; members, students and followers only read.
+// The permission engine on the deep fixture: elevated admin and staff roles also update the channels below their own.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
   const { deepEntityTypes, deepElevatedHierarchy: nested } = await import('shared/testing/deep-fixture');
   const { configurePolicyMatrix, getAllDecisions } = await import('shared/testing/policies');
   const editors = new Set(['admin', 'staff', 'owner']);
-  // The matrix builder is typed by the app's entities and roles; the deep fixture's are cast, as its other suites do.
+  // The matrix builder is typed by the app's entities and roles: the deep fixture's are cast.
   const policies = configurePolicyMatrix(
     deepEntityTypes as unknown as readonly EntityType[],
     ({ entityType, channels }) => {
@@ -46,13 +44,12 @@ vi.mock('shared', async (importOriginal) => {
   };
 });
 
-// An app whose courses and projects are LTI contexts, and whose course sections are not.
 vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) => {
   const template = (await import('./lti-template-answers')).templateLaunchContext(await importOriginal());
   return { ...template, ltiContextTypes: (channelType: string) => (channelType === 'courseSection' ? null : [lisContextTypes.group]) };
 });
 
-// The deep fixture's channel types are not the app's: cast as its other suites do.
+// Cast: the deep fixture's channel types are not the app's.
 const course = 'course' as ChannelEntityType;
 const courseSection = 'courseSection' as ChannelEntityType;
 const ids = { organizationId: 'o1', courseId: 'c1' };
@@ -69,8 +66,7 @@ const courseTab = (audience: 'members' | 'editors') => ({
 const courseRow = { id: ids.courseId, organizationId: ids.organizationId };
 
 describe('LTI roles and audiences on a nested hierarchy', () => {
-  // Attack: an organization admin enrolled as a course's student goes there as a student on a tab for its members.
-  // Judged by all they hold, they would go as Instructor.
+  // Attack: an organization admin enrolled as a student would launch as Instructor if judged by all they hold.
   it('sends a member the context roles of their own membership on a tab for its members, whatever power reaches them from above', () => {
     const person = { personId: 'p1', memberships: [organizationAdmin, courseStudent] };
     expect(opensFor('members', person, course, courseRow)).toBe(true);
@@ -80,8 +76,7 @@ describe('LTI roles and audiences on a nested hierarchy', () => {
     ]);
   });
 
-  // Attack and contract: an admin without a membership in the course is no member of it, and a tab for its editors lets
-  // them in as what they may do there: an Instructor in the template's answer. A student is no editor.
+  // Attack: an organization admin without a membership in the course is no member of it.
   it('lets an admin without a membership in by a tab for its editors alone, as what they may do there', () => {
     const admin = { personId: 'p2', memberships: [organizationAdmin] };
     expect(opensFor('members', admin, course, courseRow)).toBe(false);
@@ -93,8 +88,7 @@ describe('LTI roles and audiences on a nested hierarchy', () => {
     expect(opensFor('editors', { personId: 'p3', memberships: [courseStudent] }, course, courseRow)).toBe(false);
   });
 
-  // Contract: a channel type below an LTI context that is no context holds no LTI tabs, whatever an admin allowed. The
-  // template has no channel below the organization, so its integration tests never meet `lti_tab_type_holds_no_tabs`.
+  // The template has no channel below the organization: its integration tests never meet `lti_tab_type_holds_no_tabs`.
   it('holds no LTI tabs in a channel type that is no context below one that is', () => {
     expect(holdsLtiTabs(course)).toBe(true);
     expect(holdsLtiTabs(courseSection)).toBe(false);

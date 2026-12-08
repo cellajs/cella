@@ -16,12 +16,10 @@ import type { UserMinimalBase } from '#/schemas/minimal-base';
 import type { PageWindow } from '#/utils/list-page';
 
 /**
- * A page of the organizations the caller reads (`readableChannelsWhere`): their own, or with `memberUserId` that user's,
- * limited to the ones where the caller sees them unless the caller is a system admin. Without `memberUserId` a system
- * admin lists every organization.
- * `include=members` previews the admins of each organization whose people the caller reads.
- * @throws 403 `forbidden` when `role` or `excludeHidden` filters another user's list, and with `entityType: 'user'` for
- * a user the caller does not see anywhere, missing and unseen alike.
+ * A page of readable organizations, the caller's or `memberUserId`'s; a system admin without `memberUserId` lists all.
+ * `include=members` previews admins only of organizations whose people the caller reads.
+ * @throws 403 `forbidden` when `role` or `excludeHidden` filters another user's list.
+ * @throws 403 `forbidden` (`entityType: 'user'`) for a user the caller sees nowhere, missing and unseen alike.
  */
 export async function getOrganizationsOp(ctx: UserContext, input: z.infer<typeof organizationListQuerySchema>, page: PageWindow) {
   const { user, memberships } = ctx.var;
@@ -32,18 +30,17 @@ export async function getOrganizationsOp(ctx: UserContext, input: z.infer<typeof
   const acrossTenants = ctx.var.isSystemAdmin && !memberUserId;
 
   const ofAnotherUser = !!memberUserId && memberUserId !== user.id;
-  // Another user's organizations are listed only where the caller sees them; a system admin sees all of them.
+  // Another user's organizations are listed only where the caller sees that user, unless the caller is a system admin.
   const whereCallerSeesUser =
     ofAnotherUser && !ctx.var.isSystemAdmin ? await findOrganizationIdsWhereSeen(ctx, { userId: memberUserId, access: accessFrom(ctx) }) : undefined;
-  // One answer for a missing user and an unseen one: it never tells whether a user exists.
+  // The same 403 for a missing user and an unseen one: the answer never tells whether a user exists.
   if (whereCallerSeesUser?.length === 0) throw new AppError(403, 'forbidden', 'warn', { entityType: 'user' });
 
-  // The listed user's hidden rows and role are theirs alone: as a filter on another user's list they are refused, never
-  // dropped. The menu-order default names the caller's own menu, so another user's list comes by name.
+  // Another user's roles and hidden memberships are theirs alone: filtering by them is refused, never ignored.
   if (ofAnotherUser && (role || excludeHidden)) {
     throw new AppError(403, 'forbidden', 'warn', { entityType: 'organization', meta: { reason: 'other_user_membership' } });
   }
-  // The caller's own list holds the organizations of the tenants that serve them now, by their own membership's filters.
+  // The caller's own list comes from `memberships`: only those in tenants that serve the caller now.
   const ownOrganizationIds =
     acrossTenants || ofAnotherUser
       ? undefined
@@ -67,7 +64,7 @@ export async function getOrganizationsOp(ctx: UserContext, input: z.infer<typeof
       q,
       sort: ofAnotherUser && sort === 'displayOrder' ? ('name' as const) : sort,
       order,
-      // The kind filter is for the list across tenants: a member's own list holds whatever they belong to.
+      // The kind filter applies only across tenants: a member's own list holds every organization they belong to.
       tenantKinds: acrossTenants ? (kind.length ? kind : listedTenantKinds()) : undefined,
     },
     page,

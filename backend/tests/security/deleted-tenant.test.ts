@@ -19,10 +19,7 @@ afterEach(async () => {
   await clearSecurityTestData();
 });
 
-/**
- * Deleting an organization marks its tenant deleted: from that moment the organization belongs to no one. A member reads
- * nothing of it and finds it in no list, until a system admin restores the tenant.
- */
+/** A deleted organization's members read and list nothing of it until a system admin restores its tenant. */
 describe('Deleted organizations', async () => {
   const call = await createAppClient();
 
@@ -74,7 +71,7 @@ describe('Deleted organizations', async () => {
     });
     expect(deleted.response.status).toBe(200);
 
-    // The close is how an open app learns the organization went away; its reconnect registers without it.
+    // The close tells an open app the organization went away; the reconnect registers without the organization.
     await expectClosedWith(memberStream, 'access_changed');
     await openStream(member.id, session);
     const [reconnected] = streamSubscriberManager.getByTopic(userTopic(member.id));

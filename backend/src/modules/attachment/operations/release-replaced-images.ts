@@ -7,31 +7,27 @@ import { findLiveAttachmentKeys, findNamedImageKeys } from '#/modules/attachment
 import { publicKeyOf } from '#/modules/attachment/helpers/storage-key';
 import { log } from '#/utils/logger';
 
-/** The image fields of a user or channel row: the columns `imageColumns` (db/storage-columns.ts) names, as rows name them. */
+/** The `imageColumns` of db/storage-columns.ts, under their field names on a user or channel row. */
 const imageFields = ['thumbnailUrl', 'bannerUrl'] as const;
 
 type ImageValues = Partial<Record<(typeof imageFields)[number], unknown>>;
 
 interface ReleaseReplacedImagesOpts {
-  /** Whose uploads the images are and whose rows keep them: a user (their row), or an organization (its row and its channels' rows). */
+  /** The user or organization the images belong to; an organization's channel rows also keep its images. */
   holder: { userId: string } | { organizationId: string; tenantId: string };
-  /** The row's image URLs before the write. */
   before: ImageValues;
   /** The values the write set; a column left out was not written. */
   after: ImageValues;
 }
 
 /**
- * Deletes the stored images a committed write replaced or cleared: each `thumbnailUrl` or `bannerUrl` the row held and
- * the write changed, when it names an object in the public bucket under the holder's prefix that none of the holder's
- * rows still names (the user's row, or the organization's and its channels' rows) and no live attachment of the
- * organization keeps. An image another column of this row or another of the holder's rows names stays; a row of anyone
- * else naming it keeps nothing. A failure is logged, never thrown: the write already holds.
+ * Deletes images a committed write replaced that no row of the holder and no live attachment of the tenant names.
+ * An image outside the holder's prefix is never deleted.
  */
 export async function releaseReplacedImages({ holder, before, after }: ReleaseReplacedImagesOpts): Promise<void> {
   if (!isObjectStorageConfigured()) return;
   const stillNamed = new Set(imageFields.map((field) => (after[field] === undefined ? before[field] : after[field])));
-  // A user's personal uploads lie under their id as an organization's lie under its id: one prefix rule for both.
+  // A user's uploads lie under their id the way an organization's lie under its id: one prefix rule fits both.
   const holderPrefix = 'userId' in holder ? holder.userId : holder.organizationId;
   const keys = imageFields.flatMap((field) => {
     const url = before[field];

@@ -16,15 +16,12 @@ import { clearSecurityTestData, createOrgUser, createTestTenant } from './helper
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
-/**
- * Tenant ids are six characters, so an answer that differs for a missing, an inactive and a foreign tenant lets anyone
- * signed in enumerate tenants. The tenant creator's bootstrap access lasts until the tenant has its organization.
- */
+/** Tenant ids are six characters: refusing a missing, inactive or foreign tenant alike prevents enumeration. */
 describe('Tenant access', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
 
-  /** A route behind tenantGuard alone, so the guard is the only barrier. */
+  /** The route sits behind `tenantGuard` alone: the guard is its only barrier. */
   const checkSlug = async (tenantId: string, sessionCookie: string, slug = 'tenant-access-free-slug') => {
     const response = await baseApp.request(`/tenants/${tenantId}:check-slug`, {
       method: 'POST',
@@ -40,7 +37,7 @@ describe('Tenant access', async () => {
     clearTenantCache();
   };
 
-  /** A tenant the user created, with the organization it holds when `withOrganization`; the creator is no member. */
+  /** A tenant created by `createdBy`, who is no member of it or its organization. */
   const createdTenant = async (createdBy: string, withOrganization: boolean) => {
     const [tenant] = await db.insert(tenantsTable).values({ name: 'Created Tenant', createdBy }).returning();
     if (withOrganization) await db.insert(organizationsTable).values({ ...mockOrganization(), tenantId: tenant.id });
@@ -103,7 +100,7 @@ describe('Tenant access', async () => {
     expect(response.status).toBe(201);
   });
 
-  // The template's one channel type is the organization: a tenant without one yet stands in for Globex.
+  // The template's only channel type is the organization: Globex is a tenant without an organization yet.
   it("must not tell another tenant's channel slug via ~check-slug or a create", async () => {
     const acme = await createTestOrganization();
     const founder = await createTestUser('tenant-access-slug-prober@security-test.com');
@@ -131,7 +128,7 @@ describe('Tenant access', async () => {
         headers: { ...defaultHeaders, Cookie: sessionCookie },
       });
 
-    // The creator's membership insert fails after the organization's, as a lost connection would.
+    // The trigger fails the creator's membership insert after the organization insert, like a lost connection.
     const adminDb = getAdminDb('test trigger');
     await adminDb.execute(
       sql.raw(`

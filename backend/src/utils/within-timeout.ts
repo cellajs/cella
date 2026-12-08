@@ -1,7 +1,5 @@
 /**
- * Waits for `pending` at most `ms`. The timer never keeps the process alive, and `pending` goes on in the background
- * when the time runs out: the caller decides what an unanswered call means.
- * @param pending - The call to wait for; its value is not used.
+ * Waits at most `ms` for `pending`, which goes on in the background after a timeout.
  * @param ms - How long to wait, in milliseconds.
  * @param what - Names the call in the error a timeout returns.
  * @returns Undefined when `pending` resolved in time; else its rejection, or an error saying `what` got no answer.

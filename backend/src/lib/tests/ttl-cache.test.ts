@@ -41,7 +41,7 @@ describe('TTLCache', () => {
       cache.set('key1', 'value1');
       cache.set('key2', 'value2');
       cache.set('key3', 'value3');
-      cache.set('key4', 'value4'); // Should evict key1
+      cache.set('key4', 'value4');
 
       expect(cache.get('key1')).toBeUndefined();
       expect(cache.get('key2')).toBe('value2');
@@ -50,12 +50,12 @@ describe('TTLCache', () => {
     });
 
     it('should evict soonest-expiring when at capacity (TTL-based, not LRU)', () => {
-      // All entries share a TTL here, so the oldest expires soonest and is the one evicted
+      // With one shared TTL, the oldest entry expires soonest.
       cache.set('key1', 'value1');
       cache.set('key2', 'value2');
       cache.set('key3', 'value3');
 
-      // Access key1 - unlike LRU, this does NOT refresh its position
+      // Unlike in an LRU cache, a read does not refresh the entry's position.
       cache.get('key1');
 
       cache.set('key4', 'value4');
@@ -69,10 +69,8 @@ describe('TTLCache', () => {
       cache.set('key2', 'value2');
       cache.set('key3', 'value3');
 
-      // Update key1 to make it recently used
       cache.set('key1', 'updated1');
 
-      // Add new key, should evict key2
       cache.set('key4', 'value4');
 
       expect(cache.get('key1')).toBe('updated1');
@@ -122,7 +120,6 @@ describe('TTLCache', () => {
   });
 
   describe('load', () => {
-    /** A read whose answer the test holds until it resolves or rejects it. */
     const heldRead = () => {
       let resolve: (value: string) => void = () => {};
       let reject: (reason: Error) => void = () => {};
@@ -161,7 +158,7 @@ describe('TTLCache', () => {
     });
 
     it('must not cache a value read before an invalidation', async () => {
-      // Each way of invalidating counts, also when it finds no entry: the read in flight has stored none yet.
+      // Each invalidation counts, also one that finds no entry: the read in flight has not stored its value yet.
       const invalidations = [
         () => cache.delete('key1'),
         () => cache.invalidateByPrefix('key'),
@@ -174,11 +171,9 @@ describe('TTLCache', () => {
         invalidate();
         stale.resolve('before');
 
-        // The caller that was waiting gets what its read found, and nothing is stored.
         expect(await pending).toBe('before');
         expect(cache.get('key1')).toBeUndefined();
 
-        // The next load reads again and caches the current value.
         expect(await cache.load('key1', async () => 'after')).toBe('after');
         expect(cache.get('key1')).toBe('after');
         cache.clear();
@@ -193,7 +188,7 @@ describe('TTLCache', () => {
       cache.delete('key1');
       const after = cache.load('key1', fresh.read);
 
-      // The later caller started a read of its own, and the earlier read finishing last changes nothing for it.
+      // The earlier read finishing last changes nothing for the later caller.
       expect(fresh.read).toHaveBeenCalledTimes(1);
       fresh.resolve('after');
       expect(await after).toBe('after');
@@ -208,7 +203,6 @@ describe('TTLCache', () => {
       const loads = [cache.load('key1', failing.read), cache.load('key1', failing.read)];
       failing.reject(new Error('database away'));
 
-      // Every caller sharing the read gets its failure.
       for (const load of loads) await expect(load).rejects.toThrow('database away');
       expect(failing.read).toHaveBeenCalledTimes(1);
       expect(cache.get('key1')).toBeUndefined();

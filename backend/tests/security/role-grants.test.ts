@@ -32,12 +32,12 @@ type User = { id: string; email: string; sessionCookie: string };
 interface Fixture {
   org: { id: string; tenantId: string };
   admin: User;
-  /** A second holder of the top role, the one the acts aim at. */
+  /** A second holder of the top role, targeted by the acts. */
   otherAdmin: User;
   member: User;
-  /** A pending invitation at the member role, sent by the admin. */
+  /** The address of a pending invitation at the member role, sent by the admin. */
   invitee: string;
-  /** A pending invitation at the top role, sent by the admin. */
+  /** The address of a pending invitation at the top role, sent by the admin. */
   topInvitee: string;
   /** A service account at the top role with one key, and a disabled one, both the admin's. */
   account: string;
@@ -50,14 +50,13 @@ interface Row {
   attempt: (fixture: Fixture, actor: User) => Promise<TestResult>;
   /** What a refused attempt must have left as it was. */
   unchanged: (fixture: Fixture) => Promise<void>;
-  /** The answer to the admin. */
+  /** The status the admin gets for the same attempt. */
   okStatus: number;
 }
 
 /**
- * Roles are declared most to least privileged, and a role grant may not outrank the granter's own. The suite gives the
- * plain member's organization role (`memberRole`) `update` and `delete` on the organization, the cell an app sets to
- * let members manage it. The role rank then answers each attempt, not the action check before it.
+ * Only a system admin assigns a role above their own. The suite gives `memberRole` `update` and `delete` on the
+ * organization: the role rank, not the action check before it, then answers each attempt.
  */
 describe('Role grants above the actor', async () => {
   const call = await createAppClient();
@@ -86,7 +85,7 @@ describe('Role grants above the actor', async () => {
   };
 
   const fixture = async (name: string): Promise<Fixture> => {
-    // Lowercase, as an invite body stores an address.
+    // Lowercase: an invite stores its address in lowercase.
     const label = `${name}-${nanoid(6)}`.toLowerCase();
     const org = await createTestOrganization();
     const admin = await createFactorOrgUser(call, org.tenantId, org.id, `${label}-admin`, adminRole);
@@ -117,7 +116,7 @@ describe('Role grants above the actor', async () => {
     return { tenantId: org.tenantId, organizationId: org.id, invitationId: invitation.id };
   };
 
-  /** Every refusal names the rule, so a refusal by the action check before it fails the row. */
+  /** Expects the `role_exceeds_actor` refusal: a 403 from the earlier action check fails the row. */
   const expectRoleRefusal = async ({ response, error }: TestResult) => {
     await expectRefusal({ response, error }, 403, 'forbidden');
     expect((error as ErrorResponse).reason).toBe('role_exceeds_actor');
@@ -265,7 +264,7 @@ describe('Role grants above the actor', async () => {
     it('must not demote a holder of the top role who demotes them at the same moment', async () => {
       const shared = await fixture('mutual');
       const { org, admin, otherAdmin } = shared;
-      // A third holder keeps the organization's last admin rule from answering first.
+      // A third admin keeps the rule that protects the organization's last admin from answering first.
       await createFactorOrgUser(call, org.tenantId, org.id, `mutual-third-${nanoid(6)}`, adminRole);
       const commit = await inFlight(await demotion(otherAdmin, org));
 
@@ -375,7 +374,7 @@ describe('Role grants above the actor', async () => {
   });
 
   describe('a role the configuration no longer declares', () => {
-    // Stored before the configuration dropped it: the column takes any name.
+    // A role stored before the configuration dropped it: the column takes any name.
     const retired = sql`'retired'`;
 
     it('counts as the least role for a removal and is given to nobody', async () => {

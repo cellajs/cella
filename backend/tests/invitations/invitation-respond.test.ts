@@ -176,8 +176,7 @@ describe('Invitation response', async () => {
     const attacker = await createTestUser('attacker@example.com');
     const attackerSession = await createTestSession(attacker);
 
-    // GHSA-fmh4-wcc4-5jm3: by id alone an invitation is answerable by its bound user only. One sent to an address
-    // without an account is bound to nobody: only its emailed token claims it, never its id.
+    // GHSA-fmh4-wcc4-5jm3: by id, only the bound user answers an invitation; an unbound one needs its emailed token.
     const bound = await createInvitation({
       organization,
       email: invitedUser.email,

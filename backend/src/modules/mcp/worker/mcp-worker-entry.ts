@@ -7,8 +7,7 @@ import { setupGracefulShutdown } from 'shared/service/worker-lifecycle';
 import { env } from '#/env';
 import { baseLog } from '#/lib/pino';
 import { otel } from '#/lib/tracing';
-// Composition root: registers every backend module. This worker serves only the mcp routes; tool calls run through
-// the module routes `#/routes` mounts.
+// Registers every backend module: tool calls run through the module routes `#/routes` mounts.
 import '#/modules.app';
 import { mcpHandlers } from '#/modules/mcp/mcp-handlers';
 import { mcpMountPath } from '#/modules/mcp/mcp-routes';
@@ -16,11 +15,7 @@ import { createBaseApp } from '#/server';
 
 let server: ServerType | undefined;
 
-/**
- * The MCP face as its own process: the tool endpoint and its protected-resource metadata, behind tokens from the
- * authorization server. Under singleVM the API process calls this with the mcp port and `inProcess`: telemetry, the
- * wait for the API and the shutdown handler are its own, and its cleanup calls `shutdownMcpWorker`.
- */
+/** Starts the MCP service in its own process, or in the API process under `singleVM` (`inProcess`). */
 export async function startMcpWorker(options: { port?: number; inProcess?: boolean } = {}): Promise<void> {
   const port = options.port ?? appConfig.services.mcp.port;
   if (appConfig.services.mcp.enabled === false) {
@@ -35,7 +30,7 @@ export async function startMcpWorker(options: { port?: number; inProcess?: boole
     if (env.NODE_ENV === 'development') await waitForBackend();
   }
 
-  // An app of its own: folded into the API process, the API's app takes no routes once it has answered a request.
+  // A separate app: inside the API process, the API's app takes no routes once it has answered a request.
   const app = createBaseApp();
   app.route(mcpMountPath, mcpHandlers);
 

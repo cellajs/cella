@@ -10,17 +10,12 @@ import { findInstitutionConnections } from '#/modules/connections/connections-qu
 import { findSsoIdentities, findVerifiedOAuthIdentities } from '#/modules/user/identities-queries';
 import { isoDateAgo } from '#/utils/iso-date';
 
-/** How long a browser counts as new in the sessions list: one session lifetime. */
 const newDeviceWindow = sessionLifetime;
 
 const isEnabledProvider = (provider: string): provider is EnabledOAuthProvider =>
   appConfig.enabledOAuthProviders.includes(provider as EnabledOAuthProvider);
 
-/**
- * The user's sessions, newest first and without their secret: live, expired and revoked ones until the sweep removes
- * them, each flagged with `current` and `newDevice`. A device is new when its first sign-in falls within
- * {@link newDeviceWindow} and the user has an older device: an account's first browser never counts.
- */
+/** The user's sessions without their secret, revoked and expired ones included until the sweep removes them. */
 const readSessions = async (ctx: UserContext) => {
   const userId = ctx.var.user.id;
   const createdAfter = isoDateAgo(newDeviceWindow);
@@ -35,10 +30,7 @@ const readSessions = async (ctx: UserContext) => {
   }));
 };
 
-/**
- * The user's passkeys as a response carries them, the TOTP's dates, verified OAuth identities and SSO identities. TOTP
- * keeps the time step of its newest accepted code: the start of that step stands for its last use.
- */
+/** TOTP keeps the time step of its newest accepted code: the start of that step stands for its last use. */
 const readSignInMethods = async (ctx: UserContext, userId: string) => {
   const [passkeys, totpRow, oauth, ssoIdentities] = await Promise.all([
     findPasskeysByUser(ctx, { userId }),
@@ -53,17 +45,13 @@ const readSignInMethods = async (ctx: UserContext, userId: string) => {
   return { passkeys, totp, oauth, ssoIdentities };
 };
 
-/**
- * How the signed-in user signs in, for the account page: passkeys, TOTP, the identities of enabled OAuth providers, the
- * institutions of the tenants that admit this sign-in and those the user holds an identity through, with that identity,
- * and the sessions list.
- */
+/** The signed-in user's sign-in methods, institutions and sessions. */
 export async function getMyAuthOp(ctx: UserContext) {
   const sessions = await readSessions(ctx);
   const { oauth, ssoIdentities, ...methods } = await readSignInMethods(ctx, ctx.var.user.id);
   const oauthIdentities = oauth.flatMap(({ provider, ...identity }) => (isEnabledProvider(provider) ? [{ provider, ...identity }] : []));
 
-  // A tenant whose sign-in policy refuses the session admits none of its memberships: the identity names its institution.
+  // Tenants whose sign-in policy refuses the session are not in `memberships`; an SSO identity lists their institution.
   const tenantIds = [...new Set(ctx.var.memberships.map(({ tenantId }) => tenantId))];
   const connectionIds = ssoIdentities.flatMap(({ connectionId }) => connectionId ?? []);
   const identityAt = (connectionId: string) => {

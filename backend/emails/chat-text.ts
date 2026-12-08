@@ -2,14 +2,14 @@ import sanitizeHtml, { type IOptions } from 'sanitize-html';
 import { escapeString } from './renderer/escape-string';
 import { htmlToText } from './renderer/html-to-text';
 
-/** One message as a chat room shows it: a headline, then a quote, links and a note where the message has them. */
+/** One message as a chat room shows it: a headline, then any quote, links and note. */
 export interface ChatText {
   /** Translated inline HTML, its values escaped by the i18n instance. The first line, which a phone shows. */
   headlineHtml: string;
   /** Plain text a person typed, or a record's lines. Quoted under the headline. */
   quote?: string | null;
   links?: { label: string; href: string }[];
-  /** Plain text after the links, such as the country and browser of the request. */
+  /** Plain text after the links. */
   note?: string;
 }
 
@@ -29,7 +29,6 @@ export interface MatrixMessageContent {
   'm.mentions': Record<string, never>;
 }
 
-/** What a headline's translation string may hold: emphasis and links. */
 const headlinePolicy: IOptions = {
   allowedTags: ['strong', 'em', 'a'],
   allowedAttributes: { a: ['href'] },
@@ -39,9 +38,9 @@ const headlinePolicy: IOptions = {
 const separator = ' · ';
 
 /**
- * A chat text as Matrix message content. The type is `m.text`: a default push rule keeps every `m.notice` silent. The
- * empty `m.mentions` states that the message mentions no one: a typed `@room` pings nobody. Typed text goes out
- * escaped, and the HTML holds only tags a client is told to keep.
+ * A chat text as Matrix message content, typed `m.text` because a default push rule silences `m.notice`.
+ * The empty `m.mentions` makes a typed `@room` ping nobody.
+ * Typed text goes out escaped, and the HTML holds only tags a client is told to keep.
  */
 export function renderChatText({ headlineHtml, quote, links = [], note }: ChatText): MatrixMessageContent {
   const headline = sanitizeHtml(headlineHtml, headlinePolicy);

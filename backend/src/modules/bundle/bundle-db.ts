@@ -9,13 +9,13 @@ import type { BundleScope, BundleVolumeState } from '#/modules/bundle/bundle-sch
 
 const bundleStatuses = ['draft', 'building', 'ready', 'failed'] as const;
 
-/** `starting` while its start holds the claim and creates the packing job; a second start meanwhile is refused. */
+/** `starting` while a start holds the claim and creates the packing job; a second start meanwhile is refused. */
 export const bundleVolumeStates = ['pending', 'starting', 'uploading', 'stored', 'failed'] as const;
 
-/** Why a volume, and with it its bundle, failed: the first volume that failed names the bundle's. */
+/** Why a volume failed; the bundle keeps the failure of its first volume that failed. */
 export const bundleFailures = ['packing_failed', 'upload_aborted', 'canceled', 'timeout', 'zip_missing'] as const;
 
-/** A volume before its start, and again once a start that created no Assembly gives it back. */
+/** A volume before its start, and again after a start that created no Assembly releases its claim. */
 export const pendingVolume: BundleVolumeState = {
   state: 'pending',
   fileCount: 0,
@@ -26,10 +26,7 @@ export const pendingVolume: BundleVolumeState = {
   startedAt: null,
 };
 
-/**
- * The packing job of one volume, known to the server alone: whoever holds its status URL reads every signed file link.
- * A start writes the token's hash as its claim before it creates the job, and the job's fields once it holds it.
- */
+/** One volume's packing job, never served: whoever holds its status URL reads every signed file link. */
 export interface BundleAssembly {
   /** `hashToken` of the token in the volume's callback URL. */
   tokenHash: string;
@@ -39,7 +36,7 @@ export interface BundleAssembly {
   tusUrl?: string;
 }
 
-/** An export as stored: its zips in the private bucket, packed by one Transloadit Assembly per volume. Read by its creator alone. */
+/** An export, packed by one Transloadit Assembly per volume into the private bucket; only its creator reads it. */
 export const bundlesTable = snakeCase.table(
   'bundles',
   {
@@ -62,7 +59,7 @@ export const bundlesTable = snakeCase.table(
   },
   (table) => [
     ...productIndexes('bundles', table),
-    // The list's default order, read backward: `.desc()` would emit NULLS LAST, which an `ORDER BY ... DESC` cannot use.
+    // The list's default order, read backward: `.desc()` emits NULLS LAST, which `ORDER BY ... DESC` cannot use.
     index('bundles_organization_id_created_at_index').on(table.organizationId, table.createdAt, table.id),
     ...channelRelationConstraints('bundles', table, 'bundle'),
     organizationForeignKey(table),

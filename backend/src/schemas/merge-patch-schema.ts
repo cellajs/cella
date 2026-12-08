@@ -1,7 +1,6 @@
 import { z } from '@hono/zod-openapi';
 import type { MergePatch } from '#/utils/merge-patch';
 
-/** The patch of one member: an object or a record patches its members, anything else is replaced whole. */
 const memberPatch = (schema: z.core.$ZodType): z.ZodType => {
   const inner = schema instanceof z.ZodOptional ? schema.unwrap() : schema;
   if (inner instanceof z.ZodObject) {
@@ -14,11 +13,7 @@ const memberPatch = (schema: z.core.$ZodType): z.ZodType => {
   throw new Error('mergePatchSchema patches zod schemas built with the classic API');
 };
 
-/**
- * The JSON Merge Patch (RFC 7396) of an object or record schema, for a field an update merges with `applyMergePatch`:
- * every member optional, `null` to remove it, an object member a patch of its own. Arrays and scalars keep their
- * schema, since a patch replaces them whole.
- */
+/** The JSON Merge Patch (RFC 7396) of an object or record schema: every member optional, `null` removes it. */
 export const mergePatchSchema = <T extends z.ZodType<object>>(schema: T) =>
-  // The patch is built member by member at runtime, so its type is stated from the schema it patches.
+  // The patch is built at runtime: its type comes from the schema it patches.
   memberPatch(schema) as z.ZodType<MergePatch<z.output<T>>>;

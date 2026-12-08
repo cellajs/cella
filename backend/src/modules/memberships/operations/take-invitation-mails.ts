@@ -7,13 +7,12 @@ const day = 60 * 60 * 24;
 const addressLimits = { points: 1, duration: day };
 
 /**
- * One invitation mail per address in a tenant a day. The key holds the tenant, so no other tenant can spend the window
- * first and keep a real invitation from going out; it holds the address, not the row, so withdrawing and inviting again
- * stays inside it.
+ * One invitation mail per address in a tenant a day.
+ * Keyed by tenant and address: another tenant cannot use up the day, and withdrawing and inviting again stays counted.
  */
 const addressMails = getRateLimiterInstance({ keyPrefix: 'invitationMailAddress', ...addressLimits });
 
-/** A tenant's invitation mails a day, against its `invitationEmailsPerDay` restriction. Admin accounts do not multiply it. */
+/** A tenant's invitation mails a day, capped by `invitationEmailsPerDay` for all its admins together. */
 const tenantMails = getRateLimiterInstance({ keyPrefix: 'invitationMailTenant', points: 1, duration: day });
 
 const addressKey = (tenantId: string, email: string) => subjectSegment('tenantId', tenantId) + subjectSegment('email', email);
@@ -22,20 +21,16 @@ const addressKey = (tenantId: string, email: string) => subjectSegment('tenantId
 export type InvitationMailsContext = { var: Pick<ActorContext['var'], 'tenantId' | 'tenant'> };
 
 interface TakeInvitationMailsInput {
-  /** The addresses an inviter's request mails now. */
   mailNow: string[];
-  /** Invitations held for a draft's publish, which mails each once: they count toward the tenant's total now. */
+  /** Number of invitations a draft's publish mails later; they count toward the tenant's total now. */
   mailAtPublish?: number;
 }
 
-/** What a take reserved: the addresses it was asked for, and those held back, which get no mail and no new link. */
+/** What a take reserved; `emails` is every address asked for, and a `heldBack` one gets no mail and no new link. */
 export interface TakenInvitationMails {
   emails: string[];
   heldBack: Set<string>;
-  /**
-   * Each reserved address, and the tenant's points with a held invitation's, by the store that counted them: the
-   * database's, or its in-memory insurance while the database was out. A refund goes back there.
-   */
+  /** Each reservation's store, the database's or its in-memory insurance: a refund goes back to that store. */
   reserved: { addresses: Map<string, LimiterStore>; tenant?: { store: LimiterStore; points: number } };
 }
 
@@ -43,9 +38,7 @@ export interface TakenInvitationMails {
 export const nothingTaken = (): TakenInvitationMails => ({ emails: [], heldBack: new Set(), reserved: { addresses: new Map() } });
 
 /**
- * Takes the invitation mails an inviter's request is about to send from both caps, before any row is written. An
- * address the tenant mailed in the last day is held back and costs the tenant nothing; a link already sent keeps
- * working. The rest count toward the tenant's day.
+ * Takes a request's invitation mails from both caps before any row is written; a held-back address costs nothing.
  * @throws AppError 429 `invitation_limit_reached` with `meta.retryAfter` in seconds when the tenant's day cannot hold
  *   the mails; nothing is taken then.
  */
@@ -73,9 +66,8 @@ export async function takeInvitationMails(
 }
 
 /**
- * Gives back what {@link takeInvitationMails} reserved, to the store that counted it. With `emails`, the addresses
- * among them whose mail did not go out: a resend the same day can mail them. Without, all of it, a held invitation's
- * points included, for a request that wrote nothing.
+ * Gives back what `takeInvitationMails` reserved.
+ * @param emails - The addresses whose mail did not go out; without it, everything, a held invitation's points included.
  */
 export async function refundInvitationMails(ctx: InvitationMailsContext, { reserved }: TakenInvitationMails, emails?: string[]): Promise<void> {
   const { tenantId } = ctx.var;

@@ -37,13 +37,7 @@ const inProcessPlatform: GuardedTransport = async ({ url, method, headers, body 
   return new Response(null, { status: 404 });
 };
 
-/**
- * Connects two organizations the seed admin administers, in a mode where the app is both LTI roles: the second
- * registers as an LTI tool at the first. Both halves of Dynamic Registration run through the operations their routes
- * use, the platform answering in-process. The installation is approved with the name released and every scope it may
- * hold granted, reading members among them, and placed as a tab of the platform's organization, through the queries the approval and the placement
- * write with. A launch of that tab by the seed admin then imports the platform organization's members.
- */
+/** Connects two organizations the seed admin administers: the second registers as an LTI tool at the first. */
 export const ltiSeed = async () => {
   const startedAt = performance.now();
   if (!appConfig.has.ltiPlatform || !isStrategyEnabled('lti')) return console.info('LTI is off in this mode → skip seeding an LTI connection');

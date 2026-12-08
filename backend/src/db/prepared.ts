@@ -4,7 +4,6 @@ import { tenantsTable } from '#/modules/tenants/tenants-db';
 
 const hasDb = typeof baseDb.select === 'function';
 
-/** Builds the statement only when a connection exists; without one the first use throws, naming it. */
 const prepared = <T extends object>(name: string, build: () => T): T => {
   if (hasDb) return build();
   return new Proxy({} as T, {
@@ -14,7 +13,7 @@ const prepared = <T extends object>(name: string, build: () => T): T => {
   });
 };
 
-/** The tenant row of an id (`execute({ id })`), at most one; read through `loadTenant`, which caches it. */
+/** The tenant row of an id (`execute({ id })`); read it through `loadTenant`, which caches it. */
 export const findTenantById = prepared('find_tenant_by_id', () =>
   baseDb
     .select()

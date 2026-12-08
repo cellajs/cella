@@ -14,13 +14,12 @@ export interface ValidChannelResult<T extends ChannelEntityType, G extends Actor
   membership: G | null;
 }
 
-/** How a channel is looked up: by slug in place of its id, and `forUpdate` locked until the caller's transaction ends, to write it. */
+/** `forUpdate` locks the row until the caller's transaction ends. */
 type ChannelLookup = { bySlug?: boolean; forUpdate?: boolean };
 
 /**
- * Looks a channel entity up by ID (or slug when `bySlug`) inside the context's tenant; throws 404 when it is missing or
- * belongs to another tenant. Never hand the row to a client from here: it runs no permission check, and the caller's
- * own action check authorizes (the create check on the row being placed, a collection read filter).
+ * Looks a channel entity up in the context's tenant; throws 404 when it is missing or belongs to another tenant.
+ * Runs no permission check: never hand its row to a client before the caller's own action check authorizes it.
  */
 export const resolveChannelInTenant = async <T extends ChannelEntityType>(
   ctx: TenantDbContext,
@@ -35,13 +34,10 @@ export const resolveChannelInTenant = async <T extends ChannelEntityType>(
 };
 
 /**
- * Checks whether the user may perform `action` on a channel entity, resolved by ID (or slug when `bySlug`). A draft the
- * engine hides reads as missing, whatever the action.
- * `membership` may be `null` while allowed: system admins and admins of a higher-level entity pass without one. An
- * update that merges its change with the stored row reads it `forUpdate`, in the transaction of its write, so two
- * overlapping merges cannot each start from the row the other replaces. `ignoreArchive` skips the archive check: for
- * the archive route, which must reach an archived channel to reopen it, for removing a member or withdrawing an
- * invitation, which removes a row, and for listing invitations, a read that `update` gates.
+ * Checks `action` on a channel entity; `membership` may be null while allowed, for a system admin or an admin above it.
+ * A merging update reads the row `forUpdate` in its write's transaction, or two overlapping merges lose a change.
+ * `ignoreArchive` skips the archive check: only the archive route, a member's removal, an invitation's withdrawal and
+ * the invitation list pass it.
  * @throws AppError 404 when the channel is not found or the caller may not read it.
  * @throws AppError 403 `channel_archived` when a channel above it is archived and `action` is no read, or it is
  * archived itself and `action` is no read or delete.
@@ -59,7 +55,7 @@ export const getValidChannel = async <T extends ChannelEntityType>(
   const row = rowToCheck(entityType, entity);
   const access = accessFrom(ctx);
   const read = checkAccess(access, 'read', row);
-  // A context without an actor (a public route) is a visitor here, as it is to `accessFrom`: it holds no grant.
+  // Without an actor (a public route) `accessFrom` makes a visitor, who holds no grant.
   if (!read.allowed) throw new AppError(404, 'not_found', 'warn', { entityType });
   if (!ignoreArchive) requireUnarchived(ctx, action, row);
 

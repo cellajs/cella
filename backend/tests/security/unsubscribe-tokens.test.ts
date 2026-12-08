@@ -19,17 +19,16 @@ import {
 } from '../helpers';
 import { clearSecurityTestData } from './helpers';
 
-// The one-click limiter is under test here; a case that counts on it posts from an address of its own.
+// The one-click limiter is under test here: the test that relies on it posts from an address of its own.
 vi.unmock('#/middlewares/rate-limiter/core');
 
-/** A user created the way sign-up creates one, subscribed to the newsletter. */
 const signUp = async (label: string) => {
   const user = await createAccount({ var: { db: baseDb } }, { newUser: mockUser({ email: `${label}@example.test` }), via: 'magic' });
   await adminDb.update(usersTable).set({ newsletter: true }).where(eq(usersTable.id, user.id));
   return user;
 };
 
-/** Everything an unsubscribe link may switch, read past RLS: the newsletter flag on the user and the email preferences. */
+/** Every setting an unsubscribe link may switch, read past RLS. */
 const emailSettings = async (userId: string) => {
   const [user] = await adminDb.select({ newsletter: usersTable.newsletter }).from(usersTable).where(eq(usersTable.id, userId));
   const [preferences] = await adminDb
@@ -39,17 +38,14 @@ const emailSettings = async (userId: string) => {
   return { ...user, ...preferences };
 };
 
-/** Opens an unsubscribe link the way a reader, a mail scanner or a link preview does; answers the redirect target. */
+/** Opens an unsubscribe link the way a reader, a mail scanner or a link preview does. */
 const openLink = async (link: string) => {
   const { baseApp } = await import('#/routes');
   const response = await baseApp.request(link.replace(appConfig.backendUrl, ''), { headers: defaultHeaders });
   return { status: response.status, location: new URL(response.headers.get('location') ?? '', appConfig.frontendUrl) };
 };
 
-/**
- * Posts an unsubscribe link the way a mail client's one-click unsubscribe does (RFC 8058): a form post with no Origin and
- * no session. `resubscribe` posts the same link's undo as the confirmation page does, from the app's origin.
- */
+/** Posts a link the way one-click unsubscribe does (RFC 8058): a form post with no Origin or session. */
 const postLink = async (link: string, action: 'unsubscribe' | 'resubscribe' = 'unsubscribe', ip = defaultHeaders['x-forwarded-for']) => {
   const { baseApp } = await import('#/routes');
   const path = link.replace(appConfig.backendUrl, '');
@@ -66,9 +62,8 @@ const linkFor = (userId: string, category: UnsubscribeCategory, token: string) =
   `/notifications/unsubscribe?user=${userId}&category=${category}&token=${token}`;
 
 /**
- * An unsubscribe link turns off one email category for one user without a session. Its token is an HMAC over both
- * under a server secret, so the database stores nothing a reader could open, the link keeps working however old it is,
- * and a link made for one user or one category opens nothing else.
+ * A link's token is an HMAC of one user and one category under a server secret: it opens nothing else.
+ * The database stores no token a reader could open, and a link keeps working at any age.
  */
 describe('Unsubscribe links', () => {
   afterEach(async () => await clearSecurityTestData());
@@ -94,7 +89,7 @@ describe('Unsubscribe links', () => {
 
   it("must not refuse a recipient's one-click unsubscribe via other recipients' dead links from the same mail provider", async () => {
     const reader = await signUp('one-click-reader');
-    // A mail provider posts every recipient's one-click from a few addresses, links whose HMAC fails among them.
+    // A mail provider posts every recipient's one-click from a few addresses, dead links included.
     const provider = `198.51.${Math.floor(Math.random() * 256)}.${1 + Math.floor(Math.random() * 254)}`;
     const deadLink = linkFor(reader.id, 'digest', '0'.repeat(64));
 
@@ -106,7 +101,6 @@ describe('Unsubscribe links', () => {
 
   it('changes nothing when a link is only opened, turns off only its category when posted, and turns it back on', async () => {
     const everythingOn = { newsletter: true, digest: 'weekly', mentionEmails: true };
-    // The newsletter link leaves the digest on; the digest link leaves the newsletter on.
     for (const [category, expected] of [
       ['newsletter', { ...everythingOn, newsletter: false }],
       ['digest', { ...everythingOn, digest: 'off' }],

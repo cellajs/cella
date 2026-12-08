@@ -16,7 +16,7 @@ defineBackendModule({
     days. The browser composes the entries; Transloadit fetches the files by signed links, takes the text entries by
     upload and stores each zip in the private bucket: no file passes through the API.`,
   productEntity: 'bundle',
-  // The creator hears once a bundle settles. The settle names no actor: the fan-out skips nobody as its writer.
+  // The creator hears once a bundle settles: the settle names no actor, and the fan-out skips nobody as its writer.
   notifications: {
     resolveRecipients: async (_tx, row: BundleSubjectRow): Promise<NotificationCandidate[]> => {
       if (!row.createdBy) return [];

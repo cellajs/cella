@@ -14,9 +14,7 @@ import type { PageWindow } from '#/utils/list-page';
 type GetMembersInput = z.infer<typeof memberListQuerySchema>;
 
 /**
- * A page of a channel's members for anyone who may read it and its people, each membership as the caller may see it.
- * `include` adds per-member counts of the rows the caller may list under the channel (`counts`) and, for the organization's
- * admins only, each member's MFA switch (`mfa`).
+ * A page of a channel's members, each membership as the caller sees it; `counts` cover only rows the caller may list.
  * @throws AppError 403 `forbidden` (`entityType: 'user'`) when the caller's roles do not read the channel's people.
  */
 export async function getMembersOp(ctx: UserContext, input: GetMembersInput, { offset, limit }: PageWindow) {
@@ -25,7 +23,7 @@ export async function getMembersOp(ctx: UserContext, input: GetMembersInput, { o
   requirePeopleRead(ctx, channelType, entity);
 
   const includeCounts = include.includes('counts');
-  // The organization's admins alone: to any member, the list would name the accounts without a second factor.
+  // Organization admins only: shown to any other member, the list would name the accounts without a second factor.
   const includeMfa = include.includes('mfa') && administeredOrganizationIds(ctx, [ctx.var.organization.id]).length > 0;
   const listOpts = {
     ...orderBy,
@@ -43,8 +41,7 @@ export async function getMembersOp(ctx: UserContext, input: GetMembersInput, { o
     includeMfa,
   };
 
-  // Member counts and the lastPostedAt sort read RLS-guarded product tables,
-  // which read empty on this route's bare baseDb; tenantGuard pinned the tenant, so read as it.
+  // Counts and the `lastPostedAt` sort read RLS-guarded product tables: on the bare `baseDb` they read empty.
   const { items, total } =
     includeCounts || orderBy.sort === 'lastPostedAt'
       ? await tenantRead(ctx, (readCtx) => findMembersPaginated(readCtx, listOpts))

@@ -6,7 +6,7 @@ import { defineEmailTemplate, type EmailRecipient, plainParam } from '../types';
 
 interface MemberAddedStatic {
   senderName: string;
-  /** The address of whoever added the member, which replies reach; shown beside the name. */
+  /** Address of the person who added the member; replies reach it and it shows beside the name. */
   senderEmail?: string;
   entityName: string;
   organizationName?: string;

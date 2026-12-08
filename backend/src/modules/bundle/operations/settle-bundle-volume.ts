@@ -12,7 +12,7 @@ import type { BundleVolumeState, bundleParamSchema } from '#/modules/bundle/bund
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 
-/** A volume's outcome as the settle takes it: an Assembly's, or a timeout the server calls itself. */
+/** An Assembly's outcome, or a timeout the server calls itself. */
 export type VolumeOutcome = AssemblyOutcome | { kind: 'failed'; failure: 'timeout' };
 
 type BundleRef = z.infer<typeof bundleParamSchema>;
@@ -22,7 +22,7 @@ const dayMs = 24 * 60 * 60 * 1000;
 const sumOf = (volumes: BundleVolumeState[], field: 'fileCount' | 'filesMissing' | 'bytes') =>
   volumes.reduce((sum, volume) => sum + volume[field], 0);
 
-/** The row's status after its volumes changed: failed once any failed, with the first failure, ready once every one is stored. */
+/** Failed once any volume failed, keeping the first failure; ready once every volume is stored. */
 const bundleStatusOf = (bundle: BundleModel, volumes: BundleVolumeState[]) => {
   const failed = volumes.find(({ state }) => state === 'failed');
   if (failed) return { status: 'failed' as const, failure: bundle.failure ?? failed.failure };
@@ -38,24 +38,19 @@ const bundleStatusOf = (bundle: BundleModel, volumes: BundleVolumeState[]) => {
   };
 };
 
-/**
- * Writes a bundle's new volumes and the status they give it, as the server: no actor, and the stored `stx` stays. The
- * mutation bus is not called: its handlers take a request's actor, and the webhook has none.
- */
+/** Writes as the server and skips the mutation bus: its handlers take a request's actor, and the webhook has none. */
 const writeVolumes = async (ctx: DbContext, bundle: BundleModel, volumes: BundleVolumeState[]) =>
   updateBundle(ctx, { id: bundle.id, values: { volumes, ...bundleStatusOf(bundle, volumes), ...updateStamps(null) } });
 
 /**
- * Applies a volume's outcome to its bundle: the one write behind the webhook and the refresh. A completed Assembly
- * stores the volume with the zip's size as the bucket reports it, and fails it when the bucket holds no zip. Only a
- * volume still uploading changes: a repeat, or an outcome for a volume settled before, writes nothing.
- * @returns The bundle as it is after the settle, as served (`servedRow`); undefined for a bundle that is gone.
+ * Applies a volume's outcome to its bundle; an outcome for a volume no longer uploading writes nothing.
+ * @returns The bundle as served; undefined for a running outcome or a bundle that is gone.
  */
 export async function settleBundleVolume(ref: BundleRef & { volume: number }, outcome: VolumeOutcome) {
   const { tenantId, organizationId, bundleId, volume } = ref;
   if (outcome.kind === 'running') return undefined;
 
-  // The bucket is asked before the transaction, which holds the row's lock only for the write
+  // The bucket is asked before the transaction: the row's lock is held only for the write.
   let storedBytes: number | null = null;
   if (outcome.kind === 'completed') {
     const row = await tenantReadById(tenantId, (tx) => findBundleStorage({ var: { db: tx } }, { id: bundleId, organizationId }));
@@ -85,9 +80,8 @@ export async function settleBundleVolume(ref: BundleRef & { volume: number }, ou
 }
 
 /**
- * Fails, with `timeout`, the volumes of a building bundle that never got a packing job, once the bundle changed last
- * longer than `idleMs` ago.
- * @returns The bundle as it is after, as served (`servedRow`); undefined for a bundle that is gone.
+ * Fails with `timeout` the volumes without a packing job of a building bundle unchanged for over `idleMs`.
+ * @returns The bundle as served; undefined for a bundle that is gone.
  */
 export async function failIdleVolumes(ref: BundleRef, idleMs: number) {
   return tenantContextById(ref.tenantId, async (tx) => {

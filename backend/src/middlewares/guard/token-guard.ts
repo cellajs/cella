@@ -6,14 +6,11 @@ import { challengeRefusal, setActorFromToken, unauthorized } from '#/middlewares
 import { bearerChallenge, type ResourceRef } from '#/modules/oauth-server/resources';
 import { bearerJwtFrom } from '#/modules/oauth-server/verify-access-token';
 
-/** Any bearer value or API key header, valid or not. */
 const presentsProof = (ctx: Context<Env>) => !!ctx.req.header('authorization')?.toLowerCase().startsWith('bearer ') || !!ctx.req.header('x-api-key');
 
 /**
- * The MCP face accepts only tokens from the app's own authorization server: no sessions, no API keys. A request without
- * a token answers with the RFC 9728 challenge, which is how an MCP client discovers where to authorize; an invalid token
- * or any other proof answers `invalid_token`. It charges no burst budget: a tool call counts once, at the route it runs
- * (`serviceGuard`), and the endpoint's own requests count against `mcpRequestLimiter`.
+ * Admits only the app's own access tokens; a request without a proof gets the RFC 9728 challenge.
+ * No burst budget here: a tool call counts at the route it runs, and the endpoint's requests at `mcpRequestLimiter`.
  */
 export const tokenGuard = xMiddleware(
   {

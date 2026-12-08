@@ -1,9 +1,8 @@
 import { getInitials } from 'shared/utils/get-initials';
 
-// Each keeps white initials at 4.5:1 or more.
+// Every color keeps white initials at a 4.5:1 contrast or more.
 const avatarColors = ['#2d518c', '#6d28d9', '#0f766e', '#b45309', '#be185d', '#4d7c0f', '#1d4ed8', '#a21caf'];
 
-/** One color per name, the same in every mail, so a reader recognizes the sender by it. */
 const colorFor = (name: string) => {
   let hash = 0;
   for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;

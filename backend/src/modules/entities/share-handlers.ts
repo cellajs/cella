@@ -9,8 +9,7 @@ import { shareRoutes, visitorRoutes } from '#/modules/entities/share-routes';
 import { mountedVisitorViews, presentShareCode, shareNotFound, type VisitorView } from '#/modules/entities/visitor-view';
 
 /**
- * The handler app of `~share` and `~unshare` for a product type with a visitor view, which its module mounts at the
- * type's collection path beside its own handlers, with the type's response schema.
+ * The handler app of `~share` and `~unshare` for a product type with a visitor view.
  * @throws At load when the type declares no visitor view or its table lacks the share columns.
  */
 export const shareHandlers = <S extends z.ZodType>(entityType: ProductEntityType, entitySchema: S, tags: string[]) => {
@@ -31,9 +30,7 @@ export const shareHandlers = <S extends z.ZodType>(entityType: ProductEntityType
 };
 
 /**
- * The handler app of `~open-share` and `~presign-share-urls` for a product type with a visitor view, which its module
- * mounts at `/public/tenants/:tenantId/<plural>` with the `view` its share links show. Each reads under `publicTenantRead`
- * of the path's tenant, as a visitor who presents the body's code, and answers `shareNotFound` for every refusal.
+ * The handler app of `~open-share` and `~presign-share-urls`; each answers `shareNotFound` for every refusal.
  * @throws At load when the type declares no visitor view or its table lacks the share columns.
  */
 export const visitorHandlers = <S extends z.ZodType>(

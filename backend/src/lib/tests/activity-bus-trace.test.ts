@@ -6,7 +6,6 @@ import { collectingExporter } from 'shared/testing/telemetry';
 import { afterAll, describe, expect, it } from 'vitest';
 import { type ActivityEvent, activityBus } from '#/lib/activity-bus';
 
-/** An attachment change as the CDC socket hands it to the bus; only `trace` matters here. */
 const eventWith = (eventTrace: ActivityEvent['trace']) =>
   // A test mock: the bus reads the type, the entity type and the trace, never the rest of the event.
   ({ type: 'attachment.created', entityType: 'attachment', trace: eventTrace }) as unknown as ActivityEvent;

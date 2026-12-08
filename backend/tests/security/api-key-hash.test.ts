@@ -10,10 +10,7 @@ import { bearerHeaders, serviceAccountWithKey } from '../oauth-helpers';
 import { createAppClient } from '../test-client';
 import { clearSecurityTestData, createFactorOrgUser } from './helpers';
 
-/**
- * A row written straight into `api_keys` carries a hash its writer computed. Stored hashes are keyed by
- * `DATA_HASH_SECRET`: the plain SHA-256 of a well-formed key authenticates no service account.
- */
+/** Stored hashes are keyed by `DATA_HASH_SECRET`: a key's plain SHA-256 authenticates no service account. */
 describe('API key planted in the database', async () => {
   const call = await createAppClient();
 

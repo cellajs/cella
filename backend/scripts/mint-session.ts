@@ -9,13 +9,7 @@ import { emailsTable } from '#/modules/user/emails-db';
 import { newHashedToken } from '#/utils/hash-token';
 import { getIsoDate } from '#/utils/iso-date';
 
-/**
- * Mints a session for a local user and prints its signed cookie, for driving the app with curl or a browser without
- * signing in. Cookies are signed in every mode, so a hand-built cookie never authenticates. Refuses outside
- * development and test.
- *
- * Usage: pnpm --filter backend session:mint <email> [hours]
- */
+/** Mints a session for a local user and prints its signed cookie: a hand-built cookie never authenticates. */
 const [email, hoursArg] = process.argv.slice(2);
 
 if (appConfig.mode !== 'development' && appConfig.mode !== 'test') {

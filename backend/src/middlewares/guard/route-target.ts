@@ -7,9 +7,7 @@ export const missingRouteParam = (name: 'tenantId' | 'organizationId') =>
   new AppError(400, 'invalid_request', 'error', { meta: { reason: `Missing ${name} parameter` } });
 
 /**
- * The route's tenant and organization ids as the URL carries them, the tenant id lowercased. Every machine guard binds
- * the key or token to them, and `tenantGuard` resolves the same tenant id, so a key's tenant check and a token's
- * audience compare one spelling.
+ * The route's tenant and organization ids; the tenant id is lowercased to match the spelling `tenantGuard` resolves.
  * @throws AppError 400 `invalid_request` for a URL without a tenant id.
  */
 export const routeTarget = (ctx: Context<Env>): { tenantId: string; organizationId?: string } => {

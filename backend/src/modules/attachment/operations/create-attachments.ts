@@ -23,12 +23,11 @@ type CreateAttachmentsInput = z.infer<typeof attachmentCreateManyStxBodySchema>;
 const served = (rows: AttachmentModel[]) => rows.map((row) => servedRow(attachmentsTable, row));
 
 /**
- * Creates the attachments of a batch after their upload; the server stamps the bucket, reads each size from storage and
- * places each row in its home channel. An item an earlier attempt of this create wrote comes back as its stored row; an
- * item neither created nor the caller's live row is listed in `rejectedIds`.
- * @returns The rows, the rejected ids, and `created` when this request inserted a row.
- * @throws AppError 403 `restrict_by_app` past the tenant's attachment quota; 400 `storage_key` for a key outside the
- * uploader's prefix; 400 `missing_object` for a key that names no stored object.
+ * Creates a batch of attachments; an id neither created nor the caller's live row goes in `rejectedIds`.
+ * @returns `created` is true when this request inserted a row; a replayed item comes back as its stored row.
+ * @throws AppError 403 `restrict_by_app` past the tenant's attachment quota.
+ * @throws AppError 400 `storage_key` for a key outside the uploader's prefix.
+ * @throws AppError 400 `missing_object` for a key that names no stored object.
  */
 export async function createAttachmentsOp(ctx: OrgContext, rawInput: CreateAttachmentsInput) {
   const input = await attachmentContract.normalizeCreateItems(ctx, rawInput);
@@ -41,10 +40,9 @@ export async function createAttachmentsOp(ctx: OrgContext, rawInput: CreateAttac
   if (fresh.length === 0) return { results: await withActorRefs(ctx, served(replayed)), rejectedIds: [], created: false };
 
   const now = getIsoDate();
-  // The attachment upload template decides the bucket; the server stamps it on every row and ignores what a client
-  // claims, so a row never names storage its upload did not use.
+  // The upload template decides the bucket, never the client: a row names only storage its upload used.
   const storage = uploadStorage('attachment');
-  // The backend later signs these keys: they must name the caller's own uploads, before the bucket is asked about them.
+  // The backend later signs these keys: they must name the caller's uploads, checked before the bucket is asked.
   if (fresh.some(({ keys }) => !namesUploaderStorage(keys, organization.id, ctx.var.actor.id, { allowLocal: true }))) {
     throw new AppError(400, 'invalid_request', 'warn', { entityType: 'attachment', meta: { reason: 'storage_key' } });
   }
@@ -82,8 +80,7 @@ export async function createAttachmentsOp(ctx: OrgContext, rawInput: CreateAttac
 
   log.info('Attachments created', { count: createdAttachments.length });
 
-  // An attempt of this create running at the same time and committing first leaves this insert without those rows; any
-  // other id left out names a row that is not the caller's live one (another actor's, or a deleted one) and is rejected.
+  // A missing id that a concurrent attempt of this create committed is a replay; any other missing id is rejected.
   const insertedIds = new Set(createdAttachments.map((row) => row.id));
   const missingIds = fresh.map((item) => item.id).filter((id) => !insertedIds.has(id));
   const committedMeanwhile = missingIds.length > 0 ? await checkIdempotency(ctx, attachmentsTable, missingIds) : [];

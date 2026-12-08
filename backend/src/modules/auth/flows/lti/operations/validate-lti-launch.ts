@@ -14,16 +14,12 @@ import { findActiveLtiConnections } from '#/modules/connections/connections-quer
 
 const dbCtx = { var: { db: baseDb } };
 
-/**
- * How far a launch's `iat` may lie from now either way, a platform's clock drift included: the Security Framework 1.1
- * leaves the range to the LTI tool (section 5.1.3) and puts a drift margin at 300 seconds at most (section 7.5.1).
- */
+/** A launch's `iat` may lie this far from now: the most drift Security Framework 1.1 allows (section 7.5.1). */
 const issuedAtWindowSeconds = 5 * 60;
 
 /** The leeway on a launch's `exp` for a platform clock that drifts (Security Framework 1.1, section 5.1.2). */
 const clockSkewSeconds = 60;
 
-/** The claims a valid launch carries, as the launch reads them after every rule passed. */
 const ltiLaunchSchema = z.object({
   sub: ltiIdSchema,
   name: profileClaim,
@@ -51,7 +47,6 @@ const ltiLaunchSchema = z.object({
 
 type LtiLaunch = z.infer<typeof ltiLaunchSchema>;
 
-/** What every rule reads: the token, the connection its issuer and audience name, and what the frame posted with it. */
 interface LaunchFacts {
   token: string;
   header: ProtectedHeaderParameters;
@@ -79,18 +74,14 @@ const rolesOf = (claims: JWTPayload) => {
   return Array.isArray(roles) ? roles : [];
 };
 
-/**
- * The checks of a launch, one row per rule: the key's id, then the order of the 1EdTech Security Framework 1.1 (section
- * 5.1.3) and LTI Core 1.3 (section 5.3). The first that fails refuses the launch.
- */
+/** Launch rules in the order of Security Framework 1.1 (section 5.1.3) and LTI Core 1.3 (section 5.3), after `kid`. */
 const launchRules: LaunchRule[] = [
-  // The LTI tool's own rule: the certification guide lists a header that names no key as a bad launch, and jose would
-  // take a one-key set's only key for it.
+  // The certification guide refuses a header without `kid`, which jose would verify with a one-key set's only key.
   { rule: 'kid', holds: ({ header }) => typeof header.kid === 'string' && header.kid.length > 0 },
   { rule: 'signature', holds: ({ token, connection }) => isSignedByPlatform(token, connection) },
   { rule: 'alg', holds: ({ header }) => header.alg === 'RS256' },
   { rule: 'issuer', holds: ({ claims, connection }) => claims.iss === connection.issuer },
-  // The client id and no other audience, which the LTI tool would have to trust (Security Framework 1.1, section 5.1.3).
+  // Only the client id as audience: the tool would have to trust any other (Security Framework 1.1, section 5.1.3).
   {
     rule: 'audience',
     holds: ({ claims, connection }) => {
@@ -130,13 +121,11 @@ const launchRules: LaunchRule[] = [
   },
   { rule: 'context', holds: ({ claims }) => ltiLaunchSchema.shape[ltiClaims.context].safeParse(claims[ltiClaims.context]).success },
   { rule: 'sub', holds: ({ claims }) => ltiIdSchema.safeParse(claims.sub).success, refusal: { status: 403, type: 'lti_launch_anonymous' } },
-  // A missing claim is a malformed launch; an empty list is one without a role (LTI Core 1.3, section 5.3.7), which the
-  // app-owned mapping answers.
+  // A missing claim is malformed; an empty list is a launch without a role (LTI Core 1.3, section 5.3.7).
   { rule: 'roles', holds: ({ claims }) => Array.isArray(claims[ltiClaims.roles]) },
   { rule: 'test_user', holds: ({ claims }) => !rolesOf(claims).includes(ltiTestUserRole), refusal: { status: 403, type: 'lti_launch_test_user' } },
 ];
 
-/** The header and claims of a token, unverified; undefined for one that does not parse. */
 const decodeLaunch = (token: string) => {
   try {
     return { header: decodeProtectedHeader(token), claims: decodeJwt(token) };
@@ -146,8 +135,7 @@ const decodeLaunch = (token: string) => {
 };
 
 /**
- * The connection a launch names: the active LTI connection of its issuer whose client id is its authorized party, or
- * else one of its audiences. Read before any check, which all need it; nothing of the token is trusted yet.
+ * The active LTI connection a launch names, read before any check: nothing of the token is trusted yet.
  * @throws AppError 401 `lti_launch_invalid` for a token that does not parse, 401 `lti_platform_unknown` when no
  *   connection matches.
  */
@@ -162,8 +150,7 @@ export const findLaunchConnection = async (token: string) => {
 };
 
 /**
- * Checks a launch against every rule (`launchRules`) and spends its nonce.
- * @returns The claims the launch acts on.
+ * Checks a launch against every rule and spends its nonce.
  * @throws AppError 401 `lti_launch_invalid` naming the failed rule in `meta.rule`, 403 `lti_launch_anonymous` or
  *   `lti_launch_test_user`, 401 `lti-nonce_not_found` or `lti-nonce_expired`, and what reading the platform's key set
  *   throws.

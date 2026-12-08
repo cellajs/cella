@@ -3,7 +3,7 @@ import { activityBus, getEventData } from '#/lib/activity-bus';
 import { endBroughtAlongMemberships } from '#/modules/memberships/operations/end-brought-along-memberships';
 import { log } from '#/utils/logger';
 
-// Off the CDC stream, after the commit: of two removals that commit together, the later check sees both.
+// Runs from the CDC stream, after the commit: of two removals committed together, the later check sees both.
 const endBroughtAlong = async (organizationId: string, userIds?: string[]) => {
   try {
     await endBroughtAlongMemberships({ organizationId, userIds });

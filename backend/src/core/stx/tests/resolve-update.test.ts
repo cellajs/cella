@@ -8,7 +8,6 @@ const entity = {
   name: 'stored',
   stx: { mutationId: 'm0', sourceId: 's0', fieldTimestamps: { name: storedHLC } },
 };
-// Older than the stored value: a device whose wall clock runs behind.
 const staleClientHLC = '1600000000000:0001:aaaaa';
 
 describe('resolveUpdateOps write ordering', () => {
@@ -22,7 +21,7 @@ describe('resolveUpdateOps write ordering', () => {
     if (!resolved.changed) throw new Error('expected the live edit to be accepted');
     expect(resolved.values).toEqual({ name: 'live edit' });
     expect(compareHLC(resolved.stx.fieldTimestamps.name, storedHLC)).toBe(1);
-    // Idempotency and echo recognition keep the client's identity.
+    // The client's ids stay for idempotency and echo recognition.
     expect(resolved.stx.mutationId).toBe('m1');
     expect(resolved.stx.sourceId).toBe('tab-1');
   });

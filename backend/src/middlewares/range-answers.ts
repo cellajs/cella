@@ -8,16 +8,13 @@ import { TTLCache } from '#/lib/ttl-cache';
 import { accessFrom } from '#/permissions/access';
 import { readClassOf } from '#/permissions/read-class';
 
-/**
- * How long a range answer is kept: the readers of one change frame fetch within it, wherever they are. Open race: a
- * background reader waits as long as the answer lives, and timer drift decides whether it takes it or reads again.
- */
+/** Readers of one change frame fetch within this lifetime, wherever they are. */
 const rangeAnswerLifetimeMs = backgroundTierMs.min;
 
-/** The longest answer kept, in characters: a longer one costs its memory for a burst that is rare. */
+/** In characters: keeping a longer answer costs memory for a rare burst. */
 const maxRangeAnswerLength = 256 * 1024;
 
-/** How many requests one kept answer serves; the next one runs the route and its limiter, and keeps a new answer. */
+/** After this many serves the next request runs the route and its limiter, and keeps a new answer. */
 const maxServesPerAnswer = 100;
 
 interface KeptAnswer {
@@ -29,16 +26,15 @@ interface KeptAnswer {
 
 const keptAnswers = new TTLCache<KeptAnswer>({ maxSize: 5000, defaultTtl: rangeAnswerLifetimeMs });
 
-/** A read of an answer that is being made, with `tenantWriteCount` from when it began. */
+/** A read in progress, with `tenantWriteCount` from when it began. */
 interface RunningRead {
   body: Promise<string | undefined>;
   writes: number;
 }
 
-/** The read of each answer that is being made, for the requests that arrive meanwhile. */
 const readsInFlight = new Map<string, RunningRead>();
 
-/** How many reads a request waits for in a row when a write crossed each, before it runs the route itself. */
+/** Reads a request waits for in a row when a write crossed each, before it runs the route itself. */
 const maxWaits = 3;
 
 /** Forgets every kept answer, for a test that starts clean. */
@@ -48,7 +44,6 @@ export function clearRangeAnswers(): void {
 
 const kept = (ctx: Context<Env>, body: string) => ctx.body(body, 200, { 'Content-Type': 'application/json', 'X-Range-Answer': 'kept' });
 
-/** The body of the response the route just gave, when it is a 200 short enough to keep. */
 async function shareableBody(ctx: Context<Env>): Promise<string | undefined> {
   if (ctx.error || ctx.res.status !== 200) return undefined;
   const body = await ctx.res.clone().text();
@@ -56,14 +51,8 @@ async function shareableBody(ctx: Context<Env>): Promise<string | undefined> {
 }
 
 /**
- * Lets the readers of one change frame share the answer to its range fetch. A product list route declares it in
- * `xCache`, which runs after its guards and ahead of its limiter, when a range read's answer depends on the reader's
- * read class and the URL alone.
- *
- * A request with a range (`afterSeq`, `untilSeq`) takes the answer kept for its tenant, organization, read class and
- * URL. Without one it runs the route, and its answer is kept for `rangeAnswerLifetimeMs`. Requests that arrive while
- * that read runs wait for it. An answer is never served across a write the tenant committed in this process since its
- * read began: the writer's next read returns its own write, and the requests that waited share the next read.
+ * Shares a range answer among readers of one read class, for a route whose answer depends on the class and URL alone.
+ * An answer is never served across a write the tenant committed in this process since its read began.
  */
 export const sharedRangeAnswers = (entityType: ProductEntityType) =>
   xMiddleware(

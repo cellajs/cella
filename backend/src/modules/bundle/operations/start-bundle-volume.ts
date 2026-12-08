@@ -28,10 +28,10 @@ import { log } from '#/utils/logger';
 
 type StartVolumeInput = z.infer<typeof bundleStartVolumeBodySchema>;
 
-/** Paths the browser writes into volume 1 itself: a file there would clash with them. */
+/** Paths the browser writes into volume 1 itself, which no file may take. */
 const reservedPathKeys = new Set(bundleReservedPaths.map(bundlePathKey));
 
-/** Refuses an unsafe, reserved or repeated path in any letter case, and a file named twice, which the packer would fetch and zip twice. */
+/** Paths compare in any letter case, and a file named twice is refused: the packer would fetch and zip it twice. */
 const requireSafeFiles = (files: StartVolumeInput['files']) => {
   const paths = new Set<string>();
   const named = new Set<string>();
@@ -50,8 +50,7 @@ const requireSafeFiles = (files: StartVolumeInput['files']) => {
 type BundleWrite = Partial<Pick<BundleModel, 'status' | 'volumes' | 'keys'>>;
 
 /**
- * A write of the start: its public fields go through the server's update ops and store the server's `stx`. Dispatches
- * `bundle.updated`.
+ * Writes a step of the start: its public fields go through the server's update ops and store the server's `stx`.
  * @throws AppError 412 when another write came between the read and `where`.
  */
 async function writeStart(
@@ -76,7 +75,7 @@ async function writeStart(
   return updated;
 }
 
-/** A volume the caller holds the start of: the bundle as the claim left it, the files to fetch and the job's token. */
+/** A volume whose start the caller holds, with the bundle as the claim left it. */
 interface Claim {
   bundle: BundleModel;
   volume: number;
@@ -86,9 +85,8 @@ interface Claim {
 }
 
 /**
- * The first step, in one transaction: marks the volume `starting` with the token's hash as its claim and records its
- * zip's key, which the deletion of the bundle then always finds. A volume that is uploading answers its upload target
- * and claims nothing.
+ * Claims the volume and records its zip key before any Assembly exists: a bundle's deletion always finds the zip.
+ * A volume already uploading answers its upload target and claims nothing.
  */
 async function claimVolume(ctx: OrgContext, bundleId: string, { volume, files, textCount, textBytes }: StartVolumeInput) {
   return tenantContext(ctx, async (txCtx): Promise<Claim | { target: { tusUrl: string; assemblyUrl: string; bundle: BundleModel } }> => {
@@ -117,8 +115,7 @@ async function claimVolume(ctx: OrgContext, bundleId: string, { volume, files, t
       if (!attachment || !readable.has(attachment.id)) throw notFound();
       return { file, attachment };
     });
-    // A file the caller reads but no signed link reaches, such as a shared seed file or an upload still on a device, is
-    // left out and counted: its row was read already, so naming it tells the caller nothing new
+    // A readable file no signed link reaches is left out and counted: the caller could read its row anyway.
     const resolved = readFiles
       .filter(({ file, attachment }) => isSignableFile(attachment, file.variant))
       .map(({ file, attachment }) => ({
@@ -158,10 +155,7 @@ async function claimVolume(ctx: OrgContext, bundleId: string, { volume, files, t
   });
 }
 
-/**
- * The bundle locked, with its claimed volume, while the claim still holds: the volume is `starting` under the claim's
- * token. Undefined for a bundle deleted or failed meanwhile, or a claim another start took.
- */
+/** Locks the bundle; undefined when the bundle was deleted or failed meanwhile, or another start took the claim. */
 async function lockHeldClaim(txCtx: DbContext, ctx: OrgContext, { bundle: { id }, volume, token }: Claim) {
   const bundle = await lockBundle(txCtx, { id, tenantId: ctx.var.tenantId, organizationId: ctx.var.organization.id });
   const held = bundle?.assemblies[String(volume)];
@@ -170,7 +164,7 @@ async function lockHeldClaim(txCtx: DbContext, ctx: OrgContext, { bundle: { id }
   return { bundle, held, current };
 }
 
-/** The last step, in a transaction of its own: writes the Assembly and marks the volume uploading, while the claim holds. */
+/** Records the Assembly and marks the volume uploading, only while the claim holds. */
 async function recordAssembly(ctx: OrgContext, claim: Claim, assembly: CreatedAssembly) {
   return tenantContext(ctx, async (txCtx) => {
     const locked = await lockHeldClaim(txCtx, ctx, claim);
@@ -182,7 +176,7 @@ async function recordAssembly(ctx: OrgContext, claim: Claim, assembly: CreatedAs
   });
 }
 
-/** Gives a claimed volume back as pending when no Assembly came of its start, while the claim holds; its zip key stays. */
+/** Sets a claimed volume back to pending while the claim holds; its zip key stays. */
 async function releaseClaim(ctx: OrgContext, claim: Claim) {
   await tenantContext(ctx, async (txCtx) => {
     const locked = await lockHeldClaim(txCtx, ctx, claim);
@@ -193,15 +187,13 @@ async function releaseClaim(ctx: OrgContext, claim: Claim) {
 }
 
 /**
- * Starts the packing of one volume of a bundle in three steps: the claim, the Assembly created with params that never
- * leave the server, and the Assembly recorded while the claim holds. No transaction waits on Transloadit. Sizes come
- * from the attachment rows.
- * @returns Where the browser uploads the volume's text entries, and the bundle as the start left it.
- * @throws AppError 404 for a bundle the caller did not create, and for any file the caller may not read or that does
- * not exist, whichever it is; 409 `bundle_state` for a bundle that is ready or failed, past its start window, or a volume
- * another start holds or that is done; 400 `invalid_request` for a path, a file named twice, a volume number, a cap the
- * request breaks, or a volume left with no file and no text; 503 `bundle_unavailable`, with `reason: 'packer_refused'`
- * when Transloadit refuses the job.
+ * Starts one volume's packing; no transaction waits on Transloadit, and the Assembly params never leave the server.
+ * @throws AppError 404 for a bundle the caller did not create, and alike for a missing or unreadable file.
+ * @throws AppError 409 `bundle_state` for a bundle that is ready or failed or past its start window.
+ * @throws AppError 409 `bundle_state` for a volume another start holds or that is done.
+ * @throws AppError 400 `invalid_request` for a refused path, a file named twice or a volume number out of range.
+ * @throws AppError 400 `invalid_request` for a cap the request breaks, or a volume with no file and no text.
+ * @throws AppError 503 `bundle_unavailable`, with `reason: 'packer_refused'` when Transloadit refuses the job.
  */
 export async function startBundleVolumeOp(ctx: OrgContext, bundleId: string, input: StartVolumeInput) {
   const { volume, files, textCount, textBytes } = input;

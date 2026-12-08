@@ -59,7 +59,7 @@ describe('List pages', async () => {
     }
   });
 
-  /** `count` requests from `paged-00`, two pages of `pageSize` read by email, and a reader of one page by the token after them. */
+  /** Seeds `count` requests, reads two pages of `pageSize`, and returns a reader and the third page's token. */
   const pagedRequests = async (count: number, pageSize: number) => {
     await clearSecurityTestData();
     const admin = await createSystemAdminUser('pages-admin@example.com');
@@ -78,7 +78,7 @@ describe('List pages', async () => {
     return { emails, read, token: second.nextPageToken };
   };
 
-  // A paged table removed rows of a page it had read: the next page started that many rows late, so rows went missing until a refetch.
+  // Rows leaving a page already read made the next page start that many rows late and skip live rows.
   it('starts the next page after the last row of the previous one when rows before it left the list', async () => {
     const { emails, read, token } = await pagedRequests(6, 2);
     await adminDb.delete(requestsTable).where(inArray(requestsTable.email, emails.slice(0, 2)));
@@ -86,7 +86,7 @@ describe('List pages', async () => {
     await adminDb.delete(requestsTable).where(inArray(requestsTable.email, emails));
   });
 
-  // Only the previous page's last rows found next to each other, in their order, in the look-back show where it ended
+  // The position holds only when the previous page's last rows sit next to each other, in order, in the look-back.
   it.each([
     ['both left the list', { gone: [2, 3] }, []],
     ['the last one left the list', { gone: [3] }, [4, 5]],
@@ -101,7 +101,7 @@ describe('List pages', async () => {
           write.gone.map((index) => emails[index]),
         ),
       );
-    // The z keeps the renamed row after the other in a collation that skips punctuation
+    // The z sorts the renamed row after `paged-03` in a collation that skips punctuation.
     if ('renamed' in write)
       await adminDb
         .update(requestsTable)
@@ -114,7 +114,7 @@ describe('List pages', async () => {
     await adminDb.delete(requestsTable).where(like(requestsTable.email, 'paged-%'));
   });
 
-  // The page's last row renamed two rows on, after three rows of the page left: the next page skips two live rows
+  // Three of the page's rows left and its last row moved two rows on: the next page skips two live rows.
   it('sets positionLost when rows of the previous page left and its last row moved further on', async () => {
     const { emails, read, token } = await pagedRequests(30, 10);
     await adminDb.delete(requestsTable).where(inArray(requestsTable.email, emails.slice(10, 13)));
@@ -128,7 +128,7 @@ describe('List pages', async () => {
     await adminDb.delete(requestsTable).where(like(requestsTable.email, 'paged-%'));
   });
 
-  // A counter total above the real rows kept a paged list requesting the same offset in a loop until the rate limiter blocked the user.
+  // A counter total above the real rows made a paged list loop on one offset until the rate limiter blocked the user.
   it('ends where the rows end, whatever the counter total claims', async () => {
     const tenant = await createTestTenant(call, 'list-pages-counter');
     const organization = tenant.organization;

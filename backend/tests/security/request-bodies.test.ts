@@ -29,11 +29,7 @@ const loadDocument = async () => {
   return baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'bodies', version: '0' } });
 };
 
-/**
- * A request body that is not required skips validation when the request carries no Content-Type, and the handler then
- * reads an empty object. So every operation that takes a body requires it, and a bodiless request answers 400. The
- * table is the API itself, read from the app's own OpenAPI document.
- */
+/** An optional body skips validation on a request without Content-Type, and the handler reads an empty object. */
 describe('request bodies', () => {
   it('must not accept a bodiless request on an operation that takes a body', async () => {
     const { paths = {} } = await loadDocument();
@@ -48,8 +44,7 @@ describe('request bodies', () => {
     expect(optional).toEqual([]);
   });
 
-  // Zod adds an issue for every element or value that fails, so one body near the size limit costs hundreds of
-  // megabytes. A `.max()` before any refinement, or `boundedRecord`, refuses it with one issue before the elements parse.
+  // Zod adds an issue per failing element or value: one body near the size limit costs hundreds of megabytes.
   it('must not accept an array or a record without a size limit', async () => {
     const { paths = {}, components } = await loadDocument();
     const schemas: Record<string, SchemaNode> = components?.schemas ?? {};
@@ -87,14 +82,12 @@ describe('request bodies', () => {
     expect([...new Set(found)]).toEqual([]);
   });
 
-  // A body that names a column the server owns reaches the row through a spread, so an update body built as
-  // `createInsertSchema(table).partial()` without a pick would let a caller move a row to another tenant or forge a writer.
-  // Fix: pick the fields a caller may send. Id columns stay open on POST bodies.
+  // A body spreads into the row: naming a server-only column would move a row to another tenant or forge a writer.
   it('must not let any request body name a server-only column', async () => {
     const { paths = {}, components } = await loadDocument();
     const schemas: Record<string, SchemaNode> = components?.schemas ?? {};
     const stamps = new Set([...Object.keys(auditColumns()), ...Object.keys(tombstoneColumns()), 'tenantId', 'seq']);
-    // A POST names ids as the home of a create (the placement keys) or as a selector (a catch-up or a presigned-url read).
+    // A POST may name ids, as a create's home or as a selector (a catch-up or a presigned-url read).
     const ids = new Set<string>(Object.values(appConfig.entityIdColumnKeys));
 
     const named = (node: SchemaNode | undefined, seen: string[]): string[] => {
@@ -127,8 +120,7 @@ describe('request bodies', () => {
     expect(found).toEqual([]);
   });
 
-  // A string without a cap costs whatever `maxBodySize` allows, per field, in the parser, an index, a regex or a mail.
-  // A `.max()` before any refinement refuses it first; a `maxLength` constant or the column's length names the cap.
+  // A string without a cap costs up to `maxBodySize` per field, in the parser, an index, a regex or a mail.
   it('must not accept a string without a length limit', async () => {
     const { paths = {}, components } = await loadDocument();
     const schemas: Record<string, SchemaNode> = components?.schemas ?? {};

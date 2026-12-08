@@ -51,7 +51,7 @@ describe('email template rendering', () => {
       it(`${name} contains no raw translation keys in ${lng}`, async () => {
         const translated = def.translate(lng, statics);
         const html = await render(def.component({ ...translated, ...recipient, frame: emailFrame(def, statics, lng, previewRequestDetails) }));
-        // i18next answers a key it cannot resolve with the key minus its namespace, like "email.foo.bar".
+        // i18next answers a key it cannot resolve with the key minus its namespace.
         const rawKeyPattern = /\bemail\.[a-z0-9_]+(?:\.[a-z0-9_]+)+\b/;
         expect(html).not.toMatch(rawKeyPattern);
       });
@@ -59,7 +59,7 @@ describe('email template rendering', () => {
   }
 });
 
-// Storybook indexes stories from static exports, so each preview and each variant needs its own line in the stories file.
+// Storybook indexes stories from static exports: each preview and each variant needs its own line in the stories file.
 describe('email storybook', () => {
   it('has a story for every preview', () => {
     const storiesUrl = new URL('../../../frontend/src/stories/email-templates.stories.tsx', import.meta.url);
@@ -70,7 +70,7 @@ describe('email storybook', () => {
   });
 });
 
-/** Details reach these mails from request data (route, tenant name, browser), and the body is rendered as HTML. */
+/** Details reach these mails from request data, and the body renders as HTML. */
 describe('account security email escapes its details', () => {
   const hostile = '<a href="https://evil.test">click</a>';
 
@@ -80,7 +80,6 @@ describe('account security email escapes its details', () => {
     const translated = accountSecurityEmail.translate('en', statics);
     const html = await render(accountSecurityEmail.component({ ...translated, frame: {} }));
 
-    // The detail survives as visible text; no anchor element comes out of it.
     expect(html).not.toContain('<a href="https://evil.test"');
     expect(html).toContain('&lt;a href');
     // Markup that belongs to the translation itself survives.

@@ -13,12 +13,7 @@ import { clearSecurityTestData, createFactorOrgUser } from './helpers';
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
-/** Machine requests carry no Origin and no cookie: a server, not a browser page. */
-
-/**
- * A 403 is for an action denied on a row the caller can read. A product the caller may not read answers like one that
- * does not exist, which read-sweep.test.ts checks on every route that names one.
- */
+/** A 403 refuses an action on a readable product; an unreadable product answers as missing (read-sweep.test.ts). */
 describe('Product existence (getValidProduct)', async () => {
   assumeMemberAttachmentPolicy({ read: 1, update: 'own', delete: 'own' });
   const call = await createAppClient();
@@ -70,7 +65,6 @@ describe('Product existence (getValidProduct)', async () => {
     const byMember = await rename(attachmentId, { ...defaultHeaders, Cookie: member.sessionCookie });
     await expectRefusal(byMember, 403, 'forbidden');
 
-    // A read-only key reads the attachment, and its update is refused as an action on a readable row.
     expect((await read(attachmentId, bearerHeaders(readOnlyKey))).status).toBe(200);
     const byReadOnlyKey = await rename(attachmentId, bearerHeaders(readOnlyKey));
     await expectRefusal(byReadOnlyKey, 403, 'forbidden');

@@ -1,13 +1,9 @@
 import { RateLimiterMemory } from 'rate-limiter-flexible';
 
-/** The in-memory stores standing in for the database ones, memoized by key prefix as production does. */
+/** In-memory stand-ins for the database stores, memoized by key prefix like production. */
 export const memoryStores = new Map<string, RateLimiterMemory>();
 
-/**
- * Replaces the database stores with real `RateLimiterMemory` instances, so a test reads counts and blocks off the store.
- * Use at top level, after `vi.unmock('#/middlewares/rate-limiter/core')`:
- * `vi.mock('#/middlewares/rate-limiter/helpers', async (importOriginal) => (await import('./memory-stores')).memoryStoresMock(importOriginal))`
- */
+/** Replaces the database stores with `RateLimiterMemory` instances; mock `helpers` with it after unmocking `core`. */
 export const memoryStoresMock = async (importOriginal: () => Promise<Record<string, unknown>>) => ({
   ...(await importOriginal()),
   getRateLimiterInstance: (options: { keyPrefix?: string; points: number; duration: number; blockDuration?: number }) => {

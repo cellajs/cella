@@ -3,7 +3,7 @@ import { deleteConnectionOp } from '#/modules/connections/operations/delete-conn
 import { getValidChannel } from '#/permissions/get-valid-channel';
 
 /**
- * Removes an LTI connection of the organization's tenant, for a caller who may update the organization.
+ * Removes an LTI connection of the organization's tenant.
  * @throws AppError 404 `not_found`, also for an SSO connection.
  */
 export async function deleteLtiConnectionOp(ctx: UserContext, id: string) {

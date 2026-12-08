@@ -38,15 +38,13 @@ const supportsLtiTool = (configuration: LtiPlatformConfiguration) =>
   configuration.id_token_signing_alg_values_supported.includes('RS256') &&
   configuration.response_types_supported.includes('id_token');
 
-/** Whether `url` lies under `base`: the same origin, and the base's path a prefix of its own. */
 const isUnder = (url: URL, base: URL) => {
   const basePath = base.pathname.endsWith('/') ? base.pathname : `${base.pathname}/`;
   return url.origin === base.origin && url.pathname.startsWith(basePath);
 };
 
 /**
- * The configuration's address, refused where the app would not contact it: malformed, with a fragment, or failing the
- * guarded fetch's checks (`vetAddress`). Nothing is asked of the platform yet.
+ * Refuses a configuration address the app would not contact, before any request to the platform.
  * @throws AppError 400 `lti_configuration_address_refused` naming the reason.
  */
 const vetConfigurationAddress = async (address: string, options: PlatformFetchOptions) => {
@@ -59,10 +57,6 @@ const vetConfigurationAddress = async (address: string, options: PlatformFetchOp
   return configurationUrl;
 };
 
-/**
- * A request to the platform that the guarded fetch refused or could not finish, as the registration's refusal: an
- * address the platform named that the app does not contact (`lti_platform_address_refused`), or any other failure.
- */
 const platformUnreachable = (err: unknown) => {
   if (!(err instanceof AppError) || (err.type !== 'outbound_request_failed' && err.type !== 'outbound_request_refused')) return err;
   const reason = String(err.meta?.reason);
@@ -70,7 +64,6 @@ const platformUnreachable = (err: unknown) => {
   return new AppError(400, type, 'warn', { meta: { reason } });
 };
 
-/** The platform's OpenID configuration, read from its vetted address and checked against it and its issuer. */
 const fetchPlatformConfiguration = async (configurationUrl: URL, options: PlatformFetchOptions) => {
   const response = await guardedFetch(configurationUrl.href, { ...options, headers: { Accept: 'application/json' } });
   if (response.status !== 200) throw invalidConfiguration('status');
@@ -89,7 +82,6 @@ interface RegistrationCall {
   registrationToken: string | undefined;
 }
 
-/** Registers the app at the platform's registration endpoint for one connection, with the platform's token when it gave one. */
 const registerAtPlatform = async ({ configuration, connectionId, registrationToken }: RegistrationCall, options: PlatformFetchOptions) => {
   const response = await guardedFetch(configuration.registration_endpoint, {
     ...options,
@@ -111,8 +103,9 @@ const registerAtPlatform = async ({ configuration, connectionId, registrationTok
 };
 
 /**
- * The link's tenant, refused while it holds as many LTI connections as its quota allows (`requireLtiConnectionRoom`).
- * @throws AppError 401 `lti-registration_not_found` for a tenant gone since the link was made, 403 `lti_connection_limit`.
+ * Refuses a link whose tenant is gone or holds as many LTI connections as its quota allows.
+ * @throws AppError 401 `lti-registration_not_found` for a tenant gone since the link was made, 403
+ *   `lti_connection_limit`.
  */
 const requireTenantRoom = async (ctx: DbContext, tenantId: string) => {
   const tenant = await findTenant(ctx, { where: eq(tenantsTable.id, tenantId) });
@@ -120,13 +113,7 @@ const requireTenantRoom = async (ctx: DbContext, tenantId: string) => {
   await requireLtiConnectionRoom(ctx, tenant);
 };
 
-/**
- * A client id the platform gave before, refused by the unique pair of issuer and client id across tenants
- * (`lti_client_id_taken` in `pgConstraintMap`). Only a connection of this tenant is named to its admin; another
- * tenant's stays unnamed.
- * @returns The error to throw: `lti_platform_already_connected` for this tenant's connection, `lti_client_id_taken` for
- *   another's, else `err` itself.
- */
+/** The refusal of a client id already taken, else `err`; another tenant's connection that holds it stays unnamed. */
 const takenClientIdRefusal = async (err: unknown, { tenantId, issuer, clientId }: { tenantId: string; issuer: string; clientId: string }) => {
   if (constraintErrorType(err) !== 'lti_client_id_taken') return err;
   const holder = await findLtiConnectionByClient(dbCtx, { issuer, clientId });
@@ -135,14 +122,8 @@ const takenClientIdRefusal = async (err: unknown, { tenantId, issuer, clientId }
 };
 
 /**
- * Registers the app as an LTI tool at a platform by Dynamic Registration, from the frame the platform opened the
- * registration link in. What the app decides alone comes first, and leaves the link for another try: a link unknown or
- * expired, a tenant at its quota of LTI connections, and a configuration address it does not contact. Every outcome
- * after the first request to the platform takes a new link: the link is spent before it. The platform's configuration
- * is read and checked, and the connection is stored `pending` with a key pair of its own (`mintConnectionKey`), for the
- * link's tenant and written by the admin who created the link, under the tenant's quota lock. Its key set answers from
- * then on: a platform such as Brightspace reads it while it handles the registration. The app registers with that key
- * set, and the connection turns active with the client id the platform gave; a refused registration deletes it.
+ * Registers the app as an LTI tool by Dynamic Registration; the link is spent before any request to the platform.
+ * The connection is stored first: a platform such as Brightspace reads its key set during the registration request.
  * @throws AppError 401 `lti-registration_not_found` or `lti-registration_expired`, 400
  *   `lti_configuration_address_refused` with the link left; with the link spent 400 `lti_configuration_invalid`,
  *   `lti_platform_address_refused`, `lti_platform_unreachable`, `lti_platform_unsupported` or
@@ -153,7 +134,7 @@ const takenClientIdRefusal = async (err: unknown, { tenantId, issuer, clientId }
 export const registerLtiPlatformOp = async (query: z.infer<typeof ltiRegisterQuerySchema>, options: PlatformFetchOptions = {}) => {
   const kind = 'lti-registration';
   const link = await readHandoffToken({ kind, rawToken: query.link });
-  // Read without the quota lock, which the insert takes: this check only spares the link, the insert's decides.
+  // Without the quota lock, this check only spares the link; the check under the insert's lock decides.
   await requireTenantRoom(dbCtx, link.tenantId);
   const configurationUrl = await vetConfigurationAddress(query.openid_configuration, options);
   await spendHandoffToken({ kind, rawToken: query.link, id: link.id });
@@ -177,7 +158,7 @@ export const registerLtiPlatformOp = async (query: z.infer<typeof ltiRegisterQue
   await baseDb.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
     await lockTenantQuota(txCtx, { tenantId: link.tenantId, key: 'ltiConnection' });
-    // Another registration took the last slot since the first check: the link is spent by now.
+    // A failure here means another registration took the last slot, and the link is already spent.
     await requireTenantRoom(txCtx, link.tenantId).catch((err) => {
       if (err instanceof AppError && err.type === 'lti_connection_limit')
         throw new AppError(403, 'lti_connection_limit_link_used', 'info', { meta: err.meta });

@@ -10,11 +10,8 @@ interface RetireYjsDocumentsOpts {
 }
 
 /**
- * Deletes the collaborative documents of `entityIds`, base and log, and announces each retired document on
- * yjsLogChannel, so a relay that holds a session on it ends the session at once. For deletions: the yjs module's
- * `<type>.deleted` handler runs it in the transaction of the delete, and an app whose delete path dispatches no event
- * calls it itself. The document row goes first: an append holds it under FOR KEY SHARE, so one in flight commits
- * before the log delete, which takes its row too, and a later one finds no row and is refused.
+ * Deletes the documents, base and log, in the entity delete's transaction, and tells the relays to end their sessions.
+ * The document row goes first: an append holding it FOR KEY SHARE commits before the log delete, and a later one fails.
  */
 export async function retireYjsDocuments(ctx: DbContext, { entityType, entityIds }: RetireYjsDocumentsOpts): Promise<void> {
   if (entityIds.length === 0) return;

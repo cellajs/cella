@@ -3,7 +3,6 @@ import { type AppServiceConfig, appConfig, recordFromKeys } from 'shared';
 import { env } from '#/env';
 import { type AppWorkerService, appWorkerServices, type ProcessService } from '#/env-service-secrets';
 
-/** Starts the app's worker `name` in a process of its own, from the backend module whose `worker` it is. */
 async function startAppWorker(name: AppWorkerService) {
   // Before the modules: tracing patches only a `pg` loaded after it.
   await import('#/lib/tracing');
@@ -15,7 +14,7 @@ async function startAppWorker(name: AppWorkerService) {
   await worker.start({ port, inProcess: false });
 }
 
-// One entry per service. MCP, OAuth and jobs skip API initialization and wait for the migrate companion's migrations.
+// MCP, OAuth and jobs skip API initialization and wait for the migrate companion's migrations.
 const entries: Record<ProcessService, () => Promise<unknown>> = {
   ...recordFromKeys(appWorkerServices, (name) => () => startAppWorker(name)),
   api: () => import('#/main.api'),

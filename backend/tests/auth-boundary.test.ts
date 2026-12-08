@@ -5,14 +5,10 @@ import '#/modules/auth/auth-module';
 import { registeredLinkKinds } from '#/modules/auth/core/tokens/operations/open-link-token';
 import { linkTokenKinds } from '#/modules/auth/core/tokens/token-policies';
 
-/**
- * The auth module's boundary: the rest of the app imports it through `core/index.ts`, the core imports no flow, and the
- * token engine has an opener for every link kind. A different authenticator replaces `flows/` under these three rules.
- */
+/** Under the three rules these tests pin, a different authenticator can replace `flows/`. */
 
 const backendRoot = join(import.meta.dirname, '..');
 
-/** Every source file under `dir`, colocated tests left out. */
 const collect = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
@@ -20,20 +16,17 @@ const collect = (dir: string): string[] =>
     return /\.tsx?$/.test(entry.name) && !entry.name.endsWith('.test.ts') ? [path] : [];
   });
 
-/** Every module path a file names: imports, side-effect imports, `import()` and `vi.mock`; a relative one is resolved to its alias form. */
+/** Module paths in imports, side-effect imports, `import()` and `vi.mock`. */
 const specifiers = /(?:from\s+|import\s*\(?\s*|vi\.mock\(\s*)['"]([^'"]+)['"]/g;
 const authImportsOf = (file: string) =>
   [...readFileSync(file, 'utf8').matchAll(specifiers)]
     .map(([, specifier]) => (specifier.startsWith('.') ? `#/${relative(join(backendRoot, 'src'), resolve(dirname(file), specifier))}` : specifier))
     .filter((path) => path.startsWith('#/modules/auth/'));
 
-/** The one read of the app's own factors the step-up tiers make: `getStepUpFacts` asks which factors the user holds. */
+/** The one allowed core-to-flow import: `getStepUpFacts` reads which factors the user holds. */
 const heldFactorsRead = 'src/modules/auth/core/sessions/sessions-queries.ts: #/modules/auth/flows/mfa/mfa-queries';
 
-/**
- * The one flow the API entry imports: with `lti` on, `main.api.ts` refuses at boot a role map that opens more than the
- * launched channel.
- */
+/** `main.api.ts` imports this one flow to refuse at boot an `lti` role map opening more than the launched channel. */
 const ltiBootCheck = 'src/main.api.ts: #/modules/auth/flows/lti/operations/admit-lti-person';
 
 describe('auth module boundary', () => {

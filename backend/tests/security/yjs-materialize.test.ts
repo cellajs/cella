@@ -23,11 +23,7 @@ const seedState = (description: string | null) =>
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
-/**
- * The relay's materialize route (internal listener only) writes a collaborative description in the entity row's scope,
- * credited to the newest editor of the log who may still update the entity. A deleted entity answers 410, and a merge
- * that lacks an outside write of the document 409.
- */
+/** Materialize writes only in the entity's own scope, credited to the newest editor who may still update it. */
 describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope', async () => {
   const call = await createAppClient();
   const { internalApp } = await import('#/lib/listeners');
@@ -66,7 +62,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
   beforeAll(async () => {
     owner = await createTestTenant(call, 'materialize-owner');
     other = await createTestTenant(call, 'materialize-other');
-    // Members update their own attachments only ('own' in the permission config), and this one is the owner's.
+    // Members update only their own attachments ('own' in the permission config); `attachment` is the owner's.
     member = await createOrgUser(call, owner.tenantId, owner.organization.id, 'materialize-member');
     admin = await createOrgUser(call, owner.tenantId, owner.organization.id, 'materialize-admin', adminRole);
     attachment = await seedAttachment(owner, { description: original });
@@ -78,7 +74,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
     await clearSecurityTestData();
   });
 
-  /** An attachment of the owner with a collaborative document, as the relay seeds it from the row. */
+  /** An owner's attachment with a collaborative document, in the state the relay seeds from the row. */
   const withDocument = async () => {
     const live = await seedAttachment(owner, { description: original });
     removals.push(async () => {
@@ -95,7 +91,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
     return live;
   };
 
-  /** An outside write of the description, as the REST API takes it: it appends a server-origin row to the log. */
+  /** Writes the description through the REST API, which appends a server-origin row to the log. */
   const writeOutside = (entityId: string, text: string) =>
     call(updateAttachment, {
       path: { organizationId: owner.organization.id, tenantId: owner.tenantId, attachmentId: entityId },
@@ -103,7 +99,6 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
       headers: { ...defaultHeaders, Cookie: owner.sessionCookie },
     });
 
-  /** The ids of a document's server-origin log rows, oldest first. */
   const serverRowsOf = async (entityId: string) =>
     (
       await adminDb
@@ -149,14 +144,14 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
   it("must not write through a body that names another tenant's organization", async () => {
     const forged = await materialize(bodyFor({ tenantId: owner.tenantId, organizationId: other.organization.id }, 'forged organization'));
     await expectRefusal(forged, 403, 'forbidden');
-    // A document always belongs to an organization: a body without one fails validation.
+    // A document always belongs to an organization: a body with a null `organizationId` fails validation.
     const unscoped = await materialize(bodyFor({ tenantId: owner.tenantId, organizationId: null }, 'no organization'));
     await expectRefusal(unscoped, 400, 'invalid_request');
     expect((await stored())?.description).toBe(original);
   });
 
   it('must not write through a body that names another tenant', async () => {
-    // The entity is not in the named tenant: for that document it is gone.
+    // The entity is not in the named tenant: the route answers 410, the status of a deleted entity.
     const { status, body } = await materialize(bodyFor({ tenantId: other.tenantId, organizationId: owner.organization.id }, 'forged tenant'));
     await expectRefusal({ status, body }, 410, 'not_found');
     expect((await stored())?.description).toBe(original);
@@ -188,8 +183,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
   });
 
   it('credits the newest editor who may still update the entity (positive control)', async () => {
-    // Newest first: the member edited last but may not update the owner's attachment; of the admin and the owner, who
-    // both may, the admin edited later and is credited.
+    // Newest first: the member may not update the owner's attachment, and the admin edited after the owner.
     const editors = [member.id, admin.id, owner.user.id];
     const { status } = await materialize(bodyFor(ownScope(), 'written by the relay', editors));
     expect(status).toBe(200);
@@ -234,7 +228,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
   it('must not let a merge in flight overwrite an outside write that commits first: the row ends as the write, in both orders (14, X4)', async () => {
     const staleMerge = (entityId: string) => materialize({ ...bodyFor(ownScope(), 'stale merge', [owner.user.id], entityId), serverRowIds: [] });
 
-    // The write takes the row first: it commits with its server row, and the merge, which lacks it, is refused.
+    // The write takes the row first and commits its server row; the merge lacks that row and is refused.
     const first = await withDocument();
     const heldFirst = await holdAttachmentRow(first.id);
     const write = writeOutside(first.id, 'written outside');
@@ -247,7 +241,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
     await expectRefusal(await merge, 409, 'field_conflict');
     expect((await first.read())?.description).toContain('written outside');
 
-    // The merge takes the row first: it holds no server row to miss, and the write then writes over it.
+    // The merge takes the row first, with no server row to miss; the write then writes over the merge.
     const second = await withDocument();
     const heldSecond = await holdAttachmentRow(second.id);
     const laterMerge = staleMerge(second.id);

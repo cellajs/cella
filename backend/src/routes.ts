@@ -13,7 +13,7 @@ for (const route of getBackendRoutes()) {
   baseApp.route(route.path, route.app);
 }
 
-// The email preview (local authoring, the Storybook email stories) is served in every mode but production; it renders fixtures only.
+// The email preview renders fixtures only, for local authoring and the Storybook email stories.
 if (appConfig.mode !== 'production') baseApp.route('/dev/emails', emailPreviewHandlers);
 
 export { baseApp };

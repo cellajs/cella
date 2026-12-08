@@ -7,16 +7,12 @@ import { benchUser } from '../bench-user';
 import { SSE_FANOUT } from '../config';
 import { createSyncClient, SYNC_COUNTERS, SYNC_HISTOGRAMS } from '../sync/client';
 
-/** Subscribers whose stream is open, by VU index: an edit waits for the ones open when it was sent. */
+/** VU indexes of subscribers with an open stream; an edit waits only for those open when it is sent. */
 const listening = new Set<number>();
-/** Edits not yet heard by every subscriber that was listening: when the writer sent each, and who has not heard it. */
+/** Edits by mutation id, until every subscriber that was listening has heard them. */
 const edits = new Map<string, { sentAt: number; waiting: Set<number> }>();
 
-/**
- * Nine in ten VUs subscribe and read what the stream announces in the slot the frontend's scheduler takes (one read per
- * scope at a time, in the server's spread window); one in ten writes edits. `SSE_SYNC_MODE=immediate` reads each
- * announcement at once, for comparison. `sync.heard_ms` and `sync.all_heard_ms` count from the writer's call.
- */
+/** Subscribers read each announcement in the slot the frontend's scheduler takes in the server's spread window. */
 export default defineScenario({
   description: 'many live subscribers fetching what the stream announces',
   phases: [
@@ -57,7 +53,7 @@ export default defineScenario({
         } finally {
           listening.delete(vu.index);
           for (const [mutationId, edit] of edits) if (edit.waiting.delete(vu.index) && edit.waiting.size === 0) edits.delete(mutationId);
-          // A queued read is made before the VU ends, as a tab reads when it hides.
+          // Makes a queued read before the VU ends, like a tab does when it hides.
           await client.disconnect({ flush: true });
         }
       },

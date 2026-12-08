@@ -66,7 +66,6 @@ describe('System admin writes', async () => {
     expect(new Set(rejectedIds)).toEqual(new Set([otherAdmin.id, admin.id]));
     expect(await getUserByEmail(otherAdmin.email)).toHaveLength(1);
     expect(await getUserByEmail(admin.email)).toHaveLength(1);
-    // Positive control: the plain user in the same batch is deleted.
     expect(await getUserByEmail(user.email)).toHaveLength(0);
   });
 
@@ -94,15 +93,11 @@ describe('System admin writes', async () => {
   });
 });
 
-/**
- * The system role rests on the account's own factor. Every way to a factor of the thief's own ends without system write
- * power: a fresh session or an SSO sign-in sets up no factor, the mailbox replaces none an admin holds, and an SSO
- * sign-in neither removes one nor turns MFA off.
- */
+/** A stolen system admin session sets up a factor only by email code, and only for an admin who holds none. */
 describe('System admin factors', async () => {
   const call = await createAppClient();
 
-  /** A fresh session of `admin` the thief holds: a magic link sign-in, or an SSO sign-in whose institution asserted MFA. */
+  /** A thief's fresh session of `admin`, from a magic link or an SSO sign-in whose institution asserted MFA. */
   const liftedSession = async (admin: { id: string }, signIn: 'magic' | 'sso') => {
     const { id, cookie } = await insertTestSession(admin, { authStrategy: 'magic', steppedUpVia: signIn === 'sso' ? 'sso' : undefined });
     return asSession(id, cookie);
@@ -116,7 +111,6 @@ describe('System admin factors', async () => {
     return { generated, created: await call(createTotp, { body: { code: totpCode(secret) }, headers: withChallenge }) };
   };
 
-  /** Registers a passkey the thief holds on `session`. */
   const registerPasskey = async (session: TestSession) => {
     const issued = await passkeyChallenge('registration');
     const attestation = softwarePasskey().attest(issued.challenge);
@@ -128,7 +122,6 @@ describe('System admin factors', async () => {
 
   const totpsOf = (userId: string) => db.select().from(totpsTable).where(eq(totpsTable.userId, userId));
 
-  /** A system write: deleting a plain user, who stays unless the session holds system power. */
   const expectNoSystemWrite = async (session: TestSession) => {
     const target = await createTestUser(`target-${crypto.randomUUID()}@security-test.com`);
     await expectRefusal(await call(batchDeleteUsers, { body: { ids: [target.id] }, headers: session.headers }), 403, 'step_up_required');
@@ -150,7 +143,7 @@ describe('System admin factors', async () => {
       await expectNoSystemWrite(session);
     }
 
-    // Positive control: the emailed code sets up the first factor, and the factor it sets up proves the session.
+    // Positive control: the emailed code sets up a first factor, which then proves the session.
     const session = await liftedSession(admin, 'magic');
     await stepUpByEmail(session);
     const { created } = await setUpTotp(session);
@@ -166,7 +159,7 @@ describe('System admin factors', async () => {
     const fresh = await liftedSession(admin, 'magic');
 
     await expectRefusal(await call(sendStepUpCode, { headers: fresh.headers }), 400, 'invalid_request');
-    // A session stamped by an emailed code all the same sets up and removes nothing.
+    // Even a session stepped up by an emailed code sets up and removes no factor.
     const session = await stampSteppedUp(admin, fresh, 'email');
     const { generated } = await setUpTotp(session);
     await expectRefusal(generated, 403, 'step_up_required');

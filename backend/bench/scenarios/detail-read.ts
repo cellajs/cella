@@ -2,11 +2,7 @@ import { defineScenario } from '@cellajs/cli/bench';
 import { benchUser, ORG_PATH } from '../bench-user';
 import { attachmentId } from '../seeds/ids';
 
-/**
- * Many signed-in readers of one row at once, as when a link is opened by many at once. Each
- * read runs the route's own queries: the row under the caller's access, its writers and its view count. After a
- * warm-up, 300 VUs arrive within half a second and each reads the one attachment 10 times back to back.
- */
+/** A stampede on one row, like a link many open at once: each read loads the row, its writers and its view count. */
 export default defineScenario({
   description: 'a few hundred signed-in readers of one attachment at once',
   phases: [

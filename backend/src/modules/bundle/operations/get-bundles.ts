@@ -12,10 +12,7 @@ import { projectTombstones, seqRangeOf } from '#/utils/seq-range';
 
 type GetBundlesInput = z.infer<typeof bundleListQuerySchema>;
 
-/**
- * A page of the bundles the caller created and may read in the organization, a system admin's too. A range read
- * (`afterSeq`, `untilSeq`) includes deleted rows, as tombstones.
- */
+/** A page of the bundles the caller created and may read in the organization; a system admin sees only theirs too. */
 export async function getBundlesOp(ctx: OrgContext, input: GetBundlesInput, { offset, limit }: PageWindow) {
   const { q, orderBy } = input;
   const range = seqRangeOf(input);

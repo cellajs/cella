@@ -22,7 +22,6 @@ afterEach(async () => {
 
 const isoTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
-/** The security mails handed to the mailer for the security inbox, with the recipient's language. */
 const inboxMails = () => mailsTo(appConfig.securityEmail).map(({ statics, recipient }) => ({ ...statics, lng: recipient.lng }));
 
 describe('security inbox mails', async () => {
@@ -49,7 +48,6 @@ describe('security inbox mails', async () => {
 
     const refusals = [await call(listRequests, { headers }), await call(listTenants, { headers }), await call(listRequests, { headers })];
 
-    // Every call is refused and logged; the inbox hears of the user once.
     expect(refusals.map(({ response }) => response.status)).toEqual([403, 403, 403]);
     expect(inboxMails()).toHaveLength(1);
   });

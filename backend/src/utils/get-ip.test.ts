@@ -3,14 +3,14 @@ import { appConfig } from 'shared';
 import { describe, expect, it } from 'vitest';
 import { getIp } from '#/utils/get-ip';
 
-/** Minimal Context stub exposing only what getIp reads (headers + socket peer). */
+/** A Context stub holding only what `getIp` reads. */
 const makeCtx = (headers: Record<string, string>, remoteAddress?: string): Context =>
   ({
     req: { header: (name: string) => headers[name.toLowerCase()] },
     env: { incoming: { socket: { remoteAddress } } },
   }) as unknown as Context;
 
-// The client writes every entry left of the ones its proxies appended: `spoof` and `6.6.6.6` are its own.
+// The client writes every entry left of those its proxies appended: `spoof` and `6.6.6.6` are the client's.
 const cases: { hops: number; xff?: string; socket?: string; expected: string | null }[] = [
   { hops: 0, xff: 'spoof, 6.6.6.6', socket: '10.0.0.1', expected: '10.0.0.1' },
   { hops: 0, xff: 'spoof, 6.6.6.6', expected: null },

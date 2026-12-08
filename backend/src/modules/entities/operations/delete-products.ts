@@ -17,20 +17,19 @@ interface TombstoneProductsInput<T extends TombstoneTable> {
   table: T;
   /** Ids the caller may delete: `splitDeleteByPermission`'s `allowedIds`, or fewer. */
   ids: string[];
-  /** The delete's own ids, the ones `splitDeleteByPermission` was given. */
+  /** The delete's ids, the same `splitDeleteByPermission` was given. */
   stx: DeleteStx;
 }
 
 /**
- * Soft-deletes the live rows among `ids` with the delete's `stx` and dispatches `<entityType>.deleted` for them, which
- * retires their collaborative documents. Inside a caller's tenant transaction it commits or rolls back with it.
+ * Soft-deletes the live rows among `ids` and dispatches `<entityType>.deleted`, in the caller's transaction if any.
  * @returns The rows it tombstoned; an id already deleted or outside the request's organization is absent.
  */
 export const tombstoneProducts = <T extends TombstoneTable>(
   ctx: ActorContext,
   { entityType, table, ids, stx }: TombstoneProductsInput<T>,
 ): Promise<InferSelectModel<T>[]> =>
-  // RETURNING hands back rows the update just deleted, which the tenant policy accepts only with deleted rows included.
+  // RETURNING reads rows the update just tombstoned, which the tenant policy passes only with `includeDeleted`.
   tenantContext(
     ctx,
     async (txCtx) => {
@@ -46,22 +45,15 @@ interface DeleteProductsInput<T extends TombstoneTable, R> {
   entityType: ProductEntityType;
   table: T;
   ids: string[];
-  /** The ids the client sent with the delete; a server stx when it sent none. */
+  /** The ids the client sent with the delete. */
   stx?: DeleteStx;
-  /**
-   * App logic that commits or rolls back with the delete, called with the rows it tombstoned in a transaction that reads
-   * deleted rows. What it returns comes back as `onDeleteResult`.
-   */
+  /** Runs with the tombstoned rows in the delete's transaction, which also reads deleted rows. */
   onDelete?: (txCtx: ActorContext, deleted: InferSelectModel<T>[]) => Promise<R>;
 }
 
 /**
- * Soft-deletes the products the caller may delete: {@link splitDeleteByPermission}, {@link tombstoneProducts} and
- * `onDelete` in one transaction, under locks on the rows decided on: a row that moves meanwhile is decided where it
- * lands. A delete sent again answers as its first attempt did: the rows that attempt removed count as deleted. An app
- * that narrows the ids inside the transaction composes the parts in its own operation.
- * @returns The ids the caller may not delete, as `rejectedIds`, and what `onDelete` returned as `onDeleteResult`:
- * undefined when it did not run, and no part of the route's answer.
+ * Soft-deletes the products the caller may delete; a delete sent again answers as its first attempt did.
+ * @returns `onDeleteResult` is undefined when `onDelete` did not run, and never part of the route's answer.
  * @throws AppError 403 when the caller may delete none of them.
  */
 export async function deleteProductsOp<T extends TombstoneTable, R = undefined>(

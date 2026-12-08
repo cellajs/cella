@@ -23,7 +23,7 @@ import {
 import { createAppClient } from '../test-client';
 import { clearSecurityTestData, createFactorOrgUser } from './helpers';
 
-/** A timestamp a megabyte long in the HLC form: `BigInt` parses it, and every stamp the server prints after it is as long. */
+/** A megabyte HLC stamp that `BigInt` parses: a server clock that took it would print stamps as long. */
 const megabyteStamp = `${'9'.repeat(999_980)}:0000:abcde`;
 
 const MiB = 1024 * 1024;
@@ -31,11 +31,7 @@ const MiB = 1024 * 1024;
 /** 19.5 MiB of empty objects: about 21 times its size in heap once parsed. */
 const objectsBody = `{"email":"a@b.co","x":[${'{},'.repeat(Math.floor((19.5 * MiB) / 3))}0]}`;
 
-/**
- * Requests whose shape costs the server more than their bytes: a body past the cap under any content type, a field
- * that a parser turns into work or a list multiplies, a batch run in series, and connects that race a cap. Each row
- * sends the attack and a rightful request beside it.
- */
+/** Requests whose shape costs the server more than their bytes. */
 describe('Input exhaustion', async () => {
   const call = await createAppClient();
   const { baseApp: app } = await import('#/routes');
@@ -98,7 +94,6 @@ describe('Input exhaustion', async () => {
     });
     expect(renamed.response.status).toBe(200);
     expect(generateServerHLC().length).toBeLessThanOrEqual(hlcMaxLength);
-    // The rename replaced the stored stamp.
     const [after] = await adminDb.select({ stx: attachmentsTable.stx }).from(attachmentsTable).where(eq(attachmentsTable.id, id));
     expect(after.stx.fieldTimestamps.name.length).toBeLessThanOrEqual(hlcMaxLength);
   });
@@ -173,7 +168,7 @@ describe('Input exhaustion', async () => {
   });
 
   it('must not store a megabyte storage key', async () => {
-    // A local original skips the bucket check, so a variant key under the uploader's own prefix is stored as sent.
+    // A local original skips the bucket check: a variant key under the uploader's own prefix is stored as sent.
     const keys = (name: string) => ({ keys: { original: '', preview: `${org.id}/${user.id}/${name}` } });
     await expectRefusal(await createAttachment(keys('k'.repeat(1_000_000))), 400, 'form.too_big');
     expect((await createAttachment(keys('preview.webp'))).response.status).toBe(201);
@@ -184,7 +179,6 @@ describe('Input exhaustion', async () => {
     // Cancelling a body is the client leaving: the stream ends and frees its slot.
     const leave = (responses: Response[]) => Promise.all(responses.map((response) => response.body?.cancel()));
 
-    // The cap as one connect after another meets it.
     const sequential: Response[] = [];
     while (sequential.length < 100 && (sequential.at(-1)?.status ?? 200) === 200) sequential.push(await connect());
     await expectRefusal(sequential[sequential.length - 1], 429, 'too_many_requests');

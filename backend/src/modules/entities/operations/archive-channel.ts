@@ -13,15 +13,12 @@ interface ArchiveChannelInput {
   channelType: ChannelEntityType;
   channelId: string;
   includeDescendants?: boolean;
-  /** The state to set: true archives, false unarchives. */
   archived: boolean;
 }
 
 /**
- * Archives or unarchives a channel below the organization, which needs `update` on it, and with `includeDescendants`
- * the channels inside it that the caller may update. Every channel row carries every ancestor id, so one statement per
- * descendant type reaches every depth. A descendant the caller reads but may not update keeps its state and comes back
- * in `rejectedIds`; one it may not read is left alone and unnamed.
+ * Archives or unarchives a channel and, with `includeDescendants`, the channels inside it the caller may update.
+ * A descendant the caller reads but may not update is in `rejectedIds`; an unreadable descendant is never named.
  * @throws The refusals of `getValidChannel` for `update`, which skips the archive check here alone.
  */
 export async function archiveChannelOp(ctx: OrgContext, { channelType, channelId, includeDescendants = false, archived }: ArchiveChannelInput) {
@@ -72,7 +69,7 @@ export async function archiveChannelOp(ctx: OrgContext, { channelType, channelId
     return { channel, changedIds, rejectedIds };
   });
 
-  // Each changed row reaches its readers as the versioned `channel.updated`, which CDC moves.
+  // CDC delivers each changed row to its readers as the versioned `channel.updated`.
   if (changedIds.length) invalidateCache.org(tenantId, organizationId);
   log.info(archived ? 'Channel archived' : 'Channel unarchived', { channelType, channelId: channel.id, changedIds, rejectedIds });
 

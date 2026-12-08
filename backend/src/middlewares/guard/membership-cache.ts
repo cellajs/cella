@@ -8,18 +8,11 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { inUndeletedTenant } from '#/modules/memberships/memberships-queries';
 import { coalesce } from '#/utils/request-coalescing';
 
-/**
- * A user's memberships with the `actors.bindings_version` they were read at. An entry answers only to that version,
- * which a trigger replaces on every membership write (`db/membership-rules.ts`), so nothing drops entries: the TTL
- * bounds memory alone.
- */
+/** An entry serves only its bindings version, which every membership write replaces: the TTL only bounds memory. */
 const membershipCache = new TTLCache<{ version: string; memberships: Env['Variables']['memberships'] }>({ maxSize: 5000, defaultTtl: 30 * 60_000 });
 
 /**
- * The user's memberships at the bindings version the request read with its session or token. A miss reads the
- * memberships with the current version in one statement and caches them under it, so a list is never stored under a
- * version newer than itself. Requests that miss at the same version share one read, which started after that version
- * was known.
+ * The user's memberships at the request's bindings version; a list is never cached under a version newer than itself.
  * @returns The memberships, at least as current as the version.
  */
 export const loadMemberships = async (userId: string, bindingsVersion: string): Promise<Env['Variables']['memberships']> => {
@@ -34,8 +27,8 @@ export const loadMemberships = async (userId: string, bindingsVersion: string): 
 };
 
 /**
- * The user's memberships in tenants not deleted, read past the cache in one statement with the bindings version they
- * hold at; the version is undefined when no actor row has the id.
+ * The user's memberships in undeleted tenants with the bindings version they hold at, read in one statement.
+ * @returns No `version` when no actor row has the id.
  */
 export async function readMemberships(userId: string): Promise<{ version?: string; memberships: Env['Variables']['memberships'] }> {
   const rows = await baseDb

@@ -3,7 +3,6 @@ import type { ProductEntityType } from 'shared';
 import { shareCodeLength } from 'shared/share-link';
 import { stxIdsSchema } from '#/schemas/sync-transaction-schemas';
 
-/** A share's end: an instant still ahead, or null for a share without an end. */
 const shareEndsAtSchema = z.union([
   z
     .string()
@@ -23,7 +22,7 @@ export const shareBodySchema = z.object({
 
 export const unshareBodySchema = z.object({ stx: stxIdsSchema.optional() });
 
-/** The answer of `~share`: the link, and the row as the write left it under the name of its type. */
+/** The answer of `~share`: the link, and the row as the write left it. */
 export const shareAnswerSchema = (entityType: ProductEntityType, entitySchema: z.ZodType) =>
   z.object({
     link: z
@@ -32,14 +31,14 @@ export const shareAnswerSchema = (entityType: ProductEntityType, entitySchema: z
     [entityType]: entitySchema,
   });
 
-/** The `shared` filter of a shareable product's list: `true` reads its shared rows, `false` the others. */
+/** The `shared` filter of a shareable product's list. */
 export const sharedQuerySchema = z
   .enum(['true', 'false'])
   .optional()
   .transform((value) => (value === undefined ? undefined : value === 'true'))
   .openapi({ description: 'Only the rows a share link opens (true) or only the others (false); both when left out.' });
 
-/** What a visitor presents: the share code, read from the fragment of the share's page. */
+/** The share code a visitor presents. */
 export const shareCodeBodySchema = z.object({
   shareCode: z.string().max(shareCodeLength).openapi({ description: 'The code of the share link, from the fragment of the page it opens.' }),
 });

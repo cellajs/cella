@@ -11,7 +11,6 @@ import { log } from '#/utils/logger';
 /** The recheck runs on a timer, without a request, on the base pool. */
 const dbCtx = { var: { db: baseDb } };
 
-/** How often the recheck reads the session behind every open stream. */
 const recheckIntervalMs = 60_000;
 
 let recheckTimer: ReturnType<typeof setInterval> | null = null;
@@ -20,7 +19,7 @@ let rechecking = false;
 type SessionState = Awaited<ReturnType<typeof findSessionStates>>[number];
 type HeldMembership = Awaited<ReturnType<typeof findMembershipsByUserIds>>[number];
 
-/** Why a stream must close now for its session or system power, or null while both still hold what the stream was opened with. */
+/** Why the session or system power ends a stream, or null while both still match what the stream connected with. */
 function staleSessionReason(subscriber: StreamSubscriber, session: SessionState | undefined, systemAdmins: Set<string>): EndingReason | null {
   if (!session) return 'session_deleted';
   // A revoked row carries its reason (`sessions_revocation_reason_check`); an expired one carries none.
@@ -41,7 +40,6 @@ async function admittedMemberships(subscriber: StreamSubscriber, session: Sessio
 
 const sameIds = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((id) => b.has(id));
 
-/** The grants a stream decides with: a membership's id and role. */
 const grantsOf = (memberships: readonly Pick<MembershipBaseModel, 'id' | 'role'>[]) =>
   memberships
     .map(({ id, role }) => `${id}:${role}`)
@@ -49,10 +47,8 @@ const grantsOf = (memberships: readonly Pick<MembershipBaseModel, 'id' | 'role'>
     .join();
 
 /**
- * Whether the memberships the stream's session acts with now differ from the admitted rows it connected with: a
- * membership event of the moment it connected reached no subscriber of it. Read after the registration and past the
- * cache, and admitted as `userGuard` admits: an embedded session compares its connection's tenant alone. Any later
- * event reaches the stream through the listener. A read that fails counts as a difference.
+ * Whether the stream's session now acts with other memberships than the admitted rows it connected with.
+ * Read after the registration and past the cache: a membership event while connecting reached no subscriber.
  */
 export async function membershipsChangedSince(subscriber: StreamSubscriber, connectedWith: readonly MembershipBaseModel[]): Promise<boolean> {
   try {
@@ -67,12 +63,8 @@ export async function membershipsChangedSince(subscriber: StreamSubscriber, conn
 }
 
 /**
- * Reads the session behind every open stream again and closes each stream that must end: its session expired, was
- * revoked between its session check and its registration (the revoke closes only the streams registered by then) or
- * went with its user, its connection is no longer active, or system power was lost or gained since the stream connected
- * (the role, or the account's last factor). A stream whose session the tenants now admit to other organizations than the stream registered on closes
- * too: a demo ended by the clock, a sign-in policy refuses the session since an identity was connected, or another
- * process changed a tenant. The client reconnects on `access_changed`.
+ * Closes each open stream that its session, system power or admitted organizations no longer allow.
+ * A revoke closes only registered streams: the recheck closes a stream whose session was revoked before registering.
  */
 export async function recheckStreamSessions(): Promise<void> {
   const subscribers = streamSubscriberManager.all();
@@ -134,6 +126,5 @@ export function ensureStreamSessionRecheck(): void {
         rechecking = false;
       });
   }, recheckIntervalMs);
-  // A pending recheck never keeps the process alive at shutdown.
   recheckTimer.unref();
 }

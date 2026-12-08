@@ -38,25 +38,21 @@ interface Fixture {
   attachment: string;
   /** A pending invitation the admin sent. */
   invitation: string;
-  /** An attachment `user` created, placed at the attachment's home channel (none in cella). */
+  /** Creates an attachment as `user`, at the attachment's home channel (none in cella). */
   attachmentOf: (user: User) => Promise<string>;
 }
 
 interface Row {
   act: string;
-  /** The act on `fixture.org` by `actor`, aimed at the other of the two users where it names one. */
+  /** The act by `actor` on `fixture.org`; an act aimed at a user aims at the other of `admin` and `member`. */
   attempt: (fixture: Fixture, actor: User) => Promise<TestResult>;
   /** What a refused attempt must have left as it was. */
   unchanged: (fixture: Fixture) => Promise<void>;
-  /** The answer to the admin. */
+  /** The status the admin gets for the same attempt. */
   okStatus: number;
 }
 
-/**
- * A member reads the organization and manages what they created; inviting, removing members, re-sending invitations,
- * the organization's settings and its deletion are the admin's. Each attempt is made on an organization the member
- * reads, so the permission check is what answers, and the same call succeeds for the admin.
- */
+/** A member who reads the organization gets a 403 from the permission check for each act of the admin's. */
 describe('Member escalation over HTTP', async () => {
   assumeMemberAttachmentPolicy({ read: 1, update: 'own', delete: 'own' });
   const call = await createAppClient();
@@ -150,7 +146,7 @@ describe('Member escalation over HTTP', async () => {
       act: 'delete the organization',
       attempt: ({ org }, actor) =>
         call(batchDeleteOrganizations, { path: { tenantId: org.tenantId }, body: { ids: [org.id] }, headers: headers(actor) }),
-      // The row stays either way, since a delete marks the tenant deleted: the tenant must still be active.
+      // A delete keeps the row and marks the tenant deleted: the tenant must still be active.
       unchanged: async ({ org }) => expect(await tenantStatus(org.tenantId)).toBe('active'),
       okStatus: 200,
     },
@@ -181,7 +177,7 @@ describe('Member escalation over HTTP', async () => {
     expect((data as { rejectedIds: string[] }).rejectedIds).toEqual([]);
     expect((await attachmentRow(mine)).deletedAt).not.toBeNull();
 
-    // The rows end with the organization's deletion, which marks its tenant deleted.
+    // The last row deletes the organization, which marks its tenant deleted.
     for (const { act, attempt, okStatus } of rows) {
       expect((await attempt(own, own.admin)).response.status, act).toBe(okStatus);
     }

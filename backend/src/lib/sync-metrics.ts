@@ -18,7 +18,7 @@ const tracer = trace.getTracer('app-sync');
  * Start a sync span; the caller ends it.
  * @param name - Span name, from `syncSpanNames`.
  * @param attributes - Span attributes; null values are left off.
- * @param parent - The CDC span that sent the message. The span then joins that span's trace as its child.
+ * @param parent - The CDC span that sent the message, whose trace the new span joins as a child.
  */
 export function startSyncSpan(name: string, attributes?: CleanSpanAttributes, parent?: TraceContext | null): Span {
   const span = tracer.startSpan(name, {}, parent ? remoteParentContext(parent) : undefined);

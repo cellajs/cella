@@ -17,10 +17,8 @@ import { toBatches } from './seed-volume';
 const db = getSeedDb();
 
 /**
- * Seeds the user agents sign in as: a system admin with a copy of the default admin's memberships, so an agent sees
- * what the developer sees without spending their per-user budgets, sessions or unseen marks. Runs after the seeds that
- * give the admin memberships and before the counters. A later run adds the memberships the admin gained since, so
- * `pnpm seed agent` brings a database seeded before it up to date.
+ * Seeds the system admin agents sign in as, holding copies of the default admin's memberships.
+ * Runs after the seeds that give the admin memberships and before the counters.
  */
 export const agentSeed = async () => {
   const startedAt = performance.now();

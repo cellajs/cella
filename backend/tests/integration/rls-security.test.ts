@@ -17,7 +17,7 @@ import { entityTables, getEntityTable } from '#/tables';
 // Deterministic ids so cleanup can target the rows.
 const TEST_TENANT_A = 'rlsta1';
 const TEST_TENANT_B = 'rlsta2';
-/** A tenant id no row carries: whatever a statement touches under it belongs to another tenant. */
+/** A tenant id no row carries: any row a statement touches under it belongs to another tenant. */
 const TEST_TENANT_EMPTY = 'rlsta0';
 const TEST_USER_A = '00000000-0000-4000-a000-000000000001';
 const TEST_USER_B = '00000000-0000-4000-a000-000000000002';
@@ -33,14 +33,13 @@ let runtimeDb: NodePgDatabase;
 
 let rolesAvailable = false;
 let requiredTablesAvailable = false;
-/** Whether the seen_by table exists (partitioned; may be absent in a minimal test DB). */
 let seenByAvailable = false;
 
 const quoteIdent = (identifier: string) => `"${identifier.replaceAll('"', '""')}"`;
 
 async function seedEntityHierarchy(plan: TestEntityHierarchyPlan, tenantId: string, createdBy: string, slugPrefix: string) {
   for (const row of plan.seedChannelRows) {
-    // Every ancestor id column is NOT NULL on channel tables, so insert all of them.
+    // Every ancestor id column is NOT NULL on channel tables.
     const ancestorNames = sql.join(
       row.ancestorColumns.map((column) => sql.raw(quoteIdent(column.columnName))),
       sql`, `,
@@ -68,23 +67,18 @@ async function cleanupEntityHierarchy(executor: Pick<typeof adminDb, 'execute'>,
 /** Product entities are the RLS-subject tables: one tenant policy each. */
 const rlsProductTypes = appConfig.productEntityTypes;
 
-/**
- * Seed fixture backing one product entity's generic RLS tests. The row comes from the type's
- * registered mock ({@link buildInsertableProduct}); ancestors come from a hierarchy plan.
- */
 interface RlsProductFixture {
   entityType: ProductEntityType;
-  /** Table name, e.g. 'attachments'. */
   table: string;
-  /** Pre-seeded representative row (tenant A / org A) used by update/CDC/unseen tests. */
+  /** The seeded row of tenant A and organization A. */
   rowId: string;
-  /** Original name of the representative row, for restore after update tests. */
+  /** The seeded row's name. */
   rowName: string;
   /** Deepest seeded ancestor, matching findUnseenCountsByUser's COALESCE attribution. */
   homeChannelId: string;
   plan: TestEntityHierarchyPlan;
   insert: (exec: NodePgDatabase | NodePgTx, p: { id: string; tenantId: string; createdBy: string }) => Promise<unknown>;
-  /** Seed the representative row as admin/superuser; idempotent. */
+  /** Seeds the row on the admin connection; idempotent. */
   seed: () => Promise<void>;
   cleanup: () => Promise<void>;
 }
@@ -97,7 +91,6 @@ const makeRlsProductFixture = (entityType: ProductEntityType): RlsProductFixture
   const rowId = rlsProductRowIds[entityType] ?? randomUUID();
   const rowName = `RLS ${entityType}`;
   const plan = buildTestEntityHierarchyPlan({ entityType, organizationId: TEST_ORG_A, makeChannelId: () => randomUUID() });
-  // Deepest seeded ancestor is where unseen counts roll up (the org itself when org-homed).
   const homeChannelId = plan.sqlChannelColumns[0]?.id ?? TEST_ORG_A;
 
   const buildRow = (p: { id: string; tenantId: string; createdBy: string }, extra: Record<string, unknown> = {}) =>
@@ -112,7 +105,7 @@ const makeRlsProductFixture = (entityType: ProductEntityType): RlsProductFixture
       // Recent so the unseen-count tests attribute it; the mock's createdAt is a random past date.
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-      // findUnseenCountsByUser hides unpublished drafts, so publish draft-lifecycle rows.
+      // `findUnseenCountsByUser` hides unpublished drafts.
       ...('publishedAt' in getColumns(table) ? { publishedAt: new Date().toISOString() } : {}),
       seq: 0,
       ...extra,
@@ -140,10 +133,9 @@ const makeRlsProductFixture = (entityType: ProductEntityType): RlsProductFixture
   };
 };
 
-/** Fixtures for every configured product entity; table existence is checked in `beforeAll`. */
 const iterableRlsProducts = rlsProductTypes.map((t) => [t, makeRlsProductFixture(t)] as const);
 
-/** RLS product fixtures whose table actually exists in the test DB (populated in beforeAll). */
+/** The fixtures whose table exists in the test database, set in `beforeAll`. */
 let activeRlsProducts: { type: string; fixture: RlsProductFixture }[] = [];
 
 async function checkRolesExist(): Promise<boolean> {
@@ -167,7 +159,7 @@ async function tableExists(tableName: string): Promise<boolean> {
 }
 
 async function checkRequiredTablesExist(): Promise<boolean> {
-  // Base entities present in every Cella app, app-specific product tables are checked per-fixture.
+  // Tables every app has; an app's own product tables are checked per fixture.
   const requiredTables = ['attachments', 'organizations', 'memberships'];
   const results = await Promise.all(requiredTables.map((tableName) => tableExists(tableName)));
   return results.every(Boolean);
@@ -206,7 +198,6 @@ async function setupTestData() {
     ON CONFLICT (id) DO NOTHING
   `);
 
-  // Ancestor hierarchy below the org; a no-op for org-homed products.
   for (const { fixture } of activeRlsProducts) {
     await seedEntityHierarchy(fixture.plan, TEST_TENANT_A, TEST_USER_A, `rls-a-${Date.now()}`);
   }
@@ -262,10 +253,9 @@ const unwrapDrizzle = <T>(promise: Promise<T>) =>
     throw err.cause ?? err;
   });
 
-/** Transaction type from NodePgDatabase, avoids `as unknown as` for tx ↔ db mismatch. */
+/** Avoids an `as unknown as` cast between a transaction and the database. */
 type NodePgTx = Parameters<Parameters<NodePgDatabase['transaction']>[0]>[0];
 
-/** Query as runtime_role with the RLS session variables set. */
 async function queryAsRuntimeRole<T = Record<string, unknown>>(tenantId: string, queryFn: (tx: NodePgTx) => Promise<unknown>): Promise<T[]> {
   return runtimeDb.transaction(async (tx) => {
     await tx.execute(sql`SELECT set_config('app.tenant_id', ${tenantId}, true)`);
@@ -275,7 +265,7 @@ async function queryAsRuntimeRole<T = Record<string, unknown>>(tenantId: string,
 }
 
 /**
- * How many rows `statement` touches as runtime_role in a transaction that always rolls back.
+ * Counts the rows `statement` touches as `runtime_role`, in a transaction that always rolls back.
  * @param tenantId - The tenant the transaction names; empty for none.
  */
 async function rowsTouched(tenantId: string, statement: string): Promise<number> {
@@ -294,7 +284,7 @@ async function rowsTouched(tenantId: string, statement: string): Promise<number>
   return touched;
 }
 
-/** Query as runtime_role with no session context: fail-closed reads must yield zero rows. */
+/** Queries as `runtime_role` with no tenant set: a fail-closed read yields no row. */
 async function queryWithoutChannel<T = Record<string, unknown>>(queryFn: (tx: NodePgTx) => Promise<unknown>): Promise<T[]> {
   return runtimeDb.transaction(async (tx) => {
     await tx.execute(sql`SELECT set_config('app.tenant_id', '', true)`);
@@ -371,9 +361,7 @@ describe('RLS Security Tests', () => {
   });
 });
 
-// RLS policy verification over the runtime_role connection, which is subject to RLS.
-
-/** Roles + base tables present. Checked at module load so the suite skips on a DB without RLS. */
+/** Checked at module load: the suite skips on a database without the roles or the base tables. */
 const rlsSuiteReady = await (async () => {
   try {
     return (await checkRolesExist()) && (await checkRequiredTablesExist());
@@ -418,8 +406,7 @@ const rlsSuiteReady = await (async () => {
     await cleanupTestData();
   });
 
-  // ---- Tenant-scoped attachment access (org isolation is app-layer; channel and membership tables carry no RLS,
-  // which schema-verification checks in the catalog) ----
+  // The app isolates organizations; channel and membership tables carry no RLS, which schema-verification checks.
 
   describe('Tenant-scoped attachment access', () => {
     it('should deny access to attachments in another tenant', async () => {
@@ -441,10 +428,8 @@ const rlsSuiteReady = await (async () => {
     });
   });
 
-  // ---- Unseen counts: entity-table read must run with tenant context (getUnseenCounts) ----
-
   describe('Unseen counts (seen-tracking RLS regression)', () => {
-    // FORCE RLS makes context-less base reads return zero, so unseen reads need tenant context.
+    // RLS hides every row from a `runtime_role` read with no tenant set: unseen reads must run with tenant context.
     type UnseenRow = { channelId: string; productType: string; unseenCount: number };
     const trackedProduct = iterableRlsProducts.find(([type]) => (appConfig.seenTrackedProductTypes as readonly string[]).includes(type));
     const [trackedType, trackedFixture] = trackedProduct ?? [undefined, undefined];
@@ -454,7 +439,7 @@ const rlsSuiteReady = await (async () => {
         userId: TEST_USER_A,
         channels: [{ id: trackedFixture?.homeChannelId ?? TEST_ORG_A, cutoff: cutoff() }],
         productTypes: appConfig.seenTrackedProductTypes,
-        // The application's scope is open here: the tenant policy alone decides what counts.
+        // The app's read filter is open here: the tenant policy alone decides what counts.
         readableWhereByType: Object.fromEntries(appConfig.seenTrackedProductTypes.map((type) => [type, sql`true`])),
       });
 
@@ -491,8 +476,6 @@ const rlsSuiteReady = await (async () => {
     });
   });
 
-  // ---- Writes on RLS tables: inside the transaction's tenant, and nowhere without one ----
-
   describe('Writes on RLS tables', () => {
     describe.each(iterableRlsProducts)('%s', (_type, fixture) => {
       it('must not insert a row for another tenant', async () => {
@@ -509,8 +492,7 @@ const rlsSuiteReady = await (async () => {
       });
 
       it('must not reach another tenant with an UPDATE or DELETE that names no row', async () => {
-        // No WHERE and no RETURNING: a statement that reads no column passes no read check, and the policy's own
-        // expression alone scopes it. The seeded row of tenant A is what an unscoped statement would touch.
+        // With no WHERE or RETURNING no read check runs: the policy's expression alone keeps tenant A's row untouched.
         expect(await rowsTouched(TEST_TENANT_EMPTY, `UPDATE ${fixture.table} SET name = 'Reached'`)).toBe(0);
         expect(await rowsTouched(TEST_TENANT_EMPTY, `DELETE FROM ${fixture.table}`)).toBe(0);
         expect(await rowsTouched('', `DELETE FROM ${fixture.table}`)).toBe(0);
@@ -567,8 +549,6 @@ const rlsSuiteReady = await (async () => {
     });
   });
 
-  // ---- Composite FK violation (tenant_id must match organization's tenant_id) ----
-
   describe('Composite foreign key enforcement', () => {
     describe.each(iterableRlsProducts)('%s', (_type, fixture) => {
       it('should reject INSERT with mismatched tenant_id / organization_id', async () => {
@@ -584,13 +564,12 @@ const rlsSuiteReady = await (async () => {
       });
     });
 
-    // Every column naming a channel below the organization carries the tenant in its key. The cases come from the
-    // hierarchy: product ancestors, a channel's own ancestors and the membership channel columns.
+    // Every column naming a channel below the organization carries the tenant in its foreign key.
     type ChannelRow = TestEntityHierarchyPlan['seedChannelRows'][number];
     // Typed wide: with no channel below the organization the filter infers `never`.
     const subOrganizationTypes: ChannelRow['channelType'][] = appConfig.channelEntityTypes.filter((type) => type !== 'organization');
 
-    /** A channel of `channelType` under `organizationId`: its row, and a plan that seeds its ancestors and then the row. */
+    /** A channel row of `channelType` under `organizationId`, with a plan that seeds its ancestors and then the row. */
     const channelOfType = (channelType: ChannelRow['channelType'], organizationId: string) => {
       const plan = buildTestEntityHierarchyPlan({ entityType: channelType, organizationId, makeChannelId: () => randomUUID() });
       const [parent] = plan.sqlChannelColumns;
@@ -625,7 +604,7 @@ const rlsSuiteReady = await (async () => {
       `);
 
     interface ChannelReferenceCase {
-      /** `<table>.<column>`, for the titles. */
+      /** `<table>.<column>`. */
       name: string;
       table: string;
       column: string;
@@ -681,8 +660,8 @@ const rlsSuiteReady = await (async () => {
       }),
     );
 
-    // The tables with membership channel columns, each as a row of tenant A; lti_resource_links needs an installation,
-    // and schema-verification checks its keys. The immutability trigger freezes the columns on all three, so none moves.
+    // Rows of tenant A; the immutability trigger freezes their membership channel columns: no case moves one.
+    // Left out: `lti_resource_links`, which needs an installation; schema-verification checks its keys.
     const membershipChannelTables = [
       {
         table: 'memberships',
@@ -733,7 +712,7 @@ const rlsSuiteReady = await (async () => {
       }),
     );
 
-    // `channel_id` has no key of its own: a CHECK ties it to the id column of its channel type, whose key holds the tenant.
+    // `channel_id` has no key of its own: a CHECK ties it to its channel type's id column, whose key holds the tenant.
     const channelIdCases = (channelType: ChannelRow['channelType'] | 'organization', localId: string, foreignId: string) =>
       membershipChannelTables.map(({ table, row }) => ({
         name: `${table} (${channelType})`,
@@ -798,7 +777,7 @@ const rlsSuiteReady = await (async () => {
     });
   });
 
-  // ---- Immutability triggers (apply regardless of role) ----
+  // Immutability triggers apply to every role.
 
   describe('Immutability triggers', () => {
     type ImmutableEntityCase = [tableName: string, column: string, entityType: string, rowId: string];
@@ -821,7 +800,7 @@ const rlsSuiteReady = await (async () => {
 
     const seededProductRowIdsByTable = new Map<string, string>(iterableRlsProducts.map(([, fixture]) => [fixture.table, fixture.rowId]));
 
-    // Product entities add organization_id. Only target rows this suite seeds.
+    // Product entities add organization_id.
     const orgProductCases: ImmutableEntityCase[] = appConfig.productEntityTypes.flatMap((entityType) => {
       const tableName = getTableName(entityTables[entityType as keyof typeof entityTables]);
       const rowId = seededProductRowIdsByTable.get(tableName);
@@ -837,7 +816,6 @@ const rlsSuiteReady = await (async () => {
     const fakeValueForColumn = (column: string): string => {
       if (column === 'created_at') return "'2000-01-01T00:00:00Z'";
       if (column === 'entity_type' || column === 'tenant_id') return "'hacked'";
-      // uuid columns: id, created_by, organization_id
       return "'00000000-0000-4000-a000-ffffffffffff'";
     };
 
@@ -950,8 +928,8 @@ const rlsSuiteReady = await (async () => {
     });
   });
 
-  // The deletion queue and the number counters take rows only from their definer triggers, which a write of the runtime
-  // role fires; the release verify refuses the runtime role an insert or update of its own there.
+  // Only definer triggers write the deletion queue and number counters, fired by a write of the runtime role.
+  // The release verify refuses the runtime role an insert or update of its own there.
   describe('Definer-fed tables', () => {
     const attachments = iterableRlsProducts.filter(([type]) => type === 'attachment');
     const numberedProducts = iterableRlsProducts.filter(([type]) => numberedProductTypes.includes(type));
@@ -984,8 +962,7 @@ const rlsSuiteReady = await (async () => {
     });
   });
 
-  // A share's short link names no tenant: `find_shared_row` is the one read across tenants, and it answers ids for an
-  // exact code, never for a pattern, a prefix or a row without one.
+  // A share link names no tenant: `find_shared_row` is the one read across tenants, and it answers an exact code only.
   describe('Share lookup', () => {
     const code = '7rls9share2x';
 
@@ -1014,9 +991,7 @@ const rlsSuiteReady = await (async () => {
     });
   });
 
-  // The notification fan-out is a worker path off the activity bus: it reads product rows on a tenant-scoped runtime
-  // transaction (tenantReadById), never on the admin connection. This pins that the runtime read sees exactly the rows
-  // admin_role sees everything as the table owner (RLS enabled, not forced), and nothing without tenant context, so the fan-out can never notify from a partial view.
+  // The fan-out reads product rows in a tenant transaction (`tenantReadById`), never on the admin connection.
   describe('Notification fan-out subject reads (worker path, runtime_role vs admin_role)', () => {
     let adminRoleDb: NodePgDatabase;
 
@@ -1043,8 +1018,7 @@ const rlsSuiteReady = await (async () => {
     });
   });
 
-  // CDC stamps seq as `admin_role` with no tenant context. The role has no BYPASSRLS (managed providers
-  // cannot grant it); it bypasses because it owns the RLS tables and RLS is never forced.
+  // Managed providers cannot grant BYPASSRLS: `admin_role` bypasses RLS by owning the tables, which never force RLS.
   describe('CDC seq stamping (admin_role as owner, RLS enabled and not forced)', () => {
     let adminRoleDb: NodePgDatabase;
 
@@ -1078,7 +1052,7 @@ const rlsSuiteReady = await (async () => {
       );
       expect(before, 'admin_role must see the product row (owner bypass)').toHaveLength(1);
 
-      // bigint columns come back as strings from node-pg; coerce
+      // node-pg returns a bigint column as a string.
       const newSeq = Number(before[0].seq ?? 0) + 1;
       const updateResult = await adminRoleDb.execute(sql.raw(`UPDATE ${fixture.table} SET seq = ${newSeq} WHERE id = '${fixture.rowId}'`));
 

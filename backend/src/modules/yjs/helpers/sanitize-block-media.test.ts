@@ -38,7 +38,7 @@ describe('sanitizeBlockMediaUrls', () => {
     expect(result.blankedBlocks).toBe(bypasses.length);
     const urls = (JSON.parse(result.description) as { props: { url?: string } }[]).map((block) => block.props.url);
     expect(urls).toEqual([undefined, ...bypasses.map(() => ''), ownKey]);
-    // The sanitized document passes on its own: a blank url holds no reference.
+    // A second pass blanks nothing: a blank url holds no reference.
     expect(sanitizeBlockMediaUrls(result.description, ctx).sanitized).toBe(false);
   });
 

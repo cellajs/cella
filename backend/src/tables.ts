@@ -18,23 +18,19 @@ export type TableWithIdAndSlug = TableWithId & { slug: PgColumn };
 /** A table the entity resolvers read by id, or by slug when it has one. */
 export type ResolvableTable = TableWithId | TableWithIdAndSlug;
 
-/** Resolves a pinned map of lazy table getters, keeping each key's exact table type. */
+/** Calls each lazy table getter; the cast keeps each key's exact table type. */
 function resolveTables<T extends Record<string, () => AnyPgTable>>(getters: T) {
   return Object.fromEntries(Object.entries(getters).map(([type, get]) => [type, get()])) as { [K in keyof T]: ReturnType<T[K]> };
 }
 
-/**
- * Entity-to-table mapping, derived from the pinned `channel-tables.app.ts` and `product-tables.app.ts`
- * lists plus `user`, the one entity that is neither. `satisfies` enforces shape without widening keys.
- */
+/** Entity-to-table mapping: the pinned channel and product table lists plus `user`, the one entity that is neither. */
 export const entityTables = {
   user: usersTable,
   ...resolveTables(channelTables),
   ...resolveTables(productTables),
 } as const satisfies Record<string, ResolvableTable>;
 
-// The engine reads `publishedAt` of every row whose type declares drafts, and a draft column of a type that declares none
-// would read as published: a product type declares drafts exactly when its table carries the column.
+// Drafts on a type that declares none read as published: the engine reads `publishedAt` only where drafts are declared.
 for (const productType of hierarchy.productTypes) {
   const hasColumn = 'publishedAt' in entityTables[productType];
   if (hasColumn !== hierarchy.canDraft(productType)) {
@@ -74,14 +70,14 @@ export function getEntityTable<T extends keyof typeof entityTables>(entityType: 
   return entityTables[entityType];
 }
 
-/** One table converted to native range partitions by the retention side-effect migration; `apply_retention()` drops what is past its period. */
+/** A table the retention side-effect migration converts to native range partitions. */
 export interface PartitionConfig {
   name: string;
   /** What the rows are, as the retention schedule names them. */
   what: string;
   /** Column to partition by; must be NOT NULL and part of the primary key. */
   partitionColumn: string;
-  /** Partition interval in days, weeks or months (e.g., '1 week'): a partition drops whole, so a row outlives its period by up to one. */
+  /** In days, weeks or months ('1 week'); a partition drops whole: a row outlives its period by up to one interval. */
   interval: string;
   /** The `appConfig.retention` key after which a partition drops; null keeps every partition. */
   period: RetentionKey | null;
@@ -89,22 +85,16 @@ export interface PartitionConfig {
   anchor: RetentionAnchor;
 }
 
-/**
- * App partition entry (`appPartitionConfigs` in product-tables.app.ts): the Drizzle table stands in for `name`. The
- * parity test then checks the same schema the migration converts.
- */
+/** App partition entry (`appPartitionConfigs` in product-tables.app.ts): the Drizzle table stands in for `name`. */
 export type AppPartitionConfig = Omit<PartitionConfig, 'name'> & { table: AnyPgTable };
 
 /** A table privilege the runtime role's grant map (`classifyRlsTables` in the RLS migration) gives. */
 export type RuntimePrivilege = 'SELECT' | 'INSERT' | 'UPDATE' | 'DELETE';
 
-/** A per-user cap of `appConfig`, such as `maxDevicesPerUser`. */
+/** A per-user cap of `appConfig`. */
 export type RetentionCap = Extract<keyof typeof appConfig, `max${string}PerUser`>;
 
-/**
- * A plain table the retention procedure sweeps row by row. `aged` renders the SQL condition under which a row goes from
- * the rule's period, as an interval literal (`after`), and from its cap: the retention schedule states what the SQL applies.
- */
+/** A plain table the retention procedure sweeps row by row; `after` in `aged` is an interval literal. */
 export interface SweepRule {
   table: string;
   /** What the rows are, as the retention schedule names them. */
@@ -112,16 +102,12 @@ export interface SweepRule {
   /** The `appConfig.retention` key; null for a rule bound to its anchor alone, whose `after` is 0 days. */
   period: RetentionKey | null;
   anchor: RetentionAnchor;
-  /** For anchor `cap`: the least recent rows beyond it go. */
+  /** For anchor `cap`: the least recent rows beyond the cap go. */
   cap?: RetentionCap;
   aged: (limits: { after: string; cap: number }) => string;
 }
 
-/**
- * Live rows of a product table that age out as tombstones: the retention procedure soft-deletes them as the server, a
- * delete the stream carries, and queues their stored files for the cleanup. The tombstone goes after the deleted-items
- * period, as every product's does. `aged` renders the condition from the rule's period (`after`).
- */
+/** Product rows that age out: the retention procedure soft-deletes them and queues their stored files for cleanup. */
 export interface ExpiryRule {
   entityType: ProductEntityType;
   what: string;

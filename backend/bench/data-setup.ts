@@ -17,7 +17,6 @@ setMockContext('loadtest');
 const __dirname = import.meta.dirname ?? dirname(fileURLToPath(import.meta.url));
 const SEEDS_DIR = resolve(__dirname, 'seeds');
 
-/** Imports every `*.bench.ts` under seeds/ so each self-registers, with no barrel or data-setup edit. */
 async function loadBenchEntities(): Promise<void> {
   for (const file of readdirSync(SEEDS_DIR)
     .filter((f) => f.endsWith('.bench.ts'))
@@ -28,10 +27,7 @@ async function loadBenchEntities(): Promise<void> {
 
 const { Pool } = pg;
 
-// ── Configuration ──────────────────────────────────────────────────────────
 const QUERY_TIMEOUT_MS = 60_000;
-
-// ── Spinner helpers ────────────────────────────────────────────────────────
 
 let spinner: Ora | null = null;
 
@@ -52,8 +48,6 @@ function failSpinner(text: string) {
 function updateSpinner(text: string) {
   if (spinner) spinner.text = text;
 }
-
-// ── Helpers ────────────────────────────────────────────────────────────────
 
 async function runBenchSeed(pool: pg.Pool, db: DB, seed: BenchSeed, now: string): Promise<void> {
   const name = getBenchSeedName(seed);
@@ -79,7 +73,7 @@ async function runBenchSeed(pool: pg.Pool, db: DB, seed: BenchSeed, now: string)
 async function cleanLoadtestData(pool: pg.Pool) {
   startSpinner('cleaning existing bench data...');
 
-  // FK trigger checks off for this session: deleting bench users otherwise runs a SET NULL cascade and full-table scan per FK constraint.
+  // Skips FK triggers: deleting bench users otherwise runs a SET NULL cascade and a full-table scan per FK.
   const client = await pool.connect();
   try {
     await client.query(`SET session_replication_role = 'replica'`);
@@ -95,7 +89,7 @@ async function cleanLoadtestData(pool: pg.Pool) {
   succeedSpinner('existing bench data cleaned');
 }
 
-/** Seeds deterministic bench data through backend/mocks generators. Idempotent: existing bench data is cleaned before re-seeding. Run with `pnpm --filter backend bench:seed`. */
+/** Idempotent: existing bench data is cleaned before re-seeding. */
 async function seed() {
   const pool = new Pool({ connectionString: DB_URL, statement_timeout: QUERY_TIMEOUT_MS });
   const db = createPgConnection(DB_URL, { max: 1 });
@@ -124,7 +118,6 @@ async function seed() {
   }
 }
 
-/** Deletes all bench data without reseeding. Run with `pnpm --filter backend bench:teardown`. */
 async function teardown() {
   const pool = new Pool({ connectionString: DB_URL, statement_timeout: QUERY_TIMEOUT_MS });
 
@@ -139,8 +132,6 @@ async function teardown() {
     await pool.end();
   }
 }
-
-// ── CLI entry point ────────────────────────────────────────────────────────
 
 const isTeardown = process.argv.includes('--teardown');
 

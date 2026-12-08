@@ -13,7 +13,7 @@ const tenantOfTransaction = async (db: DbOrTx) => {
   return rows[0].tenantId;
 };
 
-/** A client's organization id only selects among the tenants its actor is admitted to (MULTI_TENANCY.md, Tenant helpers). */
+/** A client's organization id only selects among the tenants its actor is admitted to. */
 describe('the organization selector of the tenant helpers', async () => {
   const call = await createAppClient();
   let acmeOrganizationId: string;
@@ -21,7 +21,7 @@ describe('the organization selector of the tenant helpers', async () => {
   let ada: ActorContext;
   let mallory: ActorContext;
 
-  // A route without tenantGuard hands the helpers its actor alone; the tenant model and preconditions stay absent (test mock).
+  // Test mock: a route without `tenantGuard` hands the helpers its actor alone, with no tenant model or preconditions.
   const contextOf = async (userId: string, ownTenantId: string) =>
     ({
       var: {

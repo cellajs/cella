@@ -16,25 +16,22 @@ import type { YjsMaterializeBody } from '#/modules/yjs/yjs-schema';
 import { membershipActorVars } from '#/permissions/access';
 import { log } from '#/utils/logger';
 
-/** The editors, the tenant and the organization are read on the base pool: the relay calls without a request context. */
+/** Editors, tenant and organization are read on the base pool: the relay calls without a request context. */
 const dbCtx = { var: { db: baseDb } };
 
-/** The description is stored; `sanitized` when media URLs were blanked. */
+/** `sanitized` when media URLs were blanked before the description was stored. */
 interface MaterializeDescriptionResult {
   sanitized: boolean;
 }
 
 /**
- * Persists a Yjs collab description; called by the Yjs relay on the internal listener. The tenant and organization come
- * from the entity row: a row missing from the named tenant is gone (410, so the relay deletes the document's rows),
- * another organization is refused (403), and a description nested past the depth bound too (400 `nested_too_deep`).
- * The write is credited to the newest editor who may still update the
- * entity, through the entity's materializer, which runs the normal update operation and its permission check. When
- * no editor may, or the tenant is suspended or archived, the write is refused (403) and the relay keeps the edits. A server-origin row of the document's log
- * outside `serverRowIds` is an outside write committed after the relay read its window: the write is refused (409), so
- * it never overwrites that write, and the relay retries with a window that holds it. An archived home channel refuses
- * nothing here: the context states an empty set of archived channel ids. Edits in flight when the channel was archived
- * still save.
+ * Saves the relay's description through the entity's update op, credited to the newest editor that op permits.
+ * An archived home channel refuses nothing here: edits in flight when the channel was archived still save.
+ * @throws AppError 410 when the row is gone from the named tenant: the relay then deletes the document's rows.
+ * @throws AppError 403 for another organization.
+ * @throws AppError 403 for a suspended or archived tenant, or when no editor may update: the relay keeps the edits.
+ * @throws AppError 409 when the log holds an outside write missing from `serverRowIds`, which the save would overwrite.
+ * @throws AppError 400 `nested_too_deep` for a description nested past the depth bound.
  */
 export async function materializeDescriptionOp(input: YjsMaterializeBody): Promise<MaterializeDescriptionResult> {
   const { entityType } = input;
@@ -49,7 +46,7 @@ export async function materializeDescriptionOp(input: YjsMaterializeBody): Promi
   if (row.organizationId !== input.organizationId) {
     throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { reason: 'Organization does not match the entity' } });
   }
-  // Named for the relay, which takes any other 400 for one that can pass, and before the walk below recurses once per level.
+  // Typed apart: the relay retries any other 400. Checked before the walk below, which recurses once per level.
   if (nestsTooDeep(input.description)) throw new AppError(400, 'nested_too_deep', 'warn', { entityType });
 
   const { description, sanitized, blankedBlocks } = sanitizeBlockMediaUrls(input.description, { organizationId: row.organizationId });
@@ -61,9 +58,9 @@ export async function materializeDescriptionOp(input: YjsMaterializeBody): Promi
     loadTenant(row.tenantId),
     resolveEntity(dbCtx, { entityType: 'organization', identifier: row.organizationId, tenantId: row.tenantId }),
   ]);
-  // The entity row's foreign keys hold both, so a miss is a tenant removed since that read.
+  // The entity row's foreign keys reference both: a miss means the tenant was removed after the row was read.
   if (!tenant || !organization) throw gone();
-  // As `tenantGuard` refuses every request to a tenant that serves no one; the relay keeps the edits and retries.
+  // Refuses a tenant that serves no one, like `tenantGuard` does for every request.
   const tenantStatus = tenantRefusal(tenant);
   if (tenantStatus) throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { resource: 'tenant', tenantStatus } });
 
@@ -73,8 +70,7 @@ export async function materializeDescriptionOp(input: YjsMaterializeBody): Promi
     const bindings = memberships.filter((membership) => membership.userId === editorId);
     const membership = bindings.find((binding) => binding.organizationId === organization.id && binding.channelType === 'organization') ?? null;
 
-    // This editor in the organization, as the guards set a request's context, with no system-administrator bypass,
-    // matching relay authorization.
+    // The editor's organization context with no system-admin bypass, matching the relay's authorization.
     const ctx: YjsMaterializerContext = {
       var: {
         user,
@@ -90,8 +86,8 @@ export async function materializeDescriptionOp(input: YjsMaterializeBody): Promi
     };
 
     try {
-      // An stx without `replayed` takes a fresh server HLC. The window reaches the yjs module's `<type>.updated`
-      // handler, which checks it under the entity row lock.
+      // An stx without `replayed` takes a fresh server HLC.
+      // The yjs module's `<type>.updated` handler checks this window under the entity row lock.
       await yjsMaterializeWindow.run({ entityId: input.entityId, serverRowIds: input.serverRowIds }, () =>
         materializer(ctx, input.entityId, { ops: { description }, stx: { mutationId: uuidv7(), sourceId: 'yjs-relay', fieldTimestamps: {} } }),
       );

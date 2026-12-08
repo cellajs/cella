@@ -13,11 +13,7 @@ import { log } from '#/utils/logger';
 const dbCtx = { var: { db: baseDb } };
 
 /**
- * A platform's login initiation (1EdTech Security Framework 1.1, section 5.1.1). Finds the active connection by issuer
- * and client id (without a client id, the issuer's only one), issues a one-use `lti-nonce` and answers the exchange
- * that keeps its value in the frame's own storage, or in platform storage where the platform names a frame, then sends
- * the browser to the stored authorization endpoint with the authentication request. Nothing of the address comes from
- * the request: the redirect is the registered launch address, and the hints go back as received.
+ * A login initiation (1EdTech Security Framework 1.1, section 5.1.1); no redirect address comes from the request.
  * @throws AppError 401 `lti_platform_unknown` for an issuer and client id of no active connection, 401
  *   `lti_launch_invalid` without a login hint.
  */
@@ -28,7 +24,6 @@ export async function initiateLtiLoginOp(params: z.infer<typeof ltiLoginParamsSc
   if (connections.length !== 1) throw new AppError(401, 'lti_platform_unknown', 'warn', { meta: { issuer: issuer ?? null } });
   const [connection] = connections;
   const authorization = new URL(connection.config.authorizationEndpoint);
-  // An empty frame name names no frame.
   const target = params.lti_storage_target || undefined;
 
   if (!loginHint) throw new AppError(401, 'lti_launch_invalid', 'warn', { meta: { rule: 'login_hint', connectionId: connection.id } });

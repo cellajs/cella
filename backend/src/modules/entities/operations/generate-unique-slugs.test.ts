@@ -2,13 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DbContext } from '#/core/context';
 import { slugFromName } from '#/utils/slug';
 
-/** The slugs the database holds. */
 const stored = new Set<string>();
 vi.mock('#/modules/entities/operations/check-slug', () => ({ checkSlugAvailable: async (_ctx: unknown, slug: string) => !stored.has(slug) }));
 
 const { generateUniqueSlugs } = await import('#/modules/entities/operations/generate-unique-slugs');
 
-// The slug check is mocked, so no connection is read.
+// The slug check is mocked: no connection is read.
 const ctx = {} as DbContext;
 const organizationLookup = { entityType: 'organization', tenantId: 'tenant' } as const;
 const validSlug = /^[a-z0-9]+(-{0,3}[a-z0-9]+)*$/;

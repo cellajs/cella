@@ -17,11 +17,7 @@ import { clearSecurityTestData, createTestTenant, type TestTenant } from './help
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
-/**
- * A share link answers one 404 page for every link that opens nothing: whoever holds a link learns nothing from changing
- * its label or a character, and nothing tells an ended share, a deleted or unpublished row, a tenant that serves no
- * public read or a 7-character channel link apart from a code that never existed.
- */
+/** Every share link that opens nothing answers the same 404 page as a code that never existed. */
 describe('Share links', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');

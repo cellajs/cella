@@ -1,14 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
-/** A one-key document, as an update. */
 function mapUpdate(key: string, value: unknown): Uint8Array {
   const doc = new Y.Doc();
   doc.getMap('data').set(key, value);
   return Y.encodeStateAsUpdate(doc);
 }
 
-/** The keys a state holds. */
 function readMap(state: Uint8Array): Record<string, unknown> {
   const doc = new Y.Doc();
   Y.applyUpdate(doc, state);

@@ -5,14 +5,11 @@ export const defaultHeaders = { 'Content-Type': 'application/json', 'x-forwarded
 
 export const signUpUser = { email: 'test-user@example.com' };
 
-/**
- * The organization's most privileged role and the plain member's, its default role, read from the hierarchy: `admin`
- * and `member` in the template. An app with other role names runs every test unchanged.
- */
+/** The organization's most privileged and default roles; tests run unchanged in an app with other role names. */
 export const adminRole = hierarchy.getMostPrivilegedRole('organization');
 export const memberRole = hierarchy.getDefaultRole('organization');
 
-/** A config value as a test may set it: the literal types `satisfies` gives the defaults are widened. */
+/** Widens the literal types that `satisfies` gives the config defaults. */
 type Settable<T> = T extends string
   ? string
   : T extends number
@@ -24,9 +21,8 @@ type Settable<T> = T extends string
         : T;
 
 /**
- * Sets fields of a config object (`appConfig`, `appConfig.has`, `env`) and returns what puts the old values back. Each
- * test file loads its own modules, so an override for a whole file needs no restore; one test hands the result to
- * `onTestFinished`, one describe block sets it in `beforeAll` and restores it in `afterAll`.
+ * Sets fields of a config object.
+ * @returns A restore function; a file-wide override skips it, since each test file loads its own modules.
  */
 export function overrideConfig<T extends object>(target: T, overrides: { [K in keyof T]?: Settable<T[K]> }) {
   const before = new Map(Object.keys(overrides).map((key) => [key, Reflect.get(target, key)]));
@@ -39,10 +35,10 @@ export function overrideConfig<T extends object>(target: T, overrides: { [K in k
   };
 }
 
-/** Transloadit keys a test sets on `env` with `overrideConfig`; a test signs as Transloadit with the secret. */
+/** Transloadit keys a test sets on `env`; the secret lets a test sign as Transloadit. */
 export const transloaditTestKeys = { TRANSLOADIT_KEY: 'test-transloadit-key', TRANSLOADIT_SECRET: 'test-transloadit-secret' };
 
-/** Transloadit's answer to an Assembly create: the job, uploading. */
+/** Transloadit's response to creating an Assembly that is still uploading. */
 export const assemblyCreatedAnswer = (assemblyId: string) =>
   new Response(
     JSON.stringify({

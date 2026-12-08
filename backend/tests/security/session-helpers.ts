@@ -20,7 +20,7 @@ export interface TestSession {
 
 export const asSession = (id: string, cookie: string): TestSession => ({ id, cookie, headers: { ...defaultHeaders, Cookie: cookie } });
 
-/** A live session row and the signed cookie that presents it; the options are `insertTestSession`'s. */
+/** A live session row and the signed cookie that presents it. */
 export async function insertSession(
   user: { id: string },
   opts: { kind?: SessionKind; ageMs?: number; expiresInMs?: number } = {},
@@ -32,7 +32,7 @@ export async function insertSession(
 /** A session signed in an hour ago, past the step-up window: its sign-in no longer proves the user present. */
 export const insertStaleSession = (user: { id: string }) => insertSession(user, { ageMs: 60 * 60 * 1000 });
 
-/** Stamps a session stepped up by `via`, as a step-up does; returns it with the step-up cookie the stamp counts with. */
+/** Stamps a session stepped up by `via` and returns the session with the step-up cookie the stamp counts with. */
 export async function stampSteppedUp(user: { id: string }, session: TestSession, via: StepUpProof): Promise<TestSession> {
   const { raw, hash } = newHashedToken();
   await updateSessionSteppedUp({ var: { db } }, { id: session.id, userId: user.id, via, secretHash: hash });
@@ -52,11 +52,11 @@ export async function askStepUpCode(session: TestSession) {
   return code;
 }
 
-/** The session's browser after `response`: it keeps the cookies the response set, a step-up cookie included. */
+/** Gives the session's browser the cookies `response` set, a step-up cookie included. */
 export const keepCookiesOf = (session: TestSession, response: Response) =>
   Object.assign(session, asSession(session.id, cookiesAfter(session.cookie, response)));
 
-/** A step-up through the emailed code, entered on the session that asked for it, whose browser keeps the step-up cookie. */
+/** Steps up the session with the code emailed to it; the session's browser keeps the step-up cookie. */
 export async function stepUpByEmail(session: TestSession) {
   const code = await askStepUpCode(session);
   const call = await createAppClient();
@@ -65,13 +65,12 @@ export async function stepUpByEmail(session: TestSession) {
   keepCookiesOf(session, response);
 }
 
-/** GET /me from a browser holding `cookie`. */
 const meWith = async (cookie: string) => (await createAppClient())(getMe, { headers: { ...defaultHeaders, Cookie: cookie } });
 
 /** Warms the auth cache for a session: the next request hits the cached entry, not the database. */
 export const warmSession = async ({ cookie }: { cookie: string }) => expect((await meWith(cookie)).response.status).toBe(200);
 
-/** A browser holding `cookie` is refused as signed out, with this error type, one the client signs out on. */
+/** A browser holding `cookie` gets a 401 with `type`, an error type the client signs out on. */
 export const expectSignedOut = async (cookie: string, type: SessionLostType) => expectRefusal(await meWith(cookie), 401, type);
 
 /** The session behind a cookie's token: a row stores the token's hash only. */
@@ -87,7 +86,7 @@ const sessionIdFor = async (token: string) => {
 /** The token inside a signed cookie pair: the sealed value is `<token>.<expiresAt>.<mac>`. */
 const tokenOf = (pair: string) => decodeURIComponent(pair.slice(pair.indexOf('=') + 1)).split('.')[0];
 
-/** The session a response set, as the browser then presents it. */
+/** The session whose cookie a response set. */
 export async function sessionSetBy(response: Response): Promise<TestSession> {
   const pair = setCookiePair(response, 'session');
   return asSession(await sessionIdFor(tokenOf(pair)), pair);
@@ -97,7 +96,6 @@ export interface OpenStream {
   sessionId: string;
   /** The server-sent events so far, in arrival order, the keepalive `ping` events included. */
   events: { event: string; data: string }[];
-  /** True once the server ended the response. */
   ended: () => boolean;
   cancel: () => Promise<void>;
 }
@@ -135,7 +133,7 @@ export function readStream(response: Response, sessionId: string): OpenStream {
   return stream;
 }
 
-/** Opens the stream with a session, as the browser's EventSource does, and waits until the server registered it. */
+/** Opens the stream with a session and waits until the server registered its subscriber. */
 export async function openStream(userId: string, session: TestSession): Promise<OpenStream> {
   const { baseApp } = await import('#/routes');
   const response = await baseApp.request('http://localhost/me/stream', { headers: session.headers });
@@ -148,14 +146,11 @@ export async function openStream(userId: string, session: TestSession): Promise<
 
 export interface UnreadStream {
   sessionId: string;
-  /** Whether the server ended the response within `ms`: the one event it buffered comes out, then the end. */
+  /** Whether the server ended the response within `ms`, after the one event the server buffered. */
   endsWithin: (ms: number) => Promise<boolean>;
 }
 
-/**
- * Opens the stream as a client that stopped reading: the server's first event is buffered, and every later write
- * waits for a reader that never comes, as it does once a real client's socket buffers are full.
- */
+/** Opens the stream as a client that stopped reading: every write after the first event waits for a reader. */
 export async function openUnreadStream(userId: string, session: TestSession): Promise<UnreadStream> {
   const { baseApp } = await import('#/routes');
   const response = await baseApp.request('http://localhost/me/stream', { headers: session.headers });

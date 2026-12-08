@@ -29,7 +29,6 @@ interface ProcessSummary {
   cpuMeanPct: number;
   cpuMaxPct: number;
   rssMaxMb: number;
-  /** Most connections the process held to the database at once. */
   dbConnectionsMax: number;
 }
 
@@ -70,7 +69,7 @@ function cpuSeconds(time: string): number {
   return days * 86_400 + rest.split(':').reduce((total, part) => total * 60 + Number(part), 0);
 }
 
-/** The container publishing the database port, for `docker stats`; null without docker or a match. */
+/** The container publishing the database port; null without docker or a match. */
 async function dbContainerName(dbUrl: string): Promise<string | null> {
   const port = new URL(dbUrl).port || '5432';
   try {
@@ -134,11 +133,7 @@ export async function walBytesBetween(pool: pg.Pool, from: DbCounters, to: DbCou
 const mean = (values: number[]) => (values.length === 0 ? 0 : values.reduce((a, b) => a + b, 0) / values.length);
 const max = (values: number[]) => values.reduce((a, b) => Math.max(a, b), 0);
 
-/**
- * Samples the running stack while a scenario runs: CPU and RSS of each process (by the port it listens on), the
- * database connections each holds, the database container's CPU, and pg_stat_activity's sessions and wait events.
- * Every source is optional: without lsof, docker or a target's process, its numbers stay empty.
- */
+/** Samples the running stack during a scenario; without lsof, docker or a target's process, that source stays empty. */
 export async function startStackSampler(targets: ProcessTarget[], dbUrl: string) {
   const pool = new pg.Pool({ connectionString: dbUrl, max: 2 });
   const pids = await Promise.all(targets.map((t) => pidOnPort(t.port)));
@@ -223,7 +218,6 @@ export async function startStackSampler(targets: ProcessTarget[], dbUrl: string)
     });
   };
 
-  /** Runs `fn` every `ms` until stopped, never overlapping itself. */
   const loop = (ms: number, fn: () => Promise<void>) =>
     (async () => {
       while (!stopped) {

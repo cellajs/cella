@@ -24,7 +24,6 @@ vi.mock('#/modules/user/user-queries', async (importOriginal) => {
   };
 });
 
-/** Whether MFA is on, and how many factors of each kind the account holds. */
 const stateOf = async (userId: string) => {
   const [user] = await db.select({ mfaRequired: usersTable.mfaRequired }).from(usersTable).where(eq(usersTable.id, userId));
   const totps = await db.select().from(totpsTable).where(eq(totpsTable.userId, userId));
@@ -32,10 +31,7 @@ const stateOf = async (userId: string) => {
   return { mfaRequired: user.mfaRequired, totps: totps.length, passkeys: passkeys.length };
 };
 
-/**
- * Whether some query waits for a lock another transaction holds. Called inside the toggle's request, it reads on the
- * owner connection the helpers open at import.
- */
+/** Runs inside the toggle's request, on the `adminDb` connection the helpers open at import. */
 const aQueryWaitsForALock = async () => {
   const result = await adminDb.execute<{ waiting: number }>(
     sql`select count(*)::int as waiting from pg_locks join pg_stat_activity using (pid) where not granted and datname = current_database()`,
@@ -48,14 +44,10 @@ afterEach(async () => {
   await clearSecurityTestData();
 });
 
-/**
- * MFA keeps both factors (`mfaFactorRules`). Turning MFA on and deleting a factor check each other's work, so they must
- * take turns: otherwise each passes its check against the state before the other one's write.
- */
+/** Enabling MFA and deleting a factor take turns, since each checks a state the other writes (`mfaFactorRules`). */
 describe('MFA factor rules under concurrent requests', async () => {
   const call = await createAppClient();
 
-  /** An account with a passkey and an authenticator app, MFA off, and a session that stepped up. */
   async function userWithBothFactors() {
     const user = await createTotpUser(`race-${nanoid(8)}@security-test.com`);
     await db.update(usersTable).set({ mfaRequired: false }).where(eq(usersTable.id, user.id));
@@ -66,8 +58,7 @@ describe('MFA factor rules under concurrent requests', async () => {
   it('must not leave MFA on with one factor via deleting the authenticator app while the toggle writes', async () => {
     const { user, headers } = await userWithBothFactors();
 
-    // The delete arrives after the toggle checked the factors under its lock, before it writes: it waits for the lock
-    // and then finds MFA on.
+    // The delete arrives between the toggle's locked check and its write, waits for the lock, then finds MFA on.
     let deleteStatus: Promise<number> | undefined;
     hooks.beforeWrite = async () => {
       let settled = false;

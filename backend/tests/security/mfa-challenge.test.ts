@@ -22,10 +22,7 @@ setTestConfig({ enabledAuthStrategies: ['passkey', 'totp'] });
 
 afterEach(async () => await clearSecurityTestData());
 
-/**
- * A second-factor challenge stands for one sign-in. It ends when its factor verifies, so a copy of its cookie cannot
- * open a second session, and only then: a wrong code leaves it open for the next try.
- */
+/** A second-factor challenge ends when its factor verifies, and only then: a copied cookie opens no second session. */
 describe('Second-factor challenge', async () => {
   const call = await createAppClient();
 
@@ -40,7 +37,7 @@ describe('Second-factor challenge', async () => {
     expect(first.response.status).toBe(204);
     expect(cookieChange(first.response, 'session')).toBe('set');
 
-    // The cookie the browser held, sent again with a right code: the challenge is spent.
+    // The browser's cookie, sent again with a right code, finds the challenge spent.
     const replay = await totpSignIn(totpCode(), mfaCookie);
     await expectRefusal(replay, 401, 'confirm-mfa_not_found');
     expect(cookieChange(replay.response, 'session')).toBeUndefined();
@@ -74,7 +71,7 @@ describe('Second-factor challenge', async () => {
     expect(first.response.status).toBe(204);
     expect(cookieChange(first.response, 'session')).toBe('set');
 
-    // The cookie the browser held gets no passkey challenge any more, so its answer carries none.
+    // The spent cookie gets no new passkey challenge: the replay has no challenge to sign.
     const replay = await passkeySignIn(passkey.assert('no-challenge', { counter: 2 }), mfaCookie, 'mfa');
     await expectRefusal(replay, 401, 'confirm-mfa_not_found');
     expect(cookieChange(replay.response, 'session')).toBeUndefined();
@@ -87,7 +84,6 @@ describe('Second-factor challenge', async () => {
     const mfaToken = await createMfaToken(user);
     const mfaCookie = authCookie('confirm-mfa', mfaToken);
 
-    /** Answers a fresh MFA passkey challenge with the response `sign` makes for it. */
     const answer = async (sign: (challenge: string) => PasskeyAssertion) => {
       const issued = await passkeyChallenge('mfa', mfaCookie);
       return passkeySignIn(sign(issued.challenge), `${mfaCookie}; ${issued.cookie}`, 'mfa');

@@ -43,7 +43,6 @@ describe('SQL ≍ JS path parity on a live deep-chain table', () => {
     const projectRows = [
       { id: 'p1', organizationId: 'o1', courseId: 'c1', courseSectionId: 's1' },
       { id: 'p2', organizationId: 'o1', courseId: null, courseSectionId: null },
-      // Sparse chain: course null but section set.
       { id: 'p3', organizationId: 'o1', courseId: null, courseSectionId: 's9' },
     ];
     for (const row of projectRows) {

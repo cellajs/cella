@@ -14,7 +14,7 @@ export const totpsTable = snakeCase.table(
       .references(() => usersTable.id, { onDelete: 'cascade' })
       .$type<UserId>(),
     secret: varchar({ length: maxLength.field }).notNull(),
-    /** The time step of the newest code that verified. A code verifies only for a later step, so each counts once. */
+    /** The newest verified code's time step; only a later step verifies, which makes each code count once. */
     lastUsedStep: bigint({ mode: 'number' }),
     createdAt: timestampColumns.createdAt,
   },

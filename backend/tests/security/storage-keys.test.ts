@@ -20,18 +20,14 @@ overrideConfig(appConfig.has, { uploads: true });
 /** The storage key an upload for `tenant`'s user lands on: the upload token's `<organizationId>/<userId>` prefix. */
 const keyOf = (tenant: TestTenant, name: string) => `${tenant.organization.id}/${tenant.user.id}/${name}`;
 
-/**
- * An attachment row names the object the backend signs for it. The key and bucket come from the client, so the server
- * must hold them to the uploader's own prefix and the app's buckets: otherwise a user plants another tenant's or another
- * member's key on their own row and presigns it.
- */
+/** A user must not plant another tenant's or member's storage key on their own attachment row and presign it. */
 describe('Attachment storage keys', async () => {
   const call = await createAppClient();
   let victim: TestTenant;
   let attacker: TestTenant;
   let attackerPlan: TestEntityHierarchyPlan;
 
-  /** A create body in the attacker's organization; `claims` are storage fields the client may send, the server decides. */
+  /** `claims` are storage fields the client may send but the server decides. */
   const bodyFor = (id: string, keys: { original: string; preview?: string }, claims: { bucketName?: string; publicBucket?: boolean } = {}) =>
     attachmentBody(id, attackerPlan, { keys, ...claims });
 
@@ -112,7 +108,7 @@ describe('Attachment storage keys', async () => {
     }
   });
 
-  /** Stores the row again with `original` as its key, as an insert that skipped the key check would: no update changes a stored key. */
+  /** Reinserts the row with `original` as its key, as an unchecked insert would: no update changes a stored key. */
   const plantKeys = async (id: string, original: string) => {
     const [row] = await adminDb.delete(attachmentsTable).where(eq(attachmentsTable.id, id)).returning();
     return adminDb
@@ -146,7 +142,7 @@ describe('Attachment storage keys', async () => {
     const id = generateId();
     const claims = { bucketName: 'another-apps-bucket' };
     const { response } = await create(bodyFor(id, { original: keyOf(attacker, 'own.pdf') }, claims));
-    // The server decides the bucket: the claim is ignored and the row names the app's private bucket.
+    // The server decides the bucket and ignores the claim.
     expect(response.status).toBe(201);
     expect(await storageOf(id)).toEqual(privateStorage);
   });
@@ -162,7 +158,7 @@ describe('Attachment storage keys', async () => {
   it('must not sign a planted key already stored on a row via presignAttachmentUrls', async () => {
     const id = generateId();
     expect((await create(bodyFor(id, { original: keyOf(attacker, 'own.pdf') }))).response.status).toBe(201);
-    // A row written before keys were checked: the presign boundary refuses it on its own.
+    // A row written before keys were checked: presign refuses the planted key without the create check.
     expect(await plantKeys(id, keyOf(victim, 'contract.pdf'))).toHaveLength(1);
 
     const { data, response } = await presign(id);

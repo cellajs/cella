@@ -5,33 +5,27 @@ import type { LtiInstallationModel } from '#/modules/lti-platform/lti-installati
 import type { LtiResourceLinkModel } from '#/modules/lti-platform/lti-resource-links-db';
 import type { ServiceAccountModel } from '#/modules/service-accounts/service-accounts-db';
 
-/**
- * The LTI context a resource link launches as: its own channel, with the LIS context types `ltiContextTypes` gives its
- * type; null when that type is no context. A launch names it, and the installation reads its people.
- */
+/** The LTI context a resource link launches as: its own channel and LIS context types, or null for a type with none. */
 export const linkContext = ({ channelType, channelId }: Pick<LtiResourceLinkModel, 'channelType' | 'channelId'>) => {
   const types = ltiContextTypes(channelType);
   return types && { channelType, channelId, types };
 };
 
-/**
- * Whether a channel type holds LTI tabs: a type the app makes an LTI context, and the organization, whose tabs launch
- * without a context when it is none.
- */
+/** Whether a channel type holds LTI tabs: an LTI context type, or the organization even when it is no context. */
 export const holdsLtiTabs = (channelType: ChannelEntityType) => channelType === 'organization' || !!ltiContextTypes(channelType);
 
-/** The channel types that hold LTI tabs (`holdsLtiTabs`): those an admin may allow an LTI tool in. */
+/** The channel types an admin may allow an LTI tool in. */
 export const ltiTabChannelTypes = appConfig.channelEntityTypes.filter(holdsLtiTabs);
 
 interface LtiTabFacts {
   link: Pick<LtiResourceLinkModel, 'enabled' | 'channelType' | 'channelId'>;
   account: Pick<ServiceAccountModel, 'status'>;
   installation: Pick<LtiInstallationModel, 'channelTypes'>;
-  /** The organization's archived channels, as `orgGuard` or `loadArchivedChannelIds` reads them. */
+  /** The organization's archived channel ids, from `orgGuard` or `loadArchivedChannelIds`. */
   archivedChannelIds: ReadonlySet<string>;
 }
 
-/** Why a tab does not open, or cannot be placed or switched on (`ltiTabClosure`), each an error type with a text of its own. */
+/** Reasons a tab does not open or cannot be placed or switched on; each is an error type with its own text. */
 export const ltiTabClosures = [
   'lti_tab_switched_off',
   'lti_installation_not_active',
@@ -41,11 +35,8 @@ export const ltiTabClosures = [
 ] as const;
 
 /**
- * Why a tab does not open now, null when it opens: it is switched off, its LTI tool waits for approval or is disabled,
- * its channel's type holds no tabs (`holdsLtiTabs`) or is not allowed for it, or its channel is archived. Read where a
- * tab is used: the tab list, placing it, switching it on, the start of a launch, the launch and the binding an LTI
- * tool's token reads members with. Nothing is written when one of these changes: a tab closed by a disabled LTI tool,
- * a withdrawn type or an archive opens again once that is undone.
+ * Why a tab does not open now, or null when it opens.
+ * No closure is stored: a tab closed by a disabled LTI tool, a withdrawn type or an archive reopens once undone.
  */
 export const ltiTabClosure = ({ link, account, installation, archivedChannelIds }: LtiTabFacts): (typeof ltiTabClosures)[number] | null => {
   if (!link.enabled) return 'lti_tab_switched_off';
@@ -56,7 +47,7 @@ export const ltiTabClosure = ({ link, account, installation, archivedChannelIds 
 };
 
 /**
- * Refuses a tab that does not open (`ltiTabClosure`), with its channel's type.
+ * Refuses a tab that does not open, with its channel's type.
  * @throws AppError 403 `lti_tab_channel_archived`, 409 with any other closure.
  */
 export const requireLtiTabOpens = (facts: LtiTabFacts, meta: Record<string, string>) => {

@@ -48,11 +48,7 @@ interface FindInviteeAccountsOpts {
   access: Access<ActorBinding>;
 }
 
-/**
- * The accounts behind invited addresses, one row per address an account holds: its primary address, its membership
- * of the channel (with the role), whether it is a member of the organization and whether the inviter sees it there.
- * Addresses no account holds have no row. One statement for every address: a visible and an unseen member take as long.
- */
+/** One row per address an account holds, in one statement: a visible and an unseen member take the same time. */
 export const findInviteeAccounts = async (ctx: { var: Pick<OrgContext['var'], 'db' | 'organizationId'> }, opts: FindInviteeAccountsOpts) => {
   const { emails, channelType, channelId, access } = opts;
   const { db, organizationId } = ctx.var;
@@ -86,7 +82,7 @@ export const findInviteeAccounts = async (ctx: { var: Pick<OrgContext['var'], 'd
     .where(inArray(emailsTable.email, emails));
 };
 
-/** Each account's name and language by its id, for a mail that greets an invited account and reads in its language. */
+/** Each account's name and language code, keyed by user id. */
 export const findAccountNamesAndLanguages = async (ctx: DbContext, { userIds }: { userIds: string[] }) => {
   if (!userIds.length) return new Map<string, { name: string; languageCode: string }>();
   const rows = await ctx.var.db
@@ -96,7 +92,7 @@ export const findAccountNamesAndLanguages = async (ctx: DbContext, { userIds }: 
   return new Map(rows.map(({ id, name, languageCode }) => [id, { name, languageCode }]));
 };
 
-/** A membership of the request's organization by id, as `MembershipBase`; one of another organization reads as missing. */
+/** A membership of the request's organization by id; one of another organization reads as missing. */
 export const findMembershipByIdInOrg = async (ctx: OrgContext, { membershipId }: { membershipId: string }) => {
   const { db, organizationId } = ctx.var;
   const [membership] = await db
@@ -114,11 +110,7 @@ export const findMembershipsByUserIdsAndChannel = async (ctx: DbContext, { userI
     .from(membershipsTable)
     .where(and(inArray(membershipsTable.userId, userIds), eq(membershipsTable.channelId, channelId)));
 
-/**
- * The memberships of these users in one organization, as `MembershipBase`, locked in id order until the caller's
- * transaction ends: a change of one in flight commits first. Two callers that lock rows in common take them in the same
- * order: they wait in turn and never deadlock.
- */
+/** Locks these users' memberships in the organization in id order: two callers wait in turn and never deadlock. */
 export const lockMembershipsOfUsers = async (ctx: DbContext, { userIds, organizationId }: { userIds: string[]; organizationId: string }) =>
   ctx.var.db
     .select(membershipBaseSelect)
@@ -127,10 +119,7 @@ export const lockMembershipsOfUsers = async (ctx: DbContext, { userIds, organiza
     .orderBy(membershipsTable.id)
     .for('no key update');
 
-/**
- * Sets a membership's role, written by `by`, and clears its brought-along mark; for a server flow that already read the
- * row, outside any organization scope.
- */
+/** Sets the role and clears the brought-along mark, with no organization filter: the caller has read the row. */
 export const updateMembershipRole = async (ctx: DbContext, { id, role, by }: { id: string; role: EntityRole; by: ActorId }) => {
   await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
@@ -140,7 +129,7 @@ export const updateMembershipRole = async (ctx: DbContext, { id, role, by }: { i
   );
 };
 
-/** Clears the brought-along mark of these users' memberships in the channel, written by `by`; none marked writes nothing. */
+/** Clears the brought-along mark of these users' memberships in the channel; none marked writes nothing. */
 export const clearBroughtAlong = async (ctx: DbContext, { userIds, channelId, by }: { userIds: UserId[]; channelId: string; by: ActorId }) => {
   if (!userIds.length) return;
   await writeTransaction(ctx, (txCtx) =>
@@ -152,9 +141,7 @@ export const clearBroughtAlong = async (ctx: DbContext, { userIds, channelId, by
 };
 
 /**
- * Deletes memberships by id, only those of the request's organization; an organization membership takes its user's memberships below it along.
- * The open invitations bound to their users in those channels and below go with them (`deleteOpenInvitationsOfRemoved`).
- * A row named with the role its caller read goes only while it still holds that role.
+ * Deletes memberships of the request's organization by id; an organization one removes its user's memberships below.
  * @returns Every membership it deleted, those below included.
  * @throws AppError 409 `write_conflict` when a row named with its role has gone or holds another: nothing is deleted.
  */
@@ -162,7 +149,7 @@ export const deleteMembershipsByIds = async (
   ctx: { var: Pick<OrgContext['var'], 'db' | 'organizationId'> },
   { rows }: { rows: { id: string; heldRole?: EntityRole }[] },
 ) => {
-  // No row named: without it the condition below would name every organization membership.
+  // Without this return, the conditions below would match every membership of the organization.
   if (!rows.length) return [];
   const ofOrganization = eq(membershipsTable.organizationId, ctx.var.organizationId);
   const named = or(
@@ -191,8 +178,8 @@ export const deleteMembershipsByIds = async (
 };
 
 /**
- * Deletes an organization membership at `role` when its user holds no other membership in the organization, checked in
- * the delete itself: a membership or a role committed since the caller read the row keeps it.
+ * Deletes an organization membership still at `role` whose user holds no other membership in the organization.
+ * Checked in the delete itself: a membership or role committed since the caller's read keeps the row.
  * @returns Whether it went.
  */
 export const deleteLoneOrganizationMembership = async (ctx: DbContext, { id, role }: { id: string; role: EntityRole }) => {
@@ -281,11 +268,8 @@ export const findHoldersOfUnheldBroughtAlongMemberships = async (
 };
 
 /**
- * Deletes the user's brought-along memberships in the organization that nothing brings along any more: a menu parent's
- * once they hold no membership of a menu child under it, then the organization's once they hold no other in it. It
- * first locks the user's memberships in the organization, as `insertMemberships` does, and checks in the deletes after
- * it: a membership an insert committed, or a mark cleared since, keeps the row. An organization membership the
- * organization keeps as its last admin (`memberships_keep_org_admin`) stays, and loses its mark.
+ * Deletes the user's brought-along memberships nothing brings along any more; a last admin's only loses its mark.
+ * Locks the user's memberships first, like `insertMemberships`: an insert or a mark cleared since keeps the row.
  * @returns The memberships it deleted.
  */
 export const deleteUnheldBroughtAlongMemberships = async (
@@ -323,10 +307,7 @@ export const deleteUnheldBroughtAlongMemberships = async (
   });
 };
 
-/**
- * Updates a membership of the request's organization and returns the row; null when none has the id, or, given
- * `heldRole`, when its role is no longer the one the caller read.
- */
+/** Updates a membership of the request's organization; null when none has the id or its role is not `heldRole`. */
 export const updateMembership = async (
   ctx: OrgContext,
   { id, values, heldRole }: { id: string; values: Partial<typeof membershipsTable.$inferInsert>; heldRole?: EntityRole },
@@ -353,14 +334,14 @@ interface FindMembersPaginatedOpts extends Pick<z.infer<typeof memberListQuerySc
   channelType: ChannelEntityType;
   /** The caller, whose whole-subtree reads decide which membership counts it gets. */
   access: Access<ActorBinding>;
-  /** The stat rows the caller may list, which the product counts and the `lastPostedAt` order read. */
+  /** The stat rows the caller may list. */
   statReads: MemberStatReads;
   q?: string;
   offset: number;
   limit: number;
   role?: EntityRole;
   userIds?: string[];
-  /** Per-member counts on the page rows (`memberCountsSelect`). */
+  /** Per-member counts on the page rows. */
   includeCounts?: boolean;
   /** Each member's MFA switch; the caller decides who may see it. */
   includeMfa?: boolean;
@@ -392,7 +373,6 @@ export const findMembersPaginated = async (ctx: DbContext, opts: FindMembersPagi
       createdAt: usersTable.createdAt,
       lastSeenAt: lastSeenOrder,
       role: membershipsTable.role,
-      // Latest live product row by the member in the viewed channel
       lastPostedAt: lastPostedAtOrder(channelType, channel.id, statReads),
     },
     tieBreaker: usersTable.id,
@@ -402,7 +382,6 @@ export const findMembersPaginated = async (ctx: DbContext, opts: FindMembersPagi
     .select({
       ...memberSelect,
       membership: membershipBaseSelect,
-      // Per-member insight counts on the page rows only; the total below stays free of the subqueries
       ...(includeCounts && { counts: memberCountsSelect(access, channelType, channel, statReads) }),
       ...(includeMfa && { mfaRequired: usersTable.mfaRequired }),
     })
@@ -416,7 +395,7 @@ export const findMembersPaginated = async (ctx: DbContext, opts: FindMembersPagi
     .limit(limit)
     .offset(offset);
 
-  // Totals count over a slim id-only query, so include=counts never evaluates its subqueries channel-wide
+  // The total counts an id-only query: `include=counts` never runs its subqueries channel-wide.
   const totalQuery = db
     .select({ id: usersTable.id })
     .from(usersTable)
@@ -433,16 +412,12 @@ interface FindMemberPreviewsByChannelsOpts {
   limit: number;
 }
 
-/**
- * Member previews for a set of channels in one batched query: the first `limit` members per channel with the given
- * role, oldest membership first. Overflow counts come from the `m:c:{role}` counters, so previews need no second query.
- */
+/** The first `limit` members at `role` per channel, oldest first; overflow counts come from `m:c:{role}` counters. */
 export const findMemberPreviewsByChannels = async (ctx: DbContext, { channelType, channelIds, role, limit }: FindMemberPreviewsByChannelsOpts) => {
   const { db } = ctx.var;
   const previews = new Map<string, UserMinimalBase[]>();
   if (!channelIds.length) return previews;
 
-  // Rank members per channel so a single query returns at most `limit` rows per channel
   const rowNumber = sql<number>`row_number() over (
       partition by ${membershipsTable.channelId} order by ${membershipsTable.createdAt} asc
     )`.as('row_number');
@@ -464,7 +439,6 @@ export const findMemberPreviewsByChannels = async (ctx: DbContext, { channelType
     .where(lte(rankedMembers.rowNumber, limit))
     .orderBy(rankedMembers.channelId, rankedMembers.rowNumber);
 
-  // Group per channel, preserving the createdAt order from the window function
   for (const { channelId, ...user } of rows) {
     const list = previews.get(channelId) ?? [];
     list.push(toMinimalBase('user', user));
@@ -497,14 +471,11 @@ export const insertMissingMembershipRows = async (ctx: DbContext, { values }: In
   await writeTransaction(ctx, (txCtx) => txCtx.var.db.insert(membershipsTable).values(values).onConflictDoNothing());
 };
 
-/** Admits a row whose tenant, which `tenantId` names, is not deleted: an organization deleted by its admin leaves every member's list at once. */
+/** Admits a row whose tenant is not deleted: an organization its admin deletes leaves every member's list at once. */
 export const inUndeletedTenant = (tenantId: AnyPgColumn) =>
   sql`NOT EXISTS (SELECT 1 FROM ${tenantsTable} WHERE ${tenantsTable.id} = ${tenantId} AND ${tenantsTable.status} = 'deleted')`;
 
-/**
- * Every membership of these users that counts, as a session reads its own (`loadMemberships`): in any organization, or
- * in `organizationId` alone when given.
- */
+/** These users' memberships that count for a session (`loadMemberships`); in `organizationId` alone when given. */
 export const findMembershipsByUserIds = async (ctx: DbContext, { userIds, organizationId }: { userIds: string[]; organizationId?: string }) =>
   ctx.var.db
     .select()
@@ -541,8 +512,7 @@ export const findMemberUserIdsByTenant = async (ctx: DbContext, { tenantId }: Te
 };
 
 /**
- * Gives every member of the tenant a new `actors.bindings_version`, as a membership write does through its trigger, so
- * their cached memberships reload: `loadMemberships` reads the tenant's status, which no membership trigger sees change.
+ * Gives each tenant member a new `actors.bindings_version`: no membership trigger sees a tenant status change.
  * @returns The members' user ids.
  */
 export const rotateTenantMemberBindings = async (ctx: DbContext, { tenantId }: TenantMembersOpts): Promise<string[]> => {

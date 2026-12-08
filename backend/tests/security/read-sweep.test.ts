@@ -28,13 +28,13 @@ interface Operation {
   path: string;
   pathParameters: Parameter[];
   isPublic: boolean;
-  /** The route names a channel in its query (`channelType`, `channelId`) below the caller's own tenant and organization. */
+  /** True for a route that names a channel in its query, on the caller's own tenant and organization path. */
   channelInQuery: boolean;
-  /** A product update's ops, which must name one field: the probe sets a string one and the last test checks it stayed unwritten. */
+  /** A product update's ops: the probe writes one string field, which the last test expects unwritten. */
   ops?: Record<string, { type?: string }>;
 }
 
-/** One of Acme's rows, with the ids of the channels above it by id column, and for a product the channel type it homes in. */
+/** One of Acme's rows; `ids` holds its id and its ancestors' by id column, and `home` a product's channel type. */
 interface Target {
   entityType: string;
   id: string;
@@ -42,7 +42,7 @@ interface Target {
   home?: string;
 }
 
-/** Who tries Acme's rows, each on its own tenant's paths; a holder takes one home role, and above it each least role. */
+/** Who tries Acme's rows; a holder has one role at the row's home and the least role on each channel above it. */
 const callerKinds = [
   "another tenant's admin",
   "another tenant's member who is Acme's admin",
@@ -63,7 +63,7 @@ interface Caller {
 
 const { routesWithForeignIds: appRoutesWithForeignIds = {} }: { routesWithForeignIds?: Readonly<Record<string, string>> } = appGateExceptions;
 
-/** Operations that answer an id the caller may not read, each with why that answer reads no row. */
+/** Operations that may answer an id the caller cannot read, each with the reason it reads no row. */
 const routesWithForeignIds: Record<string, string> = {
   getMcpProtectedResourceMetadata: 'RFC 9728 metadata: it names the resource URL the caller sent and reads no row',
   ...appRoutesWithForeignIds,
@@ -72,10 +72,7 @@ const routesWithForeignIds: Record<string, string> = {
 const idKeys: Record<string, string> = appConfig.entityIdColumnKeys;
 const tableOf = new Map(Object.entries(entityTables));
 
-/**
- * A row its caller may not read answers like a missing one on every route that names it, and shows in no answer the
- * caller gets (PERMISSIONS.md, Refusals). Routes, rows and callers come from the app's document, hierarchy and policy.
- */
+/** A row the caller may not read answers as missing on every route that names it, and appears in no response. */
 describe('Read sweep of every route that names a row', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
@@ -121,7 +118,7 @@ describe('Read sweep of every route that names a row', async () => {
   const request = (caller: Pick<Caller, 'headers'>, method: string, url: string, body?: unknown) =>
     baseApp.request(url, { method: method.toUpperCase(), headers: caller.headers, body: body === undefined ? undefined : JSON.stringify(body) });
 
-  /** Fills a path from the caller's own tenant and organization, the channels above the target and `id` for the target itself. */
+  /** Fills a path with the caller's tenant and organization, the target's ancestor ids and `id` for the target. */
   const urlOf = ({ path, pathParameters }: Operation, caller: Omit<Caller, 'kind'>, target: Target, id: string) =>
     pathParameters.reduce((url, { name, schema }) => {
       const own = name === 'tenantId' ? caller.tenantId : name === 'organizationId' ? caller.organizationId : undefined;
@@ -139,7 +136,7 @@ describe('Read sweep of every route that names a row', async () => {
     ({ channelInQuery }: Operation) =>
       channelInQuery && hierarchy.isChannel(target.entityType);
 
-  /** Each route that names the target, with its URL for an id: in its path, or for a channel in the query of the caller's own path. */
+  /** Routes that name the target, in the path or, for a channel, in the query of the caller's own path. */
   const probesOf = (target: Target, reachable: Operation[]) => [
     ...reachable
       .filter(({ pathParameters }) => pathParameters.some(({ name }) => name === idKeys[target.entityType]))
@@ -168,7 +165,7 @@ describe('Read sweep of every route that names a row', async () => {
     ada = { name: "Acme's admin", headers: { ...defaultHeaders, Cookie: acme.sessionCookie }, ...acmeOwn, unreadable: [] };
     targets.push({ entityType: 'organization', id: organization.id, ids: { organizationId: organization.id } });
 
-    // One row per product type in its deepest strict home; product types with one home share its channels.
+    // One row per product type in its deepest strict home; types with the same home share that home's channels.
     const plans = new Map<string, TestEntityHierarchyPlan>();
     for (const entityType of appConfig.productEntityTypes) {
       const shape = toStrictHomePlan(
@@ -194,7 +191,7 @@ describe('Read sweep of every route that names a row', async () => {
         { ...columns, ...(hasPublishedAt(table) && { publishedAt: new Date().toISOString() }) },
         `sweep-${entityType}`,
       );
-      // buildInsertableProduct returns a config-derived Record, so the insert type needs a cast.
+      // Cast: `buildInsertableProduct` returns a config-derived Record.
       await adminDb.insert(table).values(row as typeof table.$inferInsert);
       targets.push({ entityType, id, ids: { ...plan.channelIdColumns, [idKeys[entityType]]: id }, home });
     }
@@ -221,7 +218,7 @@ describe('Read sweep of every route that names a row', async () => {
       unreadable: targets,
     });
 
-    // Every channel above the home at its least role: an elevated role there would reach the row.
+    // Above the home a holder takes each least role, which must not be elevated: an elevated role reaches the row.
     for (const [home, plan] of plans) {
       if (hierarchy.getOrderedAncestors(home).some((type) => hierarchy.elevatedGrants.has(`${type}:${hierarchy.getLeastPrivilegedRole(type)}`)))
         continue;
@@ -292,7 +289,7 @@ describe('Read sweep of every route that names a row', async () => {
             const body = JSON.parse(text || '{}') as ErrorResponse;
             return {
               status: response.status,
-              // A 401 refuses a proof the route does not take, and `scopeGuard` a key outside the route's scopes: both before any row.
+              // A 401 and a `scopeGuard` 403 refuse before any row is read.
               beforeAnyRow: response.status === 401 || (response.status === 403 && body.reason === 'insufficient_scope'),
               refusal: JSON.stringify(refusalOf(body)),
               leaked: leaks(text, url),

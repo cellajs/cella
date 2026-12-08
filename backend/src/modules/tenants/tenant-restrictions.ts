@@ -4,15 +4,15 @@ import { AppError } from '#/core/error';
 import type { Restrictions } from '#/modules/tenants/tenants-schema';
 import { applyMergePatch, type MergePatch } from '#/utils/merge-patch';
 
-/** Quotas beside the entity quotas: machine actors, their keys and LTI connections; one place to extend for a new kind. */
+/** Quota keys beside the entity types; a new non-entity quota adds its key here. */
 const otherQuotaKeys = ['serviceAccount', 'apiKey', 'ltiConnection'] as const;
 
 type QuotaKey = EntityType | (typeof otherQuotaKeys)[number];
 
-/** Every key a tenant quota can name: the entity types, then the others. */
+/** Every key a tenant quota can name. */
 export const quotaKeys: QuotaKey[] = [...appConfig.entityTypes, ...otherQuotaKeys];
 
-/** The restrictions a tenant reads where it stores none: `appConfig.defaultRestrictions`, which names a quota for every key. */
+/** The restrictions a tenant reads for any field its stored patch leaves out. */
 export const defaultRestrictions = (): Restrictions => {
   // A missing quota fails the typecheck here: the config's own type cannot see the app's entity types.
   const quotas: Record<QuotaKey, RestrictionCap> = appConfig.defaultRestrictions.quotas;
@@ -20,10 +20,9 @@ export const defaultRestrictions = (): Restrictions => {
   return { quotas: recordFromKeys(quotaKeys, (key) => quotas[key]), rateLimits: { ...rateLimits }, allowUnregisteredClients };
 };
 
-/** Whether `used` fits under `cap`. */
 const withinCap = (cap: RestrictionCap, used: number): boolean => cap === 'unlimited' || used <= cap;
 
-/** What a new tenant of `kind` stores: the kind's patch (`appConfig.tenantKinds`), which every read lays over the defaults. */
+/** What a new tenant of `kind` stores: the kind's patch, which every read lays over the defaults. */
 export const kindRestrictionsPatch = (kind: TenantKind): MergePatch<Restrictions> => {
   // The config literal types each kind by its own keys; the shared type names the optional patch.
   const kindConfig: TenantKindConfig = appConfig.tenantKinds[kind];
@@ -33,15 +32,14 @@ export const kindRestrictionsPatch = (kind: TenantKind): MergePatch<Restrictions
 /** The kinds whose tenants an admin list shows when the request names none. */
 export const listedTenantKinds = (): TenantKind[] => tenantKindValues.filter((kind) => appConfig.tenantKinds[kind].listed);
 
-/** The kinds whose tenants the public counts count. */
+/** The kinds whose tenants the public counts include. */
 export const countedTenantKinds = (): TenantKind[] => tenantKindValues.filter((kind) => appConfig.tenantKinds[kind].counted);
 
 /**
- * Rejects when the tenant's hard cap on `key` would be passed. `existing` is the count the tenant holds
- * now, `adding` the rows about to be created. System admins bypass. Organizations keep a check of their own: the 1:1
- * slot binds system admins too and clamps a batch.
- * @throws AppError 403 `restrict_by_app` with the key in `meta.resource` and the cap in `meta.quota`; an entity key also
- * sets `entityType`.
+ * Rejects when the tenant's hard cap on `key` would be passed, unless the actor is a system admin.
+ * Organizations keep a check of their own: their 1:1 slot binds system admins too.
+ * @throws AppError 403 `restrict_by_app` with the key in `meta.resource` and the cap in `meta.quota`; an entity key
+ * also sets `entityType`.
  */
 export const requireTenantQuota = (ctx: ActorContext, key: QuotaKey, existing: number, adding = 1): void => {
   const quota = ctx.var.tenant.restrictions.quotas[key];
@@ -51,8 +49,7 @@ export const requireTenantQuota = (ctx: ActorContext, key: QuotaKey, existing: n
 };
 
 /**
- * Rejects an invitation in a tenant whose kind invites no one (`appConfig.tenantKinds`): a demo mails no third party.
- * Binds system admins too, since the mail is the point.
+ * Rejects an invitation in a tenant whose kind invites no one, system admins included: a demo mails no third party.
  * @throws AppError 403 `restrict_by_tenant_kind` with the kind in `meta.kind`.
  */
 export const requireTenantInvites = ({ kind }: { kind: TenantKind }): void => {
@@ -61,8 +58,8 @@ export const requireTenantInvites = ({ kind }: { kind: TenantKind }): void => {
 };
 
 /**
- * Rejects sharing with the public in a tenant whose kind shares nothing (`appConfig.tenantKinds`): a demo hosts no page
- * for anyone. Binds system admins too. `~share` calls it. A visitor's read gets the same rule from `publicTenantRead`.
+ * Rejects public sharing in a tenant whose kind shares nothing, system admins included: a demo hosts no public page.
+ * A visitor's read gets the same rule from `publicTenantRead`.
  * @throws AppError 403 `restrict_by_tenant_kind` with the kind in `meta.kind`.
  */
 export const requireTenantPublicSharing = ({ kind }: { kind: TenantKind }): void => {
@@ -70,5 +67,5 @@ export const requireTenantPublicSharing = ({ kind }: { kind: TenantKind }): void
   throw new AppError(403, 'restrict_by_tenant_kind', 'warn', { meta: { resource: 'public', kind } });
 };
 
-/** Stored restrictions laid over the current defaults: `{}` reads as the config, and a row gains the fields it predates or a patch removed. */
+/** Stored restrictions laid over the current defaults: a row gains the fields it predates or a patch removed. */
 export const normalizeRestrictions = (stored?: MergePatch<Restrictions> | null): Restrictions => applyMergePatch(defaultRestrictions(), stored ?? {});

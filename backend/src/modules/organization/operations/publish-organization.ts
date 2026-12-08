@@ -10,10 +10,7 @@ import { publishOrganization } from '#/modules/organization/organization-queries
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { log } from '#/utils/logger';
 
-/**
- * Publishes a draft organization, then sends the invitations it held. Safe to call again: on a published organization
- * it sends the invitations still held, and nothing when there are none.
- */
+/** Publishes a draft organization and mails the invitations it held; a repeat call mails only those still held. */
 export async function publishOrganizationOp(ctx: UserContext, id: string) {
   const { entity: organization, membership } = await getValidChannel(ctx, id, 'organization', 'update');
 
@@ -44,7 +41,7 @@ export async function publishOrganizationOp(ctx: UserContext, id: string) {
 
   const raced = wasDraft && !stamped;
   if (raced) requireNoWriteBetween(ctx, 'organization', organization.id);
-  // Of two calls, the one whose release claims the held invitations mails them.
+  // Of two concurrent calls, only the one whose release claims the held invitations mails them.
   const mailed = await mailHeldInvitations(ctx, { channelIds: [organization.id], organization });
 
   const current = stamped ?? (raced ? (await getValidChannel(ctx, id, 'organization', 'update')).entity : organization);

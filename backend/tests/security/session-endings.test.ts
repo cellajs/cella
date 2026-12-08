@@ -46,9 +46,8 @@ afterEach(async () => {
 });
 
 /**
- * Every way a session ends must reach what the session left behind: the auth cache (up to 72 s per entry) and an open
- * SSE stream, which otherwise keeps delivering the account's events. Each test warms the cache first, so a 401
- * afterwards proves the cached entry was dropped, and keeps another session of the same user as a positive control.
+ * Every way a session ends must drop the session's auth cache entry and close its SSE stream.
+ * Each test warms the cache first: only then does a 401 afterwards prove the cached entry was dropped.
  */
 describe('Ending a session closes its stream and its cached entry', async () => {
   const call = await createAppClient();
@@ -91,7 +90,7 @@ describe('Ending a session closes its stream and its cached entry', async () => 
   it("must not keep an ended session's stream live via another stream of the user that stopped reading", async () => {
     const user = await createTestUser('stalled-sibling@security-test.com');
     const [current, stalled, other] = [await insertSession(user), await insertSession(user), await insertSession(user)];
-    // Opened first, so the ending meets it first.
+    // Opened first: the session ending reaches this stalled stream before the others.
     const stalledStream = await openUnreadStream(user.id, stalled);
     const otherStream = await openStream(user.id, other);
     const currentStream = await openStream(user.id, current);
@@ -111,7 +110,7 @@ describe('Ending a session closes its stream and its cached entry', async () => 
 
     const current = await insertSteppedUpSession(user);
     const otherRegular = await insertSession(user);
-    // Proven with a second factor while MFA was on before: enabling MFA again leaves it standing.
+    // Proven with a second factor while MFA was on before: enabling MFA again keeps this session.
     const earlierMfa = await insertSession(user, { kind: 'mfa' });
     for (const session of [current, otherRegular, earlierMfa]) await warmSession(session);
     const currentStream = await openStream(user.id, current);
@@ -123,8 +122,7 @@ describe('Ending a session closes its stream and its cached entry', async () => 
     // One Set-Cookie per cookie name (RFC 6265bis 4.1.1): the new session's cookie replaces the old one.
     expect(response.headers.getSetCookie().filter((line) => line.startsWith(`${authCookieName('session')}=`))).toHaveLength(1);
 
-    // This browser carries on with the mfa session the response set, so its stream closes with a code the client
-    // reconnects on; the other browser lost its session for good.
+    // This browser carries on with the mfa session the response set: the client reconnects on `session_replaced`.
     await expectClosedWith(currentStream, 'session_replaced');
     await expectClosedWith(otherStream, 'unauthorized');
     await expectSignedOut(current.cookie, 'session_revoked');
@@ -153,7 +151,6 @@ describe('Ending a session closes its stream and its cached entry', async () => 
       deviceId,
     });
 
-    /** Signs the user in from a browser, as every sign-in route does once its proof checked out. */
     const signIn = async (user: { id: string }, deviceId: string) => {
       const { sessionId, sessionToken } = await createSession(user, browser(deviceId), 'passkey');
       return asSession(sessionId, authCookie('session', sessionToken, 7 * 24 * 60 * 60));
@@ -206,7 +203,7 @@ describe('Ending a session closes its stream and its cached entry', async () => 
       const left = await insertSession(walkedAway);
       await warmSession(left);
 
-      // The next person at a shared computer signs in with a passkey: same-site, so the first account's cookie travels with it.
+      // A same-site passkey sign-in by the next person at a shared computer carries the first account's cookie.
       const issued = await passkeyChallenge('authentication');
       const { response } = await passkeySignIn(passkey.assert(issued.challenge), `${left.cookie}; ${issued.cookie}`);
       expect(response.status).toBe(204);

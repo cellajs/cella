@@ -5,9 +5,8 @@ import type { TenantDbContext } from '#/core/context';
 import { shareTableOf } from '#/modules/entities/operations/share-product';
 
 /**
- * The row of `entityType` that holds the share code `access` presents, in the tenant `readCtx` reads, when the
- * permission engine opens it to that visitor: published, not deleted, its share not ended. Undefined for any other row
- * or access. The row comes whole, its code included, for the server's own use: a visitor reads its visitor view alone.
+ * The row holding the visitor's share code, or undefined unless the permission engine lets the visitor read the row.
+ * The row comes whole, share code included, for the server's own use: a visitor reads only the row's visitor view.
  */
 export async function readSharedRow(
   readCtx: TenantDbContext,

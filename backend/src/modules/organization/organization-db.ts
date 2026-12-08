@@ -3,7 +3,7 @@ import { appConfig, type Language, type OrganizationFlags, type OrganizationSetu
 import { channelColumns, channelSlugConstraints } from '#/db/utils/channel-columns';
 import { maxLength } from '#/db/utils/constraints';
 
-/** The channel entity every other channel nests under. Each organization belongs to exactly one tenant, which holds no other. */
+/** The channel entity every other channel nests under; its tenant holds no other organization. */
 export const organizationsTable = snakeCase.table(
   'organizations',
   {
@@ -18,19 +18,15 @@ export const organizationsTable = snakeCase.table(
     websiteUrl: varchar({ length: maxLength.url }),
     welcomeText: varchar({ length: maxLength.html }),
     chatSupport: boolean().notNull().default(false),
-    /**
-     * Per-org switches declared in `appConfig.defaultOrganizationFlags`, stored sparse: reads merge the defaults, so a
-     * new flag needs no backfill. An organization admin or a service account with update rights sets any key, so no
-     * entitlement hangs on it: that belongs in the tenant's `restrictions`.
-     */
+    /** Any writer with update rights sets any key: an entitlement belongs in the tenant's `restrictions`. */
     organizationFlags: jsonb().$type<Partial<OrganizationFlags>>().notNull().default({}),
-    /** Per-org setup config declared in `appConfig.defaultSetupConfig`, stored sparse and set by the same writers as organizationFlags. */
+    /** Keys declared in `appConfig.defaultSetupConfig`; the same writers as `organizationFlags` set them. */
     setupConfig: jsonb().$type<Partial<OrganizationSetupConfig>>().notNull().default({}),
   },
   (table) => [
     index('organizations_name_index').on(table.name.desc()),
     index('organizations_created_at_index').on(table.createdAt.desc()),
-    // 1 tenant = 1 organization: the hard backstop for the guard in create-organizations, and it serves tenant_id lookups.
+    // One organization per tenant: backs the check in `createOrganizationsOp` and serves tenant_id lookups.
     unique('organizations_tenant_id_key').on(table.tenantId),
     index('organizations_created_by_index').on(table.createdBy),
     index('organizations_updated_by_index').on(table.updatedBy),

@@ -12,7 +12,7 @@ import { sessionBaseSchema } from '#/modules/auth/core/sessions/sessions-schema'
 import { userSchema } from '#/modules/user/user-schema';
 import { batchResponseSchema, idsBodySchema, userIdParamSchema } from '#/schemas';
 
-/** The account-security surface: how the signed-in user signs in, their sessions, the MFA switch, and an administrator's recovery of another account. */
+/** Account security: sign-in methods, sessions, the MFA switch and an administrator's recovery of another account. */
 export const authAccountRoutes = createXRoutes(['auth', 'cella'], {
   getMyAuth: xRoute({
     method: 'get',

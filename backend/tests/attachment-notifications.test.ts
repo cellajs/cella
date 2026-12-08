@@ -25,25 +25,23 @@ import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
-// Direct table seeding and inspection run as admin: attachments are RLS-subject and the runtime role sees them only inside a tenant transaction.
+// Seeding and inspection run as admin: the runtime role sees attachments only inside a tenant transaction.
 const db = getSeedDb();
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
-// Push sending is on and records its payloads; nothing reaches a push service.
 vi.mock('#/modules/push/push-sender', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#/modules/push/push-sender')>()),
   isPushSendConfigured: () => true,
   sendNotificationPush: vi.fn(async () => undefined),
 }));
 
-// Signals go out as in the app and are recorded.
 vi.mock('#/modules/entities/stream/send-signal', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#/modules/entities/stream/send-signal')>();
   return { sendSignal: vi.fn(actual.sendSignal) };
 });
 
-/** Who heard of a write since the mocks were cleared: the inbox signal, the push and the mail. */
+/** Who heard of a write since the mocks were last cleared. */
 const heard = () => ({
   signalled: vi
     .mocked(sendSignal)
@@ -52,7 +50,7 @@ const heard = () => ({
   mailed: sentMails().map(({ recipient }) => recipient.email),
 });
 
-/** The context id a notification link carries, as the `/n` route reads it. */
+/** The context id of a notification link, from the query parameter the `/n` route reads. */
 const linkedContextId = (link: unknown) => new URL(String(link)).searchParams.get('contextId');
 
 const attachmentId = generateId();
@@ -65,7 +63,6 @@ const paragraphWithMentions = (ids: string[]) => ({
   children: [],
 });
 
-/** A stored body whose one paragraph mentions the given users. */
 const mentionsOf = (ids: string[]) => JSON.stringify([paragraphWithMentions(ids)]);
 
 const paragraphWithText = (text: string) => ({
@@ -84,14 +81,12 @@ const nullAncestorScopes = Object.fromEntries(
     .map((channelType) => [appConfig.entityIdColumnKeys[channelType], null]),
 );
 
-// Covers the attachment notification source, the template consumer of the notifications contract:
-// the fan-out reads mentions from the stored description of a created row or a changed body,
-// keeps only users who may read the row, writes the inbox and mails.
+// The fan-out reads mentions from the stored description and keeps only users who may read the row.
 describe('Attachment mentions (template notification source)', async () => {
   const call = await createAppClient();
   let tenant: TestTenant;
   let member: { id: string; email: string; sessionCookie: string };
-  /** An account with no membership in the organization: a mention of it names someone who may not read the row. */
+  /** An account with no membership in the organization, which may not read the row. */
   let stranger: { id: string };
   let plan: TestEntityHierarchyPlan;
 
@@ -113,7 +108,6 @@ describe('Attachment mentions (template notification source)', async () => {
       .from(notificationsTable)
       .where(and(eq(notificationsTable.userId, userId), eq(notificationsTable.subjectId, attachmentId)));
 
-  /** One row's change as a message carries it: the activity of its write, by `writer`, and the row's id. */
   const changedRow = (subjectId: string, writer: string, changedFields: string[] | null = ['description']): ActivityRow => ({
     activityId: `act:${generateId()}`,
     actorId: writer,
@@ -122,7 +116,6 @@ describe('Attachment mentions (template notification source)', async () => {
     rowData: { id: subjectId, organizationId: tenant.organization.id },
   });
 
-  /** A product event of attachment rows as the bus delivers it; `action` defaults to an update. */
   const productEvent = (rows: ActivityRow[], action: 'create' | 'update' = 'update'): ProductActivityEvent =>
     // Test mock: the CDC worker fills the remaining columns; the fan-out reads only these.
     ({
@@ -139,7 +132,6 @@ describe('Attachment mentions (template notification source)', async () => {
       rows,
     }) as unknown as ProductActivityEvent;
 
-  /** A change of one attachment by `writer`, a description edit unless `changedFields` says otherwise. */
   const updatedEvent = (
     writer: string,
     {
@@ -149,7 +141,6 @@ describe('Attachment mentions (template notification source)', async () => {
     }: { subjectId?: string; action?: 'create' | 'update'; changedFields?: string[] | null } = {},
   ) => productEvent([changedRow(subjectId, writer, changedFields)], action);
 
-  /** The create of a subject by the owner, as its first delivery or a republish brings it. */
   const createdEvent = (subjectId: string) => updatedEvent(tenant.user.id, { subjectId, action: 'create' });
 
   /** Subjects of one test each, so one test's inbox rows never dedupe another's. */
@@ -176,7 +167,7 @@ describe('Attachment mentions (template notification source)', async () => {
 
   beforeAll(async () => {
     tenant = await createTestTenant(call, 'attachment-mentions');
-    // The role that reads every attachment under any app's permission matrix; the stranger covers the drop path.
+    // The admin role reads every attachment under any app's permission matrix.
     member = await createOrgUser(call, tenant.tenantId, tenant.organization.id, 'attachment-mentions-member', adminRole);
     stranger = await createTestUser('attachment-mentions-stranger@security-test.com');
 
@@ -212,7 +203,7 @@ describe('Attachment mentions (template notification source)', async () => {
   });
 
   it('stores a description that holds a NUL character on both write paths, and refuses one in the sync metadata', async () => {
-    // Postgres takes a NUL in no text value. The stored body escapes it; the columns derived from the body leave it out.
+    // Postgres refuses a NUL in text. The stored body escapes it; the columns derived from the body leave it out.
     expect((await putDescription(JSON.stringify([paragraphWithText('quarter\u0000ly')]))).response.status).toBe(200);
     expect(await storedKeywords()).toBe('quarterly');
 
@@ -250,11 +241,10 @@ describe('Attachment mentions (template notification source)', async () => {
     expect(await notificationsFor(member.id)).toEqual([]);
 
     await fanOutNotifications(updatedEvent(tenant.user.id));
-    // Mention email is on by default and the member's address is verified, so the fan-out mails the row it wrote.
+    // Mention email is on by default and the member's address is verified: the fan-out mails the row it wrote.
     const [told] = await notificationsFor(member.id);
     expect(told?.kind).toBe('mention');
     expect(told?.mailedAt).not.toBeNull();
-    // Titled with the name the inbox shows, quoting the body the fan-out read.
     const [{ name }] = await db.select({ name: attachmentsTable.name }).from(attachmentsTable).where(eq(attachmentsTable.id, attachmentId));
     const mails = mailsTo(member.email);
     expect(mails).toHaveLength(1);
@@ -386,7 +376,7 @@ describe('Attachment mentions (template notification source)', async () => {
       expect((await putDescription(mentionsOf([member.id]), subjectId)).response.status).toBe(200);
 
       const renamed = updatedEvent(tenant.user.id, { subjectId, changedFields: ['name', 'updatedAt'] });
-      // A rename can notify no one on a source without a recipient rule, so the fan-out does not read the row at all.
+      // On a source without a recipient rule a rename notifies no one: the fan-out reads no row.
       const read = vi.spyOn(baseDb, 'transaction');
       onTestFinished(() => read.mockRestore());
       await fanOutNotifications(renamed);
@@ -395,7 +385,7 @@ describe('Attachment mentions (template notification source)', async () => {
     });
 
     it('mentions each user a description change adds, once, and signals, pushes and mails nobody told before', async () => {
-      // Stored without the update op: the fan-out reads whatever body the row holds.
+      // Stored without the update op: the fan-out reads the body the row holds.
       const subjectId = await newSubject(mentionsOf([member.id]));
       await fanOutNotifications(createdEvent(subjectId));
       expect(await inboxOf(member.id, subjectId)).toEqual([{ kind: 'mention' }]);
@@ -427,8 +417,7 @@ describe('Attachment mentions (template notification source)', async () => {
     });
 
     it('writes one row per user when two deliveries of one change overlap', async () => {
-      // The bus runs the listeners of two deliveries side by side, so both inserts can test the guard before either
-      // commits. A process's first overlap seldom races, so three run.
+      // Both inserts can test the guard before either commits. A process's first overlap seldom races: three run.
       for (let attempt = 0; attempt < 3; attempt++) {
         const subjectId = await newSubject(mentionsOf([member.id, other.id]));
         const created = createdEvent(subjectId);
@@ -451,7 +440,7 @@ describe('Attachment mentions (template notification source)', async () => {
             .where(and(eq(notificationsTable.subjectId, subjectId), isNotNull(notificationsTable.mailedAt)))
         ).length;
 
-      // The second send reads what the first one left, as a process that stopped there would leave it.
+      // The second send sees the rows a process that stopped after the first send would leave.
       let stampedAtSecondSend: number | undefined;
       vi.mocked(mailer.sendEmails)
         .mockImplementationOnce(async () => undefined)
@@ -467,7 +456,6 @@ describe('Attachment mentions (template notification source)', async () => {
     it('reads the mentions of each row of an event of several rows by the fields that row changed', async () => {
       const [renamed, edited] = [await newSubject(mentionsOf([member.id])), await newSubject(mentionsOf([other.id]))];
 
-      // One flush: a rename of the first row and a description edit of the second.
       const event = productEvent([changedRow(renamed, tenant.user.id, ['name', 'updatedAt']), changedRow(edited, tenant.user.id)]);
       await fanOutNotifications(event);
 
@@ -476,7 +464,7 @@ describe('Attachment mentions (template notification source)', async () => {
     });
 
     it('tells each row of one flush under its own writer and activity, two writers mentioning each other', async () => {
-      // A flush groups the transactions of several writers: the owner edits the first row, `other` the second.
+      // A flush groups the transactions of several writers.
       const first = await newSubject(mentionsOf([member.id, other.id]));
       const second = await newSubject(mentionsOf([member.id, tenant.user.id, other.id]));
       const rows = [changedRow(first, tenant.user.id), changedRow(second, other.id)];
@@ -500,7 +488,7 @@ describe('Attachment mentions (template notification source)', async () => {
       const expected = (row: ActivityRow, userIds: string[]) =>
         userIds.map((userId) => ({ userId, actorId: row.actorId, activityId: row.activityId })).sort((a, b) => a.userId.localeCompare(b.userId));
 
-      // One user mentioned in both rows hears of both; the second writer's mention of the first is no self-mention.
+      // A user mentioned in both rows hears of both; `other` mentioning the first row's writer is no self-mention.
       expect(byWrite(first)).toEqual(expected(rows[0], [member.id, other.id]));
       expect(byWrite(second)).toEqual(expected(rows[1], [member.id, tenant.user.id]));
       expect(heard().signalled.toSorted()).toEqual([member.id, member.id, other.id, tenant.user.id].toSorted());
@@ -515,10 +503,8 @@ describe('Attachment mentions (template notification source)', async () => {
     });
   });
 
-  // The template declares no recipient rule (an app's `resolveRecipients` does), so these tests give the attachment
-  // source one that names `member` with the kind under test.
+  // The template source declares no `resolveRecipients`: these tests set one that names `member`.
   describe('comment emails', () => {
-    /** Fans out the create of a new subject whose recipient rule names `member` as `kind`. */
     const fanOutAs = async (kind: 'comment' | 'reply', description: string | null = null) => {
       const source = attachmentSource();
       source.declaration.resolveRecipients = async () => [{ userId: member.id, kind }];
@@ -528,7 +514,7 @@ describe('Attachment mentions (template notification source)', async () => {
       return subjectId;
     };
 
-    /** The member's rows on the subject, and whether its instant mail went out; the digest covers an unmailed one. */
+    /** The member's rows on the subject; an unmailed row is left to the digest. */
     const rowsOf = async (subjectId: string) =>
       (
         await db
@@ -544,7 +530,7 @@ describe('Attachment mentions (template notification source)', async () => {
         .onConflictDoUpdate({ target: notificationPreferencesTable.userId, set: { commentEmails } });
 
     const offerCommentEmail = () => onTestFinished(overrideConfig(appConfig.has, { commentEmails: true }));
-    // Each case starts with comment email not offered, whatever the app's default is.
+    // Each case starts with comment email not offered, also where the app offers it by default.
     let restoreCommentEmail: () => void;
 
     beforeAll(() => {
@@ -597,7 +583,7 @@ describe('Attachment mentions (template notification source)', async () => {
     it('mails a mention and a comment on the same subject once, as the mention', async () => {
       offerCommentEmail();
       await setCommentEmail(true);
-      // The mention outranks the comment for the same user, so one row is written and mailed.
+      // A mention outranks a comment for the same user.
       const subjectId = await fanOutAs('comment', mentionsOf([member.id]));
 
       expect(mailsTo(member.email).map(({ template }) => template)).toEqual([mentionEmail]);

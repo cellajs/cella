@@ -7,13 +7,8 @@ import { checkMark, crossMark, startSpinner, succeedSpinner, warnSpinner } from 
 import { type SeedAsset, seedAssetsPrefix } from './seeds/seed-assets';
 
 /**
- * Publishes the seed asset set to the public bucket and writes `seeds/seed-assets.json`, the
- * manifest `pnpm seed` reads. Source layout: `seeds/assets/<basename>/<variant>.<ext>` with
- * `original` required and `thumbnail`, `preview`, `converted` optional. Objects under the
- * published prefix are immutable: an existing key with another size is reported, never replaced.
- *
- * `--check` needs no credentials: it HEADs every key anonymously over HTTPS and compares sizes,
- * so any checkout, apps included, can confirm the set its manifest points at is reachable.
+ * Publishes the seed assets to the public bucket and writes the manifest `pnpm seed` reads.
+ * Published objects are immutable: a key that exists with another size is reported, never replaced.
  */
 const assetsDir = join(import.meta.dirname, 'seeds', 'assets');
 const manifestPath = join(import.meta.dirname, 'seeds', 'seed-assets.json');
@@ -82,7 +77,7 @@ function readLocalAssets(): { assets: SeedAsset[]; files: LocalFile[] } {
   return { assets, files };
 }
 
-/** Anonymous HEAD per key; returns the keys that are missing or differ in size. */
+/** HEADs each key anonymously; returns a problem line per key that is unreachable or differs in size. */
 async function verifyPublished(files: LocalFile[]): Promise<string[]> {
   const problems: string[] = [];
   for (const file of files) {

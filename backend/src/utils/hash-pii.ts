@@ -1,23 +1,20 @@
 import { createHmac } from 'node:crypto';
 import { serviceSecret } from '#/env';
 
-/** A keyed, truncated hash: the same input always gives the same 32 hex characters, which the tables store. */
+/** The same input always gives the same 32 hex characters, which the tables store. */
 const pseudonym = (input: string): string => createHmac('sha256', serviceSecret('DATA_HASH_SECRET')).update(input).digest('hex').slice(0, 32);
 
-/** Bound to the user, so a table leak cannot correlate one IP across users. Backs MFA trust checks. */
+/** Bound to the user: a table leak cannot correlate one IP across users. */
 export const hashIpForUser = (ip: string, userId: string): string => (ip && userId ? pseudonym(`session:ip:${userId}:${ip}`) : '');
 
-/**
- * Bound to the user, so a table leak cannot correlate one device across users. Backs same-device session
- * grouping. The raw device id lives only in the signed httpOnly `device-id` cookie and is never persisted.
- */
+/** Bound to the user: a table leak cannot correlate one device across users; the raw device id is never persisted. */
 export const hashDeviceIdForUser = (deviceId: string, userId: string): string =>
   deviceId && userId ? pseudonym(`session:device:${userId}:${deviceId}`) : '';
 
-/** Global namespace, so one subnet always hashes the same and cross-user blocklist matching works. */
+/** Global namespace: one subnet hashes the same for every user, which cross-user blocklist matching needs. */
 export const hashSubnet = (subnet: string): string => (subnet ? pseudonym(`blocklist:subnet:${subnet}`) : '');
 
-/** Global namespace per subject kind, so an IP or address counts in one bucket in every process; `rate_limits` holds the pseudonym alone. */
+/** One IP or email address counts in one bucket in every process; `rate_limits` holds the pseudonym alone. */
 export const hashRateLimitSubject = (kind: 'ip' | 'email', value: string): string => {
   const normalized = value.trim().toLowerCase();
   if (!normalized) return '';

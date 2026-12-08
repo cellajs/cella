@@ -5,9 +5,9 @@ import { hasUntrustedMediaUrls } from 'shared/documents/validate-block-media-url
 import { AppError } from '#/core/error';
 
 /**
- * Refuses (400) a document that is no block list or whose media blocks reference anything but an attachment id, a
- * storage key under `organizationId` or a re-hosted asset. One nested past the depth bound is `nested_too_deep`: by that
- * name a client tells the person what to change.
+ * Media blocks may reference only an attachment id, a storage key under `organizationId` or a re-hosted asset.
+ * @throws AppError 400 `nested_too_deep` past the depth bound: by that type a client tells the person what to change.
+ * @throws AppError 400 `invalid_request` for a document that is no block list or holds another media reference.
  */
 export const requireBlockMediaUrls = (blocksJson: string, organizationId: string, entityType: EntityType, fieldName: string) => {
   // Before the parse and the walk, which recurses once per level

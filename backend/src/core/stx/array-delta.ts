@@ -3,7 +3,7 @@ import type { ArrayDelta } from 'shared/sync/array-delta';
 
 export { type ArrayDelta, isArrayDelta } from 'shared/sync/array-delta';
 
-/** Bounded AWSet delta schema for set-type update ops such as labels and assignedTo. */
+/** Bounded AWSet delta schema for set-type update ops. */
 export const arrayDeltaSchema = <T extends z.ZodType<string>>(itemSchema: T, maxItems = 50) => {
   const itemsSchema = z
     .array(itemSchema)

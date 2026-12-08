@@ -10,7 +10,6 @@ import { log } from '#/utils/logger';
 
 const dbCtx = { var: { db: baseDb } };
 
-/** Each channel type below the organization that `menuStructure` nests others under, with those types. */
 const menuParentTypes = (sections: readonly MenuSection[]): MenuParentTypes[] => {
   const parents = new Map<MenuSection['entityType'], MenuParentTypes>();
   for (const { entityType, subentityType } of sections) {

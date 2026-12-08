@@ -8,23 +8,14 @@ import type { EntityModel } from '#/tables';
 
 interface RecordYjsOutsideWriteOpts {
   entityType: ProductEntityType;
-  /** The rows the write left: the keys each document is stored under, and the description the write wrote. */
+  /** The rows as the write left them. */
   rows: readonly Pick<EntityModel<ProductEntityType>, 'id' | 'tenantId' | 'organizationId' | 'description'>[];
 }
 
 /**
- * Turns a description written outside the relay (a REST update, an MCP tool, an import) into a server-origin update of
- * the entity's collaborative document: base and log are read and merged, the written blocks are diffed into them, and
- * the change is appended with no user and announced to the relays at commit. Live editors receive it as an edit; the
- * document and its generation stay. A row with no document is skipped: the next seed reads the row.
- *
- * Runs in the write's own transaction (`ctx.var.db`), after the entity UPDATE: that row lock orders outside writes to
- * one entity, and the diff is taken against the log as committed then, so an edit committed earlier is overwritten
- * where the write differs and a later one merges. The yjs module's `<type>.updated` handler calls it for every row
- * whose `changedFields` names the description; an app write path that dispatches no `<type>.updated` calls it itself,
- * after its UPDATE.
- * @throws AppError 400 when a document exists and the description is one the editor schema cannot hold, or its change
- * is larger than the log takes; the write then rolls back, so row and document never part.
+ * Records a description written outside the relay as a server-origin update of its document; the generation stays.
+ * Runs in the write's transaction after the entity UPDATE, whose row lock orders outside writes to one entity.
+ * @throws AppError 400 for a description the document cannot hold or a change past the log's cap: the write rolls back.
  */
 export async function recordYjsOutsideWrite(ctx: DbContext, { entityType, rows }: RecordYjsOutsideWriteOpts): Promise<void> {
   for (const row of rows) {
@@ -54,7 +45,7 @@ export async function recordYjsOutsideWrite(ctx: DbContext, { entityType, rows }
         meta: { reason: 'The description change is too large for the collaborative document' },
       });
     }
-    // The document row is held FOR SHARE since the read, so no reseed or retirement comes between: a bug.
+    // A bug: the document row is held FOR SHARE since the read, and no reseed or retirement can come between.
     throw new Error(`Outside write to ${entityType}:${row.id} refused by the Yjs log: ${result.status}`);
   }
 }

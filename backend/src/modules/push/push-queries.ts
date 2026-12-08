@@ -12,11 +12,8 @@ interface PushSubscriptionInput {
 }
 
 /**
- * Upsert by the unique endpoint. The user's own endpoint takes the posted keys. Another user's endpoint moves to the
- * caller only with its stored auth secret, which the browser holding the subscription hands out and the server never
- * does: a browser profile that changed users stops pushing to its previous user, and an endpoint learned alone takes
- * nothing over. A new device is never refused: the nightly retention run trims a user's rows to
- * `maxPushSubscriptionsPerUser`.
+ * Another user's endpoint moves to the caller only with its stored auth secret, which the server never hands out.
+ * A new device is never refused: the nightly retention run trims a user's rows to `maxPushSubscriptionsPerUser`.
  * @returns The stored row, or null when the endpoint stays with another user.
  */
 export async function upsertPushSubscription(ctx: DbContext, { values }: { values: PushSubscriptionInput }) {
@@ -46,7 +43,7 @@ export async function findSubscriptionsByUserIds(ctx: DbContext, { userIds }: { 
   return ctx.var.db.select().from(pushSubscriptionsTable).where(inArray(pushSubscriptionsTable.userId, userIds));
 }
 
-/** Sender cleanup: the push service said the endpoint is gone (404/410). */
+/** Deletes the subscriptions of endpoints a push service reported gone (404/410). */
 export async function deleteSubscriptionsByEndpoints(ctx: DbContext, { endpoints }: { endpoints: string[] }): Promise<void> {
   if (endpoints.length === 0) return;
   await ctx.var.db.delete(pushSubscriptionsTable).where(inArray(pushSubscriptionsTable.endpoint, endpoints));

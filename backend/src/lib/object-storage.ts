@@ -41,8 +41,8 @@ export async function storedObjectSize(bucketName: string, key: string): Promise
 const deleteBatchSize = 1000;
 
 /**
- * Deletes the objects under `keys`. The upload buckets are versioned, so a delete leaves a marker and the bytes go with
- * the bucket's noncurrent-version expiry. A key the bucket does not hold counts as deleted.
+ * Deletes the objects under `keys`; a key the bucket does not hold counts as deleted.
+ * The upload buckets are versioned: the bytes stay until the bucket's noncurrent-version expiry.
  * @throws When the request fails or the bucket refuses any key.
  */
 export async function deleteStoredObjects(bucketName: string, keys: string[]): Promise<void> {
@@ -59,7 +59,7 @@ export async function deleteStoredObjects(bucketName: string, keys: string[]): P
 }
 
 /**
- * Deletes every object whose key starts with `prefix`, a page of listed keys at a time.
+ * Deletes every object whose key starts with `prefix`.
  * @returns The number of objects deleted; 0 when nothing is stored under the prefix.
  */
 export async function deleteStoredPrefix(bucketName: string, prefix: string): Promise<number> {

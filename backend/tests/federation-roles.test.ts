@@ -16,7 +16,6 @@ const organizationOf = (elevated: Role[]) =>
     .build();
 
 type Cells = Partial<Record<'create' | 'read' | 'update' | 'delete', 0 | 1>>;
-// The least role's cells on the organization; the most privileged role holds every cell in every row.
 const withLeastCells = (cells: Cells, hierarchy: ReturnType<typeof organizationOf>) =>
   configurePolicyMatrix(
     ['organization'] satisfies EntityType[],

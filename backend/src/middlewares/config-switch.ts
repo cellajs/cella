@@ -4,8 +4,9 @@ import type { XMiddlewareHandler } from '#/core/openapi-extensions';
 import { xMiddleware } from '#/core/x-middleware';
 
 /**
- * Refuses a request while its config switch is off: a service, a feature flag or a product answers 404 as if the route
- * did not exist, a sign-in method 400 `forbidden_strategy`, an OAuth provider 400 `unsupported_oauth`.
+ * Refuses a request while its config switch is off.
+ * @throws AppError 404 `route_not_found` for a service, feature flag or product, as if the route did not exist.
+ * @throws AppError 400 `forbidden_strategy` for a sign-in method, `unsupported_oauth` for an OAuth provider.
  */
 export const requireSwitchOn = (on: ConfigSwitch): void => {
   if (isSwitchOn(on)) return;
@@ -14,7 +15,7 @@ export const requireSwitchOn = (on: ConfigSwitch): void => {
   throw new AppError(400, 'forbidden_strategy', 'warn', { meta: { strategy: on.strategy } });
 };
 
-/** What `createXRoute` runs for a route's `xEnabledBy`, before its guards; it declares the status `requireSwitchOn` answers. */
+/** Enforces a route's `xEnabledBy`; `createXRoute` runs it before the route's guards. */
 export const configSwitchMiddleware = (on: ConfigSwitch): XMiddlewareHandler =>
   xMiddleware({ functionName: 'xEnabledBy', errors: ['strategy' in on ? 400 : 404] }, async (_ctx, next) => {
     requireSwitchOn(on);

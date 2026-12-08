@@ -1,8 +1,6 @@
 /**
- * The columns whose old and new value an activity records in `changes`, camelCase keys by table name: who changed a
- * role, a status, a key's scopes or a client's redirects. The CDC worker reads them from the row images of the WAL and
- * refuses at load a column the table lacks, a secret column, and any entry on a product table, whose content an audit
- * record never copies.
+ * The camelCase columns whose old and new values an activity records in `changes`, by table name.
+ * CDC refuses at load a missing column, a secret column and any product table, whose content an activity never copies.
  */
 export const auditedColumns = {
   memberships: ['role'],

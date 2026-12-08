@@ -13,10 +13,7 @@ const secret = transloaditTestKeys.TRANSLOADIT_SECRET;
 
 type Step = { use?: string | readonly string[]; robot?: string; format?: string };
 
-/**
- * The format an exported step writes: an image resize re-encodes to its own `format`, or to the format of the image it
- * resizes. Null when the output can be the upload as sent (`:original`, a filter pass-through, any other robot).
- */
+/** The format an exported step writes, or null when its output can be the upload as sent. */
 const reencodedFormat = (steps: Record<string, Step>, name: string): string | null => {
   const step = steps[name];
   if (name === ':original' || !step || step.robot !== '/image/resize') return null;
@@ -51,8 +48,7 @@ describe('upload templates', () => {
   });
 });
 
-// The mapping Transloadit was checked against with real Assemblies (phase 0 of the export plan): a change here breaks
-// folders inside the zip, the counting of missing files, the private store or the callback.
+// Checked against real Transloadit Assemblies: a change breaks the zip's folders, the private store or the callback.
 describe('bundle volume Assembly', () => {
   const bundle = { id: 'b1', tenantId: 't1', organizationId: 'o1', createdBy: 'u1' };
   const input = {
@@ -67,7 +63,6 @@ describe('bundle volume Assembly', () => {
     archiveName: 'Export-2',
   };
 
-  /** The form the create sends Transloadit, answered with a job. */
   const createdForm = async () => {
     vi.mocked(fetch).mockResolvedValueOnce(assemblyCreatedAnswer('a1'));
     await createBundleAssembly(input);

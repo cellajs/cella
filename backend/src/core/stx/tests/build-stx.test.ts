@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildStx } from '#/core/stx/build-stx';
 
-// Covers server-side STX metadata construction for creates and updates.
 describe('buildStx', () => {
   const baseRequest = { mutationId: 'mut-1', sourceId: 'src-1', fieldTimestamps: {} };
 
@@ -23,7 +22,6 @@ describe('buildStx', () => {
 
       expect(result.mutationId).toBe('mut-1');
       expect(result.sourceId).toBe('src-1');
-      // Accepted fields use incoming HLC values; unchanged fields preserve stored HLCs.
       expect(result.fieldTimestamps.name).toBe('300:0001:ccccc');
       expect(result.fieldTimestamps.status).toBe('200:0001:bbbbb');
     });

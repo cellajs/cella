@@ -38,19 +38,14 @@ import { createAppClient } from './test-client';
 
 export type ErrorResponse = z.infer<typeof apiErrorSchema>;
 
-/**
- * The admin connection, past RLS: tests arrange and assert rows under RLS on it, so a runtime_role run of the suite
- * sees every row its own `db` would hide.
- */
+/** The admin connection, past RLS: on it tests see rows that a `runtime_role` connection would hide. */
 export const adminDb = getAdminDb('test setup');
 
-/** What a request left the test: the raw response, an SDK result, or a local helper's status and parsed body. */
 type Answer = Response | { response: Response; error?: unknown } | { status: number; body?: unknown };
 
 /**
- * Asserts the app refused with exactly this status and error type, in one comparison so a failure shows both. A raw
- * response's body is read from a clone, so the test can still read it. A raw response is told by its shape: a
- * `fetch` answer is no instance of the `Response` the node server installs globally.
+ * Asserts the app refused with exactly this status and error type; a raw response's body is read from a clone.
+ * A raw response is told by its shape: a `fetch` response is no instance of the node server's global `Response`.
  */
 export async function expectRefusal(answer: Answer, status: number, type: string, label?: string) {
   const unreadable = () => undefined;
@@ -75,28 +70,19 @@ export const sentMails = () =>
 
 export const mailsTo = (email: string) => sentMails().filter(({ recipient }) => recipient.email === email);
 
-/**
- * Waits for mail that goes out after the answer, which a loaded runner hands the mailer later than the one second
- * `vi.waitFor` allows by default.
- */
+/** Waits for mail sent after the response: a loaded runner can take longer than `vi.waitFor`'s default second. */
 export const waitForMail = (assert: () => void) => vi.waitFor(assert, { timeout: 10_000 });
 
-/** Sends this test's mail through the real Brevo path, whose next request fails as an unreachable Brevo does. */
+/** Sends this test's mail through the real Brevo path and fails its next request like an unreachable Brevo. */
 export const failNextMailSend = () => {
   onTestFinished(overrideConfig(env, { BREVO_API_KEY: 'test-brevo-key' }));
   vi.mocked(fetch).mockRejectedValueOnce(new TypeError('fetch failed'));
 };
 
-/**
- * Ends the window of every bucket under `keyPrefix`, as the time running out would. A mail cap keeps its buckets in the
- * worker's database across tests and runs, so a test that mails an address twice, or counts a shared ceiling, starts here.
- */
+/** Ends the window of every bucket under `keyPrefix`; mail caps keep their buckets across tests and runs. */
 export const endRateLimitWindows = (keyPrefix: string) => adminDb.delete(rateLimitsTable).where(like(rateLimitsTable.key, `${keyPrefix}:%`));
 
-/**
- * The link `key` names in the last mail, or the last one to `email`, as a static prop (`magicLinkUrl`) or a recipient
- * field (`inviteLink`), and the raw token at its end.
- */
+/** The link at `key` in the last mail (or the last mail to `email`) and the raw token at its end. */
 export function mailedLink(key: string, email?: string) {
   const last = (email ? mailsTo(email) : sentMails()).at(-1);
   const url = last?.statics[key] ?? last?.recipient[key];
@@ -106,7 +92,7 @@ export function mailedLink(key: string, email?: string) {
   return { url, token };
 }
 
-/** The parts of an error answer that come from the refusal itself, without the per-request id, release, path and time. */
+/** An error response without the members that differ per request. */
 export const refusalOf = ({
   instance: _instance,
   version: _version,
@@ -122,10 +108,7 @@ const problemMembers = new Set(Object.keys(apiErrorSchema.shape));
 export const membersOf = (error: unknown) =>
   Object.fromEntries(Object.entries((error ?? {}) as ErrorResponse).filter(([member]) => !problemMembers.has(member)));
 
-/**
- * A request past the SDK from a browser holding `cookie`, its answer read as raw JSON: the SDK's response parsing would
- * hide a field the schema does not declare.
- */
+/** Sends a request past the SDK and reads raw JSON: SDK parsing would hide a field the schema does not declare. */
 export async function rawJsonRequest(path: string, cookie: string, init: { method?: string; body?: unknown } = {}) {
   const { baseApp } = await import('#/routes');
   const response = await baseApp.request(path, {
@@ -146,8 +129,7 @@ export function keysNamed(body: unknown, names: readonly string[], path = 'body'
   ]);
 }
 
-/** A second-factor challenge for `user`, as a first factor leaves it; returns the raw value its cookie carries. */
-/** A live MFA challenge for the user, as a sign-in with `authStrategy` issues it. */
+/** Inserts a live MFA challenge for `user` like a sign-in with `authStrategy`; returns the raw token. */
 export async function createMfaToken(user: { id: string; email: string }, authStrategy: AuthStrategy = 'magic') {
   return (await insertTestToken('confirm-mfa', user, { expiresInMs: 10 * 60 * 1000, authStrategy })).raw;
 }
@@ -189,23 +171,20 @@ export async function enableMFAForUser(userId: string) {
 }
 
 /**
- * A user with the `admin` system role and a passkey: the role counts only for an account with a second factor, and a
- * session `createTestSession` makes counts as a passkey sign-in within the step-up window, which every write asks for.
+ * A user with the `admin` system role and a passkey: the role counts only for an account with a second factor.
+ * A `createTestSession` session then counts as a passkey sign-in within the step-up window every write asks for.
  */
 export async function createSystemAdminUser(email: string) {
   const user = await createTestUser(email);
 
-  // system_roles is admin-only (read-only grant + admin-only write trigger for runtime_role).
+  // `runtime_role` may only read `system_roles`: a trigger refuses its writes.
   await getAdminDb('test setup').insert(systemRolesTable).values({ id: user.id, userId: user.id, role: 'admin', createdAt: mockPastIsoDate() });
   await insertPasskey(user);
 
   return user;
 }
 
-/**
- * A software passkey registered to `user` as a registration stores it: its row id, and the authenticator that answers
- * challenges for it. `counter` is the signature counter the row starts from.
- */
+/** Registers a software passkey to `user`; returns its row id and the authenticator that answers its challenges. */
 export async function insertPasskey(user: { id: string }, { counter = 0 } = {}) {
   const authenticator = softwarePasskey();
   const [{ id }] = await db
@@ -233,7 +212,7 @@ export async function createOrganizationAdminUser(
   return user;
 }
 
-/** Makes `userId` a member of `organization` by its own hand; `columns` give the role, menu order and any other column. */
+/** Makes `userId` a member of `organization`; `columns` give the role and menu order. */
 export const insertOrgMembership = (
   userId: string,
   organization: { id: string; tenantId: string },
@@ -254,7 +233,7 @@ export async function parseResponse<T>(response: Response): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-/** The tenant is created first; the FK constraint requires it. A demo tenant ends a day later. */
+/** Creates a tenant, then an organization in it; a demo tenant expires a day later. */
 export async function createTestOrganization(
   overrides?: Partial<ReturnType<typeof mockOrganization>>,
   tenantKind: TenantKind = 'live',
@@ -277,16 +256,13 @@ interface TestSessionOpts {
   /** Backdates the session's creation, e.g. past the step-up window. */
   ageMs?: number;
   expiresInMs?: number;
-  /** Stamps the session stepped up by this proof at its creation, as an MFA completion does, with its step-up cookie. */
+  /** Marks the session stepped up by this proof from its creation, and adds the step-up cookie. */
   steppedUpVia?: StepUpProof;
   /** The SSO connection a federation sign-in came through. */
   connectionId?: string;
 }
 
-/**
- * Inserts a session row as a sign-in stores it: the random token goes in the cookie, the row keeps its hash. Returns
- * the row id, the token and the signed `Cookie` pair that presents it.
- */
+/** Inserts a session row like a sign-in does: the cookie carries the token, the row keeps its hash. */
 export async function insertTestSession(
   user: { id: string },
   { kind = 'regular', authStrategy = 'passkey', ageMs = 0, expiresInMs = 7 * 24 * 60 * 60 * 1000, steppedUpVia, connectionId }: TestSessionOpts = {},
@@ -310,7 +286,7 @@ export async function insertTestSession(
     steppedUpSecretHash: stepUp?.hash ?? null,
   });
 
-  // A sign-in that starts stepped up also sets the step-up cookie its stamp counts with.
+  // A session stepped up at sign-in also gets the step-up cookie that its `steppedUpSecretHash` matches.
   const cookies = [authCookie('session', token, 7 * 24 * 60 * 60), ...(stepUp ? [authCookie('session-step-up', stepUp.raw)] : [])];
   return { id, token, cookie: cookies.join('; ') };
 }
@@ -326,16 +302,13 @@ export const sessionsOf = (userId: string) => db.select().from(sessionsTable).wh
 export const sessionRow = async (id: string) => (await db.select().from(sessionsTable).where(eq(sessionsTable.id, id)).limit(1))[0];
 
 interface TestTokenOpts extends Partial<InsertTokenModel> {
-  /** From now; negative for a token that already expired. Default 15 minutes, a magic link's lifetime. */
+  /** From now; negative for a token that already expired. Defaults to a magic link's lifetime. */
   expiresInMs?: number;
-  /** Stamps the row as a link opened in a browser that holds this single-use value, as opening it does. */
+  /** Marks the row opened in a browser that holds this single-use value, like opening the link does. */
   openedWith?: string;
 }
 
-/**
- * Inserts a token row as issuing stores it: the raw value goes in the link or cookie, the row keeps its hash. The row
- * names `owner`'s address, and its account too when `owner` has an id. Returns the row and the raw value.
- */
+/** Inserts a token row like issuing does: the raw value goes in the link or cookie, the row keeps its hash. */
 export async function insertTestToken(
   kind: TokenKind,
   owner: { id?: string | null; email: string },
@@ -360,7 +333,7 @@ export async function insertTestToken(
 
 export const tokenRow = async (id: string) => (await db.select().from(tokensTable).where(eq(tokensTable.id, id)))[0];
 
-/** The row of `kind` a raw token value names, found by its hash as the server finds it; undefined once it is spent. */
+/** The row of `kind` a raw token names, found by its hash; undefined once the token is spent. */
 export const tokenRowOf = async (kind: TokenKind, raw: string) =>
   (
     await db
@@ -384,7 +357,7 @@ const readSetCookie = (line: string) => {
   return { name, pair: `${name}=${value}`, line, removed };
 };
 
-/** The last Set-Cookie line a response sent for the auth cookie `name`, which is the one the browser keeps. */
+/** The last Set-Cookie line for the auth cookie `name`: a browser keeps the last one. */
 const lastSetCookie = (response: Response, name: CookieName) =>
   response.headers
     .getSetCookie()
@@ -408,17 +381,13 @@ export function setCookieOf(response: Response, name: CookieName) {
 
 export const setCookiePair = (response: Response, name: CookieName) => setCookieOf(response, name).pair;
 
-/**
- * One browser's cookies, path-blind (the server never minds receiving extras): each Set-Cookie line replaces the pair
- * of its name, and a cookie a response removes leaves the jar, as it leaves a browser.
- */
+/** One browser's cookies, path-blind since the server ignores extras; a cookie a response removes leaves the jar. */
 export class CookieJar {
   private readonly cookies = new Map<string, string>();
   /** Each initial entry is a `Cookie` header: one pair, or several joined by `; `. */
   constructor(initial: string[] = []) {
     for (const header of initial) this.add(header);
   }
-  /** Puts the pairs of a `Cookie` header in the jar, as a browser that already holds them. */
   add(cookieHeader: string) {
     for (const pair of cookieHeader.split('; ')) this.store(pair);
   }
@@ -440,11 +409,7 @@ export class CookieJar {
 /** The `Cookie` header a browser holding `cookieHeader` sends after `response`. */
 export const cookiesAfter = (cookieHeader: string, response: Response) => new CookieJar([cookieHeader]).absorb(response).header();
 
-/**
- * Opens an invitation or verification link as a browser does: the GET holds it, and its confirm page's POST redeems
- * it. `browser` keeps the cookies both answers set. Returns the last answer and where it sends the browser: the POST's
- * `redirectUrl`, or the GET's `Location` when the GET held nothing.
- */
+/** Opens a held link like a browser: the GET holds it and the confirm page's POST redeems it. */
 export async function openHeldLink(kind: HeldLinkKind, token: string, browser = new CookieJar()) {
   const call = await createAppClient();
   const inBrowser = () => ({ ...defaultHeaders, Cookie: browser.header() });

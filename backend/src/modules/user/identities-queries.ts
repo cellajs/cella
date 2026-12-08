@@ -4,7 +4,6 @@ import { type IdentityKind, type IdentityModel, type InsertIdentityModel, identi
 import { getIsoDate } from '#/utils/iso-date';
 import { pick } from '#/utils/pick';
 
-/** An identity's key: the provider's own id for the account within its trust class, and an `lti` one's tenant. */
 type IdentityKey = { provider: string; subject: string } & (
   | { /** A social provider by default. */ kind?: Exclude<IdentityKind, 'lti'>; tenantId?: never }
   | { kind: 'lti'; tenantId: string }
@@ -19,16 +18,13 @@ const identityKeyWhere = ({ provider, subject, kind = 'oauth', tenantId }: Ident
     kind === 'lti' ? eq(identitiesTable.tenantId, tenantId ?? '') : undefined,
   );
 
-/**
- * Holds an identity's key until the caller's transaction ends, found or not: two flows that find or make the identity
- * of one subject run one after the other, and the second finds what the first made.
- */
+/** Locks an identity key, found or not, until the transaction ends: a second flow finds the identity the first made. */
 export const lockIdentityKey = async (ctx: DbContext, { provider, subject, kind = 'oauth', tenantId }: IdentityKey) => {
   const key = ['identity', kind, ...(tenantId ? [tenantId] : []), provider, subject].join(':');
   await ctx.var.db.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
 };
 
-/** The identity an external account is: keyed on (kind, provider, subject) and an `lti` one's tenant, never on its address. */
+/** The identity of an external account, by its key and never by its address. */
 export const findIdentityBySubject = async (ctx: DbContext, key: IdentityKey) => {
   const [identity] = await ctx.var.db.select().from(identitiesTable).where(identityKeyWhere(key));
   return identity;
@@ -44,7 +40,7 @@ export const findIdentityById = async (ctx: DbContext, { id }: { id: string }) =
 export const countUserIdentities = async (ctx: DbContext, { userId }: { userId: string }) =>
   ctx.var.db.$count(identitiesTable, eq(identitiesTable.userId, userId));
 
-/** The user's verified OAuth identities: the provider, the address it asserted last, when it was linked and last signed in. */
+/** The user's verified OAuth identities. */
 export const findVerifiedOAuthIdentities = async (ctx: DbContext, { userId }: { userId: string }) =>
   ctx.var.db
     .select({
@@ -66,7 +62,7 @@ export const findSsoIdentities = async (ctx: DbContext, { userId }: { userId: st
 interface InsertIdentityOpts {
   values: Pick<IdentityModel, 'userId' | 'provider' | 'subject'> &
     Pick<InsertIdentityModel, 'kind' | 'tenantId' | 'connectionId' | 'data' | 'verifiedAt' | 'lastSignInAt'> & { email: string | null };
-  /** Verified now, when an inbox proof in the same flow already stands for it, or the provider's assertion is the proof. */
+  /** True when an inbox proof in the same flow stands for the identity, or the provider's assertion is the proof. */
   verified?: boolean;
 }
 

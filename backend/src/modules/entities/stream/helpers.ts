@@ -8,26 +8,18 @@ import { log } from '#/utils/logger';
 /** One frame of the stream. */
 export type StreamFrame = { event: 'change'; data: StreamChange } | { event: 'signal'; data: StreamSignal };
 
-/** Frame bytes a stream may hold unsent, counted as each frame's JSON without its SSE envelope: the next frame closes it, and its client's reconnect catches up. */
+/** Unsent JSON bytes a stream may hold before the next frame closes the stream; the client's reconnect catches up. */
 export const maxPendingStreamBytes = 64 * 1024;
 
-/** Rows one change frame names in full: 62 rows of about 225 B (four UUIDs and a seq) make 14 KB, under a quarter of `maxPendingStreamBytes`. */
+/** Rows a change frame names in full: 62 rows of about 225 B make 14 KB, under a quarter of `maxPendingStreamBytes`. */
 export const maxStreamChangeRows = 62;
 
-/**
- * Rows a change frame names by id alone past `maxStreamChangeRows`: 400 UUIDs make about 16 KB, near what a frame of full rows weighs.
- * Past it a frame names none: a create or update still names its range, and after a delete or a move-out the client
- * refetches the lists and drops the type's cached details below the frame's channel.
- */
+/** Rows a frame past `maxStreamChangeRows` names by id alone, about 16 KB of UUIDs; a frame past this names none. */
 export const maxStreamChangeIds = 400;
 
-/** The bytes of each stream's frames written and not yet taken by its client. */
 const pendingStreamBytes = new WeakMap<SSEStreamingApi, number>();
 
-/**
- * Unregisters and aborts a stream whose client stopped reading; one already ended stays as it is. The abort runs the
- * handler's onAbort cleanup, ends the response body and releases every write still waiting for the client.
- */
+/** Aborting runs the `onAbort` cleanup, ends the response and releases every write still waiting for the client. */
 function closeStalledStream(subscriberId: string, stream: SSEStreamingApi, pendingBytes: number): void {
   if (stream.aborted) return;
   log.warn('Closed a stream whose client stopped reading', { subscriberId, pendingBytes });
@@ -36,8 +28,8 @@ function closeStalledStream(subscriberId: string, stream: SSEStreamingApi, pendi
 }
 
 /**
- * Writes one frame to each subscriber, serialized once and side by side: a client that stopped reading holds up no
- * other and is closed at `maxPendingStreamBytes`. The stream swallows a write that fails, and is closed then.
+ * Writes one frame to every subscriber side by side: a client that stopped reading holds up no other.
+ * The Hono stream swallows a failed write and is then closed.
  */
 export async function sendToSubscribers(subscribers: readonly StreamSubscriber[], frame: StreamFrame): Promise<void> {
   const data = JSON.stringify(frame.data);
@@ -67,20 +59,12 @@ export async function writeError(stream: SSEStreamingApi, payload: StreamErrorPa
   await stream.writeSSE({ event: 'error', data: JSON.stringify(payload) });
 }
 
-/**
- * A `ping` event. EventSource hands a named event to client code and hides a comment line, so this is how a client
- * tells a live stream from a dead one. It also keeps the socket and any proxies from idling out. Its data is the one
- * standing fact a stream has to tell, repeated with every ping so a client that missed it hears it at the next.
- */
+/** A named event: EventSource hides comment lines, and client code tells a live stream from a dead one by its pings. */
 async function writePing(stream: SSEStreamingApi, data: string): Promise<void> {
   await stream.writeSSE({ event: 'ping', data });
 }
 
-/**
- * Sends a ping at once and then every `intervalMs`, until the client leaves or the server aborts or closes the stream;
- * `write` swallows errors, so the flags are the only exit.
- * @param pingData - Read for every ping; empty by default.
- */
+/** Pings at once and every `intervalMs` until the stream closes or aborts: a failed write never ends the loop. */
 export async function keepAlive(stream: SSEStreamingApi, pingData: () => string = () => '', intervalMs = streamPingMs): Promise<void> {
   while (!stream.closed && !stream.aborted) {
     await writePing(stream, pingData());

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BackendModule, ModuleNotifications, NotificationSubjectRow } from '#/lib/module';
 
-/** A subject row of a module whose product hangs under a host row, as a comment under an item. */
+/** A subject row of a product that hangs under a host row, e.g. a comment under an item. */
 type ThreadRow = NotificationSubjectRow & { hostId: string | null };
 
 describe('ModuleNotifications', () => {

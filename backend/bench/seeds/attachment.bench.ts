@@ -22,9 +22,9 @@ export const loadtestAttachment = (index: number): InsertAttachmentModel => ({
   bucketName: 'attachments',
   keys: { original: `uploads/xbench/${attachmentId(index)}/xbench-file-${index}.pdf` },
   organizationId: ORG_ID,
-  // The mock invents ids for every ancestor, and those reference no seeded channel: a nullable one is null unless the app's home names it.
+  // Mock ancestor ids name no seeded channel: nullable ancestors are null unless the app's home sets them.
   ...Object.fromEntries(hierarchy.getNullableAncestors('attachment').map((type) => [appConfig.entityIdColumnKeys[type], null])),
-  // The app-owned home annotates its own return: checked here, a missing or misspelled id column fails the typecheck.
+  // The app types its own home: `satisfies` here makes a missing or misspelled id column fail the typecheck.
   ...(benchAttachmentHome(index) satisfies BenchAttachmentHome),
   createdBy: userId(index % 100),
   updatedBy: userId(index % 100),

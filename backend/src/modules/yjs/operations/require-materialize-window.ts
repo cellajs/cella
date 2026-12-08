@@ -7,16 +7,13 @@ import type { EntityModel } from '#/tables';
 
 interface AssertMaterializeWindowOpts {
   entityType: ProductEntityType;
-  /** The rows the write left; only the window's entity is checked. */
+  /** The rows as the write left them. */
   rows: readonly Pick<EntityModel<ProductEntityType>, 'id' | 'tenantId'>[];
 }
 
 /**
- * Refuses a materialization (409) whose merge lacks a server-origin row of its document: an outside write committed
- * after the relay read its window, and the merge would overwrite it. Runs in the materializer's transaction
- * (`ctx.var.db`) after its UPDATE, which holds the entity row: an outside write committed before is visible here, and
- * one in flight waits for this transaction and then writes over it. The relay retries a 409, with a window that holds
- * the row. A write outside materializeDescriptionOp runs in no window and is not checked.
+ * Refuses (409) a materialization whose merge lacks a server-origin row; the relay retries with a window holding it.
+ * Runs after the materializer's UPDATE takes the row lock: an earlier outside write is visible, and a later one waits.
  */
 export async function requireMaterializeWindow(ctx: DbContext, { entityType, rows }: AssertMaterializeWindowOpts): Promise<void> {
   const window = yjsMaterializeWindow.getStore();

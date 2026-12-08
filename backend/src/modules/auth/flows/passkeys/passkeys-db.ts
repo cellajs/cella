@@ -15,7 +15,7 @@ export const passkeysTable = snakeCase.table(
       .$type<UserId>(),
     credentialId: varchar({ length: maxLength.url }).notNull(),
     publicKey: varchar({ length: maxLength.url }).notNull(),
-    /** The WebAuthn signature counter, unsigned 32-bit, stored after each assertion to detect a cloned authenticator. */
+    /** WebAuthn signature counter, unsigned 32-bit, stored after each assertion to detect a cloned authenticator. */
     counter: bigint({ mode: 'number' }).notNull().default(0),
     /** The transports the browser reported at registration (WebAuthn `getTransports()`); null when it reported none. */
     transports: varchar({ length: maxLength.field }).array(),
@@ -26,12 +26,7 @@ export const passkeysTable = snakeCase.table(
     deviceOs: varchar({ length: maxLength.field }),
     browser: varchar({ length: maxLength.field }),
     nameOnDevice: varchar({ length: maxLength.field }).notNull(),
-    /**
-     * What an export needs to carry the passkey to another authenticator, as registration reported it; null on a passkey
-     * registered before the columns existed. The AAGUID names the authenticator model, the attestation format is `none`
-     * for every passkey this app registers, the backup flags say whether the credential syncs, and the user handle is
-     * the random id the browser registered it under.
-     */
+    /** For an export to another authenticator; null on a passkey registered before these columns existed. */
     aaguid: varchar({ length: 36 }),
     attestationFormat: varchar({ length: maxLength.field }),
     backupEligible: boolean(),

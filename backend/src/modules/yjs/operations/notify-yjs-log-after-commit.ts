@@ -4,13 +4,8 @@ import { notifyYjsLog } from '#/modules/yjs/operations/notify-yjs-log';
 import { log } from '#/utils/logger';
 
 /**
- * Tells the relays of a row an API request appended with `notify: false`, once the append committed. A `pg_notify`
- * inside the append transaction takes the database-wide lock Postgres holds from before a notifying commit until its
- * flush, so notifying commits run one at a time: this sends one notification per call, on the base pool, in a
- * statement of its own.
- *
- * Never throws: the row is durable and the request's answer stands. A missed notice reaches a live session at its next
- * live stamp, compaction or handshake.
+ * Notifies the relays once a `notify: false` append commits: Postgres runs notifying commits one at a time.
+ * Never throws: the row is committed, and a live session gets the row at its next live stamp, compaction or handshake.
  */
 export async function notifyYjsLogAfterCommit(notice: LogNotice): Promise<void> {
   try {

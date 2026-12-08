@@ -7,10 +7,8 @@ import { type ChannelRow, channelIdsAt } from '#/permissions/read-grants';
 export type ChannelCounts = ReturnType<typeof zeroChannelCounts>;
 
 /**
- * A channel's counts as the caller may read them. A type's totals and newest stamps go only to a caller that reads
- * every row of the type under the channel (`readsWholeChannel`); the members per role only to one that reads the
- * channel's people, which a key or token without `user:read` never does; the open invitations (`pending`) only to one
- * that also updates the channel, as listing them does.
+ * A channel's counts as the caller may read them: a type's counts need a read of every row of it under the channel.
+ * Members per role need a read of the channel's people; `pending` also needs an update, like the invitation list.
  */
 export const countsAsSeenBy = (access: Access<ActorBinding>, channelType: ChannelEntityType, channel: ChannelRow, counts: ChannelCounts) => {
   const idAt = channelIdsAt(channelType, channel);

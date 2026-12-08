@@ -5,7 +5,7 @@ import { findActiveSsoFederations } from '#/modules/connections/connections-quer
 
 const dbCtx = { var: { db: baseDb } };
 
-/** The federations the generic entrance offers: this deployment holds a client for them and an institution is connected. */
+/** Federations the generic entrance offers: configured in this deployment, with an institution connected. */
 export const listSignInFederations = async () => {
   if (!isStrategyEnabled('sso')) return [];
   return (await findActiveSsoFederations(dbCtx))

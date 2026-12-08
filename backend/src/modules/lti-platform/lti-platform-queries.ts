@@ -19,10 +19,7 @@ import { getOrderColumns } from '#/utils/order-column';
 
 const { secretHash: _secretHash, ltiToolConfig, initiateLoginUri, jwksUri, ...clientColumns } = getColumns(oauthClientsTable);
 
-/**
- * An installation with its service account and its registration; the where clause keeps LTI registrations only, whose
- * login and key set addresses `oauth_clients_lti_check` holds present.
- */
+/** Each query keeps LTI registrations only, whose login and key set addresses `oauth_clients_lti_check` requires. */
 const installationSelect = {
   account: serviceAccountsTable,
   installation: ltiInstallationsTable,
@@ -41,7 +38,7 @@ const installationJoin = (ctx: DbContext) =>
     .innerJoin(ltiInstallationsTable, eq(ltiInstallationsTable.serviceAccountId, serviceAccountsTable.id))
     .innerJoin(oauthClientsTable, eq(oauthClientsTable.id, serviceAccountsTable.oauthClientId));
 
-/** An installation as the platform reads it: the service account, its LTI side row and the registration. */
+/** An installation's service account, LTI side row and registration. */
 export type LtiInstallationRecord = Awaited<ReturnType<typeof findLtiInstallations>>[number];
 
 /** The tenant's LTI installations, in `order` of creation. */
@@ -58,8 +55,8 @@ export async function findLtiInstallations(ctx: DbContext, { tenantId, order }: 
 }
 
 /**
- * The installation of an LTI registration, by the registration's `client_id`, in the one tenant the registration is
- * private to; undefined for any other client. `service_accounts_oauth_client_idx` holds one installation per client and tenant.
+ * An LTI registration's installation in the registration's own tenant; undefined for any other client.
+ * `service_accounts_oauth_client_idx` holds one installation per client and tenant.
  */
 export async function findLtiInstallationByClient(ctx: DbContext, { clientId }: { clientId: string }) {
   const [found] = await installationJoin(ctx).where(
@@ -76,10 +73,7 @@ export async function findLtiInstallation(ctx: DbContext, { id, tenantId }: { id
   return found;
 }
 
-/**
- * One installation of the tenant, its service account row locked until the transaction ends: an approval, an update
- * and a delete of one installation run one after the other. Undefined when the tenant has no such installation.
- */
+/** Locks the installation's service account row: its approval, update and delete run one after the other. */
 export async function lockLtiInstallation(ctx: DbContext, { id, tenantId }: { id: string; tenantId: string }) {
   const [found] = await installationJoin(ctx)
     .where(and(eq(serviceAccountsTable.id, id), eq(serviceAccountsTable.tenantId, tenantId), isNotNull(ltiToolConfig)))
@@ -93,8 +87,7 @@ interface InsertLtiToolRegistrationOpts {
 }
 
 /**
- * Stores an LTI tool's registration, private to its tenant, with its installation there: a pending service account
- * at the organization's least privileged role and its LTI side row, written by whoever wrote the registration.
+ * Stores an LTI tool's registration, private to its tenant, with its pending installation.
  * @returns The installation's service account.
  */
 export async function insertLtiToolRegistration(ctx: DbContext, { client, organizationId }: InsertLtiToolRegistrationOpts) {
@@ -118,8 +111,7 @@ export async function insertLtiToolRegistration(ctx: DbContext, { client, organi
 }
 
 /**
- * Approves an installation inside the caller's transaction: its service account turns active and its side row records
- * the approval, both stamped by `by`. Its grants stay as registered: none (`updateLtiInstallationGrant` sets them).
+ * Approves an installation inside the caller's transaction; its grants stay empty until `updateLtiInstallationGrant`.
  * @returns What the two rows were set to.
  */
 export async function approveLtiInstallation(ctx: DbContext, { id, tenantId, by }: { id: string; tenantId: string; by: ActorId }) {
@@ -138,9 +130,7 @@ export interface LtiInstallationGrants {
 }
 
 /**
- * Replaces the personal fields an installation's launches may carry, the access scopes its tokens may carry, or the
- * channel types it may get a tab in, stamped by `by`. Its tabs in a type taken away stay as they are and stop opening
- * (`ltiTabClosure`).
+ * Replaces the given grants of an installation; its tabs in a channel type taken away stay but stop opening.
  * @returns What the side row was set to.
  */
 export async function updateLtiInstallationGrant(
@@ -164,13 +154,12 @@ export async function deleteTenantLtiRegistration(ctx: DbContext, { id, tenantId
   );
 }
 
-/** The resource links of one channel of the tenant, or those of one installation in an organization. */
 type FindLtiResourceLinksOpts = { tenantId: string; order: OrderDirection } & (
   | { channelId: string }
   | { installationId: string; organizationId: string }
 );
 
-/** The resource links placed in one channel, or the ones that place one installation in an organization, in `order` of creation. */
+/** The resource links in one channel, or those of one installation in an organization, in `order` of creation. */
 export async function findLtiResourceLinks(ctx: DbContext, { tenantId, order, ...where }: FindLtiResourceLinksOpts) {
   const orderBy = getOrderColumns({
     sort: 'createdAt',
@@ -189,10 +178,7 @@ export async function findLtiResourceLinks(ctx: DbContext, { tenantId, order, ..
     .orderBy(...orderBy);
 }
 
-/**
- * The resource links placed in one channel of the tenant, in `order` of creation, each with what decides whether it
- * opens (`ltiTabClosure`), its installation's status and allowed channel types, and its LTI tool's name.
- */
+/** A channel's resource links, each with the facts `ltiTabClosure` reads and its LTI tool's name. */
 export async function findLtiChannelTabs(
   ctx: DbContext,
   { tenantId, channelId, order }: { tenantId: string; channelId: string; order: OrderDirection },
@@ -229,7 +215,7 @@ export async function findLtiResourceLink(ctx: DbContext, { id, organizationId }
 
 interface FindLtiMembersOpts extends ChannelRef {
   organizationId: string;
-  /** The reader's access: a person shows when it reads one of their membership rows (`readableMembershipsWhere`). */
+  /** A person shows only when this access reads one of their membership rows (`readableMembershipsWhere`). */
   access: Access<ActorBinding>;
   /** The id the people follow; from the first when omitted. */
   after?: string;
@@ -237,9 +223,8 @@ interface FindLtiMembersOpts extends ChannelRef {
 }
 
 /**
- * A channel's people in order of id, which an installed LTI tool reads: an order by name or address would tell what is
- * not released. Of each, their role in the channel, which their LTI roles there come from, and what a launch's personal
- * claims read, the address only once proven.
+ * A channel's people in order of id: an order by name or address would tell an LTI tool what is not released.
+ * Each person's address comes only once proven.
  */
 export async function findLtiMembers(ctx: DbContext, { organizationId, channelType, channelId, access, after, limit }: FindLtiMembersOpts) {
   const { id, name, givenName, familyName, email, thumbnailUrl } = servedUserSelect;
@@ -288,8 +273,8 @@ export async function deleteLtiResourceLink(ctx: DbContext, { id }: { id: string
 }
 
 /**
- * A resource link, of the organization when `organizationId` is given, with the installation it launches and that
- * installation's registration; undefined when either is gone.
+ * A resource link, of the organization when `organizationId` is given, with its installation and registration;
+ * undefined when the link or its installation is gone.
  */
 export async function findLtiLaunchTarget(ctx: DbContext, { resourceLinkId, organizationId }: { resourceLinkId: string; organizationId?: string }) {
   const [found] = await ctx.var.db

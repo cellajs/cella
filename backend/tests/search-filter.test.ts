@@ -17,7 +17,7 @@ const rows = [
   { id: 7, name: '1000 sure', email: 'front-end@team.io' },
 ];
 
-/** Each must select the same rows in the database and in the browser. */
+/** Each query must select the same rows in the database and in the browser. */
 const queries = ['renee', 'wunsch strosin', 'kling hotmail', 'kling, hotmail', '100%', 'conor_', 'front-end', 'missing', '   '];
 
 describe('searchFilter agrees with matchesTerms', () => {

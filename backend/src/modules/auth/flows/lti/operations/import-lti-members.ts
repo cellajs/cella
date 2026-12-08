@@ -32,19 +32,16 @@ import { TimeSpan } from '#/utils/time-span';
 
 const dbCtx = { var: { db: baseDb } };
 
-/** How long after an import of a context neither a launch that sets it up nor a queued job starts another. */
+/** Within this period after a context's import, no launch and no job's first attempt starts another import. */
 const importPeriod = new TimeSpan(10, 'm');
 
-/** How often the job tries a failed import again, from a minute up to an hour apart. */
 const importRetryLimit = 5;
 
-/** The longest one import runs: the job store then fails it and aborts its signal. */
+/** Past this, the job store fails the import's job and aborts its `signal`. */
 const importBudgetSeconds = 120;
 
-/** Whether an import of the context ran within `importPeriod`. */
 const importedLately = ({ importRanAt }: LtiContextModel) => !!importRanAt && importRanAt > isoDateAgo(importPeriod);
 
-/** What the import writes into, and as whom. */
 interface ImportTarget {
   connection: LtiConnection;
   context: LtiContextModel;
@@ -55,11 +52,8 @@ interface ImportTarget {
 }
 
 /**
- * Writes one listed person under the lock a launch of them takes: their account (`admitLtiPerson`), and their role. It
- * holds the connection's row (`holdConnection`): a delete of the connection waits for it.
- * @returns `member_limit` when the person needs a seat and the tenant's member limit leaves none, `no_role` when the
- *   app's `ltiContextRole` maps them to none, and `connection_gone` once the connection was deleted; nothing is written
- *   for any of them.
+ * Writes one listed person under the lock a launch of them takes; any outcome but `imported` writes nothing.
+ * @returns `member_limit` when the person needs a seat and the tenant's member limit leaves none.
  */
 const importPerson = async (ctx: DbContext, { connection, context, channel, organization, memberQuota, by }: ImportTarget, person: LtiMember) => {
   if (!(await holdConnection(ctx, { id: connection.id }))) return 'connection_gone';
@@ -73,25 +67,17 @@ const importPerson = async (ctx: DbContext, { connection, context, channel, orga
 };
 
 interface ImportLtiMembersOpts extends ReadLtiMembersOptions {
-  /** False while the job tries a failed import again: the context records that it will. True by default. */
+  /** False when the job will try a failed import again: the failure records `retrying`. */
   lastAttempt?: boolean;
 }
 
-/** The refusals after which the platform names the member list again before an import reads it: a withdrawn grant. */
+/** These refusals forget the member list address until a launch names it again. */
 const forgetsAddress = new Set<LtiImportIssue>(['scope_not_granted', 'members_refused']);
 
 /**
- * Imports the people a platform lists for an LTI context into the context's channel, as the connection's service
- * account, and records how it ran on the context. It admits only people the platform lists as active. After a whole,
- * unfiltered list that names one and holds no row it cannot read, it ends what the context gave the people a list
- * held before and this one leaves out or names inactive (`endUnlistedLtiMemberships`). Run twice, or beside a launch
- * of a listed person, it makes one account per person. A person who needs a seat while the member limit leaves none
- * is left out. An inactive connection or tenant,
- * or a channel that is gone, archived or below an archived one, ends it at once. A deleted connection ends it before the next person, without
- * an error and unrecorded. An aborted `signal` ends it before the next page or person. A refusal of the scope or the
- * member list forgets the membership address, which the next launch that names it stores again.
- * @throws What fails after the connection's service account is known, such as a failed read or an abort: recorded as
- *   `retrying` or, on the last attempt, `failed`.
+ * Imports the people a platform lists as active for an LTI context into the context's channel.
+ * Running it twice, or beside a launch of a listed person, still makes one account per person.
+ * @throws A failure after the service account is known, recorded as `retrying` or, on the last attempt, `failed`.
  */
 export async function importLtiMembersOp(contextId: string, { lastAttempt = true, ...options }: ImportLtiMembersOpts = {}) {
   const context = await findLtiContextById(dbCtx, { id: contextId });
@@ -123,13 +109,11 @@ export async function importLtiMembersOp(contextId: string, { lastAttempt = true
       options.signal?.throwIfAborted();
       const outcome = await baseDb.transaction((tx) => importPerson({ var: { db: tx } }, target, person));
       if (outcome === 'connection_gone') return;
-      // The member limit, which an admin acts on, outranks a list too long, true of the context at every import, which
-      // outranks people left without a role.
+      // Recorded issue, highest first: `member_limit`, which an admin acts on, then the read's `issue`, then `no_role`.
       if (outcome === 'member_limit') issue = outcome;
       else if (outcome === 'no_role' && !issue) issue = outcome;
     }
-    // A read cut short or with a row it cannot read, a list without an active member, or part of a list says nothing of
-    // who left.
+    // Only a whole, unfiltered list with no unreadable row and an active member shows who left.
     if (!read.issue && read.people.length && !isFilteredMembershipsUrl(context.membershipsUrl)) {
       const ended = await endUnlistedLtiMemberships(target, { listed: read.people, before: readFrom, signal: options.signal });
       if (ended === 'connection_gone') return;
@@ -142,15 +126,12 @@ export async function importLtiMembersOp(contextId: string, { lastAttempt = true
   }
 }
 
-/** The member import's job: a payload names the context row, and the handler reads everything else again. */
+/** A job carries only the context id: the handler reads everything else again. */
 const importJobSchema = z.object({ contextId: z.uuid() });
 
 /**
- * The member import's queue (`cella/docs/JOBS.md`): it reads a platform's member list, outside the database. One job per
- * context waits and one runs at a time. Imports of one connection, its group, run one after the other, and those of
- * different connections beside each other: one platform holds up its own imports alone. Each runs within
- * `importBudgetSeconds`. A job that waited behind another finds that import within `importPeriod` and ends, while a
- * retry goes on. A failed import is retried with growing delays, and never ends the grant.
+ * The member import's queue: per context one job waits and one runs, and a connection's imports run one at a time.
+ * A failed import is retried and never forgets the member list address.
  */
 export const ltiMemberImportQueue = {
   name: 'lti.import-members',
@@ -171,11 +152,7 @@ export const ltiMemberImportQueue = {
   },
 } satisfies BackendQueue;
 
-/**
- * Queues a member import of a context after a launch by someone who sets it up (`setsUpLtiContext`), when the context
- * holds a membership address and no import ran for it within `importPeriod`. The launch never waits for it: a job store
- * that refuses the job is logged.
- */
+/** Queues a member import of the context; a job store that refuses the job is logged, never thrown. */
 export const requestLtiMemberImport = async (context: LtiContextModel) => {
   const { connectionId } = context;
   if (!context.membershipsUrl || !connectionId || importedLately(context)) return;

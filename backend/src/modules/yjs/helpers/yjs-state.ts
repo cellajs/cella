@@ -8,11 +8,7 @@ export function mergeState(base: Uint8Array | null, payloads: Uint8Array[]): Uin
   return Y.mergeUpdates(parts);
 }
 
-/**
- * The state with the content of deleted items dropped, for a base about to be stored: `Y.mergeUpdates` keeps every
- * deleted character, a garbage-collected document keeps only their length. Structs waiting on a missing dependency are
- * encoded along.
- */
+/** Drops the content of deleted items, which `Y.mergeUpdates` keeps; structs waiting on a missing dependency stay. */
 export function collectGarbage(state: Uint8Array): Uint8Array {
   const doc = new Y.Doc({ gc: true });
   try {
@@ -24,9 +20,8 @@ export function collectGarbage(state: Uint8Array): Uint8Array {
 }
 
 /**
- * The merged document, the log rows it holds (`accepted`, in log order) and the rows left out of it: a row that will
- * not merge is left out, so one bad row never blocks the document or the rows logged after it. Rows merge in one call,
- * and one at a time only when that call throws. The base is written by compaction and seeding alone, so it is trusted.
+ * Merges `base` and `rows`, leaving out a row that will not merge: one bad row never blocks the rows logged after it.
+ * `base` is trusted: compaction and seeding alone write it.
  */
 export function mergeLog<Row extends { payload: Uint8Array }>(
   base: Uint8Array | null,
@@ -52,10 +47,7 @@ export function mergeLog<Row extends { payload: Uint8Array }>(
   return { state, accepted, rejected };
 }
 
-/**
- * How an inbound update reads: `malformed` when Yjs cannot decode it, `empty` when it carries no structs and no
- * deletions (a client's Step2 reply when it holds nothing the server lacks), `update` otherwise.
- */
+/** Classifies an inbound update; a client's Step2 reply that holds nothing the server lacks is `empty`. */
 export function classifyUpdate(update: Uint8Array): 'malformed' | 'empty' | 'update' {
   try {
     const { structs, ds } = Y.decodeUpdate(update);

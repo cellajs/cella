@@ -57,7 +57,7 @@ describe('System-admin rights follow the request address', async () => {
     expect(allowlisted.response.status).toBe(200);
   });
 
-  // sysAdminGuard reads the isSystemAdmin userGuard derives from the address: the system routes hold the same line.
+  // `sysAdminGuard` reads `isSystemAdmin`, which `userGuard` derives from the request address.
   it('must not open a system route to a system admin calling from another address', async () => {
     const { readTenants } = await setup();
 

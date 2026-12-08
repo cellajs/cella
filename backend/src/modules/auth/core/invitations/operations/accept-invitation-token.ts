@@ -5,14 +5,11 @@ import { handleMembershipInvitationOp } from '#/modules/memberships/operations/h
 import { findUserByEmail } from '#/modules/user/user-queries';
 
 /**
- * Accepts the membership invitation behind a validated single-use token as the signed-in user. The account must hold the
- * invited address, or open a link linked to this account and mailed to that address (`confirmInvitationAddressOp`). An
- * opened link alone proves nothing: it can be forwarded. Accepting grants the membership and never adds the address to
- * the account: the link shows only that its holder handed it to this browser, and every address an account holds signs
- * in to it.
- * @throws AppError 409 `user_mismatch` for a token linked to another account or an address another account holds; 403
- *   `invitation_address_unproven` for an account that neither holds the invited address nor opened such a link; 403
- *   `anonymous_account` from the accept for an account without a proven address.
+ * Accepts the invitation behind a validated token as the signed-in user; an opened link alone proves nothing.
+ * Never adds the invited address to the account: every address an account holds signs in to it.
+ * @throws AppError 409 `user_mismatch` for a token linked to another account or an address another account holds.
+ * @throws AppError 403 `invitation_address_unproven` for an account without the address and a token not linked to it.
+ * @throws AppError 403 `anonymous_account` from the accept for an account without a proven address.
  */
 export async function acceptInvitationTokenOp(ctx: UserContext, tokenRecord: TokenRecord) {
   const { invitationId, email, userId } = tokenRecord;
@@ -20,13 +17,13 @@ export async function acceptInvitationTokenOp(ctx: UserContext, tokenRecord: Tok
 
   const user = ctx.var.user;
 
-  // A token already linked to a user is that user's alone; possession of the link changes nothing.
+  // A token linked to a user is that user's alone, whoever holds the link.
   if (userId && userId !== user.id) throw new AppError(409, 'user_mismatch', 'warn');
 
   const holder = await findUserByEmail(ctx, { email });
   if (holder && holder.id !== user.id) throw new AppError(409, 'user_mismatch', 'warn');
 
-  // Linked to this account when issued, the link reached it through the invited inbox.
+  // A token linked to this account at issue reached it through the invited inbox.
   if (!holder && userId !== user.id) throw new AppError(403, 'invitation_address_unproven', 'info', { meta: { email } });
 
   return handleMembershipInvitationOp(ctx, invitationId, 'accept', { viaToken: true });

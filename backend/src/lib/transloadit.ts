@@ -8,10 +8,7 @@ import { env } from '#/env';
 import { guardedFetch, parseJson, readCapped } from '#/lib/guarded-fetch';
 import { safeEqual } from '#/utils/safe-equal';
 
-/**
- * Transloadit creates an assembly again from the same signed params until they expire, so the expiry bounds their
- * reuse. The uploader asks a token per assembly, which needs only minutes.
- */
+/** The same signed params create another assembly until they expire; the uploader needs them only minutes. */
 const signedParamsLifetimeMs = 15 * 60 * 1000;
 
 /** Request-body overhead Transloadit counts against `max_size`, on top of the files themselves. */
@@ -42,9 +39,7 @@ const transloaditKeys = () => {
 export const isTransloaditConfigured = (): boolean => transloaditKeys() !== null;
 
 /**
- * Signed assembly params for one upload; where the files are stored follows the template's own visibility. The file
- * count (`maxFiles`, at most `maxFilesPerUpload`) and total size cap what one assembly may carry, whatever the client's
- * own restrictions say.
+ * Signed assembly params for one upload, capped in file count and total size regardless of the client's restrictions.
  * @returns The params and their signature, or null when Transloadit is not configured.
  */
 export const signedUploadParams = (templateId: UploadTemplateId, sub: string, maxFiles = maxFilesPerUpload) => {
@@ -89,35 +84,27 @@ export interface BundleImport {
 /** What a bundle volume's Assembly packs, and where it stores and reports. */
 export interface BundleAssemblyInput {
   imports: BundleImport[];
-  /** Text entries the browser uploads into the Assembly by tus: it waits for this many. */
+  /** Text entries the browser uploads into the Assembly by tus; the Assembly waits for this many. */
   textCount: number;
-  /** Their UTF-8 bytes, which count against `max_size`. */
+  /** The text entries' UTF-8 bytes, counted against `max_size`. */
   textBytes: number;
   notifyUrl: string;
   storeKey: string;
   archiveName: string;
 }
 
-/**
- * Params over this many bytes are refused: Transloadit takes at most 1 MiB, and an Assembly near that many import steps
- * ran slow and unreliably.
- */
+/** Under Transloadit's 1 MiB params limit: an Assembly near that size ran slow and unreliably. */
 const bundleParamsMaxBytes = 950_000;
 
 /** The webhook body keeps the Assembly's outcome and its ignored errors, and leaves out every file and signed link. */
 const notificationPayload = ['without_uploads', 'without_results', 'without_params', 'without_upload_meta_data', 'without_result_meta_data'];
 
-/** The step that imports the file at `index`: an `ignored_errors` entry names a missing file by it. */
+/** The import step of the file at `index`; an `ignored_errors` entry names a missing file by this step name. */
 const importStepName = (index: number) => `f${String(index + 1).padStart(4, '0')}`;
 
 const importStepPattern = /^f\d{4,}$/;
 
-/**
- * The params of one bundle volume's Assembly: an import step per file that keeps its path as `user_meta` and skips a
- * file that is gone or unreadable without failing the rest, a zip of the imports and the uploaded text entries at their
- * paths, and a private store at `storeKey`. Every import counts against `max_number_of_files`; only the text and the
- * request count against `max_size`.
- */
+/** Params of a bundle volume's Assembly; imported files count against `max_number_of_files` only, never `max_size`. */
 const bundleAssemblyParams = (input: BundleAssemblyInput, auth: { key: string; expires: string; nonce: string }) => {
   const imports = Object.fromEntries(
     input.imports.map(({ url, path }, index) => [
@@ -126,7 +113,7 @@ const bundleAssemblyParams = (input: BundleAssemblyInput, auth: { key: string; e
         robot: '/http/import',
         url,
         user_meta: { path },
-        // A file whose metadata cannot be read fails the whole Assembly without this, and drops out uncounted with `ignore_errors` alone
+        // These keep a file with unreadable metadata from failing the Assembly or dropping out uncounted.
         output_meta: false,
         ignore_errors: ['meta', 'import'],
         import_on_errors: ['meta'],
@@ -183,7 +170,7 @@ export type AssemblyStatus = z.infer<typeof assemblyStatusSchema>;
 /** The status in an Assembly's JSON text; undefined for text that is no status. */
 export const parseAssemblyStatus = (text: string): AssemblyStatus | undefined => assemblyStatusSchema.safeParse(parseJson(text)).data;
 
-/** An Assembly that was refused or could not be reached; `code` is Transloadit's error code or the transport's, never params. */
+/** An Assembly was refused or unreachable; `code` is Transloadit's error code or the transport's, never params. */
 export class TransloaditError extends Error {
   constructor(readonly code: string) {
     super(`Transloadit refused or did not answer: ${code}`);
@@ -202,8 +189,7 @@ export interface CreatedAssembly {
 }
 
 /**
- * Creates a bundle volume's Assembly with signed params that never leave the server. It waits for `textCount` tus
- * uploads, then runs.
+ * Creates a bundle volume's Assembly with signed params that never leave the server.
  * @throws TransloaditError when Transloadit is not configured, refuses the Assembly or does not answer.
  * @throws RangeError when the params pass `bundleParamsMaxBytes`.
  */
@@ -235,7 +221,6 @@ export async function createBundleAssembly(input: BundleAssemblyInput): Promise<
   return { assemblyId, statusUrl, tusUrl };
 }
 
-/** Whether `url` is an Assembly URL this client may call: https, on a host under transloadit.com. */
 const isAssemblyUrl = (url: string): boolean => {
   if (!URL.canParse(url)) return false;
   const { protocol, hostname, username, password } = new URL(url);
@@ -256,10 +241,7 @@ export async function readAssemblyStatus(statusUrl: string): Promise<AssemblySta
   return status;
 }
 
-/**
- * Cancels an Assembly that still runs, best effort: anyone holding its URL may, and a finished one answers an error.
- * The URL comes from the database: it is held to the status read's host check and follows no redirect.
- */
+/** Cancels a running Assembly, best effort; the stored URL must pass the host check, and no redirect is followed. */
 export async function cancelAssembly(statusUrl: string): Promise<boolean> {
   if (!isAssemblyUrl(statusUrl)) return false;
   try {
@@ -271,8 +253,7 @@ export async function cancelAssembly(statusUrl: string): Promise<boolean> {
 }
 
 /**
- * Whether a callback's `signature` is Transloadit's over the exact `transloadit` field: a bare or `sha1:` HMAC-SHA1
- * hex, or a `sha384:` HMAC-SHA384 hex, with the account secret, compared in constant time.
+ * Whether a callback's `signature` is Transloadit's HMAC over the exact `transloadit` field text.
  * @returns False when Transloadit is not configured.
  */
 export function verifyCallbackSignature(transloadit: string, signature: string): boolean {
@@ -284,16 +265,13 @@ export function verifyCallbackSignature(transloadit: string, signature: string):
   return safeEqual(hex.toLowerCase(), hmacHex(algorithm, keys.secret, transloadit));
 }
 
-/** Where an Assembly stands, as a bundle volume takes it. */
+/** An Assembly's state, in a bundle volume's terms. */
 export type AssemblyOutcome =
   | { kind: 'running' }
   | { kind: 'completed'; filesMissing: number }
   | { kind: 'failed'; failure: 'packing_failed' | 'upload_aborted' | 'canceled' };
 
-/**
- * An Assembly status as a volume's outcome: an `error` fails it whatever `ok` says, and an abort for want of uploads or
- * a cancel fails it too. The files missing are the import steps it ignored an error of.
- */
+/** A bundle volume's outcome from an Assembly status; `filesMissing` counts import steps with an ignored error. */
 export function assemblyOutcome(status: AssemblyStatus): AssemblyOutcome {
   if (status.error) return { kind: 'failed', failure: 'packing_failed' };
   if (status.ok === 'REQUEST_ABORTED') return { kind: 'failed', failure: 'upload_aborted' };

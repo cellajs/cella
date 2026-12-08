@@ -11,14 +11,9 @@ import { otel } from '#/lib/tracing';
 let server: Server | undefined;
 let keyCheckTimer: NodeJS.Timeout | undefined;
 
-/** How often the worker rotates a due keystore and rebuilds its provider when the signing key changed. */
 const keyCheckMs = 60 * 60 * 1000;
 
-/**
- * The authorization server as its own process on the same public origin: the reverse proxy routes
- * `/oauth/*` here. Under singleVM the API process calls this with the oauth port and `inProcess`, and stops it with
- * `shutdownOauthWorker` from its own shutdown handler.
- */
+/** Starts the authorization server; the reverse proxy on the same public origin routes `/oauth/*` to it. */
 export async function startOauthWorker(options: { port?: number; inProcess?: boolean } = {}): Promise<void> {
   if (appConfig.services.oauth.enabled === false) {
     baseLog.info('OAuth server disabled by appConfig');
@@ -77,7 +72,7 @@ export async function startOauthWorker(options: { port?: number; inProcess?: boo
   }
 }
 
-/** Closes the authorization server's listener: its own process's shutdown, and the API's cleanup under `singleVM`. */
+/** Stops the key check and closes the authorization server's listener. */
 export function shutdownOauthWorker(): void {
   clearInterval(keyCheckTimer);
   server?.close();

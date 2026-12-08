@@ -2,14 +2,13 @@ import { type AncestorChannelType, type EntityIdColumns, type EntityType, hierar
 import { benchTenantId, benchUuidPrefix } from '#/utils/bench-identity';
 
 /**
- * Deterministic UUID 00000000-0000-4000-{variant}-{index padded to 12 hex chars}, shared by data-setup and the
- * scenarios. An app's own entity ids build on it with a `b*` variant.
+ * Deterministic UUID `00000000-0000-4000-{variant}-{index in 12 hex digits}`; an app's own ids take a `b*` variant.
  * @public
  */
 export const benchUuid = (variant: string, i: number) => `${benchUuidPrefix}${variant}-${i.toString(16).padStart(12, '0')}`;
 
 /**
- * One variant byte per core entity, shared by the id helpers and each seed's `idVariant`, so ids and the rows they clean up cannot drift apart. Cella core owns the `a*` band, apps the `b*` band.
+ * Read by the id helpers and by each seed's `idVariant`: ids and their cleanup cannot drift apart.
  *
  * @see registry.ts
  */
@@ -26,10 +25,7 @@ export const CORE_ID_VARIANTS = {
 
 type AttachmentHomeChannel = Exclude<AncestorChannelType<'attachment'>, 'organization'>;
 
-/**
- * The channel ids of a bench attachment below the organization, by the hierarchy's id columns: required for a strict
- * ancestor, optional for a nullable one. What `benchAttachmentHome` returns; empty in the template.
- */
+/** Channel ids of a bench attachment below the organization; empty in the template. */
 export type BenchAttachmentHome = EntityIdColumns<Exclude<AttachmentHomeChannel, NullableAncestorType<'attachment'>> & EntityType, string> &
   Partial<EntityIdColumns<Extract<AttachmentHomeChannel, NullableAncestorType<'attachment'>> & EntityType, string>>;
 
@@ -46,7 +42,7 @@ export const userId = (i: number) => benchUuid(CORE_ID_VARIANTS.user, i);
 export const userEmail = (i: number) => `xbench-user-${String(i).padStart(4, '0')}@xbench.local`;
 export const emailId = (i: number) => benchUuid(CORE_ID_VARIANTS.email, i);
 export const attachmentId = (i: number) => benchUuid(CORE_ID_VARIANTS.attachment, i);
-/** Large-list attachments: past the seeded ones and below the churn band (`attachment-requests.ts`), in the attachment variant. */
+/** Past the seeded attachments and below the churn band of `attachment-requests.ts`. */
 export const largeListAttachmentId = (i: number) => attachmentId(0x100000 + i);
 /** @public */
 export const membershipId = (i: number) => benchUuid(CORE_ID_VARIANTS.membership, i);

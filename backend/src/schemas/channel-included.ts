@@ -6,10 +6,7 @@ import { userMinimalBaseSchema } from '#/schemas/minimal-base';
 import { appChannelCountFields } from '#/schemas/schemas.app';
 import { channelToolsConfigSchema } from '#/schemas/tools-config';
 
-/**
- * Scoped to the entity's hierarchy children. A type's count is present only for a reader who reads every row of it
- * under the channel, and `membership` only for one who reads the channel's people.
- */
+/** A count is present only for a reader of every row it counts, the channel's people included. */
 const includedSchema = (entityType: ChannelEntityType) => {
   const descendants = hierarchy.getOrderedDescendants(entityType);
   const entityCountSchema = z.object(recordFromKeys(descendants, () => z.number().optional()));
@@ -36,7 +33,7 @@ const includedSchema = (entityType: ChannelEntityType) => {
   });
 };
 
-// Required: the compiler names every response builder of a channel below the organization that leaves it out.
+// Required: the compiler names every response builder below the organization that leaves out `inheritedToolsConfig`.
 const withInheritedLayer = (included: ReturnType<typeof includedSchema>, entityType: ChannelEntityType) =>
   included.extend({
     inheritedToolsConfig: channelToolsConfigSchema(entityType).describe(
@@ -48,10 +45,7 @@ type ChannelIncludedSchema<T extends ChannelEntityType> = T extends 'organizatio
   ? ReturnType<typeof includedSchema>
   : ReturnType<typeof withInheritedLayer>;
 
-/**
- * A channel response's `included`, scoped to the entity's hierarchy children. Below the organization it also holds
- * `inheritedToolsConfig`, which `getInheritedToolsConfigs` reads.
- */
+/** A channel response's `included`; below the organization it also holds `inheritedToolsConfig`. */
 export const channelIncludedSchema = <T extends ChannelEntityType>(entityType: T): ChannelIncludedSchema<T> => {
   const included = includedSchema(entityType);
   // Cast: comparing `entityType` narrows the value, never `T`.

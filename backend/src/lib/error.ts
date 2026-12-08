@@ -29,13 +29,13 @@ const pgErrorMap: Record<string, { status: AppErrorStatus; type: ErrorKey; messa
   '23502': { status: 400, type: 'invalid_request', message: 'Required field is missing' },
   // Check constraint violations
   '23514': { status: 400, type: 'invalid_request', message: 'Value violates constraint' },
-  // Invalid text representation: a value that cannot be read as its column type, such as a malformed id in a path
+  // Invalid text representation: a value that cannot be read as its column type
   '22P02': { status: 400, type: 'invalid_request', message: 'Malformed identifier or value' },
-  // Character not in repertoire: a NUL character, which no text value holds, in an id or in a written value
+  // Character not in repertoire: a NUL character, which no text value holds
   '22021': { status: 400, type: 'invalid_request', message: 'Malformed identifier or value' },
-  // Untranslatable character: the same NUL inside a JSON value
+  // Untranslatable character: a NUL character inside a JSON value
   '22P05': { status: 400, type: 'invalid_request', message: 'Malformed identifier or value' },
-  // String data right truncation: a column derived from a value the request bounds, such as a summary, outgrew its own
+  // String data right truncation: a value derived from a bounded request field, e.g. a summary, outgrew its column
   '22001': { status: 413, type: 'body_too_large', message: 'A value derived from the request is too long to store' },
   // RLS policy violations (insufficient_privilege)
   '42501': { status: 403, type: 'forbidden', message: 'Access denied by security policy' },
@@ -48,11 +48,11 @@ const pgErrorMap: Record<string, { status: AppErrorStatus; type: ErrorKey; messa
 /** Named database constraints whose refusal is a rule the user can act on, mapped ahead of the generic code map. */
 const pgConstraintMap: Record<string, { status: AppErrorStatus; type: ErrorKey; message: string }> = {
   [keepOrganizationAdminConstraint]: { status: 409, type: 'last_admin', message: 'An organization keeps at least one admin' },
-  // A connection of another tenant may hold the pair: the refusal names none.
+  // A connection of another tenant may hold the pair: the refusal names no connection.
   [ltiClientIdIndex]: { status: 409, type: 'lti_client_id_taken', message: 'The platform gave a client id another connection holds' },
 };
 
-/** The error type a database error answers by its named constraint (`pgConstraintMap`); undefined for any other error. */
+/** The error type mapped to a database error's named constraint; undefined for any other error. */
 export const constraintErrorType = (err: unknown): ErrorKey | undefined => {
   const constraint = extractPgError(err)?.constraint;
   return constraint ? pgConstraintMap[constraint]?.type : undefined;
@@ -71,13 +71,13 @@ export function extractPgError(err: unknown): PgErrorInfo | null {
   return null;
 }
 
-/** Seconds a client waits before it sends again what an unavailable database refused. */
+/** Seconds a client waits before it retries a request an unavailable database refused. */
 const unavailableRetryAfter = 1;
 
-/** A Hono `HTTPException` carries a status and no error key: below 500 it refuses the request itself. */
+/** A Hono `HTTPException` carries no error key: its status picks one. */
 const httpExceptionType = (status: number): ErrorKey => (status >= 500 ? 'server_error' : status === 403 ? 'forbidden' : 'invalid_request');
 
-/** What a client may see of a thrown value: type, title, status and a detail that never carries server internals. */
+/** What a client may see of a thrown value; its detail carries server internals only with `exposeServerMessage`. */
 interface ClientError {
   type: ErrorKey;
   title: string;
@@ -85,13 +85,12 @@ interface ClientError {
   detail: string;
   severity: Severity;
   entityType?: AppError['entityType'];
-  /** The extension members, top-level members of the body. */
+  /** Extension members, each a top-level member of the body. */
   meta?: AppError['meta'];
-  /** The error came from an `AppError` thrown with `willRedirect`: answer with a redirect to its error page in every mode. */
+  /** Set by an `AppError` thrown with `willRedirect`: answer with a redirect to its error page in every mode. */
   willRedirect: boolean;
 }
 
-/** A client error that answers as JSON, titled with its type's own text. */
 const jsonClientError = (type: ErrorKey, status: ContentfulStatusCode, detail: string, severity: Severity): ClientError => ({
   type,
   title: errorTitle(type, status),
@@ -101,15 +100,14 @@ const jsonClientError = (type: ErrorKey, status: ContentfulStatusCode, detail: s
   willRedirect: false,
 });
 
-/** Request facts for the error's log line (`path`, `method`, `userId`, `organizationId`, an MCP `tool`); unset ones are left out. */
+/** Request facts for the error's log line, such as `path`, `userId` or an MCP `tool`; unset ones are left out. */
 type ErrorLogFields = Record<string, string | undefined>;
 
 interface ToClientErrorOptions {
-  /** Keep a 5xx error's own message as its detail. Default: development and test only; a caller answering a third party passes false. */
+  /** Keep a 5xx error's own message as its detail; defaults to true in development and test only. */
   exposeServerMessage?: boolean;
 }
 
-/** The shared engine's refusal of a subject built without a required ancestor id. */
 const missingAncestorError = (err: MissingAncestorError) =>
   new AppError(400, 'missing_ancestor', 'error', {
     entityType: err.entityType,
@@ -117,12 +115,8 @@ const missingAncestorError = (err: MissingAncestorError) =>
   });
 
 /**
- * Maps any thrown value to the error a client may see, and logs it once. An `AppError` passes through, and so does a
- * `MissingAncestorError`, as a 400; a Postgres error with a known code maps to its status and a fixed detail; a
- * database that cannot be reached or did not answer in time answers 503 with the seconds to wait; anything else is a
- * 500 whose message (for a failed query: the SQL and its parameters) reaches the client as its detail only with
- * `exposeServerMessage`. The title is the type's own text.
- * The logger writes a failed query with the database's reason alone, never its SQL or values.
+ * Maps any thrown value to the error a client may see, and logs it once.
+ * A 5xx message reaches the client only with `exposeServerMessage`; a failed query's SQL and values are never logged.
  */
 export function toClientError(
   thrown: unknown,
@@ -133,7 +127,7 @@ export function toClientError(
   const fields = Object.fromEntries(Object.entries(logFields).filter(([, value]) => value !== undefined));
   const hideIfServerError = (status: number, message: string) => (status >= 500 && !exposeServerMessage ? 'Internal server error' : message);
 
-  // An `AppError` or an `HTTPException` chose its own status, whatever its cause.
+  // An `AppError` or an `HTTPException` keeps the status it chose, even when an unavailable database caused it.
   if (!(err instanceof AppError) && !(err instanceof HTTPException) && isDatabaseUnavailable(err)) {
     log.error('Database unavailable', { err, ...fields });
     return {
@@ -160,7 +154,7 @@ export function toClientError(
   const meta = isAppError ? err.meta : undefined;
   const message = pgMappedError?.message ?? (err instanceof Error ? err.message : String(err));
 
-  // Error type joins the message so deduplication separates AppError kinds; warn and above retain stack and context
+  // The type joins the message to let log deduplication tell `AppError` types apart.
   log[severity](
     `${name}: ${type}`,
     severitiesRequiringDetails.has(severity)
@@ -187,8 +181,7 @@ export function toClientError(
 
 /** Global error handler for Hono API routes. */
 export const appErrorHandler: ErrorHandler<Env> = (err, ctx) => {
-  // Redact secret path segments before logging or returning them: Pino's key-based redaction cannot reach inside `path`.
-  // A custom method shows as the client sent it (`:verb`), not at its routable path.
+  // Redact secret path segments before logging or answering: Pino's key-based redaction cannot reach inside `path`.
   const safePath = scrubUrl(clientPath(ctx.req.path));
   const answered = toClientError(err, {
     path: safePath,
@@ -197,29 +190,27 @@ export const appErrorHandler: ErrorHandler<Env> = (err, ctx) => {
     organizationId: ctx.get('organization')?.id,
   });
 
-  // An error status the route does not document is an authoring mistake: a test gets a 500 that names the fix, development a warning.
+  // An undocumented error status is an authoring mistake: a test answers a 500 that names the fix, development warns.
   const undocumented = checksAuthoringRules ? undocumentedErrorStatus(ctx.var.operationId, answered.status, answered.type) : undefined;
   const undocumentedInTest = undocumented && appConfig.mode === 'test';
   if (undocumentedInTest) console.error(undocumented);
   else if (undocumented) log.warn(undocumented);
   const clientError = undocumentedInTest ? { ...answered, ...jsonClientError('server_error', 500, undocumented, 'error') } : answered;
 
-  // Rate limiters classify the outcome by this status: the redirect below answers 302 whatever went wrong.
+  // Rate limiters read the outcome from this status: the redirect below answers 302 for any error.
   ctx.set('errorStatus', clientError.status);
-  // A 401 is the rate limiters' to record, and a 404 hides whether its subject exists.
+  // Only a 403 is recorded here: rate limiters record a 401, and a 404 hides whether its subject exists.
   if (clientError.status === 403) recordDenial(ctx, clientError.type);
 
-  // The tracing middleware records `ctx.error` on the request span: a failed query goes there as the database's reason.
-  // Only an error answered with a 5xx: by the OpenTelemetry convention a 4xx leaves a server span's status unset and
-  // records no exception. Hono sets `ctx.error` for a refusal too, and this clears it.
+  // Only a 5xx is recorded on the request span: by the OpenTelemetry convention a 4xx records no exception.
   const traced = withoutFailedQuery(err);
   ctx.error = clientError.status >= 500 && traced instanceof Error ? traced : undefined;
 
-  // Every 429 and 503 that states its wait sends it as the header its response documents, whatever threw it, a redirect too.
+  // A 429 or 503 that states its wait sends the `Retry-After` its response documents, a redirect included.
   const retryAfter = clientError.status === 429 || clientError.status === 503 ? clientError.meta?.retryAfter : undefined;
   if (typeof retryAfter === 'number') ctx.header('Retry-After', String(retryAfter));
 
-  // A navigation's refusal answers with a redirect to its error page, whatever refused it; tests read the JSON body.
+  // A navigation's refusal redirects to its error page; tests read the JSON body unless the error set `willRedirect`.
   if (clientError.willRedirect || (ctx.var.errorPagePath !== undefined && appConfig.mode !== 'test')) {
     const redirectUrl = new URL(ctx.var.errorPagePath || '/error', appConfig.frontendUrl);
     redirectUrl.searchParams.set('error', clientError.type);
@@ -241,6 +232,6 @@ export const appErrorHandler: ErrorHandler<Env> = (err, ctx) => {
     method: ctx.req.method,
     timestamp: getIsoDate(),
   };
-  // Problem Details (RFC 9457): the fixed members lead, each `meta` entry is a member of its own and never replaces one.
+  // Problem Details (RFC 9457): the fixed members lead, and a `meta` entry never replaces one of them.
   return ctx.json({ ...problem, ...meta, ...problem }, status, { 'Content-Type': problemJsonType });
 };

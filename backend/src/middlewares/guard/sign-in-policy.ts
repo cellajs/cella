@@ -6,11 +6,8 @@ import type { TenantModel } from '#/modules/tenants/tenants-db';
 type UserActor = Extract<Actor, { kind: 'user' }>;
 
 /**
- * The tenant's connection whose sign-in policy the person fails, or undefined when it lets them act there. A person who
- * holds an identity through the tenant's connection must have signed in with an allowed method, whether by session or
- * by a token their session authorized, and with a federation only through that connection. Externals without such an
- * identity are untouched. Only a mismatch or a federation sign-in pays for the lookup: a session's method and
- * connection are in the cached facts.
+ * The tenant's connection when the person holds an identity through it and signed in another way, else undefined.
+ * Another way is a method the tenant does not allow, or a federation sign-in through another connection.
  */
 export const refusingConnection = async (
   ctx: DbContext,

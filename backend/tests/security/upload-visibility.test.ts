@@ -36,17 +36,13 @@ interface UploadTokenBody {
   type?: string;
 }
 
-/**
- * The upload token signs where Transloadit stores a file. A public-read object in the public bucket is served to anyone
- * from the app's storage, so its visibility must follow the upload template: an attachment may be any file type (HTML,
- * SVG) and stays private, whatever the client asks for.
- */
+/** An attachment may be HTML or SVG: it stays private even when the client asks for the public bucket. */
 describe('Upload visibility', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
   let tenant: TestTenant;
 
-  /** Raw request: the client-chosen `publicBucket` is no longer part of the typed query. */
+  /** Raw request: the typed query has no `publicBucket`, which the attack sends. */
   const requestToken = async (query: Record<string, string>, cookie = tenant.sessionCookie) => {
     const response = await baseApp.fetch(
       new Request(`http://localhost/me/upload-token?${new URLSearchParams(query)}`, { headers: { ...defaultHeaders, Cookie: cookie } }),
@@ -108,18 +104,18 @@ describe('Upload visibility', async () => {
   });
 
   describe('attachment uploads', () => {
-    // A member role that reads attachments and creates none, as an app may configure it.
+    // A member role that reads attachments and creates none, which an app may configure.
     assumeMemberAttachmentPolicy({ create: 0 });
 
     it('must not mint an attachment upload token without an organization the user may create in', async () => {
-      // Without an organization the files would lie under the user's own prefix, which no row can name and no sweep removes.
+      // Without an organization the files lie under the user's prefix, which no row names and no sweep removes.
       await expectRefusal(await requestToken({ templateId: 'attachment' }), 400, 'invalid_request');
 
       const member = await createOrgUser(call, tenant.tenantId, tenant.organization.id, 'upload-visibility-member');
       const asMember = await requestToken({ templateId: 'attachment', organizationId: tenant.organization.id }, member.sessionCookie);
       await expectRefusal(asMember, 403, 'forbidden');
 
-      // The organization's admin may create attachments there.
+      // Positive control: the organization's admin may create attachments.
       const asAdmin = await requestToken({ templateId: 'attachment', organizationId: tenant.organization.id });
       expect(asAdmin.status).toBe(200);
       expect(asAdmin.body.sub).toBe(`${tenant.organization.id}/${tenant.user.id}`);
@@ -155,7 +151,7 @@ describe('Upload visibility', async () => {
         const { status, body } = await requestToken(query, stale);
         await expectRefusal({ status, body }, 403, 'step_up_required');
       }
-      // Positive control: a passkey sign-in within the window signs under the organization, where the admin is no member.
+      // Positive control: a fresh passkey sign-in signs under the organization, though the admin is no member.
       const fresh = await requestToken({ templateId: 'attachment', organizationId: tenant.organization.id }, await createTestSession(admin));
       expect(fresh.status).toBe(200);
       expect(fresh.body.sub).toBe(`${tenant.organization.id}/${admin.id}`);
@@ -165,7 +161,7 @@ describe('Upload visibility', async () => {
       const admin = await createSystemAdminUser('upload-visibility-sysadmin@security-test.com');
       const cookie = await createTestSession(admin);
 
-      // The prefix stays the system one, also when the request names an organization.
+      // The prefix stays `system/`, also when the request names an organization.
       for (const query of systemQueries()) {
         const { status, body } = await requestToken(query, cookie);
         expect(status).toBe(200);

@@ -44,9 +44,8 @@ import { log } from '#/utils/logger';
 const dbCtx = { var: { db: baseDb } };
 
 /**
- * Whether the role `ltiRoleIn` gives a person sets a context of `channelType` up: creates its channel on the first
- * launch and starts its member import. The permission engine judges the role alone, on a channel of that type that
- * need not exist yet: a grant from a channel above or through a row condition does not count.
+ * Whether `role` sets up a context of `channelType`: creates its channel and starts its member import.
+ * The engine judges the role alone: a grant from a channel above or through a row condition does not count.
  */
 export const setsUpLtiContext = (organizationId: string, channelType: ChannelEntityType, role: MembershipModel['role']) => {
   const channelId = generateId();
@@ -57,22 +56,16 @@ export const setsUpLtiContext = (organizationId: string, channelType: ChannelEnt
   return checkAccess(access, 'update', row).allowed;
 };
 
-/** Where a launch's context leads: a channel the app has, or a context whose channel of `channelType` this launch creates. */
+/** The context's existing channel, or the context and type of the channel this launch creates. */
 type ContextPlan = { channel: MembershipEntity } | { create: LtiContext; channelType: ChannelEntityType };
 
-/**
- * The channel a context's row in the connection's tenant names, also when another registration of the platform launched
- * it before: a context keeps it whatever types a later launch sends. Undefined before it has one, or once it is gone.
- */
+/** The channel a context's row names, also when another registration of the platform launched the context first. */
 const storedLtiContextChannel = async (ctx: DbContext, { connection, context }: { connection: LtiConnection; context: LtiContext }) => {
   const row = await findLtiContext(ctx, { tenantId: connection.tenantId, issuer: connection.issuer, contextId: context.id });
   return row && (await resolveEntity(ctx, { entityType: row.channelType, identifier: row.channelId, tenantId: connection.tenantId }));
 };
 
-/**
- * The embedded page of a channel: `/embed` in front of the path the app's own links to a channel take
- * (`buildNotificationPath`), which the frontend resolves to the channel's page.
- */
+/** The frontend resolves `/embed` before a channel's link path to the channel's embedded page. */
 const embeddedPageUrl = (channel: MembershipEntity) =>
   `${appConfig.frontendUrl}/embed${buildNotificationPath({
     tenantId: channel.tenantId,
@@ -81,7 +74,6 @@ const embeddedPageUrl = (channel: MembershipEntity) =>
     channelType: channel.entityType,
   })}`;
 
-/** Who launches, through which connection, and when. */
 interface LaunchFacts {
   connection: LtiConnection;
   organization: OrganizationModel;
@@ -89,7 +81,6 @@ interface LaunchFacts {
   signedInAt: string;
 }
 
-/** What a launch with a context enters: the plan for its channel and the role it gives there. */
 interface ContextEntry {
   context: LtiContext;
   plan: ContextPlan;
@@ -104,11 +95,8 @@ interface EnterLtiContextOpts extends LaunchFacts {
 }
 
 /**
- * Admits the person of a launch with a context (`admitLtiPerson`) into its channel, created now where the plan says so,
- * applies their role (`applyLtiRole`) and records the context with the membership address it trusts. A context another
- * live connection holds is only read for its channel (`upsertLtiContext`). In an archived channel, or one below it, a
- * member keeps their role. Runs inside the launch's transaction.
- * @throws AppError 403 `lti_member_limit`, 403 `channel_archived`, 409 `write_conflict`, as `finishLtiLaunchOp` names them.
+ * Admits the launch's person into the context's channel, created now where the plan says so, and applies their role.
+ * @throws AppError 403 `lti_member_limit`, 403 `channel_archived`, 409 `write_conflict`; see `finishLtiLaunchOp`.
  */
 const enterLtiContext = async (
   txCtx: DbContext,
@@ -147,7 +135,7 @@ const enterLtiContext = async (
     const [membership] = await findMembershipsByUserIdsAndChannel(txCtx, { userIds: [userId], channelId: channel.id });
     if (!membership) throw new AppError(403, 'channel_archived', 'warn', { entityType: channel.entityType });
   } else {
-    // A context another registration of the platform holds is the same place there: its row records what this gives.
+    // A context row another registration of the platform holds still records the memberships this launch gives.
     const heldRow = contextRow ?? (await findLtiContext(txCtx, { tenantId: connection.tenantId, issuer: connection.issuer, contextId }));
     if (!heldRow) throw new AppError(409, 'write_conflict', 'warn', { meta: { contextId } });
     await applyLtiRole(txCtx, { organization, contextId: heldRow.id, listed: false, channel, userId, seat, role, by: userId });
@@ -156,7 +144,7 @@ const enterLtiContext = async (
 };
 
 /**
- * Signs in the person of a launch without a context when the tenant knows them as a member (`signInKnownLtiMember`).
+ * Signs in the person of a launch without a context when the tenant knows them as a member.
  * @throws AppError 403 `lti_launch_no_context` for anyone else, with nothing written.
  */
 const enterWithoutContext = async (txCtx: DbContext, facts: LaunchFacts) => {
@@ -166,22 +154,16 @@ const enterWithoutContext = async (txCtx: DbContext, facts: LaunchFacts) => {
 };
 
 /**
- * Finishes a launch at the app as an LTI tool, posted same-origin by the launch page with the value the frame kept.
- * Checks the launch (`validateLtiLaunch`) and maps its context to a channel type (`ltiContextChannelType`). A
- * launch with a context maps the person to a role there (`ltiContextRole`) and enters it (`enterLtiContext`). A launch
- * without one admits nobody new: it signs in only a member the tenant knows from an earlier launch or an import
- * (`signInKnownLtiMember`) and writes no membership, role or seat. Either hands the frame a one-use code for its
- * embedded session: no MFA challenge, the launch is the proof. A launch by someone who sets the context up
- * (`setsUpLtiContext`), through the connection that holds it, asks for a member import (`requestLtiMemberImport`)
- * without waiting for it. A context below the organization that has no channel yet admits only someone who sets it up,
- * and the launch creates its channel.
- * @returns The embedded page of the channel to redirect to, with the hand-over code in its fragment (`redeemLtiHandoffOp`).
+ * Finishes an LTI launch and hands the frame a one-use code for its embedded session.
+ * The launch is the proof: the embedded session starts with no MFA challenge.
+ * @returns The channel's embedded page to redirect to, with the code for `redeemLtiHandoffOp` in its fragment.
  * @throws AppError 403 `lti_launch_cross_site` for a request the browser does not mark same-origin, 403
  *   `lti_launch_no_context` for a launch without a context by a person the tenant does not know as a member, 403
  *   `lti_launch_no_roles` for a person `ltiContextRole` maps to no role, 403 `channel_archived` for a person the launch
- *   would add to a channel archived or below an archived one, 403 `lti_member_limit` for a person who needs a seat while none is left, 409
- *   `lti_context_not_set_up` for anyone else at a context nobody set up, 409 `write_conflict` when another launch
- *   created the context's channel at once, and what `findLaunchConnection` and `validateLtiLaunch` throw.
+ *   would add to a channel archived or below an archived one, 403 `lti_member_limit` for a person who needs a seat
+ *   while none is left, 409 `lti_context_not_set_up` for a person whose role does not set up a context that has no
+ *   channel yet, 409 `write_conflict` when another launch created the context's channel concurrently, and what
+ *   `findLaunchConnection` and `validateLtiLaunch` throw.
  */
 export async function finishLtiLaunchOp(ctx: Context<Env>, form: z.infer<typeof ltiFinishFormSchema>): Promise<string> {
   if (ctx.req.header('Sec-Fetch-Site') !== 'same-origin') throw new AppError(403, 'lti_launch_cross_site', 'warn');
@@ -201,10 +183,10 @@ export async function finishLtiLaunchOp(ctx: Context<Env>, form: z.infer<typeof 
   const ltiRoles = launch[ltiClaims.roles];
   const contextClaim = launch[ltiClaims.context];
   const context = contextClaim && { id: contextClaim.id, label: contextClaim.label, title: contextClaim.title, types: contextClaim.type ?? [] };
-  // A context with a channel keeps it; the app maps only one that has none yet, and its null counts as no context.
+  // A stored channel wins over `ltiContextChannelType`, and a null type counts as a launch without a context.
   const stored = context && (await storedLtiContextChannel(dbCtx, { connection, context }));
   const channelType = stored ? stored.entityType : context ? ltiContextChannelType(context) : null;
-  // Decided before any account exists: whoever arrives at a context nobody set up yet, or with no role there, leaves nothing behind.
+  // The refusals below run before any account exists: a refused person leaves nothing behind.
   let entry: ContextEntry | undefined;
   let setsUp = false;
   if (context && channelType) {
@@ -245,11 +227,9 @@ export async function finishLtiLaunchOp(ctx: Context<Env>, form: z.infer<typeof 
 }
 
 /**
- * Redeems the hand-over of a finished launch (an `lti-handoff` token) for the embedded session's token: spent once,
- * only beside the browser key the launch bound it to, and only while its connection serves (`connectionServes`) and its person exists.
- * Then the session starts (`setEmbeddedSession`).
+ * Redeems a launch's `lti-handoff` token for an embedded session, once and only with the browser key it was bound to.
  * @throws AppError 401 `lti-handoff_not_found` without the browser key, for a spent, foreign or orphaned hand-over,
- *   401 `lti-handoff_expired`, and 403 `system_access_forbidden` as a sign-in.
+ *   or while the connection does not serve; 401 `lti-handoff_expired`; 403 `system_access_forbidden` like any sign-in.
  */
 export async function redeemLtiHandoffOp(ctx: Context<Env>, code: string): Promise<string> {
   const browserKey = getAuthCookie(ctx, 'embedded-browser-key');

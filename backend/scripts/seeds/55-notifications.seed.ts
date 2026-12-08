@@ -19,10 +19,8 @@ import type { SeedScript } from '../types';
 import { appendMention } from './description-document';
 import { seedAppNotifications } from './notifications.app';
 
-// Seed scripts use the admin connection for privileged operations.
 const db = getSeedDb();
 
-/** Mentions of the admin per product type, dealt round-robin over the admin's home channels. */
 const MENTIONS_PER_TYPE = 20;
 
 const mentionBodies = [
@@ -35,7 +33,7 @@ const mentionBodies = [
 type SubjectTable = AnyPgTable & Record<'id' | 'organizationId' | 'createdAt' | 'deletedAt' | 'description' | 'updatedAt' | 'updatedBy', PgColumn>;
 type SubjectRow = NotificationSubjectRow & { tenantId: string; createdAt: string };
 
-/** What the app's `seedAppNotifications` gets: the admin and the channels the admin is a member of. */
+/** Input of the app's `seedAppNotifications`: the admin and the admin's memberships. */
 export interface NotificationsSeeded {
   admin: Pick<UserModel, 'id' | 'name' | 'slug'>;
   adminChannels: Pick<MembershipModel, 'channelType' | 'channelId' | 'organizationId'>[];
@@ -47,11 +45,8 @@ const isNotificationsSeeded = async () => {
 };
 
 /**
- * Gives the admin an inbox: for each type in `seedMentionEntityTypes`, another member of a channel the admin belongs
- * to mentions the admin in a closing paragraph of a row homed there (`updatedBy` records the editor, `createdBy` is
- * immutable), and the matching `mention` row is written as the fan-out would write it. Homing every mention in one of
- * the admin's own channels keeps each link resolvable from the menu, which a system admin's read access alone does not.
- * Then `seedAppNotifications` adds the app's own.
+ * Fills the admin's inbox with mentions by other members, each in a row homed in one of the admin's channels.
+ * A system admin's read access alone does not make a link to a row outside those channels resolvable from the menu.
  */
 export const notificationsSeed = async () => {
   startSpinner('Seeding notifications...');
@@ -107,7 +102,7 @@ export const notificationsSeed = async () => {
     const homes = adminChannels.filter(({ channelType, channelId }) => homeTypes.has(channelType) && membersByChannel.has(channelId));
 
     let mentioned = 0;
-    // Pass n takes each home's nth newest row, so the mentions spread over channels before any channel gets a second.
+    // Pass n takes each home's nth newest row: mentions spread over the channels before any channel gets a second.
     for (let pass = 0; mentioned < MENTIONS_PER_TYPE; pass++) {
       const before = mentioned;
       for (const { channelId, organizationId } of homes) {
@@ -142,7 +137,7 @@ export const notificationsSeed = async () => {
     }
   }
 
-  // Inbox rows first: a CDC worker that replicates the edits below finds the admin already told and adds no second row.
+  // Inbox rows before the edits: CDC finds each mention already in the inbox and adds no second row.
   if (rows.length) await db.insert(notificationsTable).values(rows);
   for (const { table, id, ...edit } of edits) await db.update(table).set(edit).where(eq(table.id, id));
 

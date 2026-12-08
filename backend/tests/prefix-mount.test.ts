@@ -11,11 +11,7 @@ import { createBaseApp } from '#/server';
 
 const prefixes = ['', '/api', '/mcp'];
 
-/**
- * The load balancer forwards a same-origin request with its `/api` or `/mcp` prefix on, and the app strips it before
- * routing. The requests go over a real socket: `app.request()` never meets the node server's own request object, which
- * exists only behind a listener.
- */
+/** Requests go over a real socket: `app.request()` never meets the node server's request object. */
 describe('Prefix mounts', () => {
   let server: ServerType;
   let origin: string;

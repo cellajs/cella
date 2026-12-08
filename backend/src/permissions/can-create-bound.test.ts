@@ -18,7 +18,6 @@ vi.mock('#/permissions/archive', () => ({ requireUnarchived: () => {} }));
 
 const admin = { id: 'mem-1', userId: 'author', channelType: 'organization', channelId: 'org-1', organizationId: 'org-1', role: 'admin' };
 const ctx = { var: { actor: { id: 'author', bindings: [admin], scopes: null }, organization: { id: 'org-1' } } } as unknown as ActorContext;
-// Both rows are homed at the organization, and name the deeper channels an app may home them in as null.
 const atOrganization = (entityType: 'attachment' | 'bundle') =>
   Object.fromEntries(
     hierarchy

@@ -5,16 +5,14 @@ import { createTestUser, expectRefusal, insertTestSession, sessionRow } from '..
 import { clearSecurityTestData } from './helpers';
 
 /**
- * The browser sends the session cookie with every request to the app, a form another site posts included. The CSRF
- * middleware refuses such a post by its Origin before any handler runs, so the cookie is authority from the app's own
- * pages only. (A JSON request needs no check: another origin cannot send one without a CORS grant, and there is none.)
+ * A cross-site form post carries the session cookie: the CSRF check refuses it by Origin before any handler runs.
+ * A JSON request needs no check: another origin cannot send one without a CORS grant, and the API grants none.
  */
 describe('cross-site form posts', async () => {
   const { baseApp: app } = await import('#/routes');
 
   afterEach(async () => await clearSecurityTestData());
 
-  /** A form post carrying the session cookie, as a page on `origin` submits it; undefined sends no Origin header. */
   const formPost = (path: string, cookie: string, origin?: string) =>
     app.request(path, {
       method: 'POST',
@@ -36,11 +34,7 @@ describe('cross-site form posts', async () => {
     expect((await sessionRow(id)).revokedAt).toBeNull();
   });
 
-  /**
-   * Every `crossSiteRequests` declaration of the template's modules (`owner: 'cella'`), by module: what proves the
-   * request in place of the CSRF check, the form posts it admits and a sibling it must not admit. An app's own modules
-   * (`owner: 'app'`) are its own test's to examine.
-   */
+  /** Each template module's `crossSiteRequests`, by module; an app tests its own modules' declarations itself. */
   const examined: Record<string, { proof: string; admits: string[]; refuses: string[] }[]> = {
     notifications: [
       {

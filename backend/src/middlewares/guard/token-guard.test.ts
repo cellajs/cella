@@ -6,8 +6,7 @@ import { mcpInitialScope, resourceMetadataUrl, resourceUri } from '#/modules/oau
 import { thrownBy } from './tests/thrown-by';
 import { tokenGuard } from './token-guard';
 
-// Verification runs against the keystore. The end-to-end positive control is tests/mcp.test.ts: its showcases carry
-// tokens the authorization server minted for the route's own organization through this guard to the tools.
+// Verification uses the real keystore; tests/mcp.test.ts is the end-to-end positive control.
 const mockCtx = (authorization?: string) => ({
   req: {
     param: (name: string) => ({ tenantId: 'tenant1', organizationId: 'org1' })[name],
@@ -23,7 +22,6 @@ const runExpectingError = (ctx: ReturnType<typeof mockCtx>) => thrownBy(() => to
 const metadata = resourceMetadataUrl({ face: 'mcp', tenantId: 'tenant1', organizationId: 'org1' });
 const resource = resourceUri({ face: 'mcp', tenantId: 'tenant1', organizationId: 'org1' });
 
-/** The claims of a person's token for this route's organization; a forgery changes one thing about it. */
 const claims = { tenant_id: 'tenant1', scope: 'attachment:read', actor_kind: 'user', gid: 'grant1', client_id: 'app' };
 
 interface Forgery {
@@ -58,14 +56,14 @@ const unsigned = async () => {
   return `${part({ alg: 'none', kid: signingJwk.kid, typ: 'at+jwt' })}.${part(payload)}.`;
 };
 
-/** The server's public key as the JWKS endpoint publishes it, as bytes: an HMAC secret anyone can read. */
+/** The server's published JWKS key as bytes: an HMAC secret anyone can read. */
 const publicKeyBytes = async () => {
   const [{ kty, n, e, kid }] = (await loadSigningJwks()).keys;
   return new TextEncoder().encode(JSON.stringify({ kty, n, e, alg: 'RS256', use: 'sig', kid }));
 };
 
 describe('tokenGuard', () => {
-  // A fresh test database holds no signing key until the authorization server boots or this mints one.
+  // A fresh test database holds no signing key until the authorization server boots or `ensureSigningKeys` mints one.
   beforeAll(() => ensureSigningKeys());
 
   it('must name only read scopes in the challenge, so a client starts minimal (RFC 9728)', async () => {
@@ -89,11 +87,7 @@ describe('tokenGuard', () => {
     );
   });
 
-  /**
-   * The verifier pins the signature to the server's keys, and the token to its type, this issuer, this route's resource
-   * and its expiry. A token that fails any of these never reaches the grant policy or the database: the challenge names the
-   * verifier's reason, and no actor is set.
-   */
+  /** A token the verifier refuses never reaches the grant policy or the database, and sets no actor. */
   const forgeries: [vector: string, forge: () => Promise<string>, reason: string][] = [
     ['a token from another issuer', () => signed({ issuer: 'https://evil.example/oauth' }), 'invalid_token'],
     ['an expired token', () => signed({ expiresAt: Math.floor(Date.now() / 1000) - 3600 }), 'token_expired'],

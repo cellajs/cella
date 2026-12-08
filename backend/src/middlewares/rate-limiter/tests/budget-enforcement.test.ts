@@ -13,7 +13,7 @@ const { rateLimiter } = await import('#/middlewares/rate-limiter/core');
 const { getRetryAfter } = await import('#/middlewares/rate-limiter/helpers');
 const { clearPointsCache } = await import('#/middlewares/rate-limiter/points-cache');
 
-/** App mimicking pointsLimiter: static ceiling, dynamic per-tenant budget, a cost from the `x-cost` header (default 1). */
+/** Mimics `pointsLimiter`. */
 function buildApp(key: string, tenantId: string, ceiling: number, budget: () => number | null) {
   const limiter = rateLimiter('limit', key, ['tenantId'], {
     limits: { points: ceiling, duration: 60 * 60 },
@@ -82,7 +82,7 @@ describe('points budget enforcement (end to end)', () => {
   });
 
   describe('a pace counted in process, without a tenant budget', () => {
-    /** The sync-read limiter's shape, scaled down: a five-minute window, no block, counted in process. */
+    /** `readLimiter`'s shape, scaled down. */
     function buildPacedApp(key: string) {
       const limiter = rateLimiter('limit', key, ['tenantId'], {
         limits: { points: 100, duration: 60 * 5 },
@@ -175,17 +175,15 @@ describe('points budget enforcement (end to end)', () => {
     const small = buildApp('shared', 'small', CEILING, () => budget);
     const big = buildApp('shared', 'big', CEILING, () => 1000);
 
-    await hammer(small, 12); // exhaust the small tenant's budget of 10
+    await hammer(small, 12);
 
     const instance = memoryStores.get('shared_limit')!;
     expect(instance.points).toBe(CEILING);
 
-    // Big tenant's traffic must not unblock the small tenant...
     const { allowed: bigAllowed } = await hammer(big, 5);
     expect(bigAllowed).toBe(5);
     expect(instance.points).toBe(CEILING);
 
-    // ...the small tenant stays measured against ITS budget.
     const res = await small.request('http://localhost/t', { method: 'POST' });
     expect(res.status).toBe(429);
 

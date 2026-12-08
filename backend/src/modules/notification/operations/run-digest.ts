@@ -10,7 +10,7 @@ import { log } from '#/utils/logger';
 /** Recipients handled per run; a backlog simply continues on the next hourly tick. */
 const maxRecipientsPerRun = 500;
 
-/** Time after which a run takes no further recipient and leaves them unstamped: one recipient's Brevo retries can take about 5 minutes, and the job expires at 15. */
+/** No recipient starts past the budget: one recipient's Brevo retries can take 5 min, and the job expires at 15. */
 const runBudgetMs = 8 * 60 * 1000;
 
 /** Hour (UTC) at which digests go out, the same for every user. */
@@ -23,10 +23,8 @@ const weeklyIsoWeekday = 5;
 const dbCtx = { var: { db: baseDb } };
 
 /**
- * One digest pass. Called hourly; each tick decides per user whether their digest is due. That makes it idempotent
- * and restart-proof: a missed hour is picked up by the next tick. A recipient's window ends at the run's start and is
- * settled by `lastDigestAt` right after their mail went out, so a failed send leaves it open for the next tick, and only
- * a crash between a send and its stamp mails one window twice.
+ * One hourly digest pass; a missed hour or a failed send is picked up by the next tick.
+ * Only a crash between a send and its `lastDigestAt` stamp mails one window twice.
  */
 export async function runDigest(now: Date = new Date()): Promise<{ sent: number; skipped: number }> {
   // The wall clock, since a test passes a `now` of its own.
@@ -57,7 +55,7 @@ export async function runDigest(now: Date = new Date()): Promise<{ sent: number;
       const { userId, languageCode } = recipient;
       const sections = await buildDigestForUser(dbCtx, { userId, since: recipient.windowStart, before: runAt, lng: languageCode });
 
-      // An empty window sends nothing (weekly is on by default) and is settled all the same, so it is not re-evaluated all day.
+      // An empty window is settled too: the recipient is not re-evaluated all day.
       if (sections.length === 0) {
         skipped++;
       } else {

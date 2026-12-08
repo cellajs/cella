@@ -27,8 +27,8 @@ import { getIsoDate } from '#/utils/iso-date';
 import { pick } from '#/utils/pick';
 
 /**
- * The recipient still belongs to the notification's organization, or holds system power. A member who left keeps no
- * inbox row, digest line or mail from it; what a member may read inside it is checked per row by the callers.
+ * A recipient who left the organization, unless they hold system power, sees no inbox row, digest line or mail from it.
+ * Callers check per row what a member may read inside the organization.
  */
 const recipientStillBelongs = () => sql`(
   exists (
@@ -48,7 +48,6 @@ export interface InboxReader {
   isSystemAdmin: boolean;
 }
 
-/** The rows of the reader's inbox a request lists: of an organization they still belong to, in a tenant they may act in now. */
 const inboxRows = ({ userId, tenantIds, isSystemAdmin }: InboxReader) =>
   and(
     eq(notificationsTable.userId, userId),
@@ -64,7 +63,7 @@ export interface FindNotificationsOpts extends InboxReader {
 
 const notificationRowColumns = pick(getColumns(notificationsTable), notificationRowSchema.keyof().options);
 
-/** A window of a user's inbox, newest first, and the rows the inbox holds. */
+/** A page of the user's inbox, newest first, with the inbox's total row count. */
 export async function findNotificationsByUser(ctx: DbContext, { unreadOnly, offset, limit, ...reader }: FindNotificationsOpts) {
   const { db } = ctx.var;
   const where = and(inboxRows(reader), unreadOnly ? isNull(notificationsTable.readAt) : undefined);
@@ -94,7 +93,7 @@ interface MarkNotificationsReadOpts {
   userId: string;
   /** The rows to mark; every unread row of the user when omitted or empty. */
   ids?: string[];
-  /** Marks everything sharing one context, whatever `ids` holds. */
+  /** Marks the user's unread rows of this context; takes precedence over `ids`. */
   contextId?: string;
 }
 
@@ -136,7 +135,7 @@ export async function updatePreferences(ctx: DbContext, { userId, values }: Upda
   return updated;
 }
 
-/** The columns the fan-out writes, the same list its insert SQL names; the rest take their defaults. */
+/** The columns the fan-out writes, the list the insert SQL below names; the rest take their defaults. */
 export type NotificationInsert = Required<
   Pick<
     InsertNotificationModel,
@@ -158,10 +157,8 @@ export type NotificationInsert = Required<
 export type WrittenNotification = NotificationInsert & { id: string };
 
 /**
- * Inserts notifications, skipping any recipient who already holds one for the subject: a CDC redelivery, an edit and
- * a republish tell nobody twice. The table is partitioned, so it cannot carry the unique constraint `ON CONFLICT`
- * would need as an arbiter; a transaction-scoped lock on each subject makes two overlapping deliveries of one change
- * wait for each other, so the second one sees the first one's rows.
+ * Skips a recipient already notified of the subject: a CDC redelivery, an edit or a republish tells nobody twice.
+ * Partitioning leaves no unique constraint for `ON CONFLICT`: a lock per subject makes overlapping deliveries wait.
  * @returns The rows written, none for a recipient told before.
  */
 export async function insertNotificationsIgnoringDuplicates(
@@ -180,7 +177,7 @@ export async function insertNotificationsIgnoringDuplicates(
   );
 
   return ctx.var.db.transaction(async (tx) => {
-    // Sorted, so inserts that share subjects lock in one order; each lock is its own statement, so the insert's snapshot follows it.
+    // Sorted: overlapping inserts lock in one order. Separate lock statements make the insert's snapshot follow them.
     for (const subjectId of [...new Set(rows.map((row) => row.subjectId))].toSorted()) {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`notifications:${subjectId}`}, 0))`);
     }
@@ -208,12 +205,8 @@ export async function insertNotificationsIgnoringDuplicates(
 type UserAccess = Extract<Access<MembershipBaseModel>, { actorId: string }>;
 
 /**
- * Build permission `Access` objects for arbitrary users, connected or not. An id that names no user gets none: a
- * mention is written by a client, and an author can be a service account, which has no inbox.
- *
- * Memberships and system-admin status are loaded and paired here on purpose: `accessFrom` warns that hand-assembling
- * an Access risks pairing one user's memberships with another's identity, and that warning applies with more force to a
- * loop over many users.
+ * Builds `Access` for any user, connected or not; an id that names no user, such as a service account, gets none.
+ * Built here: `accessFrom` reads only the request's actor, and each user's memberships pair with that user's id.
  */
 export async function getUserAccess(ctx: DbContext, { userIds }: { userIds: string[] }): Promise<Map<string, UserAccess>> {
   const result = new Map<string, UserAccess>();
@@ -245,11 +238,8 @@ export async function getUserAccess(ctx: DbContext, { userIds }: { userIds: stri
 }
 
 /**
- * Minimal references for a set of channel ids, organizations included, keyed by id. The caller need not know which
- * table each id lives in: a digest groups by channel and a card shows its place.
- *
- * Channel tables sit outside RLS (application-layer guards cover them), and the ids only ever come from rows the
- * recipient was already cleared to read, or from the organization of an inbox row, which the recipient belongs to.
+ * Minimal references for channel ids of any channel type, organizations included, keyed by id.
+ * No permission filter: callers take the ids only from rows the recipient may read or from an inbox row's organization.
  */
 export async function findChannelsMinimal(ctx: DbContext, { channelIds }: { channelIds: string[] }) {
   const channels = new Map<string, ChannelMinimalBase>();
@@ -272,10 +262,7 @@ interface UserIdsOpts {
   userIds: string[];
 }
 
-/**
- * Recipients with a verified address, each with the instant mail categories they keep on; anyone else keeps the in-app
- * notification only. A user without a preferences row keeps the defaults.
- */
+/** Recipients with a verified address and their instant mail settings; others get the in-app notification only. */
 export async function findVerifiedRecipients(ctx: DbContext, { userIds }: UserIdsOpts) {
   if (userIds.length === 0) return [];
 
@@ -295,7 +282,7 @@ export async function findVerifiedRecipients(ctx: DbContext, { userIds }: UserId
     .orderBy(usersTable.id);
 }
 
-/** Minimal user objects for actors with their given name, keyed by id; an actor that is no user, or a deleted one, is absent. */
+/** Minimal users with their given name, keyed by id; an actor that is no user, or a deleted user, is absent. */
 export async function findUsersMinimal(ctx: DbContext, { userIds }: UserIdsOpts) {
   if (userIds.length === 0) return new Map<string, UserMinimalBase & { givenName: string | null }>();
 
@@ -314,11 +301,8 @@ export async function stampNotificationsMailed(ctx: DbContext, { ids }: { ids: s
 }
 
 /**
- * Rows a digest may still carry: unread, never mailed, of an organization the recipient still belongs to in a tenant
- * that serves, created in `[since, before)`. A tenant's sign-in policy does not count here: a job reads no session.
- * `before` is the run's start and `createdAt` the start of the insert's transaction. A row whose insert began during a
- * run falls in the recipient's next window, and one that began before the run and committed after this read falls in
- * neither.
+ * A tenant's sign-in policy does not apply here: a job reads no session.
+ * A row whose transaction began before the run and committed after this read falls in no window: no digest carries it.
  */
 const undigestedRows = (since: SQL | string, before: string) => sql`${notificationsTable.readAt} is null
   and ${notificationsTable.mailedAt} is null
@@ -337,11 +321,9 @@ interface FindDueDigestRecipientsOpts {
 }
 
 /**
- * Recipients whose digest is due, each with where their window starts: verified address, cadence on (the default without
- * a preferences row), not yet run today, and at least one row `findUndigestedNotifications` returns for the window. It
- * starts at `lastDigestAt`, so a late or skipped run resumes where the previous one stopped, but reaches back no further
- * than the cadence plus a day: a first digest, and the first after the digest was off, cover recent rows only.
- * @returns `windowStart` as the driver's text, for `findUndigestedNotifications` to take as it is: no JavaScript `Date` reads it.
+ * Recipients whose digest is due; a window starts at `lastDigestAt`, never more than the cadence plus a day back.
+ * The limit keeps a first digest, and the first after the digest was off, to recent rows.
+ * @returns `windowStart` as driver text for `findUndigestedNotifications`, never parsed into a JavaScript `Date`.
  */
 export async function findDueDigestRecipients(ctx: DbContext, { runAt, dayStart, includeWeekly, limit }: FindDueDigestRecipientsOpts) {
   const digest = sql<DigestFrequency>`coalesce(${notificationPreferencesTable.digest}, ${defaultPreferences.digest})`;
@@ -406,7 +388,7 @@ interface StampDigestRunOpts {
   ranAt: string;
 }
 
-/** Settles a recipient's window once their digest went out or had nothing to say. Upserts, so a user without a row gets one with the defaults. */
+/** Settles a recipient's window once their digest went out or had nothing to say. */
 export async function stampDigestRun(ctx: DbContext, { userId, ranAt }: StampDigestRunOpts): Promise<void> {
   await ctx.var.db
     .insert(notificationPreferencesTable)

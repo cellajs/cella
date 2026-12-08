@@ -14,24 +14,22 @@ afterEach(async () => await clearDatabase());
 describe('Sign-out scoping', async () => {
   const call = await createAppClient();
 
-  // GHSA-wmjr-v86c-m9jj: sign-out must validate the session secret against the DB
-  // before revoking anything, so a forged cookie cannot revoke another user's session.
+  // GHSA-wmjr-v86c-m9jj: sign-out checks the session secret against the database before it revokes anything.
   it("should not revoke another user's session with a forged cookie", async () => {
     const victim = await createTestUser('victim@example.com');
     const { id: victimSessionId, cookie: victimCookie } = await insertTestSession(victim);
     const victimHeaders = { ...defaultHeaders, Cookie: victimCookie };
 
-    // The victim's session is cached, so a sign-out that trusted a cached session id would find it.
+    // Caches the victim's session: a sign-out that trusted a cached session id would find it.
     expect((await call(getMe, { headers: victimHeaders })).response.status).toBe(200);
 
-    // Forge a cookie naming the victim's session id with an attacker-chosen secret, signed so only the secret is wrong.
+    // The cookie is signed and names the victim's session id: only the secret is wrong.
     const forgedSecret = hashToken(nanoid(40));
     const forgedContent = `${forgedSecret}.${victimSessionId}.`;
     const forgedCookie = authCookie('session', forgedContent);
 
     const { response: res } = await call(signOut, { headers: { ...defaultHeaders, Cookie: forgedCookie } });
 
-    // The forged secret matches no session row → fail closed.
     expect(res.status).toBe(401);
 
     const remaining = await sessionRow(victimSessionId);
@@ -48,7 +46,7 @@ describe('Sign-out revokes the session', async () => {
     const session = await insertTestSession(user);
     const headers = { ...defaultHeaders, Cookie: session.cookie };
 
-    // Cache the session first, so the 401 below proves sign-out drops the cached entry.
+    // Caches the session first: the 401 below proves that sign-out drops the cached entry.
     expect((await call(getMe, { headers })).response.status).toBe(200);
 
     const { response } = await call(signOut, { headers });
@@ -84,13 +82,12 @@ describe('Revoke my sessions', async () => {
     expect(await sessionRow(other.id)).toMatchObject({ revokedAt: expect.any(String), revokedBy: user.id });
     expect((await sessionRow(strangerSession.id)).revokedAt).toBeNull();
 
-    // The revoked session stays in the list, and the current one still authenticates.
     const auth = await call(getMyAuth, { headers });
     expect(auth.response.status).toBe(200);
     const listed = (auth.data as { sessions: { id: string; revokedAt: string | null }[] }).sessions;
     expect(listed.find((session) => session.id === other.id)?.revokedAt).not.toBeNull();
 
-    // A second revoke finds no live row for that id and rejects it: the first stamp stays.
+    // A second revoke rejects the id and leaves the first stamp in place.
     const again = await call(revokeMySessions, { body: { ids: [other.id] }, headers });
     expect(again.data).toMatchObject({ results: [], rejectedIds: [other.id] });
   });

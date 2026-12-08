@@ -9,8 +9,7 @@ import { countingFactorMethods, getAuthCookie, readStepUp, resolveSession, type 
 import { isSystemAccessAllowed } from '#/utils/system-access';
 
 /**
- * What withholds the system role from this request: an account that holds no second factor has no system power, and a
- * request that is not a `GET` needs that factor proven within the step-up window.
+ * The system role needs a second factor, and a non-`GET` request needs it proven within the step-up window.
  * @returns What the user can offer to step up (`enroll` alone without a factor), or null when the role counts.
  */
 const withheldSystemRole = async (ctx: Context<Env>): Promise<StepUpMethod[] | null> => {
@@ -19,13 +18,7 @@ const withheldSystemRole = async (ctx: Context<Env>): Promise<StepUpMethod[] | n
   return ctx.req.method === 'GET' || steppedUp ? null : methods;
 };
 
-/**
- * Authenticates the session and sets user, session facts, memberships and base db context: the session comes from the
- * session cache or one read shared by the requests presenting it, the memberships from the cache at its bindings
- * version. Only the memberships of a tenant that serves the session now count (`setAdmittedUserActor`), and an embedded
- * (`lti`) session holds only those in its connection's tenant (`sessionMemberships`) and never acts as system admin.
- * Any other session acts with the system role only as {@link withheldSystemRole} allows.
- */
+/** Sets the session's user as actor, with memberships only in the tenants that serve the session now. */
 export const userGuard = xMiddleware(
   {
     functionName: 'userGuard',
@@ -39,7 +32,7 @@ export const userGuard = xMiddleware(
   async (ctx, next) => {
     // A refused cookie is deleted, so the browser stops presenting it.
     const { session, user, hasSystemRole, bindingsVersion, connectionTenantId } = await resolveSession(ctx, { clearOnError: true });
-    // A platform reaches only the tenant that trusts it, with no system role.
+    // An embedded session reaches only its connection's tenant and never holds the system role.
     const embedded = session.authStrategy === 'lti';
 
     ctx.set('user', user);

@@ -42,7 +42,7 @@ const generateUser = ({ email: emailOverride, enforceUnique = false }: MockUserO
   };
 };
 
-/** Generates a full insertable user while enforcing unique email and slug values. */
+/** An insertable user with a unique email and slug. */
 export const mockUser = (overrides: Pick<MockUserOptions, 'email'> = {}): InsertUserModel => generateUser({ ...overrides, enforceUnique: true });
 
 export const mockUserResponse = (key = 'user:default'): ServedUser =>

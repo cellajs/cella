@@ -1,7 +1,6 @@
 /**
- * Sources for a paginated list's `total`: `pageLength` reports the fetched page length, `counter`
- * an eventually consistent precomputed total, `exact` a `COUNT(*)`. `getTotal` builds its own query: a drizzle builder
- * changes in place, so one the items query was chained from already holds the page's limit and offset.
+ * A list's `total`: the page length, an eventually consistent `counter` or an `exact` `COUNT(*)`.
+ * `getTotal` builds a fresh query: drizzle builders mutate, and a shared one carries the page's limit and offset.
  */
 export type ListTotalSource = { kind: 'pageLength' } | { kind: 'counter' | 'exact'; getTotal: () => Promise<number> };
 
@@ -10,13 +9,13 @@ interface PaginatedResult<TItem> {
   total: number;
 }
 
-/** An `exact` source from a count query, `db.select({ total: count() }).from(...)`, which runs beside the items. */
+/** An `exact` source from a `count()` query. */
 export const exactTotal = (countQuery: PromiseLike<{ total: number }[]>): ListTotalSource => ({
   kind: 'exact',
   getTotal: async () => (await countQuery)[0].total,
 });
 
-/** Runs the items query and the total source in parallel; page-length reads skip the total source. */
+/** Runs the items query and the total source in parallel. */
 export async function resolveListTotal<TItem>(itemsQuery: PromiseLike<TItem[]>, source: ListTotalSource): Promise<PaginatedResult<TItem>> {
   if (source.kind === 'pageLength') {
     const items = await itemsQuery;

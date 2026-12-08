@@ -1,12 +1,6 @@
 import { frontierPrefix, signalVersionPrefix } from '#/modules/entities/counter-keys';
 
-/**
- * Sorts the keys of an organization's counter row by what they mean to the API. The `e` key domain holds entity
- * metrics, `m` membership metrics and `s` signal versions. Entity counts, activity stamps and membership counts are
- * parsed elsewhere, and the sequence counter is the CDC worker's alone.
- * @param counts - The `counts` of a `channel_counters` row.
- * @returns The versions of the organization's versioned signals by type, and its frontier per entity type.
- */
+/** Reads signal versions by signal type and frontiers by entity type from the `counts` of a `channel_counters` row. */
 export function parseCounterCounts(counts: Record<string, unknown>) {
   const frontiers: Record<string, number> = {};
   const signals: Record<string, number> = {};

@@ -10,7 +10,7 @@ import { TimeSpan } from '#/utils/time-span';
 /** Chrome caps cookie lifetime at 400 days; the device id slides forward on every sign-in. */
 const deviceIdLifetime = new TimeSpan(400, 'd');
 
-/** Get or mint the opaque per-browser device id: set only on successful sign-in and refreshed each sign-in, so active devices never expire. */
+/** Reads or mints the opaque per-browser device id; it is set only on a successful sign-in. */
 const ensureDeviceId = (ctx: Context<Env>): string => {
   const existing = getAuthCookie(ctx, 'device-id');
   const deviceId = existing || nanoid(24);
@@ -18,7 +18,7 @@ const ensureDeviceId = (ctx: Context<Env>): string => {
   return deviceId;
 };
 
-/** What the sign-in request says about the browser and the network. Raw IP and device id stay in memory; only their hashes are stored. */
+/** Browser and network facts of a sign-in request; only hashes of the raw IP and device id are stored. */
 export type SignInContext = {
   rawIp: string | null;
   regionCode: string | null;
@@ -28,10 +28,7 @@ export type SignInContext = {
   deviceId: string | null;
 };
 
-/**
- * The only part of session creation that reads the request. Mints or refreshes the device id cookie as a side effect,
- * except for an embedded session: the platform vouched for its launch, and a frame keeps no device cookie to compare.
- */
+/** Reads the sign-in request and sets the device id cookie; an embedded session's frame keeps no device cookie. */
 export const collectSignInContext = async (ctx: Context<Env>, { embedded = false } = {}): Promise<SignInContext> => {
   const rawIp = getIp(ctx);
   const { regionCode, asn } = await lookupIp(rawIp);

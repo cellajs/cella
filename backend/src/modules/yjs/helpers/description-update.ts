@@ -11,7 +11,7 @@ let serverEditor: ReturnType<typeof createServerEditor> | undefined;
 
 /**
  * One editor for every conversion, built on first use: schema construction is expensive and conversions are stateless.
- * Converting between blocks and a Y.Doc never renders, so BlockNote core runs here with no DOM and no jsdom.
+ * A conversion never renders: BlockNote core runs here with no DOM and no jsdom.
  */
 const editor = () => {
   serverEditor ??= createServerEditor();
@@ -21,11 +21,9 @@ const editor = () => {
 type ServerSchema = ReturnType<typeof createServerEditor>['schema'];
 type ServerBlock = Block<ServerSchema['blockSchema'], ServerSchema['inlineContentSchema'], ServerSchema['styleSchema']>;
 /**
- * The Yjs update that turns `state` (a document's base and log, merged) into `description`. The blocks are diffed into
- * the fragment, so a block the description leaves as it is keeps its elements, and an edit made in it concurrently
- * merges. The update is the conversion transaction's own `update` event, and null when nothing changes: encoding the
- * document against its earlier state vector would carry its whole delete set, a change on every write. Throws when the
- * description does not convert, and then there is nothing to append.
+ * The Yjs update from `state` (base and log, merged) to `description`; a concurrent edit in an unchanged block merges.
+ * @returns The `update` event, null when nothing changes; a state-vector diff would add the delete set to every write.
+ * @throws When the description does not convert.
  */
 export function descriptionToUpdate(state: Uint8Array | null, description: string | null): Uint8Array | null {
   const blocks = parseDescription(description);
@@ -43,7 +41,7 @@ export function descriptionToUpdate(state: Uint8Array | null, description: strin
   }
 }
 
-/** The blocks JSON a document state holds, as the entity stores its description. Throws when the state does not parse. */
+/** The state's blocks JSON, in the format of the entity's description; throws when the state does not parse. */
 export function stateToBlocksJson(state: Uint8Array): string {
   const doc = new Y.Doc();
   try {

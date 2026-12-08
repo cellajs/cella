@@ -3,18 +3,14 @@ import { requireStepUp, type StepUpTier, stepUpWindow } from '#/modules/auth/cor
 
 const stepUpMinutes = stepUpWindow.seconds() / 60;
 
-/** A guard for the step-up tier `tier`: runs after `userGuard`, and a refusal is 403 `step_up_required` naming what the user can offer. */
+/** Runs after `userGuard`; refuses with 403 `step_up_required`, naming what the user can offer for `tier`. */
 const stepUpTierGuard = (tier: StepUpTier, functionName: string, name: string, description: string) =>
   xMiddleware({ functionName, type: 'x-guard', errors: [403], requires: ['session'], name, description }, async (ctx, next) => {
     await requireStepUp(ctx, tier);
     await next();
   });
 
-/**
- * Account-security actions need more than a session: a recent proof of the user's presence on this very session. How
- * much proof depends on what the action does (`stepUpTiers`): this guard is for changing or ending the account (factor
- * deletes, MFA, provider connect, account deletion).
- */
+/** For changing or ending the account: factor deletes, MFA, provider connect and account deletion. */
 export const stepUpGuard = stepUpTierGuard(
   'account',
   'stepUpGuard',

@@ -11,8 +11,7 @@ import { log } from '#/utils/logger';
 type CreateConnectionInput = z.infer<typeof createConnectionBodySchema>;
 
 /**
- * Connects an institution to the tenant. The federation must be one this deployment holds a client for, and a domain
- * names one institution, so no other connection of the federation may already accept one of the values.
+ * Connects an institution to the tenant.
  * @throws AppError 400 `sso_not_configured` without the federation's client secret, 409 `resource_already_exists`
  *   when a domain is taken or the tenant already has an SSO connection.
  */

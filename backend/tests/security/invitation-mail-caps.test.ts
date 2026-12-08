@@ -21,11 +21,7 @@ setTestConfig({ enabledAuthStrategies: ['passkey'] });
 type Organization = { id: string; tenantId: string };
 type Inviter = { sessionCookie: string };
 
-/**
- * Anyone can create a tenant and invite any address from the app's sender, with their own name in the mail. The
- * inviter is the attacker: a tenant mails one address at most once a day, and all its admins together at most its
- * daily cap, however the invitations are made, reminded or withdrawn.
- */
+/** A tenant mails one address at most once a day, and all its admins together at most its daily cap. */
 describe('Invitation mail caps', async () => {
   const call = await createAppClient();
 
@@ -57,7 +53,7 @@ describe('Invitation mail caps', async () => {
 
   it('must not mail more invitations per tenant per day than the cap', async () => {
     const { organization, first, second } = await tenantWithAdmins('tenant-cap');
-    // A cap of three, so the test needs no 250 addresses.
+    // A cap of three spares the test 250 addresses.
     const restrictions = defaultRestrictions();
     await db
       .update(tenantsTable)
@@ -67,17 +63,16 @@ describe('Invitation mail caps', async () => {
 
     expect((await invite(organization, first, [a, b])).response.status).toBe(200);
 
-    // A second admin of the tenant spends the same day, and a request the day cannot hold writes and sends nothing.
+    // A second admin spends the same daily cap; a request that exceeds what remains writes and sends nothing.
     const refused = await invite(organization, second, [c, d]);
     await expectRefusal(refused, 429, 'invitation_limit_reached');
-    // The wait the body states goes out as the header the 429 response documents.
     const { retryAfter } = membersOf(refused.error);
     expect(typeof retryAfter).toBe('number');
     expect(refused.response.headers.get('retry-after')).toBe(String(retryAfter));
     expect([...mailsTo(c), ...mailsTo(d)]).toEqual([]);
     expect([await invitationOf(organization, c), await invitationOf(organization, d)]).toEqual([undefined, undefined]);
 
-    // What the day still holds goes out; then a reminder, counted like a new invitation, finds it spent.
+    // A reminder counts against the tenant's daily cap like a new invitation.
     expect((await invite(organization, second, [c])).response.status).toBe(200);
     expect(mailsTo(c)).toHaveLength(1);
     await endRateLimitWindows('invitationMailAddress');
@@ -85,8 +80,7 @@ describe('Invitation mail caps', async () => {
     expect(mailsTo(a)).toHaveLength(1);
   });
 
-  // An invitation the member limit refuses mails nothing and gives its share of the day back, a draft's held one too,
-  // or anyone who may invite into a full draft organization spends the tenant's day for its admins.
+  // An inviter to a full draft organization must not spend the tenant's daily cap with invitations the limit refuses.
   it('must not spend the day on invitations the member limit refuses, held ones included', async () => {
     const { organization, first } = await tenantWithAdmins('refused-draft');
     const restrictions = defaultRestrictions();
@@ -144,13 +138,11 @@ describe('Invitation mail caps', async () => {
     expect((await invite(organization, first, [email])).response.status).toBe(200);
     const [mailedLink] = await linksTo(email);
 
-    // The inviter's call succeeds and sends nothing; the link in the inbox keeps working when the row stands.
     const { response } = await again(organization, { first, second }, email);
     expect(response.status).toBeLessThan(300);
     expect(mailsTo(email)).toHaveLength(1);
     expect(await linksTo(email)).toEqual(path === 'withdrawn and invited again' ? [] : [mailedLink]);
 
-    // A day later the same call mails again.
     await endRateLimitWindows('invitationMailAddress');
     await again(organization, { first, second }, email);
     expect(mailsTo(email)).toHaveLength(2);

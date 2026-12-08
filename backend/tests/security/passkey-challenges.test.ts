@@ -22,7 +22,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, passkeyChallenge, passkeySignIn } from './helpers';
 
-/** Runs between a response's verification and the counter write: where a concurrent sign-in would land. */
+/** Runs between a response's verification and its counter write: the race window of a concurrent sign-in. */
 const hooks = vi.hoisted(() => ({ afterVerify: undefined as (() => Promise<void>) | undefined }));
 
 vi.mock('@simplewebauthn/server', async (importOriginal) => {
@@ -46,10 +46,7 @@ afterEach(async () => {
   await clearSecurityTestData();
 });
 
-/**
- * A passkey challenge answers one ceremony of the kind it was issued for, once. The server keeps it until it is used,
- * so a browser that kept a copy of the challenge cookie gains nothing, and a signature counter only ever moves forward.
- */
+/** A challenge answers one ceremony of the kind it was issued for, once; a signature counter only moves forward. */
 describe('Passkey challenges', async () => {
   const call = await createAppClient();
 
@@ -179,14 +176,12 @@ describe('Passkey challenges', async () => {
       .where(eq(passkeysTable.credentialId, victimPasskey.credentialId));
     expect(holders).toEqual([{ userId: victim.id }]);
 
-    // The victim's passkey still signs the victim in.
     const victimChallenge = await passkeyChallenge('authentication');
     const victimSignIn = await passkeySignIn(victimPasskey.assert(victimChallenge.challenge), victimChallenge.cookie);
     expect(victimSignIn.response.status).toBe(204);
     expect(await sessionsOf(victim.id)).toHaveLength(1);
 
-    // Positive control: a credential of the attacker's own registers, and the next registration excludes it with the
-    // transports its browser reported.
+    // Positive control: the attacker's own credential registers, and the next registration excludes it.
     const own = softwarePasskey();
     expect((await register(own)).response.status).toBe(201);
     expect((await passkeyChallenge('registration', sessionCookie)).credentials).toEqual([{ id: own.credentialId, transports: ['internal'] }]);

@@ -10,7 +10,7 @@ const draft = '0193e8b2-0000-7000-8000-000000000003';
 type HostRow = { id: string; bound_version: number; stx: Record<string, unknown> };
 type Tx = Parameters<Parameters<typeof adminDb.transaction>[0]>[0];
 
-/** The template declares no binding: the touch runs on two tables the owner makes for the test, which the rollback drops again. */
+/** The template declares no product binding: the touch runs on two test tables that the rollback drops. */
 describe('the touch of a bound host', () => {
   it('moves each live host once per statement, keeps purges silent and refuses a row that changes its host', async () => {
     const versions: number[][] = [];
@@ -49,7 +49,7 @@ describe('the touch of a bound host', () => {
         await tx.execute(sql`DELETE FROM bound_test_rows`);
         await readHosts(tx);
 
-        // A draft takes its host as it publishes, and keeps it.
+        // A draft takes its host when it publishes; a later change of host is refused.
         await tx.execute(sql`INSERT INTO bound_test_rows (id, host_id, published_at) VALUES (${draft}, NULL, NULL)`);
         await tx.execute(sql`UPDATE bound_test_rows SET host_id = ${otherHost}, published_at = now() WHERE id = ${draft}`);
         await expect(
@@ -57,7 +57,7 @@ describe('the touch of a bound host', () => {
         ).rejects.toMatchObject({ cause: { message: expect.stringContaining('changed its host') } });
         await readHosts(tx);
 
-        // A deleted host stays as it is, as the delete of its bound rows runs after its own.
+        // A deleted host stays untouched: the delete of its bound rows runs after the host's own.
         await tx.execute(sql`UPDATE bound_test_hosts SET deleted_at = now() WHERE id = ${otherHost}`);
         await tx.execute(sql`UPDATE bound_test_rows SET deleted_at = now() WHERE id = ${draft}`);
         await readHosts(tx);

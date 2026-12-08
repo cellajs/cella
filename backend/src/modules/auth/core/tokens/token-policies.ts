@@ -3,14 +3,7 @@ import { TimeSpan } from '#/utils/time-span';
 
 type SameSite = 'lax' | 'strict';
 
-/**
- * The lifecycle rules of one token kind. A `link` token travels in an emailed URL: redeeming it (`redeemToken`) swaps
- * its lifetime for the single-use window and binds it to the browser with a single-use cookie. A `cookie` token lives
- * only in a cookie of its own name and is never redeemable as a link. A `code` token is a short number in a mail,
- * entered in the session it was issued for: it is found by that session, never by its value. A `handoff` token is a
- * URL a person hands to another system, an LTI registration link pasted into a platform: it names no address, no
- * cookie binds it, and the first request that presents it spends it (`spendHandoffToken`).
- */
+/** The lifecycle rules of one token kind, by how its raw value travels (`carrier`). */
 export type TokenPolicy =
   | {
       carrier: 'link';
@@ -31,24 +24,9 @@ export type TokenPolicy =
   | { carrier: 'handoff'; ttl: TimeSpan };
 
 /**
- * One policy per token kind; an app that adds a token kind to `appConfig.tokenKinds` must add its policy here, its
- * replacement subject in `replacementSubjects` (`tokens-queries.ts`), and a link kind also what opening it does
- * (`operations/open-link-token.ts`).
- * - `invitation`: its single-use window outlasts a magic-link sign-in (15 minutes) plus a second-factor challenge, so
- *   answering an invitation from another account never expires midway.
- * - `invitation`, `oauth-verification` and `oauth-connect` are Lax: an OAuth provider's callback, a navigation another
- *   site started, reads them. The others are Strict.
- * - `oauth-connect` pins a connect to the account that started it, in this browser, for the provider round trip.
- * - `lti-registration` lives as long as the platform's own registration token usually does; `lti-tool-registration`, the
- *   token the app hands an LTI tool as a platform, as long.
- * - `lti-launch` is a launch record: it names the person, the tenant, the resource link and the session that started
- *   it, and lives as long as a frame takes to load the LTI tool's login and come back to the launch endpoint.
- * - `lti-nonce` is a launch at the app as an LTI tool: its id goes out as the `nonce`, and its raw value is what the
- *   frame keeps, in its own storage or the platform's, which the launch posts back. It names the connection, and lives
- *   as long as a platform takes from the login to the launch.
- * - `lti-handoff` is a finished launch at the app as an LTI tool: its raw value goes to the embedded page in the address
- *   fragment, which redeems it once for the session's token. It names the person and the connection, is bound to the
- *   browser key the launch kept, and lives as long as the page takes to load.
+ * A new token kind also needs a `replacementSubjects` entry, and a link kind a handler in `open-link-token.ts`.
+ * - `invitation`: its single-use window outlasts a magic-link sign-in plus a second-factor challenge.
+ * - `invitation`, `oauth-verification` and `oauth-connect` are Lax: an OAuth provider's callback reads them.
  */
 export const tokenPolicies = {
   invitation: { carrier: 'link', ttl: new TimeSpan(7, 'd'), singleUseWindow: new TimeSpan(30, 'm'), sameSite: 'lax' },
@@ -71,16 +49,10 @@ type TokenKindCarriedBy<C extends TokenPolicy['carrier']> = {
 /** Token kinds carried by an emailed link. */
 export type LinkTokenKind = TokenKindCarriedBy<'link'>;
 
-/**
- * The emailed URL that opens a link token. Keep the `/invoke-token/` path: `scrubUrl` redacts the secret in it from
- * logs and traces by that path.
- */
+/** The emailed link URL; `scrubUrl` redacts its secret from logs and traces by the `/invoke-token/` path. */
 export const tokenLinkUrl = (kind: LinkTokenKind, rawToken: string) => `${appConfig.backendAuthUrl}/invoke-token/${kind}/${rawToken}`;
 
-/**
- * Link kinds a GET only holds, for a POST from the app's page to redeem. A magic link signs in on the GET in the browser
- * that asked for it, and holds itself everywhere else (`holdMagicLinkOutsideItsBrowser`).
- */
+/** Link kinds a GET only holds; a magic link signs in on a GET only in the browser that asked for it. */
 export type HeldLinkKind = Exclude<LinkTokenKind, 'magic'>;
 
 /** Token kinds carried only by a cookie. */
@@ -92,12 +64,12 @@ export type CodeTokenKind = TokenKindCarriedBy<'code'>;
 /** Token kinds handed to another system. */
 export type HandoffTokenKind = TokenKindCarriedBy<'handoff'>;
 
-/** Token kinds issued to a person's address: every kind but a handoff. */
+/** Token kinds issued to a person's address. */
 export type AddressedTokenKind = Exclude<TokenKind, HandoffTokenKind>;
 
 const isLinkTokenKind = (kind: TokenKind): kind is LinkTokenKind => tokenPolicies[kind].carrier === 'link';
 
-/** Every token kind carried by an emailed link: the kinds a link can open. */
+/** The link token kinds as a runtime list. */
 export const linkTokenKinds = appConfig.tokenKinds.filter(isLinkTokenKind);
 
 const isHeldLinkKind = (kind: LinkTokenKind): kind is HeldLinkKind => kind !== 'magic';
@@ -105,5 +77,5 @@ const isHeldLinkKind = (kind: LinkTokenKind): kind is HeldLinkKind => kind !== '
 /** Every link kind a GET only holds. */
 export const heldLinkKinds = linkTokenKinds.filter(isHeldLinkKind);
 
-/** Whether a cookie name is a token kind's own cookie, so its policy decides the cookie's attributes. */
+/** Whether a cookie name is a token kind's own cookie. */
 export const isTokenKind = (name: string): name is TokenKind => Object.hasOwn(tokenPolicies, name);

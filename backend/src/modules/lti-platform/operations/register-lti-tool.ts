@@ -13,11 +13,7 @@ import { log } from '#/utils/logger';
 const metadataInvalid = (member: string) => new AppError(400, 'lti_tool_metadata_invalid', 'warn', { meta: { member } });
 
 /**
- * The request, checked against what the platform offers. Its addresses may lie on any host: the admin approves the
- * origins of its launch addresses and of its key set (`launchOrigins`, `keySetOrigin`), where a launch posts a person's
- * claims and whose keys mint the installation's tokens. Of its messages, claims and scopes, the platform records the
- * ones it supports; a resource link launch needs no message. Of its scopes, the NRPS one is recorded as the access scope
- * it stands for (`ltiNrps.accessScope`), and only beside the `client_credentials` grant its tokens are requested with.
+ * The request's addresses may lie on any host: an admin approves the origins of its launch addresses and key set.
  * @throws AppError 400 `lti_tool_metadata_invalid` naming the first member refused.
  */
 const parseRegistrationRequest = (body: unknown) => {
@@ -41,12 +37,7 @@ interface RecordedRegistration {
   requestedScopes: AccessScope[];
 }
 
-/**
- * The registration as the platform recorded it (section 3.6.1), with the installation as its LTI deployment. Beside the
- * launch it registers the token grant for the LTI service scopes it recorded, which an admin may grant the installation,
- * and the one response type a launch answers with. The pages the LTI tool names go back beside the LTI member, where
- * the request had them.
- */
+/** The recorded registration (Dynamic Registration 3.6.1), with the installation as its LTI deployment. */
 const registrationResponse = ({ request, recorded, requestedScopes }: RecordedRegistration, clientId: string, deploymentId: string) => {
   const { client_uri, tos_uri, policy_uri, ...ltiConfig } = recorded;
   return {
@@ -70,10 +61,8 @@ const registrationResponse = ({ request, recorded, requestedScopes }: RecordedRe
 };
 
 /**
- * Registers an LTI tool by Dynamic Registration at the issuer. The registration token is spent, the request checked,
- * and the registration and its pending installation stored, in one transaction: a refused request leaves the token
- * for a corrected one, and of two requests presenting it, one registers. The registration is private to the token's
- * tenant and written by the admin who started it.
+ * Registers an LTI tool by Dynamic Registration in one transaction: a refused request leaves the token unspent.
+ * Of two requests presenting the same token, only one registers.
  * @throws AppError 401 `lti-tool-registration_not_found` or `lti-tool-registration_expired`, also when the tenant no
  *   longer holds its organization; 400 `lti_tool_metadata_invalid`.
  */

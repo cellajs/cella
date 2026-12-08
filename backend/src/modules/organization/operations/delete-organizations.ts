@@ -4,10 +4,7 @@ import { markTenantDeleted } from '#/modules/tenants/operations/mark-tenant-dele
 import { splitByPermission } from '#/permissions/split-by-permission';
 import { log } from '#/utils/logger';
 
-/**
- * Deletes organizations by marking their tenant deleted (one organization per tenant, `markTenantDeleted`): every
- * member loses access, in another process once its guard caches expire.
- */
+/** Deletes by marking the tenant deleted; members lose access in other processes once their guard caches expire. */
 export async function deleteOrganizationsOp(ctx: ActorContext, ids: string[]) {
   const { actor, tenantId } = ctx.var;
   const { allowedIds, rejectedIds } = await splitByPermission(ctx, 'delete', 'organization', ids);

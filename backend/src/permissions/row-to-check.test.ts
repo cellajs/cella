@@ -2,7 +2,6 @@ import { hierarchy, rowToCheck, rowToCheckFrom } from 'shared';
 import { describe, expect, it } from 'vitest';
 import { toClientError } from '#/lib/error';
 
-/** The shared builders refuse an omitted ancestor id; the client reads that refusal as a 400 naming the level. */
 describe('a row to check built without a required ancestor id', () => {
   const product = hierarchy.productTypes.find((type) => hierarchy.getOrderedAncestors(type).length > 0);
   if (!product) throw new Error('No product entity types with ancestors found');

@@ -14,8 +14,8 @@ const app = new OpenAPIHono<Env>();
 app.openapi(authOAuthRoutes.startOAuthConnect, async (ctx) => {
   const { user, session } = ctx.var;
 
-  // The provider's callback is a navigation from another site: this Lax cookie's token is what names the account. It
-  // serves only while the session that asked lives, so a sign-out (here or elsewhere) ends a connect left half-way.
+  // The provider's callback is a cross-site navigation: this Lax cookie's token names the account.
+  // The token serves only while the asking session lives: a sign-out ends a connect left half-way.
   await issueCookieToken(ctx, { kind: 'oauth-connect', userId: user.id, email: user.email, createdBy: user.id, sessionId: session.id });
 
   return ctx.body(null, 204);

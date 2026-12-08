@@ -24,13 +24,10 @@ type ServiceAccountBody = NonNullable<CreateServiceAccountData['body']>;
 export type KeyScopes = NonNullable<ServiceAccountBody['apiKey']>['scopes'];
 type OrgPath = { id: string; tenantId: string };
 
-/** A machine caller's headers: a bearer API key or access token, and neither Origin nor cookie, as a server sends. */
+/** A machine caller's headers: a bearer API key or access token, without Origin or cookie. */
 export const bearerHeaders = (token: string) => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${token}` });
 
-/**
- * A service account created in `org` by its admin through the route, with one live secret key; the key doubles as the
- * account's client secret at the token endpoint. `role` defaults to the organization's most privileged role.
- */
+/** A service account with one live key, which doubles as the account's client secret at the token endpoint. */
 export async function serviceAccountWithKey(
   org: OrgPath,
   adminCookie: string,
@@ -51,9 +48,8 @@ export async function serviceAccountWithKey(
 export const registerApp = (app: typeof oauthClientsTable.$inferInsert) => db.insert(oauthClientsTable).values(app).onConflictDoNothing();
 
 /**
- * Installs a registered app in `org` as its admin does: a service account at the plain member's organization role
- * (`memberRole`), bound to the app's client. A tenant installs an app once; installing it again keeps the first. Returns the
- * installation's id.
+ * Installs a registered app in the tenant once: a service account at `memberRole`, bound to the app's client.
+ * @returns The installation's id.
  */
 export async function installApp(org: OrgPath, adminCookie: string, clientId: string) {
   const [installed] = await db
@@ -85,9 +81,9 @@ export const parseForm = (page: string) => {
 };
 
 /**
- * A launch's authentication request at the platform's issuer, as a browser sends it: the navigation from the LTI tool,
- * which carries no session cookie, then the post of the platform's page that sends it on, with `cookie`, the app
- * session this browser holds, if any. Returns the page the launch endpoint answers last.
+ * Sends a launch's authentication request like a browser: a navigation without cookies, then the page's post.
+ * @param cookie The app session this browser holds, sent with the post only.
+ * @returns The page the launch endpoint answers last.
  */
 export async function sendLtiAuthenticationRequest(issuer: string, query: URLSearchParams, cookie?: string) {
   const first = await fetch(`${issuer}/lti/authorize?${query}`);
@@ -107,7 +103,7 @@ type AppFetch = (path: string, init?: RequestInit) => Response | Promise<Respons
 export const handoffCodeOf = (response: Response) =>
   new URLSearchParams(new URL(response.headers.get('Location') ?? '').hash.slice(1)).get(embeddedHandoffKey) ?? '';
 
-/** What an embedded page sends: its token, and the cookies beside it, the browser key among them. */
+/** An embedded page's headers: its token and its cookies, the browser key among them. */
 export const embeddedHeaders = ({ token, cookie }: { token: string; cookie: string }) => ({ Cookie: cookie, [embeddedSessionHeader]: token });
 
 /** The browser key cookie a response set, as its Set-Cookie line and the `Cookie` pair; undefined for none. */
@@ -116,7 +112,7 @@ export const browserKeyCookieOf = (response: Response) => {
   return line ? { line, pair: line.split(';')[0] } : undefined;
 };
 
-/** The embedded page redeeming a handoff code beside a browser key cookie, as it does on its first load. */
+/** Redeems a handoff code beside a browser key cookie, like the embedded page on its first load. */
 export const redeemHandoff = (fetchApp: AppFetch, code: string, cookie: string) =>
   fetchApp('/auth/lti:redeem-handoff', {
     method: 'POST',
@@ -124,7 +120,7 @@ export const redeemHandoff = (fetchApp: AppFetch, code: string, cookie: string) 
     body: JSON.stringify({ code }),
   });
 
-/** What the embedded page of a finished launch holds: the browser key cookie and the token its handoff redeems. */
+/** The embedded page of a finished launch: its browser key cookie and the token its handoff redeems. */
 export async function embeddedSessionOf(fetchApp: AppFetch, finished: Response) {
   const cookie = browserKeyCookieOf(finished)?.pair ?? '';
   const redeemed = await redeemHandoff(fetchApp, handoffCodeOf(finished), cookie);
@@ -141,8 +137,8 @@ export interface TestOauthServer {
 }
 
 /**
- * The authorization server in-process on a random port; tokens verify against the same keystore the guards read. Tests
- * reach it over real HTTP, so it lifts the fetch stub tests/setup.ts puts on every file.
+ * Starts the authorization server on a random port, lifting the fetch stub of `tests/setup.ts` for real HTTP.
+ * Its tokens verify against the same keystore the guards read.
  */
 export async function startTestOauthServer(): Promise<TestOauthServer> {
   vi.unstubAllGlobals();
@@ -155,8 +151,8 @@ export async function startTestOauthServer(): Promise<TestOauthServer> {
 }
 
 /**
- * Answers the provider's fetch of a Client ID Metadata Document from memory, keyed by the `client_id` URL; every other
- * request goes out through the guarded fetch as usual. Returns the restore function.
+ * Answers the provider's fetch of a Client ID Metadata Document from memory, keyed by its `client_id` URL.
+ * @returns A function that restores the real guarded fetch.
  */
 export function serveClientMetadataDocuments(documents: Record<string, Record<string, unknown>>): () => void {
   vi.mocked(guardedFetch).mockImplementation(async (url, init) => {
@@ -166,7 +162,7 @@ export function serveClientMetadataDocuments(documents: Record<string, Record<st
   return () => vi.mocked(guardedFetch).mockImplementation(realGuardedFetch);
 }
 
-/** What the guarded fetch answers for a JSON document a test serves. */
+/** A guarded fetch answer with a JSON body. */
 export const jsonAnswer = (url: string, status: number, document: unknown): GuardedResponse => {
   const body = Buffer.from(JSON.stringify(document));
   return { url, status, headers: new Headers({ 'content-type': 'application/json' }), body, text: body.toString() };
@@ -200,16 +196,13 @@ export interface AuthorizationInput {
   browser?: CookieJar;
   /** The OIDC `prompt` parameter, such as `none` for a request that may ask nobody. */
   prompt?: string;
-  /** False sends no code challenge, as a client that skips PKCE does; default true. */
+  /** False sends no code challenge; default true. */
   pkce?: boolean;
 }
 
 type TokenResponse = { status: number; body: Record<string, unknown> };
 
-/**
- * The authorization request with PKCE as a public client, up to where the provider sends the browser first: straight
- * back to the client (`code`, or the error `redirect` carries) when it asks nobody, else to an interaction (`uid`).
- */
+/** Sends a PKCE authorization request; the first redirect goes to the client (`code`) or to an interaction (`uid`). */
 export async function startAuthorization(issuer: string, input: AuthorizationInput) {
   const browser = input.browser ?? new CookieJar(input.sessionCookie ? [input.sessionCookie] : []);
   const verifier = base64url(randomBytes(32));
@@ -238,9 +231,8 @@ export async function startAuthorization(issuer: string, input: AuthorizationInp
 }
 
 /**
- * The authorization request with PKCE as a public client, consenting (accept) through the app's interaction routes with
- * the user's session cookie, up to the redirect back to the client: what an MCP client and the consent page do together.
- * `failure` holds the details or decision answer when it is not 200, or the error the redirect carries.
+ * Runs the PKCE authorization request through the consent routes up to the redirect back to the client.
+ * @returns `failure`: the details or decision answer when it is not 200, or the error the redirect carries.
  */
 export async function authorizationCode(
   issuer: string,

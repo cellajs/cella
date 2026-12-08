@@ -15,15 +15,12 @@ interface PushYjsUpdateOpts {
 }
 
 /**
- * Logs one update of a client that cannot reach the relay, under the caller, whom a materialization may credit, through
- * the log's one way in (`appendYjsUpdate`). The append notifies nothing in its transaction: once it committed, the
- * relays are notified, and they relay the row to live sessions and fold it at compaction, or at their sweep when no
- * session holds the document. The answer follows the commit, so `appended` and `empty` both mean the server holds the
- * update.
- * @returns `appended`, or `empty` for an update that carries nothing.
- * @throws AppError 403 or 404 as `authorizeYjsEditor`; 400 for an update Yjs cannot decode; 413 for one past the log's
- * cap; 409 `sync_document_replaced` when the document has another generation (`meta.generation`) or none (null: pull,
- * which seeds it, then post again).
+ * Logs one update under the caller's id for a client that cannot reach the relay, and notifies the relays after commit.
+ * @returns `appended`, or `empty` for an update that carries nothing; both mean the server holds the update.
+ * @throws AppError 403 or 404 from `authorizeYjsEditor`.
+ * @throws AppError 400 for an update Yjs cannot decode, or 413 for an update past the log's cap.
+ * @throws AppError 409 `sync_document_replaced` when the document has another generation, named in `meta.generation`.
+ * @throws AppError 409 `sync_document_replaced` with `meta.generation` null for no document: a pull seeds it.
  */
 export async function pushYjsUpdateOp(
   ctx: UserContext,

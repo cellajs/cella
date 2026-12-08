@@ -2,12 +2,7 @@ import { getColumns, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
 import { appConfig, type ChannelEntityType, hierarchy, type ProductEntityType } from 'shared';
 
-/**
- * SQL for a product row's home channel id: deepest non-null ancestor, the organization as the
- * fallback. The seen module keys unseen counts on it and the notification fan-out stores it as
- * `channelId` (`homeChannelOf`, the row-side twin), so badges and inbox rows always agree about a
- * row's channel.
- */
+/** SQL twin of `homeChannelOf`: both must pick the deepest non-null ancestor, or badges and inbox rows disagree. */
 export function homeChannelIdSql(productType: ProductEntityType, table: AnyPgTable): SQL<string> {
   const columns = getColumns(table) as Record<string, PgColumn | undefined>;
   const ancestorColumns = hierarchy

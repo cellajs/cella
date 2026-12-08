@@ -2,7 +2,7 @@ import { getTableName } from 'drizzle-orm';
 import { productBindingTables } from '#/db/host-columns';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
-/** The tables and SQL columns of one product binding's touch; `publishedColumn` is null for a type with no drafts. */
+/** SQL names of one product binding's touch; `publishedColumn` is null for a type without drafts. */
 interface BoundHostTables {
   tableName: string;
   hostTableName: string;
@@ -24,7 +24,7 @@ export const boundHostTrigger = (tables: BoundHostTables) => ({
   triggers: events.map((entry) => ({ ...entry, triggerName: `${tables.tableName}_touch_bound_host_${entry.suffix}` })),
 });
 
-/** The touch of each product binding; the verify block asserts them all. */
+/** The touch of each product binding. */
 export const boundHostTriggers = productBindingTables.map(({ boundTable, hostTable, hostColumn, versionColumn, publishedColumn }) =>
   boundHostTrigger({
     tableName: getTableName(boundTable),
@@ -36,11 +36,9 @@ export const boundHostTriggers = productBindingTables.map(({ boundTable, hostTab
 );
 
 /**
- * One binding's touch: every statement that writes bound rows moves the version column on each live host they name, with a
- * server `stx` merged into the host's own. The worker then records the host's change, and a tab whose own write the host
- * last was still takes it. Hosts lock in id order, as every other write of product rows locks them. The removal of a
- * tombstone tells no one, as the worker keeps it silent. A row keeps its host: an update that changes the column fails,
- * except on a draft, which takes its host as it publishes.
+ * One binding's touch: each statement that writes bound rows moves the bound version of each live host it names.
+ * Hosts lock in id order, the order every other write of product rows takes; a tombstone's removal touches no host.
+ * A row keeps its host: an update that changes it fails, except on a draft without a host, which may take one.
  */
 export function boundHostTriggerSql({
   tableName,

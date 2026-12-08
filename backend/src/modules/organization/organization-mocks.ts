@@ -17,7 +17,6 @@ import { mockActorRefs } from '#/schemas/entity-base-mocks';
 
 const organizationName = mockUniqueEnforcer();
 
-/** Base organization fields shared between insert and response mocks. */
 const generateOrganizationBase = (id: string, tenantId: string, name: string, createdAt: string) => {
   const base = mockChannelColumns('organization', { id, tenantId, name, createdAt, updatedAt: createdAt, publishedAt: createdAt });
   const { slug } = base;
@@ -53,7 +52,7 @@ export const mockOrganization = ({
 } = {}): InsertOrganizationModel =>
   generateOrganizationBase(id, mockTenantId(), name ?? organizationName.enforce(() => faker.company.name()), createdAt ?? mockPastIsoDate());
 
-/** Adds API-only fields (writer references, included.membership, included.counts) to the base mock. */
+/** The base mock with its API-only fields: writer references and `included`. */
 export const mockOrganizationResponse = (key = 'organization:default') =>
   withFakerSeed(key, () => {
     const createdAt = mockPastIsoDate();

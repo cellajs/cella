@@ -3,18 +3,15 @@ import type { JSONWebKeySet } from 'jose';
 import { AppError } from '#/core/error';
 import { guardedFetch, parseJson } from '#/lib/guarded-fetch';
 
-/** How long a key set is trusted before it is read again: a key its owner withdrew stops working by then. */
+/** Max age of a cached key set, which bounds how long a withdrawn key keeps working. */
 const keySetMaxAgeMs = 60 * 60 * 1000;
 
-/**
- * How long the last read answers a key the last good set lacks: a stranger's `kid` cannot make the app fetch per
- * request, and a failed read is not tried again before then.
- */
+/** How long the last read is reused, also a failed one: an unknown `kid` cannot make the app fetch per request. */
 const lastReadAnswersMs = 30 * 1000;
 
 const keySetSchema = z.object({ keys: z.array(z.unknown()).max(100) });
 
-/** The members of an RSA signing key that RS256 verification reads; a key of another type cannot verify and is left out. */
+/** The RSA key members RS256 verification reads; a key of another type cannot verify and is dropped. */
 const rsaSigningKeySchema = z.object({
   kty: z.literal('RSA'),
   n: z.string().max(4096),
@@ -24,16 +21,16 @@ const rsaSigningKeySchema = z.object({
   use: z.literal('sig').optional(),
 });
 
-/** The other side of an LTI connection whose key set the app reads: a platform's connection, or an LTI tool's registration. */
+/** The other side of an LTI connection: a platform's connection or an LTI tool's registration. */
 interface LtiKeySetOwner {
-  /** The connection or registration id: each address of it is cached apart. */
+  /** The connection or registration id. */
   id: string;
   jwksUri: string;
-  /** What a refused read names in its error, such as `{ connectionId }`. */
+  /** Meta a refused read adds to its error, e.g. `{ connectionId }`. */
   meta: Record<string, string>;
 }
 
-/** An owner's last set read whole, and its last read, in flight or settled, which concurrent callers share. */
+/** `good` is the last set read whole; `read` is the last read, in flight or settled, which concurrent callers share. */
 type KeySetState = { good?: { keySet: JSONWebKeySet; readAt: number }; read?: { promise: Promise<JSONWebKeySet>; startedAt: number } };
 
 /** Per owner and address, in this process. */
@@ -51,9 +48,7 @@ const fetchKeySet = async (owner: LtiKeySetOwner): Promise<JSONWebKeySet> => {
 };
 
 /**
- * The RS256 keys of the set an LTI connection's other side published, read through the guarded fetch: the last good
- * set while it holds the key `kid` names and is not old, else the last read while it answers, else a new read. A read
- * in flight or failed never replaces a good set.
+ * Reads the RS256 keys an LTI connection's other side publishes; a read in flight or failed never replaces a good set.
  * @throws AppError 400 `outbound_request_failed` when the key set cannot be read, and what `guardedFetch` throws.
  */
 export const readLtiKeySet = async (owner: LtiKeySetOwner, kid: string | undefined): Promise<JSONWebKeySet> => {

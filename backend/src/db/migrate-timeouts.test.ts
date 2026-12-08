@@ -29,7 +29,7 @@ describe('migrate session timeouts', () => {
     await holder.connect();
     try {
       await holder.query(`CREATE TABLE ${table} (id int)`);
-      // An open transaction holding a lock, as a session of a destroyed VM leaves one behind.
+      // Holds a lock like the open transaction that a session of a destroyed VM leaves behind.
       await holder.query('BEGIN');
       await holder.query(`SELECT * FROM ${table}`);
 

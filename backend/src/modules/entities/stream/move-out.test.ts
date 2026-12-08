@@ -12,10 +12,7 @@ import { streamSubscriberManager } from './subscriber-manager';
 import { streamSubscriber } from './tests/stream-subscriber';
 import type { StreamProductEvent } from './types';
 
-/**
- * Only subscribers losing read access receive `moveOut`, under the old home channel. The draft veto creates
- * a configuration-independent visibility difference through the same permission path.
- */
+/** The tests use drafts: the draft veto makes a row unreadable under any app's permission config. */
 const org = 'org-moveout-a';
 
 const membership = (organizationId: string, role: EntityRole, userId: string): MembershipBaseModel =>
@@ -54,7 +51,6 @@ const row = (id: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-/** A product update as the bus delivers it: its rows, each with the activity of its write, a moved one with where it was. */
 const updateEvent = (rows: Pick<ActivityRow, 'seq' | 'rowData' | 'movedFrom'>[]): StreamProductEvent =>
   ({
     type: 'attachment.updated',
@@ -89,8 +85,7 @@ describe('dispatchMoveOuts', () => {
     const member = fakeSubscriber([membership(org, memberRole, 'member-user')], 'member-user');
     streamSubscriberManager.register(member.subscriber);
 
-    // The new row is an unpublished draft, unreadable for everyone; the old row is published
-    // and authored by the reader, so it stays readable under a read:'own' policy too.
+    // The row moves from published and authored by the reader to an unpublished draft that nobody reads.
     await dispatchMoveOuts(
       updateEvent([
         {
@@ -116,8 +111,7 @@ describe('dispatchMoveOuts', () => {
     const member = fakeSubscriber([membership(org, memberRole, 'member-user')], 'member-user');
     streamSubscriberManager.register(member.subscriber);
 
-    // Positive control: both rows are authored by the reader, so both locations are readable
-    // under a read:'own' policy. Without that authorship the assertion could pass vacuously.
+    // Positive control: the reader authored both rows, which keeps both locations readable under read:'own'.
     await dispatchMoveOuts(
       updateEvent([{ seq: 7, rowData: row('att-1', { createdBy: 'member-user' }), movedFrom: row('att-1', { createdBy: 'member-user' }) }]),
     );
@@ -138,11 +132,9 @@ describe('dispatchMoveOuts', () => {
     const member = fakeSubscriber([membership(org, memberRole, 'member-user')], 'member-user');
     streamSubscriberManager.register(member.subscriber);
 
-    // Rows meant to be readable by member-user are authored by them, so they stay readable
-    // under a read:'own' policy too, keeping the readability differences configuration-independent.
+    // Rows meant for member-user are authored by them: they stay readable under read:'own' too.
     await dispatchMoveOuts(
       updateEvent([
-        // Not moved at all.
         { seq: 7, rowData: row('att-1') },
         // Moved and unpublished: moveOut for the org member.
         {
@@ -156,7 +148,6 @@ describe('dispatchMoveOuts', () => {
     );
 
     expect(member.received).toHaveLength(1);
-    // It names the moved row alone, with its own seq.
     expect(member.received[0]).toMatchObject({ action: 'moveOut', rows: [{ subjectId: 'att-2', seq: 8 }] });
   });
 
@@ -165,7 +156,7 @@ describe('dispatchMoveOuts', () => {
     const author = fakeSubscriber([membership(org, memberRole, 'member-user')], 'member-user');
     for (const { subscriber } of [...admins, author]) streamSubscriberManager.register(subscriber);
 
-    // The rows become drafts, which nobody reads; the member authored the first 40, so it read them under read:'own' too.
+    // The rows become drafts, which nobody reads; the member authored the first 40 and read them under read:'own' too.
     const ids = Array.from({ length: 80 }, (_, index) => `att-${index}`);
     const rows = ids.map((id, index) => ({
       seq: index + 1,

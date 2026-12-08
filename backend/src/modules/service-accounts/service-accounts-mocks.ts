@@ -34,7 +34,7 @@ export const mockServiceAccountResponse = (
 const exampleBody = `${appConfig.slug}_sk_test_Ab3dEfGhIjKlMnOpQrStUvWxYz012345`;
 const exampleSecret = `${exampleBody}${checksumOf(exampleBody)}`;
 
-/** The key as a response carries it: the row without its hash and without `revokedBy`, which stays in the table. */
+/** An API key response: the row without its hash and `revokedBy`. */
 export const mockApiKeyResponse = (key = 'apiKey:default'): Omit<WithActorRefs<ApiKeyModel>, 'revokedBy'> => {
   const apiKey = withFakerSeed<Omit<ApiKeyModel, 'createdBy' | 'revokedBy'>>(key, () => ({
     id: mockUuid(),

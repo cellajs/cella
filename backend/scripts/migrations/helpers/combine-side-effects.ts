@@ -3,24 +3,15 @@ import { checkMark } from '#/utils/console';
 import type { SideEffectBlock, SideEffectProducer } from '../../types';
 import { logMigrationResult, upsertMigration } from './drizzle-utils';
 
-/**
- * Single tag for the combined side-effect migration. Every producer's SQL lands in one folder
- * per generate run (created/evolved/unchanged handled by `upsertMigration`), avoiding one
- * folder per producer. Keeps the `drizzle/` folder count flat as producers come and go.
- */
+/** All producers share one tag: a generate run writes one migration folder for all of them. */
 const SIDE_EFFECT_TAG = 'side_effects';
 
-/** Render a section rule so each block is easy to locate in the combined `migration.sql`. */
 function sectionRule(tag: string, title: string): string {
   const rule = `-- ${'═'.repeat(74)}`;
   return `${rule}\n-- [${tag}] ${title}\n${rule}`;
 }
 
-/**
- * Combines ordered, non-empty side-effect blocks into one transactional migration.
- * Statement breakpoints preserve producer boundaries, while `upsertMigration` creates a new
- * timestamped folder only when the combined SQL changes.
- */
+/** Combines the non-empty side-effect blocks, in order, into one transactional migration. */
 export async function generateSideEffects(producers: SideEffectProducer[]): Promise<void> {
   console.info('');
   console.info(pc.bold(`Collecting side-effects from ${producers.length} producers...`));
@@ -42,7 +33,7 @@ export async function generateSideEffects(producers: SideEffectProducer[]): Prom
       console.info(`${label} ${pc.dim('(no SQL: skipped)')}`);
       continue;
     }
-    // Duplicate tags would silently merge unrelated blocks, so fail loudly.
+    // Duplicate tags would merge unrelated blocks.
     if (seenTags.has(block.tag)) throw new Error(`Duplicate side-effect tag: "${block.tag}"`);
     seenTags.add(block.tag);
     blocks.push(block);

@@ -6,11 +6,10 @@ import { accessFrom, withoutSystemAdmin } from '#/permissions/access';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 
 /**
- * The service account a management route names, with its activity time, and the organization read for it. Who may
- * manage a machine actor is one rule, `mayManageServiceAccount`, and the update of the organization is checked before
- * the account is read. A key, a roll or a re-enable never hands out more than the caller holds.
+ * The service account a management route names and its organization, checked for update before the account is read.
+ * A key, a roll or a re-enable never hands out more than the caller holds.
  * @throws AppError 404 `not_found` (`meta.resource: 'serviceAccount'`) for an account of another tenant or none.
- * @throws AppError 403 `forbidden` (`meta.reason: 'role_exceeds_actor'`) for an account whose role outranks the caller's.
+ * @throws AppError 403 `forbidden` (`meta.reason: 'role_exceeds_actor'`) when the account's role outranks the caller's.
  */
 export async function getManagedServiceAccount(ctx: UserContext, serviceAccountId: string) {
   const { entity: organization } = await getValidChannel(ctx, ctx.var.organizationId, 'organization', 'update');
@@ -23,8 +22,7 @@ export async function getManagedServiceAccount(ctx: UserContext, serviceAccountI
 }
 
 /**
- * Refuses a key from a caller who could manage an account at `role` only as a system admin. `apiKeyRefusal` judges a
- * key's issuer by memberships alone at every use, so that key would never authenticate.
+ * Refuses a caller who may manage an account at `role` only as a system admin: the key would never authenticate.
  * @throws AppError 403 `forbidden` (`meta.reason: 'issuer_not_a_member'`)
  */
 export function requireKeyIssuer(ctx: UserContext, organization: Parameters<typeof mayManageServiceAccount>[1], role: string): void {

@@ -2,7 +2,7 @@ import { onBackendModuleRegister } from '#/lib/module';
 import type { Audience } from '#/modules/entities/stream/audiences';
 import { log } from '#/utils/logger';
 
-/** Declared signal types and their audiences, filled through `onBackendModuleRegister`, which replays earlier modules. */
+/** Audience kinds per declared signal type; `onBackendModuleRegister` replays modules registered earlier. */
 const declared = new Map<string, Set<Audience['kind']>>();
 
 onBackendModuleRegister((module) => {

@@ -2,11 +2,7 @@ import { testDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createPgConnection, isPool } from '#/db/create-connection';
 
-/**
- * The client's deadline ends a frozen connection with node-postgres's `end()`, which destroys the socket of a client
- * whose statement is still active. A driver that ended it gracefully would make the `ROLLBACK` behind a frozen
- * statement wait a deadline of its own: this pins that contract across node-postgres upgrades.
- */
+/** Pins the node-postgres behavior `DriverClient`'s deadline relies on: `end()` destroys a busy client's socket. */
 describe('a pool client ended while its statement runs', () => {
   const db = createPgConnection(testDatabaseUrl, { max: 1 });
   const pool = db.$client;

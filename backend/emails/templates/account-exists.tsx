@@ -8,10 +8,7 @@ interface AccountExistsStatic {
   name: string;
 }
 
-/**
- * Answers a waitlist request from an address that has an account already. The form answers every request alike, so
- * this mail is where the owner learns it: nothing is stored, and the button leads to sign-in.
- */
+/** Answers a waitlist request from an account's address; the form answers any address alike, and nothing is stored. */
 export const accountExistsEmail = defineEmailTemplate<AccountExistsStatic>()({
   translate(lng, { name }) {
     return {

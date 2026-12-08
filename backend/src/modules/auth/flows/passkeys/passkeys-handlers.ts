@@ -29,13 +29,13 @@ app.openapi(authPasskeysRoutes.createPasskey, async (ctx) => {
 
   const credential = await verifyPasskeyRegistration(ctx, attestation, user.id);
 
-  // A credential id names one account: an authenticator presenting one that is registered already is refused.
+  // A credential id names one account: registering a known credential id again is refused.
   const newPasskey = await insertPasskey(ctx, {
     values: { userId: user.id, ...credential, userHandle, nameOnDevice, ...deviceColumns(deviceInfo(ctx)) },
   });
   if (!newPasskey) throw new AppError(409, 'resource_already_exists', 'warn');
 
-  // The registration proved the new passkey on this session: it steps the session up, so the action that asked runs next.
+  // The registration proved the new passkey on this session: the step-up lets the waiting action run next.
   await stampStepUp(ctx, 'passkey');
   sendAccountSecurityEmail(user, 'passkey-added', { passkeyName: newPasskey.nameOnDevice });
   await recordSecurityEvent('auth.factor_added', {
@@ -55,7 +55,7 @@ app.openapi(authPasskeysRoutes.deletePasskey, async (ctx) => {
   // The delete rolls back when MFA is on and this was the last passkey: it stays until MFA is turned off.
   const deleted = await mfaFactorRules.removeFactor(user.id, (txCtx) => deletePasskey(txCtx, { userId: user.id, id: passkeyId }));
 
-  // An id the user holds no passkey by answers 204 as well, but only a deletion mails the user.
+  // A passkey id the user does not hold answers 204 too, without a mail.
   if (deleted) {
     sendAccountSecurityEmail(user, 'passkey-deleted', { passkeyName: deleted.nameOnDevice });
     await recordSecurityEvent('auth.factor_removed', {
@@ -71,9 +71,7 @@ app.openapi(authPasskeysRoutes.deletePasskey, async (ctx) => {
 app.openapi(authPasskeysRoutes.generatePasskeyChallenge, async (ctx) => {
   const { kind } = ctx.req.valid('json');
 
-  // The second factor of an MFA challenge has a known account, whose passkeys may be offered, and a registration the
-  // signed-in one, whose passkeys the browser excludes. A sign-in challenge names none: the passkey the browser picks
-  // names its account.
+  // A sign-in challenge names no account: the account comes from the passkey the browser picks.
   const user = kind === 'mfa' ? (await validateConfirmMfaToken(ctx)).user : kind === 'registration' ? (await findSession(ctx))?.user : undefined;
 
   return ctx.json(await issuePasskeyChallenge(ctx, { purpose: kind, userId: user?.id }), 200);
@@ -91,7 +89,7 @@ app.openapi(authPasskeysRoutes.signInWithPasskey, async (ctx) => {
   const user = await findUserById(ctx, { id: userId });
   if (!user) throw new AppError(404, 'not_found', 'error', { entityType: 'user' });
 
-  // A regular passkey sign-in also ends a challenge this browser left open.
+  // A regular passkey sign-in also ends an MFA challenge this browser left open.
   await spendCookieToken(ctx, 'confirm-mfa');
 
   await setUserSession(ctx, user, 'passkey', 'regular');

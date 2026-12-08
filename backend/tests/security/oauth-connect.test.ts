@@ -80,7 +80,6 @@ describe('starting a provider sign-in', async () => {
     githubSignsIn(user.email);
     const callback = (state: string) => call(githubCallback, { query: { state, code: 'test-code' }, headers: inBrowser() });
 
-    // An earlier start's callback is refused and leaves the newest round trip to finish.
     await expectRefusal(await callback(states[0]), 401, 'invalid_state');
     const { response } = await callback(states[states.length - 1]);
     expect(response.status).toBe(302);

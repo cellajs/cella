@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { requestSpanAttributes } from '#/lib/request-span';
 
-// The attribute names a monitor reads from a request span to count usage per organization and day and the users an error reached.
+// A monitor reads these names to count usage per organization and day, and the users an error reached.
 describe('requestSpanAttributes', () => {
   it('names the tenant, the organization, the user, the proof, the browser and the days', () => {
     const attributes = requestSpanAttributes({
@@ -28,7 +28,7 @@ describe('requestSpanAttributes', () => {
     });
   });
 
-  // A day before the app does not know is left out: "first seen" would be a guess. `none` says there is no day before.
+  // An unknown previous day is left out: "first seen" would be a guess. `none` means there is no previous day.
   it.each([
     [
       'a first day in the organization as none',

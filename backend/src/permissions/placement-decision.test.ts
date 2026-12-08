@@ -5,7 +5,7 @@ import type { OrgContext } from '#/core/context';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { resolvePlacement } from '#/permissions/product-placement';
 
-// Tasks live in projects, which the template's hierarchy has none of: the engine decides on the wide fixture's grants.
+// Tasks live in projects, which the template's hierarchy lacks: the engine decides on the wide fixture's grants.
 vi.mock('shared', async (importOriginal) => {
   const shared = await importOriginal<typeof import('shared')>();
   const { getAllDecisions } = await import('shared/testing/policies');
@@ -45,7 +45,6 @@ const [p1, p2, p3] = ['project-1', 'project-2', 'project-3'];
 const projects = new Map([p1, p2, p3].map((id) => [id, { id, entityType: 'project', tenantId: 'tenant-1', organizationId: org }]));
 vi.mocked(resolveEntity).mockImplementation(async (_ctx, { identifier }) => projects.get(identifier) as never);
 
-/** Cleo: a member of P1, a guest of P2, nobody in P3. */
 const cleo = {
   var: {
     db: {},
@@ -58,7 +57,6 @@ const cleo = {
   },
 } as unknown as OrgContext;
 
-/** Cleo's API key or access token, scoped to `scopes` alone. */
 const cleoKey = (scopes: string[]) => ({ ...cleo, var: { ...cleo.var, actor: { ...cleo.var.actor, scopes } } }) as OrgContext;
 
 /** Her task in P1, which she may update there. */

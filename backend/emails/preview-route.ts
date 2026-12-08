@@ -10,7 +10,7 @@ const app = new Hono();
 const isPreviewName = (value: string): value is EmailPreviewName => Object.hasOwn(emailPreviews, value);
 
 app.get('/', (c) => {
-  // Served without a trailing slash, `./<name>` would resolve beside this page; the last segment keeps links inside it.
+  // Without a trailing slash, `./<name>` resolves beside this page, not below it: the base adds the last segment.
   const base = c.req.path.endsWith('/') ? './' : `./${c.req.path.split('/').pop()}/`;
   const rows = emailPreviewList
     .map(({ name, variant }) => {
@@ -71,7 +71,7 @@ app.get('/:name/chat', (c) => {
   const lng = c.req.query('lng') || appConfig.languageCodes[0];
   const { body, formatted_body } = renderChatText(def.chat(lng, data.statics, previewRequestDetails));
 
-  // The formatted body is built and escaped by `renderChatText`, as a Matrix client receives it.
+  // `renderChatText` already escaped `formatted_body`: it is the HTML a Matrix client receives.
   const html = `<!doctype html>
 <html lang="en">
   <head>

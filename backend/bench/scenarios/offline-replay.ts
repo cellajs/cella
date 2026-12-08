@@ -3,10 +3,7 @@ import { attachmentProduct } from '../attachment-requests';
 import { REPLAY } from '../config';
 import { REPLAY_COUNTERS, REPLAY_HISTOGRAMS, runReplay } from '../sync/replay';
 
-/**
- * `sync/replay.ts` drives it; `REPLAY_SIZES` in `config.ts` lists the queue sizes. With `--rtt` the drain shows what
- * one round trip per replayed write costs a user.
- */
+/** With `--rtt`, the drain shows what one round trip per replayed write costs a user. */
 export default defineScenario({
   description: 'a queue of offline edits merges by last writer wins and drains one write at a time',
   counters: REPLAY_COUNTERS,

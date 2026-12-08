@@ -57,7 +57,7 @@ describe('account recovery by a system administrator', async () => {
     expect((await getUserByEmail(user.email))[0].mfaRequired).toBe(false);
     await waitForMail(() => expect(mailTypesTo(user.email)).toEqual(expect.arrayContaining(['admin-passkeys-removed', 'mfa-disabled'])));
 
-    // With MFA off already, removing the authenticator is only that.
+    // With MFA off already, removing the authenticator changes nothing else.
     const totp = await call(removeUserFactor, { path: { userId: user.id, factor: 'totp' }, headers });
     expect(totp.data).toEqual({ removed: 1, mfaDisabled: false });
     await waitForMail(() => expect(mailTypesTo(user.email)).toContain('admin-totp-removed'));
@@ -75,7 +75,7 @@ describe('account recovery by a system administrator', async () => {
     });
     expect(asMember.response.status).toBe(403);
 
-    // A recent sign-in is no factor: the removal of someone's factor needs one of the administrator's own.
+    // A recent sign-in is no factor: removing someone's factor needs a factor of the administrator's own.
     const cold = { ...defaultHeaders, Cookie: await createTestSession(coldAdmin, { authStrategy: 'magic' }) };
     await expectRefusal(await call(removeUserFactor, { path: { userId: user.id, factor: 'passkey' }, headers: cold }), 403, 'step_up_required');
 

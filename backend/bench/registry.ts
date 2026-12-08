@@ -5,7 +5,6 @@ import { benchUuidPrefix } from '#/utils/bench-identity';
 export interface BenchSeedContext {
   now: string;
   pool: pg.Pool;
-  /** Backend Drizzle connection for seeds that must use transactional domain helpers. */
   db: DB;
 }
 
@@ -15,29 +14,27 @@ export interface BenchCleanupContext {
 
 export interface TableBenchSeed {
   kind?: 'table';
-  /** Target database table, also used for dedup and seed/cleanup logging. */
+  /** Table to insert into; also the seed's name for dedup and logging. */
   table: string;
   /** Columns stored as native Postgres arrays, named in snake_case. */
   pgArrayColumns?: string[];
-  /** Seed order within the extensible tier (lower seeds first). Core uses <100, apps ≥100. */
+  /** Lower orders seed first; app seeds use 100 and up, as do the core attachment and large-list seeds. */
   order: number;
-  /** UUID group-4 variant byte for every id from this seed; the cleanup predicate derives from it. Core seeds use the `a*` band, apps `b*`. */
+  /** Group-4 UUID variant of this seed's ids, `a*` for core and `b*` for apps; cleanup deletes the rows by it. */
   idVariant?: string;
   /** Explicit cleanup WHERE clause, for rows not identified by an id variant. */
   cleanupWhere?: string;
-  /** Rows to insert; `now` is one ISO timestamp shared across the run, and each row's keys must be real columns (camelCase to snake_case). */
+  /** Rows to insert, whose camelCase keys must map to real snake_case columns. */
   rows: (ctx: BenchSeedContext) => Record<string, unknown>[];
 }
 
 export interface CustomBenchSeed {
   kind: 'custom';
-  /** Logical seed name, used for dedup and seed/cleanup logging. */
+  /** Unique seed name for dedup and logging. */
   name: string;
-  /** Seed order (lower seeds first; cleanup runs in reverse order). */
+  /** Lower orders seed first; cleanup runs in reverse. */
   order: number;
-  /** Optional cleanup hook for rows not covered by a simple table predicate. */
   cleanup?: (ctx: BenchCleanupContext) => Promise<void>;
-  /** Optional seed hook for non-row inserts/upserts. */
   seed?: (ctx: BenchSeedContext) => Promise<void>;
 }
 
@@ -45,15 +42,12 @@ export type BenchSeed = TableBenchSeed | CustomBenchSeed;
 
 const seeds: BenchSeed[] = [];
 
-/** Valid RFC-4122 UUID variant byte: 4 hex chars starting with 8, 9, a or b. */
+/** An RFC 4122 UUID variant group. */
 const VARIANT_PATTERN = /^[89ab][0-9a-f]{3}$/;
 
 export const getBenchSeedName = (seed: BenchSeed): string => (seed.kind === 'custom' ? seed.name : seed.table);
 
-/**
- * Derive the cleanup WHERE clause for a table seed from its `idVariant`, or fall back to an explicit `cleanupWhere`.
- * The variant becomes a uuid range so the delete scans the primary key index; a text cast on `id` scans the whole table.
- */
+/** An `idVariant` becomes a uuid range: the delete uses the primary key index, which a text cast on `id` would skip. */
 export const getBenchSeedCleanupWhere = (seed: TableBenchSeed): string => {
   if (seed.idVariant) {
     const prefix = `${benchUuidPrefix}${seed.idVariant}`;
@@ -64,7 +58,7 @@ export const getBenchSeedCleanupWhere = (seed: TableBenchSeed): string => {
 };
 
 /**
- * Registers a seed as an import side effect: an app adds a load-test table by dropping in one `*.bench.ts` file. Idempotent by name, and rejects malformed or duplicate id variants.
+ * Registers a seed once per name, and throws on a malformed or already claimed `idVariant`.
  *
  * @see seeds/README.md
  */

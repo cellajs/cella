@@ -6,7 +6,7 @@ import { EmailButton } from '../../emails/components';
 import { render } from '../../emails/renderer/render';
 import { memberRole } from '../fixtures';
 
-/** A display name as OAuth sign-up can store it: user and organization names reach these mails unvalidated. */
+/** User and organization names reach these mails unvalidated, e.g. from OAuth sign-up. */
 const hostile = '<a href="https://evil.example">x</a>';
 const anchorToEvil = /<a\b[^>]*evil\.example/i;
 const doubleEscaped = /&amp;(?:amp|lt|gt|quot|#)/;

@@ -17,8 +17,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant } from './helpers';
 
-// The template homes its shareable type in the organization, which no archive closes: this veto closes an organization
-// the archived set holds, as the real one closes a channel below it.
+// No archive closes an organization, where the template homes its shareable type: this mock lets an archive close it.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
   return {
@@ -31,7 +30,7 @@ vi.mock('shared', async (importOriginal) => {
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
-/** An archive closes a row's home to writes, a new share among them, and leaves a share there to end. */
+/** An archived home refuses a new share of its rows but lets an existing share end. */
 describe('Product shares in an archived home', async () => {
   assumeMemberAttachmentPolicy({ read: 1, update: 'own' });
   const call = await createAppClient();
@@ -49,7 +48,7 @@ describe('Product shares in an archived home', async () => {
     return row;
   };
 
-  // A stand-in for the guards' context, with the fields the operations read, whose archived set holds the row's home.
+  // A stand-in for the guards' context: only the fields the operations read, with the row's home archived.
   const archivedContext = async (userId: string) => {
     const bindings = await baseDb.select().from(membershipsTable).where(eq(membershipsTable.userId, userId));
     const [tenant] = await adminDb.select().from(tenantsTable).where(eq(tenantsTable.id, live.tenantId));

@@ -7,7 +7,7 @@ import { failRequestInserts } from './helpers';
 
 const testMode = appConfig.mode;
 
-/** Answers a request whose insert Postgres refuses (`failRequestInserts`), under the given app mode. */
+/** Sends a request whose insert Postgres refuses (see `failRequestInserts`), in the given app mode. */
 const failQueryIn = async (mode: typeof appConfig.mode) => {
   Reflect.set(appConfig, 'mode', mode);
   const { baseApp } = await import('#/routes');
@@ -22,11 +22,7 @@ const failQueryIn = async (mode: typeof appConfig.mode) => {
   return { status: response.status, text, marker, body: JSON.parse(text) as ErrorResponse };
 };
 
-/**
- * A server error's own message names server internals: for a failed query, the SQL and the values it bound. A client
- * sees it only where the client is the developer, in development and in tests; a public staging, a tunnel and
- * production answer a fixed message.
- */
+/** A server error's message, with a failed query's SQL and values, reaches a client only in development and tests. */
 describe('Server error messages', () => {
   let undoFailingInserts: () => Promise<void>;
 

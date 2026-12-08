@@ -13,7 +13,7 @@ setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
 assumeMembersReadPeople();
 
-// Member previews list the organization's top role: the viewer holds it to appear in one.
+// Member previews list the organization's top role: the viewer holds that role to appear in a preview.
 const [previewedRole] = hierarchy.getRoles('organization');
 
 type OrgList = {
@@ -21,10 +21,7 @@ type OrgList = {
   totalSize: number;
 };
 
-/**
- * A profile lists the organizations a user is a member of. Viewing another user's profile shows only the organizations
- * in which the viewer sees them: the target's membership elsewhere, in another tenant, is not the viewer's to see.
- */
+/** Another user's profile lists only the organizations where the viewer sees that user. */
 describe("Another user's organizations, where the caller sees them (memberUserId)", async () => {
   const call = await createAppClient();
   let shared: { id: string; tenantId: string };
@@ -46,7 +43,6 @@ describe("Another user's organizations, where the caller sees them (memberUserId
 
   afterAll(async () => await clearSecurityTestData());
 
-  /** A membership of `userId` in `org`, with its own role, menu order and hidden state. */
   const createOrgMembership = async (
     userId: string,
     org: { id: string; tenantId: string },
@@ -85,7 +81,7 @@ describe("Another user's organizations, where the caller sees them (memberUserId
         headers: { ...defaultHeaders, Cookie: as.sessionCookie },
       });
 
-    // The query schema refuses anything but a user id before any query, the user's own slug and a system admin alike.
+    // Before any query, the schema refuses all but a user id, the caller's own slug included, for a system admin too.
     const junk = await listRaw(viewer, 'not-a-user-id');
     const [viewerRow] = await getUserByEmail(viewer.email);
     const ownSlug = await listRaw(viewer, viewerRow.slug);
@@ -95,7 +91,7 @@ describe("Another user's organizations, where the caller sees them (memberUserId
   });
 
   it("must not filter another user's list by their hidden rows or role via memberUserId", async () => {
-    // Two more organizations the viewer shares with the target, named against the target's menu order.
+    // Two more shared organizations, whose name order reverses the target's menu order.
     const alpha = await createTestOrganization({ name: 'Alpha shared' });
     const bravo = await createTestOrganization({ name: 'Bravo shared' });
     for (const org of [alpha, bravo]) {
@@ -104,7 +100,7 @@ describe("Another user's organizations, where the caller sees them (memberUserId
     // The target hid Alpha, holds another role there, and put Bravo first in their menu.
     await createOrgMembership(target.id, alpha, previewedRole, 2, true);
     await createOrgMembership(target.id, bravo, memberRole, 1);
-    // Rows written directly: drop the cached sessions as a membership operation does.
+    // Rows written directly: drop the cached sessions the way a membership operation does.
     for (const user of [viewer, target]) invalidateCache.user(user.id);
     const pair = [alpha.id, bravo.id];
 

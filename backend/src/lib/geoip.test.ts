@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-// The loader reads its paths from env at import time, so they are pinned to a temp dir before the dynamic import.
+// The loader reads its paths from env at import time: set them before the dynamic import.
 const dir = mkdtempSync(join(tmpdir(), 'geoip-'));
 process.env.GEOIP_COUNTRY_DB_PATH = join(dir, 'country.mmdb');
 process.env.GEOIP_ASN_DB_PATH = join(dir, 'asn.mmdb');
@@ -22,7 +22,7 @@ vi.mock('maxmind', () => ({ open: openMock }));
 
 const { lookupIp, lookupTargetIp, refreshGeoipDatabases } = await import('#/lib/geoip');
 
-/** A gzipped stand-in for the MMDB archive: the reader is mocked, only the file plumbing is real. */
+/** A gzipped stand-in for an MMDB archive: the reader is mocked. */
 const archive = (content: string) => gzipSync(Buffer.from(content));
 
 const respond = (status: number, body?: Buffer, etag?: string) =>
@@ -53,7 +53,7 @@ describe('refreshGeoipDatabases', () => {
 
     expect(await refreshGeoipDatabases()).toEqual({ country: 'updated', asn: 'updated' });
 
-    // The two refreshes run in parallel, so the requests may leave in either order.
+    // The two refreshes run in parallel: the requests may leave in either order.
     expect(fetchMock.mock.calls.map(([url]) => url).sort()).toEqual([
       'https://geoip.test/geoip/dbip-asn-lite.mmdb.gz',
       'https://geoip.test/geoip/dbip-country-lite.mmdb.gz',
@@ -73,13 +73,13 @@ describe('refreshGeoipDatabases', () => {
 
     expect(await refreshGeoipDatabases()).toEqual({ country: 'unchanged', asn: 'unchanged' });
 
-    // Each refresh reads its etag file before it fetches, so the requests leave in either order.
+    // Each refresh reads its etag file before it fetches: the requests leave in either order.
     const headersFor = (object: string) => fetchMock.mock.calls.find(([url]) => url.endsWith(object))?.[1]?.headers;
     expect(headersFor('dbip-country-lite.mmdb.gz')).toEqual({ 'if-none-match': '"v1-c"' });
     expect(headersFor('dbip-asn-lite.mmdb.gz')).toEqual({ 'if-none-match': '"v1-a"' });
     expect(readFileSync(join(dir, 'country.mmdb'), 'utf8')).toBe('country-v1');
     expect(await lookupIp('203.0.113.7')).toEqual({ regionCode: 'NL', asn: 1136 });
-    // Mocks are cleared between tests: no reopen at all is the assertion.
+    // Mocks are cleared between tests: no reader reopens on a 304.
     expect(openMock).not.toHaveBeenCalled();
   });
 

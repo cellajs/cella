@@ -40,7 +40,7 @@ export const mockActorRefs = (row: { createdBy: string | null; updatedBy: string
   return { createdBy, updatedBy };
 };
 
-/** Only the name and slug generation differs per entity type. Must be called within withFakerSeed(). */
+/** Must be called within withFakerSeed(). */
 const mockMinimalBase = <T extends string>(entityType: T, naming: () => { name: string; slug: string }, id?: string) => ({
   id: id ?? mockUuid(),
   ...naming(),

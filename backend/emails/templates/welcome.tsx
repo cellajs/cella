@@ -10,7 +10,6 @@ type WelcomeRecipient = EmailRecipient & { name: string };
 
 const appName = appConfig.name;
 
-/** Replace the {{appName}} placeholder in app-specific copy with the app name. */
 const withAppName = (text: string) => text.replaceAll('{{appName}}', appName);
 
 const { welcomeEmail } = welcomeConfig;

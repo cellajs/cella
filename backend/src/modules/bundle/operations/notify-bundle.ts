@@ -14,10 +14,9 @@ type NotifyInput = z.infer<typeof tenantOrgParamSchema> & z.infer<typeof bundleN
 const refused = (reason: 'signature' | 'token' | 'assembly') => new AppError(401, 'unauthorized', 'warn', { entityType: 'bundle', meta: { reason } });
 
 /**
- * Settles a volume from the packer's callback. A deleted bundle, whose tombstone keeps the token, and a volume settled
- * before change nothing and answer as done: Transloadit retries a refused callback.
- * @throws AppError 401 `unauthorized` for a signature, a token or an Assembly id that does not match, and for a bundle
- * that is not there at all; 400 `invalid_request` for a field that is no Assembly status.
+ * A deleted bundle or a volume settled before changes nothing and answers as done: Transloadit retries a refusal.
+ * @throws AppError 401 `unauthorized` for a signature, token or Assembly id that does not match, or a missing bundle.
+ * @throws AppError 400 `invalid_request` for a `transloadit` field that is no Assembly status.
  */
 export async function notifyBundleOp({ tenantId, organizationId, bundleId, volume, token, transloadit, signature }: NotifyInput) {
   if (!verifyCallbackSignature(transloadit, signature)) throw refused('signature');

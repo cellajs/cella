@@ -12,8 +12,7 @@ import { mfaFactorRules } from '#/modules/auth/flows/mfa/operations/factor-rules
 import { findMfaRequired, findServedUserById, updateUserMfa } from '#/modules/user/user-queries';
 
 /**
- * Turns MFA on or off for the signed-in user. Turning it on ends every other regular session and replaces this
- * browser's with an mfa session: same sign-in method, stepped up by the factor that proved this session.
+ * Turns MFA on or off; turning it on ends the other regular sessions and replaces this session with an mfa session.
  * @returns The user as `getMe` returns it, with the new MFA flag and the new session's sign-in time.
  */
 export async function toggleMfaOp(ctx: Context<Env>, mfaRequired: boolean) {
@@ -25,15 +24,13 @@ export async function toggleMfaOp(ctx: Context<Env>, mfaRequired: boolean) {
   const { updatedUser, changed } = await mfaFactorRules.locked(user.id, async (txCtx) => {
     if (mfaRequired) {
       await mfaFactorRules.requireCanEnable(txCtx, user.id);
-      // The factor that proved this session is the step-up of the mfa session minted below. A session proven by an SSO
-      // sign-in names none, so turning MFA on asks for one of the two factors it needs enrolled.
+      // `factor` steps up the mfa session minted below; an SSO-proven session has none and must step up first.
       if (!factor) throw new AppError(403, 'step_up_required', 'info', { meta: { methods } });
     }
     // Read under the lock, so the owner is mailed only for a switch this request flipped.
     const changed = (await findMfaRequired(txCtx, { userId: user.id })) !== mfaRequired;
     const updated = await updateUserMfa(txCtx, { id: user.id, mfaRequired });
     if (updated.mfaRequired) {
-      // This browser's session gives way to the mfa session minted below; every other regular session ends.
       await revokeSessions(txCtx, { userId: user.id, sessionIds: [ctx.var.session.id], reason: 'replaced', by: user.id });
       await revokeSessions(txCtx, { userId: user.id, all: true, kind: 'regular', reason: 'mfa_enabled', by: user.id });
     }
@@ -43,8 +40,8 @@ export async function toggleMfaOp(ctx: Context<Env>, mfaRequired: boolean) {
   invalidateCache.user(user.id);
 
   if (updatedUser.mfaRequired && factor) {
-    // The mfa session's cookie replaces this one, one Set-Cookie per name (RFC 6265bis 4.1.1). Its session is revoked
-    // already, so a sign-in that throws (a system admin outside the allowlist) clears it.
+    // The mfa session's cookie overwrites this session's: one Set-Cookie per name (RFC 6265bis 4.1.1).
+    // This session is revoked already: a sign-in that throws (a system admin outside the allowlist) clears its cookie.
     await setUserSession(ctx, user, session.authStrategy, 'mfa', { steppedUpVia: factor, connectionId: session.connectionId }).catch((err) => {
       deleteAuthCookie(ctx, 'session');
       throw err;

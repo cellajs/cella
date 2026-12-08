@@ -3,7 +3,7 @@ import { type AnyPgTable, getTableConfig, type PgColumn } from 'drizzle-orm/pg-c
 import { appConfig, hierarchy } from 'shared';
 import { getEntityTable } from '#/tables';
 
-/** One product binding's tables and columns; `publishedColumn` is the bound table's, for a type whose rows can be drafts. */
+/** `publishedColumn` is the bound table's, present for a type whose rows can be drafts. */
 interface ProductBindingTables {
   boundTable: AnyPgTable;
   hostTable: AnyPgTable;
@@ -13,9 +13,7 @@ interface ProductBindingTables {
 }
 
 /**
- * Each product binding with its tables, checked once at load. A binding whose types are no products or whose tables lack
- * the columns would refuse every read of the type, or never tell the host's readers of a change, and a foreign key that
- * sets the column to null would unbind rows, which the touch refuses.
+ * Each product binding with its tables, checked once at load.
  * @throws Error naming the binding
  */
 export const productBindingTables: ProductBindingTables[] = (appConfig.productBindings ?? []).map(({ boundProductType, hostProductType, column }) => {
@@ -41,11 +39,11 @@ export const productBindingTables: ProductBindingTables[] = (appConfig.productBi
   return { boundTable, hostTable, hostColumn, versionColumn, publishedColumn };
 });
 
-/** The column a table's rows name their host in, undefined for the table of a type no binding names. */
+/** The host column of a bound table; undefined for a table no binding names. */
 export const hostColumnOf = (table: AnyPgTable): PgColumn | undefined =>
   productBindingTables.find(({ boundTable }) => boundTable === table)?.hostColumn;
 
-/** The rows bound to no host. Undefined for the table of a type no binding names: none of its rows is bound. */
+/** The rows bound to no host; undefined for a table no binding names, since none of its rows is bound. */
 export const unboundWhere = (table: AnyPgTable): SQL | undefined => {
   const hostColumn = hostColumnOf(table);
   return hostColumn && isNull(hostColumn);

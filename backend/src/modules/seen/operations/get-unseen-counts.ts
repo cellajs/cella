@@ -5,19 +5,14 @@ import { findUnseenCountsByUser, seenWindowStart } from '#/modules/seen/seen-que
 import { listedProductsWhere } from '#/permissions/readable-rows';
 import { getEntityTable } from '#/tables';
 
-/**
- * The user's unseen counts per home channel and product type, `{}` without memberships. Only rows the user may read
- * count: live, published, inside the seen window and newer than the user's membership of the row's home channel, so a
- * new member starts with no backlog. The client mirrors no membership cutoff: its deltas count only rows newer than its
- * last recount.
- */
+/** The user's unseen counts per home channel and product type; only rows the user may read count. */
 export async function getUnseenCountsOp(ctx: UserContext) {
   const { user, memberships } = ctx.var;
 
-  // No memberships means no channels to badge: administrator bypass widens rows inside an organization, not the organization set.
+  // Without memberships there is nothing to badge, also for a system admin: the bypass adds no organization.
   if (memberships.length === 0) return {};
 
-  // Read grants hold inside one organization: counts run per org, and inside a tenant read because entity tables have row-level security.
+  // Read grants hold inside one organization: counts run per organization.
   const windowStart = Date.parse(seenWindowStart());
   const orgGroups = new Map<string, { id: string; cutoff: string }[]>();
   for (const m of memberships) {
@@ -31,7 +26,6 @@ export async function getUnseenCountsOp(ctx: UserContext) {
   const results: Record<string, Record<string, number>> = {};
 
   for (const [organizationId, channels] of orgGroups) {
-    // No badge counts the rows of a product that is switched off.
     const productTypes = appConfig.seenTrackedProductTypes.filter((productType) => isSwitchOn({ product: productType }));
     if (productTypes.length === 0) continue;
 

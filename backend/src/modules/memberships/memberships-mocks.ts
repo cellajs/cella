@@ -6,30 +6,24 @@ import type { InvitationModel } from '#/modules/memberships/invitations-db';
 import type { InsertMembershipModel, MembershipModel } from '#/modules/memberships/memberships-db';
 import { mockActorRef, mockUserBase } from '#/schemas/entity-base-mocks';
 
-/** MembershipBase type defined here to avoid circular dependency with memberships-schema */
+/** Declared here: an import from memberships-schema would be circular. */
 type MembershipBase = Omit<MembershipModel, 'createdAt' | 'createdBy' | 'updatedAt' | 'updatedBy'>;
 
 const membershipOrderMap: Map<string, number> = new Map();
 
-/** A seed helper: the channel's ordinal (from 1) among the channels asked about in this process, the same on every call. */
+/** The channel's ordinal (from 1) among the channels asked about in this process; stable across calls. */
 export const getMembershipOrderOffset = (channelId: string): number => {
   const offset = membershipOrderMap.get(channelId) ?? membershipOrderMap.size + 1;
   membershipOrderMap.set(channelId, offset);
   return offset;
 };
 
-/** Minimal channel entity interface for membership creation; ancestor ID columns are read off the row when present */
 type ChannelRef = { id: string; tenantId: string } & Partial<MembershipChannelIdColumns>;
 
-/** One id, or null, per channel type's id column. */
 type MembershipChannelIdColumns = EntityIdColumns<ChannelEntityType, string | null>;
 type ChannelIdOverrides = Partial<MembershipChannelIdColumns>;
 
-/**
- * Membership location columns: other channels' columns start null, each ancestor's takes `ancestorId(columnKey)`,
- * `overrides` win, and the target column always equals the denormalized `channelId`. An invented ancestor id suits a
- * wire mock only: in a database row it violates FKs.
- */
+/** An `ancestorId` that invents ids suits a wire mock only: in a database row those ids violate foreign keys. */
 const membershipChannelIdColumns = (
   channelType: ChannelEntityType,
   channelId: string,
@@ -60,17 +54,13 @@ type MockMembershipBaseOptions = {
 
 const broughtAlongRoles = broughtAlongOrganizationRoles();
 
-/**
- * A random role of a channel type. An organization membership draws no role a channel below it brings along, while
- * another is left: a seed gives that role through such a channel alone.
- */
+/** For an organization, skips the roles a channel below brings along, unless no other role is left. */
 const randomRole = (channelType: ChannelEntityType) => {
   const roles = hierarchy.getRoles(channelType);
   const drawn = channelType === 'organization' ? roles.filter((role) => !broughtAlongRoles.has(role)) : roles;
   return faker.helpers.arrayElement(drawn.length ? drawn : roles);
 };
 
-/** Seedless membership-base fragment shared by stored and response mocks. */
 const generateMembershipBase = (options: MockMembershipBaseOptions = {}): MembershipBase => {
   const channelType = options.channelType ?? 'organization';
   const channelId = options.channelId ?? mockUuid();
@@ -89,10 +79,7 @@ const generateMembershipBase = (options: MockMembershipBaseOptions = {}): Member
   } as MembershipBase;
 };
 
-/**
- * Mock membership linking a user to a channel entity. Ancestor ID columns are derived from the channel row
- * (`overrideIds` win) and never invented, so the result is safe against FK constraints.
- */
+/** A membership row whose ancestor ids come from the channel row, never invented: foreign keys hold. */
 export const mockChannelMembership = (
   channelType: ChannelEntityType,
   channel: ChannelRef,
@@ -116,7 +103,6 @@ export const mockChannelMembership = (
 export const mockMembershipBase = (key = 'membership-base:default', options: MockMembershipBaseOptions = {}): MembershipBase =>
   withFakerSeed(key, () => generateMembershipBase(options));
 
-/** Deterministic stored membership row. */
 const mockMembership = (key = 'membership:default', options: MockMembershipBaseOptions = {}): MembershipModel =>
   withFakerSeed(key, () => {
     const createdAt = mockPastIsoDate();
@@ -131,7 +117,6 @@ export const mockMembershipResponse = (key = 'membership:default', options: Mock
   return { ...membership, createdBy: mockActorRef(`${key}:created-by`, membership.createdBy ?? undefined), updatedBy: null };
 };
 
-/** Deterministic stored invitation row. */
 const mockInvitation = (key = 'invitation:default', options: MockMembershipBaseOptions = {}): InvitationModel =>
   withFakerSeed(key, () => {
     const createdAt = mockPastIsoDate();
@@ -163,7 +148,6 @@ export const mockInviteeInvitationResponse = (key = 'invitation:default', option
   return { ...membership, createdBy: mockActorRef(`${key}:created-by`, membership.createdBy), updatedBy: null };
 };
 
-/** A channel's invitation list row: the invited address, role and inviter, with no account fields. */
 const mockChannelInvitationResponse = (key = 'channel-invitation:default') => {
   const { id, email, role, status, createdAt, mailedAt, createdBy } = mockInviteeInvitationResponse(key);
   return { id, email, role, status, createdAt, mailedAt, linkExpiresAt: createdAt, createdBy };

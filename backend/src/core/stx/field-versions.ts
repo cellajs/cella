@@ -10,10 +10,7 @@ export function filterNoOpFields<T extends Record<string, unknown>>(stored: Reco
   return changed;
 }
 
-/**
- * Per-field LWW: accept a scalar when its incoming HLC is greater than the HLC stored in the entity's stx. A stored
- * stamp outside the HLC form, or beyond the clock skew bound, loses, so the write replaces it.
- */
+/** Per-field LWW by HLC; a stored stamp that is malformed or beyond the clock skew bound always loses. */
 export function resolveFieldConflicts(
   incomingFields: Record<string, unknown>,
   incomingTimestamps: Record<string, string>,

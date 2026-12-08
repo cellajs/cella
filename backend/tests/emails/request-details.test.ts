@@ -14,7 +14,7 @@ type SentBody = { htmlContent: string; headers?: Record<string, string> };
 const requestId = 'f1c2d3e4-0000-4000-8000-000000000001';
 const firefoxOnMac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14.5; rv:131.0) Gecko/20100101 Firefox/131.0';
 
-/** Runs `send` the way a route handler does: inside a request, which the log context middleware makes ambient. */
+/** Runs `send` inside a request, the way a route handler does. */
 const inRequest = async (send: () => Promise<void>) => {
   const app = new Hono<Env>();
   app.use('*', (ctx, next) => runWithLogContext(ctx, () => next()));
@@ -26,7 +26,6 @@ const inRequest = async (send: () => Promise<void>) => {
   await app.request('/', { headers: { 'user-agent': firefoxOnMac, 'x-forwarded-for': '203.0.113.7' } });
 };
 
-/** Every Brevo request body the sends below post. */
 const captureSends = () => {
   const bodies: SentBody[] = [];
   vi.stubGlobal(
@@ -71,7 +70,7 @@ describe('request details in mail', () => {
     expect(magicInRequest.htmlContent).toContain('Firefox on macOS');
     expect(magicInRequest.headers).toEqual({ 'X-Request-Id': requestId });
 
-    // The inviter's request: their whereabouts never reach the invited address.
+    // The inviter's request details never reach the invited address.
     expect(inviteInRequest.htmlContent).not.toContain('request-details');
     expect(inviteInRequest.htmlContent).not.toContain('Firefox');
 

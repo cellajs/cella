@@ -4,7 +4,7 @@ import { getIp } from '#/utils/get-ip';
 import { getIsoDate } from '#/utils/iso-date';
 import { ambientRequest } from '#/utils/logger';
 
-/** What a mail says about the request that caused it: one value per send, the same for every recipient. */
+/** Details of the request that caused a mail: one value per send, the same for every recipient. */
 export interface RequestDetails {
   /** The request's `X-Request-Id`, which its log lines and its trace carry. */
   requestId: string;
@@ -16,7 +16,7 @@ export interface RequestDetails {
   os: string | null;
 }
 
-/** The details of the request this code runs in, or null outside one (a job, a CDC listener). Never throws. */
+/** Details of the request this code runs in, or null outside a request. Never throws. */
 export const currentRequestDetails = async (): Promise<RequestDetails | null> => {
   const ctx = ambientRequest();
   if (!ctx) return null;

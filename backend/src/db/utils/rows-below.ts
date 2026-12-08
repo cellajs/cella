@@ -3,10 +3,8 @@ import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
 import { appConfig, hierarchy, type ProductEntityType } from 'shared';
 
 /**
- * Matches every row homed at or below a channel, at any depth, via `OR(eq(ancestorIdColumn, channelId))` over the
- * row's denormalized ancestor id columns, the organization's included: the organization holds every row of its own
- * and no row of another. Apply as an explicit AND beside the read grants: folded into them, the id would let a grant
- * on a channel in between widen the read past the rows asked for. Undefined for an absent channelId.
+ * Matches every row at or below a channel or the organization, at any depth.
+ * Keep it a separate AND: folded into the read grants, it lets a grant on a channel in between widen the read.
  */
 export function rowsBelowWhere(table: AnyPgTable, entityType: ProductEntityType, channelId: string | undefined): SQL | undefined {
   if (!channelId) return undefined;

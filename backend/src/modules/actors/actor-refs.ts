@@ -14,10 +14,7 @@ const actorRefSelect = {
   thumbnailUrl: usersTable.thumbnailUrl,
 };
 
-/**
- * The references of the given actors, resolved through the supertable so a service account comes back named. A
- * deleted user leaves its `actors` row behind, so an actor without a kind row is absent here and resolves to null.
- */
+/** An actor without a kind row, such as a deleted user's, is absent from the result. */
 async function findActorRefsByIds(ctx: DbContext, ids: string[]): Promise<ActorRef[]> {
   if (ids.length === 0) return [];
   const rows = await ctx.var.db
@@ -41,10 +38,8 @@ type ActorKey = (typeof actorKeys)[number];
 export type WithActorRefs<T> = Omit<T, ActorKey> & { [K in ActorKey & keyof T]: ActorRef | null };
 
 /**
- * Replaces the actor id columns of each row (`createdBy`, `updatedBy`, `deletedBy`, whichever the row has) with the
- * actor's reference, or null once the actor is gone. One query for the page, after the rows are read, so every
- * table resolves its writers the same way. Users are looked up outside RLS, like a member list.
- * @param known - References the caller already holds, such as the writer of the rows it just created.
+ * Replaces each row's actor id columns with the actor's reference, or null once gone; reads users outside RLS.
+ * @param known - References the caller already holds, e.g. the writer of rows it just created.
  */
 export async function withActorRefs<T extends Partial<Record<ActorKey, string | null>>>(
   ctx: DbContext,
@@ -74,9 +69,8 @@ export async function withActorRefs<T extends Partial<Record<ActorKey, string | 
 }
 
 /**
- * {@link withActorRefs} for rows whose `createdBy` is NOT NULL and cascades with its user, so it always resolves.
- * @returns The rows with their creator; a row whose creator is gone was deleted with that user after the read, and is
- *   left out.
+ * `withActorRefs` for rows whose `createdBy` is NOT NULL and cascades with its user.
+ * @returns The rows with their creator; a row whose creator was deleted after the read is left out.
  */
 export async function withCreatorRefs<T extends { createdBy: string }>(
   ctx: DbContext,
@@ -86,7 +80,7 @@ export async function withCreatorRefs<T extends { createdBy: string }>(
   return resolved.flatMap((row) => (row.createdBy ? [{ ...row, createdBy: row.createdBy }] : []));
 }
 
-/** Single-row wrapper around {@link withActorRefs}. */
+/** `withActorRefs` for one row. */
 export async function withActorRef<T extends Partial<Record<ActorKey, string | null>>>(
   ctx: DbContext,
   row: T,

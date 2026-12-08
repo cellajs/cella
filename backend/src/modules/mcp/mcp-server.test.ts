@@ -13,7 +13,7 @@ import { buildMcpTools, type McpToolDescriptor } from '#/modules/mcp/mcp-tools';
 import { createBaseApp } from '#/server';
 import { defaultHook } from '#/utils/default-hook';
 
-/** Transport-level behavior needs no session: the tools are the mounted app's, the actor carries scopes. */
+/** Transport behavior needs no session, only an actor carrying scopes. */
 const contextWith = (scopes: string[] | null) =>
   ({
     var: { actor: { kind: 'service', scopes }, tenantId: 'tenant-1', organizationId: 'org-1' },
@@ -70,7 +70,6 @@ describe('mcp-server', () => {
     const properties = (name: string) => Object.keys((byName[name].inputSchema as { properties: object }).properties);
     expect(byName.updateAttachment._meta.scope).toBe('attachment:write');
     expect(byName.updateAttachment.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true, idempotentHint: true });
-    // Path params minus the route's own, plus the body without its sync transaction.
     expect(byName.updateAttachment.inputSchema).toMatchObject({ type: 'object', additionalProperties: false });
     expect(properties('updateAttachment')).toEqual(expect.arrayContaining(['attachmentId', 'ops']));
     expect(properties('updateAttachment')).not.toContain('stx');
@@ -99,7 +98,7 @@ describe('mcp-server', () => {
     expect(res?.error?.code).toBe(-32602);
   });
 
-  // An app leaves a template product out through `switchedOffProductTypes`: no token and no system role reaches it then.
+  // A product in `switchedOffProductTypes` is out of reach for every token and system role.
   it('serves no tool of a product that is switched off, and its routes answer 404 ahead of their guards', async () => {
     const switchedOff = appConfig.switchedOffProductTypes;
     appConfig.switchedOffProductTypes = ['attachment'];

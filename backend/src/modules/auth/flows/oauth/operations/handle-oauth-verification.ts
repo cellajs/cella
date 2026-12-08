@@ -6,7 +6,6 @@ import { findIdentityById } from '#/modules/user/identities-queries';
 
 const dbCtx = { var: { db: baseDb } };
 
-/** The provider the verification returns to: the signing-up provider account's, or the identity's. */
 const verificationProvider = async (token: TokenRecord) => {
   if (token.pendingSignUp) return token.pendingSignUp.provider;
   if (!token.userId || !token.identityId) throw new AppError(500, 'server_error', 'error');
@@ -16,11 +15,11 @@ const verificationProvider = async (token: TokenRecord) => {
   return identity.provider;
 };
 
-/** Where a redeemed verification link goes: back to the provider, to sign in again with the account under verification. */
+/** Where a redeemed verification link goes: the provider, to sign in again with the account under verification. */
 export const oauthVerificationUrl = async (token: TokenRecord) => {
   const verificationURL = new URL(`${appConfig.backendAuthUrl}/${await verificationProvider(token)}`);
   verificationURL.searchParams.set('kind', 'verify');
 
-  // The post-auth redirect stays on the token row; the verify initiation reads it from there.
+  // The post-auth redirect stays on the token row, where the verify initiation reads it.
   return verificationURL.toString();
 };

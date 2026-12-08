@@ -4,8 +4,8 @@ import { AppError } from '#/core/error';
 import type { ServiceAccountModel } from '#/modules/service-accounts/service-accounts-db';
 
 /**
- * The account's organization role. Its create writes exactly one organization binding, and no route changes it.
- * @throws AppError 500 for an account without one, which only a direct database write makes.
+ * The account's organization role.
+ * @throws AppError 500 for an account without an organization role, which only a direct database write makes.
  */
 export function organizationRole({ bindings }: Pick<ServiceAccountModel, 'bindings'>) {
   const bound = bindings.find(({ channelType }) => channelType === 'organization')?.role;
@@ -14,11 +14,7 @@ export function organizationRole({ bindings }: Pick<ServiceAccountModel, 'bindin
   return role;
 }
 
-/**
- * Who may manage a service account bound at `role` in an organization, and so issue its keys: whoever may update the
- * organization and could grant the role there. A management route asks it of its caller, and `apiKeyRefusal` of a
- * key's issuer at every use of the key.
- */
+/** Whether `access` may manage a service account bound at `role` in the organization, and so issue its keys. */
 export const mayManageServiceAccount = (access: Access<ActorBinding>, organization: Parameters<typeof rowToCheck>[1], role: string): boolean => {
   const row = rowToCheck('organization', organization);
   return checkAccess(access, 'update', row).allowed && checkRoleAssignment(access, { channel: row, role, action: 'update' });

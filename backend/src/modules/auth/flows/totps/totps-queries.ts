@@ -3,7 +3,7 @@ import type { DbContext } from '#/core/context';
 import { encryptTotpSecret } from '#/modules/auth/flows/totps/helpers/totp-secret-encryption';
 import { totpsTable } from '#/modules/auth/flows/totps/totps-db';
 
-/** The account's authenticator app, with its secret still encrypted; undefined without one. */
+/** The account's authenticator app, with its secret still encrypted; undefined when the account has none. */
 export const findTotp = async (ctx: DbContext, { userId }: { userId: string }) => {
   const [totp] = await ctx.var.db
     .select({ secret: totpsTable.secret, createdAt: totpsTable.createdAt, lastUsedStep: totpsTable.lastUsedStep })
@@ -22,7 +22,7 @@ interface InsertTotpOpts {
 
 /**
  * Stores the account's authenticator app, its Base32 secret encrypted at rest.
- * @returns The stored row's id; undefined when the account holds one already, as a concurrent setup may have stored it.
+ * @returns The stored row's id; undefined when the account holds an app already, e.g. from a concurrent setup.
  */
 export const insertTotp = async (ctx: DbContext, { userId, secret, lastUsedStep }: InsertTotpOpts) => {
   const [stored] = await ctx.var.db
@@ -34,8 +34,8 @@ export const insertTotp = async (ctx: DbContext, { userId, secret, lastUsedStep 
 };
 
 /**
- * Moves the account's last used step forward to `step`; undefined when that step or a later one was used already. Of
- * two checks of one code, exactly one moves it.
+ * Moves the account's last used step forward to `step`; undefined when `step` or a later step was used already.
+ * Of two concurrent checks of one code, exactly one moves the step.
  */
 export const updateTotpLastUsedStep = async (ctx: DbContext, { userId, step }: { userId: string; step: number }) => {
   const [spent] = await ctx.var.db

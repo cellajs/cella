@@ -12,7 +12,7 @@ import { countUserIdentities, insertIdentity } from '#/modules/user/identities-q
 import { findUserById, isProvenAccount, updateUser } from '#/modules/user/user-queries';
 import { log } from '#/utils/logger';
 
-/** A person as a platform names them: the id a launch sends as `sub`, and what it released of them. */
+/** A person as a platform names them: their `sub` and what the platform released of them. */
 export interface LtiPerson {
   sub: string;
   name?: string;
@@ -21,27 +21,23 @@ export interface LtiPerson {
   email?: string;
 }
 
-/** The email a platform released for a person, kept only while the app asks for one (`ltiAsksEmail`); null otherwise. */
+/** The email a platform released, kept only while the app asks for one; null otherwise. */
 export const ltiKeptEmail = ({ email }: LtiPerson) => (appConfig.ltiAsksEmail ? (email ?? null) : null);
 
-/** The name a platform released for a person, whole or from its parts; undefined when it released none. */
 const releasedName = ({ name, givenName, familyName }: LtiPerson) => name ?? ([givenName, familyName].filter(Boolean).join(' ') || undefined);
 
-/** The name of an account made before the platform released one. */
 const placeholderName = () => i18n.t('c:anonymous');
 
 interface CreateLtiAccountOpts {
   connection: LtiConnection;
   person: LtiPerson;
-  /** When the person signed in with the launch that makes the account, the proof of its identity; absent for one a member import makes. */
+  /** When the launch that creates the account signed the person in; absent for a member import. */
   signedInAt?: string;
 }
 
 /**
- * Makes the account of a person a platform names for the first time, with the `lti` identity (the connection's
- * tenant, the platform's issuer and `sub`) that finds it again: without a proven address, as an anonymous account is
- * made, named as the platform released it. An email the app asked for is a display snapshot on the identity and never
- * links an account. A launch and a member import call it under `lockIdentityKey` of that identity, once they found none.
+ * Creates an account without a proven address, and its `lti` identity; the caller holds `lockIdentityKey`.
+ * The identity's email is a display snapshot and never links an account.
  */
 export const createLtiAccount = async (ctx: DbContext, { connection, person, signedInAt }: CreateLtiAccountOpts): Promise<UserId> => {
   const { sub, givenName, familyName } = person;
@@ -70,9 +66,8 @@ export const createLtiAccount = async (ctx: DbContext, { connection, person, sig
 };
 
 /**
- * Gives an account a launch or an import made the name the platform releases later. Only an account that still holds
- * the placeholder and nothing that makes it someone's own takes it: no proven address, no passkey and no identity but
- * its `lti` one. Any other account keeps the name it has.
+ * Gives an LTI-made account the name the platform releases later, while the account still holds the placeholder.
+ * An account with a proven address, a passkey or an identity besides its `lti` one keeps its name.
  */
 export const nameLtiAccount = async (ctx: DbContext, { userId, person, by }: { userId: UserId; person: LtiPerson; by: ActorId }) => {
   const name = releasedName(person);

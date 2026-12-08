@@ -17,9 +17,8 @@ export interface FollowedInvitation {
 }
 
 /**
- * The membership invitation whose link this browser opened, named by the single-use cookie that opening set; null
- * without one, and for a system invitation, which has no membership to accept. Read it before the sign-in proves the
- * inbox: the claim that proof runs deletes the links of the invitations it binds.
+ * The membership invitation whose link this browser opened; null when no link was opened and for a system invitation.
+ * Read it before the sign-in proves the inbox: that proof's claim deletes the links of the invitations it binds.
  */
 export const findFollowedInvitation = async (ctx: Context<Env>): Promise<FollowedInvitation | null> => {
   const token = await findLiveBoundToken(ctx, 'invitation');
@@ -27,23 +26,18 @@ export const findFollowedInvitation = async (ctx: Context<Env>): Promise<Followe
   return { invitationId: token.invitationId, email: token.email };
 };
 
-/** Where the channel an accepted invitation joined is, as the notification link carries it. */
+/** The channel an accepted invitation joined, located by the notification link's fields. */
 export type JoinedChannel = Pick<NotificationLinkSearch, 'tenantId' | 'organizationId' | 'channelId' | 'channelType'>;
 
 interface AcceptFollowedInvitationOpts {
-  /** The address the sign-in proved: by a magic link or verification mail, or by the provider with the invitation link. */
+  /** Proven by a magic link or a verification mail, or by the provider together with the invitation link. */
   provenEmail: string;
   followed: FollowedInvitation | null;
 }
 
 /**
- * Accepts, at the sign-in that follows, the invitation whose emailed link was opened: in this browser, or in the one
- * that asked for the magic link. Only when the sign-in proved the invited address, the invitation is bound to `user`
- * (by that proof's claim or before) and no second factor still stands between the click and the session. A magic
- * link, an OAuth sign-up and its verification mail call it; a passkey never does, since its account held the address
- * before, so its invitation came without a link. Any other invitation, such as one the account claims by its address
- * alone, waits for an answer in the app. The accept is the Accept button's (`handleMembershipInvitationOp`); a refusal
- * or a failure leaves the invitation to that button and never fails the sign-in.
+ * Accepts the invitation whose link was opened, once the sign-in proved its address, for an account without MFA.
+ * A refusal or a failure never fails the sign-in.
  * @returns The channel joined, where the sign-in then lands; null when nothing was accepted.
  */
 export const acceptFollowedInvitation = async (

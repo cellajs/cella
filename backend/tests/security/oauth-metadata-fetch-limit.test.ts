@@ -42,15 +42,11 @@ const randomIp = () => `203.0.${Math.floor(Math.random() * 256)}.${1 + Math.floo
 /** The fetches one address may cause per window. */
 const fetchBudget = clientMetadataFetchLimiter.buckets[0].limits.points;
 
-/**
- * A client id the authorization server has not cached may be the URL of a metadata document it fetches, so a request
- * can make the server send one of its own to a host the requester picks. A per-address budget bounds those fetches,
- * and only those: a known client's token requests fetch nothing and never count.
- */
+/** An unknown client id may be a URL the server fetches: a per-address budget bounds those fetches only. */
 describe('authorization server fetch budget', async () => {
   const call = await createAppClient();
   let oauth: TestOauthServer;
-  /** The metadata documents the server set out to fetch, from the flooded host or the MCP client's. */
+  /** URLs the server set out to fetch from the flooded host or the MCP client's; other fetches go unrecorded. */
   const fetched: string[] = [];
 
   beforeAll(async () => {
@@ -92,13 +88,10 @@ describe('authorization server fetch budget', async () => {
     return fetch(url, { redirect: 'manual', headers: { 'x-forwarded-for': ip, ...(cookie && { Cookie: cookie }) } });
   };
 
-  /** A client id the server has never seen, whose document it can only fetch. */
   const firstTimeClient = (n: number) => `https://client-${n}-${nanoid(6)}.${FLOODED_HOST}/metadata.json`;
 
-  /** Sends first-time client ids from `ip` until the server refuses; returns the refusal. */
   async function spendBudget(ip: string) {
-    // An unknown client costs two fetches per authorization request (the client check and the error page's second
-    // look), so the budget runs out within as many requests as it allows fetches.
+    // An unknown client costs two fetches per request: the budget runs out within `fetchBudget` requests.
     for (let n = 0; n <= fetchBudget; n++) {
       const response = await authorize(ip, firstTimeClient(n));
       if (response.status === 429) return response;
@@ -106,7 +99,7 @@ describe('authorization server fetch budget', async () => {
     throw new Error('The budget was never spent');
   }
 
-  /** A person's grant to `clientId` in a fresh tenant, from the consent page; returns its refresh token. */
+  /** A person's grant to `clientId` in a fresh tenant; returns its refresh token. */
   async function grantTo(clientId: string) {
     const org = await createTestOrganization();
     const member = await createFactorOrgUser(call, org.tenantId, org.id, `member-${nanoid(8)}`);
@@ -127,7 +120,6 @@ describe('authorization server fetch budget', async () => {
     return String(granted.body.refresh_token);
   }
 
-  /** The refresh_token grant of a public client, sent from `ip`. */
   async function refreshFrom(ip: string, clientId: string, refreshToken: string) {
     const response = await fetch(`${oauth.issuer}/token`, {
       method: 'POST',
@@ -148,7 +140,6 @@ describe('authorization server fetch budget', async () => {
     expect(sentOut).toBeGreaterThan(0);
     expect(sentOut).toBeLessThanOrEqual(fetchBudget);
 
-    // Spent: first-time client ids fetch nothing more, at the authorization endpoint or at the token endpoint.
     expect((await authorize(ip, firstTimeClient(1000))).status).toBe(429);
     const token = await fetch(`${oauth.issuer}/token`, {
       method: 'POST',
@@ -170,7 +161,6 @@ describe('authorization server fetch budget', async () => {
     const resource = resourceUri({ face: 'mcp', tenantId: org.tenantId, organizationId: org.id });
     const ip = randomIp();
 
-    // The MCP client's authorization request: its document is fetched, and the browser lands on the consent page.
     const browser = new CookieJar([member.sessionCookie]);
     const start = await authorize(ip, CIMD_ID, { resource, cookie: browser.header() });
     browser.absorb(start);

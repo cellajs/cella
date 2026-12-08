@@ -9,13 +9,9 @@ import { authCookie, createTestUser, insertTestSession } from '../helpers';
 import { createAppClient } from '../test-client';
 import { clearSecurityTestData } from './helpers';
 
-/** A live session's cookie content: its random token. */
 const sessionContentFor = async (user: { id: string }) => (await insertTestSession(user)).token;
 
-/**
- * Every mode signs its cookies, and the signature covers the cookie's name and expiry. A cookie the server did not
- * sign, a value signed for another cookie, and a value past its max age all read as no cookie at all.
- */
+/** Every mode signs cookies over their name and expiry: an unsigned, transplanted or expired cookie reads as none. */
 describe('cookie integrity', async () => {
   const call = await createAppClient();
 

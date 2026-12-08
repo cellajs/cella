@@ -15,7 +15,7 @@ import { searchFilter } from '#/utils/sql';
 export const insertBundle = async (ctx: DbContext, bundle: InsertBundleModel) =>
   ctx.var.db.insert(bundlesTable).values(bundle).onConflictDoNothing().returning();
 
-/** The live bundle by id, its secret column included, locked until the caller's transaction ends; it checks no access. */
+/** The live bundle with its secret column, locked until the caller's transaction ends; access is not checked. */
 export const lockBundle = async (ctx: DbContext, { id, tenantId, organizationId }: { id: string; tenantId: string; organizationId: string }) => {
   const rows = await ctx.var.db
     .select()
@@ -32,7 +32,7 @@ export const lockBundle = async (ctx: DbContext, { id, tenantId, organizationId 
   return rows.at(0);
 };
 
-/** A bundle's secret column and where its zips are, unlocked; a deleted one only in a transaction that reads deleted rows. */
+/** A bundle's secret column and zip location; a deleted bundle only in a transaction that reads deleted rows. */
 export const findBundleStorage = async (ctx: DbContext, { id, organizationId }: { id: string; organizationId: string }) => {
   const rows = await ctx.var.db
     .select(pick(bundlesTable, ['assemblies', 'bucketName', 'keys', 'deletedAt']))
@@ -51,8 +51,8 @@ export const countLiveBundlesOf = async (ctx: ActorContext, createdBy: string) =
 };
 
 /**
- * Writes `values` to the bundle, which the caller holds locked, and returns it whole: serve it (`servedRow`) before it
- * answers. Undefined when `where` (a request's `preconditionWhere`) holds for no row.
+ * Writes `values` to the bundle the caller holds locked; undefined when `where` holds for no row.
+ * The row comes back whole, secret column included: pass it through `servedRow` before it answers.
  */
 export const updateBundle = async (
   ctx: DbContext,
@@ -77,7 +77,7 @@ interface FindBundlesPaginatedOpts extends Pick<z.infer<typeof bundleListQuerySc
   range?: SeqRange;
 }
 
-/** A page of bundles as served (`servedColumns`). The total is the page length for a range read, else a COUNT. */
+/** A page of bundles as served. */
 export const findBundlesPaginated = async (ctx: ActorContext, opts: FindBundlesPaginatedOpts) => {
   const { db } = ctx.var;
   const { q, sort, order, limit, offset, range } = opts;

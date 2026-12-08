@@ -2,12 +2,7 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SeedScript, SideEffectProducer } from './types';
 
-/**
- * Auto-discover side-effect producers from scripts/migrations/*.migration.ts files.
- * Each must export a `sideEffect: SideEffectProducer`. Sorted by filename (use numeric prefixes
- * for block order). The schema-diff step (drizzle-kit generate) is a separate first phase in
- * generate.ts, not a discovered producer.
- */
+/** Producers run in filename order: the numeric prefix of a `*.migration.ts` file sets its block's place. */
 const migrationDir = join(import.meta.dirname, 'migrations');
 const migrationFiles = readdirSync(migrationDir)
   .filter((f) => f.endsWith('.migration.ts'))
@@ -21,10 +16,7 @@ for (const file of migrationFiles) {
   sideEffectProducers.push(mod.sideEffect);
 }
 
-/**
- * Auto-discover seed scripts from scripts/seeds/*.seed.ts files.
- * Each must export a `seedConfig: SeedScript`. Sorted by filename (use numeric prefixes for order).
- */
+/** Seeds run in filename order, set by the numeric prefix of each `*.seed.ts` file. */
 const seedDir = join(import.meta.dirname, 'seeds');
 const seedFiles = readdirSync(seedDir)
   .filter((f) => f.endsWith('.seed.ts'))
