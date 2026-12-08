@@ -810,12 +810,13 @@ const rlsSuiteReady = await (async () => {
       ...iterableRlsProducts.flatMap(([, fixture]) => fixture.plan.seedChannelRows.map((row) => [row.tableName, row.id] as const)),
     ]);
 
-    // Only target rows this suite seeds.
+    // Only target rows this suite seeds; a channel adds the ids of the channels above it.
     const channelCases: ImmutableEntityCase[] = appConfig.channelEntityTypes.flatMap((entityType) => {
       const tableName = getTableName(entityTables[entityType as keyof typeof entityTables]);
       const rowId = seededChannelRowIdsByTable.get(tableName);
       if (!rowId) return [];
-      return baseImmutableColumns.map((col): ImmutableEntityCase => [tableName, col, entityType, rowId]);
+      const ancestorColumns = hierarchy.getOrderedAncestors(entityType).map(entityIdColumnName);
+      return [...baseImmutableColumns, ...ancestorColumns].map((col): ImmutableEntityCase => [tableName, col, entityType, rowId]);
     });
 
     const seededProductRowIdsByTable = new Map<string, string>(iterableRlsProducts.map(([, fixture]) => [fixture.table, fixture.rowId]));

@@ -1,12 +1,12 @@
 import { getTableName } from 'drizzle-orm';
-import { appConfig, toColumnName } from 'shared';
+import { appConfig, hierarchy, toColumnName } from 'shared';
 import { storageColumnsOf } from '#/db/storage-columns';
 import { entityTables } from '#/tables';
 
 const baseEntityColumns = ['id', 'tenant_id', 'entity_type', 'created_at', 'created_by'] as const;
 const membershipChannelIdColumns = appConfig.channelEntityTypes.map((type) => toColumnName(appConfig.entityIdColumnKeys[type]));
 
-/** Every product table carries `organization_id`, which never changes either. */
+/** Every product table carries `organization_id`, which never changes either; the ancestor ids below it change with a move. */
 const productImmutableColumns = [...baseEntityColumns, 'organization_id'] as const;
 
 /** Invitations allow a mutable user_id, for the account that claims one. */
@@ -95,10 +95,23 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;`;
 
-const channelConfigs: TableImmutabilityConfig[] = appConfig.channelEntityTypes.map((t) => ({
-  tableName: getTableName(entityTables[t]),
-  functionName: 'base_entity_immutable_keys',
-}));
+const columnRuleFunctionName = (tableName: string) => `${tableName}_immutable_keys`;
+
+/**
+ * A channel below the organization keeps the ids of the channels above it: the rows of its subtree carry them, and no
+ * write moves a channel to another parent.
+ */
+const channelRulesByTable: Record<string, ColumnRules> = Object.fromEntries(
+  appConfig.channelEntityTypes.flatMap((type) => {
+    const ancestorColumns = hierarchy.getOrderedAncestors(type).map((ancestor) => toColumnName(appConfig.entityIdColumnKeys[ancestor]));
+    return ancestorColumns.length ? [[getTableName(entityTables[type]), { fixed: [...baseEntityColumns, ...ancestorColumns] }]] : [];
+  }),
+);
+
+const channelConfigs: TableImmutabilityConfig[] = appConfig.channelEntityTypes.map((t) => {
+  const tableName = getTableName(entityTables[t]);
+  return { tableName, functionName: channelRulesByTable[tableName] ? columnRuleFunctionName(tableName) : 'base_entity_immutable_keys' };
+});
 
 /** A tombstone is never lifted: its stored files are queued for removal, and clients that were away drop the row. */
 const productRules: ColumnRules = { fixed: productImmutableColumns, writeOnce: ['deleted_at'] };
@@ -156,8 +169,6 @@ const columnRulesByTable: Record<string, ColumnRules> = {
   signing_keys: { fixed: ['alg', 'private_jwk'] },
 };
 
-const columnRuleFunctionName = (tableName: string) => `${tableName}_immutable_keys`;
-
 const columnRuleConfigs: TableImmutabilityConfig[] = Object.keys(columnRulesByTable).map((tableName) => ({
   tableName,
   functionName: columnRuleFunctionName(tableName),
@@ -193,7 +204,9 @@ export const allImmutabilityFunctionsSQL: string[] = [
   buildFunctionSQL('membership_immutable_keys', { fixed: membershipImmutableColumns }),
   // The address is who may claim the role.
   buildFunctionSQL('invitation_immutable_keys', { fixed: [...invitationImmutableColumns, 'email'] }),
-  ...Object.entries(columnRulesByTable).map(([tableName, rules]) => buildFunctionSQL(columnRuleFunctionName(tableName), rules)),
+  ...Object.entries({ ...channelRulesByTable, ...columnRulesByTable }).map(([tableName, rules]) =>
+    buildFunctionSQL(columnRuleFunctionName(tableName), rules),
+  ),
   appendOnlyImmutabilityFunctionSQL,
   adminOnlyWriteFunctionSQL,
 ];
