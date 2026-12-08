@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import { buildSubjectFromEntity, checkRoleGrant, type EntityRole } from 'shared';
+import { buildSubjectFromEntity, checkRoleAssignment, type EntityRole } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
@@ -18,7 +18,7 @@ import { sendInvitationMails } from '#/modules/memberships/operations/send-invit
 import { refundInvitationMails, takeInvitationMails } from '#/modules/memberships/operations/take-invitation-mails';
 import { assertTenantInvites } from '#/modules/tenants/tenant-restrictions';
 import { accessFrom } from '#/permissions/access';
-import { assertManagesMember, type ManageMembersContext, mayInvite } from '#/permissions/role-grant';
+import { assertManagesMember, type ManageMembersContext, mayInvite } from '#/permissions/role-assignment';
 import type { channelRefSchema } from '#/schemas';
 import { log } from '#/utils/logger';
 
@@ -61,7 +61,8 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
   // An invitation goes out again only from someone who may hand out the role it holds: a new link retires the old one.
   // It then takes this invite's role and status, which `assertInvites` checked: the inviter vouches for what they asked.
   const subject = buildSubjectFromEntity(channelType, entity);
-  const mayResend = ({ invitation }: Planned<'resend'>) => checkRoleGrant(accessFrom(stored), { subject, role: invitation.role, action: 'update' });
+  const mayResend = ({ invitation }: Planned<'resend'>) =>
+    checkRoleAssignment(accessFrom(stored), { subject, role: invitation.role, action: 'update' });
   const resends = planned('resend').filter(mayResend);
   const rejectedEmails = planned('resend')
     .filter((item) => !mayResend(item))

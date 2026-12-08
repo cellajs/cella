@@ -9,9 +9,9 @@ import { installJobsSchema } from '../../scripts/db/install-jobs-schema';
 
 const TEST_QUEUE = 'jobs-store-test';
 
-async function waitFor(predicate: () => boolean, timeoutMs = 10_000): Promise<void> {
+async function waitFor(holds: () => boolean, timeoutMs = 10_000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
-  while (!predicate()) {
+  while (!holds()) {
     if (Date.now() > deadline) throw new Error('timed out');
     await new Promise((resolve) => setTimeout(resolve, 100));
   }

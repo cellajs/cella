@@ -9,7 +9,7 @@ generate: true
 # An invitation is checked again when accepted
 
 An accept asks the invite's question again of the invitation's sender (`mayInvite` in
-`backend/src/permissions/role-grant.ts`): `updatedBy`, the last manager who resent it or invited its address again,
+`backend/src/permissions/role-assignment.ts`): `updatedBy`, the last manager who resent it or invited its address again,
 or `createdBy` before either. When the sender may no longer send it, the accept answers 404 and deletes it. Run
 `pnpm generate`, and add `data.sql` in a custom migration so an invitation bound before the upgrade keeps its sender.
 

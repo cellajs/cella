@@ -4,8 +4,8 @@ import { type SeenTrackedProductType, seenWindowMs } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import type { DbContext } from '#/core/context';
 import { hasDeletedAt } from '#/db/utils/audit-columns';
+import { hasPublishedAt } from '#/db/utils/draft-rows';
 import { homeChannelIdSql } from '#/db/utils/home-channel';
-import { hasPublishedAt } from '#/db/utils/published-predicate';
 import { seenByTable } from '#/modules/seen/seen-by-db';
 import { getEntityTable } from '#/tables';
 import { isoDateAgo } from '#/utils/iso-date';
@@ -26,15 +26,15 @@ interface FindUnseenCountsByUserOpts {
   /** The home channels to count, each with the moment after which its rows count. */
   channels: { id: string; cutoff: string }[];
   productTypes: readonly SeenTrackedProductType[];
-  /** Per-type read scope (`readableRowsWhere`). A type without one counts nothing. */
-  scopeWhereByType: Partial<Record<SeenTrackedProductType, SQL>>;
+  /** The rows of each type the caller reads (`readableRowsWhere`). A type without one counts nothing. */
+  readableWhereByType: Partial<Record<SeenTrackedProductType, SQL>>;
 }
 
 /**
  * Counts readable, live, unseen rows by home channel, each channel's rows past its own cutoff. Draft-lifecycle rows use
  * publish time, others creation time; `unseen-sync.ts` mirrors this.
  */
-export const findUnseenCountsByUser = async (ctx: DbContext, { userId, channels, productTypes, scopeWhereByType }: FindUnseenCountsByUserOpts) => {
+export const findUnseenCountsByUser = async (ctx: DbContext, { userId, channels, productTypes, readableWhereByType }: FindUnseenCountsByUserOpts) => {
   const rows: { channelId: string; productType: SeenTrackedProductType; unseenCount: number }[] = [];
   // `or()` of no channels admits every row.
   if (channels.length === 0) return rows;
@@ -42,7 +42,7 @@ export const findUnseenCountsByUser = async (ctx: DbContext, { userId, channels,
   const cutoffGroups = [...Map.groupBy(channels, ({ cutoff }) => cutoff)].map(([cutoff, group]) => ({ cutoff, ids: group.map(({ id }) => id) }));
 
   for (const productType of productTypes) {
-    const scopeWhere = scopeWhereByType[productType];
+    const scopeWhere = readableWhereByType[productType];
     if (!scopeWhere) continue;
     const entityTable = getEntityTable(productType);
     const orgTable = entityTable as OrgScopedEntityTable;
@@ -71,7 +71,7 @@ export const findUnseenCountsByUser = async (ctx: DbContext, { userId, channels,
 
 interface FindSeenCandidatesOpts {
   productType: SeenTrackedProductType;
-  /** Which rows count: the caller's ids, organization, seen window and read scope. */
+  /** Which rows count: the caller's ids, organization, seen window and read grants. */
   where: SQL[];
 }
 

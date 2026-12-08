@@ -4,7 +4,7 @@ import type { ProductEntityType } from 'shared';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { tenantRead } from '#/db/tenant-context';
-import { requestScopeWhere } from '#/db/utils/request-scope';
+import { requestOrganizationWhere } from '#/db/utils/request-organization';
 import { partitionByPermission } from '#/permissions/split-by-permission';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
 
@@ -22,7 +22,7 @@ export async function checkIdempotency<T extends ProductTable>(ctx: ActorContext
     readCtx.var.db
       .select()
       .from(table)
-      .where(and(inArray(table.id, ids), eq(table.createdBy, ctx.var.actor.id), isNull(table.deletedAt), requestScopeWhere(ctx, table))),
+      .where(and(inArray(table.id, ids), eq(table.createdBy, ctx.var.actor.id), isNull(table.deletedAt), requestOrganizationWhere(ctx, table))),
   );
 }
 
@@ -55,7 +55,7 @@ export async function splitDeleteByPermission<T extends ProductTable & { deleted
             isNotNull(table.deletedAt),
             eq(table.deletedBy, ctx.var.actor.id),
             sql`${table.stx}->>'mutationId' = ${stx.mutationId}`,
-            requestScopeWhere(ctx, table),
+            requestOrganizationWhere(ctx, table),
           ),
         ),
     { includeDeleted: true },

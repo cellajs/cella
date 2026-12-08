@@ -1,4 +1,4 @@
-import { archiveVeto, buildSubjectFromEntity, type EntityActionType, type SubjectForPermission } from 'shared';
+import { archiveCloses, buildSubjectFromEntity, type EntityActionType, type SubjectForPermission } from 'shared';
 import type { DbContext, Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import type { MembershipEntity } from '#/lib/module';
@@ -11,9 +11,9 @@ export interface ArchiveContext {
 }
 
 /**
- * The archived ids of a context without `orgGuard`. `archiveVeto` asks them only for a write with an ancestor below the
+ * The archived ids of a context without `orgGuard`. `archiveCloses` asks them only for a write with an ancestor below the
  * organization, and such a write on that context means a route was defined without its guard: a server error, as
- * `requestScope` answers.
+ * `requestOrganization` answers.
  */
 const unguardedArchive: ReadonlySet<string> = new (class extends Set<string> {
   override has(): boolean {
@@ -25,24 +25,24 @@ const unguardedArchive: ReadonlySet<string> = new (class extends Set<string> {
  * Whether an archived channel `subject` acts in or below refuses `action`: the bulk split's form of {@link assertNotArchived}.
  * @throws AppError 500 for a write with an ancestor below the organization on a context without `orgGuard`.
  */
-export const isArchivedFor = (ctx: ArchiveContext, action: EntityActionType, subject: SubjectForPermission): boolean =>
-  archiveVeto(action, subject, ctx.var.archivedChannelIds ?? unguardedArchive);
+export const archiveClosesFor = (ctx: ArchiveContext, action: EntityActionType, subject: SubjectForPermission): boolean =>
+  archiveCloses(action, subject, ctx.var.archivedChannelIds ?? unguardedArchive);
 
 /**
  * Refuses a write in or below an archived channel, ahead of the engine and to system admins too.
- * @throws AppError 403 `channel_archived` when a channel `subject` acts in or below is archived (`archiveVeto`).
+ * @throws AppError 403 `channel_archived` when a channel `subject` acts in or below is archived (`archiveCloses`).
  * @throws AppError 500 for a write with an ancestor below the organization on a context without `orgGuard`.
  */
 export const assertNotArchived = (ctx: ArchiveContext, action: EntityActionType, subject: SubjectForPermission): void => {
-  if (isArchivedFor(ctx, action, subject)) throw new AppError(403, 'channel_archived', 'warn', { entityType: subject.entityType });
+  if (archiveClosesFor(ctx, action, subject)) throw new AppError(403, 'channel_archived', 'warn', { entityType: subject.entityType });
 };
 
 /**
  * Whether the channel or one above it is archived, which refuses joining it: for a join without `orgGuard`, such as an
  * invitation's accept or an LTI launch or import, which reads its organization's archived ids itself.
  */
-export const isJoinArchived = async (ctx: DbContext, channel: MembershipEntity): Promise<boolean> => {
+export const archiveClosesJoin = async (ctx: DbContext, channel: MembershipEntity): Promise<boolean> => {
   const { organizationId } = channelIdColumnsOf(channel);
   const archivedChannelIds = await loadArchivedChannelIds(ctx, { tenantId: channel.tenantId, organizationId });
-  return isArchivedFor({ var: { archivedChannelIds } }, 'update', buildSubjectFromEntity(channel.entityType, channel));
+  return archiveClosesFor({ var: { archivedChannelIds } }, 'update', buildSubjectFromEntity(channel.entityType, channel));
 };

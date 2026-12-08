@@ -14,9 +14,9 @@ import { type EmailProof, emailsTable } from '#/modules/user/emails-db';
 import { hasProvenEmail, lastSeenOrder, memberSelect, servedUserSelect, userActorJoin, userSelect } from '#/modules/user/helpers/select';
 import { type InsertUserModel, type UserModel, usersTable } from '#/modules/user/user-db';
 import type { userListQuerySchema } from '#/modules/user/user-schema';
-import { visibleUserFilter } from '#/permissions/visible-people';
+import { visibleUsersWhere } from '#/permissions/visible-people';
 
-type VisibleTo = Parameters<typeof visibleUserFilter>[1];
+type VisibleTo = Parameters<typeof visibleUsersWhere>[1];
 
 import { getIsoDate } from '#/utils/iso-date';
 import type { MergePatch } from '#/utils/merge-patch';
@@ -45,7 +45,7 @@ interface FindUsersPaginatedOpts extends Pick<z.infer<typeof userListQuerySchema
   /** Searches name and email. */
   q?: string;
   role?: SystemRoleModel['role'];
-  /** The caller: limits the list to the people it sees (`visibleUserFilter`); unset lists every user. */
+  /** The caller: limits the list to the people it sees (`visibleUsersWhere`); unset lists every user. */
   visibleTo?: VisibleTo;
   /** Leaves out the accounts without a proven address. */
   provenOnly?: boolean;
@@ -59,7 +59,7 @@ export const findUsersPaginated = async (ctx: DbContext, opts: FindUsersPaginate
   const { q, role, visibleTo, provenOnly = false, sort, order, limit, offset } = opts;
 
   const filters: SQL[] = [];
-  if (visibleTo) filters.push(visibleUserFilter(ctx, visibleTo));
+  if (visibleTo) filters.push(visibleUsersWhere(ctx, visibleTo));
   if (provenOnly) filters.push(hasProvenEmail(usersTable.id));
   if (role) filters.push(eq(systemRolesTable.role, role));
   const search = searchFilter([usersTable.name, usersTable.email], q);
@@ -134,14 +134,14 @@ interface FindMemberUserOpts {
   /** An id, or a slug when `bySlug`. */
   identifier: string;
   bySlug?: boolean;
-  /** The caller: limits the read to a person it sees (`visibleUserFilter`). */
+  /** The caller: limits the read to a person it sees (`visibleUsersWhere`). */
   visibleTo?: VisibleTo;
 }
 
 /** A user as members see them; undefined when none matches, which includes a user `visibleTo` does not see. */
 export const findMemberUser = async (ctx: DbContext, { identifier, bySlug = false, visibleTo }: FindMemberUserOpts) => {
   const filters: SQL[] = [bySlug ? eq(usersTable.slug, identifier) : eq(usersTable.id, identifier)];
-  if (visibleTo) filters.push(visibleUserFilter(ctx, visibleTo));
+  if (visibleTo) filters.push(visibleUsersWhere(ctx, visibleTo));
   const [user] = await ctx.var.db
     .select(memberSelect)
     .from(usersTable)

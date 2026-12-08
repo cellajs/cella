@@ -10,14 +10,14 @@ vi.mock('shared', async (importOriginal) => {
   const shared = await importOriginal<typeof import('shared')>();
   const { getDecisionsForAccesses } = await import('shared/permissions/engine/check');
   const productBindings = [{ boundProductType: 'attachment', hostProductType: 'bundle', column: 'bundleId' }];
-  const checkAccessFanout = (accesses: Access[], action: EntityActionType, subject: SubjectForPermission) =>
+  const checkAccessPerActor = (accesses: Access[], action: EntityActionType, subject: SubjectForPermission) =>
     getDecisionsForAccesses(
       shared.policyMatrix,
       accesses.map((access) => ('visitor' in access ? { memberships: [] } : access)),
       subject,
       { productBindings },
     ).map((can) => can[action]);
-  return { ...shared, checkAccessFanout, bindingOf: (entityType: string) => shared.bindingOf(entityType, productBindings) };
+  return { ...shared, checkAccessPerActor, bindingOf: (entityType: string) => shared.bindingOf(entityType, productBindings) };
 });
 
 const nullAncestors = Object.fromEntries(

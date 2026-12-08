@@ -16,7 +16,7 @@ import { logNotifier } from './log-notifier';
 
 /**
  * Every read and write runs as the system (no user context) under the document's own tenant, the one its entity row
- * states, and carries that tenant id as a predicate, so the result is the same with RLS bypassed. Both tables are
+ * states, and carries that tenant id as a filter: the result is the same with RLS bypassed. Both tables are
  * fail-closed under RLS: a contextless query on the relay's role returns zero rows and no error.
  */
 function asSystem<T>(tenantId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {

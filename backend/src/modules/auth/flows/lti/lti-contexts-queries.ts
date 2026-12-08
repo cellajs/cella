@@ -1,7 +1,7 @@
 import { and, count, eq, exists, inArray, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';
-import type { DbContext, ScopeContext } from '#/core/context';
+import type { DbContext, TenantOrgIdsContext } from '#/core/context';
 import type { ActorId, UserId } from '#/db/utils/ids';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { servedColumns } from '#/db/utils/served-columns';
@@ -212,7 +212,7 @@ interface FindOrganizationLtiContextsOpts {
  * alike: the caller may update the organization, and a channel below it decides its own read.
  */
 export async function findOrganizationLtiContexts(
-  ctx: DbContext & ScopeContext & AccessContext,
+  ctx: DbContext & TenantOrgIdsContext & AccessContext,
   { tenantId, organizationId, connectionId, order, offset, limit }: FindOrganizationLtiContextsOpts,
 ) {
   const mappedWhere = and(

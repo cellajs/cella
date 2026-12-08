@@ -1,6 +1,6 @@
 import type { ProductEntityType } from 'shared';
 import type { ActorContext } from '#/core/context';
-import { requestScope } from '#/db/utils/request-scope';
+import { requestOrganization } from '#/db/utils/request-organization';
 import { partitionByPermission } from '#/permissions/split-by-permission';
 
 /**
@@ -23,7 +23,7 @@ export const filterExistingProductIds = async (
   const unheld = stored.filter((id) => !kept.has(id));
   if (unheld.length) {
     // The request's organization scopes the read: a host names no row its organization does not hold.
-    requestScope(ctx, entityType);
+    requestOrganization(ctx, entityType);
     for (const id of (await partitionByPermission(ctx, 'read', entityType, unheld)).allowedIds) kept.add(id);
   }
   return stored.filter((id) => kept.has(id));

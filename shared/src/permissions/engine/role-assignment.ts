@@ -1,8 +1,8 @@
 import { resolveHierarchy } from './resolve-hierarchy.ts';
 import type { AccessMembership, PermissionCheckOptions, SubjectForPermission } from './types.ts';
 
-/** A role handed out on a channel subject: `update` grants it, `delete` removes a member who holds it. */
-export interface RoleGrant {
+/** A role handed out on a channel subject: `update` gives it, `delete` removes a member who holds it. */
+export interface RoleAssignment {
   subject: SubjectForPermission;
   role: string;
   action: 'update' | 'delete';
@@ -12,12 +12,12 @@ export interface RoleGrant {
  * Whether the actor may hand out a role on a channel. A role the channel does not declare never passes. A system admin
  * and the channel's least-privileged role always pass. Any other role may not outrank the actor's own role on the
  * channel (`outranks`), unless an elevated role above the channel allows the action, which hands out every role of it.
- * @param allows - Whether a set of the actor's memberships allows the grant's action on its subject: the engine's
- * decision, which `checkRoleGrant` computes.
+ * @param allows - Whether a set of the actor's memberships allows the assignment's action on its subject: the engine's
+ * decision, which `checkRoleAssignment` computes.
  */
-export const mayGrantRole = <T extends AccessMembership>(
+export const mayAssignRole = <T extends AccessMembership>(
   memberships: T[],
-  { subject, role }: RoleGrant,
+  { subject, role }: RoleAssignment,
   allows: (memberships: T[]) => boolean,
   options: PermissionCheckOptions = {},
 ): boolean => {

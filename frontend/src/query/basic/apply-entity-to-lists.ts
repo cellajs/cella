@@ -7,7 +7,7 @@ import { getEntityQueryKeys } from '~/query/basic/entity-query-registry';
 import { getQueryItems, isInfiniteQueryData, isQueryData } from '~/query/basic/mutate-query';
 import type { ItemData, OrgRoutableItemData } from '~/query/basic/types';
 
-/** Excludes filtered keys, whose server predicates cannot be reproduced locally. */
+/** Excludes filtered keys, whose server filters cannot be reproduced locally. */
 export const matchesCanonicalHome = (queryKey: readonly unknown[], organizationId: string, homeChannelId: string): boolean =>
   queryKey.length === 4 && queryKey[2] === organizationId && queryKey[3] === homeChannelId;
 

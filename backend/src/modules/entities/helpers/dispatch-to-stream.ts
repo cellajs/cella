@@ -5,7 +5,7 @@ import {
   bindingOf,
   buildSubject,
   type ChannelIdColumns,
-  checkAccessFanout,
+  checkAccessPerActor,
   type EntityActionType,
   isUnpublishedDraft,
   type SubjectForPermission,
@@ -82,7 +82,7 @@ function accessesOf(subscribers: readonly SubscriberAccess[]): Access[] {
 /** The decisions of `accessDecisions` for accesses built once. */
 function decide(accesses: Access[], action: EntityActionType, subject: SubjectForPermission): boolean[] {
   try {
-    return checkAccessFanout(accesses, action, subject);
+    return checkAccessPerActor(accesses, action, subject);
   } catch {
     log.error('Stream access decision failed; denying all', { entityType: subject.entityType, subjectId: subject.id, action });
     return accesses.map(() => false);

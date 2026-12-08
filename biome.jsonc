@@ -295,8 +295,8 @@
                     "message": "Only the token lifecycle module (modules/auth/core/tokens/) reads or writes the tokens table: issue, redeem, read and spend tokens through it."
                   },
                   {
-                    "group": ["**/permissions/read-scope"],
-                    "importNamePattern": "(readScopeWhere|productRowsWhere|readableChannelsWhere)",
+                    "group": ["**/permissions/read-grants"],
+                    "importNamePattern": "(readGrantsWhere|productRowsWhere|readableChannelsWhere)",
                     "message": "A list of entity rows builds its where with readableRowsWhere or boundRowsWhere (permissions/readable-rows), which add the request's tenant and organization to the read scope. Only backend/src/permissions/ turns a read scope into SQL itself."
                   }
                 ]
@@ -376,8 +376,8 @@
                     "message": "Only the token lifecycle module (modules/auth/core/tokens/) reads or writes the tokens table: issue, redeem, read and spend tokens through it."
                   },
                   {
-                    "group": ["**/permissions/read-scope"],
-                    "importNamePattern": "(readScopeWhere|productRowsWhere|readableChannelsWhere)",
+                    "group": ["**/permissions/read-grants"],
+                    "importNamePattern": "(readGrantsWhere|productRowsWhere|readableChannelsWhere)",
                     "message": "A list of entity rows builds its where with readableRowsWhere or boundRowsWhere (permissions/readable-rows), which add the request's tenant and organization to the read scope. Only backend/src/permissions/ turns a read scope into SQL itself."
                   }
                 ]
@@ -410,8 +410,8 @@
                 },
                 "patterns": [
                   {
-                    "group": ["**/permissions/read-scope"],
-                    "importNamePattern": "(readScopeWhere|productRowsWhere|readableChannelsWhere)",
+                    "group": ["**/permissions/read-grants"],
+                    "importNamePattern": "(readGrantsWhere|productRowsWhere|readableChannelsWhere)",
                     "message": "A list of entity rows builds its where with readableRowsWhere or boundRowsWhere (permissions/readable-rows), which add the request's tenant and organization to the read scope. Only backend/src/permissions/ turns a read scope into SQL itself."
                   }
                 ]
@@ -450,8 +450,8 @@
                     "message": "Only the token lifecycle module (modules/auth/core/tokens/) reads or writes the tokens table: issue, redeem, read and spend tokens through it."
                   },
                   {
-                    "group": ["**/permissions/read-scope"],
-                    "importNamePattern": "(readScopeWhere|productRowsWhere|readableChannelsWhere)",
+                    "group": ["**/permissions/read-grants"],
+                    "importNamePattern": "(readGrantsWhere|productRowsWhere|readableChannelsWhere)",
                     "message": "A list of entity rows builds its where with readableRowsWhere or boundRowsWhere (permissions/readable-rows), which add the request's tenant and organization to the read scope. Only backend/src/permissions/ turns a read scope into SQL itself."
                   },
                   {
@@ -488,8 +488,8 @@
                     "message": "Only the token lifecycle module (modules/auth/core/tokens/) reads or writes the tokens table: issue, redeem, read and spend tokens through it."
                   },
                   {
-                    "group": ["**/permissions/read-scope"],
-                    "importNamePattern": "(readScopeWhere|productRowsWhere|readableChannelsWhere)",
+                    "group": ["**/permissions/read-grants"],
+                    "importNamePattern": "(readGrantsWhere|productRowsWhere|readableChannelsWhere)",
                     "message": "A list of entity rows builds its where with readableRowsWhere or boundRowsWhere (permissions/readable-rows), which add the request's tenant and organization to the read scope. Only backend/src/permissions/ turns a read scope into SQL itself."
                   }
                 ]

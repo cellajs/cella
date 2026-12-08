@@ -62,11 +62,11 @@ export function waitForEvent<T extends TrackedEventType>(eventType: T, timeoutMs
   });
 }
 
-/** Poll a predicate until it returns true or the timeout expires. */
-export async function waitFor(predicate: () => boolean | Promise<boolean>, timeoutMs: number, label: string): Promise<void> {
+/** Poll `holds` until it returns true or the timeout expires. */
+export async function waitFor(holds: () => boolean | Promise<boolean>, timeoutMs: number, label: string): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    if (await predicate()) return;
+    if (await holds()) return;
     await sleep(50);
   }
   throw new Error(`Timeout waiting for: ${label}`);

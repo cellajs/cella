@@ -61,7 +61,7 @@ const channelTypesBelow = (entityType: ChannelEntityType) => hierarchy.getOrdere
 // `data/` holds the records and `files/` the attachments: documents in either would mix with them
 const reservedFolders = new Set(['data', 'files', ...bundleReservedPaths.map((path) => path.split('/')[0])]);
 
-/** Whether the server signs the attachment's `variant`, by the predicate its volume start applies. */
+/** Whether the server signs the attachment's `variant`, by the rule its volume start applies. */
 const isPackable = (row: ItemData, variant: BundleFileVariant, organizationId: string) => {
   const { keys, bucketName } = asRecord(row);
   if (!isRecord(keys) || typeof keys.original !== 'string' || typeof bucketName !== 'string') return false;

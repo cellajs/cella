@@ -30,7 +30,7 @@ Code shape
 - Imports use the `~/` alias, as named imports. No `index.ts` barrels.
 - Outside hooks a store is reached through its alias (`sheeter.getState()`, `uiStore`, `navigationStore`). Every store exports `export { useX as x };`.
 - An unavoidable `any` carries a `biome-ignore` line with its reason. A `useMemo` or `useCallback` stays only with a comment that says why.
-- Callback props are `onX`; handlers inside a component are `handleX` or a plain verb; a predicate is `isX`/`canX`. Refs end in `Ref`. Lambda parameters are nouns, not letters (`a, b` in a comparator and an index are fine). Files are named after their main export.
+- Callback props are `onX`; handlers inside a component are `handleX` or a plain verb; a function that answers yes or no is `isX`/`canX`. Refs end in `Ref`. Lambda parameters are nouns, not letters (`a, b` in a comparator and an index are fine). Files are named after their main export.
 - An offline refusal is `toastOffline()`. `aria-hidden` on a lucide icon is redundant (lucide sets it); an `aria-label` that repeats visible text goes.
 
 Comments

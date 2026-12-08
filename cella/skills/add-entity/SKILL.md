@@ -112,8 +112,8 @@ and the renderers.
     `seqRangeOf(input)` tells a range read, which reads through `tenantRead` with `includeDeleted`, AND-s
     the `where` of `seqRangeRead(<name>sTable, range)` and orders by its `orderBy`; a normal read
     uses `tenantRead` and hides deleted rows. `readableRowsWhere(ctx, <name>sTable)` gives the tenant, organization and
-    read scope, always a predicate to AND in: `readListPage` answers 500 in development and tests without it. A
-    `channelId` param narrows it with `buildSubtreeCoverWhere`. The product's own filters stay out of
+    read grants, always a condition to AND in: `readListPage` answers 500 in development and tests without it. A
+    `channelId` param narrows it with `rowsBelowWhere`. The product's own filters stay out of
     a range read: a row that leaves the filter would never reach the caches. The rows go out through
     `projectTombstones('<name>', …)` after `withActorRefs`, so a deleted row carries no content, and
     the route declares the page with `productListResponseSchema('<name>', <name>Schema)`.

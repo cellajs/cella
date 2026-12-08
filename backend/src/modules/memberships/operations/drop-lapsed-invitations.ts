@@ -6,7 +6,7 @@ import type { InvitationModel } from '#/modules/memberships/invitations-db';
 import { deleteLapsedInvitations } from '#/modules/memberships/invitations-queries';
 import { findMembershipsByUserIds } from '#/modules/memberships/memberships-queries';
 import { accessFrom } from '#/permissions/access';
-import { mayInvite } from '#/permissions/role-grant';
+import { mayInvite } from '#/permissions/role-assignment';
 
 /** An invitation with the row of the channel it invites to. */
 type Judged = { invitation: InvitationModel; channel: MembershipEntity };

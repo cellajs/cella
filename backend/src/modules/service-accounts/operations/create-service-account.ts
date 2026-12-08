@@ -7,7 +7,7 @@ import { countActiveServiceAccounts, insertServiceAccount } from '#/modules/serv
 import type { CreateServiceAccountInput } from '#/modules/service-accounts/service-accounts-schema';
 import { assertTenantQuota } from '#/modules/tenants/tenant-restrictions';
 import { getValidChannel } from '#/permissions/get-valid-channel';
-import { assertRoleGrant } from '#/permissions/role-grant';
+import { assertRoleGrant } from '#/permissions/role-assignment';
 import { log } from '#/utils/logger';
 
 /**

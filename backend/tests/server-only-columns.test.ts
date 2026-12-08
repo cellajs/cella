@@ -3,7 +3,7 @@ import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHom
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { serverOnlyColumns, spreadSecretColumns } from '#/db/secret-columns';
-import { hasPublishedAt } from '#/db/utils/published-predicate';
+import { hasPublishedAt } from '#/db/utils/draft-rows';
 import { env } from '#/env';
 import { buildInsertableProduct } from '#/mocks';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';

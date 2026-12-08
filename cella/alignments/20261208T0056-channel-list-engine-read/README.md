@@ -11,7 +11,7 @@ Every channel list ANDs `readableRowsWhere(ctx, table).where` from `backend/src/
 
 ## What & why
 
-A channel list compiled its own SQL copy of the read rule, which skipped the scope mask, the self cells and `own`. raak's list of another user's projects skipped it entirely and served projects the caller cannot open. The single-row check and the list now read the same scopes the engine resolves from the caller's memberships (`resolveScopes`), one as a check of a row and one as SQL, and `readable-rows.test.ts` holds them equal on the app's own hierarchy and matrix.
+A channel list compiled its own SQL copy of the read rule, which skipped the access scopes, the self cells and `own`. raak's list of another user's projects skipped it entirely and served projects the caller cannot open. The single-row check and the list now read the same grants the engine resolves from the caller's memberships (`grantsOf`), one as a check of a row and one as SQL, and `readable-rows.test.ts` holds them equal on the app's own hierarchy and matrix.
 
 ## Blast radius
 

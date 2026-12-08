@@ -3,7 +3,7 @@ import { buildTestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/e
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, describe, expect, it } from 'vitest';
 import { getAdminDb } from '#/db/db';
-import { hasPublishedAt } from '#/db/utils/published-predicate';
+import { hasPublishedAt } from '#/db/utils/draft-rows';
 import { buildInsertableProduct } from '#/mocks';
 import { getEntityTable } from '#/tables';
 import { adminRole, defaultHeaders } from '../fixtures';

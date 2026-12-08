@@ -17,6 +17,7 @@ Creator-only rules compare the user with the row's `createdBy` value.
 | **Product** | Holds no roles and inherits from the channels above it. Must have a channel parent. |
 | **Home** | The channel a product row lives in: its deepest non-null channel ancestor. |
 | **Membership** | A user's role on one channel. |
+| **Grant** | What a role gives for one action on the rows of an entity type, in the channels it is held in: every row there, or those a row condition matches. |
 | **Elevated role** | A role whose grants on products and people also reach the rows homed below its channel. |
 | **Actor** | Who acts: a user or a service account. |
 | **Binding** | A role on a channel, whoever holds it: a membership for a user, a stored binding for a service account. |
@@ -181,8 +182,8 @@ The **`checkAccess*` family** is what every tier calls:
 
 ```ts
 checkAccess(access, action, subject); // → PermissionResult: the request-path check
-checkAccessBatch(access, action, subjects); // → Map of PermissionResult by subject id: one actor, many rows (list splitting)
-checkAccessFanout(accesses, action, subject); // → boolean[]: many actors, one row (stream fan-out)
+checkAccessPerRow(access, action, subjects); // → Map of PermissionResult by subject id: one actor, many rows (list splitting)
+checkAccessPerActor(accesses, action, subject); // → boolean[]: many actors, one row (stream fan-out)
 ```
 
 Each ancestor channel id of a subject is **tri-state**:
@@ -226,7 +227,7 @@ A product binding in `appConfig.productBindings` makes one product type part of 
 
 A bound row reads where its host row reads, whatever the read cell of its type grants. Any other action needs that read and the bound type's cell.
 
-The engine refuses a bound row asked about directly, system admins included, and a row of a bound type whose data leaves the column out. `checkAccess`, `checkAccessBatch` and `checkAccessFanout` decide it, given the host row the caller loaded. A path that does not load the host refuses the row. A subject without a row describes the rows of its type that are not bound, as a collection scope or a create button asks.
+The engine refuses a bound row asked about directly, system admins included, and a row of a bound type whose data leaves the column out. `checkAccess`, `checkAccessPerRow` and `checkAccessPerActor` decide it, given the host row the caller loaded. A path that does not load the host refuses the row. A subject without a row describes the rows of its type that are not bound, as a collection scope or a create button asks.
 
 | Path | How it decides a bound row |
 | --- | --- |
@@ -263,7 +264,7 @@ Archiving closes a channel below the organization to writes and keeps it readabl
 
 The frontend asks the permission engine only to shape the interface. The backend decides. A control calls `can(action, entityType, row)` from `useCan`, which runs `checkAccess` over the user's memberships. A control with no row, such as a create button, asks about a new row of that type homed at the channel.
 
-`useCan({ asMember: true })` leaves out the system-admin bypass, as the Yjs relay does. `useCan` also applies the archive veto from the cached channel rows. `useCan({ ignoreArchive: true })` leaves it out, for the Settings tab, the unarchive control and the removal of members, which must stay reachable on an archived channel.
+`useCan({ asMember: true })` leaves out the system-admin bypass, as the Yjs relay does. `useCan` also applies the archive rule from the cached channel rows. `useCan({ ignoreArchive: true })` leaves it out, for the Settings tab, the unarchive control and the removal of members, which must stay reachable on an archived channel.
 
 A channel's tabs ask the same question before a tab loads: `guardNavTabs` sends the user from a tab whose `requires` their grants lack to the first tab they allow, or to the channel's default path. When the memberships cannot be read, it lets the user through and the server decides.
 
@@ -273,21 +274,21 @@ A channel's tabs ask the same question before a tab loads: `guardNavTabs` sends 
 | --- | --- | --- | --- |
 | Guard chain | [Guards](#guards) | Who acts, and whether they are in the tenant and the organization. Never consults the policy matrix. | 4xx before the handler ([Refusals](#refusals)) |
 | Single row | `getValidProduct`, `getValidChannel` | Loads the row, checks it is in the request's tenant and organization, runs the permission engine | 404 for a row the caller may not read, 403 for a denied action on one it reads |
-| Create and move | `resolvePlacement` | No row exists in the home yet. The home channel is read as the caller's actor, past a key's scope mask, and the create check runs on the row as placed there | 404 for a home the caller may not read, 403 for a denied create in one it reads |
+| Create and move | `resolvePlacement` | No row exists in the home yet. The home channel is read as the caller's actor, past a key's access scopes, and the create check runs on the row as placed there | 404 for a home the caller may not read, 403 for a denied create in one it reads |
 | Bulk | `splitByPermission` | The single-row checks for every id | Rejected ids listed, a row a batch update's write refuses with 403 among them. 403 only when nothing is allowed |
-| Collection read | `readableRowsWhere`, `boundRowsWhere` | Turns the caller's read scope into one SQL condition for a product or channel table: the rows the single-row check admits, inside the request's tenant and organization. A product list leaves drafts and bound rows out, a channel list keeps the drafts the caller reads. Never loads rows to reject them. In development and tests a list page of entity rows whose request called neither answers 500 | An empty list |
-| SSE dispatch | `accessDecisions` | One `checkAccessFanout` per change or signal over the organization's subscribers | No frame. A change sent too wide leaks data because announced rows are fetchable |
+| Collection read | `readableRowsWhere`, `boundRowsWhere` | Turns the caller's read grants into one SQL condition for a product or channel table: the rows the single-row check admits, inside the request's tenant and organization. A product list leaves drafts and bound rows out, a channel list keeps the drafts the caller reads. Never loads rows to reject them. In development and tests a list page of entity rows whose request called neither answers 500 | An empty list |
+| SSE dispatch | `accessDecisions` | One `checkAccessPerActor` per change or signal over the organization's subscribers | No frame. A change sent too wide leaks data because announced rows are fetchable |
 | Catchup views | `resolveViewReadStatus` | May the caller see an organization's frontier of a type | `opaque` or `forbidden` |
 
 **The system-admin bypass applies to collection reads too**. **Any grant the single-row path honours must appear in lists and over SSE**.
 
 When an actor loses access during a Yjs session, the token route refuses the socket's next renewal, the socket closes within 90 seconds, and a reconnect is authorized again.
 
-A channel's total and newest-post times of a type reach only a reader who reads every row of that type below the channel, whoever wrote it: an organization-wide read, or a grant at the channel or above it that covers its whole subtree with no row condition. Any other reader gets the counts without that type. Counters hold every live, published row bound to no host.
+A channel's total and newest-post times of a type reach only a reader who reads every row of that type below the channel, whoever wrote it: an organization-wide read, or a grant at the channel or above it that reaches every row below it, with no row condition. Any other reader gets the counts without that type. Counters hold every live, published row bound to no host.
 
 A members list counts, per member, the rows the reader can list: its numbers are the reader's view of a member, never a total. How many channels of a type a member is in follows the channel rule, and takes a read of all the people below the channel too.
 
-An aggregate your app counts in its own query filters by the list's read predicate or follows the channel rule, or it counts rows a viewer cannot list.
+An aggregate your app counts in its own query filters by the list's read filter or follows the channel rule, or it counts rows a viewer cannot list.
 
 ### Guards
 

@@ -4,9 +4,9 @@ import {
   buildSubjectFromEntity,
   type ChannelEntityType,
   checkAccess,
-  checkRoleGrant,
+  checkRoleAssignment,
   hierarchy,
-  type RoleGrant,
+  type RoleAssignment,
 } from 'shared';
 import type { ActorBinding, OrgContext, TenantDbContext } from '#/core/context';
 import { AppError } from '#/core/error';
@@ -20,17 +20,20 @@ import { getValidChannel } from '#/permissions/get-valid-channel';
 import { assertReadsPeople, readsPeople } from '#/permissions/visible-people';
 
 /**
- * Refuses a role grant, or the removal of a member, whose role outranks the actor's own on the channel; the rule and
- * its exemptions are `mayGrantRole`'s.
+ * Refuses handing out a role, or the removal of a member, whose role outranks the actor's own on the channel; the rule and
+ * its exemptions are `mayAssignRole`'s.
  * @throws AppError 403 `forbidden` with `meta.reason: 'role_exceeds_actor'` and the role.
  */
-export const assertRoleGrant = (ctx: AccessContext, grant: RoleGrant): void => {
-  if (checkRoleGrant(accessFrom(ctx), grant)) return;
-  throw new AppError(403, 'forbidden', 'warn', { entityType: grant.subject.entityType, meta: { reason: 'role_exceeds_actor', role: grant.role } });
+export const assertRoleGrant = (ctx: AccessContext, assignment: RoleAssignment): void => {
+  if (checkRoleAssignment(accessFrom(ctx), assignment)) return;
+  throw new AppError(403, 'forbidden', 'warn', {
+    entityType: assignment.subject.entityType,
+    meta: { reason: 'role_exceeds_actor', role: assignment.role },
+  });
 };
 
 /**
- * A stored role as the grant rule counts it: one the channel no longer declares counts as its least role. Its member can
+ * A stored role as the hand-out rule counts it: one the channel no longer declares counts as its least role. Its member can
  * then be removed or given a declared role, and its invitation withdrawn; nobody is given an undeclared role.
  */
 export const countedRole = (channelType: ChannelEntityType, storedRole: string): string => {
@@ -63,7 +66,7 @@ export const assertManagesMember = async <T extends ChannelEntityType>(
   ctx: ManageMembersContext,
   { channelId, channelType }: { channelId: string; channelType: T },
   roles: readonly string[],
-  action: RoleGrant['action'],
+  action: RoleAssignment['action'],
   { ignoreArchive = false, userIds = [] }: { ignoreArchive?: boolean; userIds?: string[] } = {},
 ) => {
   const { organizationId, actor } = ctx.var;
@@ -92,5 +95,5 @@ export const mayInvite = (access: Access<ActorBinding>, channelType: ChannelEnti
     subject: buildSubject(membership.channelType, channelIdColumnsOf(entity), { id: membership.channelId }),
     role: membership.role,
   }));
-  return [{ subject, role }, ...along].every((grant) => checkRoleGrant(access, { ...grant, action: 'update' }));
+  return [{ subject, role }, ...along].every((assignment) => checkRoleAssignment(access, { ...assignment, action: 'update' }));
 };

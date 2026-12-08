@@ -11,11 +11,11 @@ import { subscribeWithReconnect } from '../../pipeline/replication';
 import { stopCdcWorker } from '../../pipeline/worker';
 import { replicationState } from '../../services/replication-state';
 
-/** Poll a predicate until it holds or the deadline passes. */
-export async function waitFor(predicate: () => boolean | Promise<boolean>, timeoutMs: number, label: string): Promise<void> {
+/** Poll `holds` until it answers true or the deadline passes. */
+export async function waitFor(holds: () => boolean | Promise<boolean>, timeoutMs: number, label: string): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    if (await predicate()) return;
+    if (await holds()) return;
     await sleep(50);
   }
   throw new Error(`Timeout waiting for: ${label}`);

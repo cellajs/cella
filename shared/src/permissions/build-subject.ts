@@ -3,7 +3,7 @@ import type { ChannelEntityType, ProductEntityType } from '../../types.ts';
 import { appConfig } from '../config-builder/app-config.ts';
 import { generateId } from '../utils/entity-id.ts';
 import type { AncestorChannelIds, ChannelIdColumns, SubjectForPermission } from './engine/types.ts';
-import { validateAncestorScope } from './validate-ancestor-scope.ts';
+import { validateAncestorIds } from './validate-ancestor-ids.ts';
 
 /**
  * From database-shaped ancestor id columns, ignoring unrelated properties. `null` marks an
@@ -29,7 +29,7 @@ export const buildSubject = (
     ...(options?.row !== undefined && { row: options.row }),
   };
 
-  validateAncestorScope(subject);
+  validateAncestorIds(subject);
 
   return subject;
 };

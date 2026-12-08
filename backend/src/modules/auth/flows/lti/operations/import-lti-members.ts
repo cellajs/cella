@@ -25,7 +25,7 @@ import { findOrganizationByTenant } from '#/modules/organization/organization-qu
 import { tenantRefusal } from '#/modules/tenants/tenant-serving';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { findTenant } from '#/modules/tenants/tenants-queries';
-import { isJoinArchived } from '#/permissions/archive';
+import { archiveClosesJoin } from '#/permissions/archive';
 import { getIsoDate, isoDateAgo } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 import { TimeSpan } from '#/utils/time-span';
@@ -108,7 +108,7 @@ export async function importLtiMembersOp(contextId: string, { lastAttempt = true
       findOrganizationByTenant(dbCtx, { tenantId: connection.tenantId }),
       resolveEntity(dbCtx, { entityType: context.channelType, identifier: context.channelId, tenantId: connection.tenantId }),
     ]);
-    if (connection.status !== 'active' || !tenant || tenantRefusal(tenant) || !organization || !channel || (await isJoinArchived(dbCtx, channel)))
+    if (connection.status !== 'active' || !tenant || tenantRefusal(tenant) || !organization || !channel || (await archiveClosesJoin(dbCtx, channel)))
       return record(0, 'inactive');
 
     const readFrom = getIsoDate();

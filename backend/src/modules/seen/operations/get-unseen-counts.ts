@@ -17,7 +17,7 @@ export async function getUnseenCountsOp(ctx: UserContext) {
   // No memberships means no channels to badge: administrator bypass widens rows inside an organization, not the organization set.
   if (memberships.length === 0) return {};
 
-  // Read scopes are org-scoped, so counts run per org, and inside a tenant read because entity tables have row-level security.
+  // Read grants hold inside one organization: counts run per org, and inside a tenant read because entity tables have row-level security.
   const windowStart = Date.parse(seenWindowStart());
   const orgGroups = new Map<string, { id: string; cutoff: string }[]>();
   for (const m of memberships) {
@@ -39,8 +39,8 @@ export async function getUnseenCountsOp(ctx: UserContext) {
     const unseenRows = await tenantRead(
       ctx,
       (readCtx) => {
-        const scopeWhereByType = Object.fromEntries(productTypes.map((type) => [type, readableRowsWhere(readCtx, getEntityTable(type)).where]));
-        return findUnseenCountsByUser(readCtx, { userId: user.id, channels, productTypes, scopeWhereByType });
+        const readableWhereByType = Object.fromEntries(productTypes.map((type) => [type, readableRowsWhere(readCtx, getEntityTable(type)).where]));
+        return findUnseenCountsByUser(readCtx, { userId: user.id, channels, productTypes, readableWhereByType });
       },
       { organizationId },
     );

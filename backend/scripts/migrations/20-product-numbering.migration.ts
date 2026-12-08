@@ -1,7 +1,7 @@
 import { getTableName } from 'drizzle-orm';
 import { hierarchy } from 'shared';
 import { numberedProductTypes } from 'shared/numbered-products';
-import { hasPublishedAt } from '#/db/utils/published-predicate';
+import { hasPublishedAt } from '#/db/utils/draft-rows';
 import { productNumberingTable } from '#/modules/numbering/numbering-db';
 import { getEntityTable } from '#/tables';
 import type { SideEffectBlock, SideEffectProducer } from '../types';

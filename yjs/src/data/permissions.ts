@@ -109,7 +109,7 @@ export async function authorizeDocument(userId: string, requested: YjsDocScope):
       if (entity.tenantId !== requested.tenantId) return 'denied';
       if (entity.organizationId !== requested.organizationId) return 'denied';
 
-      // An archived channel closes the products homed in it or below, as `archiveVeto` does for the API.
+      // An archived channel closes the products homed in it or below, as `archiveCloses` does for the API.
       if (await isUnderArchive(tx, entityType, entity)) return 'denied';
 
       // The row itself goes into the subject: without it, every row-derived grant ('own') fails closed.

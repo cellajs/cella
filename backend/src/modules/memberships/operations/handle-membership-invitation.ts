@@ -20,7 +20,7 @@ import { insertMemberships } from '#/modules/memberships/operations/insert-membe
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRefusalError } from '#/modules/tenants/tenant-serving';
 import { isProvenAccount } from '#/modules/user/user-queries';
-import { isJoinArchived } from '#/permissions/archive';
+import { archiveClosesJoin } from '#/permissions/archive';
 import { channelBaseSchema } from '#/schemas/entity-base';
 import { log } from '#/utils/logger';
 import { pick } from '#/utils/pick';
@@ -73,7 +73,7 @@ const acceptInvitation = async (ctx: InvitationAnswerContext, read: InvitationMo
       const entity = await resolveEntity(txCtx, { entityType: channelType, identifier: channelId, tenantId });
       if (!entity) throw new AppError(404, 'not_found', 'error', { entityType: channelType });
       // The invitation waits for the unarchive.
-      if (await isJoinArchived(txCtx, entity)) throw new AppError(403, 'channel_archived', 'warn', { entityType: channelType });
+      if (await archiveClosesJoin(txCtx, entity)) throw new AppError(403, 'channel_archived', 'warn', { entityType: channelType });
 
       if ((await findLapsedInvitations(txCtx, [{ invitation, channel: entity }], locked)).length) {
         await deleteInvitations(txCtx, { ids: [invitation.id] });

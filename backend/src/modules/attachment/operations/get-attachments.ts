@@ -2,7 +2,7 @@ import type { z } from '@hono/zod-openapi';
 import { eq, type SQL } from 'drizzle-orm';
 import type { OrgContext } from '#/core/context';
 import { tenantRead } from '#/db/tenant-context';
-import { buildSubtreeCoverWhere } from '#/db/utils/subtree-cover';
+import { rowsBelowWhere } from '#/db/utils/rows-below';
 import { withActorRefs } from '#/modules/actors/actor-refs';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { findAttachmentsPaginated } from '#/modules/attachment/attachment-queries';
@@ -26,11 +26,11 @@ export async function getAttachmentsOp(ctx: OrgContext, input: GetAttachmentsInp
   const readable = readableRowsWhere(ctx, attachmentsTable);
   const filters: SQL[] = [readable.where];
 
-  // A channel narrows the read to the rows homed at or below it, on top of the read scope and never through it;
+  // A channel narrows the read to the rows homed at or below it, beside the read grants and never through them;
   // the organization itself covers every row.
   const narrowed = !!channelId && channelId !== organizationId;
-  const subtreeWhere = narrowed ? buildSubtreeCoverWhere(attachmentsTable, 'attachment', channelId) : undefined;
-  if (subtreeWhere) filters.push(subtreeWhere);
+  const belowWhere = narrowed ? rowsBelowWhere(attachmentsTable, 'attachment', channelId) : undefined;
+  if (belowWhere) filters.push(belowWhere);
   if (shared !== undefined) filters.push(eq(attachmentsTable.shared, shared));
 
   const { items: rawItems, total } = await tenantRead(
@@ -39,7 +39,7 @@ export async function getAttachmentsOp(ctx: OrgContext, input: GetAttachmentsInp
       findAttachmentsPaginated(readCtx, {
         organizationId,
         filters,
-        orgWide: readable.orgWide && !narrowed && shared === undefined,
+        wholeOrganization: readable.wholeOrganization && !narrowed && shared === undefined,
         q,
         ...orderBy,
         limit,

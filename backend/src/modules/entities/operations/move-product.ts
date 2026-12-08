@@ -6,7 +6,7 @@ import { AppError } from '#/core/error';
 import { assertNoWriteBetween, assertPreconditionsChecked, preconditionWhere } from '#/core/preconditions';
 import { resolveServerUpdateOps } from '#/core/stx/resolve-update';
 import { tenantContext } from '#/db/tenant-context';
-import { requestScopeWhere } from '#/db/utils/request-scope';
+import { requestOrganizationWhere } from '#/db/utils/request-organization';
 import { servedRow } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import { dispatchMutation } from '#/lib/mutation-bus';
@@ -46,7 +46,7 @@ export async function writeServerUpdate(
   const [updated] = await txCtx.var.db
     .update(table)
     .set(values)
-    .where(and(eq(table.id, entity.id), requestScopeWhere(txCtx, table), preconditionWhere(txCtx, table)))
+    .where(and(eq(table.id, entity.id), requestOrganizationWhere(txCtx, table), preconditionWhere(txCtx, table)))
     .returning();
   if (!updated) {
     assertNoWriteBetween(txCtx, entityType, entity.id);

@@ -52,7 +52,7 @@ export type TenantDbContext = { var: Pick<Env['Variables'], 'db' | 'tenantId'> }
  * The request scope the guard chain set, without an actor: `tenantGuard` sets the tenant, `orgGuard` the organization;
  * cross-tenant routes set none.
  */
-export type ScopeContext = { var: Partial<Pick<Env['Variables'], 'tenantId' | 'organizationId'>> };
+export type TenantOrgIdsContext = { var: Partial<Pick<Env['Variables'], 'tenantId' | 'organizationId'>> };
 
 /**
  * Someone acting inside a tenant, whatever proved them: no user row, so it stays callable with an API key or an access token.

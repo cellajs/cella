@@ -1,4 +1,4 @@
-import { type AccessMembership, createEntityHierarchy, hierarchy, mayGrantRole } from 'shared';
+import { type AccessMembership, createEntityHierarchy, hierarchy, mayAssignRole } from 'shared';
 import { getAllDecisions } from 'shared/testing/policies';
 import {
   configureWidePermissions,
@@ -74,7 +74,7 @@ describe("must not create an organization or parent-channel role above the invit
         const subject = wideSubject({ entityType: grant.channelType, id: grant.channelId, channelIds });
         const options = { ...wideOverrides, hierarchy, isSystemAdmin };
         const allows = (memberships: AccessMembership[]) => getAllDecisions(policyMatrix, memberships, subject, options).can.update;
-        return !mayGrantRole(inviter, { subject, role: grant.role, action: 'update' }, allows, options);
+        return !mayAssignRole(inviter, { subject, role: grant.role, action: 'update' }, allows, options);
       })
       .map(({ channelType }) => channelType);
 
@@ -107,7 +107,7 @@ describe('must not hand out the default role through the least role every invite
   // The inviter's own membership is all they hold: nothing reaches the organization from above.
   const noAncestorGrant = () => false;
   const mayGrant = (role: WideRole, inviterRole: WideRole) =>
-    mayGrantRole([wideMembership('organization', 'org-1', inviterRole)], { subject, role, action: 'update' }, noAncestorGrant, {
+    mayAssignRole([wideMembership('organization', 'org-1', inviterRole)], { subject, role, action: 'update' }, noAncestorGrant, {
       hierarchy: startsAtMember,
     });
 

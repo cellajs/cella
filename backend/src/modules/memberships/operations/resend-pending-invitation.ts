@@ -3,7 +3,7 @@ import { AppError } from '#/core/error';
 import { findInvitationInOrg } from '#/modules/memberships/invitations-queries';
 import { mailWithinCaps } from '#/modules/memberships/operations/mail-invitations';
 import { assertTenantInvites } from '#/modules/tenants/tenant-restrictions';
-import { assertManagesMember } from '#/permissions/role-grant';
+import { assertManagesMember } from '#/permissions/role-assignment';
 
 /**
  * Resends the invitation email for an invitation, named by its own id; the caller needs to manage members at its role

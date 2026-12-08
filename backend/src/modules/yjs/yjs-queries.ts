@@ -159,7 +159,7 @@ export const getTableColumnNames = (ctx: DbContext, { table }: GetTableColumnNam
  * waits until the caller commits, and a write in flight commits first and is read. Null when no live row exists in the
  * document's tenant (deleted, or never there). By convention the Yjs-edited column is `description`: a table without
  * it locks its row and gives none. The app-owned table is queried by name, after access to the entity was verified;
- * the tenant and live-row predicates repeat what RLS applies, so the read is the same on a connection that bypasses it.
+ * the tenant and live-row filters repeat what RLS applies: the read is the same on a connection that bypasses it.
  */
 export const findEntityDescription = async (ctx: DbContext, { doc }: { doc: YjsDocScope }) => {
   const table = toTableName(doc.entityType);

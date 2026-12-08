@@ -2,12 +2,12 @@
 breaking: true
 clientCacheBump: false
 caughtBy: nothing
-grep: archiveVeto, archivedChannelIds, isHomeArchived, includeDescendants, channel.archived
+grep: archiveCloses, archivedChannelIds, isHomeArchived, includeDescendants, channel.archived
 ---
 
 # An archived channel closes everything below it
 
-`archiveVeto` (`shared/src/permissions/archive-veto.ts`) refuses a write when any channel above the subject is
+`archiveCloses` (`shared/src/permissions/archive-closes.ts`) refuses a write when any channel above the subject is
 archived, for a channel subject too, and the relay's `isUnderArchive` and the frontend's `archivedChannelIds` follow.
 `includeDescendants` now sets only the children's own flag, which lists read. An app check that reads one row's
 `archived` to close a write reads every ancestor instead.
@@ -36,7 +36,7 @@ No script: manual.
 
 ## Manual steps
 
-1. Find app checks that close a write on one row's `archived` and decide whether an archived ancestor should close them too: `isJoinArchived` in `backend/src/permissions/archive.ts` answers it for a join, as the template's invitation accept, LTI launch and LTI import ask it.
+1. Find app checks that close a write on one row's `archived` and decide whether an archived ancestor should close them too: `archiveClosesJoin` in `backend/src/permissions/archive.ts` answers it for a join, as the template's invitation accept, LTI launch and LTI import ask it.
 2. Give every app route that updates or deletes a channel `orgGuard`. A context the app builds by hand and hands to `getValidChannel`, `getValidProduct`, `canCreateEntity` or `splitByPermission` states `archivedChannelIds`: a channel write below another sub-organization channel now reads it, and a context without it answers 500.
 3. Reword app texts that promise a nested channel keeps working under an archived parent, such as an archive switch's label.
 

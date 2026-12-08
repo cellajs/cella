@@ -9,7 +9,7 @@ import type { AccessMembership, SubjectForPermission } from './engine/types.ts';
 // The template's own matrix: admins read and write every attachment, while a bundle reads for its creator alone. A
 // file bound to a bundle must then read for that creator alone, whatever the attachment cells grant.
 const bindings: ProductBinding[] = [{ boundProductType: 'attachment', hostProductType: 'bundle', column: 'bundleId' }];
-const { checkAccess, checkAccessBatch, checkAccessFanout } = checksUnderBindings(bindings);
+const { checkAccess, checkAccessPerRow, checkAccessPerActor } = checksUnderBindings(bindings);
 const channelIds = { organization: 'org1' };
 
 const member = (userId: string, role: 'admin' | 'member'): AccessMembership =>
@@ -78,12 +78,12 @@ describe('a bound row decided through its host', () => {
   });
 
   it('gives each reader of a fan-out its own answer, in any order', () => {
-    expect(checkAccessFanout([author, otherAdmin, plainMember], 'read', file(), host())).toEqual([true, false, false]);
-    expect(checkAccessFanout([plainMember, otherAdmin, author], 'read', file(), host())).toEqual([false, false, true]);
+    expect(checkAccessPerActor([author, otherAdmin, plainMember], 'read', file(), host())).toEqual([true, false, false]);
+    expect(checkAccessPerActor([plainMember, otherAdmin, author], 'read', file(), host())).toEqual([false, false, true]);
   });
 
   it('decides the bound rows of a batch through the hosts passed, and refuses one whose host is not among them', () => {
-    const results = checkAccessBatch(author, 'read', [file(), { ...file({ bundleId: 'b9' }), id: 'a2' }], new Map([['b1', host()]]));
+    const results = checkAccessPerRow(author, 'read', [file(), { ...file({ bundleId: 'b9' }), id: 'a2' }], new Map([['b1', host()]]));
     expect([results.get('a1')?.allowed, results.get('a2')?.allowed]).toEqual([true, false]);
   });
 });

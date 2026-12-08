@@ -434,7 +434,7 @@ export class EntityHierarchy<
 
   /**
    * The last declared role: roles are declared most to least privileged, and this one opens least. Security rules
-   * read it: the role every inviter may hand out (`mayGrantRole`), a brought-along membership's fallback, an LTI
+   * read it: the role every inviter may hand out (`mayAssignRole`), a brought-along membership's fallback, an LTI
    * admission's and an institution sign-in's. What a form preselects is {@link getDefaultRole}. Throws for non-channels.
    */
   readonly getLeastPrivilegedRole = <T extends string>(channelType: T): ChannelRole<TRoleMap, TRoles, T> => {
@@ -463,7 +463,7 @@ export class EntityHierarchy<
 
   /**
    * Whether `role` ranks above `other` in the channel's declaration order, the order that decides who may grant what
-   * (`mayGrantRole`). A role the channel does not declare, and no role at all, rank below every declared one.
+   * (`mayAssignRole`). A role the channel does not declare, and no role at all, rank below every declared one.
    */
   readonly outranks = (channelType: string, role: string, other: string | null): boolean => {
     const roles: readonly string[] = this.getRoles(channelType);

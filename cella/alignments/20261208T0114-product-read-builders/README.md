@@ -2,18 +2,18 @@
 breaking: true
 clientCacheBump: false
 caughtBy: compiler
-grep: resolveCollectionReadFilter, buildCollectionReadWhere, hasNoReadScope, requestScopeWhere, readClassOf, getDecisionsForAccesses
+grep: resolveCollectionReadFilter, buildCollectionReadWhere, hasNoReadScope, requestOrganizationWhere, readClassOf, getDecisionsForAccesses
 ---
 
 # A product read is one builder call
 
-A product list, count or search builds its `where` with `readableRowsWhere(ctx, table)` from `backend/src/permissions/readable-rows.ts`, which returns `{ where, ownDrafts, orgWide }`: the request's tenant and organization, the caller's read scope, published rows only and no bound row, with the type read off the table. A host's bound rows read through `boundRowsWhere(ctx, boundType, hostId)`, which reads the host first. `collection-scope.ts` and `row-predicates.ts` are gone: `backend/src/permissions/read-scope.ts` holds the read scope and its SQL, which Biome refuses outside `backend/src/permissions/`. In development and tests `readListPage` answers 500 for a page of product or channel rows whose request called neither builder.
+A product list, count or search builds its `where` with `readableRowsWhere(ctx, table)` from `backend/src/permissions/readable-rows.ts`, which returns `{ where, ownDrafts, wholeOrganization }`: the request's tenant and organization, the caller's read grants, published rows only and no bound row, with the type read off the table. A host's bound rows read through `boundRowsWhere(ctx, boundType, hostId)`, which reads the host first. `collection-scope.ts` and `row-predicates.ts` are gone: `backend/src/permissions/read-grants.ts` holds the read grants and their SQL, which Biome refuses outside `backend/src/permissions/`. In development and tests `readListPage` answers 500 for a page of product or channel rows whose request called neither builder.
 
 ## What & why
 
-A product read was five pieces an author assembled, and any could go missing without a type error. `requestScopeWhere` holds the tenant and organization alone, yet raak's label color lookup and projectcampus's comment search read it as a read scope: a caller learned the color of a label in a project they cannot open. Now the pieces are one call, and a forgotten call fails on the first page load or app test.
+A product read was five pieces an author assembled, and any could go missing without a type error. `requestOrganizationWhere` holds the tenant and organization alone, yet raak's label color lookup and projectcampus's comment search read it as a read filter: a caller learned the color of a label in a project they cannot open. Now the pieces are one call, and a forgotten call fails on the first page load or app test.
 
-The engine also kept two readers of the policy matrix, one for a row and one for a list, which tests held equal. It now resolves an actor's scopes once (`resolveScopes` in `shared`), and the row check and the list SQL both read them.
+The engine also kept two readers of the policy matrix, one for a row and one for a list, which tests held equal. It now resolves an actor's grants once (`grantsOf` in `shared`), and the row check and the list SQL both read them.
 
 ## Blast radius
 
@@ -25,17 +25,17 @@ No script: manual.
 
 ## Manual steps
 
-1. Each list operation replaces `requestScopeWhere(ctx, table, type)`, `resolveCollectionReadFilter(...)` and `buildCollectionReadWhere(...)` with `const { where, orgWide } = readableRowsWhere(ctx, table)`.
-2. The builder takes no requested channel. A list of one channel's rows ANDs a filter of its own (`eq(table.<channel>Id, id)`, or `buildSubtreeCoverWhere` for a channel above the home), and reads the channel first with `getValidChannel(ctx, id, type, 'read')` where an unreadable channel answers 404 and never an empty list.
+1. Each list operation replaces `requestOrganizationWhere(ctx, table, type)`, `resolveCollectionReadFilter(...)` and `buildCollectionReadWhere(...)` with `const { where, wholeOrganization } = readableRowsWhere(ctx, table)`.
+2. The builder takes no requested channel. A list of one channel's rows ANDs a filter of its own (`eq(table.<channel>Id, id)`, or `rowsBelowWhere` for a channel above the home), and reads the channel first with `getValidChannel(ctx, id, type, 'read')` where an unreadable channel answers 404 and never an empty list.
 3. raak: `resolveProjectNarrowing` returns such a filter: `?projectId` reads the project through `getValidChannel`, `?workspaceId` keeps `inArray(table.projectId, <the caller's projects in it>)`.
 4. An early return on `hasNoReadScope(filter)` goes: `where` reads no row for such a caller.
 5. A read over several organizations calls the builder inside `tenantRead(ctx, (readCtx) => ..., { organizationId })` with `readCtx`, as `get-unseen-counts.ts` does.
-6. A lookup or subquery that reads rows by a value a caller sends (a name, a search term) ANDs `readableRowsWhere(ctx, table).where`, never `requestScopeWhere`, which stays for writes and rows already decided by id.
-7. raak: `findLabelColorsByName` in `label-queries.ts` reads `readableRowsWhere(ctx, labelsTable).where` in place of `requestScopeWhere(ctx, labelsTable, 'label')`, so a same-named label in a project the caller cannot read leaves their color alone. Add the attack test: such a label never sets the caller's color.
-8. projectcampus: the comment subquery of the item search in `item-queries.ts` reads `readableRowsWhere(ctx, commentsTable).where` in place of `requestScopeWhere(ctx, commentsTable)`.
+6. A lookup or subquery that reads rows by a value a caller sends (a name, a search term) ANDs `readableRowsWhere(ctx, table).where`, never `requestOrganizationWhere`, which stays for writes and rows already decided by id.
+7. raak: `findLabelColorsByName` in `label-queries.ts` reads `readableRowsWhere(ctx, labelsTable).where` in place of `requestOrganizationWhere(ctx, labelsTable, 'label')`, so a same-named label in a project the caller cannot read leaves their color alone. Add the attack test: such a label never sets the caller's color.
+8. projectcampus: the comment subquery of the item search in `item-queries.ts` reads `readableRowsWhere(ctx, commentsTable).where` in place of `requestOrganizationWhere(ctx, commentsTable)`.
 9. `readableRowsWhere` holds no bound row. A read of one host's bound rows goes through `boundRowsWhere(ctx, boundType, hostId)`; a read of bound rows across hosts keeps the rows whose host id is among the hosts `readableRowsWhere(ctx, hostTable).where` admits.
 10. A test that imports `readClassOf` from `range-answers` imports it from `#/permissions/read-class`, and one that imports `getDecisionsForAccesses` takes it from `shared/permissions/engine/check`.
-11. A test of the app's own that compiled a read filter (projectcampus `row-predicates-app.test.ts`) builds the same SQL with `productRowsWhere(readScopeOf(access, type, organizationId), table, type, access, organizationId).listed` from `#/permissions/read-scope`.
+11. A test of the app's own that compiled a read filter (projectcampus `row-predicates-app.test.ts`) builds the same SQL with `productRowsWhere(readGrantsOf(access, type, organizationId), table, type, access, organizationId).listed` from `#/permissions/read-grants`.
 
 ## Verify
 

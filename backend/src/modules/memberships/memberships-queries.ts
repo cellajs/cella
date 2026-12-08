@@ -20,7 +20,7 @@ import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { emailsTable } from '#/modules/user/emails-db';
 import { lastSeenOrder, memberSelect, userActorJoin } from '#/modules/user/helpers/select';
 import { usersTable } from '#/modules/user/user-db';
-import type { ChannelRow } from '#/permissions/reads-whole-subtree';
+import type { ChannelRow } from '#/permissions/read-grants';
 import { readableMembershipsWhere } from '#/permissions/visible-people';
 import { minimalBaseColumns, toMinimalBase, type UserMinimalBase } from '#/schemas/minimal-base';
 import { getOrderColumns } from '#/utils/order-column';

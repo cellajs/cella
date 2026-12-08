@@ -10,7 +10,7 @@ import { log } from '#/utils/logger';
 
 /**
  * Records the rows the user newly saw and bumps their view counts; returns how many were new. Only rows the user may
- * read count, by the unseen counts' read scope, live rows only and drafts for their author, so the count never
+ * read count, by the unseen counts' read grants, live rows only and drafts for their author: the count never
  * confirms that a hidden row exists.
  */
 export async function markSeenOp(ctx: UserContext, entityIds: string[], productType: SeenTrackedProductType) {

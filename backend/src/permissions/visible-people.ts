@@ -5,16 +5,16 @@ import { AppError } from '#/core/error';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { usersTable } from '#/modules/user/user-db';
 import { type AccessContext, accessFrom } from '#/permissions/access';
-import { readScopeOf, readScopeWhere } from '#/permissions/read-scope';
+import { readGrantsOf, readGrantsWhere } from '#/permissions/read-grants';
 
 /**
- * Predicate on `membershipsTable`: the rows the caller may read, in `organizationIds`, else in every organization it
+ * A filter on `membershipsTable`: the rows the caller may read, in `organizationIds`, else in every organization it
  * holds a binding in. A person is visible to the caller when one of their rows matches.
  */
 export const readableMembershipsWhere = (access: Access<ActorBinding>, organizationIds?: string[]): SQL => {
   const bound = 'visitor' in access ? [] : access.memberships.map((membership) => membership.organizationId);
   const clauses = [...new Set(organizationIds ?? bound)].map((organizationId) =>
-    readScopeWhere(readScopeOf(access, 'user', organizationId), membershipsTable, 'user', access, organizationId),
+    readGrantsWhere(readGrantsOf(access, 'user', organizationId), membershipsTable, 'user', access, organizationId),
   );
   return or(...clauses) ?? sql`false`;
 };
@@ -24,7 +24,7 @@ export const readableMembershipsWhere = (access: Access<ActorBinding>, organizat
  * Postgres plans as a semi-join. A system admin's access reads the organizations it is bound to; the user routes pass
  * no filter for one, who sees everyone.
  */
-export const visibleUserFilter = (ctx: DbContext, { access, userId }: { access: Access<ActorBinding>; userId: string }): SQL => {
+export const visibleUsersWhere = (ctx: DbContext, { access, userId }: { access: Access<ActorBinding>; userId: string }): SQL => {
   const readable = ctx.var.db.select({ userId: membershipsTable.userId }).from(membershipsTable).where(readableMembershipsWhere(access));
   return inArray(usersTable.id, sql`(${readable} union select ${userId}::uuid)`);
 };

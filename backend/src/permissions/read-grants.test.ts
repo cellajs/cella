@@ -30,7 +30,7 @@ import { canReceiveProductEvent } from '#/modules/entities/helpers/dispatch-to-s
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import { mockMembershipBase } from '#/modules/memberships/memberships-mocks';
-import { productRowsWhere, type ReadScope, readScopeOf } from './read-scope';
+import { productRowsWhere, type ReadGrants, readGrantsOf } from './read-grants';
 import { actorMembership } from './tests/actor-membership';
 
 const seedDb = getSeedDb();
@@ -206,7 +206,7 @@ const engineReadableIds = (scenario: Scenario): Set<string> => {
 };
 
 /** What the engine reads of a scope in SQL: the list's rows and the actor's own drafts beside them. */
-const engineRowsWhere = (scope: ReadScope, access: Access) => {
+const engineRowsWhere = (scope: ReadGrants, access: Access) => {
   const { listed, ownDrafts } = productRowsWhere(scope, parityTable, 'attachment', access, rootId);
   return or(listed, ownDrafts);
 };
@@ -214,7 +214,7 @@ const engineRowsWhere = (scope: ReadScope, access: Access) => {
 /** Path 2: the same scope as SQL, executed against Postgres. */
 const sqlReadableIds = async (scenario: Scenario): Promise<Set<string>> => {
   const access = scenarioAccess(scenario);
-  const scope = readScopeOf(access, 'attachment', rootId, { policies: scenario.policies });
+  const scope = readGrantsOf(access, 'attachment', rootId, { policies: scenario.policies });
   const where = engineRowsWhere(scope, access);
   const rows = await seedDb.select({ id: parityTable.id }).from(parityTable).where(where);
   return new Set(rows.map((r) => r.id));
@@ -271,7 +271,7 @@ describe('row-condition parity: engine check ⊆⊇ the scope as SQL', () => {
 // The shared deep fixture exercises intermediate ancestor grants; engine and SQL both take its hierarchy.
 const deepItem = 'item' as unknown as ProductEntityType;
 
-// Column keys follow the `${channelType}Id` fallback `readScopeWhere` uses for levels absent from `appConfig.entityIdColumnKeys`.
+// Column keys follow the `${channelType}Id` fallback `readGrantsWhere` uses for levels absent from `appConfig.entityIdColumnKeys`.
 const deepParityTable = pgTable('test_permission_parity_deep_rows', {
   id: varchar('id').primaryKey(),
   organizationId: varchar('organization_id').notNull(),
@@ -387,7 +387,7 @@ const deepSqlReadableIds = async (scenario: DeepScenario, deepHierarchy: EntityH
   const access = deepAccess(scenario);
   const entityType = scenario.entityType ?? deepItem;
   const rules = { policies: scenario.policies, hierarchy: deepHierarchy };
-  const where = productRowsWhere(readScopeOf(access, entityType, rootId, rules), deepParityTable, entityType, access, rootId, rules).listed;
+  const where = productRowsWhere(readGrantsOf(access, entityType, rootId, rules), deepParityTable, entityType, access, rootId, rules).listed;
   const rows = await seedDb.select({ id: deepParityTable.id }).from(deepParityTable).where(where);
   return new Set(rows.map((r) => r.id));
 };
@@ -419,7 +419,7 @@ afterAll(async () => {
 // A consumer that pushes this SQL alone still stops at the organization, and an empty scope reads nothing.
 describe('the bounds of a collection read', () => {
   const reader: Access<MembershipBaseModel> = { actorId: 'u1', isSystemAdmin: false, memberships: [], scopes: null };
-  const idsFor = async (scope: ReadScope) => {
+  const idsFor = async (scope: ReadGrants) => {
     const where = productRowsWhere(scope, deepParityTable, deepItem, reader, rootId, { hierarchy: deepSubtreeHierarchy }).listed;
     return new Set((await seedDb.select({ id: deepParityTable.id }).from(deepParityTable).where(where)).map((r) => r.id));
   };
@@ -524,7 +524,7 @@ const randomRealScenario = (random: () => number): { memberships: MembershipBase
 
 /** Channel id columns as they appear on an activity event (and its row). */
 // Intermediate nullable ancestors ride as null, exactly as a real row carries them;
-// buildSubject's validateAncestorScope requires every ancestor key present on chains deeper than 2.
+// buildSubject's validateAncestorIds requires every ancestor key present on chains deeper than 2.
 const rowChannelColumns = (row: ParityRow): Record<string, unknown> => ({
   [appConfig.entityIdColumnKeys[root]]: rootId,
   ...Object.fromEntries(
@@ -560,7 +560,7 @@ describe('three-way mirror parity: SQL ≍ engine ≍ dispatch under the real ap
 
       const access: Access<MembershipBaseModel> = { actorId: userId, isSystemAdmin, memberships, scopes: null };
 
-      const where = engineRowsWhere(readScopeOf(access, 'attachment', rootId), access);
+      const where = engineRowsWhere(readGrantsOf(access, 'attachment', rootId), access);
       const fromSql = new Set((await seedDb.select({ id: parityTable.id }).from(parityTable).where(where)).map((r) => r.id));
 
       for (const row of parityRows) {

@@ -3,8 +3,8 @@ import { and, desc, eq, inArray, isNull, like, ne } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
 import { hierarchy } from 'shared';
 import { getSeedDb } from '#/db/db';
+import { publishedWhere } from '#/db/utils/draft-rows';
 import { homeChannelIdSql } from '#/db/utils/home-channel';
-import { publishedRowsPredicate } from '#/db/utils/published-predicate';
 import type { NotificationSubjectRow } from '#/lib/module';
 import { type MembershipModel, membershipsTable } from '#/modules/memberships/memberships-db';
 import { type InsertNotificationModel, notificationsTable } from '#/modules/notification/notification-db';
@@ -116,7 +116,7 @@ export const notificationsSeed = async () => {
         const [subject] = (await db
           .select()
           .from(table)
-          .where(and(eq(table.organizationId, organizationId), eq(homeChannelId, channelId), isNull(table.deletedAt), publishedRowsPredicate(table)))
+          .where(and(eq(table.organizationId, organizationId), eq(homeChannelId, channelId), isNull(table.deletedAt), publishedWhere(table)))
           .orderBy(desc(table.createdAt))
           .offset(pass)
           .limit(1)) as SubjectRow[];

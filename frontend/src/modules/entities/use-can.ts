@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ActorRef, MembershipBase } from 'sdk';
 import {
   type Access,
-  archiveVeto,
+  archiveCloses,
   bindingOf,
   boundHostIdOf,
   buildPeopleSubject,
@@ -10,7 +10,7 @@ import {
   buildSubjectFromEntity,
   type ChannelEntityType,
   checkAccess,
-  checkRoleGrant,
+  checkRoleAssignment,
   type EntityActionType,
   type EntityType,
   hierarchy,
@@ -68,7 +68,7 @@ export const archivedChannelIds = (row: CanRow): ReadonlySet<string> => {
 
 /**
  * Whether `access` may take `action` on `row`, or on a new `entityType` row homed at the channel `row` is: the engine's
- * answer without the archive veto, for route guards and code outside React.
+ * answer without the archive rule, for route guards and code outside React.
  */
 export const canAccess = (access: Access, action: EntityActionType, entityType: EntityType, row: CanRow): boolean => {
   const subject = canSubject(entityType, row);
@@ -89,7 +89,7 @@ export const userAccess = (user: { id: string } | null, isSystemAdmin: boolean, 
 
 /**
  * Asks the permission engine what the user may do, by their memberships in `meKeys.memberships`; the backend decides.
- * A write in an archived channel is denied, as the server refuses it to everyone (`archiveVeto`); `ignoreArchive` asks
+ * A write in an archived channel is denied, as the server refuses it to everyone (`archiveCloses`); `ignoreArchive` asks
  * about the grants alone, for the controls that unarchive. `asMember` answers by the memberships alone, as the Yjs relay
  * authorizes a session, with no system-admin bypass.
  * A signed-in user is denied until the memberships load; without a user it asks as anonymous and fetches none.
@@ -102,7 +102,7 @@ export function useCan({ asMember, ignoreArchive }: { asMember?: boolean; ignore
     if (!access || !canAccess(access, action, entityType, row)) return false;
     if (ignoreArchive) return true;
     const subject = canSubject(entityType, row);
-    return !!subject && !archiveVeto(action, subject, archivedChannelIds(row));
+    return !!subject && !archiveCloses(action, subject, archivedChannelIds(row));
   };
 }
 
@@ -112,7 +112,7 @@ export function useCanGrantRole() {
 
   return (role: string, row: CanRow & { entityType: ChannelEntityType }): boolean => {
     const subject = canSubject(row.entityType, row);
-    return !!access && !!subject && checkRoleGrant(access, { subject, role, action: 'update' });
+    return !!access && !!subject && checkRoleAssignment(access, { subject, role, action: 'update' });
   };
 }
 

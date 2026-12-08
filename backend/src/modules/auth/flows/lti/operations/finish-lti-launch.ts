@@ -36,7 +36,7 @@ import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { findTenant } from '#/modules/tenants/tenants-queries';
 import { findUserById } from '#/modules/user/user-queries';
 import { accessFrom, membershipActorVars } from '#/permissions/access';
-import { isJoinArchived } from '#/permissions/archive';
+import { archiveClosesJoin } from '#/permissions/archive';
 import { hashToken } from '#/utils/hash-token';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
@@ -143,7 +143,7 @@ const enterLtiContext = async (
   if ('create' in plan && contextRow?.channelId !== channel.id) throw new AppError(409, 'write_conflict', 'warn', { meta: { contextId } });
 
   // A member of an archived channel, or of one below it, keeps the role they hold.
-  if (await isJoinArchived(txCtx, channel)) {
+  if (await archiveClosesJoin(txCtx, channel)) {
     const [membership] = await findMembershipsByUserIdsAndChannel(txCtx, { userIds: [userId], channelId: channel.id });
     if (!membership) throw new AppError(403, 'channel_archived', 'warn', { entityType: channel.entityType });
   } else {

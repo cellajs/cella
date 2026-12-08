@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EntityActionType } from '../../types.ts';
 import { type DeepChannelType, deepOverrides } from '../testing/deep-fixture.ts';
-import { archiveVeto } from './archive-veto.ts';
+import { archiveCloses } from './archive-closes.ts';
 import type { SubjectForPermission } from './engine/types.ts';
 
 type Ids = Partial<Record<DeepChannelType, string | null>>;
@@ -22,7 +22,7 @@ const itemIn = (courseSection: string | null, project: string | null, course: st
   project,
 });
 
-describe('archiveVeto', () => {
+describe('archiveCloses', () => {
   it.each<{ name: string; action: EntityActionType; target: SubjectForPermission; vetoed: boolean }>([
     { name: 'an update of an archived channel', action: 'update', target: subject('course', org, { archived: true }), vetoed: true },
     { name: 'a delete of an archived channel', action: 'delete', target: subject('course', org, { archived: true }), vetoed: false },
@@ -117,6 +117,6 @@ describe('archiveVeto', () => {
       vetoed: true,
     },
   ])('$name: vetoed $vetoed', ({ action, target, vetoed }) => {
-    expect(archiveVeto(action, target, archivedIds, deepOverrides)).toBe(vetoed);
+    expect(archiveCloses(action, target, archivedIds, deepOverrides)).toBe(vetoed);
   });
 });

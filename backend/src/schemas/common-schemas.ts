@@ -272,7 +272,7 @@ export const boundedRecord = <V extends z.ZodType>(value: V, maxKeys: number) =>
     )
     .openapi({ maxProperties: maxKeys });
 
-/** A refine predicate: no two items share a slug. */
+/** A refine check: no two items share a slug. */
 export const noDuplicateSlugsRefine = (items: { slug: string }[]) => new Set(items.map((i) => i.slug)).size === items.length;
 
 /** Scheme and host are case-insensitive; userinfo, path, query and fragment are not, so they keep their case. */

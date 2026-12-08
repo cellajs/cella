@@ -2,7 +2,7 @@ import {
   boundHostIdOf,
   buildSubjectFromEntity,
   type ChannelEntityType,
-  checkAccessBatch,
+  checkAccessPerRow,
   type EntityActionType,
   type ProductEntityType,
 } from 'shared';
@@ -11,14 +11,14 @@ import { AppError } from '#/core/error';
 import { tenantRead } from '#/db/tenant-context';
 import { resolveEntities } from '#/modules/entities/entities-queries';
 import { accessFrom } from '#/permissions/access';
-import { isArchivedFor } from '#/permissions/archive';
+import { archiveClosesFor } from '#/permissions/archive';
 import { findBoundHosts, lockBoundHostsOf } from '#/permissions/bound-hosts';
 
 /**
  * Resolves `ids` and splits them into `allowedIds` / `rejectedIds` by whether the user may `action`: the batch twin of
  * `getValidProduct` and `getValidChannel`. An id is rejected when it does not resolve, resolves outside the request's
  * tenant or organization, names a row the caller may not read (a draft the engine hides among them) or may
- * not `action` on, or names a row an archived channel closes to `action` (`isArchivedFor`). A bulk call never acts on
+ * not `action` on, or names a row an archived channel closes to `action` (`archiveClosesFor`). A bulk call never acts on
  * such a row, and `rejectedIds` keeps the request order, so the answer tells none of these apart.
  * @throws AppError 403 if no entities are allowed.
  */
@@ -60,12 +60,12 @@ export const partitionByPermission = async <K extends ChannelEntityType | Produc
     ? await tenantRead(ctx, (readCtx) => findBoundHosts(readCtx, subjects))
     : new Map();
   const actions = action === 'read' ? [action] : (['read', action] as const);
-  const decisions = actions.map((asked) => checkAccessBatch(access, asked, subjects, hosts));
+  const decisions = actions.map((asked) => checkAccessPerRow(access, asked, subjects, hosts));
 
   // A uuid column matches an id in any letter case, so a requested id is compared in the case the row stores.
   const allowed = new Set(
     entities
-      .filter((entity, i) => !isArchivedFor(ctx, action, subjects[i]) && decisions.every((results) => results.get(entity.id)?.allowed))
+      .filter((entity, i) => !archiveClosesFor(ctx, action, subjects[i]) && decisions.every((results) => results.get(entity.id)?.allowed))
       .map((entity) => entity.id),
   );
   const allowedIds: string[] = [];

@@ -2,7 +2,7 @@ import { hierarchy } from 'shared';
 import { describe, expect, it } from 'vitest';
 import { liveRowColumns } from '../testing/unbound-columns.ts';
 import type { AccessScope } from './access-scopes.ts';
-import { type Access, checkAccess, checkAccessBatch, checkAccessFanout } from './check-access.ts';
+import { type Access, checkAccess, checkAccessPerActor, checkAccessPerRow } from './check-access.ts';
 import type { AccessMembership, SubjectForPermission } from './engine/types.ts';
 
 // The attachment's ancestor chain from the app's hierarchy, so the fixture holds for any topology.
@@ -54,8 +54,8 @@ describe('checkAccess with a scoped key or token', () => {
     expect(checkAccess(systemAdmin(['attachment:read']), 'delete', subject()).allowed).toBe(false);
     expect(checkAccess(systemAdmin(['organization:write']), 'read', subject()).allowed).toBe(false);
     // The batch and fan-out entry points mask the bypass alike.
-    expect(checkAccessBatch(systemAdmin(['attachment:read']), 'update', [subject()]).get('a1')?.allowed).toBe(false);
-    expect(checkAccessFanout([systemAdmin(['attachment:read'])], 'update', subject())[0]).toBe(false);
+    expect(checkAccessPerRow(systemAdmin(['attachment:read']), 'update', [subject()]).get('a1')?.allowed).toBe(false);
+    expect(checkAccessPerActor([systemAdmin(['attachment:read'])], 'update', subject())[0]).toBe(false);
   });
 
   it('the membership is still reported when the mask denies, so callers can tell the two apart', () => {
@@ -67,13 +67,13 @@ describe('checkAccess with a scoped key or token', () => {
 
 describe('the mask applies per row in batch and fan-out', () => {
   it('batch: every row of the type is masked the same way', () => {
-    const updates = checkAccessBatch(admin(['attachment:read']), 'update', [subject('a1'), subject('a2')]);
+    const updates = checkAccessPerRow(admin(['attachment:read']), 'update', [subject('a1'), subject('a2')]);
     expect([...updates.values()].map((result) => result.allowed)).toEqual([false, false]);
-    const reads = checkAccessBatch(admin(['attachment:read']), 'read', [subject('a1'), subject('a2')]);
+    const reads = checkAccessPerRow(admin(['attachment:read']), 'read', [subject('a1'), subject('a2')]);
     expect([...reads.values()].map((result) => result.allowed)).toEqual([true, true]);
   });
 
   it('fan-out: each access carries its own mask', () => {
-    expect(checkAccessFanout([admin(null), admin(['attachment:read']), { visitor: true }], 'update', subject())).toEqual([true, false, false]);
+    expect(checkAccessPerActor([admin(null), admin(['attachment:read']), { visitor: true }], 'update', subject())).toEqual([true, false, false]);
   });
 });

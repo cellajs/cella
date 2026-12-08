@@ -7,7 +7,7 @@ grep: getAllDecisions
 
 # The raw engine and the bindings argument are test-only
 
-`getAllDecisions` left the `shared` barrel, and `checkAccess`, `checkAccessBatch` and `checkAccessFanout` take no
+`getAllDecisions` left the `shared` barrel, and `checkAccess`, `checkAccessPerRow` and `checkAccessPerActor` take no
 `productBindings` argument. An app test imports `getAllDecisions` from `shared/testing/policies`, and one that checks
 under bindings of its own calls `checksUnderBindings(bindings)` from the same file.
 

@@ -1,6 +1,6 @@
 import { and, count, eq, isNull } from 'drizzle-orm';
 import type { UploadTemplateId } from 'shared';
-import { buildSubject, checkAccessBatch, isSwitchOn } from 'shared';
+import { buildSubject, checkAccessPerRow, isSwitchOn } from 'shared';
 import { isSystemUploadTemplate, maxFilesPerUpload, systemUploadPrefix, uploadStorage } from 'shared/upload-visibility';
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
@@ -55,7 +55,7 @@ const assertMayUploadAttachments = async (ctx: UserContext, organizationId?: str
   const homes = ctx.var.memberships
     .filter((membership) => membership.organizationId === organizationId)
     .map((membership) => buildSubject('attachment', membership));
-  const results = checkAccessBatch(accessFrom(ctx), 'create', homes);
+  const results = checkAccessPerRow(accessFrom(ctx), 'create', homes);
   if ([...results.values()].some(({ allowed }) => allowed) || (await actsAsSystemAdmin(ctx))) return;
   throw new AppError(403, 'forbidden', 'warn', { entityType: 'attachment' });
 };

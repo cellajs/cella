@@ -22,7 +22,7 @@ type ChannelLookup = { bySlug?: boolean; forUpdate?: boolean };
  * belongs to another tenant. Never hand the row to a client from here: it runs no permission check, and the caller's
  * own action check authorizes (the create check on the row being placed, a collection read filter).
  */
-export const resolveChannelInScope = async <T extends ChannelEntityType>(
+export const resolveChannelInTenant = async <T extends ChannelEntityType>(
   ctx: TenantDbContext,
   entityId: string,
   entityType: T,
@@ -54,7 +54,7 @@ export const getValidChannel = async <T extends ChannelEntityType>(
   action: Exclude<EntityActionType, 'create'>,
   { ignoreArchive = false, ...lookup }: ChannelLookup & { ignoreArchive?: boolean } = {},
 ): Promise<ValidChannelResult<T>> => {
-  const entity = await resolveChannelInScope(ctx, entityId, entityType, lookup);
+  const entity = await resolveChannelInTenant(ctx, entityId, entityType, lookup);
 
   const subject = buildSubjectFromEntity(entityType, entity);
   const access = accessFrom(ctx);

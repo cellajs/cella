@@ -2,7 +2,7 @@ import { checkAccess } from 'shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserContext } from '#/core/context';
 import { resolveEntity } from '#/modules/entities/entities-queries';
-import { getValidChannel, resolveChannelInScope } from '#/permissions/get-valid-channel';
+import { getValidChannel, resolveChannelInTenant } from '#/permissions/get-valid-channel';
 
 vi.mock('#/modules/entities/entities-queries', () => ({ resolveEntity: vi.fn() }));
 vi.mock('shared', async (importOriginal) => ({
@@ -61,9 +61,9 @@ describe('getValidChannel refusals', () => {
     await expect(getValidChannel(member, org, 'organization', 'read')).resolves.toEqual({ entity: draft, membership: null });
   });
 
-  it('resolveChannelInScope returns the row in scope without consulting the engine', async () => {
+  it('resolveChannelInTenant returns the row in scope without consulting the engine', async () => {
     vi.mocked(resolveEntity).mockResolvedValue(organization as never);
-    await expect(resolveChannelInScope(ctx({ tenantId: tenant }), org, 'organization')).resolves.toEqual(organization);
+    await expect(resolveChannelInTenant(ctx({ tenantId: tenant }), org, 'organization')).resolves.toEqual(organization);
     expect(checkAccess).not.toHaveBeenCalled();
   });
 });

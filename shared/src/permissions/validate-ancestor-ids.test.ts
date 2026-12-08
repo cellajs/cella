@@ -1,5 +1,5 @@
 import type { AncestorChannelIds, SubjectForPermission } from 'shared';
-import { hierarchy, MissingAncestorError, validateAncestorScope } from 'shared';
+import { hierarchy, MissingAncestorError, validateAncestorIds } from 'shared';
 import { describe, expect, it } from 'vitest';
 
 const buildRawSubject = (
@@ -15,7 +15,7 @@ const buildRawSubject = (
   return { entityType, id: 'test-id', channelIds: channelIds as AncestorChannelIds };
 };
 
-describe('shared validateAncestorScope', () => {
+describe('shared validateAncestorIds', () => {
   const productWithAncestors = hierarchy.productTypes.find((t) => hierarchy.getOrderedAncestors(t).length > 0);
 
   if (!productWithAncestors) throw new Error('No product entity types with ancestors found: hierarchy config may be empty');
@@ -23,16 +23,16 @@ describe('shared validateAncestorScope', () => {
   const firstAncestor = hierarchy.getOrderedAncestors(productWithAncestors)[0];
 
   it('passes when all ancestor IDs are present', () => {
-    expect(() => validateAncestorScope(buildRawSubject(productWithAncestors))).not.toThrow();
+    expect(() => validateAncestorIds(buildRawSubject(productWithAncestors))).not.toThrow();
   });
 
   it('passes when an ancestor ID is explicitly null (intentionally unscoped)', () => {
-    expect(() => validateAncestorScope(buildRawSubject(productWithAncestors, { [firstAncestor]: null }))).not.toThrow();
+    expect(() => validateAncestorIds(buildRawSubject(productWithAncestors, { [firstAncestor]: null }))).not.toThrow();
   });
 
   it('throws MissingAncestorError when an ancestor ID is undefined', () => {
     try {
-      validateAncestorScope(buildRawSubject(productWithAncestors, { [firstAncestor]: undefined }));
+      validateAncestorIds(buildRawSubject(productWithAncestors, { [firstAncestor]: undefined }));
       expect.unreachable('Expected MissingAncestorError to be thrown');
     } catch (e) {
       expect(e).toBeInstanceOf(MissingAncestorError);

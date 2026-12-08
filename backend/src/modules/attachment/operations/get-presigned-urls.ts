@@ -3,7 +3,7 @@ import {
   type Access,
   appConfig,
   buildSubjectFromEntity,
-  checkAccessBatch,
+  checkAccessPerRow,
   isUnpublishedDraft,
   type ProductEntityType,
   type SubjectForPermission,
@@ -41,7 +41,7 @@ export function readableAttachmentIds(
   hosts: ReadonlyMap<string, SubjectForPermission> = new Map(),
 ): Set<string> {
   const subjects = rows.map((row) => buildSubjectFromEntity('attachment', row));
-  const results = checkAccessBatch(access, 'read', subjects, hosts);
+  const results = checkAccessPerRow(access, 'read', subjects, hosts);
   return new Set(rows.filter((row) => results.get(row.id)?.allowed === true).map((row) => row.id));
 }
 

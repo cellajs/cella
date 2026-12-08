@@ -4,7 +4,7 @@ import { AppError } from '#/core/error';
 import { checkPreconditions } from '#/core/preconditions';
 import { baseDb } from '#/db/db';
 import { tenantRead } from '#/db/tenant-context';
-import { requestScope } from '#/db/utils/request-scope';
+import { requestOrganization } from '#/db/utils/request-organization';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { accessFrom } from '#/permissions/access';
 import { assertNotArchived } from '#/permissions/archive';
@@ -17,8 +17,8 @@ export interface ValidProductResult<K extends ProductEntityType> {
 
 /**
  * Checks whether the user may perform `action` on a product entity resolved by `id`. Every product carries `tenantId`
- * and `organizationId`, and the row must match the request scope set by the guard chain, so the answer is the same
- * with RLS bypassed. System-admin bypass sits inside `checkAccess` and never widens that scope.
+ * and `organizationId`, and the row must match the tenant and organization the guard chain set: the answer is the
+ * same with RLS bypassed. System-admin bypass sits inside `checkAccess` and never reads outside them.
  *
  * `forUpdate` locks the row until the caller's transaction ends. An update that merges its change with the stored row
  * (field timestamps, list deltas) reads it this way: without the lock two overlapping updates each merge with the row
@@ -36,7 +36,7 @@ export const getValidProduct = async <K extends ProductEntityType>(
   { forUpdate = false, ignoreArchive = false }: { forUpdate?: boolean; ignoreArchive?: boolean } = {},
 ): Promise<ValidProductResult<K>> => {
   // Product routes run behind tenantGuard + orgGuard; a route defined without them is a bug, not a request error.
-  const { tenantId, organizationId } = requestScope(ctx, entityType);
+  const { tenantId, organizationId } = requestOrganization(ctx, entityType);
 
   // A lock lasts as long as its transaction, and the read below opens a read-only one of its own.
   if (forUpdate && ctx.var.db === baseDb) throw new Error('getValidProduct: forUpdate needs the transaction of the write it guards');
@@ -47,7 +47,7 @@ export const getValidProduct = async <K extends ProductEntityType>(
   });
 
   // Missing, soft-deleted, foreign-tenant, foreign-organization and unreadable rows, another's draft among them, all read
-  // as the same 404, so a row's existence is never revealed outside its scope.
+  // as the same 404: a row's existence is never revealed outside its organization.
   const notFound = () => new AppError(404, 'not_found', 'warn', { entityType });
   if (!entity || entity.organizationId !== organizationId) throw notFound();
 

@@ -13,7 +13,7 @@ import { myMembershipsQueryOptions } from '~/modules/me/query';
 
 /**
  * The grants a channel's tabs gate on: `update` (settings), which an archived channel keeps for unarchiving, and
- * `people` (members). `can` answers without the archive veto.
+ * `people` (members). `can` answers without the archive rule.
  */
 export const channelTabGrants = (
   can: (action: EntityActionType, entityType: EntityType, row: CanRow) => boolean,

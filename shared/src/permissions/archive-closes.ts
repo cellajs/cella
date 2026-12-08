@@ -7,7 +7,7 @@ import type { SubjectForPermission } from './engine/types.ts';
  * channel ids. Every ancestor of the subject counts: an archived channel closes everything below it. A channel's own
  * row counts for a change of it, never for its own delete, and the organization is never archived.
  */
-export const archiveVeto = (
+export const archiveCloses = (
   action: EntityActionType,
   subject: SubjectForPermission,
   archivedIds: ReadonlySet<string>,

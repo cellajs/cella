@@ -7,7 +7,7 @@ import { shareCodeLength } from 'shared/share-link';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { tenantContext } from '#/db/tenant-context';
-import { requestScopeWhere } from '#/db/utils/request-scope';
+import { requestOrganizationWhere } from '#/db/utils/request-organization';
 import { servedRow } from '#/db/utils/served-columns';
 import { hasShareColumns, type ShareTable } from '#/db/utils/share-columns';
 import { withActorRef } from '#/modules/actors/actor-refs';
@@ -52,7 +52,7 @@ const storedShare = async (txCtx: ActorContext, table: ShareTable, id: string) =
   const [stored] = await txCtx.var.db
     .select({ shareCode: table.shareCode, sharedBy: table.sharedBy, shareEndsAt: table.shareEndsAt })
     .from(table)
-    .where(and(eq(table.id, id), requestScopeWhere(txCtx, table)));
+    .where(and(eq(table.id, id), requestOrganizationWhere(txCtx, table)));
   return { shareCode: textOrNull(stored?.shareCode), sharedBy: textOrNull(stored?.sharedBy), shareEndsAt: textOrNull(stored?.shareEndsAt) };
 };
 

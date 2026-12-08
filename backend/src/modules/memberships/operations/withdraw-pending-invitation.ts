@@ -2,7 +2,7 @@ import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { writeTransaction } from '#/db/write-transaction';
 import { deleteInvitations, findInvitationInOrg } from '#/modules/memberships/invitations-queries';
-import { assertManagesMember, countedRole } from '#/permissions/role-grant';
+import { assertManagesMember, countedRole } from '#/permissions/role-assignment';
 import { log } from '#/utils/logger';
 
 /**

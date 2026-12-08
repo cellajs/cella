@@ -18,9 +18,9 @@ const scopes: Record<string, unknown> = {
   member: 'all',
   author: [{ channelType: 'organization', channelIds: new Set(['org-1']), condition: 'own', homeOnly: false }],
 };
-vi.mock('#/permissions/read-scope', async (importOriginal) => ({
+vi.mock('#/permissions/read-grants', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  readScopeOf: (access: { actorId: string }) => scopes[access.actorId],
+  readGrantsOf: (access: { actorId: string }) => scopes[access.actorId],
 }));
 
 const adminRole = hierarchy.getMostPrivilegedRole('organization');

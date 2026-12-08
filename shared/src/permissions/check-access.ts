@@ -5,7 +5,7 @@ import type { AccessScope } from './access-scopes.ts';
 import { bindingOf, boundHostIdOf, unboundSubject } from './bound-rows.ts';
 import { type EngineAccess, getAllDecisions, getDecisionsForAccesses, hidesProductDraft } from './engine/check.ts';
 import { resolveHierarchy } from './engine/resolve-hierarchy.ts';
-import { mayGrantRole, type RoleGrant } from './engine/role-grant.ts';
+import { mayAssignRole, type RoleAssignment } from './engine/role-assignment.ts';
 import type { AccessMembership, PermissionCheckOptions, SubjectForPermission } from './engine/types.ts';
 
 /**
@@ -22,8 +22,8 @@ type ActorFields = { actorId: string; isSystemAdmin?: boolean; scopes: readonly 
 export type Access<T extends AccessMembership = AccessMembership> = (ActorFields & { memberships: T[] }) | { visitor: true; shareCode?: string };
 
 /**
- * The scope mask: a scoped API key or access token (one with `scopes`) may do less than its actor's grants allow,
- * never more. Unscoped access (a session, or `scopes: null`) passes untouched. A key or token whose scopes leave out
+ * The access scopes: an API key or access token that holds some (`scopes`) may do less than its actor's grants allow,
+ * never more. Access without any (a session, or `scopes: null`) passes untouched. A key or token whose scopes leave out
  * `user:read` reads no one.
  */
 export const scopeAllows = (access: Access, entityType: EntityType, action: EntityActionType): boolean =>
@@ -44,8 +44,8 @@ export interface PermissionResult<T extends AccessMembership = AccessMembership>
 /** The product bindings a check reads: the app's own (`undefined`), or a test's own through `checksUnderBindings`. */
 type Bindings = readonly ProductBinding[] | undefined;
 
-// Every entry point injects the same visitor views and reads elevation off the app's hierarchy. SQL collection
-// predicates are the tested database-side projection of the same decisions.
+// Every entry point injects the same visitor views and reads elevation off the app's hierarchy. A list's SQL filter
+// is built from the same grants these decisions read.
 const accessOptions = <T extends AccessMembership>(engineAccess: EngineAccess<T>, productBindings: Bindings): PermissionCheckOptions => ({
   visitorViews,
   actorId: engineAccess.actorId,
@@ -160,12 +160,12 @@ export const checkAccess = <T extends AccessMembership>(
   host: SubjectForPermission | null = null,
 ): PermissionResult<T> => decide(undefined, access, action, subject, host);
 
-/** Whether the actor may hand out a role on a channel under the configured policies: `mayGrantRole`'s rule. */
-export const checkRoleGrant = <T extends AccessMembership>(access: Access<T>, grant: RoleGrant): boolean => {
+/** Whether the actor may hand out a role on a channel under the configured policies: `mayAssignRole`'s rule. */
+export const checkRoleAssignment = <T extends AccessMembership>(access: Access<T>, assignment: RoleAssignment): boolean => {
   const engineAccess = toEngineAccess(access);
   const options = accessOptions(engineAccess, undefined);
-  const allows = (memberships: T[]) => getAllDecisions(policyMatrix, memberships, grant.subject, options).can[grant.action];
-  return mayGrantRole(engineAccess.memberships, grant, allows, options);
+  const allows = (memberships: T[]) => getAllDecisions(policyMatrix, memberships, assignment.subject, options).can[assignment.action];
+  return mayAssignRole(engineAccess.memberships, assignment, allows, options);
 };
 
 /**
@@ -173,7 +173,7 @@ export const checkRoleGrant = <T extends AccessMembership>(access: Access<T>, gr
  * it, through its host in `hosts`, keyed by host id: a bound row whose host is absent is refused.
  * @returns Keyed by subject id, or `_idx:<position>` for a subject without one.
  */
-export const checkAccessBatch = <T extends AccessMembership>(
+export const checkAccessPerRow = <T extends AccessMembership>(
   access: Access<T>,
   action: EntityActionType,
   subjects: SubjectForPermission[],
@@ -185,7 +185,7 @@ export const checkAccessBatch = <T extends AccessMembership>(
  * `host`. An access whose memberships the engine cannot read is denied alone.
  * @returns Whether each access may take the action, in their order.
  */
-export const checkAccessFanout = (
+export const checkAccessPerActor = (
   accesses: Access[],
   action: EntityActionType,
   subject: SubjectForPermission,
@@ -200,13 +200,13 @@ export const checksUnderBindings = (productBindings: readonly ProductBinding[]) 
     subject: SubjectForPermission,
     host: SubjectForPermission | null = null,
   ): PermissionResult<T> => decide(productBindings, access, action, subject, host),
-  checkAccessBatch: <T extends AccessMembership>(
+  checkAccessPerRow: <T extends AccessMembership>(
     access: Access<T>,
     action: EntityActionType,
     subjects: SubjectForPermission[],
     hosts: ReadonlyMap<string, SubjectForPermission> = new Map(),
   ): Map<string, PermissionResult<T>> => decideBatch(productBindings, access, action, subjects, hosts),
-  checkAccessFanout: (
+  checkAccessPerActor: (
     accesses: Access[],
     action: EntityActionType,
     subject: SubjectForPermission,

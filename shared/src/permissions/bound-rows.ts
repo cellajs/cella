@@ -19,7 +19,7 @@ const hostIdIn = (entityType: string, row: Record<string, unknown> | undefined, 
 
 /**
  * The id of the host row a subject's row names. Null for a type no product binding names, a row that names no host, or
- * a subject without a row, which describes the type's rows that are not bound: a collection scope or a create button
+ * a subject without a row, which describes the type's rows that are not bound: a list filter or a create button
  * asks about one. Undefined for a row that leaves the binding column out or holds no string in it, which the engine
  * refuses: it cannot tell a bound row from one that is not.
  */

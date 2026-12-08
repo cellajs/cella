@@ -57,7 +57,7 @@ const getMembershipIndex = <T extends AccessMembership>(memberships: readonly T[
   return index;
 };
 
-/** Indexes one entity type's policies by channel type and role: the matrix's one reader, for the engine and the list scopes alike. */
+/** Indexes one entity type's policies by channel type and role: the matrix's one reader, for the row check and a list's filter alike. */
 export const buildPolicyIndex = (policies: PolicyMatrix, entityType: EntityType): PolicyIndex => {
   const index: PolicyIndex = new Map();
   const entityPolicies = policies[entityType] ?? [];
@@ -94,34 +94,34 @@ export const hidesProductDraft = (subject: SubjectForPermission, actorId: string
   hierarchy.isProduct(subject.entityType) && isDraftRow(subject, hierarchy) && (!actorId || subject.createdBy !== actorId);
 
 /**
- * One slice of what memberships allow on the rows of an entity type: the rows whose `channelType` id is in
- * `channelIds`. A `condition` bounds them to the rows it matches. `homeOnly`, set for a role the hierarchy does not
+ * What one role gives on the rows of an entity type, in the channels it is held in: the rows whose `channelType` id is
+ * in `channelIds`. A `condition` bounds them to the rows it matches. `homeOnly`, set for a role the hierarchy does not
  * elevate, bounds them to the rows homed at `channelType`: those that carry no id of a channel below it.
  */
-export interface ActionScope {
+export interface Grant {
   channelType: ChannelEntityType;
   channelIds: ReadonlySet<string>;
   condition?: RowConditionName;
   homeOnly: boolean;
 }
 
-/** The scopes of each action on one entity type, OR-combined: an action without one is denied. */
-export type ScopesByAction = Record<EntityActionType, ActionScope[]>;
+/** The grants for each action on one entity type, OR-combined: an action without one is denied. */
+export type GrantsByAction = Record<EntityActionType, Grant[]>;
 
 /**
  * The matrix's one reader of memberships: what they allow on an entity type, per action. A membership counts on the
  * channels of `channels` alone, through the cell of its role. A product or `user` row lies at a home channel, and a
  * role that `hierarchy.elevatedGrants` does not hold reaches only the rows homed at its own channel; a channel row
- * counts every membership above it. The single-row check and the SQL of a list both read these scopes.
+ * counts every membership above it. The single-row check and the SQL of a list both read these grants.
  */
-const scopesOf = (
+const grantsFrom = (
   policyIndex: PolicyIndex,
   heldRoles: Iterable<RoleChannels>,
   entityType: EntityType,
   channels: readonly ChannelEntityType[],
   hierarchy: EntityHierarchy,
-): ScopesByAction => {
-  const scopes = createActionRecord((): ActionScope[] => []);
+): GrantsByAction => {
+  const grants = createActionRecord((): Grant[] => []);
   const isHomed = entityType !== channels[0];
   for (const { channelType, role, channelIds } of heldRoles) {
     // Missing policy rows deny by default, like omitted actions.
@@ -131,36 +131,36 @@ const scopesOf = (
     const homeOnly = isHomed && channelType !== channels[0] && !hierarchy.elevatedGrants.has(`${channelType}:${role}`);
     for (const action of appConfig.entityActions) {
       const cell = cells[action];
-      if (cell !== 0) scopes[action].push({ channelType, channelIds, ...(isRowCondition(cell) && { condition: cell }), homeOnly });
+      if (cell !== 0) grants[action].push({ channelType, channelIds, ...(isRowCondition(cell) && { condition: cell }), homeOnly });
     }
   }
-  return scopes;
+  return grants;
 };
 
 /**
- * What `memberships` allow on `entityType`, per action, under `policies`: the scopes a list compiles to SQL. Neither the
- * system admin bypass nor a key's scope mask is in them.
+ * What `memberships` allow on `entityType`, per action, under `policies`: the grants a list turns into SQL. Neither the
+ * system admin bypass nor a key's access scopes are in them.
  * @throws Error for a membership `validateMembership` refuses.
  */
-export const resolveScopes = (
+export const grantsOf = (
   policies: PolicyMatrix,
   memberships: readonly AccessMembership[],
   entityType: EntityType,
   overrides?: HierarchyOverrides,
-): ScopesByAction => {
+): GrantsByAction => {
   const { hierarchy, orderedChannels } = resolveHierarchy(overrides);
   const heldRoles = getMembershipIndex(memberships).byRole.values();
-  return scopesOf(buildPolicyIndex(policies, entityType), heldRoles, entityType, orderedChannels(entityType), hierarchy);
+  return grantsFrom(buildPolicyIndex(policies, entityType), heldRoles, entityType, orderedChannels(entityType), hierarchy);
 };
 
 /**
- * One subject's decision from the scopes of its type, on `channels` (most specific first). Named row conditions are
+ * One subject's decision from the grants on its type, on `channels` (most specific first). Named row conditions are
  * matched against the subject's row fields. A draft product decides as missing to all but its author; a draft channel
  * to all but a member of it and whoever may update it.
  */
 const decide = <T extends AccessMembership>(
   index: MembershipIndex<T>,
-  scopes: ScopesByAction,
+  grants: GrantsByAction,
   subject: SubjectForPermission,
   channels: readonly ChannelEntityType[],
   hierarchy: EntityHierarchy,
@@ -184,12 +184,12 @@ const decide = <T extends AccessMembership>(
   // A product or `user` subject lies at a home channel, the first it carries an id of; a channel subject is its own.
   const isHomedSubject = subject.entityType !== primaryChannel;
   const homeChannel = isHomedSubject ? channels.find((channelType) => getSubjectChannelId(subject, channelType)) : undefined;
-  const admits = ({ channelType, channelIds, condition, homeOnly }: ActionScope): boolean => {
+  const admits = ({ channelType, channelIds, condition, homeOnly }: Grant): boolean => {
     const channelId = getSubjectChannelId(subject, channelType);
     if (!channelId || !channelIds.has(channelId) || (homeOnly && channelType !== homeChannel)) return false;
     return !condition || matchesRowCondition(condition, conditionRow, conditionActor);
   };
-  const can: Record<EntityActionType, boolean> = createActionRecord((action) => scopes[action].some(admits));
+  const can: Record<EntityActionType, boolean> = createActionRecord((action) => grants[action].some(admits));
 
   // A share widens only a visitor's read, of the one row whose code they present.
   if (visitorViews?.[subject.entityType] && matchesRowCondition('shared', conditionRow, conditionActor)) can.read = true;
@@ -239,17 +239,17 @@ export function getAllDecisions<T extends AccessMembership>(
   const index = getMembershipIndex(memberships);
   const engineOptions = options ?? {};
 
-  // Resolved once per entity type of the call: its scopes and the channels its memberships sit on.
-  const perEntityType = new Map<EntityType, { scopes: ScopesByAction; channels: ChannelEntityType[] }>();
+  // Resolved once per entity type of the call: its grants and the channels its memberships sit on.
+  const perEntityType = new Map<EntityType, { grants: GrantsByAction; channels: ChannelEntityType[] }>();
   const decideOne = (subject: SubjectForPermission): PermissionDecision<T> => {
     let resolved = perEntityType.get(subject.entityType);
     if (!resolved) {
       const channels = orderedChannels(subject.entityType);
       const policyIndex = buildPolicyIndex(policies, subject.entityType);
-      resolved = { scopes: scopesOf(policyIndex, index.byRole.values(), subject.entityType, channels, hierarchy), channels };
+      resolved = { grants: grantsFrom(policyIndex, index.byRole.values(), subject.entityType, channels, hierarchy), channels };
       perEntityType.set(subject.entityType, resolved);
     }
-    return decide(index, resolved.scopes, subject, resolved.channels, hierarchy, engineOptions);
+    return decide(index, resolved.grants, subject, resolved.channels, hierarchy, engineOptions);
   };
 
   if (!Array.isArray(subjects)) return decideOne(subjects);
@@ -285,7 +285,7 @@ export const getDecisionsForAccesses = <T extends AccessMembership>(
     } catch {
       return allActionsDenied;
     }
-    const scopes = scopesOf(policyIndex, index.byRole.values(), subject.entityType, channels, hierarchy);
-    return decide(index, scopes, subject, channels, hierarchy, { ...options, actorId, isSystemAdmin, shareCode }).can;
+    const grants = grantsFrom(policyIndex, index.byRole.values(), subject.entityType, channels, hierarchy);
+    return decide(index, grants, subject, channels, hierarchy, { ...options, actorId, isSystemAdmin, shareCode }).can;
   });
 };

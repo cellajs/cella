@@ -103,7 +103,7 @@ When an update moves rows where a subscriber can no longer read them, that subsc
 | --- | --- | --- |
 | `ok` | The user reads every row of the type in the organization | Use the frontier and range fetches |
 | `opaque` | The user reads some rows: its grants reach part of the organization or carry a row condition | Reveal no numbers. Refetch the cached lists on screen and mark the others to refetch when opened. |
-| `forbidden` | User has no readable scope in the organization | Drop the view |
+| `forbidden` | User reads nothing of the type in the organization | Drop the view |
 
 ### Shared answers
 
@@ -111,7 +111,7 @@ Shared answers keep a `change` from costing one database read per reader. Say 50
 
 With shared answers, every fetch passes the guards as any request does. The first fetch of a **read class** reads the database, and the others of that class take its answer without reading it or spending read budget. Three rules keep that safe:
 
-- A read class holds the reader's read scope, its roles in the organization and the scope mask of its API key or token. Readers who differ in any of them never share an answer.
+- A read class holds the reader's read grants, its roles in the organization and the access scopes of its API key or token. Readers who differ in any of them never share an answer.
 - A kept answer serves only the URL it was read under, lasts seconds and never outlives a write of its tenant: the writer's next fetch reads the database.
 - A product list route opts in with `xCache` only when its answer to a range fetch depends on the read class and the URL alone: no row carries a field that differs per user.
 

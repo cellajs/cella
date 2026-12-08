@@ -21,7 +21,7 @@ import { type OrganizationModel, organizationsTable } from '#/modules/organizati
 import { adminDb, createTestOrganization } from '../../tests/helpers';
 import { clearSecurityTestData } from '../../tests/security/helpers';
 import { getValidChannel } from './get-valid-channel';
-import { readableChannelsWhere } from './read-scope';
+import { readableChannelsWhere } from './read-grants';
 import { readableRowsWhere } from './readable-rows';
 import { actorMembership } from './tests/actor-membership';
 

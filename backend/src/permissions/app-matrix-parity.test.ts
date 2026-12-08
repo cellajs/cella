@@ -6,7 +6,7 @@ import { configurePolicyMatrix, getAllDecisions, inRoleOrder } from 'shared/test
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getSeedDb } from '#/db/db';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
-import { productRowsWhere, readScopeOf } from './read-scope';
+import { productRowsWhere, readGrantsOf } from './read-grants';
 
 const seedDb = getSeedDb();
 
@@ -180,7 +180,7 @@ describe.each([projectsMatrixFixture, coursesMatrixFixture])('$name matrix: the 
         return getAllDecisions(policies, 'visitor' in access ? [] : access.memberships, subject, options).can.read;
       });
 
-      const scope = readScopeOf(access, product as ProductEntityType, rootId, rules);
+      const scope = readGrantsOf(access, product as ProductEntityType, rootId, rules);
       const where = productRowsWhere(scope, table, product, access, rootId, rules).listed;
       const sqlIds = (await seedDb.select({ id: table.id }).from(table).where(where)).map(({ id }) => id).sort();
 

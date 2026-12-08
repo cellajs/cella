@@ -20,7 +20,7 @@ import type { OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { accessFrom, withoutScopes } from '#/permissions/access';
 import { canCreateEntity } from '#/permissions/can-create';
-import { resolveChannelInScope } from '#/permissions/get-valid-channel';
+import { resolveChannelInTenant } from '#/permissions/get-valid-channel';
 import { validUuidSchema } from '#/schemas';
 import type { EntityModel } from '#/tables';
 
@@ -114,11 +114,11 @@ interface ResolvePlacementOptions extends HierarchyOverrides {
 }
 
 /**
- * The home as the actor's grants read it, without the scope mask of an API key or access token: the writer names the
+ * The home as the actor's grants read it, without the access scopes of an API key or access token: the writer names the
  * home, and the create check that follows holds the mask for the product type.
  */
 const resolveReadableHome = async (ctx: OrgContext, id: string, type: ChannelEntityType) => {
-  const entity = await resolveChannelInScope(ctx, id, type);
+  const entity = await resolveChannelInTenant(ctx, id, type);
   const { allowed } = checkAccess(withoutScopes(accessFrom(ctx)), 'read', buildSubjectFromEntity(type, entity));
   if (!allowed) throw new AppError(404, 'not_found', 'warn', { entityType: type });
   return entity;
@@ -131,8 +131,8 @@ const resolveReadableHome = async (ctx: OrgContext, id: string, type: ChannelEnt
  * null, and without an id the row lives in the organization (`home` is null) where the hierarchy allows it.
  * @returns The ancestor columns to write on the row, and its home.
  * @throws AppError 400 `ambiguous_placement` or `home_required` for an input {@link validatePlacement} refuses, so the
- * columns hold what their type says without the schema check; 404 `not_found` for a home that does not exist in the request
- * scope or that the caller cannot read, alike; 403 when the caller reads the home and may not create the row there
+ * columns hold what their type says without the schema check; 404 `not_found` for a home that does not exist in the request's
+ * tenant or that the caller cannot read, alike; 403 when the caller reads the home and may not create the row there
  * ({@link canCreateEntity}).
  */
 export const resolvePlacement = async <T extends ProductEntityType>(

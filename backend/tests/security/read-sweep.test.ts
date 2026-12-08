@@ -5,7 +5,7 @@ import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { appGateExceptions } from '#/core/gate-exceptions.app';
 import { getAdminDb } from '#/db/db';
-import { hasPublishedAt } from '#/db/utils/published-predicate';
+import { hasPublishedAt } from '#/db/utils/draft-rows';
 import { buildInsertableProduct } from '#/mocks';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { entityTables, getEntityTable } from '#/tables';

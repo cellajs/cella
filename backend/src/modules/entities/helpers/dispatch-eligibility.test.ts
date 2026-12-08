@@ -18,13 +18,13 @@ vi.mock('shared', async (importOriginal) => {
     channels.organization[hierarchy.getMostPrivilegedRole('organization')]({ read: 1 });
     channels.organization[hierarchy.getDefaultRole('organization')]({ read: 'own' });
   });
-  const checkAccessFanout = (accesses: Access[], action: EntityActionType, subject: SubjectForPermission) =>
+  const checkAccessPerActor = (accesses: Access[], action: EntityActionType, subject: SubjectForPermission) =>
     getDecisionsForAccesses(
       policies,
       accesses.map((access) => ('visitor' in access ? { memberships: [] } : access)),
       subject,
     ).map((can) => can[action]);
-  return { ...shared, checkAccessFanout };
+  return { ...shared, checkAccessPerActor };
 });
 
 /**

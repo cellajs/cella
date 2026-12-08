@@ -1,4 +1,4 @@
-import { type Access, buildSubjectFromEntity, checkAccess, checkRoleGrant, hierarchy } from 'shared';
+import { type Access, buildSubjectFromEntity, checkAccess, checkRoleAssignment, hierarchy } from 'shared';
 import type { ActorBinding } from '#/core/context';
 import { AppError } from '#/core/error';
 import type { ServiceAccountModel } from '#/modules/service-accounts/service-accounts-db';
@@ -25,5 +25,5 @@ export const mayManageServiceAccount = (
   role: string,
 ): boolean => {
   const subject = buildSubjectFromEntity('organization', organization);
-  return checkAccess(access, 'update', subject).allowed && checkRoleGrant(access, { subject, role, action: 'update' });
+  return checkAccess(access, 'update', subject).allowed && checkRoleAssignment(access, { subject, role, action: 'update' });
 };

@@ -12,7 +12,7 @@ import { type ChannelCounts, countsAsSeenBy } from '#/modules/entities/helpers/c
 import { productCountersTable } from '#/modules/entities/product-counters-db';
 import { syncStateTable } from '#/modules/entities/sync-state-db';
 import { accessFrom } from '#/permissions/access';
-import type { ChannelRow } from '#/permissions/reads-whole-subtree';
+import type { ChannelRow } from '#/permissions/read-grants';
 import type { EntityModel, ResolvableTable, TableWithIdAndSlug } from '#/tables';
 import { getEntityTable } from '#/tables';
 

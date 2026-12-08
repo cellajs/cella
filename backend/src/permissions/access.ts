@@ -19,7 +19,7 @@ export const membershipActorVars = <B extends ActorBinding>(personId: string, me
 });
 
 /**
- * Actor AND grants in one object for every check and read scope. Hand-assembling one risks pairing one
+ * Actor AND grants in one object for every check and list read. Hand-assembling one risks pairing one
  * actor's grants with another's identity. A share code counts for a visitor alone: an actor's access drops it.
  */
 export const accessFrom = (ctx: AccessContext): Access<ActorBinding> =>
@@ -36,5 +36,5 @@ export const accessFrom = (ctx: AccessContext): Access<ActorBinding> =>
 export const withoutSystemAdmin = (access: Access<ActorBinding>): Access<ActorBinding> =>
   'visitor' in access ? access : { ...access, isSystemAdmin: false };
 
-/** The access without the scope mask of its API key or access token: the actor's grants alone decide. */
+/** The access without the access scopes of its API key or access token: the actor's grants alone decide. */
 export const withoutScopes = (access: Access<ActorBinding>): Access<ActorBinding> => ('visitor' in access ? access : { ...access, scopes: null });

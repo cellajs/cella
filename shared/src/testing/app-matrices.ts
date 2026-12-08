@@ -3,7 +3,7 @@ import { createEntityHierarchy, createRoleRegistry, type EntityHierarchy } from 
 import { configurePermissions, type PermissionsConfigResult, type PolicyCallback, type PolicyCellInput } from '../permissions/index.ts';
 
 // Two hierarchies and policy matrices copied from apps built on the template. Only such hierarchies produce the
-// intermediate, home-scoped and conditional read scopes, so the scope compiler is proven against them.
+// in-between, home-only and conditional read grants: the list SQL is proven against them.
 
 type Cells = Partial<Record<EntityActionType, PolicyCellInput>>;
 type Channels<C extends string, R extends string> = Record<C, Record<R, (cells: Cells) => void>>;

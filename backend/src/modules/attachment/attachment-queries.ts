@@ -7,7 +7,7 @@ import { preconditionWhere } from '#/core/preconditions';
 import { channelTables } from '#/db/channel-tables.app';
 import { imageColumns } from '#/db/storage-columns';
 import { exactTotal, type ListTotalSource, resolveListTotal } from '#/db/utils/list-total';
-import { requestScopeWhere } from '#/db/utils/request-scope';
+import { requestOrganizationWhere } from '#/db/utils/request-organization';
 import { servedColumns } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import { attachmentsTable, type InsertAttachmentModel } from '#/modules/attachment/attachment-db';
@@ -20,8 +20,8 @@ import { pick } from '#/utils/pick';
 import { type SeqRange, seqRangeRead } from '#/utils/seq-range';
 import { searchFilter } from '#/utils/sql';
 
-// Every attachment read and write below carries the request's tenant + organization predicate, so the result is the
-// same with RLS bypassed; the RLS transaction wrappers stay the backstop.
+// Every attachment read and write below carries the request's tenant + organization filter: the result is the same
+// with RLS bypassed, and the RLS transaction wrappers stay the backstop.
 
 /** Inserts the rows and returns those it inserted: a row whose id exists is skipped and absent from the result. */
 export const insertAttachments = async (ctx: DbContext, { attachments }: { attachments: InsertAttachmentModel[] }) =>
@@ -35,7 +35,7 @@ export const updateAttachment = async (ctx: ActorContext, { id, values }: { id: 
   const [updated] = await ctx.var.db
     .update(attachmentsTable)
     .set(values)
-    .where(and(eq(attachmentsTable.id, id), requestScopeWhere(ctx, attachmentsTable), preconditionWhere(ctx, attachmentsTable)))
+    .where(and(eq(attachmentsTable.id, id), requestOrganizationWhere(ctx, attachmentsTable), preconditionWhere(ctx, attachmentsTable)))
     .returning();
   return updated;
 };
@@ -45,7 +45,7 @@ export const findAttachmentsByIds = async (ctx: ActorContext, { ids }: { ids: st
   ctx.var.db
     .select()
     .from(attachmentsTable)
-    .where(and(inArray(attachmentsTable.id, ids), requestScopeWhere(ctx, attachmentsTable), isNull(attachmentsTable.deletedAt)));
+    .where(and(inArray(attachmentsTable.id, ids), requestOrganizationWhere(ctx, attachmentsTable), isNull(attachmentsTable.deletedAt)));
 
 /** `findAttachmentsByIds` for a read without a request scope, such as a visitor's: the scope comes as arguments. */
 export const findLiveAttachmentsIn = async (
@@ -68,10 +68,10 @@ const attachmentOrderColumns = pick(attachmentsTable, ['name', 'createdAt', 'con
 
 interface FindAttachmentsPaginatedOpts extends Pick<z.infer<typeof attachmentListQuerySchema>['orderBy'], 'sort' | 'order'> {
   organizationId: string;
-  /** The caller's request scope and read scope, from guarded context and the permission layer. */
+  /** The request's organization and the caller's read grants (`readableRowsWhere`), with the list's own filters. */
   filters: SQL[];
-  /** The read scope is the whole organization, so an unfiltered total can come from the counter. */
-  orgWide: boolean;
+  /** The caller reads the whole organization: an unfiltered total can come from the counter. */
+  wholeOrganization: boolean;
   q?: string;
   limit: number;
   offset: number;
@@ -86,7 +86,7 @@ interface FindAttachmentsPaginatedOpts extends Pick<z.infer<typeof attachmentLis
  */
 export const findAttachmentsPaginated = async (ctx: ActorContext, opts: FindAttachmentsPaginatedOpts) => {
   const { db } = ctx.var;
-  const { organizationId, orgWide, q, sort, order, limit, offset, range } = opts;
+  const { organizationId, wholeOrganization, q, sort, order, limit, offset, range } = opts;
   const rangeRead = seqRangeRead(attachmentsTable, range);
   const filters = [...opts.filters, ...rangeRead.where];
 
@@ -108,7 +108,7 @@ export const findAttachmentsPaginated = async (ctx: ActorContext, opts: FindAtta
 
   const totalSource: ListTotalSource = range
     ? { kind: 'pageLength' }
-    : orgWide && !search
+    : wholeOrganization && !search
       ? { kind: 'counter', getTotal: () => getOrganizationPublishedCount(ctx, { organizationId, entityType: 'attachment' }) }
       : exactTotal(db.select({ total: count() }).from(attachmentsTable).where(whereClause));
 
@@ -179,7 +179,7 @@ export const publishDraftAttachments = async (ctx: ActorContext, { ids, now }: {
     isNull(attachmentsTable.publishedAt),
     isNull(attachmentsTable.deletedAt),
     eq(attachmentsTable.createdBy, ctx.var.actor.id),
-    requestScopeWhere(ctx, attachmentsTable, 'attachment'),
+    requestOrganizationWhere(ctx, attachmentsTable, 'attachment'),
   );
 
   const locked = await db.select().from(attachmentsTable).where(ownDrafts).for('no key update');
