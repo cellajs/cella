@@ -4,7 +4,7 @@ import { db, withRlsTx } from '../../data/db';
 
 describe('6.2 Pool behavior', () => {
   it('withRlsTx releases connection back to pool even on error', async () => {
-    // 50 iterations against a pool of 20: a leaked connection hangs the loop.
+    // 50 iterations against the default pool of 10: a leaked connection hangs the loop.
     for (let i = 0; i < 50; i++) {
       try {
         await withRlsTx('test-tenant', async (tx) => {
@@ -39,8 +39,7 @@ describe('6.2 Pool behavior', () => {
   });
 
   it('must not let the RLS context outlive its transaction: the same pooled connection answers a contextless query without it', async () => {
-    // `set_config(..., true)` scopes the settings to the transaction. Set session-wide, they would ride along on the
-    // pooled connection into whatever runs on it next.
+    // `set_config(..., true)` scopes the settings to the transaction; session-wide, they reach the next query.
     const inside = await withRlsTx('leak-tenant', async (tx) => {
       const res = await tx.execute<{ pid: number; tid: string }>(sql`SELECT pg_backend_pid() AS pid, current_setting('app.tenant_id') AS tid`);
       return res.rows[0];

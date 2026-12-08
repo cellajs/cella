@@ -32,14 +32,11 @@ const hierarchyC = toStrictHomePlan(
   buildTestEntityHierarchyPlan({ entityType: 'attachment', organizationId: orgC, makeChannelId: () => randomUUID() }),
 );
 
-/** The document a token asks for: attachmentA in its own scope unless overridden. */
 function requested(overrides: Partial<YjsDocScope>): YjsDocScope {
   return { entityType: 'attachment', entityId: attachmentA, tenantId: tenantA, organizationId: orgA, ...overrides };
 }
 
-// Exercises the real `findMemberships` / `findEntityScope` SQL and the shared permission engine
-// against Postgres, covering cross-tenant isolation. Cross-organization isolation within one tenant
-// is not representable: 1 tenant = 1 organization (organizations_tenant_id_key).
+// No test of two organizations in one tenant: `organizations_tenant_id_key` allows one per tenant.
 describe('Local entity authorization (authorizeDocument)', () => {
   assumeMemberAttachmentPolicy({ read: 1, update: 'own', delete: 'own' });
 
@@ -87,9 +84,8 @@ describe('Local entity authorization (authorizeDocument)', () => {
   });
 
   it('must not authorize a row of another tenant than the token names, on a connection RLS does not bind (defense in depth)', async () => {
-    // The relay connects as yjs_role, whose reads RLS limits to the token's tenant: under it the row is never
-    // found. On a superuser or BYPASSRLS connection string, or an app entity table without a tenant policy, the row's
-    // own tenant check is what refuses: the same authorization, over a superuser pool.
+    // Under RLS, `yjs_role` reads only the token's tenant; over a superuser pool, the row's own tenant check refuses.
+    // The superuser pool stands for a BYPASSRLS connection string or an app entity table without a tenant policy.
     const unbound = createPgConnection(testDatabaseUrl, { max: 1 });
     vi.doMock('../../data/db', () => ({
       withRlsTx: <T>(tenantId: string, fn: (tx: Tx) => Promise<T>) =>

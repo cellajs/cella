@@ -27,7 +27,6 @@ const grace = 5 * 60 * 1000;
 const fetchMock = vi.fn();
 
 let counter = 0;
-/** A verified session on a fresh document whose base holds the written seed and whose log holds two unwritten edits. */
 async function sessionWithEdits() {
   const ctx = mockScope({ entityId: `refusal-${++counter}` });
   const key = storageKey(ctx);
@@ -104,13 +103,10 @@ describe('a refused materialize keeps the edits', () => {
   });
 });
 
-/** The backend's answer to a materialize: a status, and the problem `type` its body names. */
 const answer = (status: number, type?: string) => ({ ok: status === 200, status, json: async () => ({ type }) });
 
-/** The refusal codes a socket was sent, in order. */
 const refusalsSent = (ws: MockWebSocket) => ws.sent.map(decodeRefusal).filter((code) => code !== null);
 
-/** A second socket of the session opens and sends its handshake Step1. */
 async function joinWithHandshake(ctx: ReturnType<typeof mockScope>) {
   const ws = mockWebSocket();
   joinCollab(ctx, ws as never);
@@ -131,13 +127,13 @@ describe('a document the entity refuses as it stands', () => {
     expect(readMap(storage.bases.get(key)!)).toEqual({ seed: true });
     expect(storage.logs.get(key)).toHaveLength(2);
 
-    // The same verdict again, and a refusal that can pass, change nothing the sockets were told.
+    // A repeated verdict and a transient refusal send the sockets nothing new.
     expect(await runCompaction(collab)).toBe('too-large');
     fetchMock.mockResolvedValue(answer(503));
     expect(await runCompaction(collab)).toBe('retry');
     expect(refusalsSent(ws)).toEqual([yjsRefusals.TooLarge]);
 
-    // A socket that joins while it holds: right after the generation, before the handshake's answer.
+    // A socket that joins while the verdict holds is told right after the generation, before the handshake's answer.
     const joiner = await joinWithHandshake(ctx);
     expect(frameTypes(joiner.sent)).toEqual([yjsMessageTypes.Generation, yjsMessageTypes.Refusal, yjsMessageTypes.Sync, yjsMessageTypes.Sync]);
     expect(refusalsSent(joiner)).toEqual([yjsRefusals.TooLarge]);
@@ -153,7 +149,6 @@ describe('a document the entity refuses as it stands', () => {
     expect(readMap(storage.bases.get(key)!)).toEqual({ seed: true, a: 1, b: 2 });
     expect(storage.logs.get(key)).toHaveLength(0);
 
-    // Written: a socket that joins now is told none.
     const later = await joinWithHandshake(ctx);
     expect(refusalsSent(later)).toEqual([yjsRefusals.None]);
   });
@@ -163,7 +158,7 @@ describe('a document the entity refuses as it stands', () => {
     fetchMock.mockResolvedValueOnce(answer(413, 'body_too_large'));
     expect(await runCompaction(collab)).toBe('too-large');
 
-    // A second relay on the document posts the same window and folds it first: this relay's post is taken, its fold overlaps.
+    // Another relay posts the same window and folds it first: this relay's post is taken, and its fold overlaps.
     fetchMock.mockImplementationOnce(async () => {
       storage.logs.set(key, []);
       return answer(200);

@@ -44,8 +44,8 @@ describe('compactDocument', () => {
     expect(await compactDocument(scope, null)).toBe('ok');
 
     expect(stateToBlocksJsonOrNull).toHaveBeenCalledTimes(1);
-    // Every sender of the window, newest first: the backend credits the first who may still update the entity. The
-    // server-origin row credits no one, and is named so the backend can tell the merge holds it.
+    // Senders newest first: the backend credits the first who may still update the entity.
+    // The server row credits no one; its id tells the backend the merge holds it.
     expect(postMaterialize).toHaveBeenCalledWith(scope, ['user-b', 'user-a'], '[{"type":"paragraph"}]', [server.id]);
     expect(readMap(storage.bases.get(key)!)).toEqual({ seed: true, a: 1, b: 2, server: 3 });
     expect(storage.logs.get(key)).toHaveLength(0);
