@@ -83,7 +83,9 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
   // for a membership (`membershipColumns`) commits with it.
   const writing = db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
-    await assertInvites(await withStoredMemberships({ var: { ...ctx.var, db: tx } }), { channelId, channelType }, role);
+    // Locked with the actor in one statement, in id order: the lock `insertMemberships` takes again then waits for nothing.
+    const written = [...adds, ...planned('member')].map(({ userId }) => userId);
+    await assertInvites(await withStoredMemberships({ var: { ...ctx.var, db: tx } }, written), { channelId, channelType }, role);
     const seats = {
       tenantId,
       organizationId: organization.id,

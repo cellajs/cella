@@ -42,13 +42,14 @@ interface HandleMembershipInvitationOpts {
 
 /**
  * Whether the invitation's sender may still invite at its role (`mayInvite`), judged without a request: their
- * memberships in the organization as stored, locked until the accept commits, and system power as their account holds
- * it (`findSystemPowerHolders`). A sender whose account is gone may not.
+ * memberships in the organization as stored, locked with the invitee's until the accept commits, and system power as
+ * their account holds it (`findSystemPowerHolders`). A sender whose account is gone may not.
  */
-const senderMayInvite = async (ctx: DbContext, invitation: InvitationModel, entity: MembershipEntity) => {
+const senderMayInvite = async (ctx: DbContext, invitation: InvitationModel, entity: MembershipEntity, inviteeId: string) => {
   const senderId = invitation.updatedAt === null ? invitation.createdBy : invitation.updatedBy;
   if (!senderId) return false;
-  const bindings = await lockMembershipsOfUsers(ctx, { userIds: [senderId], organizationId: invitation.organizationId });
+  const locked = await lockMembershipsOfUsers(ctx, { userIds: [senderId, inviteeId], organizationId: invitation.organizationId });
+  const bindings = locked.filter((binding) => binding.userId === senderId);
   const [power] = await findSystemPowerHolders(ctx, { userIds: [senderId] });
   const access = accessFrom({ var: { actor: { id: senderId, bindings, scopes: null }, isSystemAdmin: power !== undefined } });
   return mayInvite(access, invitation.channelType, entity, invitation.role);
@@ -110,7 +111,7 @@ export async function handleMembershipInvitationOp(
       const archivedChannelIds = await loadArchivedChannelIds(txCtx, { tenantId: invitation.tenantId, organizationId: invitation.organizationId });
       assertNotArchived({ var: { archivedChannelIds } }, 'update', buildSubjectFromEntity(invitation.channelType, entity));
 
-      if (!(await senderMayInvite(txCtx, invitation, entity))) {
+      if (!(await senderMayInvite(txCtx, invitation, entity, userId))) {
         await deleteInvitations(txCtx, { ids: [invitation.id] });
         return true;
       }

@@ -231,9 +231,10 @@ export interface MenuParentTypes {
 
 /**
  * Deletes the user's brought-along memberships in the organization that nothing brings along any more: a menu parent's
- * once they hold no membership of a menu child under it, then the organization's once they hold no other in it.
- * Checked in the deletes: a membership committed since, or a mark cleared since, keeps the row. An organization
- * membership the organization keeps as its last admin (`memberships_keep_org_admin`) stays, and loses its mark.
+ * once they hold no membership of a menu child under it, then the organization's once they hold no other in it. It
+ * first locks the user's memberships in the organization, as `insertMemberships` does, and checks in the deletes after
+ * it: a membership an insert committed, or a mark cleared since, keeps the row. An organization membership the
+ * organization keeps as its last admin (`memberships_keep_org_admin`) stays, and loses its mark.
  * @returns The memberships it deleted.
  */
 export const deleteUnheldBroughtAlongMemberships = async (
@@ -250,6 +251,7 @@ export const deleteUnheldBroughtAlongMemberships = async (
   const ended = { id: membershipsTable.id, userId: membershipsTable.userId };
 
   return writeTransaction(ctx, async ({ var: { db } }) => {
+    await lockMembershipsOfUsers({ var: { db } }, { userIds: [userId], organizationId });
     const unheldParents = menuParents.map(({ channelType, childTypes }) => {
       // Named by its database name: the column exists only where the hierarchy declares the parent's type.
       const parentIdOfChild = sql`${sql.identifier('kept')}.${sql.identifier(entityIdColumnName(channelType))}`;
