@@ -11,7 +11,7 @@ import { useColumnVisibility } from '~/modules/common/data-table/use-column-visi
 import type { Member } from '~/modules/memberships/types';
 import { UserCell } from '~/modules/user/user-cell';
 
-export const useColumns = (canUpdate: boolean, isSheet: boolean, entityType: ChannelEntityType) => {
+export const useColumns = (canUpdate: boolean, canRemove: boolean, isSheet: boolean, entityType: ChannelEntityType) => {
   const { t } = useTranslation();
 
   // A stat type whose product is switched off has no column; the last post is the first type's.
@@ -19,7 +19,7 @@ export const useColumns = (canUpdate: boolean, isSheet: boolean, entityType: Cha
   const statTypes = appConfig.memberStatProductTypes.filter((type) => isSwitchOn({ product: type }));
 
   const columns: ColumnOrColumnGroup<Member>[] = [
-    ...(canUpdate ? [CheckboxColumn] : []),
+    ...(canRemove ? [CheckboxColumn] : []),
     {
       key: 'name',
       name: t('c:name'),

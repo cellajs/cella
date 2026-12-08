@@ -91,7 +91,7 @@ A revocation reaches each holder of access within a known bound. The process tha
 | A stream after a membership delete | At the commit. Another membership write at the CDC report | `updateStreamMemberships` |
 | A stream after a session revoke or expiry, or lost system power | At the revoke in its process, else 60 s | `closeStreams`, `recheckStreamSessions` |
 | A stream after a tenant's status or sign-in policy write, or a demo's end | At the write in its process, else 60 s | `closeOrganizationStreams`, `recheckStreamSessions` |
-| A Yjs socket | 60 s after the token route last signed it a token. What was typed meanwhile is saved under the newest editor who may still update the row | `authorizeYjsEditor`, the relay's `renewToken` |
+| A Yjs socket | 90 s after the token route last signed it a token. What was typed meanwhile is saved under the newest editor who may still update the row | `authorizeYjsEditor`, the relay's `renewToken` |
 | A member's signed file URL | 2 h. It names bytes its holder could fetch when it was signed | `getSignedUrlFromKey` |
 | A file URL signed under a share | 15 min, never past the share's end | `presignSharedFilesOp` |
 | A share code | Until `~unshare` or the share's end date | `unshareProductOp`, `shareLive` |
@@ -157,14 +157,16 @@ Say your app makes projects the parent of attachments. An organization member th
 
 A membership is written through a path its channel's managers allow, such as an invitation. The only derived memberships are the ones a membership brings along above its channel: the organization's, and that of the channel the menu nests it under, where there is one.
 
-Such a row is marked `broughtAlong`, and ends after the commit that ends its holder's last membership that brings it along, a channel's delete included: for the organization's, any below it; for a menu parent's, one of its menu children under it. A membership given directly never ends this way, whatever its role, and a role change or an accepted invitation to its channel makes a marked one direct.
+Such a row is marked `broughtAlong`, and ends after the commit that ends its holder's last membership that brings it along, a channel's delete included: for the organization's, any below it; for a menu parent's, one of its menu children under it. A membership given directly never ends this way, whatever its role.
+
+A role change, an invitation of its holder to its channel and a launch from its channel's own LTI context make a marked row direct. A marked organization row that is the organization's last admin stays when it would end, and loses its mark.
 
 You declare a channel's roles from most to least privileged, the elevated ones first. The configuration refuses to load when its cells contradict that order: a later role may hold no channel or people cell an earlier one lacks, and the least role no cell of any type that another role lacks. The order decides who may grant what:
 
 - **No higher role:** nobody hands out a role above the one they hold on the channel.
 - **No higher member:** nobody demotes or removes a member who holds a role above theirs.
-- **Invitations:** checked when sent, and again at the accept for its sender, the last manager who sent, raised or released it. Refused when the accept brings a membership above the channel, at a role above the sender's. Withdrawing or resending one is checked as handing out its role, and so is inviting its address again.
-- **Lapsed invitations:** an invitation whose sender may no longer send it, judged by their stored roles and their account's system power, lapses: its accept answers as for a missing one and deletes it. Removing a member deletes their open invitations in that channel and below.
+- **Invitations:** checked when sent, and again at the accept for its sender, the last manager who sent it, resent it or invited its address again. A publish that releases it makes nobody its sender. Refused when the accept brings a membership above the channel, at a role above the sender's. Withdrawing or resending one is checked as handing out its role, and so is inviting its address again, which also gives it the role that invite names.
+- **Lapsed invitations:** an invitation whose sender may no longer send it, judged by their stored roles and their account's system power, lapses: its accept answers as for a missing one, and the accept, the invitee's list and the resend from its link delete it. Removing a member deletes their open invitations in that channel and below.
 - **Least role:** anyone may give the least-privileged role.
 - **Dropped role:** a role the configuration no longer declares is given to nobody, and its holder or invitation counts as the least role to remove, withdraw or change.
 - **Any role:** a system admin, or an elevated role above the channel.
@@ -252,7 +254,7 @@ Archiving closes a channel below the organization to writes and keeps it readabl
 
 - **No writes.** It refuses every write to itself and to the channels inside it, every create inside it and every change to a product homed in it or below, system admins included.
 - **Still readable.** It reads and streams as before. A list shows it when asked.
-- **Nobody stuck.** A member can still be removed or leave, and a share of a row in it can still end.
+- **Nobody stuck.** A member can still be removed or leave, in it and in the channels inside it, and a share of a row in it can still end.
 - **LTI tabs closed.** Its tabs of LTI tools do not open, and their LTI tools read no members there, until it is unarchived.
 - **Delete or unarchive.** Both stay possible with the matching grant, `delete` or `update`.
 - **Nested channels close with it.** Each keeps its own flag, which lists read and an unarchive of the parent leaves as it is. The archive action offers to set theirs too, with a default each app sets.
@@ -261,7 +263,7 @@ Archiving closes a channel below the organization to writes and keeps it readabl
 
 The frontend asks the permission engine only to shape the interface. The backend decides. A control calls `can(action, entityType, row)` from `useCan`, which runs `checkAccess` over the user's memberships. A control with no row, such as a create button, asks about a new row of that type homed at the channel.
 
-`useCan({ asMember: true })` leaves out the system-admin bypass, as the Yjs relay does. `useCan` also applies the archive veto from the cached channel rows. `useCan({ ignoreArchive: true })` leaves it out, for the Settings tab and the unarchive control, which must stay reachable on an archived channel.
+`useCan({ asMember: true })` leaves out the system-admin bypass, as the Yjs relay does. `useCan` also applies the archive veto from the cached channel rows. `useCan({ ignoreArchive: true })` leaves it out, for the Settings tab, the unarchive control and the removal of members, which must stay reachable on an archived channel.
 
 A channel's tabs ask the same question before a tab loads: `guardNavTabs` sends the user from a tab whose `requires` their grants lack to the first tab they allow, or to the channel's default path. When the memberships cannot be read, it lets the user through and the server decides.
 
@@ -280,7 +282,7 @@ A channel's tabs ask the same question before a tab loads: `guardNavTabs` sends 
 
 **The system-admin bypass applies to collection reads too**. **Any grant the single-row path honours must appear in lists and over SSE**.
 
-When an actor loses access during a Yjs session, the token route refuses the socket's next renewal, the socket closes within a minute, and a reconnect is authorized again.
+When an actor loses access during a Yjs session, the token route refuses the socket's next renewal, the socket closes within 90 seconds, and a reconnect is authorized again.
 
 A channel's total and newest-post times of a type reach only a reader who reads every row of that type below the channel, whoever wrote it: an organization-wide read, or a grant at the channel or above it that covers its whole subtree with no row condition. Any other reader gets the counts without that type. The per-member stats of a members list follow the same rule. Counters hold every live, published row bound to no host.
 
@@ -348,11 +350,11 @@ Someone who is in the organization only through a channel holds the organization
 
 The people a member sees show their `UserBase` fields, email address included: in member lists, on their profile and in the user search, which matches name and address. They also show `lastSeenAt`, when the user was last active in any of their tenants.
 
-The directory and a channel's member list are two reads. A channel's member list and its invitations need the read of people at that channel: a grant reaches the memberships of its channel, and only an elevated role reaches those of the channels below. An organization member whose role reads people, but is not elevated, sees everyone in the directory yet may not open a project's member list without a role there that reads people.
+The directory and a channel's member list are two reads. A channel's member list needs the read of people at that channel: a grant reaches the memberships of its channel, and only an elevated role reaches those of the channels below. An organization member whose role reads people, but is not elevated, sees everyone in the directory yet may not open a project's member list without a role there that reads people.
 
-Inviting takes `update` on the channel and the read of its people, and resending an invitation takes `update` on that channel. The invitations show the addresses invited, never the account behind one. An organization member the inviter does not see, because the inviter reads this channel's people but not the directory, gets an invitation they accept, as an address outside the organization does.
+Inviting and listing the channel's invitations take `update` on the channel and the read of its people, and resending an invitation takes `update` on that channel. The invitations show the addresses invited, never the account behind one. An organization member the inviter does not see, because the inviter reads this channel's people but not the directory, gets an invitation they accept, as an address outside the organization does.
 
-Member counts, per role and pending, go to whoever reads the channel's people. The name and avatar of whoever wrote a row a member reads stay visible, whoever it is.
+Member counts per role go to whoever reads the channel's people, and the pending count only to whoever also lists its invitations. The name and avatar of whoever wrote a row a member reads stay visible, whoever it is.
 
 If you change what members see, change the privacy statement too: it tells users the same.
 

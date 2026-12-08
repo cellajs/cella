@@ -1069,7 +1069,7 @@ export type Organization = {
       membership?: {
         admin: number;
         member: number;
-        pending: number;
+        pending?: number;
         total: number;
       };
       entities: {
@@ -8768,7 +8768,7 @@ export type BatchCreateOrganizationsResponses = {
             membership?: {
               admin: number;
               member: number;
-              pending: number;
+              pending?: number;
               total: number;
             };
             entities: {

@@ -10,9 +10,11 @@
     },
     "cella": {
       // Nothing imports these: `pnpm cella align run` runs each alignment's codemod by path, `pnpm cella a11y`,
-      // `pnpm cella shoot` and `pnpm cella pentest` load their adapters by path, and Pulumi.yaml runs program.mjs.
+      // `pnpm cella shoot` and `pnpm cella pentest` load their adapters by path, Pulumi.yaml runs program.mjs and the
+      // CI lint job runs the access path check.
       "entry": [
         "cella.config.ts",
+        "check-access-paths.ts",
         "a11y*.ts",
         "screenshots*.ts",
         "pentest*.ts",

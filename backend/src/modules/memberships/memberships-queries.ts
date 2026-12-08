@@ -4,10 +4,12 @@ import { alias } from 'drizzle-orm/pg-core';
 import { type Access, type ChannelEntityType, type EntityRole, entityIdColumnName } from 'shared';
 import type { ActorBinding, DbContext, OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
+import { keepOrganizationAdminConstraint } from '#/db/membership-rules';
 import type { ActorId, UserId } from '#/db/utils/ids';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
+import { constraintErrorType } from '#/lib/error';
 import { actorsTable } from '#/modules/actors/actors-db';
 import { lastPostedAtOrder, memberCountsSelect } from '#/modules/memberships/helpers/member-counts';
 import { membershipBaseSelect } from '#/modules/memberships/helpers/select';
@@ -138,13 +140,14 @@ export const updateMembershipRole = async (ctx: DbContext, { id, role, by }: { i
   );
 };
 
-/** Clears the brought-along mark of the user's membership in the channel, written by `by`; none marked writes nothing. */
-export const clearBroughtAlong = async (ctx: DbContext, { userId, channelId, by }: { userId: UserId; channelId: string; by: ActorId }) => {
+/** Clears the brought-along mark of these users' memberships in the channel, written by `by`; none marked writes nothing. */
+export const clearBroughtAlong = async (ctx: DbContext, { userIds, channelId, by }: { userIds: UserId[]; channelId: string; by: ActorId }) => {
+  if (!userIds.length) return;
   await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
       .update(membershipsTable)
       .set({ broughtAlong: false, ...updateStamps(by) })
-      .where(and(eq(membershipsTable.userId, userId), eq(membershipsTable.channelId, channelId), eq(membershipsTable.broughtAlong, true))),
+      .where(and(inArray(membershipsTable.userId, userIds), eq(membershipsTable.channelId, channelId), eq(membershipsTable.broughtAlong, true))),
   );
 };
 
@@ -227,25 +230,28 @@ export interface MenuParentTypes {
 }
 
 /**
- * Deletes the brought-along memberships of these users in the organization that nothing brings along any more: a menu
- * parent's once they hold no membership of a menu child under it, then the organization's once they hold no other in
- * it. Checked in the deletes: a membership committed since, or a mark cleared since, keeps the row.
+ * Deletes the user's brought-along memberships in the organization that nothing brings along any more: a menu parent's
+ * once they hold no membership of a menu child under it, then the organization's once they hold no other in it. It
+ * first locks the user's memberships in the organization, as `insertMemberships` does, and checks in the deletes after
+ * it: a membership an insert committed, or a mark cleared since, keeps the row. An organization membership the
+ * organization keeps as its last admin (`memberships_keep_org_admin`) stays, and loses its mark.
  * @returns The memberships it deleted.
  */
 export const deleteUnheldBroughtAlongMemberships = async (
   ctx: DbContext,
-  { organizationId, userIds, menuParents }: { organizationId: string; userIds: string[]; menuParents: MenuParentTypes[] },
+  { organizationId, userId, menuParents }: { organizationId: string; userId: UserId; menuParents: MenuParentTypes[] },
 ) => {
   const kept = alias(membershipsTable, 'kept');
   const ofSameHolder = and(eq(kept.userId, membershipsTable.userId), eq(kept.organizationId, membershipsTable.organizationId));
   const marked = and(
     eq(membershipsTable.organizationId, organizationId),
-    inArray(membershipsTable.userId, userIds),
+    eq(membershipsTable.userId, userId),
     eq(membershipsTable.broughtAlong, true),
   );
   const ended = { id: membershipsTable.id, userId: membershipsTable.userId };
 
   return writeTransaction(ctx, async ({ var: { db } }) => {
+    await lockMembershipsOfUsers({ var: { db } }, { userIds: [userId], organizationId });
     const unheldParents = menuParents.map(({ channelType, childTypes }) => {
       // Named by its database name: the column exists only where the hierarchy declares the parent's type.
       const parentIdOfChild = sql`${sql.identifier('kept')}.${sql.identifier(entityIdColumnName(channelType))}`;
@@ -266,11 +272,22 @@ export const deleteUnheldBroughtAlongMemberships = async (
       .select({ id: kept.id })
       .from(kept)
       .where(and(ofSameHolder, ne(kept.id, membershipsTable.id)));
-    const organizations = await db
-      .delete(membershipsTable)
-      .where(and(marked, eq(membershipsTable.channelType, 'organization'), notExists(other)))
-      .returning(ended);
-    return [...parents, ...organizations];
+    const unheldSeat = and(marked, eq(membershipsTable.channelType, 'organization'), notExists(other));
+    try {
+      // The admin rule checks at the delete, in a savepoint: its refusal rolls back the delete alone.
+      const organizations = await db.transaction(async (savepoint) => {
+        await savepoint.execute(sql`SET CONSTRAINTS ${sql.identifier(keepOrganizationAdminConstraint)} IMMEDIATE`);
+        return savepoint.delete(membershipsTable).where(unheldSeat).returning(ended);
+      });
+      return [...parents, ...organizations];
+    } catch (error) {
+      if (constraintErrorType(error) !== 'last_admin') throw error;
+      await db
+        .update(membershipsTable)
+        .set({ broughtAlong: false, ...updateStamps(null) })
+        .where(unheldSeat);
+      return parents;
+    }
   });
 };
 

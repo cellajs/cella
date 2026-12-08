@@ -187,7 +187,7 @@ export interface BackendModule extends ModuleConfig {
   yjsMaterializer?: YjsMaterializer;
   /**
    * Refuses collaborative edits and API writes of the description of a `productEntity` row the caller may update: the
-   * editor then opens read-only.
+   * editor then opens read-only. An update is judged on the row as stored before it.
    */
   yjsEditable?: YjsEditable;
   /** In-request reactions keyed by `<type>.<verb>`; a module may react to any tracked type, several to one event. */

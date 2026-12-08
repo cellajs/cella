@@ -45,7 +45,7 @@ export async function publishOrganizationOp(ctx: UserContext, id: string) {
   const raced = wasDraft && !stamped;
   if (raced) assertNoWriteBetween(ctx, 'organization', organization.id);
   // Of two calls, the one whose release claims the held invitations mails them.
-  const mailed = await mailHeldInvitations(ctx, { channelIds: [organization.id], organization, by: ctx.var.user.id });
+  const mailed = await mailHeldInvitations(ctx, { channelIds: [organization.id], organization });
 
   const current = stamped ?? (raced ? (await getValidChannel(ctx, id, 'organization', 'update')).entity : organization);
   const response = await toOrganizationResponse(ctx, current, membership, { counts: true, membership: true });

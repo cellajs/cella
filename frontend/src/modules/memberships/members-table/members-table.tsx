@@ -36,10 +36,12 @@ export function MembersTable({ channel, isSheet = false, inviteOnOpen }: Members
 
   const can = useCan();
   const canUpdate = can('update', channel.entityType, channel);
+  // A removal deletes rows, which the server allows in an archived channel and below one.
+  const canRemove = useCan({ ignoreArchive: true })('delete', channel.entityType, channel);
 
   const { q, role, orderBy } = search;
 
-  const [columns, setColumns] = useColumns(canUpdate, isSheet, channelType);
+  const [columns, setColumns] = useColumns(canUpdate, canRemove, isSheet, channelType);
   const { sortColumns, setSortColumns: onSortColumnsChange } = useSortColumns(orderBy, setSearch);
 
   // `counts` and `mfa` feed the insight and MFA columns

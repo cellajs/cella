@@ -36,6 +36,7 @@ import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { findTenant } from '#/modules/tenants/tenants-queries';
 import { findUserById } from '#/modules/user/user-queries';
 import { accessFrom, membershipActorVars } from '#/permissions/access';
+import { isJoinArchived } from '#/permissions/archive';
 import { hashToken } from '#/utils/hash-token';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
@@ -105,8 +106,8 @@ interface EnterLtiContextOpts extends LaunchFacts {
 /**
  * Admits the person of a launch with a context (`admitLtiPerson`) into its channel, created now where the plan says so,
  * applies their role (`applyLtiRole`) and records the context with the membership address it trusts. A context another
- * live connection holds is only read for its channel (`upsertLtiContext`). In an archived channel a member keeps their
- * role. Runs inside the launch's transaction.
+ * live connection holds is only read for its channel (`upsertLtiContext`). In an archived channel, or one below it, a
+ * member keeps their role. Runs inside the launch's transaction.
  * @throws AppError 403 `lti_member_limit`, 403 `channel_archived`, 409 `write_conflict`, as `finishLtiLaunchOp` names them.
  */
 const enterLtiContext = async (
@@ -141,8 +142,8 @@ const enterLtiContext = async (
   // Another launch of the same context created its channel at the same moment: this one rolls back.
   if ('create' in plan && contextRow?.channelId !== channel.id) throw new AppError(409, 'write_conflict', 'warn', { meta: { contextId } });
 
-  // Joining an archived channel is a create inside it, which an archive refuses; a member keeps the role they hold.
-  if (channel.archived) {
+  // A member of an archived channel, or of one below it, keeps the role they hold.
+  if (await isJoinArchived(txCtx, channel)) {
     const [membership] = await findMembershipsByUserIdsAndChannel(txCtx, { userIds: [userId], channelId: channel.id });
     if (!membership) throw new AppError(403, 'channel_archived', 'warn', { entityType: channel.entityType });
   } else {
@@ -178,7 +179,7 @@ const enterWithoutContext = async (txCtx: DbContext, facts: LaunchFacts) => {
  * @throws AppError 403 `lti_launch_cross_site` for a request the browser does not mark same-origin, 403
  *   `lti_launch_no_context` for a launch without a context by a person the tenant does not know as a member, 403
  *   `lti_launch_no_roles` for a person `ltiContextRole` maps to no role, 403 `channel_archived` for a person the launch
- *   would add to an archived channel, 403 `lti_member_limit` for a person who needs a seat while none is left, 409
+ *   would add to a channel archived or below an archived one, 403 `lti_member_limit` for a person who needs a seat while none is left, 409
  *   `lti_context_not_set_up` for anyone else at a context nobody set up, 409 `write_conflict` when another launch
  *   created the context's channel at once, and what `findLaunchConnection` and `validateLtiLaunch` throw.
  */

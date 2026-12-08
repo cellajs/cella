@@ -32,7 +32,7 @@ export const membershipRoutes = createXRoutes(['memberships', 'cella'], {
     xRateLimiter: [spamLimiter, bulkPointsLimiter],
     summary: 'Invite members',
     description:
-      "Invites addresses to a channel entity such as an organization and says per address what happened: a new invitation, the earlier one sent again (a higher role replaces a lower one), an organization member added at once, or a declined invitation or a member left out. An invitation the channel holds at a role the caller may not hand out is not sent again: its address comes back in `rejectedEmails`. A declined invitation keeps its address from being invited again until the sweep removes it, `retention.declinedInvitationHoldDays` after the decline. A tenant mails an address at most once a day: an address it mailed within the day gets no mail and no new link, and the link it holds keeps working. Past the tenant's daily invitation mails (`invitationEmailsPerDay`) the request answers 429 and changes nothing. A created membership carries muted, hidden and display order only when it is the caller's own.",
+      "Invites addresses to a channel entity such as an organization and says per address what happened: a new invitation, the earlier one sent again at the role this invite names, with the caller as its sender, an organization member added at once, or a declined invitation or a member left out. An invitation the channel holds at a role the caller may not hand out is not sent again: its address comes back in `rejectedEmails`. A declined invitation keeps its address from being invited again until the sweep removes it, `retention.declinedInvitationHoldDays` after the decline. A tenant mails an address at most once a day: an address it mailed within the day gets no mail and no new link, and the link it holds keeps working. Past the tenant's daily invitation mails (`invitationEmailsPerDay`) the request answers 429 and changes nothing. A created membership carries muted, hidden and display order only when it is the caller's own.",
     request: { params: tenantOrgParamSchema, query: channelRefSchema, body: jsonBody(membershipCreateBodySchema) },
     responses: { 200: json('What happened to each address', membershipInviteResponseSchema, mockMembershipInviteResponse()), ...errors(409) },
   }),
@@ -91,7 +91,7 @@ export const membershipRoutes = createXRoutes(['memberships', 'cella'], {
     xGuard: [userGuard, tenantGuard, orgGuard],
     summary: 'Get list of invitations',
     description:
-      'Returns the held and pending invitations of a channel entity, identified by ID, to every user who may read it and whose roles read its people: the address each went to, its role and its inviter. A row looks the same whether an account holds the address or not.',
+      'Returns the held and pending invitations of a channel entity, identified by ID, to a user who may update it and whose roles read its people, as inviting requires; an archived channel still lists them. Each row names the address it went to, its role and its inviter, and looks the same whether an account holds the address or not.',
     request: { params: tenantOrgParamSchema, query: invitationListQuerySchema },
     responses: { 200: json('Invitations', paginationSchema(invitationSchema), mockPaginatedChannelInvitationsResponse()) },
   }),

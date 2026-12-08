@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import { buildSubjectFromEntity, checkRoleGrant, type EntityRole, hierarchy } from 'shared';
+import { buildSubjectFromEntity, checkRoleGrant, type EntityRole } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
@@ -7,7 +7,8 @@ import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { channelIdColumnsOf, isHeldInvitation } from '#/modules/memberships/helpers/membership-helpers';
 import { membershipAsSeenBy } from '#/modules/memberships/helpers/select';
 import type { invitationsTable } from '#/modules/memberships/invitations-db';
-import { insertInvitations, raiseInvitations } from '#/modules/memberships/invitations-queries';
+import { insertInvitations, reissueInvitations } from '#/modules/memberships/invitations-queries';
+import { clearBroughtAlong } from '#/modules/memberships/memberships-queries';
 import type { membershipCreateBodySchema } from '#/modules/memberships/memberships-schema';
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
 import { mailWithinCaps } from '#/modules/memberships/operations/mail-invitations';
@@ -37,9 +38,10 @@ const assertInvites = async (ctx: ManageMembersContext, channel: z.infer<typeof 
 };
 
 /**
- * Invites each address as its plan says, for an inviter who may update the channel and read its people: a new invitation, the earlier one sent again (a higher role replaces a lower
- * one), an organization member added at once, or a declined invitation or a member left out. An earlier invitation at a
- * role the inviter may not hand out is left out as rejected.
+ * Invites each address as its plan says, for an inviter who may update the channel and read its people: a new
+ * invitation, the earlier one sent again at this invite's role and status with the inviter as its sender, an
+ * organization member added at once, a member kept at their role as a direct one, or a declined invitation left out.
+ * An earlier invitation at a role the inviter may not hand out is left out as rejected.
  * An address the tenant mailed in the last day gets no mail; past the tenant's daily mails nothing is done. Returns
  * what happened to each address.
  */
@@ -58,22 +60,18 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
   const invites = planned('invite');
   const adds = planned('add');
   // An invitation goes out again only from someone who may hand out the role it holds: a new link retires the old one.
+  // It then takes this invite's role and status, which `assertInvites` checked: the inviter vouches for what they asked.
   const subject = buildSubjectFromEntity(channelType, entity);
   const mayResend = ({ invitation }: Planned<'resend'>) => checkRoleGrant(accessFrom(stored), { subject, role: invitation.role, action: 'update' });
   const resends = planned('resend').filter(mayResend);
   const rejectedEmails = planned('resend')
     .filter((item) => !mayResend(item))
     .map(({ email }) => email);
-  // A higher role replaces a lower one, never the other way. Unheld, a raise releases a held invitation to go out now.
-  const raised = resends.filter(({ invitation }) => hierarchy.outranks(channelType, role, invitation.role));
-  const raisedIds = new Set(raised.map(({ invitation }) => invitation.id));
-
   // Seats: new invitations and, at the organization, members added at once. A resend and a member take none.
   const seatTakers = [...invites, ...(channelType === 'organization' ? adds : [])];
 
   // A held invitation is mailed once at its channel's publish, so it counts toward the tenant's day now.
-  const mailedAgain = resends.filter(({ invitation }) => invitation.status === 'pending' || raisedIds.has(invitation.id));
-  const mailNow = held ? [] : [...invites, ...mailedAgain].map(({ email }) => email);
+  const mailNow = held ? [] : [...invites, ...resends].map(({ email }) => email);
 
   // Outside the transaction: the caps' store waits for a pool connection, which must not happen under the quota lock.
   const taken = await takeInvitationMails(ctx, { mailNow, mailAtPublish: held ? invites.length : 0 });
@@ -82,7 +80,9 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
   // for a membership (`membershipColumns`) commits with it.
   const writing = db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
-    await assertInvites(await withStoredMemberships({ var: { ...ctx.var, db: tx } }), { channelId, channelType }, role);
+    // Locked with the actor in one statement, in id order: the lock `insertMemberships` takes again then waits for nothing.
+    const written = [...adds, ...planned('member')].map(({ userId }) => userId);
+    await assertInvites(await withStoredMemberships({ var: { ...ctx.var, db: tx } }, written), { channelId, channelType }, role);
     const seats = {
       tenantId,
       organizationId: organization.id,
@@ -96,6 +96,8 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
     const createdMemberships = await insertMemberships(txCtx, {
       items: adds.map(({ userId }) => ({ userId, role, entity: { ...entity, tenantId }, createdBy: user.id })),
     });
+    // A member invited again holds the membership on purpose: one another brought along no longer ends with it.
+    await clearBroughtAlong(txCtx, { userIds: planned('member').map(({ userId }) => userId), channelId: entity.id, by: user.id });
     const inserted = await insertInvitations(txCtx, {
       invitations: invites.map(({ email, userId }): typeof invitationsTable.$inferInsert => ({
         id: generateId(),
@@ -110,7 +112,8 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
         channelId: entity.id,
       })),
     });
-    await raiseInvitations(txCtx, { invitations: raised.map(({ invitation }) => invitation), role, by: user.id, release: !held });
+    const status = held ? 'held' : 'pending';
+    await reissueInvitations(txCtx, { invitations: resends.map(({ invitation }) => invitation), role, status, by: user.id });
     return { createdMemberships, inserted };
   });
   // Refused seats or a failed write send no mail: what the take reserved goes back.
@@ -122,7 +125,7 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
 
   if (!held) {
     // New invitations and resends go out alike: a resend names the role its invitation holds now, and its inviter.
-    const invitations = [...inserted, ...mailedAgain.map(({ invitation }) => invitation)];
+    const invitations = [...inserted, ...resends.map(({ invitation }) => invitation)];
     await mailWithinCaps(ctx, { invitations, organization, by: user.id, taken });
 
     if (adds.length) {

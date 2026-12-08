@@ -118,14 +118,15 @@ export const sweepRules: SweepRule[] = [
     anchor: 'creation',
     aged: ({ after }) => `created_at < now() - ${after}`,
   },
-  // A pending invitation ages from its creation, or from the publish that released it from hold: no resend extends it.
-  // A declined one goes when its hold ends. A held one never ages: it goes with its draft channel.
+  // A pending invitation ages from the later of the publish that released it (`status_changed_at`, else its creation)
+  // and the last manager's send that vouches for it (`updated_at`): a manager's resend extends it, the one from its link
+  // does not. A declined one goes when its hold ends. A held one never ages: it goes with its draft channel.
   {
     table: 'invitations',
     what: 'Pending invitations',
     period: 'invitationDays',
-    anchor: 'creation',
-    aged: ({ after }) => `status = 'pending' AND status_changed_at < now() - ${after}`,
+    anchor: 'lastChange',
+    aged: ({ after }) => `status = 'pending' AND greatest(status_changed_at, updated_at) < now() - ${after}`,
   },
   {
     table: 'invitations',

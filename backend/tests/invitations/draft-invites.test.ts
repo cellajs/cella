@@ -1,5 +1,5 @@
-import { eq } from 'drizzle-orm';
-import { listInvitations, listMyInvitations, publishOrganization, resendInvitation } from 'sdk';
+import { and, eq } from 'drizzle-orm';
+import { acceptInvitation, listInvitations, listMyInvitations, publishOrganization, resendInvitation } from 'sdk';
 import { appConfig, hierarchy } from 'shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
@@ -39,12 +39,12 @@ afterEach(async () => await clearDatabase());
 describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite deferral', async () => {
   const call = await createAppClient();
 
-  /** What a publish by `by` mails: the organization's held invitations, in its tenant's context. Returns how many went out. */
-  const mailHeld = async (organization: Parameters<typeof mailHeldInvitations>[1]['organization'] & { id: string; tenantId: string }, by: string) => {
+  /** What a publish mails: the organization's held invitations, in its tenant's context. Returns how many went out. */
+  const mailHeld = async (organization: Parameters<typeof mailHeldInvitations>[1]['organization'] & { id: string; tenantId: string }) => {
     const tenant = await loadTenant(organization.tenantId);
     if (!tenant) throw new Error(`no tenant ${organization.tenantId}`);
     const ctx = { var: { db, tenantId: tenant.id, tenant } };
-    return (await mailHeldInvitations(ctx, { channelIds: [organization.id], organization, by })).length;
+    return (await mailHeldInvitations(ctx, { channelIds: [organization.id], organization })).length;
   };
   /** A language other than the app's default, where the app has one. */
   const otherLanguage = appConfig.languageCodes.find((language) => language !== appConfig.defaultLanguageCode);
@@ -170,6 +170,28 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
     expect(mail.statics.senderName).toBe(admin.name);
   });
 
+  it('lapses a held invitation whose sender lost the role before the publish: the publisher vouches for none', async () => {
+    const { organization, admin, sessionCookie } = await createDraftOrgWorld();
+    const invitee = await createTestUser('held-invitee@example.com');
+    await inviteToOrganization(organization, [invitee.email], memberRole, sessionCookie);
+    const [held] = await getInactiveRows(organization.id);
+    const publisher = await createOrganizationAdminUser('publisher@example.com', organization.id, adminRole, organization.tenantId);
+    await db
+      .update(membershipsTable)
+      .set({ role: memberRole })
+      .where(and(eq(membershipsTable.userId, admin.id), eq(membershipsTable.channelId, organization.id)));
+
+    expect((await publish(organization, await createTestSession(publisher))).response.status).toBe(200);
+    const accepted = await call(acceptInvitation, {
+      path: { invitationId: held.id },
+      headers: { ...defaultHeaders, Cookie: await createTestSession(invitee) },
+    });
+
+    expect(accepted.response.status).toBe(404);
+    expect(await db.select().from(membershipsTable).where(eq(membershipsTable.userId, invitee.id))).toEqual([]);
+    expect(await getInactiveRows(organization.id)).toEqual([]);
+  });
+
   it.skipIf(!otherLanguage)("mails a held invitation in the organization's language at the publish", async () => {
     const organization = await createTestOrganization({ publishedAt: null, defaultLanguageCode: otherLanguage });
     const admin = await createOrganizationAdminUser('admin@example.com', organization.id, adminRole, organization.tenantId);
@@ -182,7 +204,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
   });
 
   it("dispatch mints a held invitation's first link, stamps mailedAt and the waitlist request, and sends it once", async () => {
-    const { organization, admin, sessionCookie } = await createDraftOrgWorld();
+    const { organization, sessionCookie } = await createDraftOrgWorld();
     await insertRequest({ var: { db } }, { email: 'deferred@example.com', kind: 'waitlist' });
     const waitlistInvitedAt = async () => (await db.select().from(requestsTable).where(eq(requestsTable.email, 'deferred@example.com')))[0].mailedAt;
 
@@ -191,7 +213,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
     expect(beforeRow.mailedAt).toBeNull();
     expect(await waitlistInvitedAt()).toBeNull();
 
-    const first = await mailHeld(organization, admin.id);
+    const first = await mailHeld(organization);
     expect(first).toBe(1);
 
     const [afterRow] = await getInactiveRows(organization.id);
@@ -202,7 +224,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
     expect(link.secretHash).toBe(hashToken(mailedLink('inviteLink').token));
 
     // Second dispatch: the release moved the invitation to pending, so no re-send and no token churn
-    const second = await mailHeld(organization, admin.id);
+    const second = await mailHeld(organization);
     expect(second).toBe(0);
     const [afterSecond] = await getInactiveRows(organization.id);
     expect(afterSecond.mailedAt).toBe(afterRow.mailedAt);
@@ -210,16 +232,16 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
   });
 
   it('leaves a held invitation pending and unmailed when its dispatch mail fails, for a resend to send', async () => {
-    const { organization, admin, sessionCookie } = await createDraftOrgWorld();
+    const { organization, sessionCookie } = await createDraftOrgWorld();
     await inviteToOrganization(organization, ['deferred@example.com'], memberRole, sessionCookie);
 
     failNextMailSend();
-    expect(await mailHeld(organization, admin.id)).toBe(0);
+    expect(await mailHeld(organization)).toBe(0);
     const [failed] = await getInactiveRows(organization.id);
     expect(failed).toMatchObject({ status: 'pending', mailedAt: null });
 
     // The release is the claim: a second dispatch finds nothing held, and the resend button sends it.
-    expect(await mailHeld(organization, admin.id)).toBe(0);
+    expect(await mailHeld(organization)).toBe(0);
     await db.update(organizationsTable).set({ publishedAt: new Date().toISOString() }).where(eq(organizationsTable.id, organization.id));
     await call(resendInvitation, {
       path: { tenantId: organization.tenantId, organizationId: organization.id, invitationId: failed.id },
@@ -231,7 +253,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
   });
 
   it('dispatches the held invitations alone: one mailed when it was made keeps its link', async () => {
-    const { organization, admin, sessionCookie } = await createDraftOrgWorld();
+    const { organization, sessionCookie } = await createDraftOrgWorld();
 
     // The most privileged role is mailed on a draft; the member invitation is held.
     await inviteToOrganization(organization, ['co-admin@example.com'], adminRole, sessionCookie);
@@ -239,7 +261,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
     const mailed = (await getInactiveRows(organization.id)).find((row) => row.email === 'co-admin@example.com')!;
     const [mailedLink] = await linksOf(mailed.id);
 
-    const dispatched = await mailHeld(organization, admin.id);
+    const dispatched = await mailHeld(organization);
     expect(dispatched).toBe(1);
     expect(mailsTo('co-admin@example.com')).toHaveLength(1);
     expect(mailsTo('held@example.com')).toHaveLength(1);
@@ -254,19 +276,19 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
     const [mailedLink] = await linksOf(mailed.id);
 
     // A publish flow that runs again hands over a context it published before.
-    const dispatched = await mailHeld(organization, admin.id);
+    const dispatched = await mailHeld(organization);
     expect(dispatched).toBe(0);
     expect(mailsTo('mailed@example.com')).toHaveLength(1);
     expect((await linksOf(mailed.id)).map((link) => link.id)).toEqual([mailedLink.id]);
   });
 
   it('lists a dispatched invite once: resending its link retires the old one', async () => {
-    const { organization, admin, sessionCookie } = await createDraftOrgWorld();
+    const { organization, sessionCookie } = await createDraftOrgWorld();
     await inviteToOrganization(organization, ['deferred@example.com'], memberRole, sessionCookie);
     const [held] = await getInactiveRows(organization.id);
 
     await db.update(organizationsTable).set({ publishedAt: new Date().toISOString() }).where(eq(organizationsTable.id, organization.id));
-    await mailHeld(organization, admin.id);
+    await mailHeld(organization);
     const [dispatchedLink] = await linksOf(held.id);
 
     await call(resendInvitation, {
@@ -325,7 +347,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
   });
 
   it('dispatches a held invite to an invitee who signed up meanwhile as one to an account, minting no link', async () => {
-    const { organization, admin, sessionCookie } = await createDraftOrgWorld();
+    const { organization, sessionCookie } = await createDraftOrgWorld();
     const newcomer = 'newcomer@example.com';
     await inviteToOrganization(organization, [newcomer], memberRole, sessionCookie);
 
@@ -339,7 +361,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
     expect(await db.select().from(tokensTable).where(eq(tokensTable.email, newcomer))).toHaveLength(0);
 
     await db.update(organizationsTable).set({ publishedAt: new Date().toISOString() }).where(eq(organizationsTable.id, organization.id));
-    const dispatched = await mailHeld(organization, admin.id);
+    const dispatched = await mailHeld(organization);
     expect(dispatched).toBe(1);
 
     // An account answers in-app: the mail links the channel's page, and no token is minted for it.

@@ -3072,7 +3072,7 @@ export const updateMe = <ThrowOnError extends boolean = true>(
 /**
  * Get list of invitations
  *
- * Returns the pending invitations of the signed-in user, each with its channel.
+ * Returns the pending invitations of the signed-in user, each with its channel. One whose sender may no longer send it is deleted and left out.
  *
  * **GET /me/invitations** ·· [listMyInvitations](https://www.cellajs.com/docs/operations?operationTag=me#tag/me/GET/me/invitations) ·· _me · cella_
  *
@@ -3273,7 +3273,7 @@ export const getApiProtectedResourceMetadata = <ThrowOnError extends boolean = t
 /**
  * Invite members
  *
- * Invites addresses to a channel entity such as an organization and says per address what happened: a new invitation, the earlier one sent again (a higher role replaces a lower one), an organization member added at once, or a declined invitation or a member left out. An invitation the channel holds at a role the caller may not hand out is not sent again: its address comes back in `rejectedEmails`. A declined invitation keeps its address from being invited again until the sweep removes it, `retention.declinedInvitationHoldDays` after the decline. A tenant mails an address at most once a day: an address it mailed within the day gets no mail and no new link, and the link it holds keeps working. Past the tenant's daily invitation mails (`invitationEmailsPerDay`) the request answers 429 and changes nothing. A created membership carries muted, hidden and display order only when it is the caller's own.
+ * Invites addresses to a channel entity such as an organization and says per address what happened: a new invitation, the earlier one sent again at the role this invite names, with the caller as its sender, an organization member added at once, or a declined invitation or a member left out. An invitation the channel holds at a role the caller may not hand out is not sent again: its address comes back in `rejectedEmails`. A declined invitation keeps its address from being invited again until the sweep removes it, `retention.declinedInvitationHoldDays` after the decline. A tenant mails an address at most once a day: an address it mailed within the day gets no mail and no new link, and the link it holds keeps working. Past the tenant's daily invitation mails (`invitationEmailsPerDay`) the request answers 429 and changes nothing. A created membership carries muted, hidden and display order only when it is the caller's own.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/members:invite** ·· [inviteMembers](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/POST/tenants/{tenantId}/organizations/{organizationId}/members:invite) ·· _memberships · cella_
  *
@@ -3424,7 +3424,7 @@ export const listMembers = <ThrowOnError extends boolean = true>(
 /**
  * Get list of invitations
  *
- * Returns the held and pending invitations of a channel entity, identified by ID, to every user who may read it and whose roles read its people: the address each went to, its role and its inviter. A row looks the same whether an account holds the address or not.
+ * Returns the held and pending invitations of a channel entity, identified by ID, to a user who may update it and whose roles read its people, as inviting requires; an archived channel still lists them. Each row names the address it went to, its role and its inviter, and looks the same whether an account holds the address or not.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/invitations** ·· [listInvitations](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/GET/tenants/{tenantId}/organizations/{organizationId}/invitations) ·· _memberships · cella_
  *
@@ -4672,7 +4672,7 @@ export const listUsers = <ThrowOnError extends boolean = true>(
 /**
  * Get Yjs token
  *
- * Returns an Ed25519-signed token for collaboratively editing one product entity the caller may update. It names the entity, its tenant and organization, and expires after a minute; the Yjs relay worker verifies it with the public key alone, without a backend callback, and closes the socket when it expires. Before then the editor fetches a fresh token here and sends it on the open socket, so a caller this route refuses loses the socket within a minute.
+ * Returns an Ed25519-signed token for collaboratively editing one product entity the caller may update. It names the entity, its tenant and organization, and expires after 90 seconds; the Yjs relay worker verifies it with the public key alone, without a backend callback, and closes the socket when it expires. Before then the editor fetches a fresh token here and sends it on the open socket, so a caller this route refuses loses the socket within 90 seconds. Costs no API points.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/yjs/token** ·· [getYjsToken](https://www.cellajs.com/docs/operations?operationTag=yjs#tag/yjs/GET/tenants/{tenantId}/organizations/{organizationId}/yjs/token) ·· _yjs · cella_
  *

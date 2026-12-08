@@ -11,14 +11,16 @@ import type { PageWindow } from '#/utils/list-page';
 type ListInvitationsInput = z.infer<typeof invitationListQuerySchema>;
 
 /**
- * A channel's held and pending invitations, for anyone who may read it and its people, who see its members' addresses.
- * Each row names the address the invitation went to and nothing about an account that may hold it, not even whether a
- * token was minted, since anyone may create an organization and invite any address. A resend names the row by its id.
+ * A channel's held and pending invitations, for whoever may update it and read its people, as an inviter must. An
+ * archived channel still lists them, since a withdrawal stays open there. Each row names the address the invitation
+ * went to and nothing about an account that may hold it, not even whether a token was minted, since anyone may create
+ * an organization and invite any address. A resend names the row by its id.
+ * @throws AppError 403 `forbidden` (`entityType` the channel's) when the caller may not update the channel.
  * @throws AppError 403 `forbidden` (`entityType: 'user'`) when the caller's roles do not read the channel's people.
  */
 export async function listInvitationsOp(ctx: UserContext, input: ListInvitationsInput, { offset, limit }: PageWindow) {
   const { channelId, channelType, orderBy } = input;
-  const { entity } = await getValidChannel(ctx, channelId, channelType, 'read');
+  const { entity } = await getValidChannel(ctx, channelId, channelType, 'update', { ignoreArchive: true });
   assertReadsPeople(ctx, channelType, entity);
 
   const { items: rawItems, total } = await findInvitationsPaginated(ctx, {

@@ -6,7 +6,12 @@ import { type MembershipColumnsResolver, type MembershipEntity, type MembershipM
 import { channelIdColumnsOf, findMenuParent, membershipsBroughtAlong } from '#/modules/memberships/helpers/membership-helpers';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import type { InsertMembershipModel, MembershipModel } from '#/modules/memberships/memberships-db';
-import { findMaxDisplayOrders, insertMembershipRows, insertMissingMembershipRows } from '#/modules/memberships/memberships-queries';
+import {
+  findMaxDisplayOrders,
+  insertMembershipRows,
+  insertMissingMembershipRows,
+  lockMembershipsOfUsers,
+} from '#/modules/memberships/memberships-queries';
 import { log } from '#/utils/logger';
 
 const columnResolvers: MembershipColumnsResolver[] = [];
@@ -37,15 +42,22 @@ interface InsertMultipleProps<T> {
 }
 
 /**
- * Batch-inserts direct memberships for existing users; `items` must already be deduped, normalized and valid.
- * Organization and associated parent memberships are inserted when missing, per-user `displayOrder` comes from one
- * grouped query spaced by `orderGap`, and the inserted target memberships are returned.
+ * Batch-inserts direct memberships for existing users, in the caller's transaction; `items` must already be deduped,
+ * normalized and valid. Organization and associated parent memberships are inserted when missing, per-user
+ * `displayOrder` comes from one grouped query spaced by `orderGap`, and the inserted target memberships are returned.
+ * A membership never commits without the rows it brings along: it first locks the users' memberships in each
+ * organization (`lockMembershipsOfUsers`), as the end of brought-along memberships does, and whichever of the two comes
+ * second reads what the first committed. A caller that locks other users' memberships first locks these in the same statement.
  */
 export const insertMemberships = async <T extends MembershipEntity>(
   ctx: DbContext,
   { items: givenItems }: { items: Array<InsertMultipleProps<T>> },
 ): Promise<Array<MembershipBaseModel>> => {
   if (!givenItems.length) return [];
+
+  for (const [organizationId, held] of Map.groupBy(givenItems, ({ entity }) => channelIdColumnsOf(entity).organizationId)) {
+    await lockMembershipsOfUsers(ctx, { userIds: held.map(({ userId }) => userId), organizationId });
+  }
 
   // Ahead of the order baseline: a resolver may insert memberships, whose order this run then continues from.
   const items: Array<InsertMultipleProps<T>> = [];

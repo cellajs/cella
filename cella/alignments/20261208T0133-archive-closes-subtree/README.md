@@ -16,8 +16,9 @@ archived, for a channel subject too, and the relay's `isUnderArchive` and the fr
 
 The veto stopped at the subject's deepest non-null ancestor and never read a channel's ancestors, so archiving a course
 without its sections left them writable, against the docs' "every create inside it". Now a section under an archived
-course refuses updates, deletes and creates, an invitation into it waits, and the relay refuses its documents. A
-channel's own delete still passes, and `ignoreArchive` still reaches an archived channel.
+course refuses updates, deletes and creates, an invitation into it waits, an LTI launch or import seats nobody new in
+it, and the relay refuses its documents. A channel's own delete still passes, a member's removal and leave pass in it
+as in an archived channel, and `ignoreArchive` still reaches an archived channel.
 
 ## Blast radius
 
@@ -25,14 +26,18 @@ Apps with a channel below another below the organization. An app that left child
 or unarchived one under it, sees them close. No lens, no cache bump, no schema change. An app with one channel level
 is unaffected.
 
+A channel `update` or `delete` route now reads the archived ids `orgGuard` provides: an app route that updates or
+deletes a channel below another sub-organization channel without `orgGuard` answers the 500 of
+`backend/src/permissions/archive.ts`.
+
 ## Run
 
 No script: manual.
 
 ## Manual steps
 
-1. Find app checks that close a write on one row's `archived`, such as an LTI join or an import, and decide whether an archived ancestor should close them too: `loadArchivedChannelIds` and `archiveVeto('update', subject, ids)` answer it.
-2. A context the app builds by hand and hands to `getValidChannel`, `getValidProduct`, `canCreateEntity` or `splitByPermission` states `archivedChannelIds`: a channel write below another sub-organization channel now reads it, and a context without it answers 500.
+1. Find app checks that close a write on one row's `archived` and decide whether an archived ancestor should close them too: `isJoinArchived` in `backend/src/permissions/archive.ts` answers it for a join, as the template's invitation accept, LTI launch and LTI import ask it.
+2. Give every app route that updates or deletes a channel `orgGuard`. A context the app builds by hand and hands to `getValidChannel`, `getValidProduct`, `canCreateEntity` or `splitByPermission` states `archivedChannelIds`: a channel write below another sub-organization channel now reads it, and a context without it answers 500.
 3. Reword app texts that promise a nested channel keeps working under an archived parent, such as an archive switch's label.
 
 ## Verify

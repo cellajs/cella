@@ -368,6 +368,15 @@
               "points": 600,
               "duration": 60
             }
+          },
+          "yjsTokenLimiter": {
+            "name": "Yjs tokens",
+            "description": "Token requests for each user, renewals of open documents included.",
+            "policy": {
+              "mode": "limit",
+              "points": 500,
+              "duration": 90
+            }
           }
         }
       },
@@ -772,7 +781,7 @@
         "what": "Pending invitations",
         "period": "invitationDays",
         "days": 120,
-        "anchor": "creation",
+        "anchor": "lastChange",
         "job": "retention"
       },
       {
@@ -4561,7 +4570,7 @@
                         "type": "number"
                       }
                     },
-                    "required": ["admin", "member", "pending", "total"]
+                    "required": ["admin", "member", "total"]
                   },
                   "entities": {
                     "type": "object",
@@ -16359,7 +16368,7 @@
         "operationId": "listMyInvitations",
         "tags": ["me", "cella"],
         "summary": "Get list of invitations",
-        "description": "Returns the pending invitations of the signed-in user, each with its channel.",
+        "description": "Returns the pending invitations of the signed-in user, each with its channel. One whose sender may no longer send it is deleted and left out.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -17309,7 +17318,7 @@
         "operationId": "inviteMembers",
         "tags": ["memberships", "cella"],
         "summary": "Invite members",
-        "description": "Invites addresses to a channel entity such as an organization and says per address what happened: a new invitation, the earlier one sent again (a higher role replaces a lower one), an organization member added at once, or a declined invitation or a member left out. An invitation the channel holds at a role the caller may not hand out is not sent again: its address comes back in `rejectedEmails`. A declined invitation keeps its address from being invited again until the sweep removes it, `retention.declinedInvitationHoldDays` after the decline. A tenant mails an address at most once a day: an address it mailed within the day gets no mail and no new link, and the link it holds keeps working. Past the tenant's daily invitation mails (`invitationEmailsPerDay`) the request answers 429 and changes nothing. A created membership carries muted, hidden and display order only when it is the caller's own.",
+        "description": "Invites addresses to a channel entity such as an organization and says per address what happened: a new invitation, the earlier one sent again at the role this invite names, with the caller as its sender, an organization member added at once, or a declined invitation or a member left out. An invitation the channel holds at a role the caller may not hand out is not sent again: its address comes back in `rejectedEmails`. A declined invitation keeps its address from being invited again until the sweep removes it, `retention.declinedInvitationHoldDays` after the decline. A tenant mails an address at most once a day: an address it mailed within the day gets no mail and no new link, and the link it holds keeps working. Past the tenant's daily invitation mails (`invitationEmailsPerDay`) the request answers 429 and changes nothing. A created membership carries muted, hidden and display order only when it is the caller's own.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["spamLimiter", "pointsLimiter"],
         "parameters": [
@@ -18319,7 +18328,7 @@
         "operationId": "listInvitations",
         "tags": ["memberships", "cella"],
         "summary": "Get list of invitations",
-        "description": "Returns the held and pending invitations of a channel entity, identified by ID, to every user who may read it and whose roles read its people: the address each went to, its role and its inviter. A row looks the same whether an account holds the address or not.",
+        "description": "Returns the held and pending invitations of a channel entity, identified by ID, to a user who may update it and whose roles read its people, as inviting requires; an archived channel still lists them. Each row names the address it went to, its role and its inviter, and looks the same whether an account holds the address or not.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
@@ -19941,7 +19950,7 @@
                                             "type": "number"
                                           }
                                         },
-                                        "required": ["admin", "member", "pending", "total"]
+                                        "required": ["admin", "member", "total"]
                                       },
                                       "entities": {
                                         "type": "object",
@@ -25055,12 +25064,12 @@
         "operationId": "getYjsToken",
         "tags": ["yjs", "cella"],
         "summary": "Get Yjs token",
-        "description": "Returns an Ed25519-signed token for collaboratively editing one product entity the caller may update. It names the entity, its tenant and organization, and expires after a minute; the Yjs relay worker verifies it with the public key alone, without a backend callback, and closes the socket when it expires. Before then the editor fetches a fresh token here and sends it on the open socket, so a caller this route refuses loses the socket within a minute.",
+        "description": "Returns an Ed25519-signed token for collaboratively editing one product entity the caller may update. It names the entity, its tenant and organization, and expires after 90 seconds; the Yjs relay worker verifies it with the public key alone, without a backend callback, and closes the socket when it expires. Before then the editor fetches a fresh token here and sends it on the open socket, so a caller this route refuses loses the socket within 90 seconds. Costs no API points.",
         "x-enabled-by": {
           "service": "yjs"
         },
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["pointsLimiter"],
+        "x-rate-limiter": ["yjsTokenLimiter"],
         "parameters": [
           {
             "schema": {

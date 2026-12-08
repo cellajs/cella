@@ -121,8 +121,8 @@ describe('who sees whom', async () => {
       if (answer.response.status !== 200) return refused(answer, 'listMembers');
       return (answer.data as Listed).results.some(({ id }) => id === target.id);
     },
-    listInvitations: async ({ viewer }) => {
-      const answer = await call(listInvitations, { path: orgPath(), query: channel(), headers: headersOf(viewer) });
+    listInvitations: async ({ manager }) => {
+      const answer = await call(listInvitations, { path: orgPath(), query: channel(), headers: headersOf(manager) });
       return answer.response.status === 200 || refused(answer, 'listInvitations');
     },
     checkMemberInvite: async ({ manager }) => {

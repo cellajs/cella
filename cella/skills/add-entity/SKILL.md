@@ -74,7 +74,8 @@ and the renderers.
   and `...channelRelationConstraints('<name>s', table, '<name>')` (an index and a composite tenant key per
   ancestor column), adds an index for the list's default order, and ends with `organizationForeignKey(table)` and
   `tenantPolicy('<name>s', table)`. A secret column (a hash, a token) goes in
-  `backend/src/db/secret-columns.app.ts` (pinned), a column naming a stored file in `backend/src/db/storage-columns.ts`.
+  `backend/src/db/secret-columns.app.ts` (pinned). Stored files take an attachment's `bucketName` and `keys`,
+  which the delete trigger queues without an entry; columns of another shape go in `backend/src/db/storage-columns.app.ts`.
 - A lazy getter in `backend/src/db/product-tables.app.ts`, which feeds `entityTables`: RLS grants, the
   CDC publication, triggers and activity tracking follow from it.
 - `<name>-schema.ts` from `attachment-schema.ts`: the response schema (the select schema with
@@ -312,13 +313,13 @@ exist need a data migration that gives them the new id column.
 - **Embedding in another product**: an id array on the host, declared in `appConfig.productEmbeddings`
   ([Embeddings](../../docs/SYNC_ENGINE.md#embeddings)). The contract's `normalizeCreateItems` and `resolveUpdateOps` drop the ids its writer does not read from the host column; ids the operation derives itself, from a description, go through `filterExistingProductIds`.
 - **Limits**: `defaultRestrictions.quotas` for a per-tenant cap, `pageSizes` for the default page size of its list.
-- **Tables that are no entity**: register them in `backend/src/db/product-tables.app.ts`:
-  `appRlsTables` for a table that holds a tenant's rows, with a `tenant_id` and the tenant policy,
-  `appRuntimeGrants` for a table outside RLS that the runtime role needs, with the privileges its code uses,
-  `appTablesWithoutTenant` with its reason for one that has an `organization_id` or a key to a
-  tenant table and no `tenant_id`, `appPartitionConfigs` for a time-partitioned table with retention
-  (its period from `appConfig.retention`), `appSweepRules` for plain rows that age out, and
-  `appUnloggedTables` for one a crash may empty.
+- **Tables that are no entity**: a table that holds an organization's rows takes a `tenant_id` and goes in
+  `appRlsTables` of `backend/src/db/product-tables.app.ts`, with the tenant policy in its schema; the runtime
+  role then reads and writes it under that policy. Only a table that holds no tenant's rows goes in the other
+  lists there: `appRuntimeGrants` with the privileges the runtime role's code uses, and `appTablesWithoutTenant`
+  with its reason when it still has an `organization_id` or a key to a tenant table. Either kind may also take
+  `appPartitionConfigs` for a time-partitioned table with retention (its period from `appConfig.retention`),
+  `appSweepRules` for plain rows that age out, and `appUnloggedTables` for one a crash may empty.
   The RLS migration revokes the runtime role's grants on every table first: a table outside
   `appRlsTables` and `appRuntimeGrants` is closed to it, and a privilege beyond the map fails the release.
 - **Rows that come with another entity** (default labels in each new project): `onMutation:

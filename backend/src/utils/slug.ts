@@ -1,3 +1,4 @@
+import { nanoid } from 'shared/utils/nanoid';
 import slugify from 'slugify';
 import { maxLength } from '#/db/utils/constraints';
 
@@ -10,8 +11,20 @@ export const slugFromName = (name: string) =>
     .slice(0, maxLength.field - suffixRoom)
     .replace(/-+$/, '');
 
-/** The slug of an address: the part before the `@`. */
-export const slugFromEmail = (email: string) => slugFromName(email.split('@')[0]);
+const emailSlugSuffixLength = 6;
+
+/**
+ * A new account's default slug: the slug of the part before the `@`, a hyphen and six random lowercase letters and
+ * digits. The random part keeps a slug check from telling whether an account holds an address. Empty when the part
+ * before the `@` has no slug characters, for `generateUniqueSlugs` to fill.
+ */
+export const slugFromEmail = (email: string) => {
+  // Cut so that `generateUniqueSlugs`, which cuts a name at its suffix room, keeps the random part.
+  const base = slugFromName(email.split('@')[0])
+    .slice(0, maxLength.field - suffixRoom - emailSlugSuffixLength - 1)
+    .replace(/-+$/, '');
+  return base && `${base}-${nanoid(emailSlugSuffixLength)}`;
+};
 
 /**
  * A name for an address whose holder gave none: the part before the `@` without a `+tag`, split into words on `.`, `_`

@@ -13,6 +13,7 @@ import {
   yjsMessageTypes,
   yjsRefusals,
   yjsSyncSubtypes,
+  yjsTokenRenewMs,
   yjsUploadsField,
 } from 'shared/documents/yjs-protocol';
 import { buildYjsSeed, descriptionOf, rebaseSeedEdits, type YjsSeed } from 'shared/documents/yjs-seed';
@@ -55,6 +56,8 @@ const claimRenewMs = 2_000;
 const maxBackoffMs = 30_000;
 /** Distinct tokens the relay refused, with no synced connection between them, before the connection stops for good. */
 const maxTokenFailures = 5;
+/** How often a connection looks whether its cached token is due for renewal: twice per interval, whoever fetched it last. */
+const tokenCheckMs = yjsTokenRenewMs / 2;
 
 /** Why a connection ends for good: every reason its edits can never be saved except a reseed, which rebuilds the connection. */
 type EndReason = Exclude<UnsaveableReason, 'replaced'>;
@@ -165,6 +168,7 @@ export interface YjsConnection {
   uploading: Set<string>;
   claimTimer?: ReturnType<typeof setInterval>;
   graceTimer?: ReturnType<typeof setTimeout>;
+  renewTimer?: ReturnType<typeof setInterval>;
   unsubscribeOnline?: () => void;
   unsubscribeToken?: () => void;
   /** Ends the watch of the signed-in user, which a stop leaves: a sign-out destroys a stopped connection that kept edits. */
@@ -369,6 +373,7 @@ function stopConnection(conn: YjsConnection, reason: YjsStopReason | null, toast
   conn.stopped = true;
   conn.unsubscribeOnline?.();
   conn.unsubscribeToken?.();
+  clearInterval(conn.renewTimer);
   conn.provider.disconnect();
   pauseTransports(conn);
   patchSession(conn, { stopped: true, stopReason: reason });
@@ -655,6 +660,20 @@ function bindProvider(conn: YjsConnection) {
     }
   });
 
+  // The newest token the current socket carried: the one it opened with, then each renewal it sent.
+  let socketToken = provider.params.token;
+  // The open socket takes a fresher token, or the relay closes it at the expiry of the one it holds.
+  const renew = (next: string) => {
+    if (next === socketToken || provider.ws?.readyState !== WebSocket.OPEN) return;
+    provider.ws.send(renewalFrame(next));
+    socketToken = next;
+  };
+  // y-websocket reads the params as it opens a socket, then reports 'connecting'; a token that arrived meanwhile goes on open.
+  provider.on('status', ({ status }) => {
+    if (status === 'connecting') socketToken = provider.params.token;
+    else if (status === 'connected') renew(provider.params.token);
+  });
+
   // Keep provider params on the latest token so a reconnect (after sleep, or the relay's close at expiry) uses a fresh one.
   // The cache's removals are its clear at sign-out, which the user watch below handles.
   conn.unsubscribeToken = queryClient.getQueryCache().subscribe((event) => {
@@ -665,10 +684,10 @@ function bindProvider(conn: YjsConnection) {
       const held = token;
       token = next;
       provider.params.token = next;
-      // A document opened without a token, from storage, connects once one arrives.
-      if (!held) connectIfReady(conn);
-      // The open socket takes the fresh token, or the relay closes it at the expiry of the one it holds.
-      else if (next !== held && provider.ws?.readyState === WebSocket.OPEN) provider.ws.send(renewalFrame(next));
+      if (next === held) return;
+      renew(next);
+      // A provider waiting for a token connects with it: opened without one, from storage, or after the relay refused the last.
+      if (!provider.shouldConnect) connectIfReady(conn);
       return;
     }
     // Withdrawn, also while offline: the token route refused it, 404 for a deleted entity as the relay's 4410 says, 403
@@ -686,11 +705,10 @@ function bindProvider(conn: YjsConnection) {
     reapConnection(conn);
   });
 
-  // The token each attempt carries: y-websocket reads the params as it opens a socket, then reports 'connecting'.
-  let attemptToken = provider.params.token;
-  provider.on('status', ({ status }) => {
-    if (status === 'connecting') attemptToken = provider.params.token;
-  });
+  // Renewed while a token is held, whether an editor observes its query or not: an observer's refetch is the same cached answer.
+  conn.renewTimer = setInterval(() => {
+    if (token && onlineManager.isOnline()) queryClient.query(yjsTokenQueryOptions(scope)).catch(() => {});
+  }, tokenCheckMs);
 
   // Tokens refused since the last sync: the relay closes an unusable token right after the handshake, so an open socket proves nothing.
   const refusedTokens = new Set<string>();
@@ -706,19 +724,20 @@ function bindProvider(conn: YjsConnection) {
     // A local close carries no event; it and every transient close reconnect with backoff.
     if (!event || conn.stopped) return;
 
-    // An expired or invalid token; the refetch this starts reaches the provider params before a later reconnect. Only
-    // distinct tokens count: while the API is out of reach, every reconnect carries the same expired token again.
+    // An expired or invalid token. Holding one the socket never carried, y-websocket reconnects with it; else the
+    // provider waits until the token watch takes a fresh one, however long the token route asks it to wait (429).
     if (event.code === yjsCloseCodes.TokenInvalid) {
-      refusedTokens.add(attemptToken);
-      void queryClient.invalidateQueries({ queryKey: tokenQueryKey });
-      // A connection kept only for unsaved edits has no query observing the key: it fetches its own, whose answer the
-      // token watch takes, a refusal included.
-      if (!queryClient.getQueryCache().find({ queryKey: tokenQueryKey })?.getObserversCount()) {
-        queryClient.query(yjsTokenQueryOptions(scope)).catch(() => {});
+      refusedTokens.add(socketToken);
+      if (refusedTokens.size >= maxTokenFailures) {
+        console.warn(`[yjs] Circuit breaker: ${refusedTokens.size} tokens refused in a row for ${scope.entityId}`);
+        stopConnection(conn, 'expired');
+        return;
       }
-      if (refusedTokens.size < maxTokenFailures) return;
-      console.warn(`[yjs] Circuit breaker: ${refusedTokens.size} tokens refused in a row for ${scope.entityId}`);
-      stopConnection(conn, 'expired');
+      if (provider.params.token !== socketToken) return;
+      provider.shouldConnect = false;
+      // Fetched by the connection, observed or not; the token watch takes its answer, a refusal included.
+      void queryClient.invalidateQueries({ queryKey: tokenQueryKey, refetchType: 'none' });
+      queryClient.query(yjsTokenQueryOptions(scope)).catch(() => {});
       return;
     }
 
@@ -813,6 +832,7 @@ function unbindProvider(conn: YjsConnection) {
   conn.unsubscribeOnline?.();
   conn.unsubscribeToken?.();
   conn.unsubscribeUser?.();
+  clearInterval(conn.renewTimer);
   clearTimeout(conn.wsDeadline);
   conn.http?.leave();
   conn.provider.destroy();

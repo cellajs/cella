@@ -62,7 +62,8 @@ export type ManageMembersContext = TenantDbContext & AccessContext & Preconditio
  * holds one, or withdraw or resend an invitation at one. The checks run in this order: the channel and the action on it
  * (`getValidChannel`), a role the channel does not declare, the read of its people, and a role above the actor's own
  * (`assertRoleGrant`). The role a member holds, or an invitation being withdrawn, comes through `countedRole`. A
- * withdrawal passes `ignoreArchive`: it removes a row, as a removal does. A write decides it from `withStoredMemberships`.
+ * removal and a withdrawal pass `ignoreArchive`: each removes a row, in an archived channel and below one alike. A
+ * write decides it from `withStoredMemberships`.
  * @returns The channel row.
  * @throws AppError 404 `not_found` and 403 `forbidden` from `getValidChannel`, 400 `invalid_role`, 403 `forbidden` from
  * `assertReadsPeople` and `assertRoleGrant`.

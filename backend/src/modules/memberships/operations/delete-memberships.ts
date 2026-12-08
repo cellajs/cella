@@ -11,6 +11,18 @@ import { log } from '#/utils/logger';
 type DeleteMembershipsInput = z.infer<typeof channelRefSchema> & { userIds: string[] };
 
 /**
+ * What follows the commit of a removal of memberships, whatever removed them: their holders' open streams in this
+ * process stop reading through them at once, ahead of the CDC delivery, and their cached memberships go.
+ */
+export const afterMembershipsRemoved = (removed: { id: string; userId: string }[]) => {
+  const removedIds = removed.map(({ id }) => id);
+  for (const userId of new Set(removed.map((row) => row.userId))) {
+    updateStreamMemberships(userId, removedIds);
+    invalidateCache.user(userId);
+  }
+};
+
+/**
  * Deletes the channel's memberships of these users, which needs the actor to manage members at each of their roles
  * (`assertManagesMember`, `delete`); a user id without one comes back rejected.
  * @throws AppError 403 `forbidden` (`entityType: 'user'`) when the actor's roles do not read the channel's people.
@@ -32,15 +44,13 @@ export async function deleteMembershipsOp(ctx: UserContext, { userIds, channelId
       { channelId, channelType },
       targets.map((target) => countedRole(channelType, target.role)),
       'delete',
+      { ignoreArchive: true },
     );
     return deleteMembershipsByIds(txCtx, { rows: targets.map((target) => ({ id: target.id, heldRole: target.role })) });
   });
 
   if (deleted.length) {
-    // A removed member's open streams stop reading through these memberships at the commit; the CDC delivery repeats it.
-    const deletedIds = deleted.map((row) => row.id);
-    for (const userId of new Set(deleted.map((row) => row.userId))) updateStreamMemberships(userId, deletedIds);
-    for (const target of targets) invalidateCache.user(target.userId);
+    afterMembershipsRemoved(deleted);
     log.info('Memberships deleted', { count: targets.length, userIds: targets.map((target) => target.userId) });
   }
 

@@ -146,7 +146,8 @@ describe('apply_retention() row rules', () => {
       removed: [requests.oldContact, requests.oldWaitlist, requests.oldInfo],
     });
 
-    const invitation = async (status: 'held' | 'pending' | 'declined', { at, mailedAt }: { at?: Date; mailedAt?: Date } = {}) => {
+    type InvitationAt = { at?: Date; mailedAt?: Date; updatedAt?: Date };
+    const invitation = async (status: 'held' | 'pending' | 'declined', { at, mailedAt, updatedAt }: InvitationAt = {}) => {
       const id = generateId();
       await db.insert(invitationsTable).values({
         id,
@@ -162,14 +163,20 @@ describe('apply_retention() row rules', () => {
         createdBy: user.id,
         createdAt: ago(1000).toISOString(),
         mailedAt: mailedAt?.toISOString() ?? null,
+        ...(updatedAt && { updatedAt: updatedAt.toISOString(), updatedBy: user.id }),
       });
       return id;
     };
     const invitations = {
       declinedPastHold: await invitation('declined', { at: outside(retention.declinedInvitationHoldDays) }),
       declinedInHold: await invitation('declined', { at: inside(retention.declinedInvitationHoldDays) }),
-      // A resend extends nothing: it ages from going pending.
-      resentRecently: await invitation('pending', { at: outside(retention.invitationDays), mailedAt: inside(retention.invitationDays) }),
+      // The invitee's resend from its link extends nothing; a manager's resend, which stamps it, does.
+      resentFromLink: await invitation('pending', { at: outside(retention.invitationDays), mailedAt: inside(retention.invitationDays) }),
+      resentByManager: await invitation('pending', {
+        at: outside(retention.invitationDays),
+        mailedAt: inside(retention.invitationDays),
+        updatedAt: inside(retention.invitationDays),
+      }),
       // Made long ago in a draft, released by its publish lately.
       releasedRecently: await invitation('pending', { at: inside(retention.invitationDays) }),
       neverMailed: await invitation('pending'),
@@ -181,8 +188,8 @@ describe('apply_retention() row rules', () => {
         (await db.select({ id: invitationsTable.id }).from(invitationsTable).where(eq(invitationsTable.organizationId, organization.id))).map(
           (row) => row.id,
         ),
-      kept: [invitations.declinedInHold, invitations.releasedRecently, invitations.held],
-      removed: [invitations.declinedPastHold, invitations.resentRecently, invitations.neverMailed],
+      kept: [invitations.declinedInHold, invitations.releasedRecently, invitations.resentByManager, invitations.held],
+      removed: [invitations.declinedPastHold, invitations.resentFromLink, invitations.neverMailed],
     });
 
     // `newest` holds the organization's latest position and goes all the same: a rebuild that regresses the counter moves the generation.

@@ -9,7 +9,7 @@ import { entityTables, resourceTables, type TrackedModel, type TrackedTable, typ
 type SubjectOf<E extends TrackedEventType> = E extends `${infer T extends TrackedType}.${string}` ? T : never;
 
 /** A row of `T` as a handler gets it: without its table's secret columns, which no reaction needs. */
-type HandedRow<T extends TrackedType> = T extends TrackedType ? Omit<TrackedModel<T>, SecretColumnsIn<TrackedTable<T>>> : never;
+export type HandedRow<T extends TrackedType> = T extends TrackedType ? Omit<TrackedModel<T>, SecretColumnsIn<TrackedTable<T>>> : never;
 
 /**
  * The batched rows an event is about: `before`/`after` index-aligned for updates, `before` alone for deletes. An

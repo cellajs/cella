@@ -1,4 +1,5 @@
 import { appConfig } from 'shared';
+import { yjsTokenTtlMs } from 'shared/documents/yjs-protocol';
 import { readBudget } from 'shared/sync/sync-pace';
 import { rateLimiter } from '#/middlewares/rate-limiter/core';
 import { bulkBodyLength } from '#/middlewares/rate-limiter/helpers';
@@ -324,6 +325,17 @@ export const yjsHttpLimiter = rateLimiter('limit', 'yjsHttp', [['actorId', 'ip']
   limits: { points: 600, duration: 60 },
   name: 'Yjs over HTTP',
   description: 'Pulls and pushes for each user, counted together.',
+});
+
+/**
+ * Yjs tokens per user, renewals included, in place of API points. A pace, in a window of one token's life: an open
+ * document renews every 40 seconds. 100 documents open at once across a user's tabs take at most 300 tokens in it, and
+ * the rest covers their reconnects.
+ */
+export const yjsTokenLimiter = rateLimiter('limit', 'yjsToken', [['actorId', 'ip']], {
+  limits: { points: 500, duration: yjsTokenTtlMs / 1000 },
+  name: 'Yjs tokens',
+  description: 'Token requests for each user, renewals of open documents included.',
 });
 
 /** Cost = length of the request body array. Attach to routes taking `{ ids: [...] }` or a top-level array body. */

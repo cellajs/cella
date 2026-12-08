@@ -869,7 +869,7 @@ export const zOrganization = z.object({
           .object({
             admin: z.number(),
             member: z.number(),
-            pending: z.number(),
+            pending: z.number().optional(),
             total: z.number(),
           })
           .optional(),
@@ -3486,7 +3486,7 @@ export const zBatchCreateOrganizationsResponse = z.object({
                   .object({
                     admin: z.number(),
                     member: z.number(),
-                    pending: z.number(),
+                    pending: z.number().optional(),
                     total: z.number(),
                   })
                   .optional(),

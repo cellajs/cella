@@ -23,6 +23,10 @@ import { setTestConfig } from './test-utils';
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
 type RenameItem = { id: string; name: string };
+type DescribeItem = { id: string; description: string };
+
+/** The name of a row the probe module's `yjsEditable` closes. */
+const closedName = 'Closed';
 
 const dispatched: { updated: MutationPayload<'attachment.updated'>[]; deleted: MutationPayload<'attachment.deleted'>[] } = {
   updated: [],
@@ -48,6 +52,7 @@ describe('Product batch parts', async () => {
         isSystemAdmin: false,
         db: baseDb,
         tenantId: tenant.tenantId,
+        organization: tenant.organization,
         organizationId: tenant.organization.id,
       },
     } as unknown as ActorContext;
@@ -61,7 +66,7 @@ describe('Product batch parts', async () => {
 
   const stored = async (ids: string[]) => {
     const rows = await adminDb.select().from(attachmentsTable).where(inArray(attachmentsTable.id, ids));
-    return Object.fromEntries(rows.map((row) => [row.id, { name: row.name, deleted: row.deletedAt !== null }]));
+    return Object.fromEntries(rows.map((row) => [row.id, { name: row.name, description: row.description, deleted: row.deletedAt !== null }]));
   };
 
   /** Renames its row, then refuses the rows in `refused` with `status`, as a check after a partial write does. */
@@ -72,6 +77,11 @@ describe('Product batch parts', async () => {
       if (refused.includes(row.id)) throw new AppError(status, status === 403 ? 'forbidden' : 'write_conflict', 'warn', { entityType: 'attachment' });
       return { updated, changedFields: ['name'] };
     };
+
+  const writeDescription: RowWriter<'attachment', DescribeItem> = async (txCtx, row, { description }) => {
+    const [updated] = await txCtx.var.db.update(attachmentsTable).set({ description }).where(eq(attachmentsTable.id, row.id)).returning();
+    return { updated, changedFields: ['description'] };
+  };
 
   const renameAll = async (ids: string[], writeRow: RowWriter<'attachment', RenameItem>) =>
     updateProductsOp(await actorContext(), { entityType: 'attachment', items: ids.map((id) => ({ id, name: 'After' })), writeRow });
@@ -86,7 +96,9 @@ describe('Product batch parts', async () => {
       name: 'product-batch-parts-probe',
       owner: 'app',
       scope: ['backend'],
-      description: 'Records what the batch parts dispatch',
+      description: 'Records what the batch parts dispatch, and closes the description of a row named closed',
+      productEntity: 'attachment',
+      yjsEditable: (_ctx, entity) => entity.name !== closedName,
       onMutation: {
         'attachment.updated': async (_ctx, payload) => void dispatched.updated.push(payload),
         'attachment.deleted': async (_ctx, payload) => void dispatched.deleted.push(payload),
@@ -126,6 +138,22 @@ describe('Product batch parts', async () => {
     ]);
     expect(after?.map(({ id }) => id)).toEqual([first, last]);
     expect(changedFields).toEqual([['name'], ['name']]);
+  });
+
+  it("rejects a row whose description its module's yjsEditable closes, and writes the others", async () => {
+    const [open, closed] = await insert(2);
+    await adminDb.update(attachmentsTable).set({ name: closedName }).where(eq(attachmentsTable.id, closed));
+    const { [closed]: closedBefore } = await stored([closed]);
+
+    const { results, rejectedIds } = await updateProductsOp(await actorContext(), {
+      entityType: 'attachment',
+      items: [open, closed].map((id) => ({ id, description: 'After' })),
+      writeRow: writeDescription,
+    });
+
+    expect(rejectedIds).toEqual([closed]);
+    expect(results.map(({ id }) => id)).toEqual([open]);
+    expect(await stored([open, closed])).toMatchObject({ [open]: { description: 'After' }, [closed]: closedBefore });
   });
 
   it('answers 403 and writes nothing when the writer refuses every row', async () => {

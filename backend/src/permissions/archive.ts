@@ -1,6 +1,9 @@
-import { archiveVeto, type EntityActionType, type SubjectForPermission } from 'shared';
-import type { Env } from '#/core/context';
+import { archiveVeto, buildSubjectFromEntity, type EntityActionType, type SubjectForPermission } from 'shared';
+import type { DbContext, Env } from '#/core/context';
 import { AppError } from '#/core/error';
+import type { MembershipEntity } from '#/lib/module';
+import { loadArchivedChannelIds } from '#/middlewares/guard/archived-channels-cache';
+import { channelIdColumnsOf } from '#/modules/memberships/helpers/membership-helpers';
 
 /** What the archive check reads: the ids `orgGuard` sets. */
 export interface ArchiveContext {
@@ -32,4 +35,14 @@ export const isArchivedFor = (ctx: ArchiveContext, action: EntityActionType, sub
  */
 export const assertNotArchived = (ctx: ArchiveContext, action: EntityActionType, subject: SubjectForPermission): void => {
   if (isArchivedFor(ctx, action, subject)) throw new AppError(403, 'channel_archived', 'warn', { entityType: subject.entityType });
+};
+
+/**
+ * Whether the channel or one above it is archived, which refuses joining it: for a join without `orgGuard`, such as an
+ * invitation's accept or an LTI launch or import, which reads its organization's archived ids itself.
+ */
+export const isJoinArchived = async (ctx: DbContext, channel: MembershipEntity): Promise<boolean> => {
+  const { organizationId } = channelIdColumnsOf(channel);
+  const archivedChannelIds = await loadArchivedChannelIds(ctx, { tenantId: channel.tenantId, organizationId });
+  return isArchivedFor({ var: { archivedChannelIds } }, 'update', buildSubjectFromEntity(channel.entityType, channel));
 };

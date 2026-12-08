@@ -132,7 +132,7 @@ describe('Local entity authorization (authorizeDocument)', () => {
     await expect(authorizeDocument(userB, requested({ entityId: deletedA }))).resolves.toBe('denied');
   });
 
-  it('tells a missing entity deleted: the token proves its holder could update it within the last five minutes', async () => {
+  it('tells a missing entity deleted: the token proves its holder could update it within the last 90 seconds', async () => {
     await expect(authorizeDocument(userA, requested({ entityId: randomUUID() }))).resolves.toBe('deleted');
   });
 });
