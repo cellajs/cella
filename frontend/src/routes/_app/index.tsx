@@ -5,7 +5,7 @@ import { withSuspense } from '~/modules/common/with-suspense';
 import { HomePage } from '~/modules/home/home-page';
 import { pageHead } from '~/utils/app-title';
 
-/** `/` is the home page too; the user sheet opens from its search. */
+/** Renders the home page at `/` as well as at `/home`. */
 export const Route = createFileRoute('/_app/')({
   validateSearch: userSheetSearchSchema,
   head: () => pageHead(i18n.t('c:home')),

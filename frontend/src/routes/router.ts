@@ -16,7 +16,6 @@ import { parseSearch, stringifySearch } from '~/routes/-search-serializer';
 import { routeTree } from '~/routes/routeTree.gen';
 import { setHasNavigated, setSkipPageEnter } from '~/utils/nav-transition';
 
-/** @link https://tanstack.com/router/latest/docs/framework/react/api/router/createRouterFunction */
 export const router = createRouter({
   scrollRestoration: true,
   scrollRestorationBehavior: 'instant',
@@ -25,13 +24,11 @@ export const router = createRouter({
   ...(memoryBoot && { history: createMemoryHistory({ initialEntries: [memoryBoot.path] }) }),
   defaultPreload: false,
   context: {},
-  // Every search value is a string and a list its comma-separated values; a route schema coerces the rest
+  // Every search value stays a string; each route's `validateSearch` coerces it
   parseSearch,
   stringifySearch,
-  // Rendered where the route failed; both read the layouts still standing from `staticData.boundary`
   defaultErrorComponent: RouteErrorComponent,
   defaultNotFoundComponent: RouteNotFoundComponent,
-  // A load that outlasts `defaultPendingMs` shows the spinner where the page will be; on a cold load that is the whole page
   defaultPendingComponent: PageSpinner,
   defaultPendingMs: 1000,
   defaultPendingMinMs: 0,
@@ -51,11 +48,10 @@ const cleanupOnBoundaryChange = (current?: BoundaryType, pending?: BoundaryType)
   }
 };
 
-// Whether the latest history action navigated forward (PUSH, REPLACE); BACK, FORWARD and GO traverse the history.
 let isForward = true;
 router.history.subscribe(({ action }) => {
   isForward = action.type === 'PUSH' || action.type === 'REPLACE';
-  // A page load only replaces: its redirects and slug rewrites
+  // Skips REPLACE, which a page load's redirects and slug rewrites use
   if (action.type !== 'REPLACE') setHasNavigated();
 });
 
@@ -64,7 +60,7 @@ router.subscribe('onBeforeLoad', ({ pathChanged, toLocation }) => {
 
   if (uiStore.getState().focusView) uiStore.getState().setFocusView(false);
 
-  // Matched by path only: static data lives on the routes, and the load that follows validates the search.
+  // Matched by path only: `staticData` lives on the routes, and the load that follows validates the search.
   const [pendingRoutes] = router.getMatchedRoutes(toLocation.pathname);
   cleanupOnBoundaryChange(
     boundaryOf(router.state.matches.map((match) => match.staticData)),
@@ -77,31 +73,29 @@ router.subscribe('onBeforeLoad', ({ pathChanged, toLocation }) => {
   setSkipPageEnter(!!fromLeafId && fromLeafId === toLeafId && isForward);
 });
 
-// The router scrolls a hash link only to a target the page renders and skips its scroll to top whenever a hash is set,
-// so a forward link to a page without that target would keep the previous page's scroll.
+// The router skips its scroll to top when a hash is set, also when the page has no element for that hash.
 router.subscribe('onRendered', ({ pathChanged, toLocation }) => {
   if (!pathChanged || !isForward || !toLocation.hash || document.getElementById(toLocation.hash)) return;
   window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
 });
 
-// The router's types live in the file that creates it: its registration, and what a route may declare in `staticData`.
 declare module '@tanstack/react-router' {
   interface Register {
     router: typeof router;
   }
 
   interface StaticDataRouteOption {
-    /** The layout this route stands up: an error or not-found notice below it reads the layouts still standing from the nearest one. */
+    /** The layout this route renders; an error notice below it reads the nearest declared `boundary`. */
     boundary?: BoundaryType;
-    /** Where the home button of an error or not-found notice at or below this route leads; `/` without one. */
+    /** Where an error notice's home button leads, for this route and those below; defaults to `/`. */
     errorHome?: string;
-    /** Nav items floating on a phone in place of the bottom bar; `right` stays empty where a page floats its main action. */
+    /** Nav buttons that replace the bottom bar on a phone; `right` stays empty where a page floats its main action. */
     floatingNavButtons?: { right?: NavItemId; left?: NavItemId };
     /** A navigation to this route leaves an open nav sheet open: the page waits behind the menu. */
     keepNavSheet?: true;
-    /** Nav tab placement for PageTabNav: default order 0, lower first, ties keep route order. */
+    /** Order defaults to 0, lower first; ties keep route order. */
     navTab?: PlacementDescriptor;
-    /** The placement surface this route's tab bar is: its tabs resolve against `appConfig.surfaces[tabsSlot]`. A tabbed layout route must declare it. */
+    /** Required on a tabbed layout route: its tab bar's slot in `appConfig.surfaces`. */
     tabsSlot?: Slot;
   }
 }
