@@ -18,7 +18,8 @@ app path that inserts a brought-along row without `insertMemberships` sets `brou
 The end rule read the role: a person invited to the organization at a role a channel's `organizationRoles` names left
 it with their last channel, and a menu parent's row never ended. The row now records its origin. A manager's role
 change, an invitation of its holder to the row's channel (sent to them as a member, or accepted) and a launch or an
-import of the row's own LTI context, at any role, clear the mark.
+import of the row's own LTI context, at any role, clear the mark. A marked organization row that is the organization's
+last admin stays when it would end, and loses its mark.
 `MembershipBase`, and so `ActorBinding`, carries `broughtAlong`, which the API serves with each membership.
 
 ## Blast radius
