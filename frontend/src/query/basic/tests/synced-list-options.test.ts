@@ -1,7 +1,7 @@
 import '~/query/tests/query-client-env';
-import { InfiniteQueryObserver, infiniteQueryOptions, QueryClient, QueryObserver, queryOptions } from '@tanstack/react-query';
+import { InfiniteQueryObserver, infiniteQueryOptions, QueryClient, type QueryKey, QueryObserver, queryOptions } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cacheRemove } from '~/query/basic/cache-mutations';
+import { cacheCreate, cacheRemove, cacheUpdate } from '~/query/basic/cache-mutations';
 import { createEntityKeys } from '~/query/basic/create-query-keys';
 import { registerEntityQueryKeys } from '~/query/basic/entity-query-registry';
 import { tokenPaging } from '~/query/basic/infinite-query-options';
@@ -15,7 +15,7 @@ vi.mock('~/query/query-client', () => ({ queryClient: new QueryClient() }));
 type Row = { id: string; name: string; seq: number; organizationId: string; deletedAt: string | null };
 
 // The registry only needs an EntityType-shaped string; 'attachment' exists in every config.
-const keys = createEntityKeys<{ q: string }>('attachment');
+const keys = createEntityKeys<{ q: string; orderBy?: string }>('attachment');
 const scope = { organizationId: 'org-1', tenantId: 'tenant-1' };
 const homeKey = keys.list.home(scope.organizationId);
 const row = (id: string, name: string, seq = 1, deletedAt: string | null = null): Row => ({
@@ -145,6 +145,71 @@ describe('a paged list read while rows of it have a pending delete', () => {
     cacheRemove(['attachment', 'list'], [{ id: 'a' }, { id: 'b' }]);
     await table.fetchNextPage();
     expect({ rows: rows(), hasNextPage: table.getCurrentResult().hasNextPage }).toEqual({ rows: ['c', 'd', 'e', 'f'], hasNextPage: false });
+    leave();
+  });
+});
+
+let tokensIssued = 0;
+/** The row a page token names; like a sealed token, each read issues a token of its own. */
+const rowOfToken = (pageToken: string) => pageToken.split('#')[0];
+
+/** Two of the server's rows after the row `pageToken` names, with a fresh token naming the last one while more follow. */
+const pageOf = (server: string[], pageToken: string): QueryData<Row> => {
+  const start = pageToken ? server.indexOf(rowOfToken(pageToken)) + 1 : 0;
+  const results = server.slice(start, start + 2).map((id) => row(id, id));
+  const more = start + 2 < server.length;
+  return { results, totalSize: server.length, ...(more && { nextPageToken: `${results[results.length - 1].id}#${++tokensIssued}` }) };
+};
+
+/** A paged list of the key over `readPage`, read to its second page; `pages` lists each page as `id:name` rows and its total. */
+async function twoPageList(queryKey: QueryKey, readPage: (pageToken: string) => Promise<QueryData<Row>>) {
+  const table = new InfiniteQueryObserver(queryClient, syncedListOptions(infiniteQueryOptions({ queryKey, ...tokenPaging(readPage) })));
+  const leave = table.subscribe(() => {});
+  await vi.waitFor(() => expect(table.getCurrentResult().isSuccess).toBe(true));
+  await table.fetchNextPage();
+  const pages = () =>
+    table
+      .getCurrentResult()
+      .data?.pages.map(({ results, totalSize }) => `${results.map(({ id, name }) => `${id}:${name}`).join(' ')} of ${totalSize}`);
+  return { table, leave, pages };
+}
+
+// A page read in flight dropped the optimistic row of a create made meanwhile. Each optimistic write cancelled list reads to keep it.
+describe('a paged list read that started before an optimistic create', () => {
+  it.each([
+    ['heads the first page', {}, '', ['new:mine a:a b:b of 5', 'c:c d:d of 4']],
+    ['ends the last page of a list in ascending order', { orderBy: 'createdAt' }, 'b', ['a:a b:b of 4', 'c:c d:d new:mine of 5']],
+  ])('keeps the created row where the cache holds it: it %s', async (_, order, heldAfter, expected) => {
+    const server = ['a', 'b', 'c', 'd'];
+    const { read, started, answer } = heldRead();
+    let holding = false;
+    const readPage = async (pageToken: string) => (holding && rowOfToken(pageToken) === heldAfter ? read() : pageOf(server, pageToken));
+    const { table, leave, pages } = await twoPageList(keys.list.filtered({ q: 'x', ...order }), readPage);
+
+    // Past the first page, the refetch reads under a token other than the cached page's.
+    holding = true;
+    const refetched = table.refetch();
+    await started;
+    pendingMutation('create', { data: [{ id: 'new' }] });
+    cacheCreate(['attachment', 'list'], [row('new', 'mine')]);
+    answer(pageOf(server, heldAfter));
+    await refetched;
+
+    expect(pages()).toEqual(expected);
+    leave();
+  });
+
+  // Taken back on the page it left, the row would show twice once its new page is read.
+  it('leaves a row of a pending update where the read puts it', async () => {
+    let server = ['a', 'b', 'c', 'd'];
+    const { table, leave, pages } = await twoPageList(keys.list.filtered({ q: 'x' }), async (pageToken) => pageOf(server, pageToken));
+
+    pendingMutation('update', { id: 'a', ops: { name: 'mine' } });
+    cacheUpdate(['attachment', 'list'], [row('a', 'mine')]);
+    server = ['b', 'c', 'a', 'd'];
+    await table.refetch();
+
+    expect(pages()).toEqual(['b:b c:c of 4', 'a:mine d:d of 4']);
     leave();
   });
 });

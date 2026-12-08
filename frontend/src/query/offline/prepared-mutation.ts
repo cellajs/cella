@@ -1,33 +1,31 @@
-/** Prepared durable mutation: run with variables, already coalesced, or nothing to send. */
-export type PreparedVars<TVars> = { kind: 'run'; vars: TVars } | { kind: 'coalesced' } | { kind: 'noop' };
-
-/** Resolved by `mutateAsync` when the intent was coalesced or a no-op: removing a queued mutation does not settle its own promise, so awaiting callers would hang without this. */
-export const coalescedResult = Symbol('coalesced');
-
 /** Method syntax keeps a react-query `UseMutationResult` structurally assignable under strictFunctionTypes without a cast, via method-parameter bivariance. */
-interface MutationHandles<TData, TVars> {
-  mutate(variables: TVars, options?: unknown): void;
-  mutateAsync(variables: TVars, options?: unknown): Promise<TData>;
+interface MutationHandles<TData, TVars, TOptions> {
+  mutate(variables: TVars, options?: TOptions): void;
+  mutateAsync(variables: TVars, options?: TOptions): Promise<TData>;
 }
 
 /**
- * Prepares public input into durable variables once before execution: coalesced and empty async calls resolve immediately, synchronous calls issue nothing.
- * Compose over a plain mutation as `{ ...mutation, ...buildPreparedHandlers(mutation, prepare) }`.
+ * The mutation with a `mutate` and `mutateAsync` that take the caller's input: `toVariables` builds the stored
+ * variables as the edit is made, its stx included. Null sends nothing, and `mutateAsync` then answers undefined.
  */
-export function buildPreparedHandlers<TData, TVars, TInput>(
-  mutation: MutationHandles<TData, TVars>,
-  prepare: (input: TInput) => PreparedVars<TVars>,
-) {
-  const mutate = (input: TInput, options?: unknown) => {
-    const prepared = prepare(input);
-    if (prepared.kind === 'run') mutation.mutate(prepared.vars, options);
+export function withVariablesFrom<
+  TMutation extends MutationHandles<TData, TVars, TOptions>,
+  TData,
+  TVars,
+  TOptions,
+  TInput,
+  TBuilt extends TVars | null,
+>(mutation: TMutation & MutationHandles<TData, TVars, TOptions>, toVariables: (input: TInput) => TBuilt) {
+  const mutate = (input: TInput, options?: TOptions) => {
+    const variables = toVariables(input);
+    if (variables !== null) mutation.mutate(variables, options);
   };
 
-  const mutateAsync = async (input: TInput, options?: unknown): Promise<TData | typeof coalescedResult> => {
-    const prepared = prepare(input);
-    if (prepared.kind === 'run') return mutation.mutateAsync(prepared.vars, options);
-    return coalescedResult;
+  const mutateAsync = async (input: TInput, options?: TOptions): Promise<TData | (null extends TBuilt ? undefined : never)> => {
+    const variables = toVariables(input);
+    // Cast: undefined is in the answer's type whenever `toVariables` may answer null.
+    return variables === null ? (undefined as never) : mutation.mutateAsync(variables, options);
   };
 
-  return { mutate, mutateAsync };
+  return { ...mutation, mutate, mutateAsync };
 }

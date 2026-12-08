@@ -33,8 +33,8 @@ export function persistAttachments(
 
 /** Deletes rows no document took through the queued delete. */
 export function discardAttachments(attachments: Attachment[], { tenantId, organizationId }: { tenantId: string; organizationId: string }) {
-  const prepared = prepareAttachmentDelete(queryClient, { tenantId, organizationId }, attachments);
-  if (prepared.kind !== 'run') return;
+  const variables = prepareAttachmentDelete(queryClient, { tenantId, organizationId }, attachments);
+  if (!variables) return;
   const mutation = queryClient.getMutationCache().build(queryClient, attachmentDeleteOptions(queryClient));
-  mutation.execute(prepared.vars).catch(() => {});
+  mutation.execute(variables).catch(() => {});
 }

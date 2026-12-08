@@ -1,4 +1,3 @@
-import { persistQueryClientRestore } from '@tanstack/react-query-persist-client';
 import { memoryBoot } from '~/lib/memory-boot';
 import { settleOrReport } from '~/lib/tracing';
 import { offlineFilesStore } from '~/modules/attachment/offline/offline-files-store';
@@ -11,7 +10,7 @@ import { seenStore } from '~/modules/seen/seen-store';
 import { storedUserIds, userStorageKey, userStore } from '~/modules/user/user-store';
 import { bindLocalUserDb, closeLocalUserDb, getLocalUserDb, notifyLocalUserChange } from '~/query/local-user-db';
 import { extraLocalUserStores } from '~/query/local-user-stores.app';
-import { persistOptions, resetPersister } from '~/query/persister';
+import { resetPersister, restorePersistedCache } from '~/query/persister';
 import { queryClient } from '~/query/query-client';
 import { syncStore } from '~/query/realtime/sync-store';
 import { longWaitMs } from '~/utils/wait-for';
@@ -57,7 +56,7 @@ function warnMutationsWithoutDefaults(): void {
  * A failed restore resumes what it hydrated before failing.
  */
 async function restoreQueryCache(): Promise<void> {
-  await persistQueryClientRestore({ ...persistOptions, queryClient }).catch((error) => console.error('[QueryPersister] Restore failed:', error));
+  await restorePersistedCache(queryClient);
   warnMutationsWithoutDefaults();
   void queryClient.resumePausedMutations();
 }

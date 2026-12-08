@@ -42,7 +42,6 @@
     "@tailwindcss/typography": "^0.5.20",
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-query-devtools": "^5.108.4",
-    "@tanstack/react-query-persist-client": "^5.108.4",
     "@tanstack/react-router": "^1.170.46",
     "@tanstack/react-router-devtools": "^1.167.4",
     "@uppy/audio": "^4.0.2",

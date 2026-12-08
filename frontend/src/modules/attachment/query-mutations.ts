@@ -24,9 +24,6 @@ export type CreateAttachmentVars = CreateVariables<CreateAttachmentInput[number]
 type UpdateAttachmentFullVars = UpdateVariables<UpdateAttachmentFields>;
 export type DeleteAttachmentVars = DeleteVariables<Attachment>;
 
-/** The keys a create row takes. An edit of any other field, such as the description, cannot fold into a queued create. */
-export const attachmentCreateKeys = Object.keys(zBatchCreateAttachmentsBody.element.shape);
-
 export async function createAttachmentsMutationFn({ tenantId, organizationId, data, stx }: CreateAttachmentVars) {
   const body = data.map((item) => {
     const row: Record<string, unknown> = { ...item, stx };

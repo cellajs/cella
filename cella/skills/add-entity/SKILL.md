@@ -172,16 +172,18 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
   - Create, update and delete mutations: placeholders from `createOptimisticEntity`, variables typed
     `CreateVariables`, `UpdateVariables` and `DeleteVariables` (`~/query/offline/mutation-variables`),
     the stx built when the edit is made (`createStxForCreate`, `createStxForUpdate`,
-    `createStxForDelete`) and passed in the variables. They write and cancel through `~/query/basic/cache-mutations`
-    (`cacheUpdate`, `cacheRemove`, `writeKeepingMark` for a detail, `cancelKeepingMark` in
-    `onMutate`), never `setQueryData` or `cancelQueries`. A query then keeps its refetch mark.
-  - The update's options come from `productUpdateOptions` and its prepare step from `prepareProductUpdate`
+    `createStxForDelete`) and passed in the variables. They write through `~/query/basic/cache-mutations`
+    (`cacheUpdate`, `cacheRemove`, `writeKeepingMark` for a detail), never `setQueryData`. A query then
+    keeps its refetch mark. No `onMutate` cancels a list read: a read under way keeps the rows of pending
+    mutations as cached.
+  - The update's options come from `productUpdateOptions` and its variables from `productUpdateVariables`
     (`~/query/offline/product-update`), as attachment's do. The options take the single and the batch
-    request, which `sendQueuedUpdates` sends: updates queued behind one go as one batch, and `batchable`
-    sends ops with a block field alone. A column the server stamps when another one is written goes in
-    `derivedKeys` (a description's columns come from `registerDescriptionColumns`). The prepare step takes
-    the keys of the create item schema: an edit of a create not yet sent folds into it. An update whose
-    response stubs keys writes its own options and names them in `mergeServerResponse`'s `skipKeys`.
+    request, which `sendQueuedUpdates` sends: updates queued behind one go as one batch, a row's offline
+    edits as one update, and `batchable` sends ops with a block field alone. A column the server stamps
+    when another one is written goes in `derivedKeys` (a description's columns come from
+    `registerDescriptionColumns`). A create's `onSuccess` passes each stored row through `withQueuedEdits`,
+    which keeps an edit queued behind the create on the row. An update whose response stubs keys writes its
+    own options and names them in `mergeServerResponse`'s `skipKeys`.
   - At the end of the file, `queryClient.setMutationDefaults(…)` for all three and `setQueryDefaults` for the detail
     ([Paused writes](../../docs/SYNC_ENGINE.md#paused-writes)), as attachment's `query.ts` sets them.
   - Lists filtered on a row column: `registerEqualityFilterKeys('<name>', ['<column>'])`, so a new

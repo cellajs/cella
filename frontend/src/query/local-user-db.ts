@@ -14,19 +14,15 @@ interface KvRecord {
   value: string;
 }
 
-/** Per-query React Query row for product entity queries, stored individually for incremental diffing. */
-export interface PersistedQueryRecord {
+/** A persisted React Query query, one row each for incremental diffing. */
+export interface PersistedQueryRecord extends DehydratedQuery {
   /** `rq:<queryHash>`. */
   id: string;
-  queryHash: string;
-  queryKey: DehydratedQuery['queryKey'];
-  state: DehydratedQuery['state'];
-  dataUpdatedAt: number;
 }
 
-/** A React Query meta row: the cache's bundled queries (every query that is not a product query) and version stamps, or one tab's paused mutations. */
+/** A React Query meta row: the cache's version stamps, or one tab's paused mutations. */
 export interface PersistedMetaRecord {
-  /** The cache's row: `rq`, with no mutations. A tab's row: `rq:mut:<tabSessionId>`, with no queries. */
+  /** The cache's row: `rq`, with no mutations. A tab's row: `rq:mut:<tabSessionId>`. */
   key: string;
   timestamp: number;
   /** The `appConfig.clientCacheVersion` of the bundle that wrote the cache; a string predates numbered versions. */
@@ -34,7 +30,6 @@ export interface PersistedMetaRecord {
   /** Persisted global lens schema ordinal. Values behind the bundle trigger boot migration. */
   schemaVersion?: number;
   mutations?: DehydratedState['mutations'];
-  bundledQueries: DehydratedQuery[];
 }
 
 /** A collaborative document's key in the Yjs tables: its entity. */

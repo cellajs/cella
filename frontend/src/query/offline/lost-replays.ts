@@ -1,16 +1,24 @@
 import { hashKey, type Mutation } from '@tanstack/react-query';
 import i18n from 'i18next';
+import { hlcSourceOf } from 'shared/sync/hlc';
 import { isRecord } from 'shared/utils/as-record';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { isReplayed, queuedUpdateOf } from '~/query/offline/mutation-variables';
 
-/** The scalar fields a replayed update sent that the stored row holds from a newer edit: stamped by another write, with another value. */
+/**
+ * The scalar fields a replayed update sent that the stored row holds from another writer: stamped by another source,
+ * with another value. A later edit of the same tab, which a folded request sent in its place, is no loss.
+ */
 function lostFieldsOf(variables: unknown, data: unknown): string[] {
   const queued = isReplayed(variables) ? queuedUpdateOf(variables) : null;
   if (!queued || !isRecord(data) || !isRecord(data.stx) || !isRecord(data.stx.fieldTimestamps)) return [];
   const stored = data.stx.fieldTimestamps;
+  const fromAnotherSource = (field: string, stamp: string) => {
+    const kept = stored[field];
+    return typeof kept !== 'string' || hlcSourceOf(kept) !== hlcSourceOf(stamp);
+  };
   return Object.entries(queued.fieldTimestamps)
-    .filter(([field, stamp]) => field in data && stored[field] !== stamp && hashKey([data[field]]) !== hashKey([queued.ops[field]]))
+    .filter(([field, stamp]) => field in data && fromAnotherSource(field, stamp) && hashKey([data[field]]) !== hashKey([queued.ops[field]]))
     .map(([field]) => field);
 }
 

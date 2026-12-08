@@ -16,7 +16,7 @@ type Row = Record<string, unknown>;
 
 const rowsIn = (value: unknown): Row[] => (Array.isArray(value) ? value.filter(isRecord) : []);
 
-/** The rows of a queued create as the live objects of its variables, which an edit folds into. */
+/** The rows of a queued create. */
 export const createRowsOf = (variables: unknown): Row[] => (isRecord(variables) ? rowsIn(variables.data) : []);
 
 type QueuedUpdate = Partial<QueryOrgContext> & { id: string; ops: Row; stx: Row; fieldTimestamps: Record<string, string> };

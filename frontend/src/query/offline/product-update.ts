@@ -1,5 +1,7 @@
 import type { QueryClient, UseMutationOptions } from '@tanstack/react-query';
 import type { ProductEntityType } from 'shared';
+import { applyArrayDelta, isArrayDelta } from 'shared/sync/array-delta';
+import { asRecord } from 'shared/utils/as-record';
 import type { ApiError } from '~/lib/api';
 import { cacheUpdate, cancelKeepingMark, writeKeepingMark } from '~/query/basic/cache-mutations';
 import type { ProductKeys } from '~/query/basic/create-query-keys';
@@ -7,9 +9,7 @@ import { findInCache } from '~/query/basic/find-in-list-cache';
 import { invalidateIfLastMutation } from '~/query/basic/invalidation-helpers';
 import type { ItemData } from '~/query/basic/types';
 import { sendQueuedUpdates, type UpdateSenders } from '~/query/offline/batched-update';
-import type { UpdateVariables } from '~/query/offline/mutation-variables';
-import type { PreparedVars } from '~/query/offline/prepared-mutation';
-import { squashIntoPendingCreate, squashPendingMutation } from '~/query/offline/squash-utils';
+import { queuedUpdateOf, type UpdateVariables } from '~/query/offline/mutation-variables';
 import { createStxForUpdate } from '~/query/offline/stx-utils';
 import { mergeServerResponse, writeEntityToCache } from '~/query/offline/update-success-utils';
 import type { QueryOrgContext } from '~/query/types';
@@ -24,9 +24,31 @@ interface ProductUpdateConfig<TOps, TRow> extends UpdateSenders<TOps, TRow> {
   derivedKeys?: Record<string, readonly string[]> & { description?: never };
 }
 
+/** The row with an update's ops written into it: a scalar replaces the field, a set delta changes the array it holds. */
+function withOps<TRow extends ItemData>(row: TRow, ops: object): TRow {
+  const fields = asRecord(row);
+  const written = Object.entries(ops).map(([key, value]) => {
+    const held = fields[key];
+    return [key, isArrayDelta(value) ? applyArrayDelta(Array.isArray(held) ? held : [], value) : value];
+  });
+  return { ...row, ...Object.fromEntries(written) };
+}
+
+/**
+ * A row the server answered, with the edits of its queued updates written back into it: a create that settles puts
+ * the stored row in the cache while the person's later edits of it still wait behind it.
+ */
+export function withQueuedEdits<TRow extends ItemData>(queryClient: QueryClient, updateKey: readonly unknown[], row: TRow): TRow {
+  const queued = queryClient.getMutationCache().findAll({ mutationKey: updateKey, status: 'pending' });
+  return queued.reduce((edited, mutation) => {
+    const update = queuedUpdateOf(mutation.state.variables);
+    return update?.id === row.id ? withOps(edited, update.ops) : edited;
+  }, row);
+}
+
 /** Writes an edit into the cached row of the org lists and the detail. */
 const patchCachedRow = (queryClient: QueryClient, keys: ProductKeys, organizationId: string, row: ItemData, ops: object) => {
-  const patched = { ...row, ...ops, updatedAt: new Date().toISOString() };
+  const patched = { ...withOps(row, ops), updatedAt: new Date().toISOString() };
   cacheUpdate(keys.list.org(organizationId), [patched]);
   writeKeepingMark(queryClient, keys.detail.byId(row.id), () => patched);
 };
@@ -46,7 +68,7 @@ export function productUpdateOptions<TRow extends ProductRow, TOps extends objec
     mutationFn: (variables, context) => sendQueuedUpdates(variables, context, { single, many, batchable }),
     meta: { suppressGlobalErrorToast: true },
     onMutate: async ({ organizationId, id, ops }) => {
-      await cancelKeepingMark(queryClient, keys.list.org(organizationId));
+      // A list read under way keeps the rows of pending mutations as cached; a detail read would replace the edit.
       await cancelKeepingMark(queryClient, keys.detail.byId(id));
 
       const previous = findRow(id);
@@ -72,20 +94,12 @@ export function productUpdateOptions<TRow extends ProductRow, TOps extends objec
   };
 }
 
-/** The prepare step of a product's update: an edit of a row whose create has not left the device folds into that create when `creatableKeys` (the create item schema's keys) names each field it changes; any other edit takes its stx now and squashes into the row's queued update. */
-export function prepareProductUpdate<TOps extends object>(
-  queryClient: QueryClient,
-  keys: ProductKeys,
-  { tenantId, organizationId, id, ops }: QueryOrgContext & { id: string; ops: TOps },
-  creatableKeys?: readonly string[],
-): PreparedVars<UpdateVariables<TOps>> {
-  if (creatableKeys && squashIntoPendingCreate(queryClient, keys.create, id, ops, creatableKeys)) {
-    const [entityType] = keys.all;
-    const cached = findInCache<ItemData>(entityType, id);
-    if (cached) patchCachedRow(queryClient, keys, organizationId, cached, ops);
-    return { kind: 'coalesced' };
-  }
-
-  const { ops: mergedOps, stx } = squashPendingMutation(queryClient, keys.update, id, ops, createStxForUpdate(Object.keys(ops)));
-  return { kind: 'run', vars: { tenantId, organizationId, id, ops: mergedOps, stx } };
+/** A product update's variables, stamped as the edit is made: each scalar field takes a stamp, a set delta none. */
+export function productUpdateVariables<TOps extends object>(
+  { tenantId, organizationId }: QueryOrgContext,
+  id: string,
+  ops: TOps,
+): UpdateVariables<TOps> {
+  const scalarKeys = Object.entries(ops).flatMap(([key, value]) => (isArrayDelta(value) ? [] : [key]));
+  return { tenantId, organizationId, id, ops, stx: createStxForUpdate(scalarKeys) };
 }

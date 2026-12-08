@@ -206,7 +206,7 @@ A product mutation patches the cache optimistically and reconciles with the stor
 
 An HTTP error settles at once. A replay that meets a gateway error stays queued until the API answers, and one the rate limiter refuses is sent again after the wait the server names: later writes of its type wait behind it. A queue restored after a reload or a sign-in replays once the cache is restored.
 
-The attachment module sends a tab's writes in order. Updates queued one behind another go as one batch, and an online write waits behind a queued one. A row the server refuses fails its own update alone.
+The attachment module sends a tab's writes in order. Updates queued one behind another go as one batch, and an online write waits behind a queued one. A row edited more than once offline goes as one update. A row the server refuses fails its own update alone.
 
 ### Merge metadata
 
@@ -223,7 +223,8 @@ Paused mutations persist to IndexedDB as they queue and survive a reload or a cr
 
 The queue can reason about pending work, since a product's create, update and delete each carry one fixed shape:
 
-- **Fold:** an edit of a row whose create was never sent folds into that create.
+- **Fold:** a row's queued edits fold into one update when they are sent. Each field keeps the stamp of the edit that wrote it last.
+- **Cancel:** a delete of every row of a create that was never sent cancels that create.
 - **Hold:** while a row has a pending mutation, remote changes and list reads leave it alone.
 - **Settle:** when a row's last pending mutation settles, the stored row replaces the cached one.
 - **Restore:** a refused delete puts its rows back.

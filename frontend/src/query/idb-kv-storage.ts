@@ -21,69 +21,49 @@ onPageHide(flushKvWrites);
 
 type PendingWrite = { value: string; db: LocalUserDatabase };
 
-interface KvStorageOptions {
-  /**
-   * Called when a value is set: the value is stored once the wait settles, and no debounce applies. A store whose
-   * record describes cached rows passes `whenCacheWritten`.
-   */
-  writeAfter?: () => Promise<void>;
+/** The records of stores that describe cached rows, by key: the persister stores each in its next cache write. */
+export const cacheWriteRecords = new Map<string, PendingWrite>();
+
+let requestCacheWrite = () => {};
+
+/** Sets what a record set into {@link cacheWriteRecords} calls: the persister arms its next write. */
+export function onCacheWriteRecord(listener: () => void): void {
+  requestCacheWrite = listener;
+}
+
+/** A store's value: a write still waiting is newer than the disk, for the database it was made in. */
+async function readValue(key: string, pending: PendingWrite | null | undefined): Promise<string | null> {
+  const db = getLocalUserDb();
+  if (pending?.db === db) return pending.value;
+  const row = await db?.kv.get(key);
+  // Unbound or rebound while the read ran: the row is not this binding's.
+  return getLocalUserDb() === db ? (row?.value ?? null) : null;
 }
 
 /**
- * Per-user Zustand storage over the live app database: writes are trailing-debounced per store, or made after the
- * store's own `writeAfter`, signed-out operations no-op, and every operation re-resolves the bound database.
+ * Per-user Zustand storage over the live app database: writes are trailing-debounced per store, signed-out operations
+ * no-op, and every operation re-resolves the bound database.
  */
-export function idbKvStorage(key: string, { writeAfter }: KvStorageOptions = {}): StateStorage {
+export function idbKvStorage(key: string): StateStorage {
   let pending: PendingWrite | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
-  /** The value whose wait is under way; a newer one in `pending` starts a wait of its own after it. */
-  let riding: PendingWrite | null = null;
-
-  const put = ({ value, db }: PendingWrite) => {
-    // Skip if signed out or rebound to another user since scheduling (cross-user isolation).
-    if (getLocalUserDb() === db) void db.kv.put({ key, value });
-  };
 
   const flush = () => {
     if (timer) clearTimeout(timer);
     timer = null;
     if (!pending) return;
-    put(pending);
+    // Skip if signed out or rebound to another user since scheduling (cross-user isolation).
+    if (getLocalUserDb() === pending.db) void pending.db.kv.put({ key, value: pending.value });
     pending = null;
   };
-  // An early put from `flushKvWrites` would reach disk ahead of what the store waits for.
-  if (!writeAfter) flushers.add(flush);
-
-  const putAfter = (wait: () => Promise<void>) => {
-    const ride = pending;
-    riding = ride;
-    void wait().then(() => {
-      if (!ride || riding !== ride) return;
-      put(ride);
-      if (pending === ride) {
-        pending = null;
-        riding = null;
-      } else putAfter(wait);
-    });
-  };
+  flushers.add(flush);
 
   return {
-    getItem: async () => {
-      const db = getLocalUserDb();
-      // A write still waiting is newer than the disk, for the database it was made in.
-      if (pending?.db === db) return pending.value;
-      const row = await db?.kv.get(key);
-      // Unbound or rebound while the read ran: the row is not this binding's.
-      return getLocalUserDb() === db ? (row?.value ?? null) : null;
-    },
+    getItem: () => readValue(key, pending),
     setItem: (_name, value) => {
       const db = getLocalUserDb();
       if (!db) return;
       pending = { value, db };
-      if (writeAfter) {
-        if (!riding) putAfter(writeAfter);
-        return;
-      }
       if (timer) clearTimeout(timer);
       timer = setTimeout(flush, writeDebounceMs);
     },
@@ -91,7 +71,26 @@ export function idbKvStorage(key: string, { writeAfter }: KvStorageOptions = {})
       if (timer) clearTimeout(timer);
       timer = null;
       pending = null;
-      riding = null;
+      await getLocalUserDb()?.kv.delete(key);
+    },
+  };
+}
+
+/**
+ * Per-user Zustand storage for a store whose record describes cached rows: the persister stores a value set in its next
+ * cache write, beside the rows of the same moment.
+ */
+export function cacheWriteKvStorage(key: string): StateStorage {
+  return {
+    getItem: () => readValue(key, cacheWriteRecords.get(key)),
+    setItem: (_name, value) => {
+      const db = getLocalUserDb();
+      if (!db) return;
+      cacheWriteRecords.set(key, { value, db });
+      requestCacheWrite();
+    },
+    removeItem: async () => {
+      cacheWriteRecords.delete(key);
       await getLocalUserDb()?.kv.delete(key);
     },
   };

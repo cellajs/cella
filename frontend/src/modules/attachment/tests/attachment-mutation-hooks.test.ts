@@ -33,7 +33,7 @@ const attachment = (id: string, overrides: Partial<Attachment> = {}) =>
     ...home.columns,
     ...overrides,
   }) as Attachment;
-const [att0, att1] = ['01970000-0000-7000-8000-000000000000', '01970000-0000-7000-8000-000000000001'];
+const att1 = '01970000-0000-7000-8000-000000000001';
 
 const homeList = () => queryClient.getQueryData<{ results: Attachment[] }>(homeKey)?.results ?? [];
 const detail = (id: string) => queryClient.getQueryData<Attachment>(attachmentQueryKeys.detail.byId(id));
@@ -41,26 +41,33 @@ const detail = (id: string) => queryClient.getQueryData<Attachment>(attachmentQu
 afterEach(resetMutationHooks);
 
 describe('attachment mutation hooks', () => {
-  it('puts the stored row over the copy an edit left in the detail cache while its create was queued', async () => {
+  it('puts the stored row over the copy an edit left in the cache while its create was queued, with that edit still on it', async () => {
     queryClient.setQueryData(homeKey, { results: [], totalSize: 0 });
-    goOffline(batchCreateAttachments);
-    // The first create runs and parks; the second waits behind it in the scope, unsent, so an edit may fold into it.
-    for (const id of [att0, att1]) callHook(() => useAttachmentCreateMutation(ctx.tenantId, ctx.organizationId)).mutate([attachment(id)] as never);
-    await vi.waitFor(() => expect(mutationsOf('attachment', 'create').filter(({ state }) => state.isPaused)).toHaveLength(2));
+    goOffline(batchCreateAttachments, updateAttachment);
+    callHook(() => useAttachmentCreateMutation(ctx.tenantId, ctx.organizationId)).mutate([attachment(att1)] as never);
+    await vi.waitFor(() => expect(mutationsOf('attachment', 'create').filter(({ state }) => state.isPaused)).toHaveLength(1));
 
-    // The edit folds into the queued create and writes the detail from the optimistic row.
+    // The edit waits behind the create as an update of its own and writes the detail from the optimistic row.
     callHook(() => useAttachmentUpdateMutation(ctx.tenantId, ctx.organizationId)).mutate({ id: att1, ops: { name: 'Renamed' } });
-    expect(mutationsOf('attachment', 'update')).toHaveLength(0);
-    expect(detail(att1)).toMatchObject({ name: 'Renamed', _optimistic: true });
+    await vi.waitFor(() => expect(detail(att1)).toMatchObject({ name: 'Renamed', _optimistic: true }));
+    expect(mutationsOf('attachment', 'update')).toHaveLength(1);
 
     batchCreateAttachments.mockImplementation(async ({ body }) => ({
       results: (body as Attachment[]).map(({ id, name }) => attachment(id, { name, bucketName: 'stored' })),
       rejectedIds: [],
     }));
-    await goOnline();
-    await vi.waitFor(() => expect(mutationsOf('attachment', 'create').every(({ state }) => state.status === 'success')).toBe(true));
+    let answerUpdate = (_row: Attachment) => {};
+    updateAttachment.mockImplementation(() => new Promise((resolve) => (answerUpdate = resolve)));
+    const online = goOnline();
+    await vi.waitFor(() => expect(updateAttachment).toHaveBeenCalledOnce());
 
+    // The create settled with the name it was sent with: the stored row shows the queued edit, never the older name.
     expect(homeList()).toContainEqual(attachment(att1, { name: 'Renamed', bucketName: 'stored' }));
+    expect(detail(att1)).toEqual(attachment(att1, { name: 'Renamed', bucketName: 'stored' }));
+
+    answerUpdate(attachment(att1, { name: 'Renamed', bucketName: 'stored' }));
+    await online;
+    await vi.waitFor(() => expect(mutationsOf('attachment', 'update').every(({ state }) => state.status === 'success')).toBe(true));
     expect(detail(att1)).toEqual(attachment(att1, { name: 'Renamed', bucketName: 'stored' }));
   });
 });

@@ -9,9 +9,8 @@ type MutationLike = { state: { status: string; isPaused: boolean; failureCount: 
 export const isQueued = (mutation: MutationLike): boolean => mutation.state.status === 'pending' && mutation.state.isPaused;
 
 /**
- * Parked before its first attempt, so its request never left the device: the only create an edit may fold into or a
- * delete may cancel. Under `offlineFirst` the first attempt runs even offline, so this is a mutation waiting behind
- * another of its scope.
+ * Parked before its first attempt: its request never left the device, and it is the only create a delete may cancel.
+ * Under `offlineFirst` the first attempt runs even offline: this is a mutation waiting behind another of its scope.
  */
 export const isUnsent = (mutation: MutationLike): boolean => isQueued(mutation) && mutation.state.failureCount === 0;
 

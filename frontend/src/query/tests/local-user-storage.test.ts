@@ -1,6 +1,5 @@
 import 'fake-indexeddb/auto';
 import { MutationObserver, onlineManager } from '@tanstack/react-query';
-import { persistQueryClientSave } from '@tanstack/react-query-persist-client';
 import { Dexie } from 'dexie';
 import { appConfig } from 'shared';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -20,7 +19,7 @@ const { userStore, userStorageKey } = await import('~/modules/user/user-store');
 const { getLocalUserDb } = await import('~/query/local-user-db');
 const { onError } = await import('~/query/on-error');
 const { queryClient } = await import('~/query/query-client');
-const { persister, persistOptions } = await import('~/query/persister');
+const { flushPersister } = await import('~/query/persister');
 const { localUserStorageReady } = await import('~/query/local-user-storage');
 const { endSession } = await import('~/modules/auth/end-session');
 
@@ -42,11 +41,8 @@ afterEach(async () => {
   for (const owner of [admin.id, target.id]) await Dexie.delete(dbName(owner));
 });
 
-/** What the provider's cache subscription writes after a cache change, without the write throttle. */
-const persistCache = async () => {
-  await persistQueryClientSave({ queryClient, persister, dehydrateOptions: persistOptions.dehydrateOptions });
-  await persister.flush();
-};
+/** What the persister writes after a cache change, without the write throttle. */
+const persistCache = () => flushPersister();
 const storedQueue = async () =>
   (await getLocalUserDb()!.meta.where('key').startsWith('rq:mut:').toArray()).flatMap(({ mutations = [] }) => mutations.map(({ state }) => state));
 const pausedInMemory = () =>

@@ -7,10 +7,10 @@ import { getQueryItems, isInfiniteQueryData, isQueryData } from '~/query/basic/m
 import type { ItemData } from '~/query/basic/types';
 import { productTypeOf } from '~/query/cache-migration';
 import { isPending, rowIdsOfMutations } from '~/query/offline/mutation-queue';
-import { deletedIdsOf } from '~/query/offline/mutation-variables';
+import { createRowsOf, deletedIdsOf } from '~/query/offline/mutation-variables';
 import { excludingRangeReads, refetchRefusedAfterHold } from '~/query/realtime/fetch-prioritizer';
 import { syncStore } from '~/query/realtime/sync-store';
-import type { PageParam, QueryData } from '~/query/types';
+import type { InfiniteQueryData, PageParam, QueryData } from '~/query/types';
 
 /**
  * Where a canonical list lives: its read is checked against this scope's cursor, and a range read is narrowed to it. Only
@@ -56,19 +56,27 @@ const newestReads = new Map<string, object>();
 /** A canonical read whose overlapped changes could not be read: it fails, so the cache keeps its patched list, marked, and no toast shows. */
 class OverlappedChangesError extends Error {}
 
-/** The rows of the entity type's pending mutations, and of those the ones a delete removes. */
+/** The rows of the entity type's pending mutations, and of those the ones a delete removes and the ones a create adds. */
 interface PendingRows {
   ids: Set<string>;
   deleted: Set<string>;
+  created: Set<string>;
 }
 
+const createdIdsOf = (variables: unknown): string[] => createRowsOf(variables).flatMap(({ id }) => (typeof id === 'string' ? [id] : []));
+
 function pendingRows(client: QueryClient, entityType: ProductEntityType): PendingRows {
-  return { ids: rowIdsOfMutations(client, entityType, isPending), deleted: rowIdsOfMutations(client, entityType, isPending, deletedIdsOf) };
+  return {
+    ids: rowIdsOfMutations(client, entityType, isPending),
+    deleted: rowIdsOfMutations(client, entityType, isPending, deletedIdsOf),
+    created: rowIdsOfMutations(client, entityType, isPending, createdIdsOf),
+  };
 }
 
 const union = (a: PendingRows, b: PendingRows): PendingRows => ({
   ids: new Set([...a.ids, ...b.ids]),
   deleted: new Set([...a.deleted, ...b.deleted]),
+  created: new Set([...a.created, ...b.created]),
 });
 
 /** A live range row belongs to a home list when it is homed there, and to a list that spans homes always. */
@@ -178,12 +186,44 @@ async function readAgainstDeltas(
 }
 
 /**
+ * The page with each row of `ids` its cached copy holds and it lacks, after the row it follows there, or first when no row
+ * of the page precedes it there.
+ */
+function withCachedRows(results: ItemData[], cachedPage: ItemData[], ids: Set<string>): ItemData[] {
+  const resultIds = new Set(results.map(({ id }) => id));
+  const following = new Map<string | undefined, ItemData[]>();
+  let previous: string | undefined;
+  for (const row of cachedPage) {
+    if (resultIds.has(row.id)) previous = row.id;
+    else if (ids.has(row.id)) following.set(previous, [...(following.get(previous) ?? []), row]);
+  }
+  return [...(following.get(undefined) ?? []), ...results.flatMap((row) => [row, ...(following.get(row.id) ?? [])])];
+}
+
+/** The cached copy of a page: the page read under `pageParam`, else the one that shares the most rows with the read, if any does. */
+function cachedCopyOf(cached: InfiniteQueryData<ItemData>, read: List, pageParam: PageParam): ItemData[] {
+  const byParam = cached.pages.find((_, index) => cached.pageParams[index] === pageParam);
+  if (byParam) return byParam.results;
+  // A refetch reads each later page under the token its fresh previous page names, which a sealed token never repeats.
+  const readIds = new Set(read.results.map(({ id }) => id));
+  let copy: ItemData[] = [];
+  let mostShared = 0;
+  for (const { results } of cached.pages) {
+    const shared = results.filter(({ id }) => readIds.has(id)).length;
+    if (shared > mostShared) [copy, mostShared] = [results, shared];
+  }
+  return copy;
+}
+
+/**
  * The read with each row a mutation held when the read started or ends as the cache holds it: the cached row, which a
  * settle has replaced with the stored one, and none where a delete removed it. A row the cache lacks for another mutation
  * stays as read. A whole list also takes back every cached row of such a mutation that the read lacks, such as an
- * optimistic create; a page does not, or every page would. A list with no data takes the read.
+ * optimistic create. A page, read under `pageParam`, takes back only a create's rows, where its cached copy holds them; a
+ * page that shares no row with any cached page has no copy. A pending update's row it lacks shows on the page that holds
+ * it now. A list with no data takes the read.
  */
-function keepPendingRows(client: QueryClient, queryKey: QueryKey, read: List, atStart: PendingRows, atEnd: PendingRows, wholeList: boolean): List {
+function keepPendingRows(client: QueryClient, queryKey: QueryKey, read: List, atStart: PendingRows, atEnd: PendingRows, pageParam?: PageParam): List {
   const cached = client.getQueryData(queryKey);
   const pending = union(atStart, atEnd);
   if ((!isQueryData<ItemData>(cached) && !isInfiniteQueryData<ItemData>(cached)) || !pending.ids.size) return read;
@@ -195,7 +235,10 @@ function keepPendingRows(client: QueryClient, queryKey: QueryKey, read: List, at
   );
   const hidden = new Set(read.results.filter(({ id }) => pending.deleted.has(id) && !cachedRows.has(id)).map(({ id }) => id));
   const results = read.results.flatMap((row) => (hidden.has(row.id) ? [] : [cachedRows.get(row.id) ?? row]));
-  if (!wholeList) return { ...read, results, totalSize: read.totalSize - hidden.size };
+  if (pageParam !== undefined) {
+    const page = withCachedRows(results, isInfiniteQueryData<ItemData>(cached) ? cachedCopyOf(cached, read, pageParam) : [], pending.created);
+    return { ...read, results: page, totalSize: read.totalSize + page.length - read.results.length };
+  }
 
   const readIds = new Set(read.results.map(({ id }) => id));
   const takenBack = [...cachedRows.values()].filter(({ id }) => !readIds.has(id));
@@ -234,7 +277,7 @@ export function syncedListOptions(options: AnyListOptions, scope?: SyncedListSco
         queryFn: async ({ client, meta, pageParam, direction }: Omit<PageReadContext<QueryKey>, 'queryKey' | 'signal'>) => {
           const pendingAtStart = pendingRows(client, entityType);
           const page = await rereadWhenRefused(() => readPage({ client, queryKey, meta, pageParam, direction, signal: neverAborted }));
-          return keepPendingRows(client, queryKey, page, pendingAtStart, pendingRows(client, entityType), false);
+          return keepPendingRows(client, queryKey, page, pendingAtStart, pendingRows(client, entityType), pageParam);
         },
       },
     );
@@ -250,7 +293,7 @@ export function syncedListOptions(options: AnyListOptions, scope?: SyncedListSco
         const pendingAtStart = pendingRows(client, entityType);
         const read = async () => readList({ client, queryKey, meta, signal: neverAborted });
         const list = await rereadWhenRefused(() => (scope ? readAgainstDeltas(client, read, entityType, queryKey, scope) : read()));
-        return keepPendingRows(client, queryKey, list, pendingAtStart, pendingRows(client, entityType), true);
+        return keepPendingRows(client, queryKey, list, pendingAtStart, pendingRows(client, entityType));
       },
     },
   );
