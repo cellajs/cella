@@ -1,6 +1,6 @@
 import type { z } from '@hono/zod-openapi';
 import { and, count, countDistinct, eq, getColumns, inArray, isNull, ne, notExists, notInArray, or, sql } from 'drizzle-orm';
-import { appConfig, type EntityRole } from 'shared';
+import { appConfig, type ChannelEntityType, type EntityRole } from 'shared';
 import type { DbContext, OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import type { UserId } from '#/db/utils/ids';
@@ -83,14 +83,17 @@ export const releaseHeldInvitations = async (ctx: DbContext, { channelIds, by }:
   );
 };
 
-/** Stamps `mailedAt` on the invitations whose mail just went out: a first mail, a resend or a publish's. */
-export const stampInvitationsMailed = async (ctx: DbContext, { ids, by }: { ids: string[]; by: UserId }) => {
+/**
+ * Stamps `mailedAt` on the invitations whose mail just went out: a first mail, a resend or a publish's. `by`, the
+ * manager whose request mailed them, becomes their sender. An invitee's resend from its link names none and keeps it.
+ */
+export const stampInvitationsMailed = async (ctx: DbContext, { ids, by }: { ids: string[]; by?: UserId }) => {
   if (!ids.length) return;
   const at = getIsoDate();
   await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
       .update(invitationsTable)
-      .set({ mailedAt: at, ...updateStamps(by, at) })
+      .set({ mailedAt: at, ...(by && updateStamps(by, at)) })
       .where(inArray(invitationsTable.id, ids)),
   );
 };
@@ -213,13 +216,16 @@ export const findClaimableInvitation = async (ctx: DbContext, { id, userId }: Fi
   return invitation;
 };
 
-/** Binds claimable invitations to the user and returns the ids it bound; an id missing from the result lost a race or belongs to someone else. */
+/**
+ * Binds claimable invitations to the user and returns the ids it bound; an id missing from the result lost a race or
+ * belongs to someone else. Each keeps its sender.
+ */
 export const bindInvitations = async (ctx: DbContext, { ids, userId }: { ids: string[]; userId: UserId }) => {
   if (!ids.length) return [];
   const bound = await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
       .update(invitationsTable)
-      .set({ userId, ...updateStamps(userId) })
+      .set({ userId })
       .where(and(inArray(invitationsTable.id, ids), claimableBy(userId)))
       .returning({ id: invitationsTable.id }),
   );
@@ -229,13 +235,13 @@ export const bindInvitations = async (ctx: DbContext, { ids, userId }: { ids: st
 /**
  * Binds every unbound, {@link claimableBy claimable} invitation addressed to `email` and returns the ids it bound. The
  * caller has proven that inbox. An invitation already bound to the user is left out: the link flow that bound it keeps
- * its token.
+ * its token. Each keeps its sender.
  */
 export const bindInvitationsByEmail = async (ctx: DbContext, { email, userId }: { email: string; userId: UserId }) => {
   const bound = await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
       .update(invitationsTable)
-      .set({ userId, ...updateStamps(userId) })
+      .set({ userId })
       .where(and(eq(invitationsTable.email, email), isNull(invitationsTable.userId), claimableBy(userId)))
       .returning({ id: invitationsTable.id }),
   );
@@ -314,6 +320,22 @@ export const deleteInvitations = async (ctx: DbContext, { ids, heldRole }: { ids
     if (heldRole !== undefined && deleted.length < ids.length)
       throw new AppError(409, 'write_conflict', 'warn', { meta: { resource: 'invitation' } });
   });
+};
+
+/**
+ * Deletes the open invitations bound to each removed member in the channel they left and below it, their tokens with
+ * them: none lets them back in. A declined one stays, holding its address from another invite.
+ */
+export const deleteOpenInvitationsOfRemoved = async (
+  ctx: DbContext,
+  { removed }: { removed: { userId: string; channelType: ChannelEntityType; channelId: string }[] },
+) => {
+  if (!removed.length) return;
+  const columns = getColumns(invitationsTable);
+  const boundBelow = removed.map(({ userId, channelType, channelId }) =>
+    and(eq(invitationsTable.userId, userId), eq(columns[appConfig.entityIdColumnKeys[channelType]], channelId)),
+  );
+  await ctx.var.db.delete(invitationsTable).where(and(ne(invitationsTable.status, 'declined'), or(...boundBelow)));
 };
 
 /** Declines a pending invitation as its invitee. */

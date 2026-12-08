@@ -11,6 +11,7 @@ import { writeTransaction } from '#/db/write-transaction';
 import { actorsTable } from '#/modules/actors/actors-db';
 import { lastPostedAtOrder, memberCountsSelect } from '#/modules/memberships/helpers/member-counts';
 import { membershipBaseSelect } from '#/modules/memberships/helpers/select';
+import { deleteOpenInvitationsOfRemoved } from '#/modules/memberships/invitations-queries';
 import { type InsertMembershipModel, membershipsTable } from '#/modules/memberships/memberships-db';
 import type { memberListQuerySchema } from '#/modules/memberships/memberships-schema';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
@@ -149,6 +150,7 @@ export const clearBroughtAlong = async (ctx: DbContext, { userId, channelId, by 
 
 /**
  * Deletes memberships by id, only those of the request's organization; an organization membership takes its user's memberships below it along.
+ * The open invitations bound to their users in those channels and below go with them (`deleteOpenInvitationsOfRemoved`).
  * A row named with the role its caller read goes only while it still holds that role.
  * @returns Every membership it deleted, those below included.
  * @throws AppError 409 `write_conflict` when a row named with its role has gone or holds another: nothing is deleted.
@@ -171,10 +173,16 @@ export const deleteMembershipsByIds = async (
     const deleted = await db
       .delete(membershipsTable)
       .where(and(ofOrganization, or(named, inArray(membershipsTable.userId, leaving))))
-      .returning({ id: membershipsTable.id, userId: membershipsTable.userId });
+      .returning({
+        id: membershipsTable.id,
+        userId: membershipsTable.userId,
+        channelType: membershipsTable.channelType,
+        channelId: membershipsTable.channelId,
+      });
     const changed = rows.filter((row) => row.heldRole !== undefined && !deleted.some((gone) => gone.id === row.id));
     if (changed.length)
       throw new AppError(409, 'write_conflict', 'warn', { entityType: 'user', meta: { memberships: changed.map((row) => row.id) } });
+    await deleteOpenInvitationsOfRemoved({ var: { db } }, { removed: deleted });
     return deleted;
   });
 };

@@ -1,10 +1,10 @@
 import type { z } from '@hono/zod-openapi';
-import { buildSubject, buildSubjectFromEntity, checkRoleGrant, type EntityRole, hierarchy } from 'shared';
+import { buildSubjectFromEntity, checkRoleGrant, type EntityRole, hierarchy } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
-import { channelIdColumnsOf, findMenuParent, isHeldInvitation, membershipsBroughtAlong } from '#/modules/memberships/helpers/membership-helpers';
+import { channelIdColumnsOf, isHeldInvitation } from '#/modules/memberships/helpers/membership-helpers';
 import { membershipAsSeenBy } from '#/modules/memberships/helpers/select';
 import type { invitationsTable } from '#/modules/memberships/invitations-db';
 import { insertInvitations, raiseInvitations } from '#/modules/memberships/invitations-queries';
@@ -17,7 +17,7 @@ import { sendInvitationMails } from '#/modules/memberships/operations/send-invit
 import { refundInvitationMails, takeInvitationMails } from '#/modules/memberships/operations/take-invitation-mails';
 import { assertTenantInvites } from '#/modules/tenants/tenant-restrictions';
 import { accessFrom } from '#/permissions/access';
-import { assertManagesMember, assertRoleGrant, type ManageMembersContext, withStoredMemberships } from '#/permissions/role-grant';
+import { assertManagesMember, type ManageMembersContext, mayInvite, withStoredMemberships } from '#/permissions/role-grant';
 import type { channelRefSchema } from '#/schemas';
 import { log } from '#/utils/logger';
 
@@ -26,15 +26,13 @@ type CreateMembershipsInput = z.infer<typeof membershipCreateBodySchema> & z.inf
 type Planned<O extends PlannedAddress['outcome']> = Extract<PlannedAddress, { outcome: O }>;
 
 /**
- * Refuses an inviter who may not hand out `role` on the channel (`assertManagesMember`), or the roles an accept brings
- * along above it: the accept has no inviter to ask.
+ * Refuses an inviter who may not hand out `role` on the channel (`assertManagesMember`), or may not invite at it
+ * (`mayInvite`), which adds the roles an accept brings along above the channel.
  */
 const assertInvites = async (ctx: ManageMembersContext, channel: z.infer<typeof channelRefSchema>, role: EntityRole) => {
   const entity = await assertManagesMember(ctx, channel, [role], 'update');
-  for (const along of membershipsBroughtAlong(entity, role, findMenuParent(channel.channelType))) {
-    const subject = buildSubject(along.channelType, channelIdColumnsOf(entity), { id: along.channelId });
-    assertRoleGrant(ctx, { subject, role: along.role, action: 'update' });
-  }
+  if (!mayInvite(accessFrom(ctx), channel.channelType, entity, role))
+    throw new AppError(403, 'forbidden', 'warn', { entityType: channel.channelType, meta: { reason: 'role_exceeds_actor', role } });
   return entity;
 };
 

@@ -1,10 +1,12 @@
 import { hierarchy } from 'shared';
-import type { UserContext } from '#/core/context';
+import type { DbContext, UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
+import type { MembershipEntity } from '#/lib/module';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
-import { deleteInvitationTokens } from '#/modules/auth/core';
+import { deleteInvitationTokens, findSystemPowerHolders } from '#/modules/auth/core';
 import { resolveEntity } from '#/modules/entities/entities-queries';
+import type { InvitationModel } from '#/modules/memberships/invitations-db';
 import {
   bindInvitations,
   declineInvitation,
@@ -12,11 +14,13 @@ import {
   findClaimableInvitation,
   findPendingInvitationForUser,
 } from '#/modules/memberships/invitations-queries';
-import { clearBroughtAlong } from '#/modules/memberships/memberships-queries';
+import { clearBroughtAlong, lockMembershipsOfUsers } from '#/modules/memberships/memberships-queries';
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRefusal, tenantRefusalError } from '#/modules/tenants/tenant-serving';
 import { isProvenAccount } from '#/modules/user/user-queries';
+import { accessFrom } from '#/permissions/access';
+import { mayInvite } from '#/permissions/role-grant';
 import { channelBaseSchema } from '#/schemas/entity-base';
 import { log } from '#/utils/logger';
 import { pick } from '#/utils/pick';
@@ -35,9 +39,24 @@ interface HandleMembershipInvitationOpts {
 }
 
 /**
+ * Whether the invitation's sender may still invite at its role (`mayInvite`), judged without a request: their
+ * memberships in the organization as stored, locked until the accept commits, and system power as their account holds
+ * it (`findSystemPowerHolders`). A sender whose account is gone may not.
+ */
+const senderMayInvite = async (ctx: DbContext, invitation: InvitationModel, entity: MembershipEntity) => {
+  const senderId = invitation.updatedAt === null ? invitation.createdBy : invitation.updatedBy;
+  if (!senderId) return false;
+  const bindings = await lockMembershipsOfUsers(ctx, { userIds: [senderId], organizationId: invitation.organizationId });
+  const [power] = await findSystemPowerHolders(ctx, { userIds: [senderId] });
+  const access = accessFrom({ var: { actor: { id: senderId, bindings, scopes: null }, isSystemAdmin: power !== undefined } });
+  return mayInvite(access, invitation.channelType, entity, invitation.role);
+};
+
+/**
  * Answers an invitation for the signed-in user. Accepting makes them a member of its channel, or spends it when they
  * are one already; declining marks it declined. Either way its links go, and the answer is its organization as `ChannelBase`.
- * @throws AppError 404 `not_found` for a missing, held, declined or another user's invitation alike, 409 `user_mismatch` when
+ * @throws AppError 404 `not_found` for a missing, held, declined or another user's invitation alike, and for one whose
+ * sender may no longer send it (`senderMayInvite`), which the accept deletes, 409 `user_mismatch` when
  * a token accept loses the bind to another account, 403 `channel_archived` for an accept into an archived channel, 403
  * `anonymous_account` for an accept by an account without a proven address, which binds nothing lasting to itself, 400
  * `invalid_role` for an accept of a role its channel no longer declares, and the 403 of a tenant that refuses the user
@@ -70,7 +89,7 @@ export async function handleMembershipInvitationOp(
     if (refusal) throw tenantRefusalError(refusal);
   }
 
-  await baseDb.transaction(async (tx) => {
+  const lapsed = await baseDb.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
     if (acceptOrDecline === 'accept') {
       if (viaToken) {
@@ -87,6 +106,11 @@ export async function handleMembershipInvitationOp(
       if (!entity) throw new AppError(404, 'not_found', 'error', { entityType: invitation.channelType });
       // Joining is a create inside the channel, which an archive refuses; the invitation waits for the unarchive.
       if (entity.archived) throw new AppError(403, 'channel_archived', 'warn', { entityType: invitation.channelType });
+
+      if (!(await senderMayInvite(txCtx, invitation, entity))) {
+        await deleteInvitations(txCtx, { ids: [invitation.id] });
+        return true;
+      }
 
       // Invited on another address while already a member: the invitation is spent, and the membership keeps its role
       // as a direct one, which outlasts what brought it along.
@@ -107,7 +131,12 @@ export async function handleMembershipInvitationOp(
       await declineInvitation(txCtx, { id: invitation.id, userId });
       await deleteInvitationTokens(txCtx, { invitationIds: [invitation.id] });
     }
+    return false;
   });
+  if (lapsed) {
+    log.info('Invitation lapsed at its accept', { id: invitation.id });
+    throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'invitation', id: invitationId } });
+  }
   if (acceptOrDecline === 'accept') invalidateCache.user(userId);
 
   const organization = await resolveEntity(ctx, { entityType: 'organization', identifier: invitation.organizationId, tenantId: invitation.tenantId });

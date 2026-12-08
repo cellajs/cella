@@ -772,7 +772,7 @@
         "what": "Pending invitations",
         "period": "invitationDays",
         "days": 120,
-        "anchor": "lastMail",
+        "anchor": "creation",
         "job": "retention"
       },
       {

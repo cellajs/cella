@@ -40,7 +40,7 @@ describe('Accept an invitation token as the signed-in user', async () => {
   /** An organization, its inviter, and an opened invitation for an address nobody has an account on. */
   const setup = async (opts: { boundTo?: string | null } = {}) => {
     const organization = await createTestOrganization();
-    const inviter = await createTestUser('inviter@example.com');
+    const inviter = await createOrganizationAdminUser('inviter@example.com', organization.id, adminRole, organization.tenantId);
     const invitation = await createInvitation({ token: 'invoked', email: invitedEmail, organization, createdBy: inviter.id, ...opts });
     return { organization, inviter, ...invitation };
   };

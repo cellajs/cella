@@ -290,6 +290,39 @@ describe('Role grants above the actor', async () => {
     });
   });
 
+  describe("must not let an invitation outlive its sender's role", () => {
+    it('answers 404 to the accept of an invitation at the top role whose sender was demoted, and deletes it', async () => {
+      const shared = await fixture('lapsed');
+      const invited = async (label: string, sender: User) => {
+        const invitee = await createTestUser(`${label}-${nanoid(6).toLowerCase()}@security-test.com`);
+        const { inactiveMembership } = await createInvitation({
+          organization: shared.org,
+          email: invitee.email,
+          createdBy: sender.id,
+          role: adminRole,
+          boundTo: invitee.id,
+        });
+        const accept = async () =>
+          call(acceptInvitation, {
+            path: { invitationId: inactiveMembership.id },
+            headers: headers({ sessionCookie: await createTestSession(invitee) }),
+          });
+        return { invitee, accept };
+      };
+      const fromDemoted = await invited('lapsed', shared.admin);
+      const fromAdmin = await invited('kept', shared.otherAdmin);
+      expect((await setRole(shared, shared.otherAdmin, shared.admin, memberRole)).response.status).toBe(200);
+
+      await expectRefusal(await fromDemoted.accept(), 404, 'not_found');
+      expect(await orgMembershipOf(fromDemoted.invitee.id, shared.org.id)).toBeUndefined();
+      expect(await invitationsTo(fromDemoted.invitee.email)).toEqual([]);
+
+      // Rightful control: the invitation of a sender who still holds the role is accepted.
+      expect((await fromAdmin.accept()).response.status).toBe(200);
+      expect((await orgMembershipOf(fromAdmin.invitee.id, shared.org.id)).role).toBe(adminRole);
+    });
+  });
+
   describe('a role the configuration no longer declares', () => {
     // Stored before the configuration dropped it: the column takes any name.
     const retired = sql`'retired'`;

@@ -7,14 +7,15 @@ import { mockPastIsoDate } from '#/mocks';
 import { tokenPolicies } from '#/modules/auth/core/tokens/token-policies';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { isoDateIn } from '#/utils/iso-date';
-import { defaultHeaders, memberRole } from '../fixtures';
-import { authCookie, insertTestToken } from '../helpers';
+import { adminRole, defaultHeaders, memberRole } from '../fixtures';
+import { authCookie, createOrganizationAdminUser, insertTestToken } from '../helpers';
 import { createAppClient } from '../test-client';
 
 interface CreateInvitationOpts {
   organization: { id: string; tenantId: string };
   email: string;
-  createdBy: string;
+  /** The sender, whom an accept asks again; without one, an admin of the organization made for it. */
+  createdBy?: string;
   role?: EntityRole;
   /** Bind the invitation and its token to a user. Omitted = the shape sent to an address without an account. */
   boundTo?: string | null;
@@ -34,6 +35,9 @@ export async function createInvitation({
   const invitationId = generateId();
   const tokenId = generateId();
   const rawSingleUseToken = nanoid(40);
+  const sender =
+    createdBy ??
+    (await createOrganizationAdminUser(`inviter-${nanoid(6).toLowerCase()}@example.com`, organization.id, adminRole, organization.tenantId)).id;
 
   const [inactiveMembership] = await db
     .insert(invitationsTable)
@@ -46,7 +50,7 @@ export async function createInvitation({
       tenantId: organization.tenantId,
       channelType: 'organization' as const,
       role,
-      createdBy,
+      createdBy: sender,
       createdAt: mockPastIsoDate(),
     })
     .returning();
@@ -56,7 +60,7 @@ export async function createInvitation({
     { id: boundTo, email },
     {
       id: tokenId,
-      createdBy,
+      createdBy: sender,
       invitationId,
       createdAt: mockPastIsoDate(),
       // Opening the link swaps the week-long lifetime for the single-use window.
