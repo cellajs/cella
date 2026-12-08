@@ -17,14 +17,11 @@ const userAgentMaxLength = 512;
 
 const readMethods = new Set(['GET', 'HEAD']);
 
-/**
- * Whether a request is a read its browser made on its own: one for an organization other than its page's, by
- * `pageOrganizationHeader`. A request without the header is none: a server's, or a browser's while its page loads.
- */
+/** A read for an organization not its page's; a request without `pageOrganizationHeader` is none. */
 const isBackgroundRead = (method: string, pageOrganizationId: string | undefined, organizationId: string): boolean =>
   pageOrganizationId !== undefined && pageOrganizationId !== organizationId && readMethods.has(method);
 
-/** The request variables the guards set of who a request acts as and where; a guard that never ran leaves its field unset. */
+/** Who a request acts as and where, as the guards set them; a guard that never ran leaves its field unset. */
 interface RequestScope {
   tenant?: Pick<Variables['tenant'], 'id' | 'name' | 'kind'>;
   organization?: Pick<Variables['organization'], 'id' | 'name' | 'timeZone'>;
@@ -34,13 +31,13 @@ interface RequestScope {
 
 /** What a request carried without a verified proof: never an id, a hash or a part of a cookie or key. */
 interface Presented {
-  /** The kind of proof it carried that failed or no guard checked. */
+  /** The kind of proof the request carried that failed or that no guard checked. */
   presented?: ProofType;
-  /** Its browser holds the signed device cookie of an earlier sign-in. */
+  /** The request's browser holds the signed device cookie of an earlier sign-in. */
   knownBrowser?: boolean;
 }
 
-/** Whether a bearer JWT names this app's authorization server as its issuer, read without its signature. */
+/** Whether a bearer JWT names this app's issuer, read without checking its signature. */
 const isOwnAccessToken = (jwt: string) => {
   try {
     return decodeJwt(jwt).iss === appConfig.oauthUrl;
@@ -49,12 +46,7 @@ const isOwnAccessToken = (jwt: string) => {
   }
 };
 
-/**
- * The kind of proof a request carried, in the order the CSRF check reads its headers (`carriesMachineProof`), each
- * only as this app would have made it: an API key whose checksum holds, a bearer JWT of this app's issuer, an embedded
- * session with its partition's browser key, then a session cookie whose MAC holds. A scanner's made-up value presents
- * nothing.
- */
+/** Reads headers in the order of `carriesMachineProof` and counts only values this app could have made. */
 const presentedProof = (ctx: Context<Env>): ProofType | undefined => {
   const key = apiKeyFrom(ctx);
   if (key && parseApiKey(key)) return 'api_key';
@@ -65,12 +57,7 @@ const presentedProof = (ctx: Context<Env>): ProofType | undefined => {
   return undefined;
 };
 
-/**
- * Who a request acts as and where, as its span's attributes, for a monitor's usage per organization and users-affected
- * counts, with the caller's `User-Agent` and the days the request counts on. A request no proof verified names the kind
- * it presented and a known browser, and a read the browser made on its own says so. The user is its opaque id alone; a
- * field no guard set adds no attribute. Each day before comes when the app knows it: absent means unknown, `none` no day.
- */
+/** Span attributes of who a request acts as and where, for a monitor's counts; a user appears by opaque id alone. */
 export const requestSpanAttributes = ({
   tenant,
   organization,
@@ -97,10 +84,8 @@ export const requestSpanAttributes = ({
 });
 
 /**
- * Sets the request's attributes on the active span, which inside the tracing middleware's `next` is the request's
- * server span. A span that records nothing stamps no active day: a day the monitor never received is no day before.
- * It runs after `next()`, when `ctx.res` is the response the client gets, the error handler's included. Its status is
- * the one the tracing middleware records.
+ * Sets the request's attributes on its server span after `next()`, when `ctx.res` holds the status the client gets.
+ * A span that records nothing stamps no active day: a day the monitor never received cannot count as a day before.
  * @param at - When the request started, which picks its day.
  */
 export const setRequestSpanAttributes = async (ctx: Context<Env>, at: Date): Promise<void> => {
@@ -110,7 +95,7 @@ export const setRequestSpanAttributes = async (ctx: Context<Env>, at: Date): Pro
   const { tenant, organization, user, proof }: RequestScope = ctx.var;
   const background = !!organization && isBackgroundRead(ctx.req.method, ctx.req.header(pageOrganizationHeader), organization.id);
   const usage = organization && tenant && (await usageDays({ tenant, organization, user, proof, status: ctx.res.status, background }, at));
-  // Only a request no proof verified reads its cookies, each read an HMAC per secret.
+  // Cookies are read only for a request no proof verified: each read costs an HMAC per secret.
   const presented: Presented = proof ? {} : { presented: presentedProof(ctx), knownBrowser: !!getAuthCookie(ctx, 'device-id') };
   const userAgent = ctx.req.header('user-agent');
   span.setAttributes(requestSpanAttributes({ tenant, organization, user, proof, ...presented, background, userAgent, usage }));

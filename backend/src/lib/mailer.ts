@@ -15,7 +15,7 @@ import { brevoPlaceholder, type EmailRecipient, type EmailTemplateDef } from '..
 if (!env.BREVO_API_KEY) log.info('Email sending disabled: BREVO_API_KEY missing');
 
 const maxVersionsPerCall = 99;
-// One-recipient sends (a one-click unsubscribe header each) go out this many at a time.
+// Batches go out this many at a time: a one-click unsubscribe header makes one batch per recipient.
 const parallelSends = 8;
 
 const brevoSendUrl = 'https://api.brevo.com/v3/smtp/email';
@@ -33,14 +33,9 @@ interface BrevoPlaceholders {
 }
 
 /**
- * Brevo renders `subject` and `htmlContent` as templates and HTML-escapes every `params` value by default. Text
- * rendered here (a name, a title, a message) must never open a tag of its own: it could print a param unescaped
- * (`|safe`), switch escaping off, hide the rest of the mail or break the send. Every opener except the mailer's own
- * placeholders loses its first brace to a character reference, or in plain text to a brace plus a zero-width space,
- * so the text still reads as typed.
+ * Breaks every Brevo tag opener except the mailer's own placeholders: rendered text must never open a template tag.
  * @param content - Rendered HTML, a plain-text subject or an HTML param's value.
- * @param placeholders - The placeholders the mailer put there itself.
- * @param format - `html` for the body and HTML params, `text` for the subject.
+ * @param format - `html` for the body and HTML params, `text` for the subject and the plain-text part.
  */
 export function neutralizeBrevoTags(content: string, { params, htmlParams = [] }: BrevoPlaceholders, format: 'html' | 'text'): string {
   const brace = format === 'html' ? '&#123;' : '{\u200B';
@@ -50,11 +45,7 @@ export function neutralizeBrevoTags(content: string, { params, htmlParams = [] }
   });
 }
 
-/**
- * Brevo prints a declared HTML param as it is, so its value goes out sanitized by its `SafeHtml` policy, the one a
- * local render would apply, and with no tag opener left in it: pongo2 never parses a printed value, and nothing here
- * depends on that.
- */
+/** Brevo prints an HTML param raw: its value is sanitized by its `SafeHtml` policy and its tag openers are broken. */
 function withSafeHtmlParams(params: Record<string, unknown>, htmlParams: Partial<Record<string, SafeHtmlPolicy>>): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(params).map(([key, value]) => {
@@ -86,10 +77,7 @@ async function postToBrevo(apiKey: string, body: unknown): Promise<void> {
   }
 }
 
-/**
- * One recipient's plain-text part: the HTML with their values filled in as Brevo fills them (escaped, or as they are for
- * a declared HTML param), then as text. Built here in full, it keeps no placeholder, and its tag openers read as text.
- */
+/** A recipient's plain-text part, filled the way Brevo fills the HTML, with no placeholder or tag opener left. */
 const plainTextPart = (htmlContent: string, params: Record<string, unknown>) => {
   const filled = htmlContent.replace(/\{\{params\.([A-Za-z0-9_]+)(\|safe)?\}\}/g, (_, key: string, safe?: string) => {
     const value = String(params[key] ?? '');
@@ -103,18 +91,12 @@ interface Batch {
   html: string;
   versions: { to: { email: string }[]; params: Record<string, unknown> }[];
   replyTo: string | undefined;
-  /** The rendered template's declared HTML params (`HtmlParams`), keyed as the versions' params are. */
+  /** The template's declared HTML params, keyed like the versions' params. */
   htmlParams: Partial<Record<string, SafeHtmlPolicy>>;
-  /**
-   * Headers of every message in the batch: the request's `X-Request-Id`, which leads support from "show original" to its
-   * log lines, and a one-recipient batch's one-click unsubscribe.
-   */
+  /** Headers of each message; `X-Request-Id` leads support from "show original" to the request's log lines. */
   headers: Record<string, string>;
 }
 
-/**
- * Sends one batch of message versions through Brevo, each with its plain-text part. Sends nothing without a Brevo key.
- */
 async function sendBatch({ subject, html, versions, replyTo, htmlParams, headers }: Batch): Promise<void> {
   if (!env.BREVO_API_KEY) return;
 
@@ -134,17 +116,16 @@ async function sendBatch({ subject, html, versions, replyTo, htmlParams, headers
   });
 }
 
-/** RFC 2606 reserves `.invalid` for names that resolve nowhere: a placeholder account (an anonymous one, a sample's) lives under it. */
+/** A placeholder account's address ends in `.invalid`, which RFC 2606 reserves for names that resolve nowhere. */
 const isUndeliverable = (email: string) => email.toLowerCase().endsWith('.invalid');
 
 /** Sends the app's mail through Brevo's transactional API. */
 export const mailer = {
-  /** False without a Brevo key: every send is then a no-op. */
+  /** False without a Brevo key, which makes every send a no-op. */
   enabled: !!env.BREVO_API_KEY,
   /**
-   * Renders once per language group with Brevo placeholders (`brevoPlaceholder`) whose keys carry a nonce drawn for the
-   * send, then sends in batches of `maxVersionsPerCall`.
-   * @throws AggregateError of each failed batch, after every batch was tried, when Brevo refused one or could not be reached.
+   * Renders once per language group and sends in batches of up to `maxVersionsPerCall` recipients.
+   * @throws AggregateError of the failed batches, after every batch was tried.
    */
   async sendEmails<TStatic, TRecipient extends EmailRecipient>(
     template: EmailTemplateDef<TStatic, TRecipient>,
@@ -161,8 +142,7 @@ export const mailer = {
     const failures: unknown[] = [];
 
     for (const [lng, lngRecipients] of Map.groupBy(deliverable, (recipient) => recipient.lng)) {
-      // Every param key carries a nonce drawn for this send, so text a user typed into the mail can never name one:
-      // only the mailer's own placeholders survive `neutralizeBrevoTags`.
+      // With a nonce in every key, text a user typed can never name a placeholder that `neutralizeBrevoTags` keeps.
       const nonce = randomBytes(8).toString('hex');
       const paramKey = (key: string) => `${key}_${nonce}`;
       const htmlParams: Partial<Record<string, SafeHtmlPolicy>> = {};

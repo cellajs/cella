@@ -20,7 +20,6 @@ import '#/modules.app'; // composition root: registers every backend module, who
 const installWaitMs = 5 * 60 * 1000;
 const installPollMs = 5_000;
 
-/** Time until a run, as coarse as a startup line needs: 43m, 5h 43m, 2d 5h. */
 function timeUntil(at: Date): string {
   const minutes = Math.max(1, Math.ceil((at.getTime() - Date.now()) / 60_000));
   const [days, hours, mins] = [Math.floor(minutes / 1440), Math.floor((minutes % 1440) / 60), minutes % 60];
@@ -28,7 +27,7 @@ function timeUntil(at: Date): string {
   return hours ? `${hours}h ${mins}m` : `${mins}m`;
 }
 
-/** Starts the maintainer instance, waiting out a store that a companion is still installing or upgrading. */
+/** Starts the maintainer instance, retrying while a companion still installs or upgrades the job store. */
 async function startMaintainer() {
   const deadline = Date.now() + installWaitMs;
   for (;;) {
@@ -45,11 +44,9 @@ async function startMaintainer() {
 }
 
 /**
- * The jobs worker: the one process per deployment that runs pg-boss cron and supervision, the jobs modules declare,
- * and the declared queues that name a handler; a queue without one is worked elsewhere. Its own process
- * (`SERVICE=jobs`) on its configured port, or folded into the API under `singleVM`, where the API's `/health` already
- * carries the jobs component and its shutdown stops the store.
- * @returns The stop of the modules' `jobs` daemons, which the host of a folded worker calls; a no-op when jobs are off.
+ * Starts the one process per deployment that runs pg-boss cron and supervision, the declared jobs and handled queues.
+ * Under `singleVM` it runs inside the API (`inProcess`), whose `/health` and shutdown also cover the jobs.
+ * @returns The stop of the `jobs` daemons, for the API when it hosts the worker; a no-op when jobs are off.
  */
 export async function startJobsWorker(options: { port?: number; inProcess?: boolean } = {}): Promise<() => Promise<void>> {
   if (!appConfig.services.jobs.enabled) {
@@ -69,8 +66,7 @@ export async function startJobsWorker(options: { port?: number; inProcess?: bool
   validateJobDeclarations((cron) => boss.previewSchedule(cron, { count: 1 }));
   await scheduleJobs(boss);
   await workDeclared(boss);
-  // The one process per deployment reports the database's statistics and the app's totals, under the API's name when
-  // folded into it.
+  // The one process per deployment reports the database's statistics and the app's totals.
   registerPostgresMetrics();
   registerAppCountMetrics();
   const stopDaemons = await startDaemons('jobs');

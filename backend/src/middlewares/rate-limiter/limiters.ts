@@ -7,9 +7,8 @@ import { isRecognizedBrowser } from '#/modules/auth/core';
 import { defaultRestrictions } from '#/modules/tenants/tenant-restrictions';
 
 /**
- * A proof that verified on a sign-in route: TOTP and passkey sign-in answer 204, a link or a provider callback 302. A
- * refusal that redirects counts by its own status (`errorStatus`), so here a 302 is a success. A route that answers 204
- * whatever the outcome (a mail sent or not) never takes these codes, so it cannot end a failure series.
+ * Statuses of a verified proof, 302 included: a refusal that redirects counts by its `errorStatus`.
+ * A route that answers 204 for any outcome never takes these codes: its answers never end a failure series.
  */
 const proofSuccessStatusCodes = [200, 201, 204, 302];
 
@@ -21,11 +20,7 @@ export const spamLimiter = rateLimiter('success', 'spam', [['actorId', 'ip']], {
     'Requests that send mail for each user, or for each IP address when not signed in, however many addresses one mails. A failed request does not count.',
 });
 
-/**
- * Address lookups per IP. check-email answers truthfully only a browser that signed in to the address before, so every
- * lookup counts, hits included: this bounds guessing on a shared browser. Past it, sign-in goes on without lookups.
- * A budget: it holds for the hour.
- */
+/** Lookups per IP an hour, hits included: check-email is truthful only to a browser that signed in to the address. */
 export const emailEnumLimiter = rateLimiter('limit', 'emailEnum', ['ip'], {
   limits: { points: 30, duration: 60 * 60 },
   name: 'Email lookups',
@@ -41,18 +36,15 @@ export const demoLimiter = rateLimiter('limit', 'demo', ['ip'], {
   description: 'Demos taken from each IP address a day; a browser that holds a demo gets it back without taking another.',
 });
 
-/** Share links that name nothing, per IP: what guessing share codes runs into. A link that resolves costs nothing. */
+/** Share links that name nothing, per IP: what guessing share codes runs into. */
 export const shareLinkLimiter = rateLimiter('fail', 'shareLink', ['ip'], {
-  // Under the 24-hour bucket's 100 failures: this budget's one-hour block is the one a client meets first
+  // Under the 24-hour bucket's 100 failures: a client meets this one-hour block first
   limits: { points: 50, duration: 60 * 60, blockDuration: 60 * 60 },
   name: 'Unknown share links',
   description: 'Share links that name nothing, for each IP address.',
 });
 
-/**
- * Failed proofs per IP, one series per kind of proof (`tokenType`: a provider, a link type, `passkey`) under its own key
- * prefix. Each counted failure records a failed `auth.sign_in`, unless the proof signs in to nothing (`signsIn` false).
- */
+/** Failed proofs per IP, one series per kind of proof (`tokenType`: a provider, a link type, `passkey`). */
 export const tokenLimiter = (tokenType: string, { signsIn = true } = {}) =>
   rateLimiter('failseries', `token_${tokenType}`, ['ip'], {
     limits: { successStatusCodes: proofSuccessStatusCodes },
@@ -63,9 +55,8 @@ export const tokenLimiter = (tokenType: string, { signsIn = true } = {}) =>
   });
 
 /**
- * A pace per IP for the one-click unsubscribe (RFC 8058), counted in process. A mail provider posts every recipient's
- * one-click from a few addresses, so every answer counts alike and one recipient's dead link never refuses another's
- * valid one; the link's HMAC is what guessing runs into.
+ * A pace for one-click unsubscribe (RFC 8058): one recipient's dead link never refuses another's valid one.
+ * The link's HMAC is what guessing runs into.
  */
 export const oneClickUnsubscribeLimiter = rateLimiter('limit', 'oneClickUnsubscribe', ['ip'], {
   limits: { points: 1000, duration: 60 * 5 },
@@ -74,24 +65,21 @@ export const oneClickUnsubscribeLimiter = rateLimiter('limit', 'oneClickUnsubscr
   description: "Requests for each IP address, whatever the answer: a mail provider posts many recipients' unsubscribes from one address.",
 });
 
-/** A budget, as API points are: it holds for the hour. One request signs up to 50 files, and the client keeps the links it got. */
+/** A budget that holds for the hour, like API points: the client keeps the links it got. */
 export const presignedUrlLimiter = rateLimiter('limit', 'presignedUrl', [['actorId', 'ip']], {
   limits: { points: 2000, duration: 60 * 60 },
   name: 'File links',
   description: 'Requests for each user or service account. One request can cover up to 50 files.',
 });
 
-/**
- * A budget: an export's create and each of its volume starts, eleven for a bundle of ten volumes. A start signs up to
- * 500 file links and creates a packing job that Transloadit bills.
- */
+/** A budget: each volume start signs up to 500 file links and creates a packing job that Transloadit bills. */
 export const bundleLimiter = rateLimiter('limit', 'bundle', [['actorId', 'ip']], {
   limits: { points: 100, duration: 60 * 60 },
   name: 'Exports',
   description: 'Export creates and volume starts for each user or service account.',
 });
 
-/** A pace: an open exports card refreshes a building export now and then, and each refresh reads its packing jobs' status. */
+/** A pace: an open exports card refreshes now and then, and each refresh reads the packing jobs' status. */
 export const bundleRefreshLimiter = rateLimiter('limit', 'bundleRefresh', ['actorId'], {
   limits: { points: 120, duration: 60 * 60 },
   name: 'Export refreshes',
@@ -99,8 +87,8 @@ export const bundleRefreshLimiter = rateLimiter('limit', 'bundleRefresh', ['acto
 });
 
 /**
- * Packing job notifications per IP, counted in process, whatever the answer: Transloadit posts every app's notifications
- * from a few addresses and retries a refused one. The signature is what forging runs into.
+ * Every answer counts: Transloadit posts all apps' notifications from a few addresses and retries a refused one.
+ * The signature is what forging runs into.
  */
 export const bundleNotifyLimiter = rateLimiter('limit', 'bundleNotify', ['ip'], {
   limits: { points: 600, duration: 60 },
@@ -109,30 +97,21 @@ export const bundleNotifyLimiter = rateLimiter('limit', 'bundleNotify', ['ip'], 
   description: 'Notifications for each IP address, whatever the answer.',
 });
 
-/**
- * A budget: each token signs one assembly of up to `maxFilesPerUpload` files. The uploader asks one as it opens and
- * one per assembly, and the offline upload service one per file it sends.
- */
+/** A budget: each token signs one assembly of up to `maxFilesPerUpload` files; offline uploads take one per file. */
 export const uploadTokenLimiter = rateLimiter('limit', 'uploadToken', [['actorId', 'ip']], {
   limits: { points: 300, duration: 60 * 60 },
   name: 'Upload tokens',
   description: 'Tokens for each user or service account.',
 });
 
-/**
- * A budget: a browser registers when its user turns push on and when its push service rotates the subscription, so a
- * user on several devices stays far below it.
- */
+/** A budget: a browser registers when its user turns push on and when its push service rotates the subscription. */
 export const pushSubscriptionLimiter = rateLimiter('limit', 'pushSubscription', ['actorId'], {
   limits: { points: 30, duration: 60 * 60 },
   name: 'Push subscriptions',
   description: 'Registrations for each user.',
 });
 
-/**
- * A pace: each link card or image import fetches from a host the member names, and a member pastes links one at a
- * time. A card read from the cache counts too.
- */
+/** A pace: each card or image import fetches from a host the member names; a card read from the cache counts too. */
 export const linkCardsLimiter = rateLimiter('limit', 'linkCards', ['actorId'], {
   limits: { points: 30, duration: 60 },
   name: 'Link previews',
@@ -147,10 +126,7 @@ export const totpVerificationLimiter = rateLimiter('failseries', 'totpVerificati
   description: 'Wrong codes for each IP address. A correct code resets the count.',
 });
 
-/**
- * Keyed per account: a session guessing second factors is blocked whatever IP it uses; a proof that verifies clears
- * the series. A wrong factor answers 401 (404 for one the user does not hold).
- */
+/** Blocks guessing second factors per account from any IP; a wrong factor answers 401, an unheld one 404. */
 export const stepUpLimiter = rateLimiter('failseries', 'stepUp', ['actorId'], {
   limits: { points: 5, duration: 60 * 60, blockDuration: 60 * 30, successStatusCodes: [200, 201, 204], failStatusCodes: [401, 404] },
   failureEvent: 'auth.step_up',
@@ -158,12 +134,7 @@ export const stepUpLimiter = rateLimiter('failseries', 'stepUp', ['actorId'], {
   description: 'Failed checks for each account. A passed check resets the count.',
 });
 
-/**
- * Bounds the links one inbox receives, whatever IP asks. A browser that signed in to the address's account before (its
- * device cookie outlives sign-out) passes into `recognizedMagicLinkLimiter`, so its owner can sign in again and again.
- * The count stays a tally of other browsers' requests, alike for every address: no answer tells an address with an
- * account from one without.
- */
+/** Links per inbox from unrecognized browsers: no answer tells an address with an account from one without. */
 export const magicLinkLimiter = rateLimiter('limit', 'magicLink', ['email'], {
   limits: { points: 3, duration: 60 * 30 },
   refusalType: 'magic_link_recently_sent',
@@ -172,10 +143,7 @@ export const magicLinkLimiter = rateLimiter('limit', 'magicLink', ['email'], {
   description: 'Emails for each address, when the browser has never signed in to it.',
 });
 
-/**
- * The inbox bound for the browsers `magicLinkLimiter` lets through: a copied device cookie is recognized from any IP.
- * Only a recognized browser counts or is refused here, and it already knows the address has an account.
- */
+/** Links per inbox from recognized browsers, which know the account exists; copied device cookies work from any IP. */
 export const recognizedMagicLinkLimiter = rateLimiter('limit', 'recognizedMagicLink', ['email'], {
   limits: { points: 10, duration: 60 * 30 },
   refusalType: 'magic_link_recently_sent',
@@ -184,24 +152,20 @@ export const recognizedMagicLinkLimiter = rateLimiter('limit', 'recognizedMagicL
   description: 'Emails for each address, when the browser has signed in to it before.',
 });
 
-/**
- * Generation uses a flat limit because it has no failure signal; verification has the brute-force limiter. A pace, in a
- * short window: the key is an IP many people may share, and a challenge costs one row that expires.
- */
+/** A flat pace: challenge generation has no failure signal, and many people may share the IP. */
 export const passkeyChallengeLimiter = rateLimiter('limit', 'passkeyChallenge', ['ip'], {
   limits: { points: 30, duration: 60 * 5 },
   name: 'Passkey challenges',
   description: 'Challenges for each IP address.',
 });
 
-/** The hourly points a new tenant starts with, as the docs state it. */
 const startBudgetText = () => {
   const budget = defaultRestrictions().rateLimits.apiPointsPerHour;
   return budget === 'unlimited' ? 'the ceiling' : budget.toLocaleString('en');
 };
 
 /**
- * Tenant-scoped points limiter capped at the global hourly ceiling; a missing or `unlimited` tenant budget uses that ceiling.
+ * Tenant-scoped points capped at the hourly ceiling; a missing budget takes the default, and `unlimited` the ceiling.
  * @param cost Static request cost, or zero to derive it from the request.
  * @public
  */
@@ -220,11 +184,7 @@ export const pointsLimiter = (cost = 1) =>
     },
   });
 
-/**
- * Client metadata documents the authorization server fetches per IP: a client id it has not cached may be the URL of a
- * document on a host the requester picks. Charged by the provider's fetch hook (`chargeLimiter`), so requests that fetch
- * nothing, such as a known client's refresh, never count.
- */
+/** Charged per metadata fetch by `chargeLimiter`: an uncached client id may be a URL on a host the requester picks. */
 export const clientMetadataFetchLimiter = rateLimiter('limit', 'clientMetadataFetch', ['ip'], {
   limits: { points: 60, duration: 60 },
   name: 'Client metadata fetches',
@@ -238,50 +198,35 @@ export const ltiToolRegistrationLimiter = rateLimiter('limit', 'ltiToolRegistrat
   description: 'Registration requests for each IP address, refused or not.',
 });
 
-/**
- * LTI logins per IP: each one stores a one-use nonce. The ceiling sits well above a course: a class behind one school
- * address launches at once.
- */
+/** Each LTI login stores a one-use nonce; the ceiling fits a class that launches at once behind one school address. */
 export const ltiLoginLimiter = rateLimiter('limit', 'ltiLogin', ['ip'], {
   limits: { points: 600, duration: 60 },
   name: 'LTI logins',
   description: 'Login initiations for each IP address, refused or not.',
 });
 
-/**
- * Reads of LTI connections' key sets per IP: a platform reads one to check a token request. An app that is its own
- * platform reads every installation's key set from one address, at most once per OAuth process in five minutes (the
- * route's cache header, which oidc-provider keeps to): the ceiling of the other LTI routes covers 3,000 such reads in
- * five minutes, and a read refused after a cold start only delays that token request.
- */
+/** An app that is its own platform reads each key set from one IP, at most once per OAuth process in five minutes. */
 export const ltiKeySetLimiter = rateLimiter('limit', 'ltiKeySet', ['ip'], {
   limits: { points: 600, duration: 60 },
   name: 'LTI key sets',
   description: 'Key set reads for each IP address, answered or not.',
 });
 
-/**
- * LTI launch steps per IP, two per launch in either role: as LTI tool a launch post and its finish, which checks a
- * signature and may fetch the platform's key set; as platform the login initiation page and the launch endpoint, which
- * spends a launch record and signs an ID token.
- */
+/** LTI launch steps per IP, two per launch in either role, the second checking a signature or signing an ID token. */
 export const ltiLaunchLimiter = rateLimiter('limit', 'ltiLaunch', ['ip'], {
   limits: { points: 600, duration: 60 },
   name: 'LTI launches',
   description: 'Launch steps for each IP address, refused or not.',
 });
 
-/**
- * Per-second ceiling for API keys and access tokens, run by `serviceGuard` for every machine caller: a runaway
- * integration hits this long before the hourly points budget.
- */
+/** Per-second ceiling for machine callers: a runaway integration hits it long before the hourly points budget. */
 export const serviceBurstLimiter = rateLimiter('limit', 'serviceBurst', ['actorId'], {
   limits: { points: 30, duration: 1 },
   name: 'Request burst',
   description: 'Requests for each user or service account using an API key or access token.',
 });
 
-/** Per-second ceiling for MCP endpoint requests, a bucket of its own: the route a tool call runs charges the burst. */
+/** Per-second ceiling apart from `serviceBurstLimiter`, which charges an MCP tool call at the route it runs. */
 export const mcpRequestLimiter = rateLimiter('limit', 'mcpRequest', ['actorId'], {
   limits: { points: 30, duration: 1 },
   name: 'MCP requests',
@@ -289,13 +234,8 @@ export const mcpRequestLimiter = rateLimiter('limit', 'mcpRequest', ['actorId'],
 });
 
 /**
- * The pace of every read: `createXRoute` mounts it on each GET route that declares no limiter of its own, so one
- * client cannot hold the event loop with reads. It is also the backpressure for the reads change frames trigger: a
- * range read it refuses keeps its range and waits for `Retry-After`. A pace, in a short window: a client catching up
- * reads once per product type and organization, and one watching a busy scope reads one range at a time while changes
- * keep coming. A spent key has to be back within minutes. Counted in process: a transaction on each read would cost as
- * much as the read. Reported: below the user's share of it, the client's background warm-up waits and its viewed
- * scopes read on the background tier, which leaves the rest to what the user opens.
+ * Pace of every GET route that declares no limiter; a refused range read keeps its range and waits for `Retry-After`.
+ * Counted in process: a transaction per read would cost as much as the read.
  */
 export const readLimiter = rateLimiter('limit', 'read', [['actorId', 'ip']], {
   limits: readBudget,
@@ -306,40 +246,29 @@ export const readLimiter = rateLimiter('limit', 'read', [['actorId', 'ip']], {
     'Reads for each user or service account, or for each IP address when not signed in. Each read answers with what is left, in `RateLimit` and `RateLimit-Policy` under `"read"`.',
 });
 
-/**
- * Bounds stream connection attempts per user, as a pace in a short window. A browser whose stream keeps dropping
- * reconnects about 20 times in 5 minutes at most (10 seconds up, 5 to 7 back off), and a user may have several.
- */
+/** A pace: a browser with a dropping stream reconnects about 20 times in 5 minutes, and a user may have several. */
 export const streamConnectLimiter = rateLimiter('limit', 'streamConnect', [['actorId', 'ip']], {
   limits: { points: 60, duration: 60 * 5 },
   name: 'Stream connections',
   description: 'Connection attempts for each user.',
 });
 
-/**
- * Yjs over HTTP per user, pulls and pushes together, in place of API points: a socket costs none. A pace, in a window
- * as long as the client's longest backoff. An editing tab pulls every 10 seconds and posts one update at a time, the
- * next as soon as the last is answered while edits keep coming: up to one per keystroke on a slow connection.
- */
+/** In place of API points, which a socket never spends; the window is as long as the client's longest backoff. */
 export const yjsHttpLimiter = rateLimiter('limit', 'yjsHttp', [['actorId', 'ip']], {
   limits: { points: 600, duration: 60 },
   name: 'Yjs over HTTP',
   description: 'Pulls and pushes for each user, counted together.',
 });
 
-/**
- * Yjs tokens per user, renewals included, in place of API points. A pace, in a window of one token's life: an open
- * document renews every 40 seconds. 100 documents open at once across a user's tabs take at most 300 tokens in it, and
- * the rest covers their reconnects.
- */
+/** In place of API points: 100 open documents take at most 300 tokens per window, leaving the rest for reconnects. */
 export const yjsTokenLimiter = rateLimiter('limit', 'yjsToken', [['actorId', 'ip']], {
   limits: { points: 500, duration: yjsTokenTtlMs / 1000 },
   name: 'Yjs tokens',
   description: 'Token requests for each user, renewals of open documents included.',
 });
 
-/** Cost = length of the request body array. Attach to routes taking `{ ids: [...] }` or a top-level array body. */
+/** Costs the length of the request body array, top-level or `{ ids: [...] }`. */
 export const bulkPointsLimiter = pointsLimiter(0);
 
-/** Cost = 1 per request. Attach to single-entity create, update, and delete routes. */
+/** Costs one point per request. */
 export const singlePointsLimiter = pointsLimiter();

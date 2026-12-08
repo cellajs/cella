@@ -9,10 +9,7 @@ interface InsertActorsOpts {
   onConflictDoNothing?: boolean;
 }
 
-/**
- * Actor rows for ids about to get a kind row. Returns the ids this call inserted, so a caller cleaning up after a
- * skipped kind row never touches a pre-existing actor.
- */
+/** Inserts actor rows for ids about to get a kind row; returns only the ids this call inserted. */
 export async function insertActors(ctx: DbContext, { ids, kind, onConflictDoNothing = false }: InsertActorsOpts): Promise<string[]> {
   if (ids.length === 0) return [];
   const insert = ctx.var.db
@@ -23,7 +20,7 @@ export async function insertActors(ctx: DbContext, { ids, kind, onConflictDoNoth
   return rows.map((row) => row.id);
 }
 
-/** Removes actors this call created whose kind row was skipped, so every actor keeps a kind row. */
+/** Deletes actors `insertActors` just created whose kind row was skipped: every actor keeps a kind row. */
 export async function deleteDanglingActors(ctx: DbContext, { ids }: { ids: string[] }): Promise<void> {
   if (ids.length > 0) await ctx.var.db.delete(actorsTable).where(inArray(actorsTable.id, ids));
 }

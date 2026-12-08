@@ -4,10 +4,7 @@ import { xMiddleware } from '#/core/x-middleware';
 /** Tenants with a create in flight in this process. */
 const inflightInserts = new Set<string>();
 
-/**
- * Rejects concurrent creates for one tenant so they cannot race past quota checks. The lock is request-scoped and
- * process-local, bounding multi-instance quota overshoot to one batch per instance.
- */
+/** Refuses concurrent creates per tenant so they cannot race past quota checks. */
 export const insertEntityLock = xMiddleware(
   {
     functionName: 'insertEntityLock',

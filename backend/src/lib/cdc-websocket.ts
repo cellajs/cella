@@ -23,10 +23,7 @@ const messageTraceSchema = z.object({
   lsn: z.string().optional(),
 }) satisfies z.ZodType<TraceContext>;
 
-/**
- * Validates the CDC worker payload: the product rows of one audience as `rows` beside what they share, or the one
- * whole row of a change that is no product as `rowData` beside its activity.
- */
+/** A CDC message: the product rows one audience may read, or the whole row of a change that is no product. */
 const cdcMessageSchema = z.union([
   z.object({
     activity: activitySchema
@@ -39,7 +36,7 @@ const cdcMessageSchema = z.union([
     activity: activitySchema.extend({ subjectId: z.string().nullable() }),
     rowData: rowDataSchema,
     movedFrom: rowDataSchema.nullable().optional(),
-    // Optional: a worker of an earlier release sends none, and the live signal then goes without one.
+    // Optional: CDC of an earlier release sends none, and the live signal goes out without a version.
     signalVersions: z.record(z.string(), z.number().int()).optional(),
     formerMemberIds: z.array(z.string()).optional(),
     _trace: messageTraceSchema.optional(),
@@ -58,13 +55,10 @@ function eventOf(message: CdcMessage): ActivityEvent {
   return { ...message.activity, rowData, rows: null, signalVersions, formerMemberIds, trace };
 }
 
-/** The worker pushes its health report several times within this span, so a connection that sends nothing this long is dead. */
+/** CDC reports its health several times within this span: a connection silent this long is dead. */
 const idleTimeoutMs = 90_000;
 
-/**
- * Why an upgrade's `x-cdc-secret` is refused, or undefined for the worker's own secret. A process that does not hold
- * the secret refuses every upgrade.
- */
+/** Why an upgrade's `x-cdc-secret` is refused, or undefined when it matches `CDC_SECRET`. */
 export function cdcSecretRefusal(presented: string | string[] | undefined): string | undefined {
   let expected: string;
   try {
@@ -75,39 +69,27 @@ export function cdcSecretRefusal(presented: string | string[] | undefined): stri
   return typeof presented === 'string' && safeEqual(presented, expected) ? undefined : 'invalid secret';
 }
 
-/**
- * What the CDC worker reports about itself, pushed every 15 seconds and at once after an incident. Only the grade and
- * its reasons are required, and `details` keeps every key it holds, so the report of a worker a release apart parses.
- */
+/** CDC's health report; only `status` and `reasons` are required: a report from another release must still parse. */
 const cdcHealthReportSchema = z.object({
   status: z.enum(['healthy', 'degraded', 'unhealthy'] satisfies HealthStatus[]),
-  /**
-   * Why it is not healthy; empty when it is. Stable identifiers such as `replication_stopped`, `api_away`, `reading_again`,
-   * `setup_problems`, `slot_inactive`, `slot_lost`, `wal_lag_high`, `wal_lag_critical`, `event_loop_lag`.
-   */
+  /** Stable identifiers of why CDC is not healthy; empty when healthy. */
   reasons: z.array(z.string()),
-  /** Diagnosis for a person: replication status and positions, lag, the failure it reads again from, setup problems, the slot. */
+  /** Diagnosis for a person; `failure` is the failure CDC reads again from. */
   details: z.looseObject({ replication: z.string().optional(), failure: z.record(z.string(), z.unknown()).nullable().optional() }).optional(),
   /** Generation of the sync books: it moves when the worker rebuilt them. */
   generation: z.number().optional(),
 });
 
-/** The worker's health report as the API holds it once it parsed. */
+/** The CDC worker's parsed health report. */
 export type CdcWorkerHealth = z.infer<typeof cdcHealthReportSchema>;
 
-/**
- * How long no worker may read before clients are told. A restart, a deploy and a second read of a failed flush are
- * shorter than this.
- */
+/** How long CDC may stop reading before clients are told; a restart, a deploy or a failed flush's reread is shorter. */
 const workerAwayAfterMs = 60_000;
 
-/** The worker's latest health report and when it arrived; `health` is null when its shape could not be read. */
+/** `health` is null when the report's shape could not be read. */
 type WorkerHealthReport = { health: CdcWorkerHealth | null; receivedAt: Date };
 
-/**
- * The API's end of the CDC worker's socket: one live connection, closed after `idleTimeoutMs` without a message. The
- * internal listener routes and authenticates the upgrade before handing it over.
- */
+/** The API's end of the CDC socket, holding one live connection. */
 class CdcWebSocketServer {
   private wss: WebSocketServer | null = null;
   private currentConnection: WebSocket | null = null;
@@ -117,27 +99,20 @@ class CdcWebSocketServer {
   private parseErrors = 0;
   private workerHealth: WorkerHealthReport | null = null;
   private generation: number | null = null;
-  /**
-   * Since when no worker reads for this process: none is connected, or the one that is reports that it does not read,
-   * that it reads again from a failure, or that it is unhealthy. Null while one reads. A process that just started has
-   * no worker yet.
-   */
+  /** Since when CDC has not read for this process, starting at boot; null while it reads. */
   private notReadingSince: number | null = Date.now();
 
-  /** Completes the handshake of an upgrade the internal listener authenticated and takes the connection. */
+  /** Takes an upgrade the internal listener already authenticated. */
   accept(request: IncomingMessage, socket: Duplex, head: Buffer): void {
     this.wss ??= new WebSocketServer({ noServer: true });
     this.wss.handleUpgrade(request, socket, head, (ws) => this.handleConnection(ws));
   }
 
-  /**
-   * Takes a CDC worker connection in place of the live one. Only the live connection may change the state held here:
-   * a replaced one is closed, and its messages, its close and its errors are ignored from then on.
-   */
+  /** Takes a connection in place of the live one; only the live connection may change the state held here. */
   private handleConnection(ws: WebSocket): void {
     const replaced = this.currentConnection;
     this.currentConnection = ws;
-    // A health report belongs to the connection it arrived on, and so does the word that its worker reads.
+    // The health report and the reading state belong to the connection they arrived on.
     this.workerHealth = null;
     this.noteReading(false);
     this.resetIdleTimer();
@@ -167,12 +142,10 @@ class CdcWebSocketServer {
     });
   }
 
-  /** Validate an incoming CDC message and transform it into an ActivityBus event. */
   private handleMessage(data: string): void {
     try {
       const parsed = JSON.parse(data);
 
-      // Control messages (the worker's health report) are no changes: they skip the schema.
       if (parsed?._control) {
         this.handleControlMessage(parsed);
         return;
@@ -200,10 +173,7 @@ class CdcWebSocketServer {
     }
   }
 
-  /**
-   * The first generation the worker reports is where this process starts; a later, other one means the books were
-   * corrected or rebuilt while clients were connected, so the cursors a client holds say nothing about them any more.
-   */
+  /** A changed generation means the books were corrected or rebuilt: the cursors clients hold no longer apply. */
   private noteGeneration(generation: unknown): void {
     if (typeof generation !== 'number' || generation === this.generation) return;
     const moved = this.generation !== null;
@@ -213,11 +183,7 @@ class CdcWebSocketServer {
     void resyncStreams();
   }
 
-  /**
-   * Takes what the worker sends beside its changes: its health report. A report of another shape, as a worker of
-   * another release sends during a deploy, is held as unreadable, and its generation still counts. Any other control
-   * message is ignored.
-   */
+  /** A report of another release's shape is held as unreadable, and its generation still counts. */
   private handleControlMessage(message: { _control: string; payload?: unknown }): void {
     if (message._control !== 'health') {
       log.debug('Unknown CDC control message ignored', { control: message._control });
@@ -227,21 +193,17 @@ class CdcWebSocketServer {
     const parsed = cdcHealthReportSchema.safeParse(message.payload);
     const health = parsed.success ? parsed.data : null;
     this.workerHealth = { health, receivedAt: new Date() };
-    // A report this process cannot read says nothing of reading: it is taken as none, like the messages beside it.
+    // A report this process cannot read says nothing about reading: it counts as not reading.
     this.noteReading(!!health && health.status !== 'unhealthy' && health.details?.replication === 'active' && !health.details.failure);
     this.noteGeneration(isRecord(message.payload) ? message.payload.generation : undefined);
   }
 
-  /** Keeps since when no worker reads: the moment reading stopped, until it starts again. */
   private noteReading(reading: boolean): void {
     if (reading) this.notReadingSince = null;
     else this.notReadingSince ??= Date.now();
   }
 
-  /**
-   * Whether no CDC worker has been reading for a minute. Live changes then reach clients late, so the stream tells
-   * them and they fall back to a stale time. An app that runs no worker has nothing to wait for and is never away.
-   */
+  /** True when CDC is enabled and has not read for `workerAwayAfterMs`: clients are told live changes arrive late. */
   isWorkerAway(): boolean {
     if (!appConfig.services.cdc.enabled) return false;
     return this.notReadingSince !== null && Date.now() - this.notReadingSince >= workerAwayAfterMs;
@@ -255,7 +217,6 @@ class CdcWebSocketServer {
     }, idleTimeoutMs);
   }
 
-  /** Forgets the live connection and what it reported. */
   private cleanup(): void {
     if (this.idleTimer) clearTimeout(this.idleTimer);
     this.idleTimer = null;
@@ -269,7 +230,6 @@ class CdcWebSocketServer {
     return this.workerHealth;
   }
 
-  /** The socket as this process sees it: whether a worker is connected, and what arrived over it. */
   getHealthStatus(): CdcSocketSnapshot {
     return {
       cdcConnected: this.currentConnection !== null,
@@ -286,5 +246,5 @@ class CdcWebSocketServer {
   }
 }
 
-/** The process's one CDC socket: the internal listener hands it the worker's upgrade, `/health` reads its state. */
+/** The process's one CDC socket. */
 export const cdcWebSocketServer = new CdcWebSocketServer();

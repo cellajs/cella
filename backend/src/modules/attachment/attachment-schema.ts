@@ -20,7 +20,7 @@ import {
 } from '#/schemas';
 import { auditShape, tombstoneShape } from '#/schemas/entity-base';
 
-/** The single place the storage-key variant set is enumerated. `original` is always present. */
+/** The one place the storage-key variants are listed. */
 const attachmentKeysSchema = z.object({
   original: z.string().max(maxLength.url),
   preview: z.string().max(maxLength.url).optional(),
@@ -136,10 +136,7 @@ export const attachmentVariantSchema = attachmentKeysSchema.keyof();
  */
 export const presignedUrlsCap = 50;
 
-/**
- * Callers name private attachments by `attachmentId` plus `variant`; clients never submit storage keys. Public media is
- * served from the CDN and never reaches this endpoint.
- */
+/** Names a private file by `attachmentId` and `variant`: a client never submits a storage key. */
 export const attachmentPresignedUrlsBodySchema = z.object({
   items: z
     .array(z.object({ attachmentId: validUuidSchema, variant: attachmentVariantSchema.default('original') }))
@@ -152,7 +149,7 @@ export const attachmentPresignedUrlSchema = z.object({ attachmentId: validUuidSc
 /** The files of a shared row a visitor asks to sign, with the share code they present. */
 export const presignShareUrlsBodySchema = shareCodeBodySchema.extend(attachmentPresignedUrlsBodySchema.shape);
 
-/** What a share link of an attachment shows a visitor: the file, and nothing of where it lives or who keeps it. */
+/** A visitor's view of a shared attachment: the file, and nothing of where it lives or who keeps it. */
 export const attachmentVisitorViewSchema = z.object({
   id: validUuidSchema,
   name: z.string(),

@@ -20,10 +20,7 @@ const seenByClient = (err: unknown) => {
   return seen;
 };
 
-/**
- * `type` is what a client branches on and translates, so each kind of failure answers with a type that says what
- * happened: `server_error` is the server's own fault alone.
- */
+/** Clients branch on and translate `type`: `server_error` is for the server's own fault alone. */
 describe('toClientError', () => {
   it('answers anything unexpected as a server error without its message', () => {
     expect(seenByClient(new TypeError('Cannot read properties of undefined'))).toEqual({

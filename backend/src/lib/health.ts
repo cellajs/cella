@@ -23,10 +23,10 @@ import { getBackendJobs } from '#/lib/module';
 import { TTLCache } from '#/lib/ttl-cache';
 import { log } from '#/utils/logger';
 
-/** The database check for 5 s, concurrent requests sharing one: each opens a connection, and the answer is public. */
+/** One database check per 5 s, shared by concurrent requests: a check opens a connection and the route is public. */
 const databaseCache = new TTLCache<{ connected: boolean; latencyMs: number | null }>({ maxSize: 1, defaultTtl: 5_000 });
 
-/** Checks that the database answers, on a connection of its own: a frozen server is unreachable within the ask's deadline. */
+/** Checks the database on a connection of its own: a frozen server counts as unreachable at the check's deadline. */
 function checkDatabase(): Promise<{ connected: boolean; latencyMs: number | null }> {
   const pool: unknown = baseDb.$client;
   if (!isPool(pool)) return Promise.resolve({ connected: false, latencyMs: null });
@@ -37,24 +37,22 @@ function checkDatabase(): Promise<{ connected: boolean; latencyMs: number | null
   });
 }
 
-/** The CDC component: the worker socket as this process holds it, and the grade the worker pushed over it. */
 function buildCdcComponent(): HealthComponent {
   const report = cdcWebSocketServer.getWorkerHealth();
   const worker = report && { health: report.health, ageMs: Date.now() - report.receivedAt.getTime() };
   return mapCdcComponent(cdcWebSocketServer.getHealthStatus(), worker);
 }
 
-/** The jobs component for 10 s, concurrent requests sharing one read: the aggregate scans the whole job table and the answer is public. */
+/** One jobs read per 10 s, shared by concurrent requests: a read scans the whole job table and the route is public. */
 const jobsCache = new TTLCache<HealthComponent>({ maxSize: 1, defaultTtl: 10_000 });
 
-/** Forgets the cached jobs component, so a test reads the store again. */
+/** Forgets the cached jobs component. */
 export const clearJobsHealthCache = () => jobsCache.clear();
 
 const buildJobsComponent = () => jobsCache.load('jobs', readJobsComponent);
 
 const jobsUnreadable: HealthComponent = { status: 'degraded', checkedVia: 'local', reason: 'jobs_unreadable' };
 
-/** The api process and the jobs worker report the same component. */
 async function readJobsComponent(): Promise<HealthComponent> {
   try {
     return mapJobsComponent(await readJobsHealth(), getBackendJobs().length > 0);
@@ -65,19 +63,14 @@ async function readJobsComponent(): Promise<HealthComponent> {
   }
 }
 
-/**
- * Aggregates every dependency and sibling worker into a uniform `component` keyed by name. The api process grades
- * itself, checks the database, reads the pushed CDC report, probes yjs/mcp/oauth and reads the job store; the jobs
- * worker grades itself, the database and the store; any other worker, such as mcp, grades itself and the database.
- * Every process then adds the app's components (`appHealthComponents`).
- */
+/** Grades every dependency and sibling worker this service checks, one component per name, and adds the app's. */
 async function getHealthResponse(): Promise<{ response: HealthResponse; httpStatus: FullHealth['httpStatus'] }> {
   const components: Record<string, HealthComponent> = {};
 
   const dbCheck = await checkDatabase();
   components.api = mapApiComponent(getEventLoopLagMs(), process.memoryUsage());
   components.database = mapDatabaseComponent(dbCheck.connected, dbCheck.latencyMs);
-  // The job store lives in the database: unread while it does not answer, where its read would wait out the pool.
+  // The job store lives in the database: a read while the database does not answer would wait out the pool.
   const readJobs = () => (dbCheck.connected ? buildJobsComponent() : jobsUnreadable);
 
   if (env.SERVICE === 'jobs') {
@@ -103,8 +96,7 @@ async function getHealthResponse(): Promise<{ response: HealthResponse; httpStat
 }
 
 /**
- * The health routes of both listeners, built once: `GET /health` answers 204 and `?depth=full` the status and reason
- * of each component above (503 when any is unhealthy), both with the release SHA the load balancer contract requires.
+ * The health routes of both listeners, answering with the release SHA the load balancer contract requires.
  * The answer is public: a component's details, an app's included, never leave the process.
  */
 export const healthApp = createHealthApp({

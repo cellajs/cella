@@ -9,7 +9,6 @@ export const generateMockMembershipCounts = (key: string) =>
     let total = 0;
 
     for (const role of roles.all) {
-      // First role gets at least 1 (typically admin), others can be 0
       const isFirstRole = role === roles.all[0];
       const count = faker.number.int({ min: isFirstRole ? 1 : 0, max: isFirstRole ? 50 : 200 });
       roleCounts[role] = count;

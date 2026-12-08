@@ -18,12 +18,8 @@ import type { YjsMaterializer } from '#/modules/yjs/yjs-materializers';
 import type { EntityModel } from '#/tables';
 
 /**
- * A periodic job: pg-boss cron on a singleton queue named after the job, run by the jobs worker.
- * One run per period whatever the number of API processes, and no two runs overlap while each ends
- * within `expireInSeconds`. Past it the store fails the run and the queue's unique index, which covers
- * only active jobs, lets a second jobs worker (a `singleVM` deploy runs two for its overlap) start the
- * next run beside it; the run's own worker holds until it returns. A throw fails the run (no retry,
- * the next period runs again).
+ * A job on a singleton queue named after it, run once per period by the jobs worker; a throw is not retried.
+ * Two runs overlap only when a run outlives `expireInSeconds` and a second jobs worker starts the next run.
  */
 export interface BackendJob {
   /** Queue and schedule name, unique across jobs and queues. */
@@ -31,32 +27,29 @@ export interface BackendJob {
   /** Five-field cron expression, evaluated in UTC. */
   cron: string;
   run: () => Promise<unknown>;
-  /** Seconds a run may stay active before the store fails it, while its handler goes on; defaults to pg-boss's 15 minutes. */
+  /** Seconds before the store fails an active run, while its handler goes on; defaults to pg-boss's 15 minutes. */
   expireInSeconds?: number;
 }
 
-/** A pg-boss job handler: one batch per call (`batchSize` 1 by default), a throw fails every job in it. */
+/** A pg-boss job handler, called with one batch (`batchSize` 1 by default); a throw fails every job of the batch. */
 export type BackendQueueHandler = (jobs: Job<Record<string, unknown>>[]) => Promise<unknown>;
 
 /**
- * A queue a module owns. The jobs worker creates it, converges its options at every start, and
- * runs `handler` when one is given; a queue without a handler is worked by another worker service.
- * `partition: true` needs the table owner, so the migrate companion creates such queues (it creates
- * every declared queue); a dead-letter queue named here must be declared as a queue too.
+ * A module's queue, worked by the jobs worker when it has a `handler`, else by another service.
+ * A dead-letter queue named here must be declared as a queue too.
  */
 export interface BackendQueue extends Omit<Queue, 'name' | 'notify'> {
   name: string;
   handler?: BackendQueueHandler;
-  /** Worker options for `handler` (`batchSize`, `localConcurrency`, polling); `notify` wake-ups are on. */
+  /** pg-boss work options for `handler`; `notify` wake-ups are on. */
   work?: Omit<WorkOptions, 'includeMetadata' | 'transactional' | 'perJobResults'>;
 }
 
 type DaemonStop = () => unknown;
 
 /**
- * Long-lived work a module runs in a service beside its requests and jobs: a loop, a listener or a child process. The
- * service starts its daemons after its own start, in registration order, and awaits each one's stop at its shutdown. A
- * throw fails the service's boot. A start imports its code lazily: every process loads every module.
+ * Long-lived work a module runs in a service, started in registration order; a throw in `start` fails the boot.
+ * `start` imports its code lazily: every process loads every module.
  */
 export interface BackendDaemon {
   /** `api` runs it in every API process, `jobs` in the one jobs worker, which `singleVM` folds into the API. */
@@ -67,11 +60,7 @@ export interface BackendDaemon {
 /** A handler app a module mounts. */
 export type BackendRouteApp = Hono<Env>;
 
-/**
- * One handler app and where the API entrypoint mounts it. Mounts apply in registration order, and of two routes that
- * match one request the first registered answers. Every mount path starts with a literal segment (`validateMountPath`):
- * a param segment can shadow only a static sibling, such as the `-` wildcard parent of `/tenants/-/organizations`.
- */
+/** A handler app and its mount path; of two routes that match one request, the first registered answers. */
 export interface BackendRoute {
   /** Mount path, e.g. `/me` or `/tenants/:tenantId/organizations/:organizationId/attachments`. */
   path: string;
@@ -79,53 +68,43 @@ export interface BackendRoute {
 }
 
 /**
- * A request that reaches the API from outside the app's pages by design, such as a platform's cross-site form post or
- * a mail provider's one-click unsubscribe with no Origin. The CSRF check admits it. Its route must prove the caller by
- * its protocol (a token, a nonce, a signature or a key), never by the session cookie.
+ * A request from outside the app's pages that the CSRF check admits by design.
+ * Its route must prove the caller by a token, nonce, signature or key, never by the session cookie.
  */
 export interface CrossSiteRequest {
-  /** Runs on every request ahead of routing, where `ctx.req.path` is the routed path; it must match nothing else. */
+  /** Runs on every request ahead of routing (`ctx.req.path` is the routed path) and must match no other request. */
   matches: (ctx: Context<Env>) => boolean;
-  /** Takes no request log line and, on a port of `tracedPorts`, no span, for a route whose own span or line would come back to it. */
+  /** Writes no request log line and no span, for a route whose own line or span would come back to it. */
   untraced?: true;
 }
 
-/** A subject row as the notification machinery needs it; modules return their own rows widened to this. */
+/** A notification's subject row; modules return their own rows widened to this. */
 export interface NotificationSubjectRow {
   id: string;
   createdBy: string | null;
   organizationId: string;
-  /** Stored body: the fan-out reads mentions from it, and the instant mail quotes it. */
+  /** Stored body; the fan-out reads mentions from it. */
   description?: string | null;
   [key: string]: unknown;
 }
 
-/** One would-be inbox row, typed by the notification vocabulary (template kinds plus `appNotificationKinds`). */
+/** A would-be inbox row. */
 export interface NotificationCandidate {
   userId: string;
   kind: NotificationKind;
 }
 
 /**
- * Notification source declaration for a product module (`notifications: true` declares nothing). The notification
- * module reads the subject rows from the product table: live rows are the non-deleted, published ones. Titles in the
- * inbox, the digest and the instant mail are the context names: `loadContextNames` when given, else the rows' `name`.
- * Apps typically declare only `resolveRecipients` and `resolveContextId`, with `loadContextNames` when the context is
- * a row of another product.
- *
- * The fan-out runs after commit off the CDC activity stream, so an operation needs no call for it. It reads mentions
- * from the stored `description` of a created row, or of an updated one whose changed fields include it, and notifies
- * the mentioned users of its organization who may read the row and were not told about it before. Deep links need no
- * declaration: emails and push carry the subject's location.
+ * A product module's notification overrides; only its published, non-deleted rows are read as subjects.
+ * A mention notifies only users of the row's organization who may read the row and were not told before.
  */
 export interface ModuleNotifications<TRow extends NotificationSubjectRow = NotificationSubjectRow> {
-  // The row readers are methods, so a declaration typed to its module's own row (`TRow`: the subject row plus the
-  // columns the module reads) is assignable where the registry holds the base type.
-  /** Recipients beyond mentions (thread participants, assignees, ...) with their notification kind. */
+  // Row readers are methods: a declaration typed to its module's `TRow` stays assignable to the registry's base type.
+  /** Recipients beyond mentions, each with a notification kind. */
   resolveRecipients?(tx: DbOrTx, row: TRow): Promise<NotificationCandidate[]>;
   /** Grouping/deep-link context id for a row (e.g. the host thread); defaults to the row's own id. */
   resolveContextId?(row: TRow): string;
-  /** Whether a created row's mentions are new to their users; false for a row made from rows that told them (a merge). Defaults to true. */
+  /** False for a created row whose mentioned users were already told, e.g. a merge; defaults to true. */
   readsMentionsOnCreate?(row: TRow): boolean;
   /** Display names for context ids, read inside a tenant transaction. */
   loadContextNames?: (tx: DbOrTx, ids: string[]) => Promise<Map<string, string>>;
@@ -134,25 +113,21 @@ export interface ModuleNotifications<TRow extends NotificationSubjectRow = Notif
 /** The channel a membership is being inserted for. */
 export type MembershipEntity = EntityModel<ChannelEntityType> & { [key: string]: unknown; tenantId: string };
 
-/**
- * The membership columns a module may set: none that says which membership it is, and no entity's id column, which
- * places the membership in the hierarchy.
- */
+/** Membership columns a module may set: none that identifies the membership or places it in the hierarchy. */
 export type MembershipModuleColumns = Partial<
   Omit<InsertMembershipModel, 'id' | 'tenantId' | 'channelType' | 'channelId' | 'userId' | 'role' | EntityIdColumnKey<EntityType>>
 >;
 
 /**
- * A module's own columns on a membership about to be inserted, keyed on the role if it needs. They resolve inside the
- * caller's transaction before the insert: the membership is complete from its first commit. May write rows of its own.
- * An item its caller gave `extraFields` skips this; undefined adds nothing.
+ * A module's columns on a membership, resolved in the caller's transaction before the insert; undefined adds none.
+ * Skipped for an item whose caller gave `extraFields`.
  */
 export type MembershipColumnsResolver = (
   ctx: DbContext,
   item: { userId: string; role: InsertMembershipModel['role']; entity: MembershipEntity },
 ) => Promise<MembershipModuleColumns | undefined>;
 
-/** What `createDemo` wrote before the hooks run: the demo account, its tenant and the organization the account administers. */
+/** Rows `createDemo` wrote before the hooks run; the demo account administers `organization`. */
 export interface DemoCreated {
   user: UserModel;
   tenant: TenantModel;
@@ -160,58 +135,44 @@ export interface DemoCreated {
 }
 
 /**
- * Fills a demo with content, inside the create's tenant transaction, after the organization and its admin membership
- * exist: a throw rolls the whole demo back. Product rows go through `ctx.var.db`, which runs as the demo's tenant.
+ * Fills a demo with content inside the create's tenant transaction: a throw rolls the whole demo back.
+ * Product rows go through `ctx.var.db`, which runs as the demo's tenant.
  */
 export type DemoCreatedHook = (ctx: DbContext, demo: DemoCreated) => Promise<void>;
 
 /**
- * The code of an app's worker of the backend's bundle (`appWorkers`): `main.ts` starts it in its own process when
- * `SERVICE` is its name, and the API process folds it onto its port under `singleVM`. Every process loads the module
- * file: `start` imports the worker's code when it runs.
+ * An app's worker (`appWorkers`), run in its own process when `SERVICE` names it, in the API process under `singleVM`.
+ * `start` imports the worker's code lazily: every process loads the module file.
  */
 export interface BackendWorker {
   name: AppWorkerService;
-  /** Starts it on `port` while its service is enabled; in a process of its own (`inProcess` false), its telemetry and shutdown handler too. */
+  /** Starts on `port` when its service is enabled; with `inProcess` false, also its telemetry and shutdown handler. */
   start(options: { port: number; inProcess: boolean }): Promise<void>;
-  /** Closes it, as the API's cleanup does under `singleVM`. */
   stop(): unknown;
 }
 
-/** Shared module metadata plus backend-only capabilities, indexed by subsystems via {@link onBackendModuleRegister}. */
+/** Shared module metadata plus backend-only capabilities. */
 export interface BackendModule extends ModuleConfig {
-  /** The product entity this module owns; keys its product-scoped capabilities below. */
   productEntity?: ProductEntityType;
   /** Yjs collab-session materializer for `productEntity`. */
   yjsMaterializer?: YjsMaterializer;
-  /**
-   * Refuses collaborative edits and API writes of the description of a `productEntity` row the caller may update: the
-   * editor then opens read-only. An update is judged on the row as stored before it.
-   */
+  /** Refuses Yjs and API writes to a `productEntity` row's description, judged on the stored row before the write. */
   yjsEditable?: YjsEditable;
   /** In-request reactions keyed by `<type>.<verb>`; a module may react to any tracked type, several to one event. */
   onMutation?: { [E in TrackedEventType]?: MutationHandler<E> };
-  /** Content this module gives a new demo (see {@link DemoCreatedHook}); every module's hook runs, in registration order. */
+  /** Fills a new demo; every module's hook runs, in registration order. */
   onDemoCreated?: DemoCreatedHook;
-  /** Columns this module sets on memberships as they are inserted (see {@link MembershipColumnsResolver}). */
   membershipColumns?: MembershipColumnsResolver;
-  /** Cron jobs the jobs worker schedules and runs (see {@link BackendJob}). */
   jobs?: BackendJob[];
-  /** Queues the jobs worker creates and, given a handler, works (see {@link BackendQueue}). */
   queues?: BackendQueue[];
-  /** Daemons the API or the jobs worker runs for this module (see {@link BackendDaemon}). */
   daemons?: BackendDaemon[];
   /** Notification source for `productEntity`: `true` for the table-derived defaults, or overrides. */
   notifications?: true | ModuleNotifications;
-  /** Signals this module sends on the stream. */
   signals?: StreamSignalDeclaration[];
-  /** Security events this module records as activities (see {@link SecurityEventDeclaration}). */
+  /** Security events this module records as activities. */
   securityEvents?: SecurityEventDeclaration[];
-  /** Handler apps the API entrypoint mounts (see {@link BackendRoute}); the composition root is the mount list. */
   routes?: BackendRoute[];
-  /** The app's worker this module runs (see {@link BackendWorker}). */
   worker?: BackendWorker;
-  /** Requests of this module's routes that the CSRF check admits (see {@link CrossSiteRequest}). */
   crossSiteRequests?: CrossSiteRequest[];
 }
 
@@ -223,7 +184,7 @@ const backendRoutes: BackendRoute[] = [];
 const backendWorkers: BackendWorker[] = [];
 const backendCrossSiteRequests: CrossSiteRequest[] = [];
 
-/** Metadata goes to the shared registry, capabilities to registration listeners. Call once at module-load time. */
+/** Registers a module's metadata and backend capabilities; call it once, at module load. */
 export function defineBackendModule(module: BackendModule): void {
   const {
     productEntity: _productEntity,
@@ -253,10 +214,10 @@ export function defineBackendModule(module: BackendModule): void {
   for (const listener of listeners) listener(module);
 }
 
-/** Route mounts from every module definition, in registration order, the order the entrypoint applies them in. */
+/** Every module's route mounts, in the registration order the entrypoint applies them in. */
 export const getBackendRoutes = (): readonly BackendRoute[] => backendRoutes;
 
-/** Cross-site requests from every module definition, which the global middlewares read on each request. */
+/** Every module's cross-site requests. */
 export const getCrossSiteRequests = (): readonly CrossSiteRequest[] => backendCrossSiteRequests;
 
 /** Jobs from every module definition, in registration order. */

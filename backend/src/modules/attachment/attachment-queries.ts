@@ -20,16 +20,15 @@ import { pick } from '#/utils/pick';
 import { type SeqRange, seqRangeRead } from '#/utils/seq-range';
 import { searchFilter } from '#/utils/sql';
 
-// Every attachment read and write below carries the request's tenant + organization filter: the result is the same
-// with RLS bypassed, and the RLS transaction wrappers stay the backstop.
+// Each attachment read and update below filters on the tenant in code: the rows are the same with RLS bypassed.
 
 /** Inserts the rows and returns those it inserted: a row whose id exists is skipped and absent from the result. */
 export const insertAttachments = async (ctx: DbContext, { attachments }: { attachments: InsertAttachmentModel[] }) =>
   ctx.var.db.insert(attachmentsTable).values(attachments).onConflictDoNothing().returning();
 
 /**
- * Writes `values` to the attachment within the request's tenant and organization; undefined when no such row exists,
- * or when a write moved it past the request's preconditions (`preconditionWhere`).
+ * Writes `values` to the attachment in the request's tenant and organization.
+ * @returns Undefined when no such row exists, or a write moved it past the request's preconditions.
  */
 export const updateAttachment = async (ctx: ActorContext, { id, values }: { id: string; values: PgUpdateSetSource<typeof attachmentsTable> }) => {
   const [updated] = await ctx.var.db
@@ -40,14 +39,14 @@ export const updateAttachment = async (ctx: ActorContext, { id, values }: { id: 
   return updated;
 };
 
-/** Unknown, deleted and out-of-scope ids are absent; the caller treats absence as rejection. */
+/** The live attachments among `ids` in the request's organization; any other id is absent from the result. */
 export const findAttachmentsByIds = async (ctx: ActorContext, { ids }: { ids: string[] }) =>
   ctx.var.db
     .select()
     .from(attachmentsTable)
     .where(and(inArray(attachmentsTable.id, ids), requestOrganizationWhere(ctx, attachmentsTable), isNull(attachmentsTable.deletedAt)));
 
-/** `findAttachmentsByIds` for a read without a request scope, such as a visitor's: the scope comes as arguments. */
+/** `findAttachmentsByIds` for a read without a request organization: tenant and organization come as arguments. */
 export const findLiveAttachmentsIn = async (
   ctx: DbContext,
   { ids, tenantId, organizationId }: { ids: string[]; tenantId: string; organizationId: string },
@@ -75,15 +74,10 @@ interface FindAttachmentsPaginatedOpts extends Pick<z.infer<typeof attachmentLis
   q?: string;
   limit: number;
   offset: number;
-  /** A range read for sync (`seqRangeRead`). */
   range?: SeqRange;
 }
 
-/**
- * A page of attachments with their audit users and view counts, of the rows `filters` admit. Normal reads hide deleted
- * rows; a range read passes deleted rows through so caches can drop them. The total is the page length for a range
- * read, the `e:c:attachment` counter for an org-wide read without search, else a COUNT.
- */
+/** A page of the rows `filters` admit, with view counts; a range read also returns deleted rows, for caches to drop. */
 export const findAttachmentsPaginated = async (ctx: ActorContext, opts: FindAttachmentsPaginatedOpts) => {
   const { db } = ctx.var;
   const { organizationId, wholeOrganization, q, sort, order, limit, offset, range } = opts;
@@ -139,9 +133,8 @@ interface FindNamedImageKeysOpts {
 }
 
 /**
- * The keys among `keys` that an image column of the holder's own rows still names, read off its URL as `publicKeyOf`
- * reads it. An image column takes any URL on the public CDN, but only the holder's rows keep its upload: a row of
- * another user, organization or tenant that names it neither keeps it stored nor lets it go.
+ * The keys among `keys` that an image column of the holder's rows still names, parsed as `publicKeyOf` does.
+ * Only the holder's rows keep an upload stored: an image column takes any URL on the public CDN.
  */
 export const findNamedImageKeys = async (ctx: DbContext, { keys, holder }: FindNamedImageKeysOpts): Promise<Set<string>> => {
   if (keys.length === 0) return new Set();
@@ -167,10 +160,7 @@ export const findNamedImageKeys = async (ctx: DbContext, { keys, holder }: FindN
   return new Set(rows.map((row) => row.key));
 };
 
-/**
- * Publishes the drafts among `ids` that the actor uploaded, for a host write that puts them in a published document. A
- * server-driven write: it keeps the stored stx. Returns the rows as they were and as they are, for `attachment.updated`.
- */
+/** Publishes the drafts among `ids` that the actor uploaded. The stored `stx` stays: this is a server-driven write. */
 export const publishDraftAttachments = async (ctx: ActorContext, { ids, now }: { ids: string[]; now: string }) => {
   if (ids.length === 0) return { before: [], after: [] };
   const { db } = ctx.var;

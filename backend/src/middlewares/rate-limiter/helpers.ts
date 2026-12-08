@@ -19,10 +19,10 @@ type RateLimiterOptions = {
   blockDuration?: number;
 };
 
-/** Limiter instances by key prefix, so limiters that share a prefix share one store and its in-memory state. */
+/** Limiters that share a key prefix share one store and its in-memory state. */
 const limiterRegistry = new Map<string, LimiterStore>();
 
-/** Each database store's in-memory insurance, for the statements this module runs on the store's table itself. */
+/** Each database store's insurance limiter, for the statements this module runs on `rateLimitsTable` directly. */
 const insurances = new WeakMap<RateLimiterDrizzle, RateLimiterMemory>();
 
 /** The database store for a key prefix, created once; an in-memory insurance limiter covers database outages. */
@@ -36,8 +36,8 @@ export const getRateLimiterInstance = (options: RateLimiterOptions): LimiterStor
   if (env.NODB) {
     instance = new RateLimiterMemory(options);
   } else {
-    // Fail-open: an unreachable DB falls back to the in-memory limiter so the request survives without a 500.
-    // The retention sweep deletes aged rows (`sweepRules`), so the store's own timer per instance stays off.
+    // Fail-open: an unreachable database falls back to `insurance`, and the request never answers 500 for it.
+    // The retention sweep (`sweepRules`) deletes aged rows: the store runs no timer of its own.
     const insurance = new RateLimiterMemory(options);
     instance = new RateLimiterDrizzle({
       ...options,
@@ -53,14 +53,12 @@ export const getRateLimiterInstance = (options: RateLimiterOptions): LimiterStor
   return instance;
 };
 
-/** The in-memory store a database store falls back to while the database is unreachable; none for a memory store. */
 const insuranceOf = (store: LimiterStore) => (store instanceof RateLimiterDrizzle ? insurances.get(store) : undefined);
 
 const msUntil = (expire: Date | null) => (expire ? Math.max(expire.getTime() - Date.now(), 0) : -1);
 
 /**
- * Adds `cost` to a bucket's row in one statement: a new or expired row starts at `cost` with a window of `duration`
- * seconds, a live one gains it, and with `within` only while it stays within that many points.
+ * Adds `cost` to a bucket's row in one statement; with `within`, a live row takes it only up to `within` points.
  * @returns The row with the cost, or none when `within` refused it.
  */
 const addToRow = (key: string, cost: number, duration: number, within?: number) => {
@@ -81,10 +79,7 @@ const addToRow = (key: string, cost: number, duration: number, within?: number) 
 };
 
 /**
- * Takes `cost` points from a bucket while its budget lasts, in one statement: a new or expired bucket starts at `cost`,
- * a live one gains it while it stays within `points`. A spent bucket stays as it is, so a refused request neither counts
- * nor blocks. `debt` is points already spent that the bucket has not counted: the attempt fits only on top of it, and a
- * refusal adds it in a second statement.
+ * Takes `cost` points from a bucket while its budget lasts; a refusal adds `debt` alone.
  * @returns The bucket with this attempt, or null when its budget cannot hold it.
  */
 const takeAttempt = async (
@@ -102,7 +97,7 @@ const takeAttempt = async (
     if (debt) await addToRow(key, debt, duration);
     return null;
   }
-  // In memory the count this attempt reads back is its own, so a parallel burst takes the budget one by one here too.
+  // In memory each attempt reads back its own count: a parallel burst also takes the budget one point at a time.
   const taken = await store.penalty(rateLimitKey, cost + debt, { customDuration: duration });
   if (taken.consumedPoints <= points) return taken;
   await store.reward(rateLimitKey, cost);
@@ -120,7 +115,7 @@ export interface LimiterDatabaseGate {
 let databaseGate: LimiterDatabaseGate = { away: () => false, run: (count) => count() };
 
 /**
- * Sets the gate for the process that calls it: a worker of its own sets it at its start, which a folded one leaves to the API.
+ * Sets the gate for the calling process, at its start; a service folded into the API process leaves this to the API.
  * @public
  */
 export const setLimiterDatabaseGate = (gate: LimiterDatabaseGate) => {
@@ -128,13 +123,10 @@ export const setLimiterDatabaseGate = (gate: LimiterDatabaseGate) => {
 };
 
 /**
- * Counts an attempt before the work it bounds runs, so a parallel burst takes the budget one point at a time and at
- * most `points` attempts go through. A spent budget refuses without counting the attempt or blocking.
- * @param cost - Points the attempt takes at once: one per item on a bulk route. An outcome tier takes 1 a request, however
- *   many mails it sends.
- * @param debt - Points the in-process fast path let through since its last count here: counted, refused or not.
- * @returns The store holding the attempt (process memory while the database is unreachable) and the bucket with it,
- *   or the spent bucket that refused it.
+ * Counts an attempt before the work it bounds runs; a spent budget refuses it without counting or blocking.
+ * @param cost - Points the attempt takes: one per item on a bulk route, 1 per request for an outcome tier.
+ * @param debt - Points the fast path let through since its last count in the store, counted even on a refusal.
+ * @returns The store that holds the attempt, which is process memory while the database is down.
  */
 export const reserveAttempt = async (
   store: LimiterStore,
@@ -163,8 +155,7 @@ export const reserveAttempt = async (
 };
 
 /**
- * Gives back an attempt counted before the handler ran whose outcome the bucket does not count. A bucket that expired
- * or was reset since holds no attempt to give back.
+ * Gives back an attempt whose outcome the bucket does not count, unless the bucket expired or was reset since.
  * @param cost - The points the attempt took.
  */
 export const refundAttempt = async (store: LimiterStore, rateLimitKey: string, cost = 1) => {
@@ -175,15 +166,13 @@ export const refundAttempt = async (store: LimiterStore, rateLimitKey: string, c
       .where(and(eq(rateLimitsTable.key, store.getKey(rateLimitKey)), gte(rateLimitsTable.points, cost), gt(rateLimitsTable.expire, new Date())));
     return;
   }
-  // In memory a bucket reset or expired since reads back below zero: the points go back where they came from.
+  // In memory a bucket reset or expired since the attempt reads back below zero: the refund is undone.
   const refunded = await store.reward(rateLimitKey, cost);
   if (refunded.consumedPoints < 0) await store.penalty(rateLimitKey, cost);
 };
 
 /**
- * Blocks a bucket whose whole budget is taken, for `blockSeconds` from now: what a failure answered at that point does.
- * The block keeps the bucket's points, so attempts still in flight that the bucket does not count give theirs back and
- * reopen it.
+ * Blocks a spent bucket for `blockSeconds` and keeps its points: a refund from an attempt in flight reopens the bucket.
  * @returns Whether the bucket was spent and is blocked now.
  */
 export const blockSpentBucket = async (store: LimiterStore, rateLimitKey: string, points: number, blockSeconds: number): Promise<boolean> => {
@@ -204,39 +193,31 @@ export const blockSpentBucket = async (store: LimiterStore, rateLimitKey: string
 
 /**
  * The refusal carries the wait alone: the key names a subject, which no client needs and no log line repeats.
- * @param type - The limiter's own refusal type, when a client says more than "too many requests" for it.
+ * @param type - The limiter's own refusal type, when a client shows a more specific message than "too many requests".
  */
 export const refuseRateLimited = (limitState: RateLimiterRes, type: ErrorKey = 'too_many_requests') => {
   const retryAfter = getRetryAfter(limitState.msBeforeNext);
   throw new AppError(429, type, 'warn', { meta: { retryAfter } });
 };
 
-/** Seconds to wait, floored to 1 so a sub-second wait never sends `Retry-After: 0`, which clients read as "retry immediately". */
+/** Seconds to wait, at least 1: clients read `Retry-After: 0` as "retry immediately". */
 export const getRetryAfter = (ms: number) => Math.max(1, Math.round(ms / 1000));
 
-/**
- * Answers with what a budget has left, as the IETF httpapi draft's `RateLimit-Policy` (`q` quota, `w` window) and
- * `RateLimit` (`r` left, `t` seconds until the window ends) fields, under the limiter's key. Appended, so a request
- * behind two reporting limiters carries both.
- */
+/** Appends the IETF httpapi draft's `RateLimit-Policy` and `RateLimit` fields: each reporting limiter adds its own. */
 export const reportBudget = (ctx: Context<Env>, policy: string, quota: number, windowSeconds: number, remaining: number, msLeft: number) => {
   ctx.header('RateLimit-Policy', `"${policy}";q=${quota};w=${windowSeconds}`, { append: true });
   ctx.header('RateLimit', `"${policy}";r=${Math.max(remaining, 0)};t=${Math.max(0, Math.ceil(msLeft / 1000))}`, { append: true });
 };
 
-/**
- * One identifier's segment of a rate-limit key. An id enters as it is; an IP (IPv6 by its /64) or an address enters
- * as its keyed pseudonym, so `rate_limits` holds neither in the clear.
- */
+/** One segment of a rate-limit key; `rate_limits` holds an IP or email address only as its keyed pseudonym. */
 export const subjectSegment = (identifier: RateLimitIdentifier, value: string): string => {
   if (identifier === 'ip') return `ip:${hashRateLimitSubject('ip', toRateLimitIp(value))}`;
   if (identifier === 'email') return `email:${hashRateLimitSubject('email', value)}`;
   return `${identifier}:${value}`;
 };
 
-/** How each identifier reads its value from the request; the map covers every identifier. */
 const identifierReaders = {
-  // Normalize the email exactly like validation so aliases share a bucket; this runs before Zod, so guard the type
+  // Normalized like validation: variants of one address share a bucket. Zod has not checked the type yet.
   email: async (ctx) => {
     if (!ctx.req.header('content-type')?.includes('application/json')) return null;
     try {
@@ -263,10 +244,7 @@ export const checkIpRateLimitStatus = (ctx: Context<Env>, rateLimiterHandler: Ra
   return checkRateLimitStatus(rateLimiterHandler, subjectSegment('ip', ip ?? ''));
 };
 
-/**
- * Reports whether the limiter refuses `rateLimitKey`'s next request, without counting one: `/auth/health` reads it for
- * `restrictedMode`. A bucket at its budget refuses, blocked or not.
- */
+/** Reports whether the limiter refuses the next request for `rateLimitKey`, without counting one. */
 export const checkRateLimitStatus = async (
   { buckets }: RateLimiterHandler,
   rateLimitKey: string,
@@ -296,9 +274,7 @@ export const bulkBodyLength = async (ctx: Context<Env>): Promise<number> => {
 };
 
 /**
- * Charges `limiter` for the request this code runs in (`ambientRequest`), at the moment the work it bounds starts, as
- * the limiter does in front of a route: for a library hook that has no request context of its own.
- * @param limiter - A route limiter; its key reads the ambient request.
+ * Charges `limiter` for the ambient request, for a library hook that has no request context of its own.
  * @throws AppError 429 `too_many_requests` once the budget is spent, with the wait in `meta.retryAfter`.
  * @returns False outside a request, so the caller can refuse the work.
  */
