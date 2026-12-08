@@ -16,7 +16,7 @@ frames no longer carry `rangeKey`.
 A kept range answer ran ahead of the guards for any request carrying a frame's key, which outlived its holder's
 access and ignored roles. `createXRoute` now runs `xCache` after `xGuard` and before `xRateLimiter`, and
 `sharedRangeAnswers` keeps an answer per tenant, organization, type, the requester's own read class and URL.
-`readClassOf` hashes the read scope, the roles held in the organization, the system role and the scope mask.
+`readClassOf` hashes the roles held in the organization, the system role and the scope mask, which decide the read scope.
 
 ## Blast radius
 

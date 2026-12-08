@@ -31,10 +31,9 @@ export const yjsTokenQueryOptions = ({ entityType, entityId, tenantId, organizat
       const { token } = await getYjsToken({ path: { tenantId, organizationId }, query: { entityType, entityId }, signal });
       return token;
     },
+    // Each connection's renewal timer fetches a fresh token once this has passed.
     staleTime: yjsTokenRenewMs,
-    refetchInterval: yjsTokenRenewMs,
-    refetchIntervalInBackground: true,
-    // Overrides the app-wide `false`: backgrounded tabs throttle the interval, so refetch on focus when stale.
+    // Overrides the app-wide `false`: backgrounded tabs throttle that timer, so refetch on focus when stale.
     refetchOnWindowFocus: true,
     retry: (count, error) => !yjsTokenRefusal(error) && count < 3,
     retryDelay: yjsTokenRetryDelay,

@@ -47,7 +47,7 @@ export async function updateTenantOp(ctx: UserContext, tenantId: string, updates
   else if (policyChanged) {
     // A stream registered under the old policy reconnects under the new one.
     const organization = await findOrganizationByTenant(ctx, { tenantId });
-    if (organization) await closeOrganizationStreams([organization.id], 'tenant_policy_changed');
+    if (organization) await closeOrganizationStreams([organization.id], 'admission_changed');
   }
 
   log.info('Tenant updated', { tenantId, updates });

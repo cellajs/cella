@@ -107,7 +107,6 @@ export class TransactionBuffer {
     const { transaction } = this;
     if (!transaction) throw new Error(`The change at ${lsn} arrived outside a transaction`);
     const table = getTableName(result.tableMeta.table);
-    if (this.discarded) return this.onDiscardedChange(table);
     this.tableCounts.set(table, (this.tableCounts.get(table) ?? 0) + 1);
 
     const { activity } = result;

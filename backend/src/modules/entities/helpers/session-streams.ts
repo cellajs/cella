@@ -21,7 +21,6 @@ export type EndingReason =
   | 'system_role_granted'
   | 'memberships_changed'
   | 'tenant_status_changed'
-  | 'tenant_policy_changed'
   | 'admission_changed'
   | 'resync';
 
@@ -44,7 +43,6 @@ const streamEndings: Record<EndingReason, StreamErrorPayload> = {
   system_role_granted: { code: 'access_changed', message: 'System role granted' },
   memberships_changed: { code: 'access_changed', message: 'Memberships changed while the stream connected' },
   tenant_status_changed: { code: 'access_changed', message: "The tenant's status changed" },
-  tenant_policy_changed: { code: 'access_changed', message: "The tenant's sign-in policy changed" },
   admission_changed: { code: 'access_changed', message: 'The organizations the session may act in changed' },
   resync: { code: 'resync', message: 'Sync books were rebuilt' },
 };
@@ -92,7 +90,7 @@ async function closeStreamsWhere(filter: (subscriber: StreamSubscriber) => boole
  */
 export async function closeOrganizationStreams(
   organizationIds: string[],
-  reason: 'tenant_status_changed' | 'tenant_policy_changed' = 'tenant_status_changed',
+  reason: 'tenant_status_changed' | 'admission_changed' = 'tenant_status_changed',
 ): Promise<void> {
   await closeStreamsWhere((subscriber) => organizationIds.some((id) => subscriber.organizationIds.has(id)), reason);
 }
