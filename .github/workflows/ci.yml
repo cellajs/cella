@@ -73,9 +73,10 @@ jobs:
         run: pnpm sdk && git diff --exit-code -- sdk/gen
 
       # A new app starts from config.template.ts and the paths cella/create-cella.json names. The write also renders the
-      # app shape, so a moved leaf fails here and not on the release PR. In an app it does nothing.
-      - name: Check the config template matches config.default.ts
-        run: pnpm template:write && git diff --exit-code -- shared/config
+      # app shape, so a moved leaf fails here and not on the release PR. In an app it does nothing. The policy table is
+      # written in every repo.
+      - name: Check the config template and the policy table match the config
+        run: pnpm template:write && pnpm permissions:write && git diff --exit-code -- shared/config
 
       # The steps below judge the change against its base. They run whatever the checks above found, and one push
       # reports every failure.

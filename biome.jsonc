@@ -21,6 +21,8 @@
       "!frontend/src/styling/brand.gen.css",
       "!frontend/src/modules/common/logo-art.gen.tsx",
       "!shared/config/brand.gen.ts",
+      // What `pnpm permissions:write` writes keeps one line per cell
+      "!shared/config/permissions.gen.md",
       "frontend/.storybook/**",
       "frontend/vite/**",
       "frontend/vite.config.ts",
