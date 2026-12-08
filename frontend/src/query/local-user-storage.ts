@@ -13,7 +13,6 @@ import { bindLocalUserDb, closeLocalUserDb, getLocalUserDb, notifyLocalUserChang
 import { extraLocalUserStores } from '~/query/local-user-stores.app';
 import { persistOptions, resetPersister } from '~/query/persister';
 import { queryClient } from '~/query/query-client';
-import { resumeRestoredMutations } from '~/query/realtime/stream-manager';
 import { syncStore } from '~/query/realtime/sync-store';
 import { longWaitMs } from '~/utils/wait-for';
 
@@ -54,12 +53,13 @@ function warnMutationsWithoutDefaults(): void {
 
 /**
  * Restores the query cache from the database just bound, at boot or when the same user signs in again after a lost
- * session, and resumes the writes queued in it after catchup. A failed restore resumes what it hydrated before failing.
+ * session, and resumes the writes queued in it: the server arbitrates each by its stx, whatever the cache has read since.
+ * A failed restore resumes what it hydrated before failing.
  */
 async function restoreQueryCache(): Promise<void> {
   await persistQueryClientRestore({ ...persistOptions, queryClient }).catch((error) => console.error('[QueryPersister] Restore failed:', error));
   warnMutationsWithoutDefaults();
-  resumeRestoredMutations();
+  void queryClient.resumePausedMutations();
 }
 
 function bindLocalUser(userId: string): void {

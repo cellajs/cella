@@ -15,7 +15,6 @@ import { getRegisteredProductEntityTypes } from '~/query/basic/entity-query-regi
 import { setSyncStreamHealthy, setSyncWorkerAway } from '~/query/basic/sync-stale-state';
 import { subscribeLocalUserChange } from '~/query/local-user-db';
 import { reportNetworkFailure, reportReachable } from '~/query/offline/connectivity';
-import { queryClient } from '~/query/query-client';
 import { processStreamCatchup } from '~/query/realtime/catchup-processor';
 import { handleStreamSignal } from '~/query/realtime/signal-handlers';
 import { handleStreamChange } from '~/query/realtime/stream-handler';
@@ -84,25 +83,6 @@ const createStreamStore = () =>
       { name: streamName, enabled: isDebugMode },
     ),
   );
-
-/** The gate a restored queue awaits before it replays against reconciled cache state. */
-let initialCatchupResolve: (() => void) | null = null;
-let initialCatchupGate: Promise<void>;
-
-/** Closes the gate unless it is closed: at page load, and for a user's database bound later, whose restored queue waits for that user's first catchup. */
-function closeInitialCatchupGate() {
-  if (initialCatchupResolve) return;
-  initialCatchupGate = new Promise<void>((resolve) => {
-    initialCatchupResolve = resolve;
-  });
-}
-closeInitialCatchupGate();
-
-/** Opens the gate; any later call does nothing. */
-function resolveInitialCatchupGate() {
-  initialCatchupResolve?.();
-  initialCatchupResolve = null;
-}
 
 /**
  * One catchup round: the views of the cached memberships, the answer posted to the follower tabs, then processed.
@@ -204,8 +184,7 @@ class StreamManager {
     if (!isLeader()) {
       console.debug(`[${streamName}] Not leader, listening to broadcasts only`);
       this.store.getState().setState('live');
-      // Writes that wait for a catchup go ahead at once. The follower's own catchup reads what it missed before it listened.
-      resolveInitialCatchupGate();
+      // The follower's own catchup reads what it missed before it listened.
       void this.boundedCatchup().catch((error) => console.warn(`[${streamName}] A follower's catchup failed:`, error));
       return;
     }
@@ -252,9 +231,6 @@ class StreamManager {
         console.debug(`[${streamName}] Change buffer overflowed, re-running catchup`);
       }
 
-      // Release paused mutations before draining; drain is idempotent ingestion.
-      resolveInitialCatchupGate();
-
       // Drain is synchronous, so no change interleaves; arrivals after this point process directly.
       const buffered = this.buffer ?? [];
       this.buffer = null;
@@ -289,9 +265,6 @@ class StreamManager {
     console.error(`[${streamName}] Catchup failed:`, error);
     reportCriticalError('realtime.catchup_failed', error, { stream: streamName, consecutive_failures: this.consecutiveFailures });
     this.store.getState().setState('error');
-
-    // Open the gate on failure too, so paused mutations are not stuck forever.
-    resolveInitialCatchupGate();
 
     if (isPermanentError || this.consecutiveFailures >= maxFailures) {
       this.openCircuit(isPermanentError ? 'permanent error detected' : 'max consecutive failures', isPermanentError);
@@ -457,9 +430,6 @@ class StreamManager {
   private openCircuit(reason: string, permanent = false) {
     this.circuit = { openedAt: Date.now(), permanent };
     console.warn(`[${streamName}] Circuit breaker opened:`, reason);
-    // The stream stopped reconnecting until the cooldown ends: paused mutations replay through the API, which arbitrates them by their `replayed` stx.
-    resolveInitialCatchupGate();
-
     // Cancel the pending reconnect so it cannot fire while the circuit is open.
     if (this.reconnectTimeout) {
       clearTimeout(this.reconnectTimeout);
@@ -590,10 +560,9 @@ class StreamManager {
 
   disconnect() {
     this.stop();
-    resolveInitialCatchupGate();
   }
 
-  /** Closes the stream and its reconnect handlers, and leaves the gate to the caller. */
+  /** Closes the stream and its reconnect handlers. */
   private stop() {
     this.stopVisibilityReconnect();
     this.stopLeaderReconnect();
@@ -640,20 +609,7 @@ class StreamManager {
 
 export const streamManager = new StreamManager();
 
-/**
- * Resolves once a leader's catchup completes after page load or a sign-in, or fails; at once in a follower tab; and when
- * the stream gives up or disconnects. A reconnect opens nothing itself. Safe to call before any stream connects.
- */
-export const waitForActiveCatchup = (): Promise<void> => initialCatchupGate;
-
-/** Resumes a restored queue after catchup so replays read reconciled data; no blanket invalidation, since that would refetch every cached list. */
-export function resumeRestoredMutations(): void {
-  void waitForActiveCatchup().then(() => queryClient.resumePausedMutations());
-}
-
-// A sign-in closes the gate for the queue it restores, and clears the circuit the lost session's 401 left open.
+// A sign-in clears the circuit the lost session's 401 left open.
 subscribeLocalUserChange((userId) => {
-  if (!userId) return;
-  closeInitialCatchupGate();
-  streamManager.resetCircuitBreaker();
+  if (userId) streamManager.resetCircuitBreaker();
 });

@@ -138,7 +138,7 @@ let current: { disconnect: () => void } | undefined;
  */
 async function createHarness(catchup?: () => Promise<CatchUpMyStreamResponse>) {
   vi.resetModules();
-  const { streamManager: manager, waitForActiveCatchup } = await import('~/query/realtime/stream-manager');
+  const { streamManager: manager } = await import('~/query/realtime/stream-manager');
   current = manager;
   const order: string[] = [];
   let resolveCatchup: (() => void) | undefined;
@@ -159,7 +159,6 @@ async function createHarness(catchup?: () => Promise<CatchUpMyStreamResponse>) {
   return {
     manager,
     order,
-    waitForActiveCatchup,
     resolveCatchup: () => resolveCatchup?.(),
     get es() {
       return FakeEventSource.instances.at(-1) as FakeEventSource;
@@ -259,72 +258,6 @@ describe('StreamManager leader promotion', () => {
 
 /** Longest first reconnect delay: the initial backoff plus the full jitter. */
 const firstReconnectMs = 7_000;
-
-describe('the gate that paused writes wait on', () => {
-  /** Whether the gate of the page opened by now. */
-  const releasedBy = (waitForActiveCatchup: () => Promise<void>) => Promise.race([waitForActiveCatchup().then(() => true), tick().then(() => false)]);
-
-  it('must not wait in a follower tab for its own catchup', async () => {
-    tabs.setLeader(false);
-    const { manager, waitForActiveCatchup } = await createHarness();
-
-    // Positive control: before any tab connected, the gate is closed.
-    expect(await releasedBy(waitForActiveCatchup)).toBe(false);
-
-    await manager.connect();
-
-    expect(FakeEventSource.instances).toHaveLength(0);
-    expect(await releasedBy(waitForActiveCatchup)).toBe(true);
-  });
-
-  // A server error frame reconnected without counting a failure, so a server that kept ending the stream that way held the gate for good.
-  it.each([
-    ['in transport', (stream?: FakeEventSource) => stream?.onerror?.(new Event('error'))],
-    ['by a server error frame', (stream?: FakeEventSource) => stream?.emitServerError('access_changed')],
-  ])('opens once a stream that keeps failing %s gives up, and stays closed while it reconnects', async (_how, fail) => {
-    vi.useFakeTimers();
-    const { manager, waitForActiveCatchup } = await createHarness(answered);
-    let released = false;
-    void waitForActiveCatchup().then(() => {
-      released = true;
-    });
-    // The stream opens and fails before its offset event, so no catchup runs.
-    const failStream = () => fail(FakeEventSource.instances.at(-1));
-
-    await manager.connect();
-    failStream();
-    await vi.advanceTimersByTimeAsync(firstReconnectMs);
-    failStream();
-    await vi.advanceTimersByTimeAsync(2 * firstReconnectMs);
-    expect(FakeEventSource.instances).toHaveLength(3);
-    expect(released).toBe(false);
-
-    // The third failure in a row opens the circuit: queued writes replay through the API.
-    failStream();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(released).toBe(true);
-  });
-
-  it('must not open before catchup when the tab wins leadership while it connects, which reconnects it', async () => {
-    // The election this tab waits on in connect() makes it the leader.
-    tabs.setLeader(false);
-    tabs.initTabCoordinator.mockImplementationOnce(async () => tabs.setLeader(true));
-    const h = await createHarness();
-
-    await h.manager.connect();
-    await tick();
-    expect(FakeEventSource.instances).toHaveLength(1);
-    expect(await releasedBy(h.waitForActiveCatchup)).toBe(false);
-
-    h.es.emit('offset');
-    await tick();
-    expect(await releasedBy(h.waitForActiveCatchup)).toBe(false);
-
-    h.resolveCatchup();
-    await tick();
-    expect(await releasedBy(h.waitForActiveCatchup)).toBe(true);
-  });
-});
 
 describe('StreamManager server-sent errors', () => {
   const closedByServer = async (code: string) => {
