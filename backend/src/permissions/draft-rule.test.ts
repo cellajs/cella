@@ -5,10 +5,10 @@ import { describe, expect, it } from 'vitest';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import { actorMembership } from './tests/actor-membership';
 
-// The engine's channel draft rule, row by grant: a draft shows to a member of it and to whoever may update it.
+// The engine's channel draft rule: a draft shows to members of the channel itself and to whoever may update it.
 const orgId = 'org-1';
 
-// `project` read grants at every level, with and without `update`. Organization admins and course staff are elevated.
+// Organization admins and course staff are elevated.
 const policies: PolicyMatrix = configurePolicyMatrix(
   deepEntityTypes as unknown as readonly EntityType[],
   ({ entityType, channels }) => {

@@ -10,32 +10,22 @@ import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRefusalError } from '#/modules/tenants/tenant-serving';
 import type { TenantModel } from '#/modules/tenants/tenants-db';
 
-/**
- * A foothold in the tenant without a binding there: a system admin's, or the tenant creator's while the tenant has no
- * organization (bootstrap). Creating it makes them its admin, and leaving it ends their part in the tenant.
- */
+/** An unbound foothold: a system admin's, or the creator's until the first organization makes them its admin. */
 const holdsUnboundFoothold = async (ctx: Context<Env>, actor: Actor, tenant: TenantModel): Promise<boolean> => {
   if (actor.kind === 'service') return false;
   if (ctx.var.isSystemAdmin) return true;
-  // An embedded session's one tenant is its connection's, which has its organization.
+  // An embedded session acts only in its connection's tenant, which has an organization.
   if (tenant.createdBy !== actor.id || actor.authStrategy === 'lti') return false;
   return (await countOrganizationsByTenant(ctx, { tenantId: tenant.id })) === 0;
 };
 
-/**
- * A membership in the tenant that this sign-in is not admitted with, read on the refusal path alone. An embedded
- * session's one tenant is its connection's: it learns of no other.
- */
+/** A membership this sign-in is not admitted with; an embedded session learns of no tenant but its connection's. */
 const holdsRefusedMembership = async (ctx: Context<Env>, actor: Actor, tenant: TenantModel): Promise<boolean> =>
   actor.kind === 'user' && actor.authStrategy !== 'lti' && (await holdsMembershipInTenant(ctx, { userId: actor.id, tenantId: tenant.id }));
 
 /**
- * Resolves the URL's tenant and checks the actor may act in it: a binding there that the tenant admits now, which the
- * guard that set the actor decided (`setAdmittedUserActor`), or an unbound foothold ({@link holdsUnboundFoothold}) the
- * tenant admits (`admissionRefusal`). A missing tenant, one the actor holds no foothold in and one that serves no one
- * get one identical 403, which says only "not yours": a tenant id is no secret. Only the sign-in policy names its way
- * in, to a person who holds a foothold or a membership there. A system admin whose role `userGuard` withheld is asked
- * to step up. Sets the tenant context; orgGuard resolves organizations.
+ * Sets the URL's tenant for an actor with an admitted binding or an unbound foothold there, else refuses with 403.
+ * A missing tenant gets the same 403; a sign-in policy names its way in only to someone with a foothold or membership.
  */
 export const tenantGuard = xMiddleware(
   {
@@ -53,8 +43,7 @@ export const tenantGuard = xMiddleware(
 
     const actor = ctx.var.actor;
 
-    // A service actor's tenant comes from its key, never from the URL: the two must agree, checked before any lookup
-    // so a key learns nothing about other tenants.
+    // Checked before any lookup: a key learns nothing about other tenants.
     const serviceOfOtherTenant = actor.kind === 'service' && actor.tenantId !== tenantId;
     if (serviceOfOtherTenant) throw tenantRefusalError();
 

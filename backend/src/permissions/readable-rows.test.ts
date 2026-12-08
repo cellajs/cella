@@ -38,7 +38,7 @@ const configs: { name: string; hierarchy: EntityHierarchy; policies: PolicyMatri
 
 const levels = [...new Set(configs.flatMap(({ hierarchy }) => hierarchy.channelTypes.flatMap((type) => hierarchy.getOrderedAncestors(type))))];
 
-/** Scratch channel table: one row set per config and channel type, with an id column per channel level above one. */
+/** Scratch channel table: one row set per config and channel type, and an id column per ancestor level. */
 const table = pgTable('test_channel_list_rows', {
   id: varchar('id').primaryKey(),
   setKey: varchar('set_key').notNull(),
@@ -55,10 +55,7 @@ interface ChannelRow {
   chain: Record<string, string>;
 }
 
-/**
- * Every placement of a channel of the type: below the organization each ancestor on its first or second id, in two
- * organizations, published and draft, written by the actor and by another.
- */
+/** Each placement of a `channelType` row in two organizations, published and draft, written by `actor` and `other`. */
 const rowsOf = (setKey: string, hierarchy: EntityHierarchy, channelType: string): ChannelRow[] => {
   const below = hierarchy.getOrderedAncestors(channelType).filter((level) => level !== 'organization');
   const chains: Record<string, string>[] =
@@ -105,8 +102,7 @@ afterAll(async () => {
   await seedDb.execute(sql`drop table if exists test_channel_list_rows`);
 });
 
-// The list's SQL holds the rows the single read (the engine, its draft rule included) admits and no other, for each role at
-// the type or above it, a system admin and a caller without a membership.
+// The list's SQL holds exactly the rows the engine's single read admits, its draft rule included.
 describe.each(sets)('$setKey list ≍ single read', ({ setKey, hierarchy, policies, channelType, rows }) => {
   const membershipIdsAt = (level: string) => {
     if (level === channelType) return rows.slice(0, 4).map(({ id }) => id);
@@ -128,7 +124,7 @@ describe.each(sets)('$setKey list ≍ single read', ({ setKey, hierarchy, polici
     const grants = channelReadGrantsOf(policies, { bindings: memberships, isSystemAdmin }, channelType as ChannelEntityType, { hierarchy });
     const reads = (row: ChannelRow) => {
       const columns = { id: row.id, publishedAt: row.publishedAt, ...columnsOf(row) };
-      // The fixtures' channel types are not the app's: the row to check is cast, and no product binding applies to a channel.
+      // The fixtures' channel types are not the app's, and no product binding applies to a channel.
       const toCheck = {
         entityType: channelType,
         id: row.id,
@@ -154,11 +150,10 @@ describe.each(sets)('$setKey list ≍ single read', ({ setKey, hierarchy, polici
   });
 });
 
-/** The organizations of the list below, each in a tenant of its own, in name order. */
+/** The organizations the list test creates, each in a tenant of its own, in name order. */
 const organizationKeys = ['live', 'draft', 'archived', 'foreign', 'second'] as const;
 type OrganizationKey = (typeof organizationKeys)[number];
 
-/** The organizations the actor holds a membership in: all but `foreign`. */
 const memberOf: OrganizationKey[] = ['live', 'draft', 'archived', 'second'];
 
 interface ListCase {
@@ -167,10 +162,10 @@ interface ListCase {
   role: string | null;
   /** The scope mask of an API key or access token; unset for a session. */
   scopes?: [];
-  /** Lists inside this organization's tenant, as a route behind `tenantGuard` does. */
+  /** Lists inside this organization's tenant, like a route behind `tenantGuard`. */
   tenantOf?: OrganizationKey;
   includeArchived?: boolean;
-  /** Narrows the list to these organizations, as a search or a filter does. */
+  /** Narrows the list to these organizations. */
   keep?: OrganizationKey[];
 }
 
@@ -190,8 +185,7 @@ const listCases: ListCase[] = accesses.flatMap((access) =>
   variants.map((variant) => ({ ...access, ...variant, label: `${access.label} ${JSON.stringify(variant)}` })),
 );
 
-// On the organizations table itself: a list holds the rows a single read admits, after its tenant, archive and
-// narrowing filters, for each organization role, a non-member, a system admin and a key whose mask leaves the type out.
+// On the organizations table: a list holds the rows a single read admits, after tenant, archive and narrowing filters.
 describe('organization list ≍ single read', () => {
   const organizations = {} as Record<OrganizationKey, OrganizationModel>;
 

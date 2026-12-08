@@ -6,11 +6,7 @@ import { bearerChallenge } from '#/modules/oauth-server/resources';
 import { bearerJwtFrom } from '#/modules/oauth-server/verify-access-token';
 import { hasApiKeyHeader } from '#/modules/service-accounts/helpers/api-key';
 
-/**
- * One guard for routes any actor may call: a request carrying an API key goes through `serviceGuard`, everything
- * else through `userGuard`. Only mount it on routes whose operations take `ActorContext`; a user-only operation
- * behind this guard would read `ctx.var.user` off a service actor.
- */
+/** Mount it only on routes whose operations take `ActorContext`: a service actor sets no `ctx.var.user`. */
 export const actorGuard = xMiddleware(
   {
     functionName: 'actorGuard',
@@ -24,8 +20,7 @@ export const actorGuard = xMiddleware(
   },
   (ctx, next) => {
     if (hasApiKeyHeader(ctx) || bearerJwtFrom(ctx)) return serviceGuard(ctx, next);
-    // No proof at all, which the session guard refuses: the challenge tells a machine caller where to get a token
-    // (RFC 9728 §5.1). A request that presents a session keeps the session's own refusal: no challenge scheme names one.
+    // No proof at all: the challenge tells a machine caller where to get a token (RFC 9728 §5.1).
     if (!asksForEmbeddedSession(ctx) && !getAuthCookie(ctx, 'session')) {
       const tenantId = ctx.req.param('tenantId')?.toLowerCase();
       ctx.header('WWW-Authenticate', bearerChallenge(tenantId ? { face: 'api', tenantId } : null));

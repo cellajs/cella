@@ -28,8 +28,8 @@ const PRIVILEGES = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'] as const;
 const runtimeDefinerFunctions = runtimeFunctions.filter(({ definer }) => definer).map(({ name }) => name);
 
 /**
- * Definer trigger functions, each with its reason: each fills a table of `definerFedTables`, which the runtime role may
- * not write. A trigger fires its function without EXECUTE, and PostgreSQL calls a trigger function only as a trigger.
+ * Definer trigger functions, each filling a `definerFedTables` table the runtime role may not write.
+ * A trigger fires its function without EXECUTE, and PostgreSQL calls a trigger function only as a trigger.
  */
 const definerTriggerFunctions = [
   // Queues what a deleted entity row stored outside it: the hourly purge deletes the files a queued row names.
@@ -57,10 +57,9 @@ const definerCheck = (functions: readonly string[]): string => `  missing := mis
         AND NOT has_function_privilege('public', p.oid, 'EXECUTE')));`;
 
 /**
- * The refusals for a login a service runs as, each finding named after it: no attribute, membership or object that
- * its grants cannot take back, no CREATE on the database or on a schema, no table privilege beyond DML in `public` or
- * the job store, and EXECUTE on no definer function beyond `definers`, each of which runs as `admin_role` with
- * `search_path` pinned.
+ * A service's login holds no attribute, membership or owned object its grants cannot take back, no CREATE on the
+ * database or a schema, no non-DML table privilege in `public` or the job store, and no EXECUTE on a definer function
+ * beyond `definers`.
  */
 function loginRefusals(login: string, definers: readonly string[]): string {
   return `  missing := missing || ARRAY(
@@ -99,8 +98,7 @@ ${definerCheck(definers)}`;
 }
 
 /**
- * The DML `login` holds on every table in `public`, a partition included, against its per-table map, in both
- * directions; findings start with `finding`.
+ * Checks the DML `login` holds on every table in `public`, partitions included, against its map in both directions.
  * @param grants - The name of the plpgsql variable that holds the map as jsonb.
  */
 function grantCheck(login: string, grants: string, finding: string): string {
@@ -116,21 +114,14 @@ function grantCheck(login: string, grants: string, finding: string): string {
     SELECT '${finding}-table:' || e.tbl FROM jsonb_object_keys(${grants}) AS e(tbl) WHERE to_regclass('public.' || e.tbl) IS NULL);`;
 }
 
-/** Whether `role` has its own setting in this database that resolves names in public first and its temporary tables last. */
+/** `role` needs its own `search_path` in this database: public first, its temporary tables last. */
 const searchPathSetting = (role: string): string => `  IF NOT EXISTS (
     SELECT 1 FROM pg_db_role_setting
     WHERE setrole = '${role}'::regrole AND 'search_path=public, pg_temp' = ANY (setconfig)
       AND setdatabase = (SELECT oid FROM pg_database WHERE datname = current_database())
   ) THEN missing := array_append(missing, 'role-setting:${role}:search_path'); END IF;`;
 
-/**
- * Builds the final assertions for the combined side-effect migration, causing any missing
- * end state to roll back the transaction. Assertions share producer preconditions and
- * derive expected state from the same TypeScript sources: table classification from
- * `10-rls`, the policy name from `rls-helpers`, triggers from `immutability-triggers` and `membership-rules`.
- * Each check is one query over arrays of expected objects that appends what the catalog lacks.
- * Every release runs the same SQL again after the job store install (`migrate-database.ts`).
- */
+/** Asserts the end state of every side-effect block; each release runs it again after the job store install. */
 export function verifyBlock(): SideEffectBlock {
   const { rlsTables, runtimeGrants, relayGrants, relayLockedTables, definerFedTables, tenantTablesOutsideRls, tablesWithoutTenant } =
     classifyRlsTables();
@@ -160,9 +151,9 @@ export function verifyBlock(): SideEffectBlock {
     ...boundHostTriggers.map((t) => t.functionName),
     'apply_count_deltas',
   ];
-  // The tracked tables and the bulk marker table.
+  // Plus one for the bulk marker table.
   const publicationTableCount = [...Object.values(entityTables), ...Object.values(resourceTables)].length + 1;
-  // Draft-lifecycle product tables carry a publication row filter (the draft boundary).
+  // Draft-lifecycle product tables carry a publication row filter.
   const rowFilteredCount = Object.entries(entityTables).filter(([entityType, table]) => publicationRowFilter(entityType, table)).length;
 
   const persistence = [...unloggedTables.map((table) => ({ table, kind: 'u' })), ...loggedAgainTables.map((table) => ({ table, kind: 'p' }))];
@@ -385,7 +376,7 @@ END $$;
 
 export const sideEffect: SideEffectProducer = {
   name: 'Verify',
-  // The grants come first, as at every release: they follow every table and function the blocks before create.
+  // The grants run first, like at every release: they cover every table and function the earlier blocks create.
   produce: async () => {
     const block = verifyBlock();
     return {

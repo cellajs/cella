@@ -2,13 +2,12 @@ import { createHash } from 'node:crypto';
 import { type Access, type ProductEntityType, readGrants } from 'shared';
 import type { ActorBinding } from '#/core/context';
 
-/** Read classes of unmasked access, by its memberships array: a membership change replaces the array. */
+/** Read classes of unmasked access, keyed by its `bindings` array: a membership change replaces the array. */
 const readClasses = new WeakMap<readonly ActorBinding[], Map<string, string | null>>();
 
 /**
- * The read class of an access for one product type in one organization: equal for two accesses that hold the same
- * roles in the organization, the same system role and the same access scopes, which decide the read grants, and so get the
- * same answer from a route whose rows carry no field that differs per user.
+ * The read class of an access in one organization: equal for the same roles there, system role and access scopes.
+ * Two accesses of one class get the same answer from a route whose rows carry no field that differs per user.
  * @returns null for an access that reads nothing there, or whose grants name the actor (`own`): its rows are its alone.
  */
 export function readClassOf(access: Access<ActorBinding>, entityType: ProductEntityType, organizationId: string): string | null {

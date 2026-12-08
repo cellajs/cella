@@ -3,13 +3,8 @@ import type { productColumns } from '#/db/utils/product-columns';
 import type { shareColumns } from '#/db/utils/share-columns';
 
 /**
- * Secret-bearing columns, by table name: the one declaration that four consumers derive from. `createSelectSchema`
- * omits them from every response schema, the log redaction list censors them in backend and worker logs, the CDC
- * worker strips them from the row image before it leaves the worker, and `dispatchMutation` from each row it hands a
- * handler. A leaf module on purpose, which every consumer reads without a cycle: at runtime it imports only the app's leaf.
- *
- * A test fails when a column anywhere in the schema matches `secretColumnPattern` and is listed in neither map, so a
- * new secret column cannot reach the wire or the logs by being forgotten.
+ * Secret columns by table name: never in a response, a log, the CDC row image or the rows `dispatchMutation` hands out.
+ * This module imports only the app's leaf at runtime: every consumer reads it without an import cycle.
  */
 export const secretColumns = {
   api_keys: ['hash'],
@@ -17,7 +12,7 @@ export const secretColumns = {
   bundles: ['assemblies'],
   connections: ['privateJwk'],
   oauth_clients: ['secretHash'],
-  // The OIDC provider's model state: a Session's or an Interaction's payload holds the id its cookie carries, as `jti`.
+  // A Session's or an Interaction's payload stores the id its cookie carries in `jti`.
   oidc_payloads: ['payload'],
   passkey_challenges: ['challengeHash'],
   // The Web Push auth secret, which the pattern below cannot tell by name.
@@ -26,19 +21,18 @@ export const secretColumns = {
   signing_keys: ['privateJwk'],
   tokens: ['secretHash', 'singleUseToken'],
   totps: ['secret'],
-  // Last: an app entry for a template table overwrites its list, which TypeScript refuses (TS2783)
+  // Last: TypeScript then refuses (TS2783) an app entry that would overwrite a template table's list.
   ...appSecretColumns,
 } as const satisfies Record<string, readonly string[]>;
 
 /**
- * Columns whose name matches the pattern but that hold no secret, so the test accepts them. Each with its
- * reason; move a column to `secretColumns` the moment the reason stops holding.
+ * Columns that match `secretColumnPattern` but hold no secret; a test fails on a match listed in neither map.
+ * Move a column to `secretColumns` the moment its reason stops holding.
  */
 export const secretLookingColumns = {
   // The channel a counter row counts for.
   channel_counters: ['channelKey'],
-  // One-way identifiers that group a user's own sessions; the sessions list shows them. `ipRegionCode` is the country
-  // of the sign-in address.
+  // One-way ids, shown by the sessions list, that group a user's sessions; `ipRegionCode` is the sign-in country.
   devices: ['deviceIdHash'],
   sessions: ['ipHash', 'ipSubnetHash', 'deviceIdHash', 'ipRegionCode'],
   // ISO codes of a region and a language.
@@ -52,24 +46,20 @@ export const secretLookingColumns = {
 } as const satisfies Record<string, readonly string[]>;
 
 /**
- * Secret columns a spread gives a table, by column name: a table that has one keeps it out of responses, logs and the
- * CDC row image as it keeps its `secretColumns`. `shareCode` (`shareColumns`) opens a shared row to whoever holds it.
+ * Secret columns a spread adds to a table, by name: kept out of responses, logs and the CDC row image.
+ * `shareCode` (`shareColumns`) opens a shared row to whoever holds it.
  */
 export const spreadSecretColumns = ['shareCode'] as const satisfies readonly (keyof ReturnType<typeof shareColumns>)[];
 
 export type SpreadSecretColumn = (typeof spreadSecretColumns)[number];
 
-/**
- * Product columns only the server reads: `keywords`, the search column `productColumns` gives every product table, which
- * its SQL filters on, and `sharedBy` of a shareable one, which `~unshare` checks. Response schemas, `servedColumns` and
- * `servedRow` leave them out, and the CDC worker strips them from the row image. They hold no secret, and logs keep them.
- */
+/** Product columns only the server reads, never in a response or the CDC row image; logs keep them. */
 export const serverOnlyColumns = ['keywords', 'sharedBy'] as const satisfies readonly (keyof (ReturnType<typeof productColumns> &
   ReturnType<typeof shareColumns>))[];
 
 export type ServerOnlyColumn = (typeof serverOnlyColumns)[number];
 
-/** A column name that ends like a stored secret. `tokenId` and `hashedAt` are references and stamps and do not match. */
+/** A column name that ends like a stored secret; the reference `tokenId` and the stamp `hashedAt` do not match. */
 export const secretColumnPattern = /(hash|secret|jwk|token|password|key|code|pin|otp|pem|credentials?)$/i;
 
 export type SecretColumnTable = keyof typeof secretColumns;

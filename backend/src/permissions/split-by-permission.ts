@@ -8,11 +8,9 @@ import { archiveClosesFor } from '#/permissions/archive';
 import { findBoundHosts, lockBoundHostsOf } from '#/permissions/bound-hosts';
 
 /**
- * Resolves `ids` and splits them into `allowedIds` / `rejectedIds` by whether the user may `action`: the batch twin of
- * `getValidProduct` and `getValidChannel`. An id is rejected when it does not resolve, resolves outside the request's
- * tenant or organization, names a row the caller may not read (a draft the engine hides among them) or may
- * not `action` on, or names a row an archived channel closes to `action` (`archiveClosesFor`). A bulk call never acts on
- * such a row, and `rejectedIds` keeps the request order, so the answer tells none of these apart.
+ * Splits `ids` into `allowedIds` and `rejectedIds`: the batch twin of `getValidProduct` and `getValidChannel`.
+ * Rejects an id whose row is missing, outside the request's tenant or organization, unreadable, refused `action`, or
+ * closed to `action` by an archived channel. The answer never tells these apart: `rejectedIds` keeps the request order.
  * @throws AppError 403 if no entities are allowed.
  */
 export const splitByPermission = async (
@@ -26,10 +24,7 @@ export const splitByPermission = async (
   return split;
 };
 
-/**
- * {@link splitByPermission} without the refusal: `allowedIds` may be empty, and `allowed` holds their rows. With
- * `forUpdate`, called inside the write it guards, every row read stays locked until that write ends.
- */
+/** `splitByPermission` without the 403; `forUpdate` locks every row read until the calling transaction ends. */
 export const partitionByPermission = async <K extends ChannelEntityType | ProductEntityType>(
   ctx: ActorContext,
   action: EntityActionType,
@@ -37,7 +32,7 @@ export const partitionByPermission = async <K extends ChannelEntityType | Produc
   ids: string[],
   { forUpdate = false }: { forUpdate?: boolean } = {},
 ) => {
-  // Resolve entities (createdBy included for the owner relation).
+  // The rows carry `createdBy` for the owner relation.
   const resolved = await tenantRead(ctx, async (readCtx) => {
     if (forUpdate) await lockBoundHostsOf(readCtx, entityType, ids);
     return resolveEntities(readCtx, { entityType, ids, tenantId: ctx.var.tenantId, forUpdate });
@@ -46,7 +41,6 @@ export const partitionByPermission = async <K extends ChannelEntityType | Produc
   const { organizationId } = ctx.var;
   const entities = resolved.filter((entity) => !organizationId || !('organizationId' in entity) || entity.organizationId === organizationId);
 
-  // Each entity doubles as `row`, so row conditions evaluate from real row data.
   const rows = entities.map((entity) => rowToCheck(entityType, entity));
   const access = accessFrom(ctx);
   const hosts = rows.some((row) => boundHostIdOf(row)) ? await tenantRead(ctx, (readCtx) => findBoundHosts(readCtx, rows)) : new Map();

@@ -24,10 +24,7 @@ import { findUserModelsByIds } from '#/modules/user/user-queries';
 /** The 401 that refuses a machine proof, naming why in `meta.reason`. */
 export const unauthorized = (reason: string) => new AppError(401, 'unauthorized', 'warn', { meta: { reason } });
 
-/**
- * Runs a guard's check of a key or token and answers what it returns. A 401 it throws carries the challenge of a
- * refused proof, `invalid_token` with the reason: a client knows to get a new one (RFC 6750 §3.1).
- */
+/** Runs `check`; a 401 from it gets the `invalid_token` challenge with the reason (RFC 6750 §3.1). */
 export const challengeRefusal = async <T>(ctx: Context<Env>, ref: ResourceRef, check: () => Promise<T>): Promise<T> => {
   try {
     return await check();
@@ -40,10 +37,7 @@ export const challengeRefusal = async <T>(ctx: Context<Env>, ref: ResourceRef, c
   }
 };
 
-/**
- * A service account acts with its stored bindings while its tenant serves (`setAdmittedServiceActor`), masked by the
- * scopes of the key or token that is its `proof`; no machine proof is system admin.
- */
+/** Sets the service account as actor, its bindings masked by the scopes of its `proof`, and never as system admin. */
 export const setServiceActor = async (
   ctx: Context<Env>,
   account: ServiceAccountModel,
@@ -56,13 +50,7 @@ export const setServiceActor = async (
   await setAdmittedServiceActor(ctx, { kind: 'service', id: account.id, tenantId: account.tenantId, bindings: account.bindings, scopes });
 };
 
-/**
- * A token from the app's own authorization server: verified locally, bound to this route's tenant, it runs as the
- * user who consented (masked by the token's scopes, with their memberships in that tenant alone) or as the service
- * account behind a `client_credentials` grant, and only while the grant policy holds the grant or API key it names.
- * Tokens and keys never carry system admin: that stays with a session and its IP allow-list. An installed LTI tool's
- * token is for `ltiToolGuard` alone.
- */
+/** Sets the token's consenting user or `client_credentials` service account as actor, never as system admin. */
 export const setActorFromToken = async (ctx: Context<Env>, jwt: string, scope: { tenantId: string; organizationId?: string }): Promise<void> => {
   const token = await verifyAccessToken(jwt, scope);
   if (token.kind === 'installation') throw unauthorized('lti_installation_token');
@@ -92,11 +80,7 @@ export const setActorFromToken = async (ctx: Context<Env>, jwt: string, scope: {
   }
 };
 
-/**
- * A person's token: the grant it names and the user's bindings version are read at every use, so a revoked grant
- * stops the token and a membership change narrows it at the next request in every process. The grant policy's verdict
- * with the user row is cached per grant, tenant and bindings version (`token-grant-cache.ts`).
- */
+/** A revoked grant stops the token, and a membership change narrows it, at the next request in every process. */
 const resolveUserToken = async (token: UserToken): Promise<{ user: UserModel; bindingsVersion: string }> => {
   const live = await findLiveGrantBindings({ var: { db: baseDb } }, { grantId: token.grantId, userId: token.actorId });
   if (!live) throw unauthorized('grant_revoked');
@@ -107,17 +91,13 @@ const resolveUserToken = async (token: UserToken): Promise<{ user: UserModel; bi
   return { user: entry.user, bindingsVersion };
 };
 
-/** The grant policy's verdict on a live grant, with the user row. */
 const readTokenGrant = async (token: UserToken): Promise<TokenGrantEntry> => {
   const refusal = await usedGrantRefusal({ userId: token.actorId, clientId: token.clientId, tenantId: token.tenantId }, token.connectionId);
   const [user] = refusal ? [] : await findUserModelsByIds({ var: { db: baseDb } }, { ids: [token.actorId] });
   return user ? { refusal: null, user } : { refusal: refusal ?? 'unknown_user' };
 };
 
-/**
- * A service account's token stops at its next request in every process once its key is revoked or expired, its account
- * disabled or its issuer without standing: the key, its account and its issuer's memberships are read at every use.
- */
+/** A revoked or expired key, a disabled account or an issuer without standing stops the token at its next request. */
 const resolveServiceToken = async (token: Extract<VerifiedAccessToken, { kind: 'service' }>) => {
   const found = await findApiKeyWithAccount({ var: { db: baseDb } }, { key: { id: token.keyId }, actorId: token.actorId });
   if (!found) throw unauthorized('invalid_api_key');
@@ -127,10 +107,9 @@ const resolveServiceToken = async (token: Extract<VerifiedAccessToken, { kind: '
   return found.account;
 };
 
-/** The key, its account and its issuer's memberships, cached by hash; a revoke, roll, or disable invalidates the account's keys. */
+/** Cached by hash; a revoke, roll or disable invalidates the account's cached keys. */
 const resolveApiKey = (hash: string) => loadCachedApiKey(hash, () => findApiKeyWithAccount({ var: { db: baseDb } }, { key: { hash } }));
 
-/** A secret key runs as its service account, masked by the key's scopes. */
 const setActorFromApiKey = async (ctx: Context<Env>, raw: string): Promise<void> => {
   const parsed = parseApiKey(raw);
   if (parsed?.type !== 'secret') throw unauthorized('invalid_api_key');
@@ -144,12 +123,7 @@ const setActorFromApiKey = async (ctx: Context<Env>, raw: string): Promise<void>
   await setServiceActor(ctx, account, apiKey.scopes, { type: 'api_key', id: apiKey.id });
 };
 
-/**
- * Authenticates a machine caller by API key or access token and sets the actor: a secret API key runs as its service account; a token from
- * the app's own authorization server runs as the consenting user or the account behind it. Tenant resolution stays
- * with `tenantGuard`, which checks the URL against the actor's tenant. Sessions never reach this guard, and an API key
- * sent from a browser page is refused.
- */
+/** Sets the actor from a secret API key or an access token; `tenantGuard` checks the URL's tenant afterwards. */
 export const serviceGuard = xMiddleware(
   {
     functionName: 'serviceGuard',

@@ -6,13 +6,13 @@ import { entityTables } from '#/tables';
 const baseEntityColumns = ['id', 'tenant_id', 'entity_type', 'created_at', 'created_by'] as const;
 const membershipChannelIdColumns = appConfig.channelEntityTypes.map((type) => toColumnName(appConfig.entityIdColumnKeys[type]));
 
-/** Every product table carries `organization_id`, which never changes either; the ancestor ids below it change with a move. */
+/** `organization_id` never changes either; the ancestor ids below it change when a row moves. */
 const productImmutableColumns = [...baseEntityColumns, 'organization_id'] as const;
 
-/** Invitations allow a mutable user_id, for the account that claims one. */
+/** No `user_id`: the account that claims an invitation sets it. */
 const invitationImmutableColumns = ['tenant_id', 'channel_id', 'channel_type', ...membershipChannelIdColumns] as const;
 
-/** Memberships include user_id. */
+/** Columns no update of a membership may change. */
 export const membershipImmutableColumns = [...invitationImmutableColumns, 'user_id'] as const;
 
 interface TableImmutabilityConfig {
@@ -28,10 +28,7 @@ interface ColumnRules {
   writeOnce?: readonly string[];
   /** Expiry columns, which only move earlier; null (no expiry) is the latest value. */
   onlyEarlier?: readonly string[];
-  /**
-   * Jsonb maps of storage keys: an entry that names a stored object stays as it is. An entry may be added, and a local
-   * one (empty or a `blob:` URL, `isLocalStorageKey` in shared/storage-key.ts) replaced.
-   */
+  /** Maps of storage keys: an entry naming a stored object stays; a local one (`isLocalStorageKey`) may change. */
   keepsStoredKeys?: readonly string[];
 }
 
@@ -40,11 +37,7 @@ const storedKeysOf = (col: string) =>
   `COALESCE((SELECT jsonb_object_agg(stored.key, stored.value) FROM jsonb_each(OLD.${col}) AS stored
         WHERE stored.value #>> '{}' <> '' AND stored.value #>> '{}' NOT LIKE 'blob:%'), '{}'::jsonb)`;
 
-/**
- * Raises when an update breaks a column's rule. `IS DISTINCT FROM` catches NULL-to-value transitions. The refusal is
- * SQLSTATE 23000 with the trigger as its constraint. No error mapping knows the code: a firing answers 500, and its
- * log line names the trigger.
- */
+/** Raises an unmapped SQLSTATE 23000: a refused update answers 500, and its log line names the trigger. */
 function buildFunctionSQL(functionName: string, { fixed = [], writeOnce = [], onlyEarlier = [], keepsStoredKeys = [] }: ColumnRules): string {
   const guard = [
     ...fixed.map((col) => `NEW.${col} IS DISTINCT FROM OLD.${col}`),
@@ -65,7 +58,7 @@ END;
 $$ LANGUAGE plpgsql;`;
 }
 
-/** Trigger names. Exported so the side-effect migration emits the same names this file does. */
+/** Trigger names, shared with the side-effect migration. */
 export const immutableKeysTriggerName = (tableName: string) => `${tableName}_immutable_keys_trigger`;
 export const adminOnlyWriteTriggerName = (tableName: string) => `${tableName}_admin_only_write_trigger`;
 export const adminOnlyTruncateTriggerName = (tableName: string) => `${tableName}_admin_only_truncate_trigger`;
@@ -78,11 +71,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;`;
 
-/**
- * Admits a write or a TRUNCATE only from a role with the privileges of the table's owner, the root's for a partition,
- * whatever the grants: a login a provider adds later is refused too. A foreign key cascade runs as the referencing
- * table's owner and passes.
- */
+/** Only the owner's privileges admit a write or TRUNCATE, regardless of grants; a foreign key cascade has them. */
 const adminOnlyWriteFunctionSQL = `
 CREATE OR REPLACE FUNCTION admin_only_write_row() RETURNS TRIGGER AS $$
 BEGIN
@@ -97,10 +86,7 @@ $$ LANGUAGE plpgsql;`;
 
 const columnRuleFunctionName = (tableName: string) => `${tableName}_immutable_keys`;
 
-/**
- * A channel below the organization keeps the ids of the channels above it: the rows of its subtree carry them, and no
- * write moves a channel to another parent.
- */
+/** A channel's ancestor ids never change: the rows of its subtree carry them. */
 const channelRulesByTable: Record<string, ColumnRules> = Object.fromEntries(
   appConfig.channelEntityTypes.flatMap((type) => {
     const ancestorColumns = hierarchy.getOrderedAncestors(type).map((ancestor) => toColumnName(appConfig.entityIdColumnKeys[ancestor]));
@@ -116,7 +102,7 @@ const channelConfigs: TableImmutabilityConfig[] = appConfig.channelEntityTypes.m
 /** A tombstone is never lifted: its stored files are queued for removal, and clients that were away drop the row. */
 const productRules: ColumnRules = { fixed: productImmutableColumns, writeOnce: ['deleted_at'] };
 
-/** A product table that stores files in an attachment's shape (`storageColumnsOf`) also keeps which file a row names. */
+/** A product table that stores files in an attachment's shape also keeps which file a row names. */
 const productFileRules: ColumnRules = { ...productRules, fixed: [...productImmutableColumns, 'bucket_name'], keepsStoredKeys: ['keys'] };
 
 const storesFiles = (tableName: string) => ['bucket_name', 'keys'].every((column) => storageColumnsOf(tableName).includes(column));
@@ -134,9 +120,8 @@ const membershipConfigs: TableImmutabilityConfig[] = [
 const appendOnlyConfigs: TableImmutabilityConfig[] = [{ tableName: 'activities', functionName: 'append_only_immutable_row' }];
 
 /**
- * Tables outside the entity hierarchy, each with the columns that say what a row is, whose it is or what it proves.
- * No update schema carries one of them, so a refusal here is a server bug. A column whose foreign key sets it null on
- * delete stays out: that update would be refused, and with it the delete.
+ * No update schema carries these columns: a refusal here is a server bug.
+ * A column whose foreign key sets it null on delete stays out of these rules: the delete would fail.
  */
 const columnRulesByTable: Record<string, ColumnRules> = {
   // What a demo or a test tenant may do follows from its kind.
@@ -160,7 +145,7 @@ const columnRulesByTable: Record<string, ColumnRules> = {
   service_accounts: { fixed: ['tenant_id'] },
   // A registration gives an LTI connection its client id, once.
   connections: { fixed: ['tenant_id', 'kind', 'federation', 'issuer'], writeOnce: ['client_id'] },
-  // The channel a platform's context became: its launches and member lists admit people there.
+  // A context's launches and member lists admit people to the channel it became.
   lti_contexts: { fixed: [...invitationImmutableColumns, 'issuer', 'context_id'] },
   lti_context_memberships: { fixed: ['context_id', 'membership_id'] },
   lti_installations: { fixed: ['service_account_id'], writeOnce: ['approved_at'] },
@@ -174,7 +159,7 @@ const columnRuleConfigs: TableImmutabilityConfig[] = Object.keys(columnRulesByTa
   functionName: columnRuleFunctionName(tableName),
 }));
 
-/** Each table with the trigger function that refuses a change of its immutable columns or, for `activities`, any update. */
+/** Each table with the function that refuses a change of its immutable columns or, for `activities`, any update. */
 export const allImmutabilityTables: TableImmutabilityConfig[] = [
   ...channelConfigs,
   ...productConfigs,
@@ -183,11 +168,7 @@ export const allImmutabilityTables: TableImmutabilityConfig[] = [
   ...appendOnlyConfigs,
 ];
 
-/**
- * Tables only their owner writes or truncates, whatever the grants say: `system_roles` decides who is a system admin,
- * three are the history CDC keeps (the activities, its sync state and its incidents), and a row of `sync_bulk_markers`
- * keeps a transaction out of that history.
- */
+/** Tables only their owner writes or truncates: they decide system admins and what CDC's history holds. */
 export const allAdminOnlyWriteTables: TableImmutabilityConfig[] = [
   'system_roles',
   'activities',

@@ -5,13 +5,13 @@ import type { OrgContext } from '#/core/context';
 import { placementFieldsSchema, resolvePlacement, validatePlacement } from '#/permissions/product-placement';
 import type { EntityModel } from '#/tables';
 
-// The deep fixture's product and hierarchy are typed apart from the app's config, as its other suites cast them.
+// The deep fixture's product and hierarchy are typed apart from the app's config.
 const item = 'item' as unknown as ProductEntityType;
 const deep = (nullable?: Parameters<typeof makeDeepHierarchy>[0]) => makeDeepHierarchy(nullable) as unknown as EntityHierarchy;
 
 /** `item` lives at any depth, the organization included. */
 const anyDepth = deep();
-/** `item` lives in a section or in its course: a nullable ancestor under a strict one. */
+/** `item` lives in a project, a section or a course, never in the organization: `course` is strict. */
 const mixed = deep(['project', 'courseSection']);
 /** `item` lives in a project and nowhere else. */
 const strict = deep([]);
@@ -62,7 +62,6 @@ describe('validatePlacement', () => {
 });
 
 describe('resolvePlacement', () => {
-  // The lookup is injected, so no connection is read.
   const ctx = { var: { organization: { id: uuid(9) } } } as OrgContext;
   const channels: Record<string, Record<string, unknown>> = {
     [uuid(3)]: { id: uuid(3), courseSectionId: uuid(2), courseId: uuid(1) },

@@ -8,11 +8,7 @@ import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';
 import { entityTables, type RuntimePrivilege } from '#/tables';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
-/**
- * Classify tables for RLS setup (ownership, enabled RLS, grants).
- * Policies are defined in Drizzle schema files using pgPolicy() - not generated here.
- * Exported so the verify block (99-verify) asserts against the exact same lists.
- */
+/** Classifies tables for ownership, RLS and grants; the policies live in the Drizzle schema files (`pgPolicy()`). */
 export function classifyRlsTables(): {
   rlsTables: string[];
   runtimeGrants: Record<string, RuntimePrivilege[]>;
@@ -38,15 +34,15 @@ export function classifyRlsTables(): {
   const additionalRlsTables = [getTableName(yjsDocumentsTable), getTableName(yjsUpdatesTable), ...appRlsTables];
   const rlsTables = [...entityTableNames.filter((t) => !channelTableNames.includes(t)), ...additionalRlsTables];
 
-  // Owned by `admin_role` and written only by its definer trigger functions: a request fires them and writes no row of its own.
+  // Owned by `admin_role` and written only by its definer triggers: a request writes no row of its own.
   const definerFedTables = ['deleted_storage', 'product_numbering'];
 
   const crud: RuntimePrivilege[] = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
   const read: RuntimePrivilege[] = ['SELECT'];
-  // What runtime code does on each table; a table no entry names gets no privilege, and the app's map wins.
+  // A table no entry names gets no privilege, and an entry of the app's map overrides the one here.
   const runtimeGrants: Record<string, RuntimePrivilege[]> = {
     ...Object.fromEntries([...rlsTables, ...channelTableNames, ...membershipTableNames].map((t) => [t, crud])),
-    // A tenant and its organization go only through `remove_due_tenant`, which runs as their owner.
+    // A tenant and its organization are deleted only by `remove_due_tenant`, which runs as their owner.
     [getTableName(entityTables.organization)]: ['SELECT', 'INSERT', 'UPDATE'],
     tenants: ['SELECT', 'INSERT', 'UPDATE'],
     actors: crud,
@@ -82,7 +78,7 @@ export function classifyRlsTables(): {
     // Definer-fed: the hourly purge reads the deletion queue and clears what it handled.
     deleted_storage: ['SELECT', 'DELETE'],
     product_numbering: [],
-    // The CDC worker owns the sync state and its incident log; the API only reads them.
+    // CDC writes the sync state and its incident log; the API only reads them.
     system_roles: read,
     sync_state: read,
     sync_incidents: read,
@@ -92,9 +88,7 @@ export function classifyRlsTables(): {
     ...appRuntimeGrants,
   };
 
-  // What the Yjs relay does on each table as `yjs_role`: it authorizes an editor from the memberships, the product row
-  // and the archive flag of its home channel below the organization, lists the tenants for its sweep, keeps the
-  // documents and their logs, and counts connections in the rate limit store. A table no entry names gets no privilege.
+  // The relay reads what authorizes an editor and lists tenants to sweep; a table no entry names gets no privilege.
   const organizationTableName = getTableName(entityTables.organization);
   const productTableNames = appConfig.productEntityTypes.map((entityType) => getTableName(entityTables[entityType as keyof typeof entityTables]));
   const relayGrants: Record<string, RuntimePrivilege[]> = {
@@ -105,10 +99,10 @@ export function classifyRlsTables(): {
     [getTableName(yjsUpdatesTable)]: ['SELECT', 'INSERT', 'DELETE'],
     rate_limits: crud,
   };
-  // A seed reads its product row FOR SHARE, which needs UPDATE on one column: `id`, which the immutable-keys trigger refuses to change.
+  // FOR SHARE in a seed needs UPDATE on a column: the relay gets `id`, which the immutable-keys trigger keeps fixed.
   const relayLockedTables = productTableNames;
 
-  // Tables with a tenant_id and no tenant policy, each with the reason it stays out; the verify block refuses any other.
+  // Tables with a tenant_id and no tenant policy; the verify block refuses any other.
   const tenantTablesOutsideRls: Record<string, string> = {
     ...Object.fromEntries(channelTableNames.map((t) => [t, "a user's menu reads their channels across tenants"])),
     [getTableName(membershipsTable)]: "a user's menu and stream read their memberships across tenants",
@@ -127,8 +121,8 @@ export function classifyRlsTables(): {
     ...appTenantTablesOutsideRls,
   };
 
-  // Tables without a tenant_id that name an organization or key to a tenant table, each with its reason; the verify block
-  // refuses any other. A table that holds a tenant's rows carries a tenant_id.
+  // Tables without a tenant_id that name an organization or key to a tenant table; the verify block refuses any other.
+  // A table that holds a tenant's rows carries a tenant_id.
   const tablesWithoutTenant: Record<string, string> = {
     active_days: "a user's own: the pair outlives a membership and goes with the user row as much as with the organization",
     sessions: "a user's sign-in spans tenants; its connection names the trust it came through",
@@ -149,23 +143,21 @@ export function classifyRlsTables(): {
 }
 
 /**
- * Functions in public the runtime role executes, each with its reason; every release takes EXECUTE on any other from
- * PUBLIC and the runtime role. A trigger fires its function without EXECUTE, but a function that one calls is checked
- * against the writer. A `definer` runs as `admin_role` with `search_path` pinned, which the verify asserts, and checks
- * its own input; the verify refuses EXECUTE on any other definer function.
+ * Functions in `public` the runtime role executes; every release revokes EXECUTE on any other from it and PUBLIC.
+ * A trigger needs no EXECUTE on its function, but the writer needs EXECUTE on any function that function calls.
+ * A `definer` runs as `admin_role` with `search_path` pinned, which the verify asserts, and checks its own input.
+ * The verify refuses EXECUTE on any other definer function.
  */
 export const runtimeFunctions = [
   // Search filters (`searchFilter`).
   { name: 'fold_search', definer: false },
-  // The due-tenant sweep (`deleteDueTenant`): removes a tenant only when it is due, read again under the row lock; the
-  // runtime role holds no DELETE on tenants.
+  // Removes a tenant only when it is due, read again under the row lock; the runtime role holds no DELETE on tenants.
   { name: 'remove_due_tenant', definer: true },
-  // A share's short link names no tenant, and the runtime role reads product tables only inside one: it answers tenant,
-  // type and id for an exact code, and the read under that tenant decides.
+  // The runtime role reads product tables only inside a tenant, which a share's short link does not name.
+  // The function answers tenant, type and id for an exact code; the read under that tenant decides.
   { name: 'find_shared_row', definer: true },
 ];
 
-/** `GRANT` statements of a per-table map; a table whose entry is empty gets none. */
 const grantStatements = (grants: Record<string, RuntimePrivilege[]>, login: string): string =>
   Object.entries(grants)
     .filter(([, privileges]) => privileges.length > 0)
@@ -173,11 +165,9 @@ const grantStatements = (grants: Record<string, RuntimePrivilege[]>, login: stri
     .join('\n');
 
 /**
- * Grants the runtime role, the relay's `yjs_role` and `admin_role` their table privileges in `public` from none, the
- * runtime role {@link runtimeFunctions} alone, and gives `admin_role` and `yjs_role` their `search_path` in this
- * database. The side effect runs it after every block that creates a table or function, and so does every release
- * (`migrate-database.ts`): a grant made outside the migrations, such as a provider's privilege on every table, ends at
- * the next release, and a restore that dropped a setting gets it back.
+ * Grants `runtime_role`, `yjs_role` and `admin_role` their privileges in `public` from none.
+ * Runs after every block that creates a table or function, and again at every release (`migrate-database.ts`).
+ * A grant made outside the migrations ends at the next release, and a `search_path` a restore dropped comes back.
  */
 export function runtimeGrantsSql(): string {
   const { runtimeGrants, relayGrants, relayLockedTables } = classifyRlsTables();
@@ -210,8 +200,6 @@ END $$;
 
 async function run(): Promise<SideEffectBlock> {
   const { rlsTables } = classifyRlsTables();
-
-  // Migration SQL
 
   const migrationSql = `-- RLS (Row-Level Security) Setup
 -- Configures table ownership and enabled (not forced) RLS; the grants run in the verify block, after every table.

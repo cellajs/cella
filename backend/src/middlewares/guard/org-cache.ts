@@ -6,11 +6,9 @@ const cacheKey = (tenantId: string, organizationId: string) => `${tenantId}:${or
 const organizationCache = new TTLCache<OrganizationModel>({ maxSize: 5000, defaultTtl: 60_000 });
 
 /**
- * The cached organization row, or else the one `read` resolves, cached for a minute.
- * @param tenantId - The tenant the lookup is bound to.
- * @param organizationId - The organization's id, lowercased as stored.
- * @param read - Reads the row within that tenant; undefined when it holds no such organization.
- * @returns The row, or undefined for an unknown organization, which is never cached.
+ * The cached organization row, or else the row `read` resolves; an unknown organization is never cached.
+ * @param organizationId - Lowercased, matching the stored id.
+ * @param read - Reads the row within `tenantId`.
  */
 export const loadCachedOrganization = (
   tenantId: string,
@@ -18,7 +16,7 @@ export const loadCachedOrganization = (
   read: () => Promise<OrganizationModel | undefined>,
 ): Promise<OrganizationModel | undefined> => organizationCache.load(cacheKey(tenantId, organizationId), read);
 
-/** What a test seeds so the guard needs no database. */
+/** Seeds an entry, for a test that runs the guard without a database. */
 export const setOrgCache = (tenantId: string, organizationId: string, organization: OrganizationModel): void => {
   organizationCache.set(cacheKey(tenantId, organizationId), organization);
 };
@@ -33,5 +31,5 @@ export const dropCachedOrganizations = (tenantId: string): void => {
   organizationCache.invalidateByPrefix(`${tenantId}:`);
 };
 
-/** Drops every entry: what a test does to stand in for the TTL passing. */
+/** Drops every entry, for a test to stand in for the TTL passing. */
 export const clearOrgCache = (): void => organizationCache.clear();
