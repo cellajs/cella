@@ -7,7 +7,7 @@ export { retentionSchedule };
 
 const { jobs, copies, entities } = retentionSchedule;
 
-/** What a period counts from, as a label-form noun the privacy and docs pages put after "days after". */
+/** Label-form nouns for what a period counts from, read after "days after". */
 export const retentionAnchorLabels: Record<RetentionAnchor, TKey> = {
   creation: 'c:retention_anchor.creation',
   delete: 'c:retention_anchor.delete',
@@ -33,24 +33,23 @@ export const copyDays = Math.max(0, ...copies.map(({ days }) => days));
 export const hoursUntilRemoved = ({ days, job, granularityDays = 0 }: RetentionRule & Pick<RetentionRecord, 'granularityDays'>) =>
   (days + granularityDays) * 24 + jobs[job].everyHours;
 
-/** Hours from a delete until the entity's row is gone; zero for an entity without a hold. */
+/** Hours from a delete until the entity's row is gone. */
 export const entityRemovedHours = ({ hold }: RetentionEntity) => (hold ? hoursUntilRemoved(hold) : 0);
 
 /** Hours from an unreferenced row's creation until it is gone: its tombstone comes first, then the hold. */
 export const unreferencedRemovedHours = ({ unreferenced, hold }: RetentionEntity) =>
   unreferenced && hold ? hoursUntilRemoved(unreferenced) + hoursUntilRemoved(hold) : 0;
 
-/** Hours until the last copy is gone, given the hours until removal: the stored files' cleanup run, then the longest copy. */
+/** Hours until the last copy is gone: removal, the stored files' cleanup run, then the longest copy. */
 export const lastCopyHours = (removedHours: number, storage?: RetentionEntity['storage']) =>
   removedHours + (storage ? jobs[storage.job].everyHours : 0) + copyDays * 24;
 
 /** Entities by kind, in hierarchy order. */
 export const entitiesOfKind = (kind: RetentionEntity['kind']) => entities.filter((entity) => entity.kind === kind);
 
-/** The records of the schedule in schedule order, the demo period only while demos are on. */
 export const retentionRecords = retentionSchedule.records.filter((record) => record.period !== 'demoTenantDays' || appConfig.has.demos);
 
-/** The first record under a period of `appConfig.retention`; undefined once no code applies that period. */
+/** Undefined when no code applies the period. */
 export const recordOfPeriod = (period: RetentionKey) => retentionRecords.find((record) => record.period === period);
 
 /** Hours a row can outlive its period: the longest wait between two runs of a job. */

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { exportToCsv } from '~/lib/export';
 
-/** The text of the CSV file an export of these columns and rows downloads, its byte order mark kept. */
+/** The downloaded CSV text, byte order mark included. */
 async function csvText(columns: { key: string; name: string }[], rows: Record<string, unknown>[]) {
   let file: Blob | undefined;
   vi.stubGlobal('document', { createElement: () => ({ click: () => {} }) });
@@ -20,7 +20,7 @@ describe('exportToCsv', () => {
     vi.restoreAllMocks();
   });
 
-  // The cells themselves are `rowsToCsv`'s, which csv.test.ts pins, the formula guard included
+  // csv.test.ts pins the cells `rowsToCsv` writes, the formula guard included
   it('writes one CSV after a byte order mark, a missing value as a dash', async () => {
     const columns = [
       { key: 'name', name: 'Name' },

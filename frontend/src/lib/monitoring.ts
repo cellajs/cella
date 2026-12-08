@@ -25,32 +25,23 @@ import { boundaryOf } from '~/lib/boundary';
 import { memoryBoot } from '~/lib/memory-boot';
 import { useUserStore } from '~/modules/user/user-store';
 
-/**
- * The DSN this page reports its errors, sessions and page views to, in the Sentry envelope protocol. In development and
- * tunnel `VITE_MONITORING_DSN` wins when this machine sets it; without it, and in every other mode, the mode's config
- * names the DSN (`monitoringDsn`). A build machine's variable never redirects a deployed page. Empty, nothing is sent.
- */
+/** Only development and tunnel read `VITE_MONITORING_DSN`: a build machine's variable never redirects a deployed page. */
 const dsn = (appConfig.mode === 'development' || appConfig.mode === 'tunnel' ? env.VITE_MONITORING_DSN : undefined) ?? monitoringDsn;
 
-/** Whether the browser reports its errors, sessions and page views. */
 export const monitoringEnabled = !!dsn && !memoryBoot;
 
-/** Names the signed-in user by their opaque id and nothing else, or nobody; a session keeps the user it started with. */
+/** A session keeps the user it started with. */
 const identify = (userId: string | null) => setUser(userId ? { id: userId } : null);
 
-/** The id of this page load's session, which every API request names in its `baggage`. */
 const pageSessionId = (): string | undefined => getIsolationScope().getSession()?.sid;
 
-/** Names this page load's session in a request's `baggage`, which the server records on the request's spans; nothing without one. */
+/** The server records this `baggage` entry on the request's spans. */
 export const setSessionBaggage = (headers: Headers) => {
   const sessionId = pageSessionId();
   if (sessionId) headers.set('baggage', `session.id=${sessionId}`);
 };
 
-/**
- * The URLs the SDK collected, through the redaction the backend's logs and spans use. The SDK's own filter covers a few
- * query keys and no fragment, where a launch's handoff code travels.
- */
+/** The SDK's own filter covers a few query keys and no fragment, where a launch's handoff code travels. */
 const scrubRequestUrls = (event: ErrorEvent): ErrorEvent => {
   const request = event.request;
   if (request?.url) request.url = scrubUrl(request.url);
@@ -58,13 +49,9 @@ const scrubRequestUrls = (event: ErrorEvent): ErrorEvent => {
   return event;
 };
 
-/**
- * The attributes the SDK quotes when it names a clicked or typed-in element. A page labels an element with what it
- * shows, such as a member's name on an avatar or an address in an invite list.
- */
+/** Attributes the SDK quotes for a clicked or typed-in element; a label can show a member's name or an address. */
 const labelAttributes = /\[(?:aria-label|title|alt)="[\s\S]*?"\](?=\[| > |$)/g;
 
-/** A request's `url` and a navigation's `from` and `to` through the same redaction, and an element without its labels. */
 const scrubBreadcrumb = (breadcrumb: Breadcrumb): Breadcrumb => {
   for (const key of ['url', 'from', 'to']) {
     const value = breadcrumb.data?.[key];
@@ -74,7 +61,6 @@ const scrubBreadcrumb = (breadcrumb: Breadcrumb): Breadcrumb => {
   return breadcrumb;
 };
 
-/** The host name a URL names, without its port; empty for no URL, such as an empty `document.referrer`. */
 const hostOf = (url: string) => {
   try {
     return new URL(url).hostname;
@@ -83,16 +69,12 @@ const hostOf = (url: string) => {
   }
 };
 
-/** A host name a record may carry. */
 const plainHost = /^[A-Za-z0-9.-]{1,253}$/;
 
-/** A campaign value a record may carry: short and plain, so an address or free text stays in the browser. */
+/** Short and plain only, so an address or free text stays in the browser. */
 const plainCampaign = /^[A-Za-z0-9._~+-]{1,100}$/;
 
-/**
- * Where a page load came from, which its first page view carries: the referring site's host name and the link's
- * campaign. A referrer on the page's own host is a reload or a link inside the app, and counts as none.
- */
+/** Referring host and campaign of a page load. A referrer on the page's own host is a reload or an in-app link. */
 export const arrivalOf = (referrer: string, page: Pick<Location, 'hostname' | 'search'>): Record<string, string> => {
   const arrival: Record<string, string> = {};
   const referrerHost = hostOf(referrer);
@@ -105,10 +87,7 @@ export const arrivalOf = (referrer: string, page: Pick<Location, 'hostname' | 's
   return arrival;
 };
 
-/**
- * Sums the time the page is visible and, each time it hides, sends the sum in seconds as the session's duration. No
- * update the SDK sends of its own carries one: the session starts ignoring its duration.
- */
+/** Sends the visible seconds as the session's duration on each hide; the SDK's own session updates carry no duration. */
 const trackVisibleTime = () => {
   let visibleMs = 0;
   let shownAt = document.visibilityState === 'visible' ? performance.now() : undefined;
@@ -123,13 +102,13 @@ const trackVisibleTime = () => {
     const session = getIsolationScope().getSession();
     if (!session) return;
     session.duration = visibleMs / 1000;
-    // An update says when it was sent, as the SDK's own updates do.
+    // Stamps the send time, like the SDK's own updates.
     session.timestamp = Date.now() / 1000;
     captureSession();
   });
 };
 
-/** What the page load's first page view adds, read before the router rewrites the address; undefined once it is sent. */
+/** Read before the router rewrites the address; undefined once the first page view is sent. */
 let arrival: Record<string, string> | undefined;
 
 if (monitoringEnabled) {
@@ -147,9 +126,9 @@ if (monitoringEnabled) {
     release: __APP_VERSION__,
     environment: appConfig.mode,
     integrations: [
-      // One session per page load, the default since version 11, named so a later default cannot change it.
+      // The default since SDK version 11; named here so a later default cannot change the lifecycle.
       browserSessionIntegration({ lifecycle: 'page' }),
-      // A trace per page load and per navigation, and its headers on every API request. No span is sent: no sample rate.
+      // A trace per page load and navigation, with its headers on API requests. No span is sent: no sample rate.
       browserTracingCoreIntegration(),
       fetchTracingIntegration(),
     ],
@@ -158,33 +137,30 @@ if (monitoringEnabled) {
     propagateTraceparent: true,
     // No address is inferred and no cookie read; the user is the id `identify` sets.
     dataCollection: { userInfo: false, cookies: false },
-    // A failed API response is the server's error, which the server reports; the trace ties this page to it.
+    // The server reports its own failed responses; the trace ties this page to the server's report.
     beforeSend: (event, hint) => (hint.originalException instanceof ApiError ? null : scrubRequestUrls(event)),
-    // The app's own console output stays in the page, but for its warnings and errors, which precede a failure.
+    // Of the app's console output, only warnings and errors leave the page: they precede a failure.
     beforeBreadcrumb: (breadcrumb) =>
       breadcrumb.category === 'console' && breadcrumb.level !== 'warning' && breadcrumb.level !== 'error' ? null : scrubBreadcrumb(breadcrumb),
   });
 
-  // The backend's request span records the page's session, and the SDK adds its own entries after it.
+  // The backend's request span records the page's session; the SDK appends its own `baggage` entries after the session entry.
   client.interceptors.request.use((request) => {
     setSessionBaggage(request.headers);
     return request;
   });
 
-  // Every log record names the page load's session, as every API request does.
+  // Names the page load's session on every log record.
   const sessionId = pageSessionId();
   if (sessionId) setAttribute('session.id', sessionId);
   arrival = arrivalOf(document.referrer, window.location);
   trackVisibleTime();
 }
 
-/** A page view's name, as the record's body and its `event.name`: a monitor knows the record by the attribute. */
+/** The record's body and its `event.name`; a monitor finds page views by the attribute. */
 const pageViewEvent = 'page.viewed';
 
-/**
- * Sends a `page.viewed` log record each time the router resolves a new path: the route's pattern and the boundary of
- * its layout, never the address. An address no route matches and a route that answers not found send none.
- */
+/** Sends a `page.viewed` record per new path with the route pattern, never the address; a not-found page sends none. */
 export const trackPageViews = (router: AnyRouter) => {
   if (!monitoringEnabled) return;
   router.subscribe('onResolved', ({ pathChanged }) => {
@@ -203,23 +179,16 @@ export const trackPageViews = (router: AnyRouter) => {
   });
 };
 
-/**
- * Reports an ok API response the SDK refused because it does not match the spec: a handler bug, or an older client
- * meeting a newer server. This is its one trace: the global query error handler shows only network errors and ApiErrors.
- */
+/** Reports an ok response that fails the spec check; the global query error handler shows only network errors and `ApiError`s. */
 export const reportRejectedResponse = (error: unknown, path: string, status: number) => {
   console.error('[api] response does not match the spec', { path, status }, error);
   if (monitoringEnabled) captureException(error, { contexts: { api: { path, status } } });
 };
 
-/** The root hook each scope of `main.tsx` comes from, as the event names it. */
+/** The `main.tsx` root hook behind each scope. */
 const reactHooks = { boundary: 'onCaughtError', uncaught: 'onUncaughtError' } as const;
 
-/**
- * Reports an error a root hook received: a boundary caught it (`boundary`) or none did (`uncaught`). Either is
- * unhandled, and this is the one place that marks it: the page's session then ends unstable. The router's not-found and
- * redirect errors are control flow, which its own components render, and report nothing.
- */
+/** The only report of an unhandled error; both scopes count as unhandled, which ends the page's session unstable. */
 export const reportReactError = (scope: keyof typeof reactHooks, error: unknown, componentStack?: string | null) => {
   if (isNotFound(error) || isRedirect(error)) return;
   const hook = reactHooks[scope];
@@ -231,7 +200,7 @@ export const reportReactError = (scope: keyof typeof reactHooks, error: unknown,
   });
 };
 
-/** Reports a failure the app caught and continued from, named by `name`: handled, so the session stays stable. */
+/** For a failure the app caught and continued from; it counts as handled and the page's session stays stable. */
 export const reportHandledError = (name: string, error: unknown, attributes: CleanSpanAttributes) => {
   if (monitoringEnabled) captureException(error, { tags: { failure: name }, contexts: { failure: attributes } });
 };

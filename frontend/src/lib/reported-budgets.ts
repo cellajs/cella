@@ -2,7 +2,7 @@ import { isRateLimited } from '~/lib/api';
 
 export { userReadShare } from 'shared/sync/sync-pace';
 
-/** What the API last reported of a budget: its quota, what is left of it and when its window ends. */
+/** The API's last report of a budget; `resetsAt` is its window's end. */
 interface ReportedBudget {
   quota: number;
   remaining: number;
@@ -23,11 +23,7 @@ const parseMembers = (field: string | null) => {
   return members;
 };
 
-/**
- * Keeps the budgets a response reports, in the `RateLimit` and `RateLimit-Policy` fields of the IETF httpapi draft. A
- * refusal reports the budget of the limiter that refused, with nothing left: a GET refused by a limiter of its own
- * leaves the read budget as it stood.
- */
+/** Reads the `RateLimit` and `RateLimit-Policy` fields of the IETF httpapi draft. A refusal reports only the refusing limiter, at zero. */
 export const recordReportedBudgets = (response: Response) => {
   const { headers } = response;
   const left = headers.get('ratelimit');
@@ -40,7 +36,7 @@ export const recordReportedBudgets = (response: Response) => {
   }
 };
 
-/** Milliseconds until `policy` has more than `share` of its quota left: its window's end while it has no more, else 0, as for an unreported one. */
+/** Milliseconds until `policy` has more than `share` of its quota left; 0 for an unreported policy. */
 export const msUntilBudget = (policy: string, share: number) => {
   const budget = budgets.get(policy);
   const msLeft = budget ? budget.resetsAt - Date.now() : 0;
@@ -48,5 +44,5 @@ export const msUntilBudget = (policy: string, share: number) => {
   return msLeft;
 };
 
-/** Whether `error` is a refusal by the read budget, which the API client books before it throws; false for one by a route's own limiter. */
+/** True for a 429 of the read budget, which the API client records before it throws; false for a 429 of a route's limiter. */
 export const isReadBudgetRefusal = (error: unknown) => isRateLimited(error) && msUntilBudget('read', 0) > 0;

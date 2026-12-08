@@ -9,26 +9,23 @@ import type { EnrichedChannel } from '~/modules/entities/types';
 import type { MeUser } from '~/modules/me/types';
 import type { EnrichedOrganization } from '~/modules/organization/types';
 
-/**
- * A grant a consumer passes: an entity action, `archive`, the update grant on a channel whatever its archived state,
- * `people`, the read of the channel's people, or `create:<product>`, the create of that product homed in the channel.
- */
+/** `archive`: update a channel even when archived. `people`: read the channel's people. `create:<product>`: create that product in the channel. */
 export type PlacementGrant = EntityActionType | 'archive' | 'people' | `create:${ProductEntityType}`;
 
-/** Shared descriptor for placement-driven tabs and tools. Route tabs reuse it via `staticData.navTab`. */
+/** Fields of a placed tab or tool; route tabs reuse them in `staticData.navTab`. */
 export interface PlacementDescriptor {
-  /** Stable id: anchors, tab ids, stored config references, and React keys derive from it. */
+  /** Stable: stored configs, anchors, tab ids and React keys use it. */
   id: string;
   label: TKey;
-  /** Optional resource i18n key interpolated into the label. */
+  /** Key interpolated into `label`. */
   resource?: TKey;
-  /** Single-sentence explanation of the placement's content, shown where placements are arranged. */
+  /** One sentence, shown where placements are arranged. */
   description?: TKey;
-  /** Sort position, lower first. Settings slots use 10/20 for built-ins, 85 for archive, 90 for the danger zone, 50 by default. */
+  /** Lower first, 50 by default. Settings slots put built-ins at 10/20, archive at 85 and the danger zone at 90. */
   order?: number;
-  /** Grant name this placement needs to be shown; hidden unless the hosting consumer passes it. */
+  /** Hidden unless the consumer passes this grant. */
   requires?: PlacementGrant;
-  /** Context-role pairs (e.g. 'course.staff') that may see this placement. A UI condition, never data authorization. */
+  /** Context-role pairs that may see this placement. A UI condition, never data authorization. */
   visibleTo?: ContextRole[];
   /** Channel-stored config cannot hide a locked placement (reorder still works); the app's `surfaces` entry still can. */
   locked?: boolean;
@@ -39,7 +36,6 @@ export interface ChannelEntityByType {
   organization: EnrichedOrganization;
 }
 
-/** Render context for a channel type's slots: the enriched channel base intersected with its app-declared type. */
 export type ChannelEntityContext<C extends ChannelEntityType> = EnrichedChannel &
   (C extends keyof ChannelEntityByType ? ChannelEntityByType[C] : unknown);
 
@@ -47,45 +43,44 @@ type ChannelSettingsSlotContexts = { [C in ChannelEntityType as `${C}.settings`]
 
 type ChannelTabsSlotContexts = { [C in ChannelEntityType as `${C}.tabs`]: ChannelEntityContext<C> };
 
-/** Render context of the profile page body: the viewed user, the organization route it opened from, and whether it is a sheet. */
+/** Render context of the profile page; `organizationId` is set when an organization route opened the page. */
 interface UserProfileContext {
   user: UserBase;
   organizationId?: string;
   isSheet: boolean;
 }
 
-/** Every slot id a tool can be placed into, mapped to the context its `render` receives. */
+/** The context `render` receives in each slot. */
 export interface SlotContexts extends ChannelSettingsSlotContexts, ChannelTabsSlotContexts {
-  /** The current user's account settings page (the consumer passes no grants or pairs). */
+  /** The consumer passes no grants or pairs. */
   'account.settings': MeUser;
-  /** The account sheet's preferences panel, a group per tool below the appearance group: settings of this device, so no context. */
+  /** A group per tool below the appearance group. No context: these are settings of this device. */
   'account.preferences': undefined;
-  /** The home page's stacked sections below the built-in content (no grants or pairs). */
+  /** Stacked below the built-in content; the consumer passes no grants or pairs. */
   'home.sections': MeUser;
-  /** A user's profile page body below the header, stacked (no grants or pairs); each tool owns its container. */
+  /** Stacked below the header, with no grants or pairs. Each tool renders its container. */
   'user.profile': UserProfileContext;
-  /** The system admin panel's tab bar: a non-entity surface, so tools render with no context. */
+  /** The system admin panel's tab bar, which shows no entity. */
   'system.tabs': undefined;
 }
 
-/** Compile-time check that `SlotContexts` covers exactly the app's slots, no more and no fewer. */
+/** Fails to compile unless `SlotContexts` covers exactly the app's slots. */
 type _SlotsCovered = [keyof SlotContexts] extends [Slot] ? ([Slot] extends [keyof SlotContexts] ? true : never) : never;
 const _slotsCovered: _SlotsCovered = true;
 void _slotsCovered;
 
-/** Fields a slot's tools add to the descriptor, for a consumer that reads more than `render`. */
 interface SlotToolFields {
   'account.preferences': {
-    /** Rendered after the panel toggle's label while the panel is closed, such as a dot when something needs attention. */
+    /** Rendered after the panel toggle's label while the panel is closed. */
     indicator?: () => ReactNode;
   };
   'home.sections': {
-    /** Loads the section's code and data ahead, in the home route's loader: the page then renders whole, and nothing moves as a late section lands. */
+    /** Loads code and data in the home route's loader, which keeps a late section from shifting the page. */
     preload?: () => Promise<unknown>;
   };
 }
 
-/** A tool in one slot: `render` takes the slot context, returns its full content unit, and lazy-loads heavy UI. */
+/** `render` returns the tool's whole content and lazy-loads heavy UI. */
 type ToolFor<S extends Slot> = PlacementDescriptor & {
   slot: S;
   render: (context: SlotContexts[S]) => ReactNode;
@@ -95,12 +90,11 @@ export type Tool = { [S in Slot]: ToolFor<S> }[Slot];
 
 export type { Slot };
 
-/** Internal registry entry: render context erased so all slot families share one index. */
+/** Render context erased, which lets every slot family share one map. */
 type RegisteredTool = PlacementDescriptor & { slot: string; render: (context: never) => ReactNode };
 
 const bySlot = new Map<string, RegisteredTool[]>();
 
-/** Startup contract check: every visibleTo pair must name a real role of a real channel type. */
 function assertContextRoles(tool: Tool): void {
   for (const pair of tool.visibleTo ?? []) {
     const dot = pair.indexOf('.');
@@ -111,16 +105,13 @@ function assertContextRoles(tool: Tool): void {
   }
 }
 
-/**
- * A tab that data adds to a channel's bar, such as an LTI tool's tab: its id is the `$tool` param and its place in the
- * channel's stored order, its title the caption. A channel cannot hide one: its data decides whether it is there.
- */
+/** A tab that data adds to a channel's bar. `id` is the `$tool` param and its key in the stored order; a channel cannot hide the tab. */
 export interface DataTab {
   id: string;
   title: string;
 }
 
-/** Where a tab that data adds goes while the channel's stored order does not name it: after every declared one. */
+/** Puts a `DataTab` that the channel's stored order does not name after every declared tab. */
 export const dataTabOrder = Number.MAX_SAFE_INTEGER;
 
 onFrontendModuleRegister((module) => {
@@ -133,25 +124,20 @@ onFrontendModuleRegister((module) => {
   }
 });
 
-/** Tools registered for a slot, sorted on `order`, with the section default (50) applied. */
 export function getTools<S extends Slot>(slot: S): (ToolFor<S> & { order: number })[] {
   const registered = bySlot.get(slot) ?? [];
   // Cast: registration erased the render context; the slot key guarantees the family's shape
   return registered.map((tool) => ({ ...tool, order: tool.order ?? 50 })) as (ToolFor<S> & { order: number })[];
 }
 
-/** Descriptors for a slot id known only at runtime; render context erased and `order` left raw. */
+/** For a slot id known only at runtime, with `order` as declared. */
 export function getSlotDescriptors(slot: string): (PlacementDescriptor & { slot: string })[] {
   return bySlot.get(slot) ?? [];
 }
 
-/** What arranging reads of a placement: its id, its default order, the gates and whether a channel can hide it. */
 type Arrangeable = Pick<PlacementDescriptor, 'id' | 'requires' | 'visibleTo' | 'locked'> & { order: number };
 
-/**
- * `arranged` with the `stored` ids it leaves out put back, such as tabs a card could not read: each after the stored id
- * before it, and never ahead of an unshown id stored before it. They keep their stored order; a leading one goes first.
- */
+/** Puts back the `stored` ids that `arranged` lacks, each after every id stored before it; a leading id goes first. */
 export function keepUnshownIds(stored: readonly string[], arranged: readonly string[]): string[] {
   const result = [...arranged];
   let after = -1;
@@ -163,7 +149,7 @@ export function keepUnshownIds(stored: readonly string[], arranged: readonly str
   return result;
 }
 
-/** Ids in `order` first, in that sequence, and the rest after them in declared `order`. */
+/** Items named in `order` first, in its sequence; the rest after them, by `item.order`. */
 function orderByIds<T extends Arrangeable>(items: T[], order: readonly string[]): T[] {
   const rank = new Map<string, number>();
   for (const id of order) if (!rank.has(id)) rank.set(id, rank.size);
@@ -171,7 +157,6 @@ function orderByIds<T extends Arrangeable>(items: T[], order: readonly string[])
   return [...items].sort((a, b) => rankOf(a) - rankOf(b) || a.order - b.order);
 }
 
-/** Resolution inputs a consumer passes for a slot (all optional; absent means unconditioned). */
 export interface ResolvePlacementOptions {
   /** Grants the actor holds; placements declaring `requires` hide without a match. */
   grants?: readonly PlacementGrant[];
@@ -181,37 +166,31 @@ export interface ResolvePlacementOptions {
   slotConfig?: SlotToolsConfig;
 }
 
-/** A channel row as its arrangement reads it: its own layer, and below the organization the layer of the channels above it. */
+/** A channel row's layer and, below the organization, the layer of the channels above it. */
 export interface ArrangedChannel {
   toolsConfig?: ToolsConfig;
-  /** Open to every other field: an `included` without the inherited layer, the organization's, shares no field with it. */
+  /** Open to other fields: the organization's `included` has no `inheritedToolsConfig` and shares no field with this type. */
   included?: { inheritedToolsConfig?: ToolsConfig; [field: string]: unknown };
 }
 
-/**
- * A channel row's arrangement of `slot`: the layer the channels above it store, with its own on top. A row without the
- * inherited layer, such as one cached before it or built by an optimistic create, resolves with its own until refetched.
- */
+/** The inherited layer with the row's layer on top; a row that lacks the inherited layer uses its layer alone until refetched. */
 export const channelSlotConfig = (channel: ArrangedChannel, slot: ChannelSlot): SlotToolsConfig | undefined =>
   stackSlotConfigs(channel.included?.inheritedToolsConfig?.[slot], channel.toolsConfig?.[slot]);
 
-/** Hiding only, no `requires`/`visibleTo` gating: the app's `surfaces` entry hides the id, or the channel's stored config hides an unlocked one. */
+/** Ignores `requires` and `visibleTo`. */
 export function isPlacementHidden(slot: Slot, item: Arrangeable, options: Pick<ResolvePlacementOptions, 'slotConfig'> = {}): boolean {
   if (surfaceArrangement(slot)?.hidden?.includes(item.id)) return true;
   return !item.locked && (options.slotConfig?.hidden ?? []).includes(item.id);
 }
 
-/**
- * The placements of a slot in the order it shows them, channel-hidden ones included: what a channel arranges. The app's
- * `surfaces` entry leaves out the ones it hides and orders the rest, and the channel's stored order applies on top.
- */
+/** A slot's placements in display order, including those the channel hides: the list a channel arranges. */
 export function arrangePlacements<T extends Arrangeable>(slot: Slot, items: T[], slotConfig?: SlotToolsConfig): T[] {
   const { order = [], hidden = [] } = surfaceArrangement(slot) ?? {};
   const shown = items.filter((item) => !hidden.includes(item.id));
   return orderByIds(shown, [...(slotConfig?.order ?? []), ...order]);
 }
 
-/** {@link arrangePlacements} for what a viewer sees: channel-stored hiding (`locked` immune), then `requires`/`visibleTo` leave a placement out. */
+/** `arrangePlacements` narrowed to what a viewer sees. */
 export function resolvePlacementList<T extends Arrangeable>(slot: Slot, items: T[], options: ResolvePlacementOptions = {}): T[] {
   const { grants = [], pairs = [], slotConfig } = options;
 
