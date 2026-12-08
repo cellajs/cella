@@ -1,6 +1,5 @@
 import { getTableName } from 'drizzle-orm';
 import { appConfig, visitorViews } from 'shared';
-import { shareCodeLength } from 'shared/share-link';
 import { entityTables } from '#/tables';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
@@ -18,16 +17,13 @@ function run(): SideEffectBlock {
     (type) => `SELECT tenant_id::varchar, '${type}'::varchar, id FROM public.${getTableName(entityTables[type])} WHERE share_code = p_code`,
   );
   // An app without a shareable type keeps a function that finds nothing: its grant and the verify name it.
-  const body = probes.length > 0 ? probes.join('\n    UNION ALL ') : 'SELECT NULL::varchar, NULL::varchar, NULL::uuid WHERE false';
+  const body = probes.length > 0 ? probes.join('\n  UNION ALL ') : 'SELECT NULL::varchar, NULL::varchar, NULL::uuid WHERE false';
 
   const migrationSql = `-- Share lookup: find_shared_row(code), as the owner of the shareable product tables
 CREATE OR REPLACE FUNCTION public.${findSharedRowFunctionName}(p_code varchar)
 RETURNS TABLE (tenant_id varchar, entity_type varchar, id uuid)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT s.tenant_id, s.entity_type, s.id FROM (
-    ${body}
-  ) AS s(tenant_id, entity_type, id)
-  WHERE p_code ~ '^[0-9][a-z0-9]{${shareCodeLength - 1}}$';
+  ${body};
 $$;
 --> statement-breakpoint
 ALTER FUNCTION public.${findSharedRowFunctionName}(varchar) OWNER TO admin_role;

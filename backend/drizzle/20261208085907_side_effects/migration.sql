@@ -1344,10 +1344,7 @@ CREATE TRIGGER attachments_number_trigger BEFORE INSERT OR UPDATE ON attachments
 CREATE OR REPLACE FUNCTION public.find_shared_row(p_code varchar)
 RETURNS TABLE (tenant_id varchar, entity_type varchar, id uuid)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT s.tenant_id, s.entity_type, s.id FROM (
-    SELECT tenant_id::varchar, 'attachment'::varchar, id FROM public.attachments WHERE share_code = p_code
-  ) AS s(tenant_id, entity_type, id)
-  WHERE p_code ~ '^[0-9][a-z0-9]{11}$';
+  SELECT tenant_id::varchar, 'attachment'::varchar, id FROM public.attachments WHERE share_code = p_code;
 $$;
 --> statement-breakpoint
 ALTER FUNCTION public.find_shared_row(varchar) OWNER TO admin_role;
