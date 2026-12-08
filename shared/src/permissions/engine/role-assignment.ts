@@ -9,11 +9,9 @@ export interface RoleAssignment {
 }
 
 /**
- * Whether the actor may hand out a role on a channel. A role the channel does not declare never passes. A system admin
- * and the channel's least-privileged role always pass. Any other role may not outrank the actor's own role on the
- * channel (`outranks`), unless an elevated role above the channel allows the action, which hands out every role of it.
- * @param allows - Whether a set of the actor's bindings allows the assignment's action on its channel: the engine's
- * decision, which `checkRoleAssignment` computes.
+ * A role the channel does not declare never passes; otherwise a system admin and the least-privileged role pass.
+ * Another role may not outrank the actor's role on the channel unless an elevated role above it allows the action.
+ * @param allows - The engine's decision: whether a subset of the actor's bindings allows the action on the channel.
  */
 export const mayAssignRole = <T extends Binding>(
   bindings: T[],
@@ -31,7 +29,7 @@ export const mayAssignRole = <T extends Binding>(
   const ownRole = bindings.find(onChannel)?.role ?? null;
   if (role === hierarchy.getLeastPrivilegedRole(channelType) || !hierarchy.outranks(channelType, role, ownRole)) return true;
 
-  // Without the actor's rows on the channel, whatever still allows the action comes from an elevated role above it.
+  // Without the actor's bindings on the channel, only an elevated role above it can allow the action.
   const elevatedAbove = (binding: T) => !onChannel(binding) && hierarchy.elevatedGrants.has(`${binding.channelType}:${binding.role}`);
   return allows(bindings.filter(elevatedAbove));
 };

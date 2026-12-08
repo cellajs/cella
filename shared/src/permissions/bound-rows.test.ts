@@ -6,8 +6,7 @@ import type { Access } from './check-access.ts';
 import { getAllDecisions } from './engine/check.ts';
 import type { Binding, RowToCheck } from './engine/types.ts';
 
-// The template's own matrix: admins read and write every attachment, while a bundle reads for its creator alone. A
-// file bound to a bundle must then read for that creator alone, whatever the attachment cells grant.
+// Any admin reads an attachment, only the creator reads a bundle: a bound file reads for the bundle's creator alone.
 const bindings: ProductBinding[] = [{ boundProductType: 'attachment', hostProductType: 'bundle', column: 'bundleId' }];
 const { checkAccess, checkAccessPerRow, checkAccessPerActor } = checksUnderBindings(bindings);
 const channelIds = { organization: 'org1' };

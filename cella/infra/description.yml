@@ -1,26 +1,25 @@
 # yaml-language-server: $schema=../../node_modules/@cellajs/cli/dist/infra-description.schema.json
-# An app keeps its own lines in description.app.yml beside this file. The engine merges that file into this one.
+# An app keeps its own lines in description.app.yml beside this file; the engine merges them into this one.
 general:
-  # The machines' image is a Scaleway marketplace label or a pinned image UUID, with nothing baked in: the agent loads at first boot.
+  # A Scaleway marketplace label or a pinned image UUID, with nothing baked in: the agent loads at first boot.
   compute: { image: docker }
   database: { nodeType: DB-DEV-S, volumeSizeGb: 10 }
   # An open tab of a replaced release may still lazy-load its hashed chunks.
   assets: { retentionDays: 14 }
-  # Each scheduled run is billed: every minute costs about nine euro a month past the free tier, every five stays inside it.
+  # Each run is billed: every minute costs about nine euro a month past the free tier, every five stays inside it.
   schedule: { everyMinutes: { production: 1, staging: 5 } }
 
-# The singleVM host takes on each co-hosted worker's env except these variables, which a process reads as its own:
-# the service it boots, the size of its runtime pool and that pool's client deadline.
+# The singleVM host takes on each co-hosted service's env except these variables, which each process reads as its own.
 processIdentityEnv: [SERVICE, DATABASE_POOL_MAX, DATABASE_CLIENT_DEADLINE_MS]
 
-# A service's `env` sizes its database pool (`DATABASE_POOL_MAX`, `YJS_DATABASE_POOL_MAX`). Every pool's ceiling at
-# rest, plus what the largest overlap of one deploy adds, stays within 87 connections with every service enabled,
-# split or under `singleVM`: Postgres's default `max_connections` of 100, less its 3 reserved slots and 10 for
-# operator sessions. A service of the app's own takes a size by the same rule.
+# A service's `env` sizes its database pool (`DATABASE_POOL_MAX`, `YJS_DATABASE_POOL_MAX`). With every service
+# enabled, split or under `singleVM`, the pools' ceilings at rest plus one deploy's largest overlap stay within 87
+# connections: Postgres's default `max_connections` of 100, less 3 reserved and 10 for operator sessions. An app's own
+# service takes a size by the same rule.
 # A service that serves requests also sets `DATABASE_CLIENT_DEADLINE_MS`: a statement unanswered for 30 s makes its
-# client ask the server after it, so a frozen database ends a request. A working server's statement runs to its end
-# whatever the value, at one ask per deadline. The jobs worker sets none; under `singleVM` its folded handlers share
-# the backend's pool and its value.
+# client ask the server about it, which ends a request on a frozen database. A working server's statement runs to its
+# end whatever the value, at one ask per deadline. The jobs service sets none; under `singleVM` its folded handlers
+# share the backend's pool and value.
 services:
   backend:
     dockerfile: Dockerfile
@@ -38,14 +37,14 @@ services:
     pathPrefix: /api
     s3Access: true
     instanceType: { production: DEV1-S, staging: DEV1-S }
-    # Under `singleVM` this pool also serves the folded jobs, mcp and oauth workers.
+    # Under `singleVM` this pool also serves the folded jobs, mcp and oauth services.
     env: { APP_ORIGIN: '@{frontend.url}', DATABASE_POOL_MAX: '12', DATABASE_CLIENT_DEADLINE_MS: '30000' }
   cdc:
     dockerfile: Dockerfile
     target: cdc
     port: 4001
     startPeriod: 10s
-    # It owns the one PostgreSQL replication slot, which two machines cannot share.
+    # CDC owns the one PostgreSQL replication slot, which two machines cannot share.
     replacementStrategy: stop-first
     instanceType: DEV1-S
     coHosted: true
@@ -112,7 +111,7 @@ services:
     replacementStrategy: start-first
     drainPolicy: requests
     lbRoute: default
-    # Caddy's binary carries this file capability, and exec refuses it without one.
+    # Caddy's binary carries this file capability, and exec refuses the binary without it.
     capabilities: [NET_BIND_SERVICE]
     # The proxy reads no app secret.
     includeStandardEnv: false
@@ -164,7 +163,7 @@ runtimeSecrets:
     generation: random
     rotatable: true
     services: [backend, yjs]
-  # Not rotatable, like the next: it protects stored data, which a new value would leave unreadable or unmatched.
+  # This and the next are not rotatable: a new value would leave the stored data they protect unreadable or unmatched.
   DATA_HASH_SECRET:
     # The store name predates the rename and stays: a deployed value carries over.
     secretName: pii-hash-secret

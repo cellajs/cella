@@ -16,22 +16,15 @@ export interface Binding {
 }
 
 export type RowToCheck = {
-  /** `user`: a person seen through one membership row, its ancestor ids those of the row's channel. @see row-to-check.ts */
+  /** `user`: a person seen through one membership row, with `channelIds` of that row's channel. @see row-to-check.ts */
   entityType: EntityType;
   id?: string;
   /** Creator ID used by the built-in `own` condition. */
   createdBy?: string | null;
   channelIds: AncestorChannelIds;
-  /**
-   * Same-row fields read by row conditions. Row-local rules let the JavaScript check, the compiled SQL and stream
-   * dispatch reach the same decision.
-   * @see row-conditions.ts
-   */
+  /** This row's fields that row conditions read: row-local rules let the JS check, SQL and stream dispatch agree. */
   fields?: Record<string, unknown>;
-  /**
-   * Set by a client for a row the server answered with: a shape without `publishedAt` then reads as published, since
-   * the server serves a draft only to whoever reads it. Absent on the server, where such a row throws.
-   */
+  /** Client-only: a served row without `publishedAt` reads as published; drafts are served only to their readers. */
   served?: true;
 };
 
@@ -45,10 +38,10 @@ export interface PermissionCheckOptions extends HierarchyOverrides {
   isSystemAdmin?: boolean;
   /** Acting actor id (a user or a service account). Required by `own` conditions. */
   actorId?: string;
-  /** The types whose rows a visitor reads with their share code; the `checkAccess*` wrappers inject the configured ones. */
+  /** Types a visitor reads with a row's share code; the `checkAccess*` wrappers inject the configured ones. */
   visitorViews?: VisitorViews;
   /** The share code a visitor presents, read by the `shared` condition; never set beside `actorId`. */
   shareCode?: string;
-  /** The bindings to read, the app's own when absent. A bound row is refused here and decided through its host (`checkAccess` with the host row). */
+  /** Product bindings, the app's own when absent; a bound row is refused here and decided through its host row. */
   productBindings?: readonly ProductBinding[];
 }
