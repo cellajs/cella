@@ -19,7 +19,6 @@ function Probe() {
 
 let root: Root | undefined;
 
-/** Renders the hook with `fetch` answering `response`, and records the links it clicks. */
 function setup(response: Response) {
   vi.stubGlobal(
     'fetch',
