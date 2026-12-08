@@ -12,7 +12,7 @@ The helpers of `frontend/src/query` and the channel mutation options that took t
 
 ## What & why
 
-The helpers read the app's one query client: a call passes none, and `CLIENT_FIRST` in the codemod lists each name. The keys carry their entity type, and `fetchRangeAndPatch` reads the keys a module registered. `fetchAllPages` reads pages of `pageSizeCap` unless told otherwise. `pageQuery` and `createCacheFinder` are gone. The two variables builders stamp the `stx` themselves. An update is queued as its own write, never folded into a queued create, and takes no create keys.
+The helpers read the app's one query client: a call passes none, and `CLIENT_FIRST` in the codemod lists each name. `hasMutationOfRow` and `rowIdsOfMutations` keep theirs. The keys carry their entity type, and `fetchRangeAndPatch` reads the keys a module registered. `fetchAllPages` reads pages of `pageSizeCap` unless told otherwise. `pageQuery` and `createCacheFinder` are gone. The two variables builders stamp the `stx` themselves. An update is queued as its own write, never folded into a queued create, and takes no create keys.
 
 ## Blast radius
 
@@ -36,7 +36,7 @@ pnpm cella align run 20261208T1811-query-call-shapes -- rewrite frontend   # app
 5. A function that answered `prepareProductDelete`'s or `prepareProductUpdate`'s `PreparedVars` answers the variables or `null`, and a branch on `prepared.kind === 'run'` reads that answer.
 6. A `tokenPaging` the report names takes the page size first, and its reader passes the `page` it gets where it called `pageQuery`.
 7. A local only the dropped argument read, such as a test's entity type constant, goes.
-8. A product's keys come from `createProductKeys<Filters>('<type>')`, a channel's and a context entity's from `createEntityKeys`: a product's `list.filtered` takes the organization id first, and a module's own `filtered` override goes.
+8. A product's keys come from `createProductKeys<Filters>('<type>')`, a channel's and a context entity's from `createEntityKeys`: a product's `list.filtered` takes the organization id first, and a module's own `filtered` override goes. The typecheck names it at `registerEntityQueryKeys(keys, …)` and at the `keys` of `productUpdateOptions`.
 9. `ProductKeys`, `EntityQueryKeys` and a module's own keys type are `EntityKeys` from `~/query/lists/create-query-keys`.
 
 ## Verify

@@ -24,8 +24,8 @@ No script: manual. Run `20261208T1810-query-vocabulary` and `20261208T1811-query
 ## Manual steps
 
 1. `syncedListOptions(options, { organizationId, tenantId, channelId })` drops `channelId`.
-2. A range fetch registered through `registerEntityQueryKeys(keys, rangeFetch)` reads the whole organization when its request carries no `channelId`: a sync read passes none, a channel export passes one.
-3. A list that passes its home to `syncedListOptions` may drop `staleTime: syncStaleTime`, the default there; every other synced list keeps the `staleTime` it names.
+2. A range fetch registered through `registerEntityQueryKeys(keys, rangeFetch)` reads the whole organization when its request carries no `channelId`, and passes a `channelId` it gets on as the list's channel filter: a sync read passes none, a channel export passes one. A comment that says a sync read names the channel goes.
+3. A list that passes `{ organizationId, tenantId }` to `syncedListOptions` may drop `staleTime: syncStaleTime`, the default there; every other synced list keeps the `staleTime` it names.
 4. A detail's options that seed `initialData` from the list cache spread `...detailSeed<Row>(type, id)`, which answers the row with the time its list was read.
 5. Delete a module's own retry, wait or toast for a 429 on a read: `apiFetch` holds the read and sends it again.
 6. A channel update of the app's own may drop a list refetch in `onSettled`: the `channel.updated` signal refreshes the lists in every tab.

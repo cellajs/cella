@@ -73,10 +73,7 @@ const versionOneSchema = z.object({
 /** Matches the cap in `streamCatchupBodySchema`: a longer body fails SDK validation, and with it the whole catchup. */
 const maxCatchupViews = 256;
 
-/**
- * Puts every cursor back at 0 and records when the synced cache refetches. Signal versions stay: across
- * an absence they only count up, so the next catchup runs only the handlers of signals sent meanwhile.
- */
+/** Puts every cursor back at 0 and records when the synced cache refetches; signal versions only count up and stay. */
 function resetCursors(state: Pick<SyncStoreState, 'orgs' | 'refetchDueAt'>, refetchDueAt: number): void {
   for (const org of Object.values(state.orgs)) {
     for (const entityType of Object.keys(org.seqs)) org.seqs[entityType] = 0;

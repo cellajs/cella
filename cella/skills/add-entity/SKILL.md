@@ -159,12 +159,14 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
 - `query.ts` from attachment's:
   - `createProductKeys<Filters>('<name>')` and `registerEntityQueryKeys(keys, rangeFetch)`, where
     `rangeFetch` spreads the whole `query` it receives (range, `afterId` and chunk limit) into the list
-    request. Without the registration the first stream event for the type throws; without `rangeFetch`
-    an export leaves the type out as unreadable. A channel entity takes `createEntityKeys`.
+    request and passes the `channelId` it gets as the list's channel filter: a sync read names none and
+    reads the organization, an export of one channel names it. Without the registration the first stream
+    event for the type throws; without `rangeFetch` an export leaves the type out as unreadable. A
+    channel entity takes `createEntityKeys`.
   - The canonical options (one list per parent channel, which sync keeps fresh, read whole through
     `fetchAllPages((page) => …)`), the list options (`tokenPaging(limit, (page, signal) => …)`, whose
     key holds the table's `orderBy` as the route's search holds it, and whose fetch sends it unchanged)
-    and the detail options, which spread `detailSeed('<name>', id)`. Each fetch spreads `page` into its
+    and the detail options, which spread `detailSeed<Row>('<name>', id)`. Each fetch spreads `page` into its
     query and ends in `.then(liveRows)`, which types its rows.
     Both list options are wrapped in `syncedListOptions` (`~/query/lists/synced-list-options`): a list
     read keeps rows with a pending mutation as cached and runs on when the screen that started it
@@ -177,8 +179,14 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
     (`~/query/writes/mutation-variables`), with the stx built when the edit is made and passed in the
     variables. Rows reach the cache through `writeRows` (`~/query/lists/write-rows`), never
     `setQueryData`: a query then keeps its refetch mark. No `onMutate` cancels a list read.
+  - Each hook returns `withVariablesFrom(mutation, toVariables)` (`~/query/writes/prepared-mutation`):
+    its `mutate` takes what the caller knows, and `toVariables` adds the organization and the stx, which
+    the create builds with `createStxForCreate()`.
   - The create shows placeholders from `createOptimisticRow` through `writeRows`, settles with
-    `writeCreatedRows` and rolls back with `removeCreatedRows` (`~/query/writes/product-create`).
+    `writeCreatedRows` and rolls back with `removeCreatedRows` (`~/query/writes/product-create`). Its
+    options name `scope: { id: '<name>' }`, as the update's and the delete's do: an edit queued behind an
+    unsent create is then sent after it. They set `meta: { suppressGlobalErrorToast: true }` and toast
+    through `createResourceError('<name>')`.
   - The update's options come from `productUpdateOptions` and its variables from `productUpdateVariables`
     (`~/query/writes/product-update`). The options take the single request and, where the product has a
     batch route, the batch request: updates queued behind one go as one batch, a row's offline edits as

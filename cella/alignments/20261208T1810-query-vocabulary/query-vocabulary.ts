@@ -12,8 +12,8 @@
  * It moves no file: the upgrade brings the template's files. A second run changes nothing.
  *
  * Usage (from the repo root):
- *   pnpm exec tsx cella/alignments/<id>/query-vocabulary.ts inventory frontend/src cella
- *   pnpm exec tsx cella/alignments/<id>/query-vocabulary.ts rewrite   frontend/src cella
+ *   pnpm exec tsx cella/alignments/<id>/query-vocabulary.ts inventory frontend
+ *   pnpm exec tsx cella/alignments/<id>/query-vocabulary.ts rewrite   frontend
  */
 
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';

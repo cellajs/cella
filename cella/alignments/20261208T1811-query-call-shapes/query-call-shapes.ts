@@ -24,8 +24,8 @@
  * A call of a name the file declares itself is left alone. A second run changes nothing.
  *
  * Usage (from the repo root):
- *   pnpm exec tsx cella/alignments/<id>/query-call-shapes.ts inventory frontend/src
- *   pnpm exec tsx cella/alignments/<id>/query-call-shapes.ts rewrite   frontend/src
+ *   pnpm exec tsx cella/alignments/<id>/query-call-shapes.ts inventory frontend
+ *   pnpm exec tsx cella/alignments/<id>/query-call-shapes.ts rewrite   frontend
  */
 
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
