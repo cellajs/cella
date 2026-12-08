@@ -1,9 +1,8 @@
-import { buildSubjectFromEntity, hierarchy } from 'shared';
+import { hierarchy } from 'shared';
 import type { DbContext, UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import type { MembershipEntity } from '#/lib/module';
-import { loadArchivedChannelIds } from '#/middlewares/guard/archived-channels-cache';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { deleteInvitationTokens, findSystemPowerHolders } from '#/modules/auth/core';
 import { resolveEntity } from '#/modules/entities/entities-queries';
@@ -21,7 +20,7 @@ import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRefusal, tenantRefusalError } from '#/modules/tenants/tenant-serving';
 import { isProvenAccount } from '#/modules/user/user-queries';
 import { accessFrom } from '#/permissions/access';
-import { assertNotArchived } from '#/permissions/archive';
+import { isJoinArchived } from '#/permissions/archive';
 import { mayInvite } from '#/permissions/role-grant';
 import { channelBaseSchema } from '#/schemas/entity-base';
 import { log } from '#/utils/logger';
@@ -107,9 +106,8 @@ export async function handleMembershipInvitationOp(
         tenantId: invitation.tenantId,
       });
       if (!entity) throw new AppError(404, 'not_found', 'error', { entityType: invitation.channelType });
-      // Joining is a write to the channel, which its archive or one above it refuses; the invitation waits for the unarchive.
-      const archivedChannelIds = await loadArchivedChannelIds(txCtx, { tenantId: invitation.tenantId, organizationId: invitation.organizationId });
-      assertNotArchived({ var: { archivedChannelIds } }, 'update', buildSubjectFromEntity(invitation.channelType, entity));
+      // The invitation waits for the unarchive.
+      if (await isJoinArchived(txCtx, entity)) throw new AppError(403, 'channel_archived', 'warn', { entityType: invitation.channelType });
 
       if (!(await senderMayInvite(txCtx, invitation, entity, userId))) {
         await deleteInvitations(txCtx, { ids: [invitation.id] });

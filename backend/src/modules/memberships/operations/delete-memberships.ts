@@ -44,6 +44,7 @@ export async function deleteMembershipsOp(ctx: UserContext, { userIds, channelId
       { channelId, channelType },
       targets.map((target) => countedRole(channelType, target.role)),
       'delete',
+      { ignoreArchive: true },
     );
     return deleteMembershipsByIds(txCtx, { rows: targets.map((target) => ({ id: target.id, heldRole: target.role })) });
   });
