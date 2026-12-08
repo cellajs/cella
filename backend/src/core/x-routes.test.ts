@@ -73,9 +73,9 @@ describe('route helpers', () => {
         { oauth2: ['user:read'] },
       ],
     });
-    // A key or token reaches the route: without a scope it would pass on any key.
+    // A key or token reaches the route: without a scope, any key would pass.
     expect(() => scoped(undefined)).toThrow(/scoped \(get \/\{tenantId\}\/scoped\): an API key or access token reaches it, but it declares no scope/);
-    // The guard decides what reaches the route: security that documents a session alone leaves the key and the token in.
+    // The guard decides who reaches the route: a `security` that lists the session alone still lets a key or token in.
     expect(() => scoped(undefined, [{ cookieAuth: [] }])).toThrow(/an API key or access token reaches it, but it declares no scope/);
   });
 
@@ -131,7 +131,6 @@ describe('route helpers', () => {
       /that request validation answers with/,
     );
 
-    // Positive control: a status no part of the chain answers with.
     expect(route([userGuard], { 204: { description: 'Done' }, ...errors(409) })).not.toThrow();
   });
 
@@ -248,7 +247,6 @@ describe('route helpers', () => {
     expect(guarded([provesNobody])).toThrow(/xGuard does not start with a guard that proves who acts/);
     expect(guarded([provesNobody, userGuard])).toThrow(/xGuard does not start with a guard that proves who acts/);
 
-    // Positive controls: a public route and a signed-in one.
     expect(guarded([publicGuard])).not.toThrow();
     expect(guarded([userGuard])).not.toThrow();
   });
@@ -309,7 +307,6 @@ describe('route helpers', () => {
     expect(await (await app.request('/switched')).json()).toEqual({ status: 404 });
     expect(guardRan).not.toHaveBeenCalled();
 
-    // Positive control: switched on, the guard runs and the route answers.
     appConfig.services.mcp.enabled = true;
     expect((await app.request('/switched')).status).toBe(204);
     expect(guardRan).toHaveBeenCalledOnce();

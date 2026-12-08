@@ -2,10 +2,8 @@ import { intervalOf } from '#/db/retention-rules';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
 /**
- * `remove_due_tenant(id)`: the one delete of a tenant and its organization, for the runtime role holds no DELETE on
- * either table. It runs as `admin_role`, its owner, and deletes only while the tenant is due, its deleted-tenant period
- * or its expiry past, read in the same statement that locks the row. Injected SQL or a lost WHERE in the sweep then
- * removes no tenant that is not due. The period is the config's at generate time, as the retention procedure's are.
+ * `remove_due_tenant` is the only delete of a tenant and its organization: the runtime role holds no DELETE on either.
+ * Dueness is read under the row lock: injected SQL or a lost WHERE in the sweep removes no tenant that is not due.
  */
 async function run(): Promise<SideEffectBlock> {
   const migrationSql = `-- Tenant removal: remove_due_tenant(id), as the owner of tenants and organizations

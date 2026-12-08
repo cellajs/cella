@@ -10,9 +10,8 @@ import { upsertBenchTenant } from './tenant.bench';
 import { LARGE_LIST_READER } from './user-constants';
 
 /**
- * A second tenant and organization with `LIST.rows` attachments and one member, the reader of `full-list-read`. The
- * first organization keeps the size the other scenarios measure. The organization and attachments fall in the bands the
- * core seeds clean up. Where an attachment needs a channel below the organization, the list stays empty.
+ * A second tenant and organization for `full-list-read`: the first organization keeps the size other scenarios measure.
+ * The core seeds' cleanup removes this organization and its attachments by id band.
  */
 registerBenchSeed({
   kind: 'custom',
@@ -48,7 +47,7 @@ registerBenchSeed({
       id: largeListAttachmentId(i),
       tenantId,
       organizationId: LARGE_LIST_ORG_ID,
-      // The app's home names channels of the first organization: a nullable one stays empty here.
+      // The app's home names channels of the first organization: nullable ancestors stay null here.
       ...Object.fromEntries(hierarchy.getNullableAncestors('attachment').map((type) => [appConfig.entityIdColumnKeys[type], null])),
       createdAt: now,
       seq: 0,

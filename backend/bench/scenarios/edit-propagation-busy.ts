@@ -3,7 +3,7 @@ import { attachmentProduct } from '../attachment-requests';
 import { PROPAGATION } from '../config';
 import { PROPAGATION_COUNTERS, PROPAGATION_HISTOGRAMS, runPropagation } from '../sync/propagation';
 
-/** `edit-propagation` without its pauses, while background writers edit other rows at `PROPAGATION_LOAD` edits per second. */
+/** `edit-propagation` without pauses, while background writers edit other rows at `PROPAGATION_LOAD` per second. */
 export default defineScenario({
   description: 'how late an edit reaches a reader while others write',
   counters: PROPAGATION_COUNTERS,

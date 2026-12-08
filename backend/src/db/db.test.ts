@@ -13,10 +13,6 @@ import { runWithLogContext } from '#/utils/logger';
 import '#/modules.app'; // composition root: registers the retention job
 import { overrideConfig } from '../../tests/fixtures';
 
-/**
- * Runs one query binding a fresh value on a pool built with `debug` while the app runs in `mode`, as the API and both
- * workers build theirs, and reports whether stdout received the value.
- */
 async function printsBoundValue(mode: ConfigMode, debug: boolean): Promise<boolean> {
   const restoreMode = overrideConfig(appConfig, { mode });
   const db = createPgConnection(testDatabaseUrl, { max: 1, debug });
@@ -71,7 +67,7 @@ describe('pool health', () => {
   });
 });
 
-// The table owner bypasses RLS: a request never reaches it, while the jobs the API process works under `singleVM` do.
+// The table owner bypasses RLS: no request reaches it, but a job the API process runs under `singleVM` does.
 describe('getAdminDb', () => {
   it('throws inside a request, the seed connection too', async () => {
     const app = new Hono<Env>();

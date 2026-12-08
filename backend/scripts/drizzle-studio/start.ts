@@ -15,9 +15,6 @@ const parentDir = resolve(__dirname, '../..');
 const envFile = resolve(parentDir, '../.env');
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
-/**
- * Start Drizzle Studio programmatically.
- */
 const canListenOnStudioPort = () =>
   new Promise<boolean>((resolve, reject) => {
     const server = createServer();

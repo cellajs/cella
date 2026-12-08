@@ -5,7 +5,7 @@ import { LARGE_LIST_ORG_ID, LARGE_LIST_TENANT_ID, largeListAttachmentId, largeLi
 import { LARGE_LIST_READER } from '../seeds/user-constants';
 import { LIST_COUNTERS, LIST_HISTOGRAMS, runListRead } from '../sync/list-read';
 
-/** `sync/list-read.ts` drives it on the large-list organization (`seeds/large-list.bench.ts`); `LIST_ROWS` and `LIST_READS` shape it. */
+/** Shaped by `LIST_ROWS` and `LIST_READS` in `config.ts`; `seeds/large-list.bench.ts` seeds its organization. */
 export default defineScenario({
   description: 'what a fresh client pays to read a whole large list, as fetchAllPages does',
   counters: LIST_COUNTERS,

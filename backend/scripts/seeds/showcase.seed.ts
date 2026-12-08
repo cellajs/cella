@@ -60,17 +60,17 @@ interface Showcase {
     /** Members per role, the admin and `people` included; generated members take the other seats. */
     roles: Record<string, number>;
     attachments: number;
-    /** The newest attachments the admin has not seen; the others inside the seen window are seen. */
+    /** Newest attachments left unseen, ignored for a hidden `membership`; others in the seen window are seen. */
     unseen?: number;
     /** Email domain of `people`. */
     domain?: string;
-    /** Named members, the rows a members table lists first. A null `lastSeen` never signed in. */
+    /** Named members, the rows a members table lists first; a null `lastSeen` means the person never signed in. */
     people?: { name: string; role: string; mfa: boolean; lastSeen: string | null }[];
   }[];
 }
 type ShowcaseOrganization = Showcase['organizations'][number];
 
-/** What the app's `seedAppShowcase` gets: the organizations in `backend/scripts/seeds/showcase.app.json` order, with their members in place. */
+/** Input of the app's `seedAppShowcase`: the organizations in `showcase.app.json` order, their members inserted. */
 export interface ShowcaseSeeded {
   adminId: string;
   organizations: ReturnType<typeof planOrganization>[];
@@ -87,7 +87,6 @@ const durations = new Map([
   ['y', 31_536_000_000],
 ]);
 
-/** The time `ago` before the run. */
 const timeAgo = (ago: string) => {
   const [, amount, unit] = /^(\d+)([a-z]+)$/.exec(ago) ?? [];
   const ms = unit ? durations.get(unit) : undefined;
@@ -95,7 +94,7 @@ const timeAgo = (ago: string) => {
   return new Date(Date.now() - Number(amount) * ms).toISOString();
 };
 
-/** A time between `from` and now: uniform at `recency` 1, closer to now as it grows. */
+/** A random time between `from` and now: uniform at `recency` 1, nearer now for a higher `recency`. */
 const sinceThen = (from: string, recency = 1) =>
   new Date(Date.now() - (Date.now() - Date.parse(from)) * faker.number.float() ** recency).toISOString();
 
@@ -107,7 +106,7 @@ const organizationRole = (role: string) => {
 
 const slug = (text: string) => slugify(text, { lower: true, strict: true });
 
-/** Refuses a database someone works in: the admin gets factors nobody holds, and the data would mix with theirs. */
+/** Refuses a database someone works in: its admin would get factors nobody holds, and showcase rows would mix in. */
 const refuseOwnDatabase = () => {
   const envFile = new URL('../../../.env', import.meta.url);
   const fileEnv = existsSync(envFile) ? parseEnv(readFileSync(envFile, 'utf8')) : {};
@@ -123,7 +122,7 @@ const refuseOwnDatabase = () => {
   }
 };
 
-/** An organization with its tenant and members, drawn from a faker seeded by its name: a re-seed draws the same ids and people. */
+/** An organization with its tenant and members; a re-seed draws the same ids and people. */
 const planOrganization = (org: ShowcaseOrganization, adminOrder: number) =>
   withFakerSeed(`showcase:${org.name}`, () => {
     const createdAt = timeAgo(org.age);
@@ -185,7 +184,6 @@ const planOrganization = (org: ShowcaseOrganization, adminOrder: number) =>
     return { org, organization, channel, createdAt, adminMembership, members: [...people, ...generated] };
   });
 
-/** Attachments by the organization's members, most of them recent. */
 const planAttachments = (org: ShowcaseOrganization, homes: AttachmentSeedPlacement[], creatorIds: string[], createdAt: string) =>
   withFakerSeed(`showcase:${org.name}:attachments`, () =>
     Array.from({ length: org.attachments }, (_, i) =>
@@ -198,7 +196,7 @@ const planAttachments = (org: ShowcaseOrganization, homes: AttachmentSeedPlaceme
     ),
   );
 
-/** The admin under the showcase name, with MFA on through a passkey and an authenticator app nobody can sign in with. */
+/** Gives the admin the showcase name, and MFA through a passkey and an authenticator app nobody can sign in with. */
 const finishAdmin = async () => {
   const { givenName, familyName, age } = showcase.admin;
   await updateUser(ctx, {
@@ -222,7 +220,7 @@ const finishAdmin = async () => {
   await insertTotp(ctx, { userId: adminId, secret: randomKey(), lastUsedStep });
 };
 
-/** Leaves the newest `unread` mentions of the admin unread and the others read, whatever the notification seed drew. */
+/** Leaves only the admin's newest `unread` notifications unread, overriding what the notification seed drew. */
 const readAllBut = async (unread: number) => {
   const newest = await db
     .select({ id: notificationsTable.id })
@@ -237,11 +235,7 @@ const readAllBut = async (unread: number) => {
     .where(eq(notificationsTable.userId, adminId));
 };
 
-/**
- * Seeds the curated dataset of `backend/scripts/seeds/showcase.app.json` that the marketing screenshots show, in place of the random seed:
- * a dozen organizations, their members and attachments, the app's own rows (`showcase.app.ts`), the admin's menu, unseen
- * counts and inbox, and MFA. Runs only when named, on an empty throwaway database.
- */
+/** Seeds the curated `showcase.app.json` dataset the marketing screenshots show, in place of the random seed. */
 export const showcaseSeed = async () => {
   const [existing] = await db.select({ id: organizationsTable.id }).from(organizationsTable).limit(1);
   if (existing) throw new Error('The showcase seeds an empty database: this one holds organizations.');
@@ -257,7 +251,7 @@ export const showcaseSeed = async () => {
     const planned = planOrganization(org, 1 + index * 10);
     const { organization, channel, adminMembership, members } = planned;
 
-    // A listed kind: the system panel's organization list, which a shot frames, shows only those. This seed reaches only a testbed.
+    // Kind `live`: the system panel lists only organizations of a listed kind, and this seed runs only on a testbed.
     await db.insert(tenantsTable).values({ id: channel.tenantId, name: org.name, kind: 'live', createdBy: adminId });
     await db.insert(organizationsTable).values(organization);
     await insertUsers(ctx, { users: members.map(({ user }) => user) });
@@ -284,7 +278,6 @@ export const showcaseSeed = async () => {
     );
     await db.insert(attachmentsTable).values(records);
 
-    // The newest attachments stay unseen in the admin's menu; the window's others count as seen
     const productType = 'attachment';
     if (adminMembership && isSeenTracked(productType)) {
       const seen = records

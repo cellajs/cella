@@ -17,7 +17,6 @@ export const CATCHUP_COUNTERS = [
 export const CATCHUP_HISTOGRAMS = [...SYNC_HISTOGRAMS, 'sync.catchup_ms', 'sync.caught_up_ms', 'sync.all_caught_up_ms'] as const;
 type CatchupVu = Vu<(typeof CATCHUP_COUNTERS)[number], (typeof CATCHUP_HISTOGRAMS)[number]>;
 
-/** Rows the writer spreads its edits over while the clients are away. */
 const editedRows = 50;
 /** A spread catchup reads its gap within the server's window, which reaches tens of seconds. */
 const caughtUpWithinMs = 90_000;
@@ -27,9 +26,8 @@ const witnessUser = 1;
 const firstClientUser = 2;
 
 /**
- * Every client drops its stream at once, as a deploy ends them, while a writer edits and a witness stays connected.
- * The witness proves the edits went out and the cursors prove the clients missed them; then all reconnect together,
- * catch up and read the gap. Caught up means a client's cursor reached the witness's, with no read left.
+ * Every client drops its stream at once, like in a deploy, and reconnects after a writer's edits.
+ * A client has caught up when its cursor reaches the connected witness's cursor and no read is left.
  */
 export async function runCatchup(
   vu: CatchupVu,
@@ -65,8 +63,7 @@ export async function runCatchup(
       written.set(product.rowId(row), value);
     }
 
-    // The outage is proven: the witness holds every row's last value while no reader moved its cursor. A frame names a
-    // row once per interval, with its latest change: the witness is judged by what it holds, not by each edit heard.
+    // A frame names a row once per interval with its latest change: the witness is judged by the values it holds.
     const witnessed = () => [...written].every(([id, value]) => witness.rows.get(id) === value);
     if ((await waitFor(() => witnessed() && !witness.busy, caughtUpWithinMs)) === null) throw new Error('the witness never held every written row');
     const target = witness.cursor ?? 0;

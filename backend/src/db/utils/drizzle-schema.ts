@@ -14,12 +14,7 @@ type Served<T extends Table, TRefine extends Refine<T> | undefined> = z.ZodObjec
   Omit<BuildSchema<'select', T['_']['columns'], TRefine, Coerce>['shape'], UnservedColumnsOf<T>>
 >;
 
-/**
- * Select schema minus the columns no response carries (`UnservedColumnsOf`): a response schema built on a table never
- * carries its hash, its secret or a search column only the server reads. The omit is derived, not remembered per
- * schema. A hand `.omit()` of such a column is a type error, since the key is already gone. `refine` is drizzle-zod's
- * per-column override.
- */
+/** Select schema minus `UnservedColumnsOf`: no response built on it carries a hash, secret or server-only column. */
 export function createSelectSchema<T extends Table>(table: T): Served<T, undefined>;
 export function createSelectSchema<T extends Table, TRefine extends Refine<T>>(
   table: T,

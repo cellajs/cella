@@ -23,7 +23,7 @@ const previewStatics: MemberInviteWithTokenStatic = {
 };
 const previewRecipient = { inviteLink: 'https://example.com/invite' };
 
-/** For an address without an account, which needs the token and is greeted by no name; an account gets member-invite. */
+/** Invites an address without an account, by token and without a greeting; an account gets member-invite. */
 export const memberInviteWithTokenEmail = defineEmailTemplate<MemberInviteWithTokenStatic, MemberInviteWithTokenRecipient>()({
   translate(lng, { senderName, senderEmail, entityName, organizationName, role }) {
     const scope = organizationScope(organizationName);

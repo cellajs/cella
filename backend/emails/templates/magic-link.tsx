@@ -8,7 +8,7 @@ interface MagicLinkStatic {
   /** The account's name; empty for a sign-up, which greets no one. */
   name: string;
   isNewUser: boolean;
-  /** A sign-up for an address with a pending invitation: the link completes it. */
+  /** A sign-up for an address with a pending invitation: the link completes the invitation. */
   invited: boolean;
 }
 

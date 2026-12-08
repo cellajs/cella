@@ -8,11 +8,7 @@ import {
 } from '#/db/immutability-triggers';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
-/**
- * Creates identity-immutability and admin-only write triggers from the shared registry.
- * Keep functions and trigger names unified there: one missing function rolls back every trigger
- * in this exception-handled block while surfacing only a notice.
- */
+/** Function and trigger names come from the shared registry: one missing function rolls back every trigger below. */
 async function run(): Promise<SideEffectBlock> {
   const functionsSql = allImmutabilityFunctionsSQL.join('\n--> statement-breakpoint\n');
 

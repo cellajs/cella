@@ -37,7 +37,7 @@ const inboxTypes: AccountSecurityType[] = [
 interface AccountSecurityStatic {
   name: string;
   type: AccountSecurityType;
-  /** Values the type's text names; a `timestamp` (an ISO moment) and a `duration` (seconds) show in the reader's language. */
+  /** Values the type's text names; `timestamp` (ISO) and `duration` (seconds) show in the reader's language. */
   details?: Record<string, string | number>;
 }
 
@@ -56,7 +56,7 @@ export const accountSecurityEmail = defineEmailTemplate<AccountSecurityStatic>()
       previewText: i18n.t('backend:email.account_security.preview', { ...baseProps, name, ...plainText }),
       headerHtml: i18n.t(`backend:email.account_security.${type}.title`, baseProps),
       hiText: forAccountHolder && name ? i18n.t('backend:email.hi', { lng, name, ...plainText }) : '',
-      // Details can carry request-derived text (route, browser, names); the body renders as HTML, so they stay escaped.
+      // Details stay escaped: they can carry request-derived text, and the body renders as HTML.
       bodyHtml: i18n.t(`backend:email.account_security.${type}.text`, { ...baseProps, ...values }),
       endingHtml: forAccountHolder ? endingFor(lng, 'secure') : undefined,
       supportText: i18n.t('backend:email.support_email', { lng }),

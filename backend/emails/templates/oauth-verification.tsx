@@ -8,7 +8,7 @@ interface OAuthVerificationStatic {
   verificationLink: string;
   providerEmail: string;
   providerName: string;
-  /** A sign-up whose account is created at the click; otherwise a provider account connecting to an existing one. */
+  /** A sign-up whose account the click creates; false connects the provider account to an existing account. */
   isNewUser: boolean;
 }
 

@@ -84,6 +84,6 @@ export const emailPreviewList: EmailPreview[] = emailPreviewNames.flatMap((name)
 /** A preview as the index and `/list` name it: `<name>`, or `<name>?variant=<variant>`. */
 export const previewPath = ({ name, variant }: Pick<EmailPreview, 'name' | 'variant'>) => (variant ? `${name}?variant=${variant}` : name);
 
-/** The sample data of a template's default preview, or of the variant named; undefined for a variant it does not declare. */
+/** A template's default sample data, or the named variant's; undefined for an undeclared variant. */
 export const previewData = (name: EmailPreviewName, variant?: string) =>
   emailPreviewList.find((preview) => preview.name === name && preview.variant === variant)?.data;

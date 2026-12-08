@@ -3,10 +3,7 @@ import type { MergePatch } from '#/utils/merge-patch';
 import { type BenchSeedContext, registerBenchSeed } from '../registry';
 import { TENANT_ID } from './ids';
 
-/**
- * Upserts a bench tenant without an attachment cap and with a points budget no scenario spends. The seeded attachments
- * pass the default attachment cap, which refuses every create past it.
- */
+/** Lifts the attachment cap, which the seeded attachments exceed, and sets a points budget no scenario spends. */
 export async function upsertBenchTenant(pool: BenchSeedContext['pool'], id: string, name: string, now: string): Promise<void> {
   const patch = { quotas: { attachment: 'unlimited' }, rateLimits: { apiPointsPerHour: 10_000_000 } } satisfies MergePatch<Restrictions>;
   const restrictions = JSON.stringify(patch);

@@ -11,10 +11,10 @@ import '#/modules.app'; // composition root: the queues to create are declared o
 import { durationSuffix, timestamp } from '#/utils/console';
 import { jobsGrantsSql } from '../migrations/10-jobs.migration';
 
-/** Ceiling for the index builds a pg-boss upgrade runs in the background before this returns. */
+/** Ceiling on the wait for the background index builds of a pg-boss upgrade. */
 const BAM_WAIT_MS = 10 * 60 * 1000;
 
-/** Waits for pg-boss's background index builds (part of a schema upgrade) so the owner finishes them here, not a runtime role later. */
+/** Waits for pg-boss's background index builds so the owner finishes them, not a runtime role later. */
 async function waitForBackgroundMigrations(boss: PgBoss): Promise<void> {
   const deadline = Date.now() + BAM_WAIT_MS;
   for (;;) {
@@ -29,10 +29,8 @@ async function waitForBackgroundMigrations(boss: PgBoss): Promise<void> {
 }
 
 /**
- * Refuses to start pg-boss over rows the runtime role could have written for the owner to run: a `bam` command not
- * completed, which starting runs, or a queue whose `table_name` is no name pg-boss derives, which an upgrade formats
- * into DDL. The runtime may still insert a queue (`create_queue`), and before the job store grant diet it could write
- * `bam`. A release that timed out waiting also leaves a command, which an operator reads before deleting it.
+ * Refuses to start pg-boss as owner over a row the runtime role could have written for the owner to run.
+ * Such a row is a `bam` command not completed, or a queue whose `table_name` pg-boss would not derive.
  * @throws Naming each command and queue.
  */
 async function refuseRuntimeWrittenCommands(): Promise<void> {
@@ -48,11 +46,7 @@ async function refuseRuntimeWrittenCommands(): Promise<void> {
   throw new Error(`job store: refusing to install over rows the owner would run: ${rows.map((row) => row.found).join('; ')}`);
 }
 
-/**
- * Installs or upgrades the job store as the table owner (admin DSN), creates every declared queue,
- * then grants the runtime role: runtime processes only ever need `migrate: false`. Runs
- * after the schema migrations: from the migrate companion and `pnpm seed`. Idempotent.
- */
+/** Installs or upgrades the job store as table owner; runtime processes run pg-boss with `migrate: false`. */
 export async function installJobsSchema(): Promise<void> {
   if (!env.DATABASE_ADMIN_URL) throw new Error('DATABASE_ADMIN_URL is required to install the job store');
   const startedAt = performance.now();

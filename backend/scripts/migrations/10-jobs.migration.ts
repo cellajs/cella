@@ -4,17 +4,13 @@ import type { SideEffectBlock, SideEffectProducer } from '../types';
 /** `queue` columns that name a queue's table or fix its shape. */
 const ownerOnlyQueueColumns = ['name', 'policy', 'partition', 'table_name'];
 
-/** pg-boss functions the runtime calls: the clock, and `create_queue`, which the scheduler runs at every start. */
+/** pg-boss functions the runtime calls; the scheduler runs `create_queue` at every start. */
 const runtimeFunctions = ['job_now', 'create_queue'];
 
 /**
- * Privileges the runtime role needs on the job store, then a check that it holds nothing more. The runtime only reads
- * `bam`, updates no column of {@link ownerOnlyQueueColumns} and executes only {@link runtimeFunctions}; the release
- * verify refuses it TRUNCATE. The installer (`install-jobs-schema.ts`) runs every `bam` command as the owner, an upgrade
- * formats `queue.table_name` into owner DDL, and `job_table_run` executes its argument. The queue insert `create_queue` needs
- * stays, and the installer refuses a `table_name` pg-boss would not derive. Default privileges cover the tables pg-boss
- * creates later. Skips when the schema does not exist yet: the installer applies the same grants right after it.
- * @param schema - The pg-boss schema name.
+ * Grants the runtime role what it needs on the job store, then checks that it holds nothing more.
+ * The runtime role only reads `bam`, updates no column of `ownerOnlyQueueColumns` and executes only `runtimeFunctions`.
+ * Skips before the schema exists: the installer (`install-jobs-schema.ts`) applies the same grants right after it.
  * @throws When `runtime_role` still holds a privilege the check lists, through PUBLIC or a role it is a member of.
  */
 export function jobsGrantsSql(schema: string): string {

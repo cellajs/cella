@@ -7,15 +7,12 @@ import type enErrorApp from '../../../shared/locales/en/error.app.json';
 import type enError from '../../../shared/locales/en/error.json';
 
 type ErrorSchemaType = z.infer<typeof apiErrorSchema>;
-/**
- * The statuses an `AppError` carries: a documented error code, 410 (the Yjs relay's internal route: the entity is gone)
- * or a server error.
- */
+/** A documented error code, 410 for the Yjs relay's internal route when the entity is gone, or a server error. */
 export type AppErrorStatus = ErrorCode | 410 | 500 | 503;
-/** The extension members of the error body, each a top-level member beside the ones the body sets itself. */
+/** Extension members of the error body, each written at its top level. */
 type ErrorMeta = Record<string, z.infer<typeof errorMemberValueSchema>> &
   Partial<Record<ProblemMember, never>> & {
-    /** The token a refusal is about; a redirect passes it to the error page, which can offer a new link. Never a secret. */
+    /** The token a refusal is about, passed to the error page on a redirect: never a secret. */
     tokenId?: string;
   };
 /** A key of `error.json`: an error type the template throws. */
@@ -29,12 +26,10 @@ export type ErrorKey = TemplateErrorKey | Exclude<keyof typeof enErrorApp, `${st
  */
 export const errorTitle = (type: ErrorKey, status: number) => i18n.t(type, { ns: 'error', defaultValue: STATUS_CODES[status] ?? 'Error' });
 
-/** The label of an entity type, as a `{{resource}}` slot takes it. */
 const resourceLabel = (entityType: string) => i18n.t(entityType, { ns: 'c', defaultValue: entityType });
 
 /**
- * The title and text a page shows for an error about an entity type, as the frontend shows them: the type's
- * `resource_` form with the type's label, where the locale has one.
+ * The title and text of an error about an entity type, in the error type's `resource_` form, matching the frontend.
  * @returns Null without an entity type or without that form; a null `text` where the form has no text of its own.
  */
 export const resourceErrorTexts = (type: ErrorKey, entityType?: string) => {
@@ -48,13 +43,13 @@ type AppErrorOpts = {
   entityType?: ErrorSchemaType['entityType'];
   meta?: ErrorMeta;
   originalError?: Error;
-  /** Redirect to the error page in every mode, tests included; a route that answers 302 redirects on its own outside tests. */
+  /** Redirect to the error page in every mode, tests included; a 302 route redirects outside tests on its own. */
   willRedirect?: boolean;
-  /** The body's `detail`: what went wrong at this throw, in place of the type's text. A 5xx's reaches a client in development and test only. */
+  /** The body's `detail`, in place of the type's text; on a 5xx it reaches a client only in development and test. */
   message?: ErrorSchemaType['detail'];
 };
 
-/** Custom error class for structured API errors with i18n support; `name` is the type's title, `message` the detail. */
+/** A structured API error; `name` is the type's title and `message` the detail. */
 export class AppError extends Error {
   override name: Error['name'];
   status: AppErrorStatus;
@@ -66,9 +61,9 @@ export class AppError extends Error {
 
   constructor(status: AppErrorStatus, type: ErrorKey, severity: ErrorSchemaType['severity'], opts?: AppErrorOpts) {
     const title = errorTitle(type, status);
-    // Without an entity type the slot reads empty in either form, never as its braces, as the frontend renders it.
+    // Without an entity type the slot reads empty, never as its braces, matching the frontend.
     const resource = opts?.entityType ? resourceLabel(opts.entityType) : '';
-    // Passed to `super`, the cause stays non-enumerable as on a native error, so a log line never copies a library's plain-object cause.
+    // Passed to `super`, the cause stays non-enumerable: a log line never copies a library's plain-object cause.
     super(opts?.message ?? i18n.t(`${type}.text`, { ns: 'error', defaultValue: title, resource }), { cause: opts?.originalError?.cause });
 
     this.name = title;

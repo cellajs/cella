@@ -19,15 +19,15 @@ import { TOTAL_USERS } from './seeds/user-constants';
 import { type DbCounters, startStackSampler, type WindowSummary, walBytesBetween } from './stack-sampler';
 import { createSyncClient, type SyncClient, waitFor } from './sync/client';
 
-/** Message types on the relay socket: y-websocket's sync, and the relay's own `Generation` and `Saved` (yjs/src/constants.ts). */
+/** Message types on the relay socket, as yjs/src/constants.ts declares them. */
 const MESSAGE = { sync: 0, generation: 4, saved: 5 } as const;
 const SYNC = { step2: 1, update: 2 } as const;
-/** The relay's log channel: every append notifies there since release 2, so a listener counts the relay's pg_notify volume. */
+/** Every relay log append notifies here (relay release 2 on): a listener counts the relay's pg_notify volume. */
 const LOG_CHANNEL = 'yjs_log';
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz     ';
-/** Typing before this point warms the stack up: DB rates and CPU are read from the rest of the window. */
+/** DB rates and CPU are read from typing after this warm-up. */
 const WARMUP_MS = 10_000;
-/** pg_stat counters reach pg_stat_* when a backend idles, at least every ten seconds: the tail snapshot waits past that. */
+/** A backend's counters reach pg_stat_* when it idles, at least every ten seconds: the tail snapshot waits longer. */
 const STATS_FLUSH_MS = 12_000;
 
 export interface YjsTypingOptions {
@@ -37,18 +37,15 @@ export interface YjsTypingOptions {
   keystrokeMs: [number, number];
   sseViewers: number;
   docOffset: number;
-  /**
-   * Documents start typing spread over this window, by default the relay's compaction max wait: started together, every
-   * document materializes in the same second, every ten seconds, which people opening documents at their own time never do.
-   */
+  /** Documents start typing spread over this window, by default the relay's compaction max wait. */
   staggerMs: number;
-  /** First bench user of the run; every client and SSE viewer is a user of its own, as in a real team. */
+  /** First bench user of the run; every client and SSE viewer is a separate user. */
   userOffset: number;
   /** Longest wait after typing for every edit to be saved, converged and written to the entity row. */
   settleMs: number;
 }
 
-/** The scenario shape from YJS_* variables; a short run shrinks it to a smoke run. */
+/** The scenario from YJS_* variables; `short` shrinks it to a smoke run. */
 export function yjsTypingOptions(short: boolean): YjsTypingOptions {
   const base = { docOffset: YJS_TYPING.docOffset, staggerMs: YJS_TYPING.staggerS * 1000, userOffset: 600, keystrokeMs: YJS_TYPING.keystrokeMs };
   if (short) return { ...base, docs: 2, typers: 2, durationMs: 5000, sseViewers: 1, settleMs: 20_000 };
@@ -78,7 +75,6 @@ type Percentiles = Pick<Distribution, 'count' | 'p50' | 'p95' | 'p99' | 'max'>;
 
 type Phase = 'setup' | 'typing' | 'settle';
 
-/** Shared state of one run: what the clients measure, and counters by name. */
 interface RunState {
   sink: YjsTypingSink;
   phase: Phase;
@@ -115,7 +111,6 @@ async function mintToken(http: Vu['http'], docIndex: number, userIndex: number):
   return (res.json() as z.output<typeof yjsTokenResponseSchema>).token;
 }
 
-/** Runs `fn` over `items`, `limit` at a time. */
 async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const results: R[] = new Array(items.length);
   let next = 0;
@@ -140,7 +135,7 @@ function syncSubtype(data: unknown): number | null {
 
 /** A `ws` socket that stamps every Step2 and Update frame it sends, which the relay answers with `Saved` in order. */
 function ledgerSocket(ledger: Pick<Client, 'unsaved' | 'sockets'>) {
-  // ws implements the WHATWG socket y-websocket takes, which @types/ws does not declare; ws stays for its handshake errors, which carry the HTTP status.
+  // @types/ws does not declare the WHATWG socket ws implements. ws stays for handshake errors with the HTTP status.
   const Base = WebSocket as unknown as typeof globalThis.WebSocket;
   return class LedgerSocket extends Base {
     constructor(url: string | URL, protocols?: string | string[]) {
@@ -159,7 +154,7 @@ function ledgerSocket(ledger: Pick<Client, 'unsaved' | 'sockets'>) {
 
 function openClient(run: RunState, role: Client['role'], docIndex: number, token: string): Client {
   const doc = new Y.Doc();
-  // The socket class takes the ledger before the provider exists; the client is that same object, completed with the provider.
+  // The socket class needs the ledger before the provider exists: the client extends that same object.
   const ledger: Pick<Client, 'unsaved' | 'sockets'> = { unsaved: [], sockets: 0 };
   const provider = new WebsocketProvider(YJS_URL, attachmentId(docIndex), doc, {
     connect: false,
@@ -191,7 +186,7 @@ function openClient(run: RunState, role: Client['role'], docIndex: number, token
     bump(run, `yjs.connection_error${status ? `.${status}` : ''}`);
   });
   if (role === 'viewer') {
-    // The viewer receives every typer's characters: each one's delay from its keystroke is the peer latency.
+    // A character's delay from its keystroke to the viewer is the peer latency.
     doc.on('update', (update: Uint8Array, origin: unknown) => {
       if (origin !== provider || run.phase === 'setup') return;
       const now = performance.now();
@@ -229,10 +224,7 @@ function paragraphOf(doc: Y.Doc): { paragraph: Y.XmlElement | null; text: Y.XmlT
 
 const liveText = (client: Client) => paragraphOf(client.doc).text?.toString() ?? '';
 
-/**
- * Gives the document a text node to type into: in the seeded empty paragraph, or, in an empty fragment (a relay that
- * seeds nothing for an empty description), in the first block BlockNote creates there, as the relay's own seed has it.
- */
+/** Adds a text node to type into: in the seeded paragraph, or in a new block shaped like the relay's seed. */
 function prepareParagraph(doc: Y.Doc): void {
   const { paragraph, text } = paragraphOf(doc);
   if (text) return;
@@ -282,7 +274,7 @@ interface Typer {
   timer?: ReturnType<typeof setTimeout>;
 }
 
-/** One keystroke at the typer's own cursor, stamped for the viewer, with the cursor in awareness as an editor moves it. */
+/** One keystroke at the typer's cursor, which it also publishes in awareness like an editor does. */
 function typeOnce(run: RunState, typer: Typer): void {
   const { doc, provider } = typer.client;
   const position = Y.createAbsolutePositionFromRelativePosition(typer.cursor, doc);
@@ -296,10 +288,7 @@ function typeOnce(run: RunState, typer: Typer): void {
   run.sink.keystroke();
 }
 
-/**
- * One user on the app's SSE stream, counting attachment change frames per phase, as a non-editing viewer sees them. Under
- * load CDC batches changes of one scope into one frame (its `rows`), so frames are fewer than writes.
- */
+/** Counts one user's attachment change frames per phase: under load CDC batches changes into one frame's `rows`. */
 function watchStream(run: RunState, userIndex: number): SyncClient {
   return createSyncClient({
     client: run.sink.client(),
@@ -325,7 +314,7 @@ async function fetchJson<T>(url: string): Promise<T | null> {
   }
 }
 
-/** The CDC worker's metrics cover a rolling minute: no cumulative count, so events are counted as the activity rows CDC writes. */
+/** CDC's metrics cover a rolling minute with no cumulative count: the run counts CDC's activity rows. */
 interface CdcHealth {
   metrics?: { throughput?: number; processingLatency?: { p95?: number } };
 }
@@ -349,7 +338,7 @@ export interface YjsTypingReport {
   notify: { perSec: number; total: number; probeDelayMs: Percentiles };
   materialize: { perMin: number; total: number; gapMedianS: number; gapMaxS: number; docsNeverWritten: number; tail: number };
   sse: { viewers: number; perSec: number; total: number; tail: number };
-  /** Activity rows CDC wrote for the run's documents, one per entity change: `typing` while typing, `events` through the tail. */
+  /** Activity rows CDC wrote for the run's documents: `typing` while typing, `events` through the tail. */
   cdc: { typing: number; events: number; perSec: number; p95MaxMs: number; throughputMax: number };
   db: {
     commitsPerSec: number;
@@ -377,11 +366,7 @@ export interface YjsTypingReport {
 
 const perSec = (n: number, ms: number) => (ms > 0 ? n / (ms / 1000) : 0);
 
-/**
- * Per document, the seconds from its first keystroke to its first write while typing, between its writes, and from the
- * last one to typing end: how long the entity row stayed behind the live document. `never` counts the documents
- * without one.
- */
+/** Seconds the entity row stayed behind each live document; `never` counts documents with no write while typing. */
 function gapsWhileTyping(writes: { id: string; at: number; phase: Phase }[], starts: Map<string, number>, typingEnd: number) {
   const gaps: number[] = [];
   let never = 0;
@@ -408,13 +393,7 @@ function counterDeltas(from: DbCounters, to: DbCounters) {
   return { tables, ms: to.at - from.at };
 }
 
-/**
- * Collaborative typing over the Yjs relay: `docs` attachments, each with `typers` real y-websocket clients typing one
- * character every `keystrokeMs` and one idle viewer, plus users on the SSE stream. Measures the keystroke-to-peer and
- * keystroke-to-`Saved` latency, the relay's pg_notify volume and delivery delay, materializations and the CDC and SSE
- * fan-out they cause, the stack's CPU, memory and DB connections, and whether every edit was saved, converged and
- * written to the entity row after typing stops.
- */
+/** Typing over the Yjs relay: per document `typers` clients and one idle viewer, plus users on the SSE stream. */
 export async function runYjsTyping(options: YjsTypingOptions, sink: YjsTypingSink): Promise<YjsTypingReport> {
   const { docs, typers, durationMs, keystrokeMs, sseViewers, docOffset, staggerMs, userOffset, settleMs } = options;
   const usersNeeded = docs * (typers + 1) + sseViewers;
@@ -446,8 +425,7 @@ export async function runYjsTyping(options: YjsTypingOptions, sink: YjsTypingSin
   const loopLag = monitorEventLoopDelay({ resolution: 10 });
   loopLag.enable();
 
-  // A listener of our own counts every notification on the relay's channel; a probe notifies on it twice a second
-  // and times its own delivery, which waits behind the relay's notifications at commit.
+  // Counts the relay's notices and times a probe's notice, whose delivery queues behind the relay's notices at commit.
   const listener = new pg.Client({ connectionString: DB_URL });
   await listener.connect();
   await listener.query(`LISTEN ${LOG_CHANNEL}`);
@@ -466,7 +444,7 @@ export async function runYjsTyping(options: YjsTypingOptions, sink: YjsTypingSin
   const viewers = Array.from({ length: sseViewers }, () => watchStream(run, nextUser++));
   await Promise.all(viewers.map((viewer) => viewer.connect()));
 
-  // Materializations: each one writes the attachment row, so a changed updated_at between polls is one.
+  // A materialization writes the attachment row: a changed updated_at between polls counts as one materialization.
   const ids = docIndexes.map((d) => attachmentId(d));
   const writtenAt = new Map<string, number>();
   const writes: { id: string; at: number; phase: Phase }[] = [];
@@ -512,7 +490,7 @@ export async function runYjsTyping(options: YjsTypingOptions, sink: YjsTypingSin
     }
   })();
 
-  // Connect every client, a few milliseconds apart as people open a document, and wait for each first sync.
+  // Clients connect a few milliseconds apart, like people opening a document.
   process.setMaxListeners(Math.max(process.getMaxListeners(), plan.length + 20));
   const clients: Client[] = [];
   for (const [i, p] of plan.entries()) {
@@ -524,14 +502,13 @@ export async function runYjsTyping(options: YjsTypingOptions, sink: YjsTypingSin
   const syncWait = await waitFor(() => clients.every((c) => c.provider.synced), 60_000);
   if (syncWait === null) bump(run, 'yjs.setup_unsynced', clients.filter((c) => !c.provider.synced).length);
 
-  // The first typer of each document gives it a text node, and everyone waits for it.
   const byDoc = new Map<number, Client[]>();
   for (const c of clients) byDoc.set(c.docIndex, [...(byDoc.get(c.docIndex) ?? []), c]);
   for (const docClients of byDoc.values()) prepareParagraph(docClients[0].doc);
   const paragraphWait = await waitFor(() => clients.every((c) => paragraphOf(c.doc).text !== null), 15_000);
   if (paragraphWait === null) bump(run, 'yjs.setup_unsynced_paragraph', clients.filter((c) => paragraphOf(c.doc).text === null).length);
 
-  // A typer whose paragraph never arrived sits the run out, counted above, so the run still tears down.
+  // A typer whose paragraph never arrived sits the run out (counted above), and the run still tears down.
   const typing: Typer[] = clients
     .filter((c) => c.role === 'typer')
     .flatMap((client) => {
@@ -542,7 +519,6 @@ export async function runYjsTyping(options: YjsTypingOptions, sink: YjsTypingSin
   for (const typer of typing)
     typer.client.provider.awareness.setLocalStateField('user', { name: `bench ${typer.client.doc.clientID}`, color: '#888888' });
 
-  // Typing: every typer at its own random pace, until the duration ends.
   const startCounters = await sampler.counters();
   const typingStart = performance.now();
   const typingStartEpoch = Date.now();
@@ -555,7 +531,6 @@ export async function runYjsTyping(options: YjsTypingOptions, sink: YjsTypingSin
       schedule(typer);
     }, delay);
   };
-  // Each document's typers start together, documents spread over the stagger window.
   const stagger = Math.min(staggerMs, durationMs / 4);
   const docStarts = new Map(docIndexes.map((d, i) => [attachmentId(d), typingStart + (stagger * i) / docs]));
   for (const typer of typing) {
@@ -565,7 +540,7 @@ export async function runYjsTyping(options: YjsTypingOptions, sink: YjsTypingSin
 
   const prober = new pg.Client({ connectionString: DB_URL });
   await prober.connect();
-  // A probe still waiting to commit skips the next tick, counted, so one connection never queues queries.
+  // A tick skips while the last probe waits to commit (counted): the one connection never queues queries.
   let probing = false;
   const probeTimer = setInterval(() => {
     if (probing) return bump(run, 'notify.probe_skipped');
@@ -584,7 +559,6 @@ export async function runYjsTyping(options: YjsTypingOptions, sink: YjsTypingSin
   const steadyEpoch = Date.now();
   await sleep(durationMs - warmupMs);
 
-  // Typing stops: every edit must be saved, converge on every client and reach the entity row.
   run.phase = 'settle';
   for (const typer of typing) clearTimeout(typer.timer);
   clearInterval(probeTimer);
@@ -612,13 +586,12 @@ export async function runYjsTyping(options: YjsTypingOptions, sink: YjsTypingSin
   const tailWait = STATS_FLUSH_MS - (performance.now() - typingStart - typingMs);
   if (tailWait > 0) await sleep(tailWait);
   const tailCounters = await sampler.counters();
-  // pg_stat counters lag a backend that went idle by up to ten seconds, so CDC's activity rows are counted directly.
+  // pg_stat counters lag an idle backend by up to ten seconds: CDC's activity rows are counted directly.
   const { rows: activityRows } = await admin.query<{ typing: number; total: number }>(
     'SELECT count(*) FILTER (WHERE created_at <= $3)::int AS typing, count(*)::int AS total FROM activities WHERE subject_id = ANY($1) AND created_at >= $2',
     [ids, new Date(typingStartEpoch).toISOString(), new Date(endEpoch).toISOString()],
   );
 
-  // Tear down.
   polling = false;
   pollingWrites = false;
   for (const c of clients) c.provider.destroy();

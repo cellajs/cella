@@ -61,7 +61,6 @@ export async function jsxToString(element: ReactNode): Promise<string> {
   const props = element.props || EmptyObject;
 
   if (typeof type === 'string') {
-    // `Raw` content is written as it is, without a wrapper element.
     if (type === RAW_TAG) return (props as { dangerouslySetInnerHTML: { __html: string } }).dangerouslySetInnerHTML.__html;
 
     let html = `<${type}`;
@@ -73,8 +72,7 @@ export async function jsxToString(element: ReactNode): Promise<string> {
 
       if (prop === 'children' || prop === 'key' || prop === 'ref' || value == null) {
       } else if (prop === 'class' || prop === 'className') {
-        // This condition is here because it is the most common attribute
-        // and short-circuiting results in a ~5% performance boost.
+        // `class` is the most common attribute: short-circuiting it gives a ~5% speedup.
         html += value ? ` class="${escapeAttribute(value as string)}"` : '';
       } else if (prop === 'style') {
         html += ` style="${escapeAttribute(stringifyStyles(value))}"`;
@@ -82,7 +80,7 @@ export async function jsxToString(element: ReactNode): Promise<string> {
         // eslint-disable-next-line no-underscore-dangle
         innerHTML = (value as { __html: string }).__html;
       } else {
-        // HTML attribute names are case-insensitive; written lowercase, as a parser reads them (`cellPadding`).
+        // Attribute names are written lowercase, as a parser reads them: `cellPadding` becomes `cellpadding`.
         const name = AttributeAliases[prop as keyof typeof AttributeAliases] || prop.toLowerCase();
 
         if (BooleanAttributes.has(name)) {
@@ -107,8 +105,7 @@ export async function jsxToString(element: ReactNode): Promise<string> {
       if (innerHTML) {
         html += innerHTML;
       } else if (type === 'style') {
-        // CSS is raw text: written unescaped, only kept from closing its element early (`</style` in any case). Like text
-        // children, `false`, `null` and `undefined` write nothing.
+        // CSS is raw text: written unescaped except `</style` (any letter case), which would close the element early.
         html += [(props as { children?: unknown }).children]
           .flat(Number.POSITIVE_INFINITY)
           .filter((child) => typeof child === 'string' || typeof child === 'number')

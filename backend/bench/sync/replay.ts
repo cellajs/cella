@@ -13,17 +13,16 @@ type ReplayVu = Vu<(typeof REPLAY_COUNTERS)[number], (typeof REPLAY_HISTOGRAMS)[
 
 /** A reader that still lacks a replayed row after this time has not converged. */
 const convergedWithinMs = 60_000;
-/** The rival edits every this many rows of the queue. */
+/** The rival edits one in this many of the queue's rows. */
 const rivalEvery = 10;
 
 const queueUser = 0;
 const rivalUser = 1;
 const readerUser = 2;
 
-/** A stored row as an update answers it, with its writer. */
+/** An update's answer: the stored row with its writer. */
 type Answer = Record<string, unknown> & { updatedBy?: { id: string } | null };
 
-/** One queued edit: the row and the value it was queued with, at its intent time. */
 interface Queued {
   row: number;
   value: string;
@@ -32,9 +31,8 @@ interface Queued {
 }
 
 /**
- * Per queue size: an offline client queues edits at their intent time, a rival then edits every tenth of those rows
- * online, and the client replays its queue one write at a time in order, as the frontend's queue does. Last writer wins:
- * the rival's rows keep the rival's value, every other row ends with the last value queued for it.
+ * An offline client queues edits, a rival edits some of those rows online, then the client replays its queue in order.
+ * Last writer wins: the rival's rows keep the rival's value, every other row ends with the last value queued for it.
  */
 export async function runReplay(vu: ReplayVu, product: BenchProduct, { sizes }: { sizes: number[] }): Promise<void> {
   const reader = createSyncClient({ client: vu.client(), cookie: benchCookie(readerUser), product, mode: 'immediate', metrics: vu });
@@ -58,7 +56,7 @@ export async function runReplay(vu: ReplayVu, product: BenchProduct, { sizes }: 
       for (const { row, value } of queue) expected.set(product.rowId(row), value);
       const rivalRows = [...new Set(queue.map(({ row }) => row))].filter((_, i) => i % rivalEvery === 0);
       const rivalSource = uuidv7();
-      // The CDC worker records a write that changed the field or the writer, and skips one that moved only `updatedAt` (`parseUpdate`).
+      // CDC records a write only when it changes the field or the writer, not `updatedAt` alone (`parseUpdate`).
       const writerOf = new Map<number, string | undefined>();
       for (const row of rivalRows) {
         const value = `bench-rival-${nanoid(8)}`;
@@ -92,7 +90,7 @@ export async function runReplay(vu: ReplayVu, product: BenchProduct, { sizes }: 
       const convergedMs = waited === null ? null : performance.now() - answeredAt;
       if (convergedMs !== null) vu.histogram('sync.converged_ms', convergedMs);
 
-      // The queue's intent against the database proves the merge; the reader against it, the delivery.
+      // `expected` against the database proves the merge; the reader's rows against the database prove the delivery.
       const merge = await rowDivergence(product, ids, [expected]);
       if (merge.count > 0) vu.counter('sync.lww_violations', merge.count);
       const delivery = await rowDivergence(product, ids, [reader.rows]);

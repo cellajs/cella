@@ -15,13 +15,10 @@ import { type SeedAsset, seedAssets } from './seed-assets';
 // Seed scripts use admin connection for privileged operations
 const db = getSeedDb();
 
-// Set mock context for seed script - UUIDs get '00000000-' prefix, nanoids get 'gen-' prefix
+// UUIDs get a '00000000-' prefix and nanoids a 'gen-' prefix
 setMockContext('script');
 
-/**
- * Stored descriptions by seed filename, one paragraph per string. Assets missing here seed with a
- * null description on purpose, so both the empty and the filled editor states are seeded.
- */
+/** Paragraphs by seed filename; an asset missing here seeds a null description, for the empty editor state. */
 const seedDescriptions: Record<string, string[]> = {
   'cella-members.csv': [
     'Member export from the organization settings page, used to check the CSV import round trip.',
@@ -36,7 +33,7 @@ const isAttachmentSeeded = async () => {
   return rows.length > 0;
 };
 
-/** Anonymous HEAD on the first asset; a warning only, so an offline seed still completes. */
+/** A warning only: an offline seed still completes. */
 const warnWhenAssetsUnreachable = async () => {
   const key = seedAssets[0]?.keys.original;
   if (!key) return;
@@ -49,7 +46,7 @@ const warnWhenAssetsUnreachable = async () => {
   }
 };
 
-/** A public-bucket attachment row for a seed asset, which renders in any development environment without S3 credentials. */
+/** A public-bucket attachment row for a seed asset: any development environment renders it without S3 keys. */
 export const seedAttachmentRecord = (
   asset: SeedAsset,
   { tenantId, organizationId, placement }: AttachmentSeedPlacement,
@@ -71,7 +68,7 @@ export const seedAttachmentRecord = (
     updatedBy: createdBy,
     stx: mockStx(),
     description,
-    // The update op derives keywords from the document; a row without one keeps filler search text.
+    // The update op derives keywords from the document; a row without a description gets filler search text.
     keywords: description ? deriveDocument(description).keywords : faker.lorem.words(3),
     filename: asset.filename,
     name: extIndex > 0 ? asset.filename.slice(0, extIndex) : asset.filename,
@@ -84,10 +81,7 @@ export const seedAttachmentRecord = (
   };
 };
 
-/**
- * Seeds one attachment row per published seed asset in each organization, dealt round-robin over
- * the placements the seam returns for it (one per organization by default).
- */
+/** Seeds one attachment row per published seed asset in each organization, round-robin over its placements. */
 export const attachmentsSeed = async () => {
   const spinner = startSpinner('Seeding attachments...');
 
@@ -96,7 +90,6 @@ export const attachmentsSeed = async () => {
     return;
   }
 
-  // Fetch all seeded organizations (need tenantId + id for FK constraints)
   const organizations = await db.select({ id: organizationsTable.id, tenantId: organizationsTable.tenantId }).from(organizationsTable);
 
   if (!organizations.length) {

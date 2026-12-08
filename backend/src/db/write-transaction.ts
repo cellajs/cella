@@ -12,11 +12,7 @@ export const markContextOpened = (tx: DbOrTx): void => {
   contextOpened.add(tx);
 };
 
-/**
- * Runs the writes of a query function on a table the CDC worker records, with the write context that names who wrote
- * them. On a pool it opens a transaction whose opening emits the context. Inside a transaction it joins it, with no
- * savepoint, and emits the context into it when nothing has yet.
- */
+/** Runs `fn` with the write context that tells CDC who wrote; joins an open transaction without a savepoint. */
 export const writeTransaction = async <V extends DbContext['var'], T>(ctx: { var: V }, fn: (txCtx: { var: V }) => Promise<T>): Promise<T> => {
   const { db } = ctx.var;
   const message = contextOpened.has(db) ? null : await writeContextMessage();

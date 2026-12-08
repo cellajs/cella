@@ -11,7 +11,6 @@ import { ltiNrps } from '#/lib/lti-vocabulary';
 import { authCookieName } from '#/modules/auth/core';
 import { registerAllErrorResponses } from '#/schemas/error-response-schemas';
 
-/** `attachment:read` reads as "Read attachments"; `write` covers create, update and delete. */
 const scopeDescription = (scope: string): string => {
   const [entity, verb] = scope.split(':');
   return verb === 'read' ? `Read ${entity}s` : `Create, update and delete ${entity}s`;
@@ -27,7 +26,7 @@ export const registerOpenApiDocs = (app: OpenAPIHono<Env>) => {
     servers: [{ url: appConfig.backendUrl }],
     info: { title: `${appConfig.name} API`, version: appConfig.apiVersion, description: appConfig.apiDescription, 'x-extensions': extensions },
     openapi: '3.1.0',
-    // The registry's summary, parent and kind are OpenAPI 3.2 tag fields: this 3.1 document carries them as `x-` extensions.
+    // Summary, parent and kind are OpenAPI 3.2 tag fields: this 3.1 document carries them as `x-` extensions.
     tags: getRegisteredTags().map((t) => ({
       name: t.tag,
       description: t.description,
@@ -55,8 +54,7 @@ export const registerOpenApiDocs = (app: OpenAPIHono<Env>) => {
       'Secret API key of a service account (`<app>_sk_live_…`), as `Authorization: Bearer` or `x-api-key`. Only routes that also accept it list it here, with the scope a narrowed key needs (a `write` scope covers `read`).',
   });
 
-  // The scope vocabulary is derived from the policy matrix. A person consents to the scopes discovery offers; an
-  // installed LTI tool asks for the LTI service scope that stands for one it may be granted, such as `user:read`.
+  // An installed LTI tool asks for an LTI service scope, described by the access scope it stands for.
   const describe = (scopes: readonly AccessScope[]) => Object.fromEntries(scopes.map((scope) => [scope, scopeDescription(scope)]));
   const ltiServices = { [ltiNrps.scope]: scopeDescription(ltiNrps.accessScope) };
   registry.registerComponent('securitySchemes', 'oauth2', {
@@ -88,19 +86,19 @@ export const registerOpenApiDocs = (app: OpenAPIHono<Env>) => {
 };
 
 /**
- * Writes the spec to `openapi.cache.json`, the input of the SDK and the docs, when its content changed. A deployed API
- * never writes it: its image is read-only to the process.
+ * Writes the spec to `openapi.cache.json`, the input of the SDK and the docs, when its content changed.
+ * A deployed API never writes it: its image is read-only to the process.
  */
 export const writeOpenApiCache = async (openApiDoc: ReturnType<typeof registerOpenApiDocs>) => {
   const cachePath = './openapi.cache.json';
-  // The SDK and docs are generated from this file and committed, so a checkout on shifted dev ports writes the configured URLs.
+  // A checkout on shifted dev ports writes the configured URLs: the SDK and docs built from this file are committed.
   const nextDoc = withConfiguredDevPorts(JSON.stringify(openApiDoc, null, 2));
 
   try {
     const currentDoc = await fs.readFile(cachePath, 'utf-8');
     if (currentDoc === nextDoc) return;
   } catch {
-    // Cache does not exist yet or cannot be read; write a fresh copy below.
+    // A missing or unreadable cache is written fresh.
   }
 
   const tmpPath = './openapi.cache.json.tmp';
