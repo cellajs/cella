@@ -75,9 +75,17 @@ export function resolveUpdateOps<T extends Record<string, unknown>>(
   rawOps: T,
   rawStx: StxBase,
 ): UpdateResult<T> {
-  if (!rawStx.replayed) return resolveServerUpdateOps(entityType, entity, rawOps, rawStx);
   const { ops, stx } = normalizeOps(entityType, rawOps, rawStx);
-  return resolvePreparedOps<T>(entity, prepareOps(entity, ops), stx);
+  return resolveNormalizedUpdateOps<T>(entity, ops, stx);
+}
+
+/** {@link resolveUpdateOps} of ops and stx that `normalizeOps` already put in the current shape: it normalizes them once. */
+export function resolveNormalizedUpdateOps<T extends Record<string, unknown>>(
+  entity: Record<string, unknown> & { stx: StxBase },
+  ops: Record<string, unknown>,
+  stx: StxBase,
+): UpdateResult<T> {
+  return stx.replayed ? resolvePreparedOps<T>(entity, prepareOps(entity, ops), stx) : resolveWithServerClock<T>(entity, ops, stx);
 }
 
 /**
@@ -91,6 +99,14 @@ export function resolveServerUpdateOps<T extends Record<string, unknown>>(
   baseStx: StxBase = createServerStx(),
 ): UpdateResult<T> {
   const { ops, stx } = normalizeOps(entityType, rawOps, baseStx);
+  return resolveWithServerClock<T>(entity, ops, stx);
+}
+
+function resolveWithServerClock<T extends Record<string, unknown>>(
+  entity: Record<string, unknown> & { stx: StxBase },
+  ops: Record<string, unknown>,
+  stx: StxBase,
+): UpdateResult<T> {
   const prepared = prepareOps(entity, ops);
   const scalarFieldNames = Object.keys(prepared.scalarOps);
 

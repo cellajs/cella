@@ -37,6 +37,17 @@ vi.mock('shared', async (importOriginal) => {
   return { ...actual, appConfig: { ...actual.appConfig, productEmbeddings } };
 });
 
+// An expand lens that renamed the id array: the update schema still takes the older name `files`.
+vi.mock('shared/schema-evolution/lens-list', async () => {
+  const { defineLens } = await import('shared/schema-evolution/define');
+  const delta = { setRename: { from: 'files', to: 'attachments' } };
+  return {
+    lenses: [
+      defineLens({ id: '2026-12-08-attachment-files-to-attachments', entityType: 'attachment', description: 'rename', phase: 'expand', delta }),
+    ],
+  };
+});
+
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
 /**
@@ -106,6 +117,11 @@ describe('Embedded ids and create homes', async () => {
     const ids = [ownDraft, hidden, foreign, generateId(), othersDraft, deleted, readable];
 
     expect(await tenantRead(ctx, (readCtx) => filterExistingProductIds(readCtx, { entityType: 'attachment', ids }))).toEqual([ownDraft, readable]);
+    // An id the stored host row holds stays: the Yjs materializer credits one editor for every editor's ids.
+    const held = await tenantRead(ctx, (readCtx) =>
+      filterExistingProductIds(readCtx, { entityType: 'attachment', ids: [hidden, alsoHidden], held: [hidden] }),
+    );
+    expect(held).toEqual([hidden]);
   });
 
   it('must not store or answer an embedded id of a create that the writer cannot read', async () => {
@@ -127,19 +143,36 @@ describe('Embedded ids and create homes', async () => {
     expect(stored).toEqual([{ groupId: null }]);
   });
 
-  it('must not add an embedded id an update names that the writer cannot read, and keeps the ids the row holds', async () => {
+  describe('an update', () => {
     // The template's attachment takes no id array in its update: a contract of its own declares one for the host column.
     const hostContract = evolutionContract.product('attachment', {
       createItem: z.object({ id: z.string() }),
-      updateOps: { attachments: arrayDeltaSchema(z.string()) },
+      updateOps: { attachments: arrayDeltaSchema(z.string()), groupId: z.string() },
     });
     const stx = { mutationId: generateId(), sourceId: 'test', fieldTimestamps: {} };
-    const entity = { attachments: [hidden], stx };
-    const update = async (add: string[]) =>
-      tenantRead(await memberContext(), (readCtx) => hostContract.resolveUpdateOps(readCtx, entity, { attachments: { add, remove: [] } }, stx));
+    const entity = { attachments: [hidden], groupId: hidden, stx };
+    const update = async (ops: Record<string, unknown>) =>
+      tenantRead(await memberContext(), (readCtx) => hostContract.resolveUpdateOps(readCtx, entity, ops, stx));
+    const add = (ids: string[]) => ({ add: ids, remove: [] });
 
-    expect(await update([alsoHidden, readable])).toMatchObject({ changed: true, values: { attachments: [hidden, readable] } });
-    expect(await update([alsoHidden])).toEqual({ changed: false });
+    it('must not add an embedded id the writer cannot read, and keeps the ids the row holds', async () => {
+      expect(await update({ attachments: add([alsoHidden, readable.toUpperCase()]) })).toMatchObject({
+        changed: true,
+        values: { attachments: [hidden, readable] },
+      });
+      expect(await update({ attachments: add([alsoHidden]) })).toEqual({ changed: false });
+      expect(await update({ groupId: alsoHidden })).toEqual({ changed: false });
+    });
+
+    it('must not add one under an older name of the host column', async () => {
+      // Sent under both names, the older one wins as the lens renames it.
+      const ops = { attachments: add([readable]), files: add([alsoHidden, readable]) };
+      expect(hostContract.updateBodySchema.safeParse({ ops, stx }).success).toBe(true);
+
+      const resolved = await update(ops);
+      expect(resolved).toMatchObject({ changed: true, values: { attachments: [hidden, readable] } });
+      expect(JSON.stringify(resolved)).not.toContain(alsoHidden);
+    });
   });
 
   it('answers a create in a home the caller cannot read as one in a home that does not exist', async () => {
