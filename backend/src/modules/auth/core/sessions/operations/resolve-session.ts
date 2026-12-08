@@ -42,8 +42,10 @@ export const sessionRefusal = ({
  * The live session a cookie's token names, with its user, whether the user holds the admin system role and the
  * version of the user's bindings: from the session cache (`session-cache.ts`), keyed by the token's hash, or else read
  * by that hash, the only form the database stores. Requests presenting the token while that read runs share it, and a
- * refusal is never cached. A cached entry stops at the session's expiry.
- * @throws AppError 401 `no_session` for an unknown token, `session_revoked` or `session_expired`.
+ * refusal is never cached. A cached entry stops at the session's expiry. A session through a connection acts while the
+ * connection is active, and again after a re-enable.
+ * @throws AppError 401 `no_session` for an unknown token, `session_revoked` or `session_expired`, and `unauthorized`
+ *   (`meta.reason: 'connection_inactive'`) while the session's connection is not active.
  * @public
  */
 export const readSession = async (sessionToken: string): Promise<ResolvedSession> => {
@@ -54,6 +56,8 @@ export const readSession = async (sessionToken: string): Promise<ResolvedSession
     if (!result) throw new AppError(401, 'no_session', 'warn');
     const refusal = sessionRefusal({ revokedAt: result.revokedAt, expiresAt: result.session.expiresAt });
     if (refusal) throw new AppError(401, refusal, 'warn');
+    if (result.session.connectionId && result.connectionStatus !== 'active')
+      throw new AppError(401, 'unauthorized', 'warn', { meta: { reason: 'connection_inactive' } });
 
     const { session, browserKeyHash, user, systemRole, bindingsVersion, connectionTenantId } = result;
     return { session, browserKeyHash, user, hasSystemRole: systemRole === 'admin', bindingsVersion, connectionTenantId };

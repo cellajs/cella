@@ -61,7 +61,7 @@ interface FindSessionBySecretOpts {
 
 /**
  * The session a token's hash names, whether revoked or expired, with its user, the user's system role, the version of
- * the user's bindings and the tenant of the connection it came through. Undefined for an unknown hash.
+ * the user's bindings and the tenant and status of the connection it came through. Undefined for an unknown hash.
  */
 export const findSessionBySecret = async (ctx: DbContext, { secretHash }: FindSessionBySecretOpts) => {
   const [result] = await ctx.var.db
@@ -73,6 +73,7 @@ export const findSessionBySecret = async (ctx: DbContext, { secretHash }: FindSe
       systemRole: systemRolesTable.role,
       bindingsVersion: actorsTable.bindingsVersion,
       connectionTenantId: connectionsTable.tenantId,
+      connectionStatus: connectionsTable.status,
     })
     .from(sessionsTable)
     .innerJoin(usersTable, eq(sessionsTable.userId, usersTable.id))
