@@ -1,7 +1,4 @@
-/*
- * Uppy paints a fixed palette per theme (`[data-uppy-theme=dark] .uppy-…`) and exposes no variables. Each rule here
- * matches that selector shape for any theme, so it wins by order and the app's tokens follow the mode in both.
- */
+/* Uppy hardcodes a palette per theme: each rule matches its `[data-uppy-theme] .uppy-…` shape and wins by order. */
 
 /* Tailwind's base layer makes every svg a block; Uppy lays its icons out inline. */
 :where([data-uppy-theme]) svg {
@@ -48,7 +45,7 @@
   display: flex;
 }
 
-/* :focus-visible, not :focus: a tap leaves focus on the button, which would hold the fill until the next tap elsewhere */
+/* :focus-visible, not :focus: a tap leaves focus on the button, which would keep the fill until a tap elsewhere */
 [data-uppy-theme] .uppy-DashboardTab-btn:focus-visible,
 [data-uppy-theme] .uppy-DashboardTab-btn:active,
 [data-uppy-theme] .uppy-DashboardContent-back:focus-visible,
