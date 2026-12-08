@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  // `@testSeam`: a test loads it through `vi.importActual`, which knip cannot resolve. `@sideEffect`: the
-  // export exists because constructing it does the work (a Pulumi resource), so nothing ever reads the name.
+  // `@testSeam`: a test loads the export through `vi.importActual`, which knip cannot resolve.
+  // `@sideEffect`: constructing the export does the work (a Pulumi resource), and nothing reads its name.
   "tags": ["-testSeam", "-sideEffect"],
   "workspaces": {
     ".": {
@@ -9,9 +9,7 @@
       "ignoreDependencies": ["tsx"]
     },
     "cella": {
-      // Nothing imports these: `pnpm cella align run` runs each alignment's codemod by path, `pnpm cella a11y`,
-      // `pnpm cella shoot` and `pnpm cella pentest` load their adapters by path, Pulumi.yaml runs program.mjs and the
-      // CI lint job runs the access path check.
+      // Nothing imports these: the CLI, Pulumi.yaml and the CI lint job load them by path.
       "entry": [
         "cella.config.ts",
         "check-access-paths.ts",
@@ -24,9 +22,8 @@
       ]
     },
     "backend": {
-      // The drizzle plugin makes every `*-db.ts` an entry, and knip reports no unused export of an entry. Off, the files
-      // are checked like any other: tables are imported through `src/tables.ts`, and an export only drizzle-kit reads
-      // takes `@public`.
+      // The drizzle plugin makes every `*-db.ts` an entry, whose unused exports knip never reports.
+      // An export only drizzle-kit reads takes `@public`.
       "drizzle": false,
       "entry": [
         "drizzle.config.ts",
@@ -42,13 +39,12 @@
         "src/db/utils/published-column.ts",
         // Unused by cella itself: an app whose product rows change channel calls it from its `~move` route.
         "src/modules/entities/operations/move-product.ts",
-        // `pnpm cella bench` runs bench/run.ts, which imports every scenarios/*.ts; data-setup imports every *.bench.ts.
+        // `pnpm cella bench` runs bench/run.ts, which imports each scenario; data-setup imports every *.bench.ts.
         "bench/run.ts",
         "bench/scenarios/*.ts",
         "bench/seeds/*.bench.ts"
       ],
-      // The service image installs only `dependencies` (shared/src/service/keep-on-disk.ts). shared/src imports these, and the
-      // bundle loads them from disk or by name (pino transports), so they are listed here without an import in this workspace.
+      // The bundle loads these from disk or by name (shared/src/service/keep-on-disk.ts): the image must install them.
       "ignoreDependencies": ["@opentelemetry/.+", "^pino(-.+)?$"],
       // `pnpm tunnel` runs the ngrok CLI, installed with `brew install ngrok`.
       "ignoreBinaries": ["ngrok"]
@@ -58,13 +54,12 @@
       "ignoreDependencies": ["@opentelemetry/.+", "^pino(-.+)?$"]
     },
     "frontend": {
-      // Unused here, imported by the apps: no import in cella is no reason to delete one of these.
+      // Imported by the apps: no import in cella is no reason to delete one of these.
       // board-layout.tsx also keeps board-drag.ts and resizable-panels.tsx reachable.
       "entry": [
         // The root `generate:routes` runs it across the workspace boundary, which knip cannot follow.
         "vite/generate-routes.ts",
-        // Vendored shadcn chart, kept whole for an app that wants it: its own story carries the rest,
-        // and nothing in cella renders the legend parts yet.
+        // Vendored shadcn chart, kept whole for an app that wants it; nothing in cella renders its legend parts.
         "src/modules/ui/chart.tsx",
         "src/modules/common/board/board-layout.tsx",
         "src/modules/common/board/board-panel.tsx",
@@ -86,7 +81,7 @@
         // The service worker, which @serwist/vite builds from vite.config.ts.
         "src/lib/sw.ts"
       ],
-      // vite.config.ts aliases `#pdfjs` to react-pdf's own pdfjs-dist, which react-pdf pins exactly, so the app lists no copy.
+      // vite.config.ts aliases `#pdfjs` to the pdfjs-dist react-pdf pins exactly: the app lists no copy of its own.
       "ignoreDependencies": ["pdfjs-dist"]
     },
     "shared": {

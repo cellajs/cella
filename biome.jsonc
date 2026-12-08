@@ -6,8 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    // The SDK generator writes sdk/gen/openapi.json unformatted, and an app's document passes Biome's 1 MiB default. Above
-    // it Biome skips the file with a warning: it is never formatted, and `biome check --error-on-warnings` fails.
+    // An app's sdk/gen/openapi.json passes the 1 MiB default, past which Biome skips a file with a warning.
     "maxSize": 2097152,
     "includes": [
       "backend/src/**",
@@ -65,7 +64,7 @@
       "tailwindDirectives": true
     }
   },
-  // The Markdown formatter pads every table cell to its column width; the YAML formatter breaks the one-line mappings of `cella/infra/description.yml`.
+  // The Markdown formatter pads table cells; the YAML one splits one-line mappings in `cella/infra/description.yml`.
   "markdown": {
     "formatter": { "enabled": false }
   },
@@ -81,13 +80,13 @@
     "rules": {
       "preset": "recommended",
       "correctness": {
-        // Its missing-dependency half cannot be switched off, and with the React compiler that advice is wrong;
-        // memo-dependency-unread in `pnpm cella style` covers the unnecessary half (112 diagnostics measured 2026-11-03).
+        // Its missing-dependency half, wrong under the React compiler, cannot be switched off on its own.
+        // `pnpm cella style` checks the other half.
         "useExhaustiveDependencies": "off",
         "noUnusedVariables": "off",
         // A hook-rule violation makes the React compiler bail out, which fails the production build.
         "useHookAtTopLevel": "off",
-        // 145 literal ids serve form fields and aria relations (measured 2026-11-03); the rule cannot scope to list-rendered elements.
+        // 145 literal ids serve form fields and aria relations; the rule cannot scope to list-rendered elements.
         "useUniqueElementIds": "off",
         "noNestedComponentDefinitions": "warn",
         "noProcessGlobal": "warn"
@@ -160,8 +159,7 @@
   },
   "overrides": [
     {
-      // The vite config pulls in the whole shared/ module graph at config-load
-      // time; Vite 8's future 'native' loader requires explicit .ts extensions there.
+      // The vite config loads all of shared/, and Vite 8's future 'native' loader requires explicit .ts extensions.
       "includes": ["shared/**", "frontend/vite/**", "frontend/vite.config.ts"],
       "linter": {
         "rules": {
@@ -203,8 +201,7 @@
       }
     },
     {
-      // Ban frontend cross-package paths and direct SDK operation calls. Type imports
-      // remain allowed; the next override permits operations at designated boundaries.
+      // SDK types stay importable; the next override permits SDK operations at designated boundaries.
       "includes": ["frontend/src/**", "!frontend/src/utils/form-resolver.ts", "frontend/.storybook/**", "frontend/vite/**"],
       "linter": {
         "rules": {
@@ -236,8 +233,7 @@
       }
     },
     {
-      // Allow direct SDK operation calls in query layer, api-client, route
-      // loaders, auth flows, and tests. Cross-package paths still banned.
+      // Permits SDK operation calls; the hookform and lucide restrictions stay.
       "includes": [
         "frontend/src/query/**",
         "frontend/src/**/query.ts",
@@ -336,8 +332,7 @@
       }
     },
     {
-      // A module opens a tenant by id only where no request input names it: a webhook proven by its token, the internal
-      // listener, a job, a tenant read from a stored row or one just created. Each such file is listed here.
+      // A module opens a tenant by id only where no request input names it; each file that does is excluded here.
       "includes": [
         "backend/src/modules/**",
         "!**/*.test.ts",
@@ -422,8 +417,7 @@
       }
     },
     {
-      // A module's helpers/ holds database-free code (backend/README.md). A function that takes a request
-      // context carrying the connection, or calls a query or an operation, is a query or an operation itself.
+      // A module's helpers/ holds database-free code (backend/README.md).
       "includes": ["backend/src/modules/**/helpers/**", "!**/*.test.ts"],
       "linter": {
         "rules": {
@@ -466,8 +460,7 @@
       }
     },
     {
-      // The API entry is the one sanctioned place the backend boots the CDC
-      // worker: in single-VM mode it runs inside the API process.
+      // The API entry alone may boot CDC, which runs inside the API process under `singleVM`.
       "includes": ["backend/src/main.api.ts"],
       "linter": {
         "rules": {
@@ -500,8 +493,7 @@
       }
     },
     {
-      // The owner override: files that reach the table owner outside any request, since getAdminDb throws inside one.
-      // The migrate companion, the retention job and tests. Tests in the token module keep that module's override.
+      // The owner override: files that reach the table owner outside any request; token module tests keep their own.
       "includes": [
         "backend/src/main.migrate.ts",
         "backend/src/modules/entities/operations/run-retention.ts",
@@ -531,9 +523,7 @@
       }
     },
     {
-      // Storybook stories often use loose row/arg shapes for demonstration.
-      // a11y is also relaxed because stories demonstrate components in isolation
-      // (no labels, no surrounding semantic context, dummy click handlers).
+      // Stories use loose shapes and show components in isolation, without labels, context or real click handlers.
       "includes": ["**/*.stories.ts", "**/*.stories.tsx"],
       "linter": {
         "rules": {
@@ -567,9 +557,7 @@
       }
     },
     {
-      // Decorative svg assets (marketing illustrations, an app's own auth background) are rendered
-      // aria-hidden via svgr; biome ≥2.5.3 lints .svg files, but a <title> on
-      // decorative art would only add screen-reader noise.
+      // Decorative SVGs render aria-hidden through svgr, and a <title> on them would only add screen-reader noise.
       "includes": ["frontend/src/modules/marketing/assets/**", "frontend/src/modules/common/morph-animation/**"],
       "linter": {
         "rules": {
@@ -580,8 +568,7 @@
       }
     },
     {
-      // A drawn device: bezel and button colors belong to the hardware, and the code on the hero's
-      // phone to an editor theme, not to a role in the theme.
+      // Device bezels, buttons and the hero phone's code take hardware and editor colors, not a role in the theme.
       "includes": [
         "frontend/src/modules/marketing/device-mockup-frame.tsx",
         "frontend/src/modules/marketing/about/hero-stack.tsx",
@@ -596,8 +583,7 @@
       }
     },
     {
-      // react-data-grid imposes its own ARIA grid pattern (role="grid"/"row"/"gridcell").
-      // Suppress a11y rules that conflict with the library's design.
+      // react-data-grid imposes its own ARIA grid pattern, which these rules conflict with.
       "includes": ["frontend/src/modules/common/data-grid/**"],
       "linter": {
         "rules": {
@@ -612,8 +598,7 @@
       }
     },
     {
-      // These shadcn-derived UI primitives follow upstream shadcn/BaseUI patterns,
-      // including ARIA roles (role="region", "group", "presentation") on <div> wrappers.
+      // These primitives follow upstream shadcn and Base UI, ARIA roles on <div> wrappers included.
       "includes": [
         "frontend/src/modules/ui/breadcrumb.tsx",
         "frontend/src/modules/ui/button-group.tsx",
@@ -631,8 +616,6 @@
       }
     },
     {
-      // Permit process globals in env loaders, bootstrap entrypoints, scripts, build configuration, Vite plugins, and
-      // CLI runtime.
       "includes": [
         "shared/src/config-builder/app-config.ts",
         "shared/src/config-builder/dev-port-offset.ts",
@@ -658,8 +641,7 @@
       }
     },
     {
-      // Tests stub partial shapes (`noExplicitAny`), read env directly (`noProcessEnv`, `noProcessGlobal`) and render a
-      // probe component that closes over the test's locals (`noComponentHookFactories`).
+      // Tests stub partial shapes, read env directly and render probe components that close over their locals.
       "includes": ["**/*.test.ts", "**/*.test.tsx", "**/tests/**"],
       "linter": {
         "rules": {
@@ -677,8 +659,7 @@
       }
     },
     {
-      // Vendored from jsx-email v3.2.1 (MIT). Preserve upstream renderer shapes,
-      // including raw email HTML and loose stringifier types; other rules still apply.
+      // Vendored from jsx-email v3.2.1 (MIT), whose renderer shapes stay as upstream wrote them.
       "includes": ["backend/emails/renderer/**", "backend/emails/components/primitives/**"],
       "linter": {
         "rules": {

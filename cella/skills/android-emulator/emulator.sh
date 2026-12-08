@@ -46,7 +46,7 @@ install() {
   if ! emulator -list-avds | grep -qx "$AVD"; then
     echo no | avdmanager create avd -n "$AVD" -k "$IMAGE" -d pixel_7 >/dev/null
     local config="${ANDROID_AVD_HOME:-$HOME/.android/avd}/$AVD.avd/config.ini"
-    # hw.keyboard off: a hardware keyboard stops the on-screen one from opening, which is the whole point
+    # A hardware keyboard stops the on-screen one from opening, which is the whole point.
     sed -i '' -E 's/^hw\.ramSize=.*/hw.ramSize=4096/; s/^hw\.keyboard=.*/hw.keyboard=no/' "$config"
   fi
   echo "Installed in $ROOT ($(du -sh "$ROOT" | cut -f1))"
