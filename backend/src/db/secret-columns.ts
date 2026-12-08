@@ -33,9 +33,19 @@ export const secretColumns = {
  * reason; move a column to `secretColumns` the moment the reason stops holding.
  */
 export const secretLookingColumns = {
-  // One-way identifiers that group a user's own sessions; the sessions list shows them.
+  // The channel a counter row counts for.
+  channel_counters: ['channelKey'],
+  // One-way identifiers that group a user's own sessions; the sessions list shows them. `ipRegionCode` is the country
+  // of the sign-in address.
   devices: ['deviceIdHash'],
-  sessions: ['ipHash', 'ipSubnetHash', 'deviceIdHash'],
+  sessions: ['ipHash', 'ipSubnetHash', 'deviceIdHash', 'ipRegionCode'],
+  // ISO codes of a region and a language.
+  organizations: ['regionCode', 'defaultLanguageCode'],
+  users: ['languageCode'],
+  // The public half of a passkey, which verifies a sign-in and signs nothing.
+  passkeys: ['publicKey'],
+  // The bucket a limiter counts in; no response serves the table.
+  rate_limits: ['key'],
   ...appSecretLookingColumns,
 } as const satisfies Record<string, readonly string[]>;
 
@@ -58,7 +68,7 @@ export const serverOnlyColumns = ['keywords', 'sharedBy'] as const satisfies rea
 export type ServerOnlyColumn = (typeof serverOnlyColumns)[number];
 
 /** A column name that ends like a stored secret. `tokenId` and `hashedAt` are references and stamps and do not match. */
-export const secretColumnPattern = /(hash|secret|jwk|token|password|sharecode)$/i;
+export const secretColumnPattern = /(hash|secret|jwk|token|password|key|code|pin|otp|pem|credentials?)$/i;
 
 export type SecretColumnTable = keyof typeof secretColumns;
 
