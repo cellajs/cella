@@ -15,7 +15,7 @@
     "./config/*": "./config/*.ts"
   },
   "dependencies": {
-    "@blocknote/core": "^0.57.0",
+    "@blocknote/core": "^0.57.1",
     "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/context-async-hooks": "^3.1.1",
     "@opentelemetry/core": "^3.1.1",

@@ -50,7 +50,7 @@ patchedDependencies:
   # A pasted list item or toggle moves its media into the page, which fetches it (blocknote/tests/parse-media.test.ts).
   # The block-id plugin is quadratic in the blocks a change inserts: a long paste's fallback pays it at every settle.
   # BlockNote keeps its Word and Google Docs clean-up to its own paste; blocknote/helpers/text-file.ts needs it too.
-  '@blocknote/core@0.57.0': patches/@blocknote__core@0.57.0.patch
+  '@blocknote/core@0.57.1': patches/@blocknote__core@0.57.1.patch
 updateConfig:
   # `pnpm outdated`, `pnpm update --latest` and `pnpm cella audit` leave these out; `pnpm audit` still checks them.
   ignoreDependencies:
