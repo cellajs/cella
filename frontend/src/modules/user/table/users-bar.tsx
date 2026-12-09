@@ -17,7 +17,7 @@ import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
 type UsersTableBarProps = BaseTableBarProps<BaseUser, UsersRouteSearchParams>;
 
-export function UsersTableBar({ selected, queryKey, searchVars, setSearch, columns, setColumns, clearSelection }: UsersTableBarProps) {
+export function UsersTableBar({ selected, queryKey, searchVars, setSearch, columnState, clearSelection }: UsersTableBarProps) {
   const { t } = useTranslation();
 
   const total = useListQueryTotal(queryKey);
@@ -73,7 +73,7 @@ export function UsersTableBar({ selected, queryKey, searchVars, setSearch, colum
   return (
     <TableBarShell
       {...barFilters}
-      {...{ searchVars, total, columns, setColumns }}
+      {...{ searchVars, total, columnState }}
       label="c:user"
       searchName="userSearch"
       action={{ icon: UserRoundPlusIcon, label: t('c:invite'), onClick: openInvite }}

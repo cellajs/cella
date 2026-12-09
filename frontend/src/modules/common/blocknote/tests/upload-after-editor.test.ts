@@ -152,7 +152,9 @@ const mount = async (doc: Doc, options: MountOptions = {}) => {
       holdDocument: options.holdDocument,
       presenceLive,
     };
-    return act(async () => root.render(createElement(BlockNote, { id: 'doc', updateData: () => {}, media, collaboration })));
+    return act(async () =>
+      root.render(createElement(BlockNote, { id: 'doc', updateData: () => {}, files: media, upload: media.upload, collaboration })),
+    );
   };
   await render(options);
   const editor = editorIn(container);

@@ -8,7 +8,6 @@ import { FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/field'
 import { cn } from '~/utils/cn';
 
 export type BlockNoteContentFormFieldProps<TFieldValues extends FieldValues> = BaseFormFieldProps<TFieldValues> & {
-  /** `media.upload` turns uploads on. */
   baseBlockNoteProps: Omit<CommonBlockNoteProps, 'defaultValue'>;
   autoFocus?: boolean;
   /** False drops the input frame, for a host whose own chrome frames the editor. */

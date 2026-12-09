@@ -31,8 +31,7 @@ export function MembersTableBar({
   searchVars,
   setSearch,
   queryKey,
-  columns,
-  setColumns,
+  columnState,
   ownsPage,
   canUpdate,
   clearSelection,
@@ -89,7 +88,7 @@ export function MembersTableBar({
   return (
     <TableBarShell
       {...barFilters}
-      {...{ searchVars, total, columns, setColumns }}
+      {...{ searchVars, total, columnState }}
       label="c:member"
       searchName="memberSearch"
       action={canUpdate ? { icon: UserRoundPlusIcon, label: t('c:invite'), onClick: openInvite } : undefined}

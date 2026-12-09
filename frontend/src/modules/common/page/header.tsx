@@ -6,13 +6,15 @@ import { appConfig } from 'shared';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { MiddleCut } from '~/modules/common/middle-cut';
-import { PageCover, type PageCoverProps } from '~/modules/common/page/cover';
+import { type CoverEdit, PageCover } from '~/modules/common/page/cover';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { getChannelRoute, pageTopHashNav } from '~/utils/channel-route';
 import { cn } from '~/utils/cn';
 
-interface PageHeaderProps extends Omit<PageCoverProps, 'id' | 'url' | 'canUpdate'>, Partial<Pick<PageCoverProps, 'canUpdate'>> {
+interface PageHeaderProps {
   entity: ChannelBase | UserBase;
+  /** Absent for a read-only cover. */
+  cover?: CoverEdit;
   panel?: ReactNode;
   subline?: ReactNode;
   /** Replaces the entity type word that opens the context line, e.g. "Public project". */
@@ -22,7 +24,7 @@ interface PageHeaderProps extends Omit<PageCoverProps, 'id' | 'url' | 'canUpdate
   parents?: EnrichedChannel[];
 }
 
-export function PageHeader({ entity, panel, subline, typeLabel, avatarBadge, parents = [], ...coverProps }: PageHeaderProps) {
+export function PageHeader({ entity, cover, panel, subline, typeLabel, avatarBadge, parents = [] }: PageHeaderProps) {
   const isUser = entity.entityType === 'user';
   const context = subline ?? (
     <p className="text-faint-foreground flex min-w-0 items-center gap-1 pr-1">
@@ -39,7 +41,7 @@ export function PageHeader({ entity, panel, subline, typeLabel, avatarBadge, par
 
   return (
     <div className="relative w-full">
-      <PageCover id={entity.id} url={entity.bannerUrl} canUpdate={false} {...coverProps} />
+      <PageCover id={entity.id} url={entity.bannerUrl} edit={cover} />
 
       {/* At the viewport's top, this bar lines up with the nav rail and the nav sheet headers */}
       <div className="bg-background/50 dark:bg-background/75 absolute bottom-0 flex min-h-16 w-full p-1 backdrop-blur-xs" id={pageTopHashNav.hash}>

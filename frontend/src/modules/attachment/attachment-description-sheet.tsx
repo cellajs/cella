@@ -50,12 +50,7 @@ function AttachmentDescriptionForm({ attachment: openedRow }: { attachment: Atta
     <div className={cn('min-h-40', canEdit && 'pointer-events-none opacity-50 select-none')}>
       {attachment.description && (
         <Suspense fallback={null}>
-          <BlockNoteFullHtml
-            id={`blocknote-${attachment.id}-preview`}
-            defaultValue={attachment.description}
-            tenantId={tenantId}
-            organizationId={organizationId}
-          />
+          <BlockNoteFullHtml id={`blocknote-${attachment.id}-preview`} defaultValue={attachment.description} files={{ tenantId, organizationId }} />
         </Suspense>
       )}
     </div>
@@ -67,7 +62,6 @@ function AttachmentDescriptionForm({ attachment: openedRow }: { attachment: Atta
       <LazyCollaborativeBlockNote
         entityType="attachment"
         entityId={attachment.id}
-        editable={canEdit}
         description={attachment.description}
         autoFocus={canEdit && !isTouchInteraction()}
         className="min-h-40"

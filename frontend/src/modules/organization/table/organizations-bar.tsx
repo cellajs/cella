@@ -19,15 +19,7 @@ import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
 type OrganizationsTableBarProps = BaseTableBarProps<OrganizationRow, OrganizationsRouteSearchParams>;
 
-export function OrganizationsTableBar({
-  selected,
-  queryKey,
-  searchVars,
-  setSearch,
-  columns,
-  setColumns,
-  clearSelection,
-}: OrganizationsTableBarProps) {
+export function OrganizationsTableBar({ selected, queryKey, searchVars, setSearch, columnState, clearSelection }: OrganizationsTableBarProps) {
   const { t } = useTranslation();
 
   const total = useListQueryTotal(queryKey);
@@ -66,7 +58,7 @@ export function OrganizationsTableBar({
   return (
     <TableBarShell
       {...barFilters}
-      {...{ searchVars, total, columns, setColumns }}
+      {...{ searchVars, total, columnState }}
       label="c:organization"
       searchName="organizationSearch"
       searchFilters={searchFilters}

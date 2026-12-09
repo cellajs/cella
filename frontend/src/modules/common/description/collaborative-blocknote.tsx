@@ -6,20 +6,20 @@ import { useDelayedFlag } from '~/hooks/use-delayed-flag';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import type { TKey } from '~/lib/i18n-locales';
 import { BlockNote } from '~/modules/common/blocknote/blocknote-editor';
-import { settledDocument } from '~/modules/common/blocknote/custom-file-panel/file-insertion';
 import { UploadHostProvider } from '~/modules/common/blocknote/custom-file-panel/upload-host';
 import { EditorStatus } from '~/modules/common/blocknote/editor-status';
 import { BlockNoteFullHtml } from '~/modules/common/blocknote/lazy-full-html';
+import type { DocumentFiles } from '~/modules/common/blocknote/types';
 import { useYjsToken } from '~/modules/common/yjs/use-yjs-token';
 import { useCreatePending, useYjsConnection } from '~/modules/common/yjs/yjs-connections';
 import { isYjsEnabled, useStoredYDoc } from '~/modules/common/yjs/yjs-store';
 import { useCurrentUser } from '~/modules/user/user-store';
 import { getRandomColor } from '~/utils/random-color';
 
-// The fill status follows the session's refusal, which shows its own line
+// The fill status follows the session's refusal, which shows its own line; the session decides `editable`.
 type PassthroughProps = Omit<
   ComponentProps<typeof BlockNote>,
-  'collaboration' | 'defaultValue' | 'updateData' | 'onBeforeLoad' | 'id' | 'fillStatus'
+  'collaboration' | 'defaultValue' | 'updateData' | 'id' | 'fillStatus' | 'editable' | 'files'
 >;
 
 type CollaborativeBlockNoteProps = PassthroughProps &
@@ -35,10 +35,12 @@ type CollaborativeBlockNoteProps = PassthroughProps &
     updateData: (description: string, collaborative: boolean) => Promise<void> | void;
     /** Shown while there is no live editor; `null` renders nothing. */
     waitingFallback?: ReactNode;
+    /** The document's ids and its entity id as `documentKey` fill the rest. */
+    files?: Pick<DocumentFiles, 'zipName' | 'opensPreview'>;
   };
 
 type CollaborativeHostProps = PassthroughProps &
-  Pick<CollaborativeBlockNoteProps, 'updateData' | 'description'> & { scope: YjsDocRef; staticView: ReactNode };
+  Pick<CollaborativeBlockNoteProps, 'updateData' | 'description'> & { files: DocumentFiles; scope: YjsDocRef; staticView: ReactNode };
 
 /** Delay before "connecting" shows: a connection quicker than this swaps to the editor without a reflow. */
 const connectingNoticeMs = 1_000;
@@ -59,17 +61,16 @@ export function CollaborativeBlockNote({
   description,
   updateData,
   waitingFallback,
-  ...blockNoteProps
+  files: hostFiles,
+  ...hostProps
 }: CollaborativeBlockNoteProps) {
-  const { className, dense, clickOpensPreview, media, zipName, documentKey } = blockNoteProps;
+  const files: DocumentFiles = { organizationId, tenantId, documentKey: entityId, ...hostFiles };
+  const blockNoteProps = { ...hostProps, files };
+  const { className, dense, upload } = hostProps;
 
   const descriptionHtml = (
     <Suspense fallback={null}>
-      <BlockNoteFullHtml
-        id={`blocknote-${entityId}-static`}
-        defaultValue={description ?? ''}
-        {...{ tenantId, organizationId, className, dense, clickOpensPreview, zipName, documentKey }}
-      />
+      <BlockNoteFullHtml id={`blocknote-${entityId}-static`} defaultValue={description ?? ''} {...{ className, dense, files }} />
     </Suspense>
   );
   const staticView = waitingFallback === undefined ? descriptionHtml : waitingFallback;
@@ -84,21 +85,16 @@ export function CollaborativeBlockNote({
       staticView={staticView}
     />
   ) : (
-    // Unmount and navigation commit only after a user change; navigation compares with the latest `description`.
     <BlockNote
       id={`blocknote-${entityId}`}
       defaultValue={description ?? undefined}
       updateData={(blocks) => void updateData(blocks, false)}
-      onBeforeLoad={(editor) => {
-        const strBlocks = JSON.stringify(settledDocument(editor));
-        if (strBlocks !== description) void updateData(strBlocks, false);
-      }}
       {...blockNoteProps}
     />
   );
 
   // The provider wraps the editor: its upload dialog survives an editor remount.
-  return media?.upload ? <UploadHostProvider media={{ ...media, upload: media.upload }}>{host}</UploadHostProvider> : host;
+  return upload ? <UploadHostProvider media={{ organizationId, tenantId, upload }}>{host}</UploadHostProvider> : host;
 }
 
 function CollaborativeHost({ scope, description, updateData, staticView, ...blockNoteProps }: CollaborativeHostProps) {
@@ -179,7 +175,7 @@ function CollaborativeHost({ scope, description, updateData, staticView, ...bloc
           blockNoteProps.onFocus?.();
         }}
         // Nothing typed after the session ended can reach a server; offline edits are kept until a server saves them.
-        editable={blockNoteProps.editable !== false && !stopped}
+        editable={!stopped}
       />
     </>
   );

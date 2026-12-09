@@ -46,7 +46,7 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
 
   const { q, orderBy } = search;
 
-  const [columns, setColumns] = useColumnVisibility(useColumns());
+  const columnState = useColumnVisibility(useColumns());
   const { sortColumns, setSortColumns: onSortColumnsChange } = useSortColumns(orderBy, setSearch);
 
   // The default view reads the canonical query, which the background fill prefetches.
@@ -58,7 +58,9 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
   const queryOptions = attachmentsListQueryOptions({ tenantId: channel.tenantId, organizationId, q, orderBy });
   const filtered = useInfiniteRows({ ...queryOptions, enabled: !isDefaultView });
 
-  const { isLoading, isFetching, error } = isDefaultView ? canonical : filtered;
+  // The canonical query holds every row: its paging has no next page.
+  const { isLoading, isFetching, error } = canonical;
+  const paging = isDefaultView ? { isLoading, isFetching, error, hasNextPage: false } : filtered.paging;
   const rows = isDefaultView ? canonical.data : filtered.rows;
   const { selected, selectedRowIds, onSelectedRowsChange, clearSelection } = useRowSelection(rows);
 
@@ -78,7 +80,7 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
       <AttachmentsTableBar
         searchVars={{ q, orderBy }}
         queryKey={isDefaultView ? canonicalOptions.queryKey : queryOptions.queryKey}
-        {...{ channel, selected, setSearch, columns, setColumns, clearSelection, canUpload }}
+        {...{ channel, selected, setSearch, columnState, clearSelection, canUpload }}
       />
       <SearchScope q={q}>
         <DataTable<Attachment>
@@ -86,15 +88,11 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
             rows,
             onRowsChange,
             rowKeyGetter: rowKeyById,
-            columns,
+            columns: columnState.columns,
             enableVirtualization: true,
-            error,
-            isLoading,
-            isFetching,
+            paging,
             isFiltered: !!q,
             onResetFilters: () => setSearch({ q: '' }),
-            hasNextPage: !isDefaultView && filtered.hasNextPage,
-            fetchMore: filtered.fetchMore,
             selectedRows: selectedRowIds,
             onSelectedRowsChange,
             sortColumns,

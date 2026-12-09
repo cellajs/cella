@@ -32,9 +32,7 @@ export function UserProfile({ user, organizationId }: UserProfileProps) {
     <>
       <PageHeader
         entity={user}
-        canUpdate={isSelf}
-        onCoverUpdate={updateCover}
-        onCoverDelete={deleteCover}
+        cover={isSelf ? { onUpdate: updateCover, onDelete: deleteCover } : undefined}
         // The text column clips: pr-1 keeps it from scrolling when the link takes focus
         subline={
           <div className="text-muted-foreground flex min-w-0 items-center gap-2 pr-1">

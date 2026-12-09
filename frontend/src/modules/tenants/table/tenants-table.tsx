@@ -19,7 +19,7 @@ export function TenantsTable() {
 
   const { q, kind, orderBy } = search;
 
-  const [columns, setColumns] = useColumns();
+  const columnState = useColumns();
   const { sortColumns, setSortColumns: onSortColumnsChange } = useSortColumns(orderBy, setSearch);
   const updateTenant = useTenantUpdateMutation();
 
@@ -36,14 +36,14 @@ export function TenantsTable() {
 
   return (
     <>
-      <TenantsTableBar queryKey={queryOptions.queryKey} columns={columns} setColumns={setColumns} searchVars={search} setSearch={setSearch} />
+      <TenantsTableBar queryKey={queryOptions.queryKey} columnState={columnState} searchVars={search} setSearch={setSearch} />
       <SearchScope q={q}>
         <DataTable<Tenant>
           {...{
             ...list,
             rowKeyGetter: rowKeyById,
             onRowsChange,
-            columns,
+            columns: columnState.columns,
             enableVirtualization: true,
             isFiltered: !!q || kind.length > 0,
             onResetFilters: () => setSearch({ q: '', kind: [] }),

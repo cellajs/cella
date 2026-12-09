@@ -108,14 +108,14 @@ describe('file groups', () => {
   });
 
   it('marks the same blocks in the editor and in the static render', async () => {
-    const rendered = await mount(<BlockNoteFullHtml id="static" defaultValue={document} tenantId={tenantId} organizationId={organizationId} />);
+    const rendered = await mount(<BlockNoteFullHtml id="static" defaultValue={document} files={{ tenantId, organizationId }} />);
     // The resolved pass replaces the first: wait for its signed URLs.
     await vi.waitFor(() => expect(rendered.container.querySelector('img[src^="https://signed.example.test/"]')).not.toBeNull());
     // Behind the "+N" tile nothing is signed or loaded
     expect(signed).not.toHaveBeenCalledWith(hiddenImageId);
     expect(rendered.container.querySelectorAll('[data-file-group-hidden-4] img[src], [data-file-group-hidden-4] video[src]')).toHaveLength(0);
     const editor = await mount(
-      <BlockNote id="editor" defaultValue={document} updateData={() => {}} media={{ tenantId, organizationId }} trailingBlock={false} />,
+      <BlockNote id="editor" defaultValue={document} updateData={() => {}} files={{ tenantId, organizationId }} trailingBlock={false} />,
     );
 
     const marks = groupMarks(editor.container);
@@ -156,7 +156,7 @@ describe('file groups', () => {
 
   it('signs and loads nothing behind the "+N" tile of a read-only editor, and every tile once it is editable', async () => {
     signed.mockClear();
-    const props = { id: 'read-only', defaultValue: document, updateData: () => {}, media: { tenantId, organizationId }, trailingBlock: false };
+    const props = { id: 'read-only', defaultValue: document, updateData: () => {}, files: { tenantId, organizationId }, trailingBlock: false };
     const readOnly = await mount(<BlockNote {...props} editable={false} />);
     await vi.waitFor(() => expect(readOnly.container.querySelector('img[src^="https://signed.example.test/"]')).not.toBeNull());
     expect(signed).not.toHaveBeenCalledWith(hiddenImageId);

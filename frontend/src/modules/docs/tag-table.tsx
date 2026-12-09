@@ -60,11 +60,9 @@ export function TagTable<T>({ rows, columns, rowKeyGetter, hideHeader, onPrerend
       <DataTable<T>
         className="mb-0"
         {...{ columns, rows, rowKeyGetter, hideHeader }}
-        hasNextPage={false}
         rowHeight={36}
         enableVirtualization={false}
         enableStickyHeader={false}
-        hideEndMarker
       />
     </div>
   );

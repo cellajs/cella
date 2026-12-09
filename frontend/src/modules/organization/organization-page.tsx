@@ -72,10 +72,7 @@ export function OrganizationPage({ organizationId, tenantId }: { organizationId:
     <>
       <PageHeader
         entity={organization}
-        organizationId={organization.id}
-        canUpdate={canUpdate}
-        onCoverUpdate={updateCover}
-        onCoverDelete={deleteCover}
+        cover={canUpdate ? { onUpdate: updateCover, onDelete: deleteCover, organizationId: organization.id } : undefined}
         panel={
           membership && (
             <Suspense>

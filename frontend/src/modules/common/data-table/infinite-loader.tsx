@@ -2,30 +2,31 @@ import { useTranslation } from 'react-i18next';
 import { useInView } from '~/hooks/use-in-view';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import { useFetchMoreOnDemand } from '~/modules/common/data-table/use-fetch-more-on-demand';
+import type { ListPaging } from '~/modules/common/data-table/use-infinite-rows';
 
 interface InfiniteLoaderProps {
-  hasNextPage: boolean;
-  isFetching?: boolean;
-  isFetchMoreError?: boolean;
-  /** Called as the loader enters the viewport; omit for a virtualized DataGrid, which uses `onNearEndChange`. */
-  fetchMore?: () => Promise<unknown>;
+  paging: ListPaging;
+  /** False for a virtualized DataGrid, which fetches through `onNearEndChange`. */
+  fetchOnView?: boolean;
 }
 
-export function InfiniteLoader({ hasNextPage, isFetching, isFetchMoreError, fetchMore }: InfiniteLoaderProps) {
+/** A paged list's end: it fetches the next page in view and shows the fetch, its failure or the end marker. */
+export function InfiniteLoader({ paging, fetchOnView = true }: InfiniteLoaderProps) {
   const { t } = useTranslation();
   const isOnline = useOnlineManager();
+  const { isFetching, error, hasNextPage } = paging;
 
   // inView is level-triggered state: a sentinel entering view during a fetch is served once that fetch settles.
   const { ref: measureRef, inView } = useInView();
-  useFetchMoreOnDemand({ demand: inView, hasNextPage, isFetching: !!isFetching, hasError: !!isFetchMoreError, fetchMore });
+  useFetchMoreOnDemand({ demand: fetchOnView && inView, paging });
 
-  if (isFetchMoreError) return <div className="text-destructive my-8 text-center text-sm">{t('error:load_more_failed')}</div>;
+  if (error) return <div className="text-destructive my-8 text-center text-sm">{t('error:load_more_failed')}</div>;
 
   if (!isOnline && hasNextPage) return <div className="text-muted-foreground mt-4 w-full text-center text-sm italic">{t('c:offline.load_more')}</div>;
 
   return (
     <>
-      {fetchMore && hasNextPage && <div ref={measureRef} className="h-8 w-full" />}
+      {fetchOnView && paging.fetchMore && hasNextPage && <div ref={measureRef} className="h-8 w-full" />}
 
       {isFetching && hasNextPage && <Loading />}
       {!isFetching && !hasNextPage && <AllLoaded />}

@@ -22,7 +22,7 @@ export function OrganizationsTable() {
 
   const { q, kind, orderBy } = search;
 
-  const [columns, setColumns] = useColumns();
+  const columnState = useColumns();
   const { sortColumns, setSortColumns: onSortColumnsChange } = useSortColumns(orderBy, setSearch);
 
   const queryOptions = organizationsListQueryOptions({ ...search, include: 'counts' });
@@ -43,14 +43,14 @@ export function OrganizationsTable() {
 
   return (
     <>
-      <OrganizationsTableBar queryKey={queryOptions.queryKey} searchVars={search} {...{ selected, columns, setSearch, setColumns, clearSelection }} />
+      <OrganizationsTableBar queryKey={queryOptions.queryKey} searchVars={search} {...{ selected, columnState, setSearch, clearSelection }} />
       <SearchScope q={q}>
         <DataTable<OrganizationRow>
           {...{
             ...list,
             onRowsChange,
             rowKeyGetter: rowKeyById,
-            columns,
+            columns: columnState.columns,
             enableVirtualization: true,
             isFiltered: !!q || kind.length > 0,
             onResetFilters: () => setSearch({ q: '', kind: [] }),

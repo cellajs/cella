@@ -23,8 +23,7 @@ export function AttachmentsTableBar({
   selected,
   searchVars,
   setSearch,
-  columns,
-  setColumns,
+  columnState,
   clearSelection,
   canUpload,
   queryKey,
@@ -57,7 +56,7 @@ export function AttachmentsTableBar({
   return (
     <TableBarShell
       {...barFilters}
-      {...{ searchVars, total, columns, setColumns }}
+      {...{ searchVars, total, columnState }}
       label="c:attachment"
       searchName="attachmentSearch"
       allowOfflineSearch

@@ -7,7 +7,6 @@ import type { TreeContextValue } from '~/modules/common/data-table/tree/tree-con
 import type { ReorderPosition } from '~/modules/common/reorder-handle/reorder-handle';
 
 interface UseTreeRowsOptions {
-  defaultExpanded?: boolean;
   /** In px */
   rowHeight: number;
   /** Maximum allowed nesting depth, inclusive. */
@@ -51,7 +50,7 @@ export function siblingPosition(rows: readonly TreeItem[], rowIdx: number): Reor
 }
 
 /** ARIA treegrid attributes of the row at `rowIdx`, for the table's `treeRow`. */
-export function treeRowAttributes(rows: readonly TreeRow<TreeItem>[], rowIdx: number): TreeRowAttributes {
+function treeRowAttributes(rows: readonly TreeRow<TreeItem>[], rowIdx: number): TreeRowAttributes {
   const row = rows[rowIdx];
   const { index, total } = siblingPosition(rows, rowIdx);
   return {
@@ -65,14 +64,14 @@ export function treeRowAttributes(rows: readonly TreeRow<TreeItem>[], rowIdx: nu
 const sortedChildren = <T extends TreeItem>(items: readonly T[], parentId: string | null) =>
   items.filter((item) => item.parentId === parentId).toSorted((a, b) => a.displayOrder - b.displayOrder);
 
-/** Pair with `TreeProvider` and `ExpandToggleColumn`, and give the table `treeRowAttributes` as its `treeRow`. */
+/** Pair with `TreeProvider` and `ExpandToggleColumn`, and spread `gridProps` on the table; every parent starts expanded. */
 export function useTreeRows<T extends TreeItem>(options: UseTreeRowsOptions) {
-  const [toggledIds, setToggledIds] = useState<Set<string>>(new Set());
+  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
   // The handlers below stay stable and read the current options through this ref; render reads `options` itself
   const optionsRef = useLatestRef(options);
 
   const onToggle = (id: string) => {
-    setToggledIds((prev) => {
+    setCollapsedIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -80,7 +79,7 @@ export function useTreeRows<T extends TreeItem>(options: UseTreeRowsOptions) {
     });
   };
 
-  const buildRows = (items: T[]): TreeRow<T>[] => buildTree(items, { toggledIds, defaultExpanded: options.defaultExpanded });
+  const buildRows = (items: T[]): TreeRow<T>[] => buildTree(items, collapsedIds);
 
   const canDrop = (rows: readonly TreeRow<T>[] | undefined, { fromIdx, toIdx, zone }: CanDropArgs): boolean => {
     if (!rows) return false;
@@ -124,13 +123,10 @@ export function useTreeRows<T extends TreeItem>(options: UseTreeRowsOptions) {
 
   // Expands a new parent: the row that moved into it stays visible.
   const expand = (id: string) => {
-    const { defaultExpanded = false } = optionsRef.current;
-    setToggledIds((prev) => {
-      const isExpanded = defaultExpanded ? !prev.has(id) : prev.has(id);
-      if (isExpanded) return prev;
+    setCollapsedIds((prev) => {
+      if (!prev.has(id)) return prev;
       const next = new Set(prev);
-      if (defaultExpanded) next.delete(id);
-      else next.add(id);
+      next.delete(id);
       return next;
     });
   };
@@ -193,18 +189,25 @@ export function useTreeRows<T extends TreeItem>(options: UseTreeRowsOptions) {
 
   const context: TreeContextValue = { onToggle, rowHeight: options.rowHeight, maxDepth: options.maxDepth };
 
+  /** The table props of `rows`: their tree attributes and height, and with `movable` the drag and drop handlers. */
+  const gridProps = (rows: readonly TreeRow<T>[], { movable }: { movable: boolean }) => ({
+    treeRow: (rowIdx: number) => treeRowAttributes(rows, rowIdx),
+    rowHeight: options.rowHeight,
+    ...(movable && {
+      onRowReorder: (fromIdx: number, toIdx: number, edge: 'top' | 'bottom') => onReorder(rows, fromIdx, toIdx, edge),
+      onRowReparent: (fromIdx: number, toIdx: number) => onReparent(rows, fromIdx, toIdx),
+      canDropRow: (args: CanDropArgs) => canDrop(rows, args),
+    }),
+  });
+
   return {
     /** Bind to your query's `select` option. Stable across renders. */
     buildRows,
     /** Stable across renders. */
     onToggle,
-    canDrop,
-    onReorder,
-    onReparent,
     onStep,
     onShift,
     context,
-    /** Same as `options.rowHeight`: `<DataTable>` and `<TreeProvider>` share one source. */
-    rowHeight: options.rowHeight,
+    gridProps,
   };
 }

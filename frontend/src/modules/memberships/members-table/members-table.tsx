@@ -43,7 +43,7 @@ export function MembersTable({ channel, ownsPage = true }: MembersTableProps) {
 
   const { q, role, orderBy } = search;
 
-  const [columns, setColumns] = useColumns({ canUpdate, canRemove, ownsPage, entityType: channelType });
+  const columnState = useColumns({ canUpdate, canRemove, ownsPage, entityType: channelType });
   const { sortColumns, setSortColumns: onSortColumnsChange } = useSortColumns(orderBy, setSearch);
 
   // `counts` and `mfa` feed the insight and MFA columns
@@ -69,7 +69,7 @@ export function MembersTable({ channel, ownsPage = true }: MembersTableProps) {
   return (
     <>
       <MembersTableBar
-        {...{ channel, selected, setSearch, columns, setColumns, clearSelection, ownsPage, canUpdate }}
+        {...{ channel, selected, setSearch, columnState, clearSelection, ownsPage, canUpdate }}
         searchVars={{ q, role, orderBy }}
         queryKey={queryOptions.queryKey}
       />
@@ -79,7 +79,7 @@ export function MembersTable({ channel, ownsPage = true }: MembersTableProps) {
             ...list,
             onRowsChange,
             rowKeyGetter: rowKeyById,
-            columns,
+            columns: columnState.columns,
             enableVirtualization: true,
             isFiltered: role !== undefined || !!q,
             onResetFilters: () => setSearch({ q: '', role: undefined }),

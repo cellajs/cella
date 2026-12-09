@@ -63,8 +63,7 @@ function BarFor({ bar, q, role, selected = [], ownsPage = true, canUpdate = true
   // The bars take generated row types; the stand-in rows carry only what the bars read.
   const common = {
     queryKey: listKey,
-    columns: [],
-    setColumns: () => {},
+    columnState: { columns: [], setColumns: () => {} },
     setSearch,
     clearSelection,
     selected: selected as never[],
@@ -78,7 +77,7 @@ function BarFor({ bar, q, role, selected = [], ownsPage = true, canUpdate = true
   if (bar === 'requests') return <RequestsTableBar {...common} searchVars={searchVars} />;
   if (bar === 'members') return <MembersTableBar {...common} searchVars={searchVars} channel={channel} ownsPage={ownsPage} canUpdate={canUpdate} />;
   if (bar === 'attachments') return <AttachmentsTableBar {...common} searchVars={searchVars} channel={channel} canUpload />;
-  return <PagesTableBar total={2} searchVars={{ q }} setSearch={setSearch} columns={[]} setColumns={() => {}} />;
+  return <PagesTableBar total={2} searchVars={{ q }} setSearch={setSearch} columnState={{ columns: [], setColumns: () => {} }} />;
 }
 
 /** The bar above each entity table, with its count, search, actions, view menu and selection bar. */

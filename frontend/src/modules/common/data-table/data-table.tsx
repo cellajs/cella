@@ -10,6 +10,7 @@ import { InfiniteLoader } from '~/modules/common/data-table/infinite-loader';
 import { NoRows } from '~/modules/common/data-table/no-rows';
 import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
 import { useFetchMoreOnDemand } from '~/modules/common/data-table/use-fetch-more-on-demand';
+import type { ListPaging } from '~/modules/common/data-table/use-infinite-rows';
 import { useTableTooltip } from '~/modules/common/data-table/use-table-tooltip';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { cn } from '~/utils/cn';
@@ -44,19 +45,15 @@ interface DataTableProps<TData> extends ForwardedGridProps<TData> {
   /** Returning the save's promise shows the edited cells saving in a `RenderEditStatus` until it settles. */
   onRowsChange?: (rows: TData[], data: RowsChangeData<TData>) => unknown;
 
-  hasNextPage?: boolean;
-  error?: Error | null;
-  isLoading?: boolean;
-  isFetching?: boolean;
+  /** The list query's state, for the pending rows, the error and the end marker; absent when the table holds every row. */
+  paging?: ListPaging;
   isFiltered?: boolean;
   onResetFilters?: () => void;
   /** Empty state while nothing is filtered. */
   NoRowsComponent?: ReactNode;
-  fetchMore?: () => Promise<unknown>;
   /** A column resize applies only while this key has the value it had at the resize. */
   resetWidthsKey?: string | number | boolean;
   className?: string;
-  hideEndMarker?: boolean;
   enableVirtualization?: boolean;
 
   selectedRows?: Set<string>;
@@ -79,17 +76,12 @@ export function DataTable<TData>({
   rows,
   rowKeyGetter,
   onRowsChange,
-  hasNextPage = false,
-  error,
-  isLoading,
-  isFetching,
+  paging,
   isFiltered,
   onResetFilters,
   NoRowsComponent,
-  fetchMore,
   resetWidthsKey,
   className,
-  hideEndMarker,
   enableVirtualization,
   selectedRows,
   onSelectedRowsChange,
@@ -98,6 +90,9 @@ export function DataTable<TData>({
   ...gridProps
 }: DataTableProps<TData>) {
   const { t } = useTranslation();
+  const isLoading = !!paging?.isLoading;
+  const isFetching = !!paging?.isFetching;
+  const error = paging?.error;
 
   // Only the old and new current row get new props: the other memoized rows skip a render.
   const renderRowWithCurrent = (key: Key, props: RenderRowProps<TData, unknown>) =>
@@ -112,7 +107,7 @@ export function DataTable<TData>({
 
   // A virtualized table fetches more when the grid nears its end; others fetch through `InfiniteLoader`.
   const [nearEnd, setNearEnd] = useState(false);
-  useFetchMoreOnDemand({ demand: !!enableVirtualization && nearEnd, hasNextPage, isFetching: !!isFetching, hasError: !!error, fetchMore });
+  useFetchMoreOnDemand({ demand: !!enableVirtualization && nearEnd, paging });
 
   const handleSelectedRowsChange = (newSelectedRows: Set<string>) => {
     if (!onSelectedRowsChange) return;
@@ -180,14 +175,7 @@ export function DataTable<TData>({
             renderers={currentRowKey == null ? undefined : { renderRow: renderRowWithCurrent }}
           />
         </EditStatusContext>
-        {!isPending && (hasNextPage || !hideEndMarker) && (
-          <InfiniteLoader
-            hasNextPage={hasNextPage}
-            isFetching={isFetching}
-            isFetchMoreError={!!error}
-            fetchMore={!enableVirtualization ? fetchMore : undefined}
-          />
-        )}
+        {paging && !isPending && <InfiniteLoader paging={paging} fetchOnView={!enableVirtualization} />}
       </div>
     </div>
   );

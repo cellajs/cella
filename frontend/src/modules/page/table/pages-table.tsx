@@ -1,5 +1,5 @@
 import { BirdIcon } from 'lucide-react';
-import { type Dispatch, type SetStateAction, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { foldText, matchesTerms, parseTerms } from 'shared/utils/text-match';
 import { useSearchParams } from '~/hooks/use-search-params';
@@ -10,8 +10,8 @@ import { reorderColumn } from '~/modules/common/data-table/reorder-column';
 import { RowDragPreview } from '~/modules/common/data-table/row-drag-preview';
 import { TableBarShell, useTableBarFilters } from '~/modules/common/data-table/table-bar-shell';
 import { TreeProvider } from '~/modules/common/data-table/tree/tree-context';
-import { siblingPosition, treeRowAttributes, useTreeRows } from '~/modules/common/data-table/tree/use-tree-rows';
-import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
+import { siblingPosition, useTreeRows } from '~/modules/common/data-table/tree/use-tree-rows';
+import type { ColumnState } from '~/modules/common/data-table/types';
 import { FocusViewContainer } from '~/modules/common/focus-view';
 import { SearchScope } from '~/modules/common/match-highlight/match-scope';
 import { type DocPage, getDocPages, useDocPages } from '~/modules/page/content';
@@ -27,14 +27,13 @@ interface PagesTableBarProps {
   total: number;
   searchVars: PagesRouteSearchParams;
   setSearch: (search: PagesRouteSearchParams) => void;
-  columns: ColumnOrColumnGroup<PageTreeRow>[];
-  setColumns: Dispatch<SetStateAction<ColumnOrColumnGroup<PageTreeRow>[]>>;
+  columnState: ColumnState<PageTreeRow>;
 }
 
-export function PagesTableBar({ total, searchVars, setSearch, columns, setColumns }: PagesTableBarProps) {
+export function PagesTableBar({ total, searchVars, setSearch, columnState }: PagesTableBarProps) {
   const barFilters = useTableBarFilters({ searchVars, setSearch, reset: { q: '' } });
 
-  return <TableBarShell {...barFilters} {...{ searchVars, total, columns, setColumns }} label="c:page" searchName="pageSearch" />;
+  return <TableBarShell {...barFilters} {...{ searchVars, total, columnState }} label="c:page" searchName="pageSearch" />;
 }
 
 /** Edits persist to frontmatter in development; production content is read-only. */
@@ -67,7 +66,7 @@ export function PagesTable() {
     applyEdit(id, patch, ops);
   };
 
-  const tree = useTreeRows<DocPage>({ defaultExpanded: true, rowHeight: pagesRowHeight, maxDepth: maxPageDepth, mutate: treeMutate });
+  const tree = useTreeRows<DocPage>({ rowHeight: pagesRowHeight, maxDepth: maxPageDepth, mutate: treeMutate });
 
   const terms = parseTerms(q);
   const filtered = terms.length
@@ -81,7 +80,7 @@ export function PagesTable() {
   // `rows` omits collapsed descendants: the header count reads `filtered.length`.
   const rows = tree.buildRows(filtered);
 
-  const [columns, setColumns] = useColumns(
+  const columnState = useColumns(
     canEditDocs
       ? reorderColumn<PageTreeRow>({
           getId: rowKeyById,
@@ -109,27 +108,18 @@ export function PagesTable() {
 
   return (
     <FocusViewContainer>
-      <PagesTableBar total={filtered.length} searchVars={search} setSearch={setSearch} columns={columns} setColumns={setColumns} />
+      <PagesTableBar total={filtered.length} searchVars={search} setSearch={setSearch} columnState={columnState} />
       <TreeProvider value={tree.context}>
         <SearchScope q={q}>
           <DataTable
+            {...tree.gridProps(rows, { movable: canEditDocs })}
             rows={rows}
-            rowHeight={tree.rowHeight}
             rowKeyGetter={rowKeyById}
-            columns={columns}
-            treeRow={(rowIdx) => treeRowAttributes(rows, rowIdx)}
+            columns={columnState.columns}
             enableVirtualization
             isFiltered={!!q}
             onResetFilters={() => setSearch({ q: '' })}
-            hasNextPage={false}
-            {...(canEditDocs && {
-              enableDragAutoScroll: true,
-              onRowsChange,
-              onRowReorder: (fromIdx: number, toIdx: number, edge: 'top' | 'bottom') => tree.onReorder(rows, fromIdx, toIdx, edge),
-              onRowReparent: (fromIdx: number, toIdx: number) => tree.onReparent(rows, fromIdx, toIdx),
-              canDropRow: (args: { fromIdx: number; toIdx: number; zone: 'top' | 'bottom' | 'center' }) => tree.canDrop(rows, args),
-              renderRowDragPreview,
-            })}
+            {...(canEditDocs && { enableDragAutoScroll: true, onRowsChange, renderRowDragPreview })}
             NoRowsComponent={<ContentPlaceholder icon={BirdIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:page_other') }} />}
           />
         </SearchScope>

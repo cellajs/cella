@@ -14,7 +14,7 @@ export function UsersTable() {
 
   const { q, role, accounts, orderBy } = search;
 
-  const [columns, setColumns] = useColumns();
+  const columnState = useColumns();
   const { sortColumns, setSortColumns: onSortColumnsChange } = useSortColumns(orderBy, setSearch);
 
   const queryOptions = usersListQueryOptions(search);
@@ -26,14 +26,14 @@ export function UsersTable() {
       <UsersTableBar
         queryKey={queryOptions.queryKey}
         searchVars={{ q, role, accounts, orderBy }}
-        {...{ selected, columns, setSearch, setColumns, clearSelection }}
+        {...{ selected, columnState, setSearch, clearSelection }}
       />
       <SearchScope q={q}>
         <DataTable<BaseUser>
           {...{
             ...list,
             rowKeyGetter: rowKeyById,
-            columns,
+            columns: columnState.columns,
             enableVirtualization: true,
             isFiltered: role !== undefined || accounts.length > 0 || !!q,
             onResetFilters: () => setSearch({ q: '', role: undefined, accounts: [] }),

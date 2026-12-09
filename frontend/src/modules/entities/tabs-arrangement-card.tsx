@@ -274,8 +274,6 @@ function TabsArrangement({ entity, slot, routeId, onPersist, lti, children }: Ta
         {...{ rows, columns, onRowReorder, renderRowDragPreview }}
         rowKeyGetter={rowKeyById}
         rowHeight={56}
-        hasNextPage={false}
-        hideEndMarker
         enableVirtualization={false}
         enableStickyHeader={false}
       />

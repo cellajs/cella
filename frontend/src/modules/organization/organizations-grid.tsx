@@ -22,7 +22,7 @@ export function OrganizationsGrid({ memberUserId }: { memberUserId: string }) {
 
   const isFiltered = !!search.q;
 
-  const { rows: entities, isLoading, isFetching, error, hasNextPage, fetchMore } = useInfiniteRows(queryOptions);
+  const list = useInfiniteRows(queryOptions);
 
   return (
     <div className="flex h-full flex-col gap-2">
@@ -39,7 +39,7 @@ export function OrganizationsGrid({ memberUserId }: { memberUserId: string }) {
 
       <SearchScope q={search.q}>
         <BaseEntityGrid
-          {...{ entities, isLoading, isFetching, error, hasNextPage, fetchMore, isFiltered }}
+          {...{ list, isFiltered }}
           label="c:organization"
           renderTile={(entity) => <ChannelTile entity={entity} hideOwnRole={ofAnotherUser} />}
           onResetFilters={() => setSearch({ q: '' })}

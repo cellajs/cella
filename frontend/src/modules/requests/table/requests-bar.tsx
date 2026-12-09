@@ -13,7 +13,7 @@ import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
 type RequestsTableBarProps = BaseTableBarProps<Request, RequestsRouteSearchParams>;
 
-export function RequestsTableBar({ selected, queryKey, searchVars, setSearch, columns, setColumns, clearSelection }: RequestsTableBarProps) {
+export function RequestsTableBar({ selected, queryKey, searchVars, setSearch, columnState, clearSelection }: RequestsTableBarProps) {
   const total = useListQueryTotal(queryKey);
 
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
@@ -38,7 +38,7 @@ export function RequestsTableBar({ selected, queryKey, searchVars, setSearch, co
   return (
     <TableBarShell
       {...barFilters}
-      {...{ searchVars, total, columns, setColumns }}
+      {...{ searchVars, total, columnState }}
       label="c:request"
       searchName="requestSearch"
       export={{ filename: `${appConfig.slug}-requests`, fetchRows: (page) => fetchRequestsForExport(searchVars, page) }}

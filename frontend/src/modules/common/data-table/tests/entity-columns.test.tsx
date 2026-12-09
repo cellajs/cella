@@ -21,8 +21,8 @@ const { exportDate, exportToCsv } = await import('~/lib/export');
 
 type Column = { key: string; renderHeaderCell?: () => ReactNode } & Record<string, unknown>;
 
-function columnsOf(useHook: () => unknown): Column[] {
-  let result: unknown;
+function columnsOf(useHook: () => { columns: unknown[] }): Column[] {
+  let result: { columns: unknown[] } = { columns: [] };
   function Probe() {
     result = useHook();
     return null;
@@ -32,8 +32,7 @@ function columnsOf(useHook: () => unknown): Column[] {
       <Probe />
     </QueryClientProvider>,
   );
-  const [first] = result as [unknown];
-  return (Array.isArray(first) ? first : result) as Column[];
+  return result.columns as Column[];
 }
 
 const column = (columns: Column[], key: string) => {

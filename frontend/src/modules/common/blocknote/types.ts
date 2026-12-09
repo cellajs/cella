@@ -40,14 +40,22 @@ export type MediaUpload =
       openEntity?: () => void;
     };
 
-export type EditorMedia = {
+/** Where a document's files live, and how its file groups download and its media open. */
+export type DocumentFiles = {
   /** Storage prefix of the document's media: its organization id, or `systemUploadPrefix` for a system document. */
   organizationId: string;
   /** Resolves private files; an attachment upload mode needs it. */
   tenantId?: string;
-  /** Enables the upload dialog, paste and drop of files; without it the menus offer no media blocks. */
-  upload?: MediaUpload;
+  /** A file group's download name, without `.zip`; when absent, the date names it. */
+  zipName?: string;
+  /** Separates two documents' file groups that start at the same block id; editor and read-only render share it. */
+  documentKey?: string;
+  /** A click on media opens the attachment carousel, default false. */
+  opensPreview?: boolean;
 };
+
+/** The file context an editor hands its upload panels and paste handlers. */
+export type EditorMedia = Pick<DocumentFiles, 'organizationId' | 'tenantId'> & { upload?: MediaUpload };
 
 export type CommonBlockNoteProps = {
   id: string;
@@ -66,8 +74,6 @@ export type CommonBlockNoteProps = {
   formattingToolbar?: boolean;
   /** Keeps an empty paragraph after the last block, default true. */
   trailingBlock?: boolean;
-  /** A click on media opens the attachment carousel, default false. */
-  clickOpensPreview?: boolean;
   /** Tighter line height (`bn-dense`), default false. */
   dense?: boolean;
   excludeBlockTypes?: Exclude<CustomBlockTypes, CustomBlockMediaTypes>[];
@@ -78,18 +84,14 @@ export type CommonBlockNoteProps = {
   extensions?: ExtensionFactoryInstance[];
   /** The members the `@` menu offers; without any there is no `@` menu. */
   members?: Member[];
-  media?: EditorMedia;
-  /** A file group's download name, without `.zip`; when absent, the date names it. */
-  zipName?: string;
-  /** Separates two documents' file groups that start at the same block id; editor and read-only render share it. */
-  documentKey?: string;
+  files?: DocumentFiles;
+  /** Enables the upload dialog, paste and drop of files, with `files`; without it the menus offer no media blocks. */
+  upload?: MediaUpload;
   onFocus?: () => void;
   /** Called on Escape, after the commit. */
   onEscape?: () => void;
   /** Called on Cmd/Ctrl+Enter, after the commit. */
   onCmdEnter?: () => void;
-  /** Runs before a route loads if the user changed the document since the editor mounted. */
-  onBeforeLoad?: (editor: CustomBlockNoteEditor) => void;
   /** Shows above an editable document that the description is nearly full or full. Default true. */
   fillStatus?: boolean;
 };

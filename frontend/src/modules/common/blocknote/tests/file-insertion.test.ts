@@ -528,7 +528,9 @@ describe('a paste in the mounted editor', () => {
   /** Renders the app's editor, which turns a paste past `maxLines` lines into a file. */
   const renderEditor = async (collaboration?: Parameters<typeof BlockNote>[0]['collaboration'], maxLines = 2, defaultValue?: string) => {
     pasteLimit.lines = maxLines;
-    await act(async () => root.render(createElement(BlockNote, { id: 'doc', updateData: () => {}, media, collaboration, defaultValue })));
+    await act(async () =>
+      root.render(createElement(BlockNote, { id: 'doc', updateData: () => {}, files: media, upload: media.upload, collaboration, defaultValue })),
+    );
     const editor = editorIn(container);
     await act(async () => editor.setTextCursorPosition(editor.document[editor.document.length - 1], 'end'));
     return editor;
@@ -774,7 +776,8 @@ describe("the form's document while a paste waits for its upload", () => {
         commitOnEveryChange: true,
         defaultValue: value,
         updateData: write,
-        media,
+        files: media,
+        upload: media.upload,
         trailingBlock: false,
         contentApiRef: contentApi,
       });

@@ -7,18 +7,12 @@ import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
 type TenantsTableBarProps = Omit<BaseTableBarProps<Tenant, TenantsRouteSearchParams>, 'selected' | 'clearSelection'>;
 
-export function TenantsTableBar({ queryKey, searchVars, setSearch, columns, setColumns }: TenantsTableBarProps) {
+export function TenantsTableBar({ queryKey, searchVars, setSearch, columnState }: TenantsTableBarProps) {
   const total = useListQueryTotal(queryKey);
   const barFilters = useTableBarFilters({ searchVars, setSearch, reset: { q: '', kind: [] } });
   const searchFilters = useTenantKindFilter({ value: searchVars.kind, onChange: (kind) => setSearch({ kind }) });
 
   return (
-    <TableBarShell
-      {...barFilters}
-      {...{ searchVars, total, columns, setColumns }}
-      label="c:tenant"
-      searchName="tenantSearch"
-      searchFilters={searchFilters}
-    />
+    <TableBarShell {...barFilters} {...{ searchVars, total, columnState }} label="c:tenant" searchName="tenantSearch" searchFilters={searchFilters} />
   );
 }

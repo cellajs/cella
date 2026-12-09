@@ -171,7 +171,7 @@ describe("a picture in an email's layout", () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const container = document.body.appendChild(document.createElement('div'));
     const root = createRoot(container);
-    await act(async () => root.render(createElement(BlockNote, { id: 'doc', updateData: () => {}, media })));
+    await act(async () => root.render(createElement(BlockNote, { id: 'doc', updateData: () => {}, files: media, upload: media.upload })));
     const editor = editorIn(container);
     await act(async () => editor.setTextCursorPosition(editor.document[editor.document.length - 1], 'end'));
     fetched.length = 0;
