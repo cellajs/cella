@@ -22,7 +22,7 @@ import type { Binding, PermissionCheckOptions, RowToCheck } from './engine/types
  * `actorId` is a user or service account id; `scopes` is the API key's or access token's mask, null for a session.
  * `scopes` is required: a hand-built actor must state its mask and never fails open by omission.
  */
-type ActorFields = { actorId: string; isSystemAdmin?: boolean; scopes: readonly AccessScope[] | null };
+type ActorFields = { actorId: string; scopes: readonly AccessScope[] | null };
 
 /** Bindings travel with their actor: no call site can pair one user's bindings with another user's actor. */
 export type Access<T extends Binding = Binding> = (ActorFields & { bindings: T[] }) | { visitor: true; shareCode?: string };
@@ -34,13 +34,8 @@ export type Access<T extends Binding = Binding> = (ActorFields & { bindings: T[]
 export const scopeAllows = (access: Access, entityType: EntityType, action: EntityActionType): boolean =>
   'visitor' in access || accessScopes.allows(access.scopes, entityType, action);
 
-/**
- * A system admin passes every policy cell, but not the product draft rule, a bound row's host check or access scopes.
- */
 const toEngineAccess = <T extends Binding>(access: Access<T>): EngineAccess<T> =>
-  'visitor' in access
-    ? { bindings: [], shareCode: access.shareCode }
-    : { bindings: access.bindings, actorId: access.actorId, isSystemAdmin: access.isSystemAdmin === true };
+  'visitor' in access ? { bindings: [], shareCode: access.shareCode } : { bindings: access.bindings, actorId: access.actorId };
 
 export interface PermissionResult<T extends Binding = Binding> {
   allowed: boolean;
@@ -53,7 +48,6 @@ type ProductBindings = readonly ProductBinding[] | undefined;
 const accessOptions = <T extends Binding>(engineAccess: EngineAccess<T>, productBindings: ProductBindings): PermissionCheckOptions => ({
   visitorViews,
   actorId: engineAccess.actorId,
-  isSystemAdmin: engineAccess.isSystemAdmin,
   shareCode: engineAccess.shareCode,
   productBindings,
 });
@@ -163,14 +157,14 @@ export const checkAccess = <T extends Binding>(
 
 /**
  * What the access reads of a product type or `user` in one organization, as grants a list turns into SQL.
- * None when its access scopes leave out `<type>:read`, also for a system admin.
+ * None when its access scopes leave out `<type>:read`.
  */
 export const readGrants = <T extends OrganizationBinding>(access: Access<T>, entityType: EntityType, organizationId: string): Grant[] =>
   scopeAllows(access, entityType, 'read') ? readGrantsOf(policyMatrix, toEngineAccess(access), entityType, organizationId) : [];
 
 /** What the access reads of `channelType` channels; none when its access scopes leave out `<type>:read`. */
 export const channelReadGrants = (access: Access, channelType: ChannelEntityType): ChannelReadGrants =>
-  scopeAllows(access, channelType, 'read') ? channelReadGrantsOf(policyMatrix, toEngineAccess(access), channelType) : { everyRow: false, read: [] };
+  scopeAllows(access, channelType, 'read') ? channelReadGrantsOf(policyMatrix, toEngineAccess(access), channelType) : { read: [] };
 
 /** Whether the actor may hand out a role on a channel under the configured policies: `mayAssignRole`'s rule. */
 export const checkRoleAssignment = <T extends Binding>(access: Access<T>, assignment: RoleAssignment): boolean => {

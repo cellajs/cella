@@ -16,7 +16,6 @@ import { membershipsChangedSince, startStreamSessionRecheck } from '#/modules/en
 import { keepAlive, writeOffset } from '#/modules/entities/stream/frames';
 import { organizationTopic, streamSubscriberManager, userTopic } from '#/modules/entities/stream/subscriber-manager';
 import { log } from '#/utils/logger';
-import { isSystemAccessAllowed } from '#/utils/system-access';
 
 const app = new OpenAPIHono<Env>();
 
@@ -54,7 +53,7 @@ function releaseAdmission(userId: string): void {
 }
 
 app.openapi(entityRoutes.getMyStream, async (ctx) => {
-  const { user, memberships, isSystemAdmin, session } = ctx.var;
+  const { user, memberships, session } = ctx.var;
   // A memberless stream carries its user topic alone.
   const isOutsider = session.authMethod === 'anonymous' || memberships.length === 0;
 
@@ -87,8 +86,6 @@ app.openapi(entityRoutes.getMyStream, async (ctx) => {
       userId: user.id,
       sessionId: session.id,
       organizationIds,
-      isSystemAdmin,
-      systemAccessAllowed: isSystemAccessAllowed(ctx) && !ctx.var.withheldSystemRole,
       memberships,
     };
 

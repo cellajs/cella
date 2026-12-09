@@ -139,7 +139,7 @@ async function fanOutRow(
   return told;
 }
 
-/** Keeps members of the row's organization, or system admins, who may read the row; muting drops all but mentions. */
+/** Keeps members of the row's organization who may read the row; muting drops all but mentions. */
 async function filterByReadAccess(
   tenantId: string,
   entityType: ProductEntityType,
@@ -150,7 +150,7 @@ async function filterByReadAccess(
   const accessByUser = await getUserAccess(dbCtx, { userIds: candidates.map((candidate) => candidate.userId) });
   const known = candidates.flatMap((candidate) => {
     const access = accessByUser.get(candidate.userId);
-    const belongs = access?.isSystemAdmin || access?.bindings.some((membership) => membership.organizationId === row.organizationId);
+    const belongs = access?.bindings.some((membership) => membership.organizationId === row.organizationId);
     return access && belongs ? [{ candidate, access }] : [];
   });
 

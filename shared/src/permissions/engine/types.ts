@@ -35,7 +35,6 @@ export interface PermissionDecision<T extends Binding = Binding> {
 }
 
 export interface PermissionCheckOptions extends HierarchyOverrides {
-  isSystemAdmin?: boolean;
   /** Acting actor id (a user or a service account). Required by `own` conditions. */
   actorId?: string;
   /** Types a visitor reads with a row's share code; the `checkAccess*` wrappers inject the configured ones. */

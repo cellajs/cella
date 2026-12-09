@@ -49,7 +49,7 @@ export type TenantOrgIdsContext = { var: Partial<Pick<Env['Variables'], 'tenantI
 
 /** Someone acting inside a tenant by any proof, an API key or an access token included, without a user row. */
 export type ActorContext = {
-  var: Pick<Env['Variables'], 'actor' | 'isSystemAdmin' | 'db' | 'tenantId' | 'tenant' | 'preconditions'> &
+  var: Pick<Env['Variables'], 'actor' | 'db' | 'tenantId' | 'tenant' | 'preconditions'> &
     Partial<Pick<Env['Variables'], 'organization' | 'organizationId' | 'archivedChannelIds'>>;
 };
 

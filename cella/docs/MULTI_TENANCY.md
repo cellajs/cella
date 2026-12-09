@@ -47,7 +47,7 @@ Product reads and writes run inside a tenant helper from `backend/src/db/tenant-
 - `tenantWrite` for a request's creates and updates.
 - `tenantReadById` for work whose tenant no request input names: a job, a webhook, or a tenant read from a stored row, as notification fan-out does. A module imports it only from a file `biome.jsonc` lists.
 - `tenantWriteById`, its read-write sibling, for a scheduled job that works one tenant's rows.
-- `tenantRead` with an `organizationId` for a route without `tenantGuard`. It opens that organization's tenant only for an actor bound there or a system admin, and answers 404 otherwise.
+- `tenantRead` with an `organizationId` for a route without `tenantGuard`. It opens that organization's tenant only for an actor bound there, and answers 404 otherwise.
 
 Pass `includeDeleted` to reach tombstones too. Keep all database work inside the callback. A helper called inside a tenant transaction for the same tenant joins it as a savepoint. One for another tenant is refused, and so is one inside a transaction no tenant helper opened, such as a `writeTransaction`.
 
@@ -81,6 +81,8 @@ Requests run as a role that RLS binds. Work that must see every tenant, such as 
 | `admin_role` | Bypassed as table owner | Migrations, seeds, the nightly retention job, the removal of a due tenant, and CDC replication or stamping |
 
 A system admin of the app is not `admin_role`: their requests use the runtime connection like any other request.
+
+A local database gets the three roles from `pnpm migrate`. A deployed database gets them from the deploy engine, as users of the provider: `admin_role` at the provider's widest level, the other two at its narrowest. Every release then takes back what the owner can and grants each role its own tables, and it refuses to finish while a role holds more.
 
 The admin connection serves no request: `getAdminDb()` throws inside one, and Biome refuses its import in `backend/src` outside the files `biome.jsonc` lists. A public read runs under `publicTenantRead` on the runtime connection. You can leave the admin connection out of an API that runs no migrations, seeds or retention.
 

@@ -65,8 +65,6 @@ const envSchema = z
     DATABASE_ADMIN_URL: appConfig.isLocal ? localDatabase('postgres') : z.url().optional(),
     // admin_role's password when the roles are created; unset, it takes the runtime role's from DATABASE_URL.
     DATABASE_ADMIN_ROLE_PASSWORD: z.string().optional(),
-    // Password the release sets on yjs_role, required in a deployed mode; unset, a new role takes the runtime role's.
-    DATABASE_YJS_ROLE_PASSWORD: z.string().optional(),
     // Runtime pool ceiling; each deployed service sets its own in cella/infra/description.yml against max_connections.
     DATABASE_POOL_MAX: z.coerce.number().default(20),
     // Milliseconds a runtime statement may go unanswered before the client asks after its backend; unset, no deadline.

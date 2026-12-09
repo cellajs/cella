@@ -3,11 +3,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, v
 import { baseDb as db, getAdminDb } from '#/db/db';
 import { env } from '#/env';
 import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
-import { passkeysTable } from '#/modules/auth/flows/passkeys/passkeys-db';
-import { systemRolesTable } from '#/modules/system/system-roles-db';
 import { usersTable } from '#/modules/user/user-db';
 import { overrideConfig } from '../fixtures';
-import { createSystemAdminUser, createTestUser, insertPasskey } from '../helpers';
+import { createSystemAdminUser, createTestUser } from '../helpers';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData } from './helpers';
 import {
@@ -40,7 +38,7 @@ afterEach(async () => {
 const stamp = (sessionId: string, values: Partial<typeof sessionsTable.$inferInsert>) =>
   db.update(sessionsTable).set(values).where(eq(sessionsTable.id, sessionId));
 
-/** A session ending or a system role edit made outside this process must still reach the session's open stream. */
+/** A session ending made outside this process must still reach the session's open stream. */
 describe('The stream recheck closes streams whose session no longer holds', () => {
   it('must not keep streaming to a session revoked on another instance via its open stream', async () => {
     const user = await createTestUser('elsewhere@security-test.com');
@@ -90,59 +88,6 @@ describe('The stream recheck closes streams whose session no longer holds', () =
     expectStillOpen(bystander.id, keptStream);
   });
 
-  it('must not keep system-admin reads on a stream via a system role that was removed', async () => {
-    const [demoted, admin] = [await createSystemAdminUser('demoted@security-test.com'), await createSystemAdminUser('still-admin@security-test.com')];
-    const [demotedSession, adminSession] = [await insertSession(demoted), await insertSession(admin)];
-    const demotedStream = await openStream(demoted.id, demotedSession);
-    const adminStream = await openStream(admin.id, adminSession);
-
-    // system_roles is written by operators, outside the API.
-    await getAdminDb('test arrange').delete(systemRolesTable).where(eq(systemRolesTable.userId, demoted.id));
-
-    vi.advanceTimersByTime(RECHECK_INTERVAL_MS);
-
-    // The session still holds, so the client reconnects and the stream is rebuilt without system-admin reads.
-    await expectClosedWith(demotedStream, 'access_changed');
-    expectStillOpen(admin.id, adminStream);
-  });
-
-  it('must not keep system-admin reads on a stream via an account that removed its last factor', async () => {
-    const [unproven, admin] = [
-      await createSystemAdminUser('last-factor@security-test.com'),
-      await createSystemAdminUser('kept-factor@security-test.com'),
-    ];
-    const [unprovenSession, adminSession] = [await insertSession(unproven), await insertSession(admin)];
-    const unprovenStream = await openStream(unproven.id, unprovenSession);
-    const adminStream = await openStream(admin.id, adminSession);
-
-    // Removed on another instance: this process hears nothing of the removal.
-    await db.delete(passkeysTable).where(eq(passkeysTable.userId, unproven.id));
-
-    vi.advanceTimersByTime(RECHECK_INTERVAL_MS);
-
-    await expectClosedWith(unprovenStream, 'access_changed');
-    expectStillOpen(admin.id, adminStream);
-  });
-
-  it('tells a stream to reconnect once its user gains the system role, so it gets system-admin reads', async () => {
-    const [promoted, regular] = [await createTestUser('promoted@security-test.com'), await createTestUser('regular@security-test.com')];
-    // The role counts only for an account with a second factor.
-    await insertPasskey(promoted);
-    const [promotedSession, regularSession] = [await insertSession(promoted), await insertSession(regular)];
-    const promotedStream = await openStream(promoted.id, promotedSession);
-    const regularStream = await openStream(regular.id, regularSession);
-
-    // system_roles is written by operators, outside the API.
-    await getAdminDb('test arrange')
-      .insert(systemRolesTable)
-      .values({ id: promoted.id, userId: promoted.id, role: 'admin', createdAt: new Date().toISOString() });
-
-    vi.advanceTimersByTime(RECHECK_INTERVAL_MS);
-
-    await expectClosedWith(promotedStream, 'access_changed');
-    expectStillOpen(regular.id, regularStream);
-  });
-
   it('keeps an admin stream from an address the role may not be used from, with no reconnect loop', async () => {
     onTestFinished(overrideConfig(env, { SYSTEM_ADMIN_IP_ALLOWLIST: '10.0.0.1' }));
 
@@ -155,7 +100,7 @@ describe('The stream recheck closes streams whose session no longer holds', () =
     await stamp(revoked.id, { revokedAt: new Date().toISOString(), revocationReason: 'other_session' });
     vi.advanceTimersByTime(RECHECK_INTERVAL_MS);
 
-    // The recheck ran and found the role; the stream never read as system admin from this address, so nothing changed.
+    // The recheck ran, and the admin's stream from this address stays.
     await expectClosedWith(revokedStream, 'unauthorized');
     expectStillOpen(admin.id, adminStream);
   });

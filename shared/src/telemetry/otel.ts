@@ -41,6 +41,10 @@ import { createRedactingSpanProcessor } from './tracing/redacting-span-processor
 
 const exportOffMsg = '[otel] no OTEL_EXPORTER_OTLP_ENDPOINT set: telemetry export is off';
 
+// A connection refused on both of a host's addresses is an `AggregateError` with an empty message.
+const errorText = (err: unknown): string =>
+  err instanceof AggregateError ? err.errors.map(errorText).join(', ') : err instanceof Error ? err.message : String(err);
+
 // One id per process, shared by every SDK it makes: a monitor tells two machines of one service apart by it.
 const serviceInstanceId = randomUUID();
 
@@ -274,7 +278,7 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
       // 0 is ExportResultCode.SUCCESS, inlined like the severity.
       if (result.code !== 0) throw result.error ?? new Error('export rejected');
     } catch (err) {
-      console.error(`[otel] ${serviceName}: Failed to export to ingest:`, err instanceof Error ? err.message : err);
+      console.error(`[otel] ${serviceName}: Failed to export to ingest:`, errorText(err));
     }
   }
 

@@ -3,6 +3,7 @@ import type { Env } from '#/core/context';
 import { countLiveSystemInvitations } from '#/modules/auth/core';
 import { deleteUsersOp } from '#/modules/system/operations/delete-users';
 import { inviteUsersOp } from '#/modules/system/operations/invite-users';
+import { joinOrganizationOp } from '#/modules/system/operations/join-organization';
 import { sendNewsletterOp } from '#/modules/system/operations/send-newsletter';
 import { updateUserOp } from '#/modules/system/operations/update-user';
 import { systemRoutes } from '#/modules/system/system-routes';
@@ -25,5 +26,7 @@ app.openapi(systemRoutes.sendNewsletter, async (ctx) => {
   await sendNewsletterOp(ctx, { ...ctx.req.valid('json'), toSelf: ctx.req.valid('query').toSelf });
   return ctx.body(null, 204);
 });
+
+app.openapi(systemRoutes.joinOrganization, async (ctx) => ctx.json(await joinOrganizationOp(ctx, ctx.req.valid('json').organizationId), 200));
 
 export const systemHandlers = app;

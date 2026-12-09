@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { attachmentsRouteSearchParamsSchema, attachmentsSearchDefaults } from '~/modules/attachment/search-params-schemas';
 import { operationsTableRouteSearchParamsSchema } from '~/modules/docs/search-params-schemas';
 import { membersRouteSearchParamsSchema, membersSearchDefaults } from '~/modules/memberships/search-params-schemas';
-import { organizationsRouteSearchParamsSchema, organizationsTableSearchDefaults } from '~/modules/organization/search-params-schemas';
 import { requestsRouteSearchParamsSchema, requestsSearchDefaults } from '~/modules/requests/search-params-schemas';
 import { tenantsRouteSearchParamsSchema, tenantsSearchDefaults } from '~/modules/tenants/search-params-schemas';
 import { usersRouteSearchParamsSchema, usersSearchDefaults } from '~/modules/user/search-params-schemas';
@@ -12,7 +11,6 @@ type Parse = (search: Record<string, unknown>) => Record<string, unknown>;
 const cases: Array<{ name: string; parse: Parse; defaults: Record<string, unknown>; filters?: string[] }> = [
   { name: 'attachments', parse: (search) => attachmentsRouteSearchParamsSchema.parse(search), defaults: attachmentsSearchDefaults },
   { name: 'members', parse: (search) => membersRouteSearchParamsSchema.parse(search), defaults: membersSearchDefaults, filters: ['role'] },
-  { name: 'organizations', parse: (search) => organizationsRouteSearchParamsSchema.parse(search), defaults: organizationsTableSearchDefaults },
   { name: 'requests', parse: (search) => requestsRouteSearchParamsSchema.parse(search), defaults: requestsSearchDefaults },
   { name: 'tenants', parse: (search) => tenantsRouteSearchParamsSchema.parse(search), defaults: tenantsSearchDefaults, filters: ['status'] },
   { name: 'users', parse: (search) => usersRouteSearchParamsSchema.parse(search), defaults: usersSearchDefaults, filters: ['role'] },

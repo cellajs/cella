@@ -13,30 +13,24 @@ import { loadTenant } from '#/modules/tenants/load-tenant';
 import { accessFrom } from '#/permissions/access';
 
 /**
- * Whether the system role counts: only after a factor step-up, because the token signs a write on a `GET`.
+ * The system role counts only after a factor step-up, because the token signs a write on a `GET`.
  * @throws AppError 403 `step_up_required` for a system admin without a factor step-up.
  */
-const actsAsSystemAdmin = async (ctx: UserContext) => {
-  if (!ctx.var.isSystemAdmin) return false;
-  await requireStepUp(ctx, 'factor');
-  return true;
-};
-
 const systemUploadSub = async (ctx: UserContext) => {
-  if (!(await actsAsSystemAdmin(ctx))) throw new AppError(403, 'no_sysadmin', 'warn', { meta: { user: ctx.var.user.id } });
+  if (!ctx.var.isSystemAdmin) throw new AppError(403, 'no_sysadmin', 'warn', { meta: { user: ctx.var.user.id } });
+  await requireStepUp(ctx, 'factor');
   return `${systemUploadPrefix}/${ctx.var.user.id}`;
 };
 
-/** Only members and the system role upload under an organization; others get a 404, whether or not it exists. */
-const organizationUploadSub = async (ctx: UserContext, organizationId?: string) => {
+/** Only members upload under an organization; others get a 404, whether or not it exists. */
+const organizationUploadSub = (ctx: UserContext, organizationId?: string) => {
   const isMember = ctx.var.actor.bindings.some((binding) => binding.organizationId === organizationId);
-  const outsideOrganization = organizationId && !isMember && !(await actsAsSystemAdmin(ctx));
-  if (outsideOrganization) throw new AppError(404, 'not_found', 'warn', { entityType: 'organization' });
+  if (organizationId && !isMember) throw new AppError(404, 'not_found', 'warn', { entityType: 'organization' });
   return [organizationId, ctx.var.user.id].filter((part): part is string => typeof part === 'string').join('/');
 };
 
 /** A private upload needs an organization: only an attachment row reads or sweeps private files. */
-const requireUploadAllowed = async (ctx: UserContext, organizationId?: string) => {
+const requireUploadAllowed = (ctx: UserContext, organizationId?: string) => {
   if (!organizationId) {
     throw new AppError(400, 'invalid_request', 'warn', { entityType: 'attachment', meta: { reason: 'organization_required' } });
   }
@@ -47,7 +41,7 @@ const requireUploadAllowed = async (ctx: UserContext, organizationId?: string) =
     .filter((membership) => membership.organizationId === organizationId)
     .map((membership) => rowToCheckFrom('attachment', membership));
   const results = checkAccessPerRow(accessFrom(ctx), 'create', homes);
-  if ([...results.values()].some(({ allowed }) => allowed) || (await actsAsSystemAdmin(ctx))) return;
+  if ([...results.values()].some(({ allowed }) => allowed)) return;
   throw new AppError(403, 'forbidden', 'warn', { entityType: 'attachment' });
 };
 
@@ -73,9 +67,7 @@ const attachmentsLeft = async (ctx: UserContext, organizationId?: string) => {
     },
     { organizationId },
   );
-  // The row insert binds no system admin to the quota either.
   if (held < quota) return Math.min(maxFilesPerUpload, quota - held);
-  if (await actsAsSystemAdmin(ctx)) return maxFilesPerUpload;
   throw new AppError(403, 'restrict_by_app', 'warn', { entityType: 'attachment', meta: { resource: 'attachment', quota } });
 };
 
@@ -85,16 +77,16 @@ const attachmentsLeft = async (ctx: UserContext, organizationId?: string) => {
  * @throws AppError 400 `invalid_request` for a private template without an organization.
  * @throws AppError 403 `forbidden` when the user may create no attachment in the organization.
  * @throws AppError 403 `restrict_by_app` at the tenant's attachment quota.
- * @throws AppError 403 `step_up_required` where only the system role reaches and the session has no factor step-up.
+ * @throws AppError 403 `step_up_required` for a system upload without a factor step-up.
  * @throws AppError 404 `not_found` for an organization the user is no member of.
  */
 export async function getUploadTokenOp(ctx: UserContext, { organizationId, templateId }: { organizationId?: string; templateId: UploadTemplateId }) {
   const { publicBucket } = uploadStorage(templateId);
 
-  const sub = isSystemUploadTemplate(templateId) ? await systemUploadSub(ctx) : await organizationUploadSub(ctx, organizationId);
+  const sub = isSystemUploadTemplate(templateId) ? await systemUploadSub(ctx) : organizationUploadSub(ctx, organizationId);
   let maxFiles = maxFilesPerUpload;
   if (!publicBucket) {
-    await requireUploadAllowed(ctx, organizationId);
+    requireUploadAllowed(ctx, organizationId);
     maxFiles = await attachmentsLeft(ctx, organizationId);
   }
 

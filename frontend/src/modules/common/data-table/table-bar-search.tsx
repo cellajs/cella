@@ -5,34 +5,38 @@ import { SearchChipsField } from '~/modules/common/search-chips/search-chips-fie
 import type { SearchChipsFieldProps } from '~/modules/common/search-chips/types';
 import { cn } from '~/utils/cn';
 
-type OwnedProps = 'isSearching' | 'disabled' | 'hideClear' | 'edgeless' | 'compactOnPhone' | 'isCountInField';
+type OwnedProps = 'disabled' | 'hideClear' | 'edgeless' | 'compactOnPhone' | 'isCountInField';
 
-interface TableBarSearchProps extends Omit<SearchChipsFieldProps, OwnedProps> {
+export interface TableBarSearchProps extends Omit<SearchChipsFieldProps, OwnedProps> {
   isFiltered: boolean;
   allowOfflineSearch?: boolean;
+  /** Fills the bar's row and holds the count at its end. */
+  wide?: boolean;
 }
 
 /** Below `lg` the field takes the row while in use or filtering, and the line under the bar offers the clear. */
-export function TableBarSearch({ isFiltered, allowOfflineSearch, resultCount, className, ...props }: TableBarSearchProps) {
+export function TableBarSearch({ isFiltered, allowOfflineSearch, wide, isSearching, resultCount, className, ...props }: TableBarSearchProps) {
   const isCompact = useBreakpointBelow('lg');
   const isOnline = useOnlineManager();
   const isFetching = useIsFetching() > 0;
 
   return (
     <SearchChipsField
+      headingsBeside={wide}
       {...props}
-      // From `lg` up the count shows beside the action.
-      resultCount={isCompact ? resultCount : undefined}
-      isSearching={isFetching && isFiltered}
+      // From `lg` up the count shows beside the action; a wide field holds it at its end.
+      resultCount={wide || isCompact ? resultCount : undefined}
+      isCountInField={wide}
+      isSearching={isSearching ?? (isFetching && isFiltered)}
       disabled={!isOnline && !allowOfflineSearch}
-      hideClear={isCompact}
-      compactOnPhone
+      hideClear={!wide && isCompact}
+      compactOnPhone={!wide}
       edgeless
-      className={cn(
-        'w-full sm:max-w-56 sm:max-lg:data-in-use:max-w-none lg:max-w-72 xl:max-w-88',
-        isCompact && isFiltered && 'sm:max-w-none',
-        className,
-      )}
+      className={
+        wide
+          ? className
+          : cn('w-full sm:max-w-56 sm:max-lg:data-in-use:max-w-none lg:max-w-72 xl:max-w-88', isCompact && isFiltered && 'sm:max-w-none', className)
+      }
     />
   );
 }

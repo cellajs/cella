@@ -8,6 +8,8 @@ import {
   createTenant,
   type DeleteConnectionData,
   deleteConnection,
+  type JoinOrganizationData,
+  joinOrganization,
   type ListTenantsData,
   listConnections,
   listTenants,
@@ -20,6 +22,7 @@ import {
 import { appConfig, type TenantKind } from 'shared';
 import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
+import { channelJoinOptions } from '~/modules/entities/channel-mutations';
 import { tenantsSearchDefaults } from '~/modules/tenants/search-params-schemas';
 import { fetchAllPages } from '~/query/lists/fetch-all-pages';
 import { tokenPaging } from '~/query/lists/infinite-query-options';
@@ -37,7 +40,7 @@ const tenantQueryKeys = {
 };
 
 /** Kinds as `csvQuerySchema` reads them; an empty list sends nothing and the API lists its default kinds. */
-export const tenantKindsParam = (kinds: TenantKind[] = []) => (kinds.length ? kinds.join(',') : undefined);
+const tenantKindsParam = (kinds: TenantKind[] = []) => (kinds.length ? kinds.join(',') : undefined);
 
 export const tenantsListQueryOptions = (params: TenantFilters & { limit?: number }) => {
   const {
@@ -91,6 +94,10 @@ export const useTenantUpdateMutation = () => {
     },
   });
 };
+
+/** A system admin joins a tenant's organization at its most privileged role. */
+export const useJoinOrganizationMutation = () =>
+  useMutation(channelJoinOptions('organization', ({ body }: MutationData<JoinOrganizationData>) => withStepUp(() => joinOrganization({ body }))));
 
 const connectionQueryKeys = {
   list: (tenantId: string) => ['connection', 'list', tenantId] as const,

@@ -197,7 +197,7 @@ A host table holds `boundVersion: integer().notNull().default(0)`, and no foreig
 
 A binding declared over a table that holds rows changes which of them the books count. Its migration rebuilds the books at its commit, under the config CDC runs then ([What happens when](#what-happens-when)). If CDC still ran the release without the binding, run `pnpm sync:rebuild` once it runs the one that declares it. Every client then reads its synced lists again.
 
-A row whose host column names a host already reads only when that host is of the declared type, in the row's organization and home channel. Any other row reads for nobody, system admins included: check the rows before the binding goes in.
+A row whose host column names a host already reads only when that host is of the declared type, in the row's organization and home channel. Any other row reads for nobody: check the rows before the binding goes in.
 
 ## Writes
 

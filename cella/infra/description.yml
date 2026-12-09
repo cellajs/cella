@@ -157,12 +157,6 @@ runtimeSecrets:
     generation: random
     rotatable: true
     services: [backend, yjs]
-  DATABASE_YJS_ROLE_PASSWORD:
-    secretName: database-yjs-role-password
-    description: "Password of the Yjs relay's database login, yjs_role, which the release sets before the relay starts"
-    generation: random
-    rotatable: true
-    services: [backend, yjs]
   # This and the next are not rotatable: a new value would leave the stored data they protect unreadable or unmatched.
   DATA_HASH_SECRET:
     # Pulumi names the store by it. Another name mints a new value and leaves every stored hash unmatched.
@@ -213,10 +207,12 @@ stores:
   primary:
     kind: postgres-managed
     secretConsumers:
-      runtime: [backend, yjs, mcp, oauth, jobs]
+      runtime: [backend, mcp, oauth, jobs]
       # Migrations and the nightly apply_retention() run as the table owner.
       admin: [backend, jobs]
       cdc: [cdc]
+      # The relay connects as its own login, yjs_role, and holds no other role's password.
+      yjs: [yjs]
       ca: [backend, yjs, mcp, cdc, oauth, jobs]
 
 managedKeys:

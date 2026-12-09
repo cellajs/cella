@@ -2,7 +2,7 @@ import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { mayManageServiceAccount, organizationRole } from '#/modules/service-accounts/helpers/organization-role';
 import { findServiceAccountInTenant } from '#/modules/service-accounts/service-accounts-queries';
-import { accessFrom, withoutSystemAdmin } from '#/permissions/access';
+import { accessFrom } from '#/permissions/access';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 
 /**
@@ -19,13 +19,4 @@ export async function getManagedServiceAccount(ctx: UserContext, serviceAccountI
   if (!mayManageServiceAccount(accessFrom(ctx), organization, role))
     throw new AppError(403, 'forbidden', 'warn', { entityType: 'organization', meta: { reason: 'role_exceeds_actor', role } });
   return { account, organization };
-}
-
-/**
- * Refuses a caller who may manage an account at `role` only as a system admin: the key would never authenticate.
- * @throws AppError 403 `forbidden` (`meta.reason: 'issuer_not_a_member'`)
- */
-export function requireKeyIssuer(ctx: UserContext, organization: Parameters<typeof mayManageServiceAccount>[1], role: string): void {
-  if (mayManageServiceAccount(withoutSystemAdmin(accessFrom(ctx)), organization, role)) return;
-  throw new AppError(403, 'forbidden', 'warn', { entityType: 'organization', meta: { reason: 'issuer_not_a_member', role } });
 }

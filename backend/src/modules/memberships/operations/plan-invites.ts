@@ -4,7 +4,6 @@ import type { OrgContext, UserContext } from '#/core/context';
 import { findInvitationsByEmails } from '#/modules/memberships/invitations-queries';
 import { findInviteeAccounts } from '#/modules/memberships/memberships-queries';
 import type { inviteOutcomeSchema, membershipCheckBodySchema } from '#/modules/memberships/memberships-schema';
-import type { UserModel } from '#/modules/user/user-db';
 import { type AccessContext, accessFrom } from '#/permissions/access';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { requirePeopleRead } from '#/permissions/visible-people';
@@ -12,7 +11,7 @@ import type { channelRefSchema } from '#/schemas';
 
 type InviteOutcome = z.infer<typeof inviteOutcomeSchema>;
 
-type PlanContext = { var: Pick<OrgContext['var'], 'db' | 'organizationId'> & AccessContext['var'] & { user: Pick<UserModel, 'email'> } };
+type PlanContext = { var: Pick<OrgContext['var'], 'db' | 'organizationId'> & AccessContext['var'] };
 type CheckInvitesInput = z.infer<typeof membershipCheckBodySchema> & z.infer<typeof channelRefSchema>;
 type StoredInvitation = Awaited<ReturnType<typeof findInvitationsByEmails>>[number];
 
@@ -38,7 +37,6 @@ interface PlanInvitesInput {
  * The outcome rests only on what the inviter already sees: anyone may invite any address.
  */
 export async function planInvites(ctx: PlanContext, { emails, entity, channelType, held }: PlanInvitesInput): Promise<PlannedAddress[]> {
-  const { user, isSystemAdmin } = ctx.var;
   const uniqueEmails = [...new Set(emails)];
 
   const [accounts, invitations] = await Promise.all([
@@ -63,8 +61,7 @@ export async function planInvites(ctx: PlanContext, { emails, entity, channelTyp
 
     // An organization member the inviter cannot see gets an invitation like an outsider.
     const joinsDirectly = channelType !== 'organization' && !!account.orgMembershipId && account.visible && isListedAddress && !held;
-    const isAdminInvitingSelf = user.email === email && isSystemAdmin;
-    if (joinsDirectly || isAdminInvitingSelf) return { email, outcome: 'add', userId: account.userId };
+    if (joinsDirectly) return { email, outcome: 'add', userId: account.userId };
 
     return { email, outcome: 'invite', userId: account.userId };
   });

@@ -235,29 +235,19 @@ describe('Service accounts and API keys', async () => {
     expect(live.response.status).toBe(200);
   });
 
-  it('refuses a key from a system admin who is no admin of the organization: it would never authenticate', async () => {
+  it('refuses a service account, with a key or without, to a system admin who is no member of the organization', async () => {
     const { org } = await orgWithAdmin();
     const systemAdmin = await createSystemAdminUser(`system-${nanoid(8)}@test.com`);
     const headers = { ...defaultHeaders, Cookie: await createTestSession(systemAdmin) };
     const path = { tenantId: org.tenantId, organizationId: org.id };
-    const refusal = (answer: { response: Response; error?: unknown }) => ({
-      status: answer.response.status,
-      reason: (answer.error as ErrorResponse | undefined)?.reason,
-    });
 
     const withKey = await call(createServiceAccount, {
       path,
       body: { name: 'CI bot', role: memberRole, apiKey: { name: 'deploy', scopes: 'all' } },
       headers,
     });
-    expect(refusal(withKey)).toEqual({ status: 403, reason: 'issuer_not_a_member' });
-
-    // A system admin may create the bare account; an admin of the organization issues the account's keys.
-    const bare = await call(createServiceAccount, { path, body: { name: 'CI bot', role: memberRole }, headers });
-    expect(bare.response.status).toBe(201);
-    const serviceAccountId = (bare.data as { serviceAccount: { id: string } }).serviceAccount.id;
-    const key = await call(createApiKey, { path: { ...path, serviceAccountId }, body: { name: 'deploy', scopes: 'all' }, headers });
-    expect(refusal(key)).toEqual({ status: 403, reason: 'issuer_not_a_member' });
+    await expectRefusal(withKey, 403, 'forbidden');
+    await expectRefusal(await call(createServiceAccount, { path, body: { name: 'CI bot', role: memberRole }, headers }), 403, 'forbidden');
   });
 
   it('stops a key once its issuer may no longer issue it, until another admin rolls it', async () => {

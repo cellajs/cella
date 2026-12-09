@@ -1,6 +1,5 @@
 import { sql } from 'drizzle-orm';
 import pc from 'picocolors';
-import { appConfig } from 'shared';
 import { getAdminDb } from '#/db/db';
 import { env } from '#/env';
 import { durationSuffix, timestamp } from '#/utils/console';
@@ -13,7 +12,7 @@ function parseCredentials(connectionString: string): { username: string; passwor
   };
 }
 
-/** Idempotent role setup for development: in production the roles are Scaleway-managed users. */
+/** Idempotent role setup for development: a deployed database's logins are the provider's users, made by the deploy engine. */
 function buildCreateRolesSql(runtimePassword: string, adminPassword: string): string {
   const escSql = (s: string) => s.replace(/'/g, "''");
 
@@ -26,6 +25,12 @@ IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'runtime_role') THEN
   RAISE NOTICE 'Created role runtime_role';
 ELSE
   ALTER ROLE runtime_role WITH PASSWORD '${escSql(runtimePassword)}';
+END IF;
+
+-- yjs_role: the Yjs relay, subject to RLS on the tables the migrations grant it. It takes the runtime role's password.
+IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'yjs_role') THEN
+  CREATE ROLE yjs_role WITH LOGIN PASSWORD '${escSql(runtimePassword)}';
+  RAISE NOTICE 'Created role yjs_role';
 END IF;
 
 -- admin_role: Migrations, seeds, system admin, CDC worker.
@@ -50,7 +55,7 @@ EXCEPTION WHEN OTHERS THEN
 END;
 
 -- Grant schema access
-GRANT USAGE ON SCHEMA public TO runtime_role;
+GRANT USAGE ON SCHEMA public TO runtime_role, yjs_role;
 GRANT ALL ON SCHEMA public TO admin_role;
 
 -- Grant role membership to current user so migrations can ALTER TABLE ... OWNER TO admin_role
@@ -65,13 +70,13 @@ END $$;
 `;
 }
 
-/** Schema grants and role memberships for production, where the roles exist as Scaleway-managed users. */
+/** Schema grants and role memberships for a deployed database, where the roles exist as the provider's users. */
 function buildEnsureGrantsSql(): string {
   return `
 DO $$
 BEGIN
 -- Grant schema access (idempotent)
-GRANT USAGE ON SCHEMA public TO runtime_role;
+GRANT USAGE ON SCHEMA public TO runtime_role, yjs_role;
 GRANT ALL ON SCHEMA public TO admin_role;
 
 -- Grant role membership to current user so migrations can ALTER TABLE ... OWNER TO admin_role
@@ -86,55 +91,42 @@ END $$;
 `;
 }
 
-const requiredRoles = ['runtime_role', 'admin_role'] as const;
+const requiredRoles = ['runtime_role', 'admin_role', 'yjs_role'] as const;
 
-/**
- * Creates the Yjs relay's login, `yjs_role`, which no provider manages; the migrations grant it the relay's tables.
- * @param password - From `DATABASE_YJS_ROLE_PASSWORD`; outside a deployed mode it falls back to the runtime role's.
- * @throws In a deployed mode without a password: the relay could not log in.
- */
-async function ensureRelayRole(password: string | undefined): Promise<void> {
-  const db = getAdminDb('role setup');
-  const { rows } = await db.execute<{ found: boolean }>(sql`SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'yjs_role') AS found`);
-  if (rows[0].found && !password) return;
-
-  const rolePassword = password ?? (appConfig.isDeployed ? undefined : parseCredentials(env.DATABASE_URL).password);
-  if (!rolePassword)
-    throw new Error(`${pc.red('✖')} DATABASE_YJS_ROLE_PASSWORD is required in ${appConfig.mode} to create the relay's login, yjs_role`);
-  await db.execute(sql.raw(`${rows[0].found ? 'ALTER' : 'CREATE'} ROLE yjs_role WITH LOGIN PASSWORD '${rolePassword.replace(/'/g, "''")}'`));
-  await db.execute(sql`GRANT USAGE ON SCHEMA public TO yjs_role`);
-}
-
-/** Read-only check that lets a hot reload skip the setup's catalog writes. */
-async function rolesExist(): Promise<boolean> {
-  const result = await getAdminDb('role setup').execute<{ cnt: number }>(
-    sql.raw(`SELECT COUNT(*)::int AS cnt FROM pg_roles WHERE rolname IN ('${requiredRoles.join("','")}')`),
+/** The required roles the database lacks. */
+async function missingRoles(): Promise<string[]> {
+  const { rows } = await getAdminDb('role setup').execute<{ rolname: string }>(
+    sql.raw(`SELECT rolname FROM pg_roles WHERE rolname IN ('${requiredRoles.join("','")}')`),
   );
-  return result.rows[0].cnt === requiredRoles.length;
+  return requiredRoles.filter((role) => !rows.some((row) => row.rolname === role));
 }
 
-/** True when the admin connection logs in as an application role, which means the roles are Scaleway-managed users. */
+/** True when the admin connection logs in as an application role, which means the roles are the provider's users. */
 async function isRoleManagedExternally(): Promise<boolean> {
   const result = await getAdminDb('role setup').execute<{ cu: string }>(sql.raw('SELECT CURRENT_USER AS cu'));
   const currentUser = result.rows[0].cu;
   return requiredRoles.includes(currentUser as (typeof requiredRoles)[number]);
 }
 
+/**
+ * Makes the three logins of a local database. A deployed database's are the provider's users, which a release neither
+ * creates nor alters: one made over SQL gets no right to connect there.
+ * @throws When a deployed database lacks a login: the deploy engine's `infra apply` makes it.
+ */
 export async function createDbRoles() {
   const startedAt = performance.now();
   const migrationDb = getAdminDb('role setup');
+  const missing = await missingRoles();
 
   if (await isRoleManagedExternally()) {
-    if (await rolesExist()) {
-      console.info(`${timestamp()} ${pc.green('✔')} All roles exist (externally managed), ensuring grants`);
-      await migrationDb.execute(sql.raw(buildEnsureGrantsSql()));
-      await ensureRelayRole(env.DATABASE_YJS_ROLE_PASSWORD);
-      return;
-    }
+    if (missing.length > 0)
+      throw new Error(`${pc.red('✖')} The database has no ${missing.join(', ')}: \`infra apply\` makes the logins, then deploy again`);
+    console.info(`${timestamp()} ${pc.green('✔')} All roles exist (externally managed), ensuring grants`);
+    await migrationDb.execute(sql.raw(buildEnsureGrantsSql()));
+    return;
   }
 
-  if (await rolesExist()) {
-    await ensureRelayRole(env.DATABASE_YJS_ROLE_PASSWORD);
+  if (missing.length === 0) {
     console.info(`${timestamp()} ${pc.green('✔')} All roles exist, skipping`);
     return;
   }
@@ -147,7 +139,6 @@ export async function createDbRoles() {
 
   try {
     await migrationDb.execute(sql.raw(createRolesSql));
-    await ensureRelayRole(env.DATABASE_YJS_ROLE_PASSWORD);
     console.info(`${pc.green('✔')} Database roles configured${durationSuffix(startedAt)}`);
   } catch (error) {
     throw new Error(`${pc.red('✖')} Failed to setup roles: ${error}`);

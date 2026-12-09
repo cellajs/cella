@@ -64,7 +64,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 /** Sends a status payload the way CDC's socket delivers one. */
 const cdcReports = (generation: number) =>
-  (cdcSocket as unknown as { handleMessage: (data: string) => void }).handleMessage(
+  (cdcSocket as unknown as { receiveMessage: (data: string) => void }).receiveMessage(
     JSON.stringify({ _control: 'health', payload: { status: 'healthy', reasons: [], details: { replication: 'active' }, generation } }),
   );
 

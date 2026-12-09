@@ -27,7 +27,7 @@ import { pick } from '#/utils/pick';
 
 /** The request fields an invitation answer reads; a sign-in builds it before the user has a session. */
 export type InvitationAnswerContext = {
-  var: Pick<UserContext['var'], 'db' | 'user' | 'memberships'> & Partial<Pick<UserContext['var'], 'session' | 'isSystemAdmin'>>;
+  var: Pick<UserContext['var'], 'db' | 'user' | 'memberships'> & Partial<Pick<UserContext['var'], 'session'>>;
 };
 
 /** Reads the invitation an answer is for; `forUpdate` locks it until the enclosing transaction ends. */
@@ -72,7 +72,7 @@ const acceptInvitation = async (ctx: InvitationAnswerContext, read: InvitationMo
       // The invitation waits for the unarchive.
       if (await archiveClosesJoin(txCtx, entity)) throw new AppError(403, 'channel_archived', 'warn', { entityType: channelType });
 
-      if ((await findLapsedInvitations(txCtx, [{ invitation, channel: entity }], locked)).length) {
+      if (findLapsedInvitations([{ invitation, channel: entity }], locked).length) {
         await deleteInvitations(txCtx, { ids: [invitation.id] });
         return { lapsed: true };
       }
@@ -111,8 +111,8 @@ const acceptVia = async (ctx: InvitationAnswerContext, invitationId: string, pat
   const invitation = await path.lookup(ctx, false);
   if (!invitation) throw notFound(invitationId);
 
-  const { session, isSystemAdmin = false } = ctx.var;
-  const signIn = session && { person: { id: userId, authMethod: session.authMethod, connectionId: session.connectionId }, isSystemAdmin };
+  const { session } = ctx.var;
+  const signIn = session && { id: userId, authMethod: session.authMethod, connectionId: session.connectionId };
   const refusal = await admissionRefusal(ctx, await loadTenant(invitation.tenantId), signIn);
   if (refusal) throw tenantRefusalError(refusal);
 

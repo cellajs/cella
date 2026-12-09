@@ -121,6 +121,9 @@ const searchPathSetting = (role: string): string => `  IF NOT EXISTS (
       AND setdatabase = (SELECT oid FROM pg_database WHERE datname = current_database())
   ) THEN missing := array_append(missing, 'role-setting:${role}:search_path'); END IF;`;
 
+/** The closing block's tag, which marks its statements in a generated migration (`migrate-database.ts`). */
+export const verifyTag = 'verify_side_effects';
+
 /** Asserts the end state of every side-effect block; each release runs it again after the job store install. */
 export function verifyBlock(): SideEffectBlock {
   const { rlsTables, runtimeGrants, relayGrants, relayLockedTables, definerFedTables, tenantTablesOutsideRls, tablesWithoutTenant } =
@@ -183,17 +186,16 @@ ${definerCheck(definerTriggerFunctions)}
     WHERE has_table_privilege('runtime_role', to_regclass('public.' || e.tbl), p.priv));
 
   -- TEMP reaches every login through PUBLIC, which only the database's owner takes back: the relay holds none of its
-  -- own, and its pinned search_path keeps a temporary table from shadowing one in public.
+  -- own, and the search_path its connections pin keeps a temporary table from shadowing one in public.
   IF has_database_privilege('yjs_role', current_database(), 'TEMP') AND NOT has_database_privilege('public', current_database(), 'TEMP') THEN
     missing := array_append(missing, 'database-temp:yjs_role');
   END IF;
 
-  -- Name resolution: owner and relay sessions search public, then their temporary tables. A schema named after a login
-  -- is where a planted object waits for a session without that setting.
+  -- Name resolution: owner sessions search public, then their temporary tables, and every other login's connections
+  -- pin the same. A schema named after a login is where a planted object waits for a session without that setting.
   missing := missing || ARRAY(
     SELECT 'schema-named-after-login:' || n.nspname FROM pg_namespace n JOIN pg_roles r ON r.rolname = n.nspname WHERE r.rolcanlogin);
 ${searchPathSetting('admin_role')}
-${searchPathSetting('yjs_role')}
 
   -- Functions (created unconditionally by their blocks)
   missing := missing || ARRAY(
@@ -365,11 +367,11 @@ END $$;
 `;
 
   return {
-    tag: 'verify_side_effects',
+    tag: verifyTag,
     title: 'Verify, assert end state of all side-effect blocks',
     sql: migrationSql,
     notes: [
-      `asserts: ${expectedTriggers.length} triggers, ${functionNames.length} functions, ${partitionConfigs.length} partitioned tables, ${ownedTables.length} owners, ${rlsTables.length} RLS tables (enabled, not forced), one tenant policy each, ${tenantTablesOutsideRls.length} tenant tables exempt by name, ${tablesWithoutTenant.length} tables without a tenant_id exempt by name, one organization per tenant, a slug key per tenant and none across tenants on ${channelTables.length} channel tables, the share columns, key and check on ${productTablesWhere(true).length} shareable product tables and none on ${productTablesWhere(false).length} others, ${Object.keys(runtimeGrants).length} tables in the runtime grant map and none beyond it, ${Object.keys(relayGrants).length} in the relay's and none beyond it, ${relayLockedTables.length} relay row locks, ${runtimeFunctions.length} runtime functions, ${unloggedTables.length} unlogged, ${loggedAgainTables.length} logged again, 1 publication, runtime_role and yjs_role without an attribute, membership, owned object, database or schema CREATE, non-DML table privilege or callable definer function beyond ${runtimeDefinerFunctions.length} listed, ${definerTriggerFunctions.length} definer trigger functions and no runtime write on ${definerFedTables.length} definer-fed tables, yjs_role without TEMP beyond PUBLIC's or EXECUTE in public, no schema named after a login, admin_role's and yjs_role's search_path`,
+      `asserts: ${expectedTriggers.length} triggers, ${functionNames.length} functions, ${partitionConfigs.length} partitioned tables, ${ownedTables.length} owners, ${rlsTables.length} RLS tables (enabled, not forced), one tenant policy each, ${tenantTablesOutsideRls.length} tenant tables exempt by name, ${tablesWithoutTenant.length} tables without a tenant_id exempt by name, one organization per tenant, a slug key per tenant and none across tenants on ${channelTables.length} channel tables, the share columns, key and check on ${productTablesWhere(true).length} shareable product tables and none on ${productTablesWhere(false).length} others, ${Object.keys(runtimeGrants).length} tables in the runtime grant map and none beyond it, ${Object.keys(relayGrants).length} in the relay's and none beyond it, ${relayLockedTables.length} relay row locks, ${runtimeFunctions.length} runtime functions, ${unloggedTables.length} unlogged, ${loggedAgainTables.length} logged again, 1 publication, runtime_role and yjs_role without an attribute, membership, owned object, database or schema CREATE, non-DML table privilege or callable definer function beyond ${runtimeDefinerFunctions.length} listed, ${definerTriggerFunctions.length} definer trigger functions and no runtime write on ${definerFedTables.length} definer-fed tables, yjs_role without TEMP beyond PUBLIC's or EXECUTE in public, no schema named after a login, admin_role's search_path`,
     ],
   };
 }

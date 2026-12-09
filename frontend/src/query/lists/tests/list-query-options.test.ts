@@ -7,11 +7,11 @@ const memberRole = hierarchy.getDefaultRole('organization');
 // The list endpoints answer an empty page; each case reads the request the fetcher sent.
 vi.mock('sdk', async (importOriginal) => {
   const page = () => vi.fn(async () => ({ results: [], totalSize: 0 }));
-  return { ...(await importOriginal<typeof import('sdk')>()), listOrganizations: page(), listMembers: page() };
+  return { ...(await importOriginal<typeof import('sdk')>()), listMembers: page() };
 });
 
 const sdk = await import('sdk');
-const { organizationsListQueryOptions, fetchOrganizationsForExport } = await import('~/modules/organization/query');
+const { organizationsListQueryOptions } = await import('~/modules/organization/query');
 const { fetchMembersForExport } = await import('~/modules/memberships/query');
 
 const path = { tenantId: 'tenant-1', organizationId: 'org-1' };
@@ -35,11 +35,9 @@ describe('included parts on mount', () => {
 });
 
 describe('export fetchers', () => {
-  it('ask for the parts their export columns read: counts for organizations, counts and MFA for members', async () => {
-    await fetchOrganizationsForExport({}, { maxPageSize: 1000 });
+  it('ask for the parts their export columns read: counts and MFA for members', async () => {
     await fetchMembersForExport({ ...channel, role: memberRole }, { maxPageSize: 1000 });
 
-    expect(vi.mocked(sdk.listOrganizations).mock.lastCall?.[0]).toMatchObject({ query: { include: 'counts' } });
     expect(vi.mocked(sdk.listMembers).mock.lastCall?.[0]).toMatchObject({ query: { include: 'counts,mfa', channelId: 'org-1' }, path });
   });
 });
