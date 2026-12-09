@@ -11,21 +11,17 @@ type OrganizationRouteContext = { organizationId: string; tenantId: string };
 type OrganizationLayoutBeforeLoadArgs = { params: { tenantId: string; organizationSlug: string }; cause: 'preload' | 'enter' | 'stay' };
 
 export const organizationLayoutBeforeLoad = async ({ params, cause }: OrganizationLayoutBeforeLoadArgs): Promise<OrganizationRouteContext> => {
-  // Revalidate a stale organization on fresh entry only; preloads and in-route param changes reuse the cache.
-  const shouldRevalidate = cause === 'enter';
-
   const { tenantId, organizationSlug } = params;
 
   const organization = await resolveChannelBySlug({
-    idOrSlug: organizationSlug,
+    params,
+    slugParam: 'organizationSlug',
     tenantId,
     findInCache: findOrganizationByIdOrSlug,
     detailQueryOptions: (id) => organizationQueryOptions(id, tenantId),
     fetchBySlug: () => getOrganization({ path: { tenantId, organizationId: organizationSlug }, query: { slug: true, include: 'counts' } }),
-    readRequiresOnline: false,
-    revalidateIfStale: shouldRevalidate,
-    params,
-    buildSlugOverrides: (entity) => ({ tenantId, organizationSlug: entity.slug }),
+    // Preloads and in-route param changes reuse a stale organization; a fresh entry revalidates it
+    cause,
   });
 
   return { organizationId: organization.id, tenantId };

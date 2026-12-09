@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArchiveIcon, ArchiveRestoreIcon, CircleAlertIcon, EyeIcon, EyeOffIcon, TrashIcon } from 'lucide-react';
+import { ArchiveIcon, ArchiveRestoreIcon, EyeIcon, EyeOffIcon, TrashIcon } from 'lucide-react';
 import { type ReactNode, Suspense, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type ChannelEntityType, hierarchy, isChannelHideable, type ProductEntityType } from 'shared';
@@ -74,18 +74,17 @@ type ArchiveCardChannel = EnrichedChannel & { included?: { counts?: { entities?:
 
 interface ArchiveToolCardProps {
   channel: ArchiveCardChannel;
-  name: string;
-  resource: TKey;
   /** Starting state of the confirmation's switch for the channels inside; `hidden` leaves the switch out. */
   descendantsDefault: 'on' | 'off' | 'hidden';
 }
 
 /** @public Archives or unarchives a channel below the organization; an archived channel takes no writes. */
-export function ArchiveToolCard({ channel, name, resource, descendantsDefault }: ArchiveToolCardProps) {
+export function ArchiveToolCard({ channel, descendantsDefault }: ArchiveToolCardProps) {
   const { t } = useTranslation();
   const buttonRef = useRef<HTMLButtonElement>(null);
 
-  const { archived } = channel;
+  const { archived, name } = channel;
+  const resource = `c:${channel.entityType}` as const;
   const resourceName = t(resource);
   const dialogId = `archive-${channel.entityType}`;
 
@@ -131,7 +130,8 @@ export function ArchiveToolCard({ channel, name, resource, descendantsDefault }:
   );
 }
 
-function HideForMe({ channel, name }: { channel: EnrichedChannel; name: string }) {
+/** Lets a member hide the channel for themselves; renders nothing for a type no member hides. */
+export function HideForMe({ channel }: { channel: EnrichedChannel }) {
   const { t } = useTranslation();
   const { mutate: updateMembership } = useMemberUpdateMutation();
   const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
@@ -148,7 +148,7 @@ function HideForMe({ channel, name }: { channel: EnrichedChannel; name: string }
   return (
     <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3 border-t pt-4">
       <p className="text-muted-foreground min-w-64 flex-1 text-sm">
-        <NamedText i18nKey={hidden ? 'c:hidden_for_me_notice.text' : 'c:hide_for_me_notice.text'} name={name} />
+        <NamedText i18nKey={hidden ? 'c:hidden_for_me_notice.text' : 'c:hide_for_me_notice.text'} name={channel.name} />
       </p>
       <Button variant="outline" size="sm" onClick={toggleHidden}>
         {hidden ? <EyeIcon /> : <EyeOffIcon />}
@@ -159,32 +159,23 @@ function HideForMe({ channel, name }: { channel: EnrichedChannel; name: string }
 }
 
 interface DeleteToolCardProps {
-  name: string;
-  resource: TKey;
-  /** Also the aside anchor's danger id (e.g. 'delete-organization'). */
-  dialogId: string;
+  channel: EnrichedChannel;
   renderDialog: () => ReactNode;
   /** Interpolated with `name`, `resource` and `values`. */
   notice?: TKey;
   values?: Record<string, string | number>;
-  disabledReason?: TKey;
-  /** Lets a member hide this channel for themselves. */
-  channel?: EnrichedChannel;
+  /** Below the delete button. */
+  children?: ReactNode;
 }
 
-export function DeleteToolCard({
-  name,
-  resource,
-  dialogId,
-  renderDialog,
-  notice = 'c:delete_resource_notice.text',
-  values,
-  disabledReason,
-  channel,
-}: DeleteToolCardProps) {
+/** Its dialog id, `delete-<entityType>`, is also the id of `dangerToolBase`. */
+export function DeleteToolCard({ channel, renderDialog, notice = 'c:delete_resource_notice.text', values, children }: DeleteToolCardProps) {
   const { t } = useTranslation();
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
 
+  const { name } = channel;
+  const dialogId = `delete-${channel.entityType}`;
+  const resource = `c:${channel.entityType}` as const;
   const resourceName = t(resource);
 
   const openDeleteDialog = () => {
@@ -204,17 +195,11 @@ export function DeleteToolCard({
       resource={resource}
       description={<NamedText i18nKey={notice} name={name} values={{ resource: resourceName, ...values }} />}
     >
-      <Button ref={deleteButtonRef} variant="destructive" className="w-full sm:w-auto" disabled={!!disabledReason} onClick={openDeleteDialog}>
+      <Button ref={deleteButtonRef} variant="destructive" className="w-full sm:w-auto" onClick={openDeleteDialog}>
         <TrashIcon />
         <span>{t('c:delete_resource', { resource: resourceName })}</span>
       </Button>
-      {disabledReason && (
-        <p className="text-muted-foreground mt-4 flex items-center gap-1 text-sm italic">
-          <CircleAlertIcon />
-          {t(disabledReason)}
-        </p>
-      )}
-      {channel && <HideForMe channel={channel} name={name} />}
+      {children}
     </ToolCard>
   );
 }

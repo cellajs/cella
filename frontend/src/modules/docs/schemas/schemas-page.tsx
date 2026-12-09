@@ -2,7 +2,6 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { scrollToSectionById } from '~/hooks/scroll-spy-store';
-import { usePrerenderTrigger } from '~/hooks/use-prerender';
 import { useScrollSpy } from '~/hooks/use-scroll-spy';
 import { DocsPageHeader } from '~/modules/docs/docs-page-header';
 import { schemasByTagQueryOptions, schemasQueryOptions, schemaTagsQueryOptions } from '~/modules/docs/query';
@@ -15,8 +14,6 @@ import { collectTagKinds } from '~/modules/docs/tag-table';
 export function SchemasPage() {
   const { t } = useTranslation();
   const { schemaTag: activeSchemaTag } = useSearch({ from: '/_public/docs/schemas' });
-
-  const { prerender } = usePrerenderTrigger('schemas');
 
   const { data: allSchemas } = useSuspenseQuery(schemasQueryOptions);
   const { data: schemasByTag } = useSuspenseQuery(schemasByTagQueryOptions);
@@ -43,7 +40,6 @@ export function SchemasPage() {
         {schemaTags.map((tag) => {
           const schemas = schemasByTag[tag.name] ?? [];
           const isOpen = activeSchemaTag === tag.name;
-          const onPrerender = () => prerender(tag.name);
           return (
             <TagSectionCard
               key={tag.name}
@@ -54,14 +50,13 @@ export function SchemasPage() {
               isOpen={isOpen}
               details={<TagSchemasList schemas={schemas} />}
             >
-              <TagSchemasTable tagName={tag.name} {...{ schemas, tagKinds, onPrerender }} />
+              <TagSchemasTable tagName={tag.name} {...{ schemas, tagKinds }} />
               <TagExpandLink
                 isOpen={isOpen}
                 to="."
                 search={(prev) => ({ ...prev, schemaTag: isOpen ? undefined : tag.name })}
                 hash={isOpen ? undefined : `tag/${tag.name}`}
                 tagName={tag.name}
-                onMouseEnter={onPrerender}
                 onClick={() => {
                   if (!isOpen) scrollToSectionById(`tag/${tag.name}`);
                 }}

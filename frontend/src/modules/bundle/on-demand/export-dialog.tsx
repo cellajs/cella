@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import { CircleCheckIcon, DownloadIcon, InfoIcon, LoaderCircleIcon, TriangleAlertIcon, WifiOffIcon } from 'lucide-react';
-import { type ReactNode, type Ref, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Bundle } from 'sdk';
 import { zCreateBundleBody } from 'sdk/zod.gen';
@@ -121,7 +121,6 @@ function useFilesOff(organizationId: string): TKey | null {
 }
 
 export function ExportDialog({ definition }: { definition: ExportDefinition }) {
-  const isOnline = useOnlineManager();
   const filesOff = useFilesOff(definition.scope.organizationId);
 
   const [name, setName] = useState(definition.name);
@@ -132,11 +131,8 @@ export function ExportDialog({ definition }: { definition: ExportDefinition }) {
   const level = chosenLevel === 'files' && filesOff ? 'documents' : chosenLevel;
 
   const controllerRef = useRef<AbortController | null>(null);
-  const focusRef = useRef<HTMLElement | null>(null);
+  const viewRef = useRef<HTMLDivElement>(null);
   const shownRef = useRef(false);
-  const setFocusTarget = (element: HTMLElement | null) => {
-    focusRef.current = element;
-  };
 
   useBeforeUnload(running);
 
@@ -153,9 +149,9 @@ export function ExportDialog({ definition }: { definition: ExportDefinition }) {
 
   useEffect(() => () => controllerRef.current?.abort(), []);
 
-  // A new view takes focus at its first line, the dialog's first view excepted
+  // A new view takes focus at its lead line, the dialog's first view excepted
   useEffect(() => {
-    if (shownRef.current) focusRef.current?.focus();
+    if (shownRef.current) viewRef.current?.querySelector<HTMLElement>('[data-view-lead]')?.focus();
     shownRef.current = true;
   }, [run.kind, confirmingStop]);
 
@@ -175,25 +171,28 @@ export function ExportDialog({ definition }: { definition: ExportDefinition }) {
     close();
   };
 
-  if (running && confirmingStop)
-    return <ExportConfirmStop focusRef={setFocusTarget} onStop={stopAndClose} onContinue={() => setConfirmingStop(false)} />;
-  if (run.kind === 'running')
-    return <ExportRunning progress={run.progress} focusRef={setFocusTarget} onCancel={() => controllerRef.current?.abort()} />;
-  if (run.kind === 'saved') return <ExportSaved gaps={run} focusRef={setFocusTarget} />;
-  if (run.kind === 'handed_over') return <ExportHandedOver definition={definition} bundleId={run.bundle.id} gaps={run} focusRef={setFocusTarget} />;
+  let view: ReactNode;
+  if (running && confirmingStop) view = <ExportConfirmStop onStop={stopAndClose} onContinue={() => setConfirmingStop(false)} />;
+  else if (run.kind === 'running') view = <ExportRunning progress={run.progress} onCancel={() => controllerRef.current?.abort()} />;
+  else if (run.kind === 'saved') view = <ExportSaved gaps={run} />;
+  else if (run.kind === 'handed_over') view = <ExportHandedOver definition={definition} bundleId={run.bundle.id} gaps={run} />;
+  else
+    view = (
+      <ExportForm
+        level={level}
+        onLevelChange={setLevel}
+        filesOff={filesOff}
+        name={name}
+        onNameChange={setName}
+        alert={run.kind === 'refused' ? { refusal: run.refusal } : run.kind === 'stopped' ? { stopped: true } : undefined}
+        onExport={start}
+      />
+    );
 
   return (
-    <ExportForm
-      level={level}
-      onLevelChange={setLevel}
-      filesOff={filesOff}
-      name={name}
-      onNameChange={setName}
-      isOnline={isOnline}
-      alert={run.kind === 'refused' ? { refusal: run.refusal } : run.kind === 'stopped' ? { stopped: true } : undefined}
-      focusRef={setFocusTarget}
-      onExport={start}
-    />
+    <div ref={viewRef} className="contents">
+      {view}
+    </div>
   );
 }
 
@@ -203,15 +202,14 @@ interface ExportFormProps {
   filesOff: TKey | null;
   name: string;
   onNameChange: (name: string) => void;
-  isOnline: boolean;
   alert?: { refusal: ExportRefusal } | { stopped: true };
-  focusRef?: Ref<HTMLDivElement>;
   /** Receives the name without the `.zip` the field shows beside it. */
   onExport: (name: string) => void;
 }
 
-export function ExportForm({ level, onLevelChange, filesOff, name, onNameChange, isOnline, alert, focusRef, onExport }: ExportFormProps) {
+export function ExportForm({ level, onLevelChange, filesOff, name, onNameChange, alert, onExport }: ExportFormProps) {
   const { t } = useTranslation();
+  const isOnline = useOnlineManager();
   const fieldId = useId();
   const zipName = exportName(name);
   const nameValid = zCreateBundleBody.shape.name.safeParse(zipName).success;
@@ -226,7 +224,7 @@ export function ExportForm({ level, onLevelChange, filesOff, name, onNameChange,
       {alert && (
         <Alert variant="destructive">
           <TriangleAlertIcon />
-          <AlertDescription ref={focusRef} tabIndex={-1} className="outline-none">
+          <AlertDescription data-view-lead tabIndex={-1} className="outline-none">
             {'refusal' in alert ? refusalText(alert.refusal, t) : t('c:export.stopped.text')}
           </AlertDescription>
         </Alert>
@@ -307,16 +305,12 @@ export function ExportForm({ level, onLevelChange, filesOff, name, onNameChange,
   );
 }
 
-interface FocusProps {
-  focusRef?: Ref<HTMLParagraphElement>;
-}
-
-export function ExportRunning({ progress, focusRef, onCancel }: FocusProps & { progress: ExportProgress | null; onCancel: () => void }) {
+export function ExportRunning({ progress, onCancel }: { progress: ExportProgress | null; onCancel: () => void }) {
   const { t } = useTranslation();
   const phase = phaseText(progress, t);
   return (
     <div className="flex flex-col gap-4">
-      <p ref={focusRef} tabIndex={-1} className="text-sm outline-none">
+      <p data-view-lead tabIndex={-1} className="text-sm outline-none">
         {progressText(progress, t)}
       </p>
       <p className="sr-only" aria-live="polite">
@@ -332,11 +326,11 @@ export function ExportRunning({ progress, focusRef, onCancel }: FocusProps & { p
   );
 }
 
-export function ExportConfirmStop({ focusRef, onStop, onContinue }: FocusProps & { onStop: () => void; onContinue: () => void }) {
+export function ExportConfirmStop({ onStop, onContinue }: { onStop: () => void; onContinue: () => void }) {
   const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-4">
-      <p ref={focusRef} tabIndex={-1} className="text-sm outline-none">
+      <p data-view-lead tabIndex={-1} className="text-sm outline-none">
         {t('c:export.confirm_stop.text')}
       </p>
       <ConfirmForm
@@ -352,11 +346,11 @@ export function ExportConfirmStop({ focusRef, onStop, onContinue }: FocusProps &
   );
 }
 
-function Outcome({ icon, text, gaps, focusRef, live }: FocusProps & { icon: ReactNode; text: string; gaps?: ExportGaps; live?: boolean }) {
+function Outcome({ icon, text, gaps, live }: { icon: ReactNode; text: string; gaps?: ExportGaps; live?: boolean }) {
   const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-1 text-sm">
-      <p ref={focusRef} tabIndex={-1} className="flex items-center gap-2 outline-none" aria-live={live ? 'polite' : undefined}>
+      <p data-view-lead tabIndex={-1} className="flex items-center gap-2 outline-none" aria-live={live ? 'polite' : undefined}>
         {icon}
         {text}
       </p>
@@ -366,11 +360,11 @@ function Outcome({ icon, text, gaps, focusRef, live }: FocusProps & { icon: Reac
   );
 }
 
-export function ExportSaved({ gaps, focusRef }: FocusProps & { gaps: ExportGaps }) {
+export function ExportSaved({ gaps }: { gaps: ExportGaps }) {
   const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-4">
-      <Outcome icon={<CircleCheckIcon className="text-success size-4 shrink-0" />} text={t('c:export.saved.text')} gaps={gaps} focusRef={focusRef} />
+      <Outcome icon={<CircleCheckIcon className="text-success size-4 shrink-0" />} text={t('c:export.saved.text')} gaps={gaps} />
       <FormActions>
         <Button onClick={close}>{t('c:close')}</Button>
       </FormActions>
@@ -378,13 +372,13 @@ export function ExportSaved({ gaps, focusRef }: FocusProps & { gaps: ExportGaps 
   );
 }
 
-interface HandedOverProps extends FocusProps {
+interface HandedOverProps {
   definition: ExportDefinition;
   bundleId: string;
   gaps: ExportGaps;
 }
 
-function ExportHandedOver({ definition, bundleId, gaps, focusRef }: HandedOverProps) {
+function ExportHandedOver({ definition, bundleId, gaps }: HandedOverProps) {
   const { tenantId, organizationId } = definition.scope;
   const { data: bundle, isPending } = useQuery({
     ...bundlesCanonicalOptions({ tenantId, organizationId }),
@@ -393,17 +387,17 @@ function ExportHandedOver({ definition, bundleId, gaps, focusRef }: HandedOverPr
   useRefreshBuilding(bundle ? [bundle] : []);
   // Not in the list, or no list: the export was deleted elsewhere, or the list read failed
   const status = bundle?.status ?? (isPending ? undefined : 'unlisted');
-  return <ExportPacked status={status} route={bundlesPageRoute({ tenantId, organizationId })} gaps={gaps} focusRef={focusRef} />;
+  return <ExportPacked status={status} route={bundlesPageRoute({ tenantId, organizationId })} gaps={gaps} />;
 }
 
-interface ExportPackedProps extends FocusProps {
+interface ExportPackedProps {
   /** The stored export's status as the list last read it; undefined before the list is read. */
   status: Bundle['status'] | 'unlisted' | undefined;
   route: EntityRoute & { hash?: string };
   gaps: ExportGaps;
 }
 
-export function ExportPacked({ status, route, gaps, focusRef }: ExportPackedProps) {
+export function ExportPacked({ status, route, gaps }: ExportPackedProps) {
   const { t } = useTranslation();
   let icon = <LoaderCircleIcon className="text-info size-4 shrink-0 motion-safe:animate-spin" />;
   let text: string = t('c:export.handed_over.text');
@@ -419,7 +413,7 @@ export function ExportPacked({ status, route, gaps, focusRef }: ExportPackedProp
   }
   return (
     <div className="flex flex-col gap-4">
-      <Outcome icon={icon} text={text} gaps={gaps} focusRef={focusRef} live />
+      <Outcome icon={icon} text={text} gaps={gaps} live />
       <FormActions>
         {status !== 'unlisted' && (
           <Link {...route} onClick={close} className={buttonVariants({ variant: status === 'ready' ? 'default' : 'secondary' })}>

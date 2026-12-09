@@ -9,7 +9,6 @@ interface TagSchemasTableProps {
   schemas: GenComponentSchema[];
   tagName: string;
   tagKinds: string[];
-  onPrerender?: () => void;
 }
 
 function useColumns(tagName: string, tagKinds: string[]): ColumnOrColumnGroup<GenComponentSchema>[] {
@@ -42,8 +41,8 @@ function useColumns(tagName: string, tagKinds: string[]): ColumnOrColumnGroup<Ge
   ];
 }
 
-export function TagSchemasTable({ schemas, tagName, tagKinds, onPrerender }: TagSchemasTableProps) {
+export function TagSchemasTable({ schemas, tagName, tagKinds }: TagSchemasTableProps) {
   const columns = useColumns(tagName, tagKinds);
 
-  return <TagTable<GenComponentSchema> rows={schemas} columns={columns} rowKeyGetter={(row) => row.name} onPrerender={onPrerender} />;
+  return <TagTable<GenComponentSchema> rows={schemas} columns={columns} rowKeyGetter={(row) => row.name} />;
 }

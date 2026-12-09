@@ -98,8 +98,6 @@ export function LegalAside({ subjects, currentSubject, className }: LegalAsidePr
                       id={sectionId}
                       isActive={isActive && currentSection === sectionId}
                       layoutId={layoutId}
-                      group="section"
-                      staticIndicator={isMobile}
                       className="no-focus-ring:min-h-9 pl-5"
                     >
                       {sectionLabel}

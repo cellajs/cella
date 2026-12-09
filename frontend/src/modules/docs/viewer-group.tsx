@@ -1,6 +1,6 @@
 import { BirdIcon, BracesIcon, FileTypeIcon, TextAlignStartIcon } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { GenRequest, GenSchema } from 'sdk/docs-types';
 import { CodeCopyButton } from '~/modules/common/code-copy-button';
@@ -9,6 +9,7 @@ import { JsonViewer } from '~/modules/common/json-viewer/json-viewer';
 import { hasDescriptionKeyword } from '~/modules/common/json-viewer/utils';
 import { fadeMotion } from '~/modules/common/motion-presets';
 import { CodeViewer } from '~/modules/docs/code-viewer';
+import { useSchemaRefLink } from '~/modules/docs/schemas/schema-detail';
 import { SpecText } from '~/modules/docs/spec-text';
 import { CodeBlock } from '~/modules/ui/code-block';
 import { HelpToggle } from '~/modules/ui/help-toggle';
@@ -26,19 +27,11 @@ interface ViewerGroupProps {
   example?: unknown;
   defaultInspectDepth?: number;
   defaultViewMode?: SchemaViewMode;
-  renderRef?: (ref: string) => ReactNode;
 }
 
-export function ViewerGroup({
-  schema,
-  zodCode,
-  typeCode,
-  example,
-  defaultInspectDepth = 5,
-  defaultViewMode = 'format',
-  renderRef,
-}: ViewerGroupProps) {
+export function ViewerGroup({ schema, zodCode, typeCode, example, defaultInspectDepth = 5, defaultViewMode = 'format' }: ViewerGroupProps) {
   const { t } = useTranslation();
+  const renderRef = useSchemaRefLink();
   const [viewMode, setViewMode] = useState<SchemaViewMode>(defaultViewMode);
   const [descriptionsOpen, setDescriptionsOpen] = useState(false);
 

@@ -8,10 +8,9 @@ import { ApiError } from '~/lib/api';
 import { AuthHeader, InvitationAvatar } from '~/modules/auth/auth-header';
 import { useAuthStore } from '~/modules/auth/auth-store';
 import { LegalNotice } from '~/modules/auth/legal-notice';
-import { useSendMagicLinkMutation } from '~/modules/auth/query';
+import { useOtherAccountInvitation, useSendMagicLinkMutation } from '~/modules/auth/query';
 import { SignUpDisabled } from '~/modules/auth/sign-up-disabled';
 import { EmailField, type EmailFormValues, emailFormSchema } from '~/modules/auth/steps/email-field';
-import type { TokenInvitation } from '~/modules/auth/types';
 import { useRestrictedMode } from '~/modules/auth/use-restricted-mode';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { Form } from '~/modules/ui/field';
@@ -30,8 +29,9 @@ const isRecognizedBrowser = async (body: CheckEmailData['body']) => {
   }
 };
 
-export function CheckEmailStep({ invitation }: { invitation?: TokenInvitation }) {
+export function CheckEmailStep() {
   const { t } = useTranslation();
+  const invitation = useOtherAccountInvitation();
 
   const setStep = useAuthStore((state) => state.setStep);
   const setRestrictedMode = useAuthStore((state) => state.setRestrictedMode);

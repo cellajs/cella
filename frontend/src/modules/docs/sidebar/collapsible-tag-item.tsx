@@ -1,7 +1,6 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { memo, type ReactNode } from 'react';
 import { scrollToSectionById } from '~/hooks/scroll-spy-store';
-import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { expandRowLinkClass, handleExpandKeys, RowExpandToggle } from '~/modules/common/row-expand-toggle';
 import { clearedOperationSearch } from '~/modules/docs/operations/operations-filter';
 import { StruckText } from '~/modules/docs/operations/switched-off-badge';
@@ -61,7 +60,6 @@ function CollapsibleTagItemBase<T>({
   itemKey,
   onPrerender,
 }: CollapsibleTagItemProps<T>) {
-  const isMobile = useBreakpointBelow('md', false);
   const navigate = useNavigate();
   const { linkTo, getSearch } = tagTypeConfig[type];
   const hash = `tag/${tag.name}`;
@@ -104,7 +102,7 @@ function CollapsibleTagItemBase<T>({
       <SidebarRail expanded={isExpanded} lineClassName="bottom-3" />
       <CollapsibleContent>
         <div className="relative flex flex-col py-1">
-          <ActiveIndicator activeIndex={activeItemIndex} layoutId={layoutId} isMobile={isMobile} />
+          <ActiveIndicator activeIndex={activeItemIndex} layoutId={layoutId} />
           {items.map((item, index) => (
             <div key={itemKey(item)}>{renderItem(item, activeItemIndex === index)}</div>
           ))}

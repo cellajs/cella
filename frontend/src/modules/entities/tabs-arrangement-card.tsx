@@ -14,8 +14,7 @@ import { getNavTabCandidates, getTabsRouteId, hostsDataTabs } from '~/modules/co
 import { ToolCard } from '~/modules/common/tool-card';
 import { invalidateChannelsInside } from '~/modules/entities/channel-caches';
 import type { EnrichedChannel } from '~/modules/entities/types';
-import { LtiTabAudience, LtiTabReads, LtiTabRefusal, type LtiTabRow, LtiTabSwitch, useLtiTabRows } from '~/modules/lti-platform/lti-tab-rows';
-import { LtiToolOrigin } from '~/modules/lti-platform/lti-tool-origin';
+import { LtiTabNameCell, type LtiTabRow, LtiTabSwitch, useLtiTabRows } from '~/modules/lti-platform/lti-tab-rows';
 import { Button } from '~/modules/ui/button';
 import { Switch } from '~/modules/ui/switch';
 import { cn } from '~/utils/cn';
@@ -208,20 +207,8 @@ function TabsArrangement({ entity, slot, routeId, onPersist, lti, children }: Ta
       cellClass: (row) =>
         cn('flex-col items-stretch justify-center py-2', row.description && 'justify-start pt-[calc((var(--rdg-row-height)-1.5rem)/2)] pb-3'),
       renderCell: ({ row, tabIndex }) => {
+        if (row.lti) return <LtiTabNameCell channel={entity} row={row.lti} tabIndex={tabIndex} />;
         const name = <span className="text-sm leading-tight font-medium">{row.name}</span>;
-        if (row.lti) {
-          return (
-            <>
-              <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                {name}
-                <LtiToolOrigin launchOrigins={row.lti.tab.launchOrigins} createdAt={row.lti.tab.createdAt} />
-              </span>
-              <LtiTabAudience channel={entity} row={row.lti} tabIndex={tabIndex} />
-              <LtiTabReads row={row.lti} channel={entity} />
-              <LtiTabRefusal row={row.lti} channel={entity} />
-            </>
-          );
-        }
         return (
           <>
             {row.description ? (

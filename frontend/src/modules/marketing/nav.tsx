@@ -59,7 +59,6 @@ export function MarketingNav() {
 
   const floatingNavItems = useFloatingNavItems({
     idPrefix: 'marketing',
-    hintKey: 'floating-menu-marketing',
     enabled: isMobile,
     onToggleMenu: hasDrawer ? () => setDrawerOpen((prev) => !prev) : undefined,
   });

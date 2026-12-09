@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import type { Attachment } from 'sdk';
 import { zAttachment } from 'sdk/zod.gen';
 import { useSearchParams } from '~/hooks/use-search-params';
-import { useCanUploadAttachments } from '~/modules/attachment/helpers/use-can-upload-attachments';
 import { attachmentsCanonicalOptions, attachmentsListQueryOptions, useAttachmentUpdateMutation } from '~/modules/attachment/query';
 import { attachmentsSearchDefaults } from '~/modules/attachment/search-params-schemas';
 import { AttachmentsTableBar } from '~/modules/attachment/table/attachments-bar';
@@ -37,7 +36,6 @@ export interface AttachmentsTableProps {
 }
 
 export function AttachmentsTable({ channel }: AttachmentsTableProps) {
-  const canUpload = useCanUploadAttachments(channel);
   const { t } = useTranslation();
   const { search, setSearch } = useSearchParams<AttachmentsRouteSearchParams>({ defaults: attachmentsSearchDefaults });
 
@@ -80,7 +78,7 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
       <AttachmentsTableBar
         searchVars={{ q, orderBy }}
         queryKey={isDefaultView ? canonicalOptions.queryKey : queryOptions.queryKey}
-        {...{ channel, selected, setSearch, columnState, clearSelection, canUpload }}
+        {...{ channel, selected, setSearch, columnState, clearSelection }}
       />
       <SearchScope q={q}>
         <DataTable<Attachment>

@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { motion } from 'motion/react';
 import type { CSSProperties, ReactNode } from 'react';
 import { scrollToSectionById } from '~/hooks/scroll-spy-store';
+import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
@@ -23,33 +24,25 @@ export function IndicatorBar({ layoutId, animate = true, className, style }: Ind
   return <motion.span layoutId={layoutId} transition={barSpring} className={barClassName} style={style} />;
 }
 
-// Tailwind reads group names from literal class strings
-const groupClassNames = {
-  toc: { row: 'group/toc', active: 'group-data-spy-active/toc:text-foreground' },
-  section: { row: 'group/section', active: 'group-data-spy-active/section:text-foreground' },
-};
-
 interface SpyNavItemProps {
   id: string;
   isActive: boolean;
   layoutId: string;
-  group: keyof typeof groupClassNames;
-  staticIndicator?: boolean;
   className?: string;
   children: ReactNode;
 }
 
 /** The scroll spy marks this row active through its `data-spy-link`. */
-export function SpyNavItem({ id, isActive, layoutId, group, staticIndicator, className, children }: SpyNavItemProps) {
-  const groupClassName = groupClassNames[group];
+export function SpyNavItem({ id, isActive, layoutId, className, children }: SpyNavItemProps) {
+  const isMobile = useBreakpointBelow('sm', false);
 
   return (
-    <div className={cn(groupClassName.row, 'relative')} data-spy-link={id} data-active={isActive}>
-      {isActive && <IndicatorBar layoutId={layoutId} animate={!staticIndicator} className="inset-y-2" />}
+    <div className="group/spy relative" data-spy-link={id} data-active={isActive}>
+      {isActive && <IndicatorBar layoutId={layoutId} animate={!isMobile} className="inset-y-2" />}
       <Button
         variant="nav"
         size="sm"
-        className={cn('h-auto min-h-8 w-full gap-2 py-1.5 text-left whitespace-normal', groupClassName.active, className)}
+        className={cn('group-data-spy-active/spy:text-foreground h-auto min-h-8 w-full gap-2 py-1.5 text-left whitespace-normal', className)}
         render={
           <Link
             to="."

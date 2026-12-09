@@ -13,8 +13,6 @@ export type NavItemId = (typeof navItems)[number]['id'];
 /** A result opened from AppSearch, by reference: the query cache holds the entity. */
 export type RecentSelection = { entityType: ChannelEntityType | 'user'; id: string };
 
-export type TriggerNavItemFn = (id: NavItemId, ref?: RefObject<HTMLButtonElement | null>) => void | Promise<void>;
-
 /** `isActive` while the item's sheet is open; `className` positions the badge per bar. */
 export interface NavBadgeProps {
   isActive: boolean;
@@ -37,6 +35,3 @@ export type NavItem = {
 };
 
 export type EntityRoute = { to: LinkComponentProps['to']; params: LinkComponentProps['params']; search: LinkComponentProps['search'] };
-
-/** Opens the menu sheet with one organization alone. */
-export type TriggerOrganizationFn = (organization: UserMenuItem, triggerRef: RefObject<HTMLButtonElement | null>) => void;

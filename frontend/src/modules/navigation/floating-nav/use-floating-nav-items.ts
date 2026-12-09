@@ -6,8 +6,8 @@ import type { FloatingNavItem } from '~/modules/navigation/floating-nav/button';
 import { scrollBehavior } from '~/utils/reduced-motion';
 
 interface FloatingNavItemsOptions {
+  /** Prefixes the item ids and keys the first-visit hint. */
   idPrefix: string;
-  hintKey: string;
   /** The scroll listeners run only while the page shows the floating nav. */
   enabled: boolean;
   /** Absent on a page without a menu: only the scroll-to-top button shows. */
@@ -15,13 +15,13 @@ interface FloatingNavItemsOptions {
 }
 
 /** A page's floating menu toggle and scroll-to-top button; the toggle shows its label at the top of a first visit. */
-export function useFloatingNavItems({ idPrefix, hintKey, enabled, onToggleMenu }: FloatingNavItemsOptions): FloatingNavItem[] {
+export function useFloatingNavItems({ idPrefix, enabled, onToggleMenu }: FloatingNavItemsOptions): FloatingNavItem[] {
   const { t } = useTranslation();
 
   const showScrollTop = useScrolledPast(300, enabled);
   // An iOS overscroll puts the scroll offset at or below 0, which counts as the top
   const isAtTop = !useScrolledPast(8, enabled);
-  const showMenuLabel = useFirstTimeHint(hintKey, enabled && isAtTop && !!onToggleMenu);
+  const showMenuLabel = useFirstTimeHint(`floating-menu-${idPrefix}`, enabled && isAtTop && !!onToggleMenu);
 
   return [
     ...(onToggleMenu

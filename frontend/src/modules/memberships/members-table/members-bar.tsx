@@ -76,8 +76,7 @@ export function MembersTableBar({
 
   const openInvite = (triggerRef: TriggerRef) => {
     if (!onlineManager.isOnline()) return toastOffline();
-    const description = <NamedText i18nKey="c:invite_members.text" name={channel.name} />;
-    openInviteDialog({ channel, description, triggerRef, containerRef: inviteContainerRef });
+    openInviteDialog({ channel, triggerRef, containerRef: inviteContainerRef });
   };
 
   const fetchExport = (page: PageRequest) => {

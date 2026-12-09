@@ -1,7 +1,7 @@
 import i18n from 'i18next';
 import { ChevronRightIcon, CircleAlertIcon, CircleCheckIcon, ClipboardPasteIcon, ClockIcon, MailIcon, SendIcon, UsersRoundIcon } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { type ComponentType, Fragment, type ReactNode, type RefObject, type SubmitEvent, useRef, useState } from 'react';
+import { type ComponentType, Fragment, type RefObject, type SubmitEvent, useRef, useState } from 'react';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { type ChannelEntityType, hierarchy, isUnpublishedDraft } from 'shared';
@@ -41,13 +41,12 @@ type InviteMode = 'email' | 'search' | 'bulk';
 interface OpenInviteDialogOptions {
   /** Absent for a system invite. */
   channel?: EnrichedChannel;
-  description: ReactNode;
   triggerRef: TriggerRef;
   /** The element under the table bar the dialog renders into; without it the dialog opens over the page. */
   containerRef?: RefObject<HTMLDivElement | null>;
 }
 
-export function openInviteDialog({ channel, description, triggerRef, containerRef }: OpenInviteDialogOptions) {
+export function openInviteDialog({ channel, triggerRef, containerRef }: OpenInviteDialogOptions) {
   dialoger.getState().create(<InviteUsers channel={channel} />, {
     id: inviteDialogId,
     triggerRef,
@@ -55,7 +54,7 @@ export function openInviteDialog({ channel, description, triggerRef, containerRe
     className: tw('w-auto max-w-4xl border shadow-none'),
     container: containerRef && { ref: containerRef, overlay: true },
     title: <UnsavedBadge title={i18n.t('c:invite')} />,
-    description,
+    description: channel ? <NamedText i18nKey="c:invite_members.text" name={channel.name} /> : i18n.t('c:invite_users.text'),
   });
 }
 

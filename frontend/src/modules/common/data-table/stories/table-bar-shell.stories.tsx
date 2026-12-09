@@ -76,7 +76,7 @@ function BarFor({ bar, q, role, selected = [], ownsPage = true, canUpdate = true
   if (bar === 'tenants') return <TenantsTableBar {...common} searchVars={searchVars} />;
   if (bar === 'requests') return <RequestsTableBar {...common} searchVars={searchVars} />;
   if (bar === 'members') return <MembersTableBar {...common} searchVars={searchVars} channel={channel} ownsPage={ownsPage} canUpdate={canUpdate} />;
-  if (bar === 'attachments') return <AttachmentsTableBar {...common} searchVars={searchVars} channel={channel} canUpload />;
+  if (bar === 'attachments') return <AttachmentsTableBar {...common} searchVars={searchVars} channel={channel} />;
   return <PagesTableBar total={2} searchVars={{ q }} setSearch={setSearch} columnState={{ columns: [], setColumns: () => {} }} />;
 }
 

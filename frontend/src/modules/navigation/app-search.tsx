@@ -46,13 +46,12 @@ interface SearchResultBlockProps {
   results: SearchResult[];
   entityType: ChannelEntityType | 'user';
   label?: string;
-  hideSeparator?: boolean;
   collapsed: boolean;
   onToggleCollapsed: () => void;
   onRemove?: (item: SearchResult) => void;
 }
 
-function SearchResultBlock({ results, entityType, label, hideSeparator, collapsed, onToggleCollapsed, onRemove }: SearchResultBlockProps) {
+function SearchResultBlock({ results, entityType, label, collapsed, onToggleCollapsed, onRemove }: SearchResultBlockProps) {
   const { t } = useTranslation();
   const isChannelType = isChannel(entityType);
   const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
@@ -60,8 +59,9 @@ function SearchResultBlock({ results, entityType, label, hideSeparator, collapse
   if (!results.length) return null;
 
   return (
-    <div className="flex w-full flex-col gap-1">
-      {!hideSeparator && <ComboboxSeparator dashed />}
+    // The first block on screen is the first child: a block without results renders nothing
+    <div className="group/result-block flex w-full flex-col gap-1">
+      <ComboboxSeparator dashed className="group-first/result-block:hidden" />
       <ComboboxGroup>
         <button
           type="button"
@@ -142,7 +142,6 @@ export function AppSearch() {
     resultsByType[entityType] = hasQuery ? (query.data?.pages.flatMap((page) => page.results) ?? []) : [];
   }
   const notFound = Object.values(resultsByType).every((items) => items.length === 0);
-  const firstTypeWithResults = searchableEntityTypes.find((entityType) => (resultsByType[entityType] ?? []).length > 0);
   // The debounce gap counts as loading, so the skeleton shows in place of the empty state.
   const isDebouncePending = searchValue.length > 0 && searchValue !== debouncedSearchValue;
   // An empty q shares its cache key with the default list pages, whose refetches would hold the spinner.
@@ -221,13 +220,12 @@ export function AppSearch() {
           <ComboboxList className="h-full max-h-none overflow-visible" hidden={notFound ? !hasHistoryToShow : isLoading}>
             {notFound && recentGroups.length > 0 && (
               <div className="p-1 pb-0">
-                {recentGroups.map(({ entityType, items }, index) => (
+                {recentGroups.map(({ entityType, items }) => (
                   <SearchResultBlock
                     key={entityType}
                     results={items}
                     entityType={entityType}
                     label={t('c:recent_resource', { resource: t(`c:${entityType}_other`) })}
-                    hideSeparator={index === 0}
                     collapsed={!!collapsedTypes[entityType]}
                     onToggleCollapsed={() => toggleCollapsed(entityType)}
                     onRemove={(item) => removeRecentSelection(item.id)}
@@ -245,7 +243,6 @@ export function AppSearch() {
                       key={entityType}
                       results={resultsByType[entityType] ?? []}
                       entityType={entityType}
-                      hideSeparator={entityType === firstTypeWithResults}
                       collapsed={!!collapsedTypes[entityType]}
                       onToggleCollapsed={() => toggleCollapsed(entityType)}
                     />

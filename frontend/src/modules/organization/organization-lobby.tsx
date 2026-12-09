@@ -11,9 +11,8 @@ import { swapMotion } from '~/modules/common/motion-presets';
 import { CenteredPage } from '~/modules/common/page/centered-page';
 import { findMembership } from '~/modules/me/memberships-cache';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
-import { navItems } from '~/modules/navigation/nav-items';
-import { openNavSheet } from '~/modules/navigation/nav-sheet';
 import { useNavigationStore } from '~/modules/navigation/navigation-store';
+import { openOrganizationMenu } from '~/modules/navigation/trigger-nav-item';
 import { organizationQueryOptions } from '~/modules/organization/query';
 import { Button } from '~/modules/ui/button';
 import { getChannelRoute } from '~/utils/channel-route';
@@ -37,11 +36,6 @@ export function OrganizationLobby() {
   // Organization roles only: an app keeps `you_are_role` keys for those alone
   const role = hierarchy.getRoles('organization').find((organizationRole) => organizationRole === membership?.role);
 
-  const openMenu = () => {
-    const menuItem = navItems.find((item) => item.id === 'menu');
-    if (menuItem?.sheet) openNavSheet('menu', menuItem.sheet(), menuButtonRef, { organization });
-  };
-
   return (
     <CenteredPage className="flex flex-col items-center px-4 text-center">
       <Link {...getChannelRoute(organization)} className="group/lobby-link focus-effect flex flex-col items-center rounded-lg p-2">
@@ -63,7 +57,7 @@ export function OrganizationLobby() {
             </motion.p>
           ) : isNavigating ? null : (
             <motion.div key="button" {...swapMotion}>
-              <Button ref={menuButtonRef} variant="ghost" onClick={openMenu}>
+              <Button ref={menuButtonRef} variant="ghost" onClick={() => openOrganizationMenu(organization, menuButtonRef)}>
                 {/* A phone's menu button is a hamburger; on wider screens organization buttons may take its place */}
                 {isMobile ? <MenuIcon /> : <ArrowLeftIcon />}
                 {t('c:open_menu')}

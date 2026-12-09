@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { onlineManager } from '@tanstack/react-query';
 import i18n from 'i18next';
 import type { ReactNode } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
@@ -23,7 +24,7 @@ function Frame({ children }: { children: ReactNode }) {
 
 const form = (props: Partial<Parameters<typeof ExportForm>[0]> = {}) => (
   <Frame>
-    <ExportForm level="documents" onLevelChange={fn()} filesOff={null} name={name} onNameChange={fn()} isOnline onExport={fn()} {...props} />
+    <ExportForm level="documents" onLevelChange={fn()} filesOff={null} name={name} onNameChange={fn()} onExport={fn()} {...props} />
   </Frame>
 );
 
@@ -36,6 +37,7 @@ const meta = {
     for (const [namespace, resources] of Object.entries(locales.en)) i18n.addResourceBundle('en', namespace, resources, true, true);
     return () => {
       for (const namespace of Object.keys(locales.en)) i18n.removeResourceBundle('en', namespace);
+      onlineManager.setOnline(true);
     };
   },
   parameters: { layout: 'centered' },
@@ -83,7 +85,10 @@ export const MayNotStore: Story = {
 export const CannotPack: Story = { render: () => form({ filesOff: 'c:export.files_unavailable.text' }) };
 
 export const Offline: Story = {
-  render: () => form({ isOnline: false }),
+  beforeEach: () => {
+    onlineManager.setOnline(false);
+  },
+  render: () => form(),
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole('button', { name: /Export/ })).toBeDisabled();
   },

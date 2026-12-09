@@ -2,7 +2,7 @@ import { hierarchy, type ProductEntityType } from 'shared';
 
 export const seenKeys = { unseenCounts: ['me', 'unseen', 'counts'] };
 
-/** @public A row's badge channel; mark-seen, unseen counts and unseen-sync group rows the same way. */
+/** A row's badge channel; mark-seen, unseen counts and unseen-sync group rows the same way. */
 export const getSeenChannelId = (entityType: ProductEntityType, entity: Record<string, unknown> & { organizationId: string }): string =>
   hierarchy.resolveHomeId(entityType, entity) ?? entity.organizationId;
 

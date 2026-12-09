@@ -49,8 +49,7 @@ export function UsersTableBar({ selected, queryKey, searchVars, setSearch, colum
     chips: [...roleFilters.chips, ...(includesAnonymous ? [{ key: 'anonymous', label: anonymousOption.label, onRemove: toggleAnonymous }] : [])],
   };
 
-  const openInvite = (triggerRef: TriggerRef) =>
-    openInviteDialog({ description: t('c:invite_users.text'), triggerRef, containerRef: inviteContainerRef });
+  const openInvite = (triggerRef: TriggerRef) => openInviteDialog({ triggerRef, containerRef: inviteContainerRef });
 
   const confirmDelete = () =>
     openDeleteDialog({

@@ -43,7 +43,7 @@ export function MenuSheet() {
     return [{ entityType, menuSection }];
   });
   const renderedSections = menuSections.map(({ entityType, menuSection }) => (
-    <MenuSheetSection key={entityType} options={menuSection} items={menu[entityType]} isCollapsible={menuSections.length > 1} />
+    <MenuSheetSection key={entityType} options={menuSection} items={menu[entityType]} hasSiblings={menuSections.length > 1} />
   ));
 
   return (

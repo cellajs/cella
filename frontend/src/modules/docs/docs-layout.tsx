@@ -115,7 +115,7 @@ export function DocsLayout() {
     }
   };
 
-  const floatingNavItems = useFloatingNavItems({ idPrefix: 'docs', hintKey: 'floating-menu-docs', enabled: !isDesktop, onToggleMenu: toggleSidebar });
+  const floatingNavItems = useFloatingNavItems({ idPrefix: 'docs', enabled: !isDesktop, onToggleMenu: toggleSidebar });
 
   const sidebarWidthStyle = resizedSidebarWidth === null ? undefined : { '--docs-sidebar-width': `${resizedSidebarWidth}px` };
 

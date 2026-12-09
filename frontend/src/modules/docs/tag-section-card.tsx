@@ -1,5 +1,5 @@
 import { type ReactNode, Suspense } from 'react';
-import { usePrerenderSection } from '~/hooks/use-prerender';
+import { usePrerenderSection, usePrerenderTrigger } from '~/hooks/use-prerender';
 import { HashUrlButton } from '~/modules/common/hash-url-button';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { SpecText } from '~/modules/docs/spec-text';
@@ -15,12 +15,14 @@ interface TagSectionCardProps {
   description?: string;
   isOpen: boolean;
   children: ReactNode;
-  /** Opens below the card; prerendered hidden on hover. */
+  /** Opens below the card; prerendered hidden on hover or focus of the card's content. */
   details: ReactNode;
 }
 
 export function TagSectionCard({ scope, name, sectionId, description, isOpen, children, details }: TagSectionCardProps) {
   const { shouldMount, style } = usePrerenderSection(scope, name, isOpen);
+  const { prerender } = usePrerenderTrigger(scope);
+  const prerenderDetails = () => prerender(name);
 
   return (
     <Collapsible open={isOpen}>
@@ -36,7 +38,9 @@ export function TagSectionCard({ scope, name, sectionId, description, isOpen, ch
             </CardDescription>
           )}
         </CardHeader>
-        <CardContent className="flex flex-col gap-4">{children}</CardContent>
+        <CardContent className="flex flex-col gap-4" onMouseEnter={prerenderDetails} onFocus={prerenderDetails}>
+          {children}
+        </CardContent>
       </Card>
 
       {shouldMount && (

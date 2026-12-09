@@ -49,22 +49,18 @@ interface TagTableProps<T> {
   columns: ColumnOrColumnGroup<T>[];
   rowKeyGetter: (row: T) => string;
   hideHeader?: boolean;
-  /** On hover or focus, to prerender the tag's details. */
-  onPrerender?: () => void;
 }
 
 /** One tag's operations or schemas: short enough that the header scrolls away with the table. */
-export function TagTable<T>({ rows, columns, rowKeyGetter, hideHeader, onPrerender }: TagTableProps<T>) {
+export function TagTable<T>({ rows, columns, rowKeyGetter, hideHeader }: TagTableProps<T>) {
   return (
-    <div onMouseEnter={onPrerender} onFocus={onPrerender}>
-      <DataTable<T>
-        className="mb-0"
-        {...{ columns, rows, rowKeyGetter, hideHeader }}
-        rowHeight={36}
-        enableVirtualization={false}
-        enableStickyHeader={false}
-      />
-    </div>
+    <DataTable<T>
+      className="mb-0"
+      {...{ columns, rows, rowKeyGetter, hideHeader }}
+      rowHeight={36}
+      enableVirtualization={false}
+      enableStickyHeader={false}
+    />
   );
 }
 

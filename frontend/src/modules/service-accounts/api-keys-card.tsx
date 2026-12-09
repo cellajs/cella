@@ -25,7 +25,6 @@ import { apiKeysQueryOptions, serviceAccountsQueryOptions, useCreateServiceAccou
 import { Accordion } from '~/modules/ui/accordion';
 import { Button } from '~/modules/ui/button';
 import { Form, FormField, FormItem, FormLabel } from '~/modules/ui/field';
-import type { QueryOrgContext } from '~/query/types';
 import { formResolver } from '~/utils/form-resolver';
 
 const createApiKeyDialogId = 'create-api-key';
@@ -42,11 +41,10 @@ type CreatedApiKey = NonNullable<CreateServiceAccountResponse['apiKey']>;
 
 interface CreateApiKeyFormProps {
   organization: EnrichedOrganization;
-  path: QueryOrgContext;
   onCreated: (apiKey: CreatedApiKey) => void;
 }
 
-function CreateApiKeyForm({ organization, path, onCreated }: CreateApiKeyFormProps) {
+function CreateApiKeyForm({ organization, onCreated }: CreateApiKeyFormProps) {
   const { t } = useTranslation();
   const canGrantRole = useCanAssignRole();
   const { mutateAsync: create, isPending } = useCreateServiceAccountMutation();
@@ -62,6 +60,7 @@ function CreateApiKeyForm({ organization, path, onCreated }: CreateApiKeyFormPro
   const onSubmit = (values: FormValues) => {
     const name = values.name.trim();
     // The `mutateAsync` promise settles even when the dialog closed mid-request: the plaintext always reaches the card.
+    const path = { tenantId: organization.tenantId, organizationId: organization.id };
     create({ path, body: { name, role: values.role, apiKey: { name, scopes: 'all' } } }).then(
       ({ apiKey }) => {
         if (apiKey) onCreated(apiKey);
@@ -153,7 +152,7 @@ export function ApiKeysCard({ organization }: { organization: EnrichedOrganizati
       setOpenTile([id]);
     };
 
-    dialoger.getState().create(<CreateApiKeyForm organization={organization} path={path} onCreated={onCreated} />, {
+    dialoger.getState().create(<CreateApiKeyForm organization={organization} onCreated={onCreated} />, {
       id: createApiKeyDialogId,
       triggerRef: addButtonRef,
       className: 'md:max-w-xl',

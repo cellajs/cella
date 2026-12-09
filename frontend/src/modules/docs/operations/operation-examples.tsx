@@ -3,7 +3,7 @@ import i18n from 'i18next';
 import type { GenOperationSummary } from 'sdk/docs-types';
 import { openDocsSheet } from '~/modules/docs/open-docs-sheet';
 import { ResponsesAccordion } from '~/modules/docs/operations/operation-responses';
-import { schemasQueryOptions, tagDetailsQueryOptions, useDefinitionIndexes } from '~/modules/docs/query';
+import { tagDetailsQueryOptions } from '~/modules/docs/query';
 
 export const openExamplesSheet = (operation: GenOperationSummary, trigger: HTMLButtonElement | HTMLAnchorElement) =>
   openDocsSheet({
@@ -16,12 +16,10 @@ export const openExamplesSheet = (operation: GenOperationSummary, trigger: HTMLB
 /** Suspends; `openExamplesSheet` gives it the Suspense boundary. */
 export function OperationExamples({ operationId, tagName }: { operationId: string; tagName: string }) {
   const { data: tagDetails } = useSuspenseQuery(tagDetailsQueryOptions(tagName));
-  const { data: schemas } = useSuspenseQuery(schemasQueryOptions);
-  const { zodIndex, typesIndex } = useDefinitionIndexes();
 
   const detail = tagDetails.find((entry) => entry.operationId === operationId);
   // The sheet is titled "Success response": error examples stay on the operation page.
   const successResponses = (detail?.responses ?? []).filter((response) => response.status >= 200 && response.status < 300);
 
-  return <ResponsesAccordion examplesOnly responses={successResponses} {...{ schemas, operationId, zodIndex, typesIndex }} />;
+  return <ResponsesAccordion examplesOnly responses={successResponses} operationId={operationId} />;
 }

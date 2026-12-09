@@ -16,14 +16,12 @@ interface PasskeyTileProps {
   passkey: Passkey;
   onDelete: (id: string) => void;
   loading: boolean;
-  onlyPasskeyLeft: boolean;
+  /** Undeletable, with a line that says why. */
+  locked: boolean;
 }
 
-function PasskeyTile({ passkey, onDelete, loading, onlyPasskeyLeft }: PasskeyTileProps) {
+function PasskeyTile({ passkey, onDelete, loading, locked }: PasskeyTileProps) {
   const { t } = useTranslation();
-  const user = useCurrentUser();
-  // The backend keeps the last passkey while MFA is on
-  const locked = user.mfaRequired && onlyPasskeyLeft;
 
   return (
     <DeviceTile
@@ -47,11 +45,14 @@ function PasskeyTile({ passkey, onDelete, loading, onlyPasskeyLeft }: PasskeyTil
 
 export function PasskeysList() {
   const { t } = useTranslation();
+  const user = useCurrentUser();
 
   const { mutate: createPasskey } = useCreatePasskeyMutation();
   const { mutate: deletePasskey, isPending, variables } = useDeletePasskeyMutation();
 
   const passkeys = useSuspenseQuery(meAuthQueryOptions()).data.passkeys;
+  // The backend keeps the last passkey while MFA is on
+  const lastLocked = user.mfaRequired && passkeys.length === 1;
   const resource = t('c:passkey');
 
   const handleDeletePasskey = (id: string) => {
@@ -85,7 +86,7 @@ export function PasskeysList() {
                   passkey={passkey}
                   onDelete={handleDeletePasskey}
                   loading={isPending && variables?.path.passkeyId === passkey.id}
-                  onlyPasskeyLeft={passkeys.length === 1}
+                  locked={lastLocked}
                 />
               )}
               initialDisplayCount={3}

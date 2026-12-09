@@ -4,6 +4,7 @@ import { splitFileName } from 'shared/file-kind';
 import { uploadTemplates } from 'shared/transloadit-config';
 import { uploadStorage } from 'shared/upload-visibility';
 import { generateId } from 'shared/utils/entity-id';
+import type { AttachmentPlacement } from '~/modules/attachment/types';
 import type { UploadResults } from '~/modules/common/uploader/types';
 import { createOptimisticRow } from '~/query/writes/create-optimistic';
 
@@ -49,8 +50,8 @@ export const uploadedFileKeys = (
 export const parseUploadedAttachments = (
   result: UploadResults<'attachment'>,
   organizationId: string,
-  /** The deepest home channel's id column; absent when the organization is home. */
-  placement?: Record<string, string | null>,
+  /** Absent when the organization is home. */
+  placement?: AttachmentPlacement,
 ): Attachment[] => {
   const originalFiles = result[':original'] ?? [];
   const groupId = originalFiles.length > 1 ? generateId() : null;

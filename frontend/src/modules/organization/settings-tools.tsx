@@ -3,7 +3,7 @@ import type { Organization } from 'sdk';
 import { appConfig } from 'shared';
 import type { CallbackArgs } from '~/modules/common/data-table/types';
 import { ToolCard } from '~/modules/common/tool-card';
-import { DeleteToolCard } from '~/modules/entities/channel-settings-tools';
+import { DeleteToolCard, HideForMe } from '~/modules/entities/channel-settings-tools';
 import { DeleteChannels } from '~/modules/entities/delete-channels';
 import { TabsArrangementCard } from '~/modules/entities/tabs-arrangement-card';
 import { deleteOrganizations, useOrganizationUpdateMutation } from '~/modules/organization/query';
@@ -65,9 +65,6 @@ export function OrganizationDeleteCard({ organization }: OrganizationCardProps) 
 
   return (
     <DeleteToolCard
-      name={organization.name}
-      resource="c:organization"
-      dialogId="delete-organization"
       channel={organization}
       notice="c:delete_organization_notice.text"
       values={{ days: appConfig.retention.deletedTenantDays }}
@@ -75,12 +72,13 @@ export function OrganizationDeleteCard({ organization }: OrganizationCardProps) 
         <DeleteChannels
           channels={[organization]}
           send={deleteOrganizations}
-          resource="c:organization"
           callback={({ status }) => {
             if (status === 'success') navigate({ to: appConfig.defaultRedirectPath, replace: true });
           }}
         />
       )}
-    />
+    >
+      <HideForMe channel={organization} />
+    </DeleteToolCard>
   );
 }

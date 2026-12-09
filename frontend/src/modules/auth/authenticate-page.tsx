@@ -119,7 +119,6 @@ export function AuthenticatePage() {
 
   // The invitation step lays out its own ways in.
   const isSigningIn = ['checkEmail', 'signIn'].includes(step);
-  const invitation = inviteOtherAccount ? tokenData?.invitation : undefined;
 
   // On the email step too: a synced passkey works in a browser that never signed in here.
   const passkeyWays: AuthAlternative[] =
@@ -132,9 +131,9 @@ export function AuthenticatePage() {
     <>
       {step === 'invitation' && tokenData && <InvitationStep tokenData={tokenData} federations={healthData?.federations} />}
 
-      {step === 'checkEmail' && <CheckEmailStep invitation={invitation} />}
+      {step === 'checkEmail' && <CheckEmailStep />}
 
-      {step === 'signIn' && <SignInStep invitation={invitation} />}
+      {step === 'signIn' && <SignInStep />}
 
       {step === 'waitlist' && <WaitlistStep />}
       {step === 'magicLinkSent' && <MagicLinkSentStep emailEnabled={healthData?.emailEnabled} />}

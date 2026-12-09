@@ -1,5 +1,6 @@
 import type { ProductEntityType } from 'shared';
 import { isDebugMode } from '~/env';
+import { getSeenChannelId } from '~/modules/seen/helpers';
 import { type SeenMeta, seenStore } from '~/modules/seen/seen-store';
 
 const elementMeta = new WeakMap<Element, SeenMeta>();
@@ -52,19 +53,17 @@ function releaseObserver() {
 }
 
 interface SeenMarkProps {
-  productId: string;
-  tenantId: string;
-  organizationId: string;
-  channelId?: string;
-  productType: ProductEntityType;
+  /** A product row with its ancestor id columns, which pick the channel its view counts under. */
+  row: Record<string, unknown> & { id: string; entityType: ProductEntityType; tenantId: string; organizationId: string };
 }
 
 /** Invisible marker that records the entity as seen once it enters the viewport. */
-export function SeenMark({ productId, tenantId, organizationId, channelId = organizationId, productType }: SeenMarkProps) {
+export function SeenMark({ row }: SeenMarkProps) {
+  const { id: productId, entityType: productType, tenantId, organizationId } = row;
   if (markedIds.has(productId)) return null;
 
   const observe = (node: HTMLSpanElement) => {
-    elementMeta.set(node, { tenantId, organizationId, channelId, productType, productId });
+    elementMeta.set(node, { tenantId, organizationId, channelId: getSeenChannelId(productType, row), productType, productId });
     retainObserver().observe(node);
     return () => {
       elementMeta.delete(node);
