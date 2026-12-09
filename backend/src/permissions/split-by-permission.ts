@@ -13,10 +13,10 @@ import { findBoundHosts, lockBoundHostsOf } from '#/permissions/bound-hosts';
  * closed to `action` by an archived channel. The answer never tells these apart: `refusedIds` keeps the request order.
  * @throws AppError 403 if no entities are allowed.
  */
-export const splitByPermission = async (
+export const splitByPermission = async <K extends ChannelEntityType | ProductEntityType>(
   ctx: ActorContext,
   action: EntityActionType,
-  entityType: ChannelEntityType | ProductEntityType,
+  entityType: K,
   ids: string[],
 ) => {
   const split = await partitionByPermission(ctx, action, entityType, ids);

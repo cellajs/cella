@@ -261,10 +261,10 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   `slug_exists` (where the server picks the slug, `generateUniqueSlugs(ctx, names, { entityType: '<name>', tenantId })`);
   apply the quota; for a parent below the organization, read it and refuse one from another organization;
   `canCreateEntity(ctx, rowToCheckFrom('<name>', { organizationId, <parent>Id }))` (the organization
-  skips it). One transaction inserts the rows, dispatches `<name>.created` and inserts the creator's
-  membership with `insertMemberships` (role `hierarchy.getMostPrivilegedRole('<name>')`). Run it in
-  `tenantWrite` when a `<name>.created` handler writes product rows, whose tenant policy hides every
-  row and refuses every write outside a tenant transaction. Then `invalidateCache.user(user.id)`. A channel that
+  skips it). One `tenantWrite` inserts the rows and the creator's membership with `insertMemberships`
+  (role `hierarchy.getMostPrivilegedRole('<name>')`), then dispatches `<name>.created`: a handler that
+  writes product rows needs the tenant transaction, whose tenant policy hides every row and refuses every
+  write outside one. Then `invalidateCache.user(user.id)`. A channel that
   declares `drafts` accepts `draft` and creates with `publishedAt: null`, as the organization does
   ([Drafts](../../docs/PERMISSIONS.md#drafts)).
 - The policy case needs elevation and self lines ([Permissions](../../docs/PERMISSIONS.md#the-policy-consulted)).

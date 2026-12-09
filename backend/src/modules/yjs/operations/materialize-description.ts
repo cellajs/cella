@@ -4,16 +4,14 @@ import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { tenantReadById } from '#/db/tenant-transaction';
 import { resolveEntity } from '#/modules/entities/entities-queries';
-import { findMembershipsByUserIds } from '#/modules/memberships/memberships-queries';
-import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
+import { organizationMemberContext } from '#/modules/organization/operations/member-context';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRefusal } from '#/modules/tenants/tenant-serving';
 import { findUserModelsByIds } from '#/modules/user/user-queries';
 import { yjsMaterializeWindow } from '#/modules/yjs/helpers/materialize-window';
 import { sanitizeBlockMediaUrls } from '#/modules/yjs/helpers/sanitize-block-media';
-import { getYjsMaterializer, type YjsMaterializerContext } from '#/modules/yjs/yjs-materializers';
+import { getYjsMaterializer } from '#/modules/yjs/yjs-materializers';
 import type { YjsMaterializeBody } from '#/modules/yjs/yjs-schema';
-import { membershipActorVars } from '#/permissions/access';
 import { log } from '#/utils/logger';
 
 /** Editors, tenant and organization are read on the base pool: the relay calls without a request context. */
@@ -52,9 +50,8 @@ export async function materializeDescriptionOp(input: YjsMaterializeBody): Promi
   const { description, sanitized, blankedBlocks } = sanitizeBlockMediaUrls(input.description, { organizationId: row.organizationId });
   if (sanitized) log.warn('Yjs materialization sanitized untrusted media URLs', { entityType, entityId: input.entityId, blankedBlocks });
 
-  const [users, memberships, tenant, organization] = await Promise.all([
+  const [users, tenant, organization] = await Promise.all([
     findUserModelsByIds(dbCtx, { ids: input.editors }),
-    findMembershipsByUserIds(dbCtx, { userIds: input.editors }),
     loadTenant(row.tenantId),
     resolveEntity(dbCtx, { entityType: 'organization', identifier: row.organizationId, tenantId: row.tenantId }),
   ]);
@@ -67,23 +64,8 @@ export async function materializeDescriptionOp(input: YjsMaterializeBody): Promi
   for (const editorId of input.editors) {
     const user = users.find((candidate) => candidate.id === editorId);
     if (!user) continue;
-    const bindings = memberships.filter((membership) => membership.userId === editorId);
-    const membership = bindings.find((binding) => binding.organizationId === organization.id && binding.channelType === 'organization') ?? null;
-
     // The editor's organization context, matching the relay's authorization.
-    const ctx: YjsMaterializerContext = {
-      var: {
-        user,
-        ...membershipActorVars(user.id, bindings),
-        db: baseDb,
-        tenantId: row.tenantId,
-        tenant,
-        organizationId: organization.id,
-        organization: { ...withOrganizationDefaults(organization), membership },
-        // Stated, since the archive check refuses a write below the organization on a context that names no set.
-        archivedChannelIds: new Set<string>(),
-      },
-    };
+    const ctx = await organizationMemberContext(dbCtx, { user, tenant, organization });
 
     try {
       // An stx without `replayed` takes a fresh server HLC.

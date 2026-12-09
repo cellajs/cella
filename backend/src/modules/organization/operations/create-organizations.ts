@@ -2,12 +2,15 @@ import type { z } from '@hono/zod-openapi';
 import { appConfig, hierarchy } from 'shared';
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
+import { tenantWrite } from '#/db/tenant-transaction';
+import { dispatchMutation } from '#/lib/mutation-bus';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { userActorRef, withActorRefs } from '#/modules/actors/actor-refs';
 import { buildZeroCounts } from '#/modules/entities/helpers/build-zero-counts';
 import { toMembershipBase } from '#/modules/memberships/helpers/select';
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
 import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
+import { organizationMemberContext } from '#/modules/organization/operations/member-context';
 import type { InsertOrganizationModel } from '#/modules/organization/organization-db';
 import { countOrganizationsByTenant, insertOrganizations } from '#/modules/organization/organization-queries';
 import { organizationContract } from '#/modules/organization/organization-schema';
@@ -41,8 +44,8 @@ export async function createOrganizationsOp(ctx: UserContext, rawItems: z.infer<
   const creatorRole = hierarchy.getMostPrivilegedRole('organization');
 
   // One transaction with the creator's membership: an organization without an admin would take the tenant's one organization.
-  const { organizationRecords, createdMemberships } = await ctx.var.db.transaction(async (tx) => {
-    const txCtx = { var: { db: tx } };
+  // A tenant transaction, since an `organization.created` handler may write product rows.
+  const { organizationRecords, createdMemberships } = await tenantWrite(ctx, async (txCtx) => {
     const organizationRecords = await insertOrganizations(txCtx, {
       orgs: itemsToCreate.map(
         (item): InsertOrganizationModel => ({
@@ -61,6 +64,10 @@ export async function createOrganizationsOp(ctx: UserContext, rawItems: z.infer<
     });
     const membershipInserts = organizationRecords.map((org) => ({ userId: user.id, createdBy: user.id, role: creatorRole, entity: org }));
     const createdMemberships = await insertMemberships(txCtx, { items: membershipInserts });
+    for (const organization of organizationRecords) {
+      const memberCtx = await organizationMemberContext(txCtx, { user, tenant: ctx.var.tenant, organization });
+      await dispatchMutation(memberCtx, 'organization.created', { after: [withOrganizationDefaults(organization)] });
+    }
     return { organizationRecords, createdMemberships };
   });
 
