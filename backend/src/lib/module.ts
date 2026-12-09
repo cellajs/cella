@@ -96,7 +96,7 @@ export interface ProductModuleConfig {
 
 /**
  * Shared module metadata plus backend-only capabilities.
- * A mutation handler, a demo filler or membership columns register through the owning module's function at load.
+ * A mutation handler or a demo filler registers through the owning module's function at load.
  */
 export interface BackendModule extends ModuleConfig {
   product?: ProductModuleConfig;

@@ -16,38 +16,10 @@ import {
 import { capFederationRole } from '#/permissions/federation-roles';
 import { log } from '#/utils/logger';
 
-/** Membership columns a module may set: none that identifies the membership or places it in the hierarchy. */
+/** Membership columns a caller may set: none that identifies the membership or places it in the hierarchy. */
 export type MembershipModuleColumns = Partial<
   Omit<InsertMembershipModel, 'id' | 'tenantId' | 'channelType' | 'channelId' | 'userId' | 'role' | EntityIdColumnKey<EntityType>>
 >;
-
-/**
- * A module's columns on a membership, resolved in the caller's transaction before the insert; undefined adds none.
- * Skipped for a membership whose caller gave `extraFields`.
- */
-export type MembershipColumnsResolver = (
-  ctx: DbContext,
-  membership: { userId: string; role: InsertMembershipModel['role']; entity: MembershipChannel },
-) => Promise<MembershipModuleColumns | undefined>;
-
-const columnResolvers: MembershipColumnsResolver[] = [];
-
-/**
- * Adds a module's columns to each membership `insertMemberships` writes; of two resolvers that set one column, the later wins.
- * @public
- */
-export function registerMembershipColumns(resolve: MembershipColumnsResolver): void {
-  columnResolvers.push(resolve);
-}
-
-const resolveMembershipModuleColumns = async (
-  ctx: DbContext,
-  { userId, role, entity }: { userId: string; role: MembershipModel['role']; entity: MembershipChannel },
-) => {
-  const columns: MembershipModuleColumns = {};
-  for (const resolve of columnResolvers) Object.assign(columns, await resolve(ctx, { userId, role, entity }));
-  return columns;
-};
 
 interface MembershipToInsert<T> {
   userId: string;
@@ -84,19 +56,13 @@ const requireMenuParentMembership = (
  */
 export const insertMemberships = async <T extends MembershipChannel>(
   ctx: DbContext,
-  { items: givenItems }: { items: Array<MembershipToInsert<T>> },
+  { items }: { items: Array<MembershipToInsert<T>> },
 ): Promise<Array<MembershipBaseModel>> => {
-  if (!givenItems.length) return [];
+  if (!items.length) return [];
 
-  for (const [organizationId, inOrganization] of Map.groupBy(givenItems, ({ entity }) => channelIdColumnsOf(entity).organizationId)) {
+  for (const [organizationId, inOrganization] of Map.groupBy(items, ({ entity }) => channelIdColumnsOf(entity).organizationId)) {
     const held = await lockMembershipsOfUsers(ctx, { userIds: inOrganization.map(({ userId }) => userId), organizationId });
     requireMenuParentMembership(inOrganization, held);
-  }
-
-  // Before the order baseline is read: a resolver may insert memberships, and this run's order continues after them.
-  const items: Array<MembershipToInsert<T>> = [];
-  for (const item of givenItems) {
-    items.push({ ...item, extraFields: item.extraFields ?? (await resolveMembershipModuleColumns(ctx, item)) });
   }
 
   const userIds = Array.from(new Set(items.map((i) => i.userId)));

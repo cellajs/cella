@@ -68,7 +68,7 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
   // Outside the transaction: the caps' store waits for a pool connection, which must not happen under the quota lock.
   const taken = await takeInvitationEmails(ctx, { sendNow, sendAtPublish: held ? invites.length : 0 });
 
-  // Seats count under the lock a launch and an import take; a `registerMembershipColumns` resolver's writes commit in this transaction.
+  // Seats count under the lock a launch and an import take.
   const writing = db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
     // Locks `written` and the actor in one statement, in id order: the second lock in `insertMemberships` never waits.
