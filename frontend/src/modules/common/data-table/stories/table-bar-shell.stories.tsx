@@ -9,6 +9,8 @@ import { Dropdowner } from '~/modules/common/dropdowner/provider';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { meKeys } from '~/modules/me/query';
 import { MembersTableBar } from '~/modules/memberships/members-table/members-bar';
+// The members bar's invitation count reads the organization detail key, which this import registers as the app's boot does.
+import '~/modules/organization/query';
 import { PagesTableBar } from '~/modules/page/table/pages-table';
 import { RequestsTableBar } from '~/modules/requests/table/requests-bar';
 import { TenantsTableBar } from '~/modules/tenants/table/tenants-bar';
