@@ -13,11 +13,8 @@ import {
 import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-http';
 import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-http';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
-import { registerInstrumentations } from '@opentelemetry/instrumentation';
-import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
-import { PgInstrumentation } from '@opentelemetry/instrumentation-pg';
+import { type Instrumentation, registerInstrumentations } from '@opentelemetry/instrumentation';
 import { RuntimeNodeInstrumentation } from '@opentelemetry/instrumentation-runtime-node';
-import { UndiciInstrumentation } from '@opentelemetry/instrumentation-undici';
 import { BatchLogRecordProcessor, LoggerProvider, type LogRecordExporter, SimpleLogRecordProcessor } from '@opentelemetry/sdk-logs';
 import type { MeterProvider } from '@opentelemetry/sdk-metrics';
 import { AggregationTemporality, InstrumentType, PeriodicExportingMetricReader, MeterProvider as SdkMeterProvider } from '@opentelemetry/sdk-metrics';
@@ -36,23 +33,11 @@ import {
 import { ATTR_SERVICE_INSTANCE_ID, ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } from '@opentelemetry/semantic-conventions';
 import { appConfig } from '../config-builder/app-config.ts';
 import { serviceResource } from './otel-resource.ts';
-import type { OtlpSignal, OtlpSink } from './otlp-sink.ts';
+import type { OtlpSignal } from './otlp-sink.ts';
 import { type ObservedPool, registerPoolMetrics } from './pool-metrics.ts';
 import { registerProcessMetrics } from './process-metrics.ts';
+import type { ServiceIdentity } from './service-identity.ts';
 import { createRedactingSpanProcessor } from './tracing/redacting-span-processor.ts';
-
-/**
- * Adding an instrumentation also needs its package in each workspace whose bundle keeps @opentelemetry external.
- * A listener on request or response events of a `tracedPorts` port runs untraced: bind it to the handler's context.
- * instrumentation-pino is left out on purpose: the `mixin` of `createLogger` already stamps the trace ids on each line.
- */
-const instrumentations = (tracedPorts: readonly number[]) => [
-  new HttpInstrumentation({
-    ignoreIncomingRequestHook: ({ socket }) => socket.localPort !== undefined && tracedPorts.includes(socket.localPort),
-  }),
-  new UndiciInstrumentation(),
-  new PgInstrumentation({ requireParentSpan: true }),
-];
 
 const exportOffMsg = '[otel] no OTEL_EXPORTER_OTLP_ENDPOINT set: telemetry export is off';
 
@@ -107,19 +92,9 @@ const samplerFromEnv = (): Sampler => {
 };
 
 export interface OtelSDKOptions {
-  serviceName: string;
-  /** Release identifier reported as `service.version`; left off the resource when absent. */
-  serviceVersion?: string;
-  /** Where traces, metrics and logs go, from `resolveOtlpSink`. Absent, nothing is exported. */
-  sink?: OtlpSink;
-  /** Metric export interval in ms (default: 60000, 5000 in development); `OTEL_METRIC_EXPORT_INTERVAL` wins. */
-  metricIntervalMs?: number;
-  /** Defaults to false in development, for fast hot restarts. */
-  flushOnShutdown?: boolean;
-  /** Enable the instrumentations `instrumentations()` lists (default: true). */
-  autoInstrumentations?: boolean;
-  /** Ports whose app lifts the tracing suppression and opens each request's span itself (default: none). */
-  tracedPorts?: readonly number[];
+  service: ServiceIdentity;
+  /** Registered by `start()` when spans are recorded; each hooks module loading from its construction on. */
+  instrumentations?: Instrumentation[];
   /** Additional span processors (e.g. SpanStoreProcessor for devtools/debug logging). */
   spanProcessors?: SpanProcessor[];
   // instrumentation-pg miscounts connections once a process holds two pools.
@@ -137,7 +112,7 @@ export interface OtelSDK {
   callbackTimeoutMs: number;
   start: () => void;
   shutdown: () => Promise<void>;
-  /** Exports the spans and log records still batched, also when `flushOnShutdown` is false. */
+  /** Exports the spans and log records still batched, also in development, whose shutdown skips the flush. */
   forceFlush: () => Promise<void>;
   verifyConnection: () => Promise<void>;
 }
@@ -147,18 +122,10 @@ export interface OtelSDK {
  * Log lines reach the sink through the pino transport (`otel-log-transport.ts`), which builds the same resource.
  */
 export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
-  const {
-    serviceName,
-    serviceVersion,
-    sink,
-    // A minute, the finest step a monitor keeps a series in.
-    metricIntervalMs = appConfig.mode === 'development' ? 5000 : 60_000,
-    flushOnShutdown = appConfig.mode !== 'development',
-    autoInstrumentations = true,
-    tracedPorts = [],
-    spanProcessors = [],
-    pool,
-  } = options;
+  const { service, instrumentations = [], spanProcessors = [], pool } = options;
+  const { name: serviceName, version: serviceVersion, sink } = service;
+  // A development restart skips the flush, for fast hot restarts.
+  const flushOnShutdown = appConfig.mode !== 'development';
 
   const exportTimeoutMs = appConfig.mode === 'development' ? 1000 : 10000;
   // Gzip keeps a full batch of 512 spans under a receiver's 1 MiB body limit; set before the exporters are made.
@@ -166,7 +133,9 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
   process.env.OTEL_EXPORTER_OTLP_COMPRESSION ??= 'gzip';
   // `PeriodicExportingMetricReader` leaves `OTEL_METRIC_EXPORT_INTERVAL` to the Node SDK: read it here.
   const intervalFromEnv = getNumberFromEnv('OTEL_METRIC_EXPORT_INTERVAL');
-  const metricExportIntervalMs = intervalFromEnv !== undefined && intervalFromEnv > 0 ? intervalFromEnv : metricIntervalMs;
+  // Else a minute, the finest step a monitor keeps a series in.
+  const defaultIntervalMs = appConfig.mode === 'development' ? 5000 : 60_000;
+  const metricExportIntervalMs = intervalFromEnv !== undefined && intervalFromEnv > 0 ? intervalFromEnv : defaultIntervalMs;
 
   const resource = serviceResource({
     [ATTR_SERVICE_NAME]: serviceName,
@@ -213,17 +182,8 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
     };
   }
 
-  // Stable HTTP semantic conventions, set before the instrumentations are constructed.
-  if (autoInstrumentations) {
-    // biome-ignore lint/style/noProcessEnv: the OTel SDK reads this env var itself; writing it is the only way to pass the setting through
-    process.env.OTEL_SEMCONV_STABILITY_OPT_IN ??= 'http';
-  }
-
   const otelLogLevel = getStringFromEnv('OTEL_LOG_LEVEL');
   if (otelLogLevel) diag.setLogger(new DiagConsoleLogger(), { logLevel: diagLogLevelFromString(otelLogLevel) });
-
-  // Constructed now so they hook module loading before the services import http, undici and pg.
-  const instrumentationList = autoInstrumentations ? instrumentations(tracedPorts) : [];
 
   const tracerProvider = new TracerProvider({
     resource,
@@ -237,7 +197,7 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
   });
 
   function start(): void {
-    registerInstrumentations({ instrumentations: instrumentationList });
+    registerInstrumentations({ instrumentations });
     // Only a started SDK registers these meters: a process reports its runtime and pool once, under one service name.
     if (metricReader) {
       new RuntimeNodeInstrumentation().setMeterProvider(meterProvider);

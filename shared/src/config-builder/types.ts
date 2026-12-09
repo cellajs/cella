@@ -136,8 +136,8 @@ export interface AppBackendService {
   path?: `/${string}`;
   /** The service-bound secrets it reads (`serviceSecrets` in backend/src/env-service-secrets.ts). */
   reads?: readonly string[];
-  /** Set for a `createBaseApp` listener; the requests of any other listener make no server span. */
-  baseApp?: true;
+  /** Set for a `createBaseApp` listener, whose middleware opens each request's one server span. */
+  tracedRequests?: true;
 }
 
 export interface TotpConfig {

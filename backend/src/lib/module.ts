@@ -78,8 +78,8 @@ export type MembershipChannel = EntityModel<ChannelEntityType> & { [key: string]
  */
 export interface BackendService {
   name: AppBackendServiceName;
-  /** Starts on `port` when its service is enabled; with `inProcess` false, also its telemetry and shutdown handler. */
-  start(options: { port: number; inProcess: boolean }): Promise<void>;
+  /** Starts the enabled service on its port, `appConfig.services[name].port`; the process owns telemetry and shutdown. */
+  start(): Promise<void>;
   stop(): unknown;
 }
 

@@ -46,7 +46,7 @@ function mockReadableSpan(
 describe('createSpanStoreProcessor', () => {
   it('pushes converted spans to store on onEnd', () => {
     const store = createSpanStore();
-    const processor = createSpanStoreProcessor({ store });
+    const processor = createSpanStoreProcessor(store.addSpan);
 
     processor.onEnd(mockReadableSpan({ name: 'cdc.message.send' }));
 
@@ -59,7 +59,7 @@ describe('createSpanStoreProcessor', () => {
 
   it('fires onSpanEnd callback with converted SpanData', () => {
     const onSpanEnd = vi.fn();
-    const processor = createSpanStoreProcessor({ onSpanEnd });
+    const processor = createSpanStoreProcessor(onSpanEnd);
 
     processor.onEnd(mockReadableSpan({ name: 'sync.sse.send' }));
 
@@ -69,7 +69,7 @@ describe('createSpanStoreProcessor', () => {
 
   it('maps parentSpanContext to parentSpanId', () => {
     const store = createSpanStore();
-    const processor = createSpanStoreProcessor({ store });
+    const processor = createSpanStoreProcessor(store.addSpan);
 
     processor.onEnd(mockReadableSpan({ parentSpanId: 'parent-abc' }));
 
@@ -78,7 +78,7 @@ describe('createSpanStoreProcessor', () => {
 
   it('omits parentSpanId when no parent context', () => {
     const store = createSpanStore();
-    const processor = createSpanStoreProcessor({ store });
+    const processor = createSpanStoreProcessor(store.addSpan);
 
     processor.onEnd(mockReadableSpan());
 
@@ -87,7 +87,7 @@ describe('createSpanStoreProcessor', () => {
 
   it('converts HrTime to milliseconds', () => {
     const store = createSpanStore();
-    const processor = createSpanStoreProcessor({ store });
+    const processor = createSpanStoreProcessor(store.addSpan);
 
     processor.onEnd(mockReadableSpan({ startTime: [2, 500_000_000], endTime: [2, 600_000_000] }));
 
@@ -99,7 +99,7 @@ describe('createSpanStoreProcessor', () => {
 
   it('maps status codes correctly', () => {
     const store = createSpanStore();
-    const processor = createSpanStoreProcessor({ store });
+    const processor = createSpanStoreProcessor(store.addSpan);
 
     processor.onEnd(mockReadableSpan({ status: { code: SpanStatusCode.UNSET } }));
     processor.onEnd(mockReadableSpan({ status: { code: SpanStatusCode.OK } }));
@@ -113,7 +113,7 @@ describe('createSpanStoreProcessor', () => {
 
   it('converts attributes, filtering out undefined values', () => {
     const store = createSpanStore();
-    const processor = createSpanStoreProcessor({ store });
+    const processor = createSpanStoreProcessor(store.addSpan);
 
     processor.onEnd(mockReadableSpan({ attributes: { lsn: '0/1234', count: 42, active: true } }));
 
@@ -122,7 +122,7 @@ describe('createSpanStoreProcessor', () => {
 
   it('converts span events', () => {
     const store = createSpanStore();
-    const processor = createSpanStoreProcessor({ store });
+    const processor = createSpanStoreProcessor(store.addSpan);
 
     processor.onEnd(
       mockReadableSpan({
@@ -135,16 +135,5 @@ describe('createSpanStoreProcessor', () => {
     expect(events[0].name).toBe('exception');
     expect(events[0].time).toBe(1000);
     expect(events[0].attributes).toEqual({ 'exception.message': 'boom' });
-  });
-
-  it('works with both store and onSpanEnd together', () => {
-    const store = createSpanStore();
-    const onSpanEnd = vi.fn();
-    const processor = createSpanStoreProcessor({ store, onSpanEnd });
-
-    processor.onEnd(mockReadableSpan());
-
-    expect(store.getSpans()).toHaveLength(1);
-    expect(onSpanEnd).toHaveBeenCalledOnce();
   });
 });

@@ -13,8 +13,6 @@ vi.mock('#/lib/pino', async (importOriginal) => {
   const { createLog, createLogger } = await import('shared/telemetry/pino');
   const logger = createLogger({
     level: 'info',
-    isProduction: true,
-    isTest: false,
     redactPaths: actual.backendRedactPaths,
     destination: { write: (line: string) => logged.lines.push(line) },
   });
@@ -30,7 +28,7 @@ describe('failed queries in telemetry', () => {
 
   beforeAll(async () => {
     const undoFailingInserts = await failRequestInserts();
-    const otel = createOtelSDK({ serviceName: 'test-api', traceExporter: collectingExporter(exported), autoInstrumentations: false });
+    const otel = createOtelSDK({ service: { name: 'test-api' }, traceExporter: collectingExporter(exported) });
     otel.start();
     const { baseApp } = await import('#/routes');
 

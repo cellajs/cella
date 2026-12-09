@@ -14,7 +14,7 @@ describe('request id', () => {
   const answers: Answer[] = [];
 
   beforeAll(async () => {
-    const otel = createOtelSDK({ serviceName: 'test-api', traceExporter: collectingExporter(exported), autoInstrumentations: false });
+    const otel = createOtelSDK({ service: { name: 'test-api' }, traceExporter: collectingExporter(exported) });
     otel.start();
     const { baseApp } = await import('#/routes');
     const { instrumentRequest } = await import('#/middlewares/app');

@@ -1,23 +1,15 @@
 import { SpanStatusCode, trace } from '@opentelemetry/api';
-import { appConfig } from 'shared';
 import { createOtelSDK, type OtelSDK } from 'shared/telemetry/otel';
-import { resolveOtlpSink } from 'shared/telemetry/otlp-sink';
 import { type CleanSpanAttributes, createSpanStoreProcessor, type TraceContext } from 'shared/telemetry/tracing';
-import { env } from '../env';
-import { log } from './pino';
+import { log, service } from './pino';
 
-const debugProcessor = createSpanStoreProcessor({
-  onSpanEnd: (span) => {
-    log.trace(`Span: ${span.name}`, { traceId: span.traceId, duration: `${span.duration}ms`, status: span.status, ...span.attributes });
-  },
+const debugProcessor = createSpanStoreProcessor((span) => {
+  log.trace(`Span: ${span.name}`, { traceId: span.traceId, duration: `${span.duration}ms`, status: span.status, ...span.attributes });
 });
 
 /** Traces and metrics of the service `<slug>-cdc`. */
 export const otel: OtelSDK = createOtelSDK({
-  serviceName: `${appConfig.slug}-cdc`,
-  serviceVersion: env.RELEASE_SHA,
-  sink: resolveOtlpSink(env),
-  autoInstrumentations: false,
+  service,
   spanProcessors: [debugProcessor],
   // `cdcDb`'s connections only: the replication connection belongs to no pool.
   pool: { name: 'cdc', load: async () => (await import('./db')).cdcDb.$client },
@@ -59,7 +51,7 @@ meter
     result.observe(replicationStatusValues[replicationStatus()]);
   });
 
-const tracer = trace.getTracer(`${appConfig.slug}-cdc`);
+const tracer = trace.getTracer(service.name);
 
 /** Runs `fn` in a CDC span; `fn` gets the span's W3C context for `_trace`, which the API continues the trace from. */
 export async function withSpan<T>(name: string, attrs: CleanSpanAttributes, fn: (traceContext: TraceContext) => Promise<T>): Promise<T> {

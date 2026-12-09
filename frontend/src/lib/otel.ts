@@ -10,12 +10,12 @@ import { createSpanStore, createSpanStoreProcessor } from 'shared/telemetry/trac
 import { escapeRegExp } from 'shared/utils/escape-regexp';
 import { monitoringEnabled } from '~/lib/monitoring';
 
-export const spanStore = createSpanStore({ maxSpans: 500 });
+export const spanStore = createSpanStore();
 
 // Feeds the devtools in every mode and exports nothing.
 const provider = new TracerProvider({
   resource: resourceFromAttributes({ [ATTR_SERVICE_NAME]: `${appConfig.slug}-frontend`, 'deployment.environment.name': appConfig.mode }),
-  spanProcessors: [createSpanStoreProcessor({ store: spanStore })],
+  spanProcessors: [createSpanStoreProcessor(spanStore.addSpan)],
 });
 
 trace.setGlobalTracerProvider(provider);

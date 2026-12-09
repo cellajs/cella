@@ -501,7 +501,7 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Files:**
   - `backend/src/db/secret-columns.ts` (registry, pattern, `secretColumnsOf`).
   - `backend/src/lib/redact-keys.ts`; `backend/src/lib/pino.ts` (adds `req.headers.authorization` and `req.headers.cookie`); `cdc/src/lib/pino.ts` and `yjs/src/lib/pino.ts` reuse `redactPaths`.
-  - `shared/src/telemetry/tracing/redacting-span-processor.ts` (scrubs every span), `shared/src/telemetry/redact-url.ts` (key list), `shared/src/telemetry/otel.ts` (http, undici, pg instrumentations).
+  - `shared/src/telemetry/tracing/redacting-span-processor.ts` (scrubs every span), `shared/src/telemetry/redact-url.ts` (key list), `backend/src/lib/tracing.ts` (http, undici, pg instrumentations).
   - `backend/src/lib/error.ts` (`exposesServerMessages`, `hideIfServerError`, `appErrorHandler`).
   - `backend/src/utils/data-encryption.ts` (AES-256-GCM, HKDF per purpose); users: `modules/auth/totps/helpers/totp-secret-encryption.ts`, `modules/oauth-server/keystore.ts`, `utils/list-page.ts` (page tokens, a purpose per list and params).
   - `backend/src/utils/hash-pii.ts`, `hash-token.ts`.
@@ -614,7 +614,7 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Merges:** an exception that ends a service, fail-open when a dependency is down (the limiter store, a cache, Brevo, S3, Transloadit, the OAuth service, the relay, CDC lag), a database failure during a second-factor check (holds), `onError` output, health endpoint exposure, migrations swallowing errors, alerts on lockouts and admin sign-ins, OTel export failure.
 - **Advisories:** 2 (yaml uncaught exception, node-server unparsable Host).
 - **Files:**
-  - `shared/src/service/service-lifecycle.ts` (`setupGracefulShutdown`), used by `backend/src/main.api.ts`, `cdc/src/index.ts`, `yjs/src/index.ts`, `backend/src/lib/jobs-service.ts`, `backend/src/modules/mcp/mcp-service.ts` and `backend/src/modules/oauth-server/oauth-service.ts`; not installed when `inProcess`.
+  - `shared/src/service/service-lifecycle.ts` (`setupGracefulShutdown`), installed by `backend/src/main.api.ts` and by `runAsService` for a service in a process of its own (`backend/src/main.ts`, `cdc/src/main.ts`, `yjs/src/main.ts`); a service the API hosts under `singleVM` installs none.
   - Entries: `backend/src/main.ts` (modes, `exitOnStartFailure`), `backend/src/main.api.ts`, `cdc/src/main.ts`, `yjs/src/main.ts`, `backend/src/main.migrate.ts`.
   - `backend/src/lib/error.ts` (`toClientError`, `appErrorHandler`, pool timeout to 503).
   - Health: `backend/src/lib/{health,health-grades,health-probe,jobs-health}.ts`, `shared/src/service/health-app.ts`, `shared/src/health-status.ts`, `cdc/src/network/health.ts`, `yjs/src/server/ws-server.ts`, `backend/src/modules/oauth-server/server.ts`; tests `backend/tests/health.test.ts`, `backend/tests/health-grades.test.ts`, `backend/tests/integration/jobs-store.test.ts`.

@@ -8,26 +8,18 @@ import { appConfig } from '../config-builder/app-config.ts';
 import type { serviceEnvBase } from '../service/service-env.ts';
 import { failedQueryReason, isFailedQueryMessage, replaceInStack } from './failed-query.ts';
 import type { OtelLogTransportOptions } from './otel-log-transport.ts';
-import { type OtlpSink, type OtlpSinkEnv, resolveOtlpSink } from './otlp-sink.ts';
 import { redactText, redactUrl } from './redact-url.ts';
+import type { ServiceIdentity } from './service-identity.ts';
 
 interface CreateLoggerOptions {
   /** Absent, tests log nothing and other modes log at `info`. */
   level?: Severity | 'silent';
-  isProduction: boolean;
-  isTest: boolean;
   /** fast-redact paths redacted in every line (secret columns, transport keys); required for every logger. */
   redactPaths: readonly string[];
-  /** Merged over the level formatter. */
-  formatters?: pino.LoggerOptions['formatters'];
   /** pino-pretty options over the console defaults; unused where the console writes JSON. */
   transportOptions?: Record<string, unknown>;
-  /** Where logs ship beside the console outside tests; absent, the console is the only target. */
-  sink?: OtlpSink;
-  /** Reported as `service.name` on exported logs; match the service's tracing serviceName. */
-  serviceName?: string;
-  /** Release identifier reported as `service.version` on exported logs. */
-  serviceVersion?: string;
+  /** Names the exported logs; outside tests they ship to its sink beside the console. */
+  service?: ServiceIdentity;
   /** Writes every line here and builds no console or OTel target (tests). */
   destination?: pino.DestinationStream;
 }
@@ -87,45 +79,41 @@ const resolvable = (name: string) => {
 /** A service's pino logger: errors, URLs and `redactPaths` are redacted. */
 export const createLogger = ({
   level,
-  isProduction,
-  isTest,
   redactPaths,
-  formatters,
   transportOptions,
-  sink,
-  serviceName,
-  serviceVersion,
+  service,
   destination: injectedDestination,
 }: CreateLoggerOptions): pino.Logger => {
-  // pino-pretty is a devDependency: an image started outside production mode logs JSON too.
-  const consoleTarget: pino.TransportTargetOptions =
-    isProduction || !resolvable('pino-pretty')
-      ? { target: 'pino/file', options: { destination: 1 } }
-      : {
-          target: 'pino-pretty',
-          options: { colorize: true, singleLine: true, ignore: 'pid,hostname', ...transportOptions },
-        };
+  const isTest = appConfig.mode === 'test';
+  // pino-pretty is a devDependency: an image started in a local mode logs JSON too.
+  const jsonConsole = appConfig.isDeployed || !resolvable('pino-pretty');
+  const consoleTarget: pino.TransportTargetOptions = jsonConsole
+    ? { target: 'pino/file', options: { destination: 1 } }
+    : {
+        target: 'pino-pretty',
+        options: { colorize: true, singleLine: true, ignore: 'pid,hostname', ...transportOptions },
+      };
 
   // The transport runs in a worker thread and builds its own exporter from the sink's options.
   const otelTarget: pino.TransportTargetOptions | undefined =
-    !injectedDestination && !isTest && sink
+    !injectedDestination && !isTest && service?.sink
       ? {
           target: otelLogTransportPath,
           options: {
             resourceAttributes: {
-              ...(serviceName && { 'service.name': serviceName }),
-              ...(serviceVersion && { 'service.version': serviceVersion }),
+              'service.name': service.name,
+              ...(service.version && { 'service.version': service.version }),
               'deployment.environment.name': appConfig.mode,
             },
-            exporterOptions: sink('logs'),
+            exporterOptions: service.sink('logs'),
           } satisfies OtelLogTransportOptions,
         }
       : undefined;
 
-  // Without OTel: raw stdout in production (no worker thread), pretty transport in dev.
+  // Without OTel: raw stdout for JSON (no worker thread), else the pretty transport.
   const destination =
     injectedDestination ??
-    (otelTarget ? pino.transport({ targets: [consoleTarget, otelTarget] }) : isProduction ? undefined : pino.transport(consoleTarget));
+    (otelTarget ? pino.transport({ targets: [consoleTarget, otelTarget] }) : jsonConsole ? undefined : pino.transport(consoleTarget));
 
   return pino(
     {
@@ -141,11 +129,8 @@ export const createLogger = ({
         const spanContext = trace.getActiveSpan()?.spanContext();
         return spanContext?.traceId ? { trace_id: spanContext.traceId, span_id: spanContext.spanId, trace_flags: spanContext.traceFlags } : {};
       },
-      formatters: {
-        // With OTel, `level` stays numeric for the transport to map to a severity.
-        ...(!otelTarget && { level: (label) => ({ level: label.toUpperCase() }) }),
-        ...formatters,
-      },
+      // With OTel, `level` stays numeric for the transport to map to a severity.
+      formatters: otelTarget ? {} : { level: (label) => ({ level: label.toUpperCase() }) },
       redact: { paths: [...redactPaths], censor: '[REDACTED]' },
     },
     destination,
@@ -219,18 +204,8 @@ export const createLog = (logger: pino.Logger): Log => {
   };
 };
 
-type ServiceLogEnv = Pick<z.infer<typeof serviceEnvBase>, 'NODE_ENV' | 'PINO_LOG_LEVEL' | 'RELEASE_SHA'> & OtlpSinkEnv;
+type ServiceLogEnv = Pick<z.infer<typeof serviceEnvBase>, 'PINO_LOG_LEVEL'>;
 
 /** A service's `Log`; pass the backend's `redactPaths` export so that the service redacts the keys the API does. */
-export const createServiceLog = (serviceSuffix: string, env: ServiceLogEnv, redactPaths: readonly string[]): Log =>
-  createLog(
-    createLogger({
-      level: env.PINO_LOG_LEVEL,
-      isProduction: env.NODE_ENV === 'production',
-      isTest: env.NODE_ENV === 'test',
-      sink: resolveOtlpSink(env),
-      serviceName: `${appConfig.slug}-${serviceSuffix}`,
-      serviceVersion: env.RELEASE_SHA,
-      redactPaths,
-    }),
-  );
+export const createServiceLog = (service: ServiceIdentity, env: ServiceLogEnv, redactPaths: readonly string[]): Log =>
+  createLog(createLogger({ level: env.PINO_LOG_LEVEL, service, redactPaths }));

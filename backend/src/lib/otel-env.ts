@@ -1,9 +1,5 @@
-import { appConfig } from 'shared';
-import { resolveOtlpSink } from 'shared/telemetry/otlp-sink';
+import { serviceIdentity } from 'shared/telemetry/service-identity';
 import { env } from '#/env';
 
 /** Every backend SERVICE shares the image; traces, metrics and logs name the process they came from. */
-export const serviceName = `${appConfig.slug}-${env.SERVICE}`;
-
-/** Where this process exports telemetry. */
-export const otlpSink = resolveOtlpSink(env);
+export const service = serviceIdentity(env.SERVICE, env);

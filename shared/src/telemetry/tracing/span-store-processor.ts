@@ -1,11 +1,6 @@
 import { SpanStatusCode } from '@opentelemetry/api';
 import type { ReadableSpan, SpanProcessor } from '@opentelemetry/sdk-trace';
-import type { CleanSpanAttributes, SpanData, SpanStore } from './tracing.ts';
-
-export interface SpanStoreProcessorOptions {
-  store?: SpanStore;
-  onSpanEnd?: (data: SpanData) => void;
-}
+import type { CleanSpanAttributes, SpanData } from './tracing.ts';
 
 function hrTimeToMs(hrTime: [number, number]): number {
   return hrTime[0] * 1000 + hrTime[1] / 1_000_000;
@@ -37,16 +32,12 @@ function readableSpanToSpanData(span: ReadableSpan): SpanData {
   };
 }
 
-/** Converts each ended OTel span to `SpanData` for a `SpanStore` and an `onSpanEnd` callback. */
-export function createSpanStoreProcessor(options: SpanStoreProcessorOptions): SpanProcessor {
-  const { store, onSpanEnd } = options;
-
+/** Converts each ended OTel span to `SpanData` for `onSpanEnd`, such as a `SpanStore`'s `addSpan`. */
+export function createSpanStoreProcessor(onSpanEnd: (data: SpanData) => void): SpanProcessor {
   return {
     onStart(): void {},
     onEnd(span: ReadableSpan): void {
-      const data = readableSpanToSpanData(span);
-      store?.addSpan(data);
-      onSpanEnd?.(data);
+      onSpanEnd(readableSpanToSpanData(span));
     },
     async forceFlush(): Promise<void> {},
     async shutdown(): Promise<void> {},

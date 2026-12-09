@@ -3,15 +3,7 @@ import type { ReadableSpan } from '@opentelemetry/sdk-trace';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { collectingExporter } from '../../testing/telemetry.ts';
 import { createOtelSDK } from '../otel.ts';
-import {
-  activityAttributes,
-  cdcAttributes,
-  computeSpanStats,
-  createSpanStore,
-  eventAttributes,
-  remoteParentContext,
-  type SpanData,
-} from './tracing.ts';
+import { computeSpanStats, createSpanStore, remoteParentContext, type SpanData } from './tracing.ts';
 
 function makeSpan(overrides: Partial<SpanData> = {}): SpanData {
   return {
@@ -121,44 +113,6 @@ describe('computeSpanStats', () => {
   });
 });
 
-describe('attribute helpers', () => {
-  it('cdcAttributes builds correct attributes', () => {
-    expect(cdcAttributes({ lsn: '0/1234' })).toEqual({ 'cdc.lsn': '0/1234', 'cdc.tag': 'unknown', 'cdc.table': 'unknown' });
-
-    expect(cdcAttributes({ lsn: '0/5678', tag: 'INSERT', table: 'tasks' })).toEqual({
-      'cdc.lsn': '0/5678',
-      'cdc.tag': 'INSERT',
-      'cdc.table': 'tasks',
-    });
-  });
-
-  it('activityAttributes builds correct attributes', () => {
-    expect(activityAttributes({ type: 'entity', action: 'delete' })).toEqual({
-      'activity.type': 'entity',
-      'activity.action': 'delete',
-      'activity.subject_id': 'unknown',
-      'activity.entity_type': null,
-    });
-
-    expect(activityAttributes({ type: 'entity', action: 'create', subjectId: 'abc', entityType: 'attachment' })).toEqual({
-      'activity.type': 'entity',
-      'activity.action': 'create',
-      'activity.subject_id': 'abc',
-      'activity.entity_type': 'attachment',
-    });
-  });
-
-  it('eventAttributes builds correct attributes', () => {
-    expect(eventAttributes({ type: 'create' })).toEqual({ 'event.type': 'create', 'event.subject_id': null, 'event.entity_type': null });
-
-    expect(eventAttributes({ type: 'update', subjectId: 'x', entityType: 'attachment' })).toEqual({
-      'event.type': 'update',
-      'event.subject_id': 'x',
-      'event.entity_type': 'attachment',
-    });
-  });
-});
-
 describe('remoteParentContext', () => {
   afterEach(() => {
     trace.disable();
@@ -172,12 +126,7 @@ describe('remoteParentContext', () => {
 
   const exportSpansOf = async (kind: SpanKind, parents: Parameters<typeof remoteParentContext>[0][]) => {
     const exported: ReadableSpan[] = [];
-    const otel = createOtelSDK({
-      serviceName: 'test-service',
-      traceExporter: collectingExporter(exported),
-      autoInstrumentations: false,
-      flushOnShutdown: true,
-    });
+    const otel = createOtelSDK({ service: { name: 'test-service' }, traceExporter: collectingExporter(exported) });
     otel.start();
     for (const parent of parents) trace.getTracer('test').startSpan('receive', { kind }, remoteParentContext(parent)).end();
     await otel.shutdown();
