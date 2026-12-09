@@ -3,6 +3,7 @@ import { headStyles } from '../styles';
 import { Body, Container, Head, Html, Preview } from './primitives';
 
 interface EmailContainerProps {
+  lang: string;
   previewText: string;
   bodyStyle?: React.CSSProperties;
   containerStyle?: React.CSSProperties;
@@ -10,8 +11,8 @@ interface EmailContainerProps {
   children: React.ReactNode;
 }
 
-export const EmailContainer = ({ previewText, bodyStyle, containerStyle, headChildren, children }: EmailContainerProps) => (
-  <Html>
+export const EmailContainer = ({ lang, previewText, bodyStyle, containerStyle, headChildren, children }: EmailContainerProps) => (
+  <Html lang={lang}>
     <Head>
       <meta name="color-scheme" content="light" />
       <meta name="supported-color-schemes" content="light" />

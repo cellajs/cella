@@ -16,7 +16,11 @@ import { isYjsEnabled, useStoredYDoc } from '~/modules/common/yjs/yjs-store';
 import { useCurrentUser } from '~/modules/user/user-store';
 import { getRandomColor } from '~/utils/random-color';
 
-type PassthroughProps = Omit<ComponentProps<typeof BlockNote>, 'collaboration' | 'defaultValue' | 'updateData' | 'onBeforeLoad' | 'id'>;
+// The fill status follows the session's refusal, which shows its own line
+type PassthroughProps = Omit<
+  ComponentProps<typeof BlockNote>,
+  'collaboration' | 'defaultValue' | 'updateData' | 'onBeforeLoad' | 'id' | 'fillStatus'
+>;
 
 type CollaborativeBlockNoteProps = PassthroughProps &
   YjsDocRef & {

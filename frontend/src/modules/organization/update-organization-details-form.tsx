@@ -1,3 +1,4 @@
+import { TrashIcon } from 'lucide-react';
 import { type MouseEvent, Suspense, useRef, useState } from 'react';
 import type { UseFormProps } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -76,6 +77,8 @@ export function UpdateOrganizationDetailsForm({ organization, callback }: Update
       id: `discard-organization-details-${organization.id}`,
       title: t('c:confirm.discard_changes'),
       label: 'c:discard',
+      variant: 'destructive',
+      icon: TrashIcon,
       cancelLabel: 'c:keep_editing',
       allowOffline: true,
       align: 'start',

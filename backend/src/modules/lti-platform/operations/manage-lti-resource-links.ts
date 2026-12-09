@@ -2,7 +2,6 @@ import type { z } from '@hono/zod-openapi';
 import type { ChannelEntityType } from 'shared';
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { updateStamps } from '#/db/utils/stamps';
 import { ltiNrps } from '#/lib/lti-vocabulary';
 import { withActorRef, withActorRefs } from '#/modules/actors/actor-refs';
 import { resolveEntities } from '#/modules/entities/entities-queries';
@@ -184,7 +183,7 @@ export async function updateLtiResourceLinkOp(ctx: UserContext, id: string, chan
     const archivedChannelIds = ctx.var.archivedChannelIds ?? new Set<string>();
     requireLtiTabOpens({ ...found, link: { ...link, enabled: true }, archivedChannelIds }, { installationId: link.installationId });
   }
-  const updated = await updateLtiResourceLink(ctx, { id: link.id, values: { ...changes, ...updateStamps(ctx.var.actor.id) } });
+  const updated = await updateLtiResourceLink(ctx, { id: link.id, values: changes, by: ctx.var.actor.id });
   if (changes.enabled !== undefined && changes.enabled !== link.enabled)
     log.info(`LTI resource link switched ${changes.enabled ? 'on' : 'off'}`, { resourceLinkId: link.id, installationId: link.installationId });
   return withActorRef(ctx, toLtiResourceLink(updated ?? link, found.client.name));

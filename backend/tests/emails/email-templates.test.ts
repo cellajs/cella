@@ -78,7 +78,7 @@ describe('account security email escapes its details', () => {
     const details = { tenantName: hostile, userEmail: 'a@b.test' };
     const statics = { name: 'Emily', type: 'tenant-created', details } as const;
     const translated = accountSecurityEmail.translate('en', statics);
-    const html = await render(accountSecurityEmail.component({ ...translated, frame: {} }));
+    const html = await render(accountSecurityEmail.component({ ...translated, frame: { lang: 'en' } }));
 
     expect(html).not.toContain('<a href="https://evil.test"');
     expect(html).toContain('&lt;a href');
@@ -88,7 +88,7 @@ describe('account security email escapes its details', () => {
 
   it('ends a new sign-in email with a working link to the account', async () => {
     const translated = accountSecurityEmail.translate('en', { name: 'Emily', type: 'new-sign-in', details: { strategy: 'Passkey' } });
-    const html = await render(accountSecurityEmail.component({ ...translated, frame: {} }));
+    const html = await render(accountSecurityEmail.component({ ...translated, frame: { lang: 'en' } }));
 
     expect(html).toContain(`href="${appConfig.frontendUrl}/account"`);
   });

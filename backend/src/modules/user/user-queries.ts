@@ -14,10 +14,7 @@ import { type EmailProof, emailsTable } from '#/modules/user/emails-db';
 import { hasProvenEmail, lastSeenOrder, memberSelect, servedUserSelect, userActorJoin, userSelect } from '#/modules/user/helpers/select';
 import { type InsertUserModel, type UserModel, usersTable } from '#/modules/user/user-db';
 import type { userListQuerySchema } from '#/modules/user/user-schema';
-import { visibleUsersWhere } from '#/permissions/visible-people';
-
-type VisibleTo = Parameters<typeof visibleUsersWhere>[1];
-
+import { type VisibleTo, visibleUsersWhere } from '#/permissions/visible-people';
 import { getIsoDate } from '#/utils/iso-date';
 import type { MergePatch } from '#/utils/merge-patch';
 import { getOrderColumns } from '#/utils/order-column';
@@ -44,8 +41,7 @@ interface FindUsersPageOpts extends Pick<z.infer<typeof userListQuerySchema>['or
   /** Searches name and email. */
   q?: string;
   role?: SystemRoleModel['role'];
-  /** The caller, to list only the people they see; unset lists every user. */
-  visibleTo?: VisibleTo;
+  visibleTo: VisibleTo;
   provenOnly?: boolean;
   limit: number;
   offset: number;
@@ -56,8 +52,7 @@ export const findUsersPage = async (ctx: DbContext, opts: FindUsersPageOpts) => 
   const { db } = ctx.var;
   const { q, role, visibleTo, provenOnly = false, sort, order, limit, offset } = opts;
 
-  const filters: SQL[] = [];
-  if (visibleTo) filters.push(visibleUsersWhere(ctx, visibleTo));
+  const filters: (SQL | undefined)[] = [visibleUsersWhere(ctx, visibleTo)];
   if (provenOnly) filters.push(hasProvenEmail(usersTable.id));
   if (role) filters.push(eq(systemRolesTable.role, role));
   const search = searchFilter([usersTable.name, usersTable.email], q);
@@ -132,14 +127,12 @@ interface FindMemberUserOpts {
   /** An id, or a slug when `bySlug`. */
   identifier: string;
   bySlug?: boolean;
-  /** The caller, to read only a person they see. */
-  visibleTo?: VisibleTo;
+  visibleTo: VisibleTo;
 }
 
 /** A user as members see them; undefined when none matches, which includes a user `visibleTo` does not see. */
 export const findMemberUser = async (ctx: DbContext, { identifier, bySlug = false, visibleTo }: FindMemberUserOpts) => {
-  const filters: SQL[] = [bySlug ? eq(usersTable.slug, identifier) : eq(usersTable.id, identifier)];
-  if (visibleTo) filters.push(visibleUsersWhere(ctx, visibleTo));
+  const filters = [bySlug ? eq(usersTable.slug, identifier) : eq(usersTable.id, identifier), visibleUsersWhere(ctx, visibleTo)];
   const [user] = await ctx.var.db
     .select(memberSelect)
     .from(usersTable)
@@ -250,14 +243,14 @@ export const upsertProvenEmail = async (ctx: DbContext, opts: EmailProofOpts) =>
 
 interface FindMfaRequiredOpts {
   userId: string;
-  /** Limits the read to a user who is a member of one of these organizations. */
-  memberOfAny?: string[];
+  /** Limits the read to a user who is a member of one of these organizations; `any` reads the user wherever they are. */
+  memberOfAny: string[] | 'any';
 }
 
 /** A user's MFA switch; undefined when no user matches, which includes a user outside `memberOfAny`. */
 export const findMfaRequired = async (ctx: DbContext, { userId, memberOfAny }: FindMfaRequiredOpts) => {
   const filters: SQL[] = [eq(usersTable.id, userId)];
-  if (memberOfAny) filters.push(sharesOrgFilter(ctx, memberOfAny));
+  if (memberOfAny !== 'any') filters.push(sharesOrgFilter(ctx, memberOfAny));
   const [user] = await ctx.var.db
     .select({ mfaRequired: usersTable.mfaRequired })
     .from(usersTable)

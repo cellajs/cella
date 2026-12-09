@@ -1,10 +1,12 @@
 import type { BaseProps, JsxEmailComponent } from '../../renderer/types.js';
 
 export interface HtmlProps extends BaseProps<'html'> {
+  /** The email's language, e.g. `nl`. */
+  lang: string;
   enableVML?: boolean;
 }
 
-export const Html: JsxEmailComponent<HtmlProps> = ({ children, lang = 'en', dir = 'ltr', enableVML = true, ...props }) => (
+export const Html: JsxEmailComponent<HtmlProps> = ({ children, lang, dir = 'ltr', enableVML = true, ...props }) => (
   <html
     {...props}
     lang={lang}

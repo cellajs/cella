@@ -1,6 +1,6 @@
 import { and, arrayOverlaps, eq, inArray, ne, or } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';
-import type { ServiceAccountId } from '#/db/utils/ids';
+import type { ActorId, ServiceAccountId } from '#/db/utils/ids';
 import { servedColumns } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import {
@@ -166,16 +166,16 @@ export const lockConnectionForDelete = async (ctx: DbContext, { id, tenantId }: 
 interface UpdateConnectionOpts {
   id: string;
   tenantId: string;
-  values: Partial<
-    Pick<InsertConnectionModel, 'name' | 'clientId' | 'claimValues' | 'status' | 'jitProvisioning' | 'config' | 'updatedAt' | 'updatedBy'>
-  >;
+  values: Partial<Pick<InsertConnectionModel, 'name' | 'clientId' | 'claimValues' | 'status' | 'jitProvisioning' | 'config'>>;
+  /** Null when the writer is gone, e.g. a registration link whose creator was deleted. */
+  by: ActorId | null;
 }
 
-/** Updates a tenant's connection; returns it without its private key, or undefined when none matches. */
-export const updateConnection = async (ctx: DbContext, { id, tenantId, values }: UpdateConnectionOpts) => {
+/** Updates a tenant's connection with the stamps; returns it without its private key, or undefined when none matches. */
+export const updateConnection = async (ctx: DbContext, { id, tenantId, values, by }: UpdateConnectionOpts) => {
   const [row] = await ctx.var.db
     .update(connectionsTable)
-    .set(values)
+    .set({ ...values, ...updateStamps(by) })
     .where(and(eq(connectionsTable.id, id), eq(connectionsTable.tenantId, tenantId)))
     .returning(connectionColumns);
   return row;

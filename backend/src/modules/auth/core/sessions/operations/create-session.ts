@@ -68,8 +68,11 @@ export interface SessionExtras {
   connectionId?: string | null;
   /** When the session ends, within `sessionLifetime`: a demo session ends with its tenant. */
   expiresAt?: string;
-  /** The browser key of an embedded session's partition; such a session counts only against the embedded cap. */
-  browserKey?: string;
+}
+
+/** An embedded session's partition, by its browser key; such a session counts only against the embedded cap. */
+interface EmbeddedSession {
+  browserKey: string;
 }
 
 /** Stores a session and returns what its cookies need; the row keeps only the token's hash, never the raw token. */
@@ -78,7 +81,8 @@ export const createSession = async (
   context: SignInContext,
   strategy: AuthStrategy,
   kind: SessionKind = 'regular',
-  { steppedUpVia = null, steppedUpAt, connectionId = null, expiresAt: endsAt, browserKey }: SessionExtras = {},
+  { steppedUpVia = null, steppedUpAt, connectionId = null, expiresAt: endsAt }: SessionExtras = {},
+  embedded?: EmbeddedSession,
 ) => {
   const { rawIp, regionCode, asn, device, deviceId } = context;
 
@@ -93,7 +97,7 @@ export const createSession = async (
   const lifetimeEnd = isoDateIn(sessionLifetime);
   const expiresAt = endsAt && endsAt < lifetimeEnd ? endsAt : lifetimeEnd;
   const timeSpan = new TimeSpan(Date.parse(expiresAt) - Date.now(), 'ms');
-  const browserKeyHash = browserKey ? hashToken(browserKey) : null;
+  const browserKeyHash = embedded ? hashToken(embedded.browserKey) : null;
   const session = {
     id: sessionId,
     secretHash,
@@ -135,21 +139,22 @@ interface StartSessionOpts {
   strategy: AuthStrategy;
   kind: SessionKind;
   extras: SessionExtras;
+  embedded?: EmbeddedSession;
 }
 
 /** Stores a session once a system admin passes the IP allow-list, then sends the sign-in emails. */
-const startSession = async (ctx: Context<Env>, user: UserModel, { strategy, kind, extras }: StartSessionOpts) => {
+const startSession = async (ctx: Context<Env>, user: UserModel, { strategy, kind, extras, embedded }: StartSessionOpts) => {
   const isSystemAdmin = !!(await findSystemRole(dbCtx, { userId: user.id, role: 'admin' }));
 
   if (isSystemAdmin && !isSystemAccessAllowed(ctx)) throw new AppError(403, 'system_access_forbidden', 'warn');
 
-  const context = await collectSignInContext(ctx, { embedded: !!extras.browserKey });
-  const created = await createSession(user, context, strategy, kind, extras);
+  const context = await collectSignInContext(ctx, { embedded: !!embedded });
+  const created = await createSession(user, context, strategy, kind, extras, embedded);
   await recordSecurityEvent('auth.sign_in', {
     outcome: 'success',
     actorId: user.id,
     subject: { entityType: 'user', id: user.id },
-    details: { strategy, kind, embedded: !!extras.browserKey },
+    details: { strategy, kind, embedded: !!embedded },
   });
 
   sendSignInEmails({ user, isSystemAdmin, context, strategy, newDevice: created.newDevice });
@@ -181,7 +186,7 @@ export const setEmbeddedSession = async (
   ctx: Context<Env>,
   user: UserModel,
   { connectionId, browserKey }: { connectionId: string; browserKey: string },
-) => (await startSession(ctx, user, { strategy: 'lti', kind: 'regular', extras: { connectionId, browserKey } })).sessionToken;
+) => (await startSession(ctx, user, { strategy: 'lti', kind: 'regular', extras: { connectionId }, embedded: { browserKey } })).sessionToken;
 
 /** Refreshes or sets this partition's browser key; of two first launches at once, the earlier frame's key is lost. */
 export const keepBrowserKey = (ctx: Context<Env>) => {

@@ -152,6 +152,7 @@ function InstallationTabs({ installation, path }: { installation: LtiInstallatio
       id: `remove-lti-tab-${tab.id}`,
       title: <NamedText i18nKey="c:confirm.remove_lti_tab" name={tab.channelName} />,
       label: 'c:remove',
+      variant: 'destructive',
       icon: XIcon,
       onConfirm: () => remove({ path: { ...path, ltiResourceLinkId: tab.id }, channelId: tab.channelId }),
     });
@@ -260,6 +261,7 @@ function InstallationApiAccess({ installation, path }: { installation: LtiInstal
       id: `withdraw-lti-scope-${installation.id}-${scope}`,
       title: <NamedText i18nKey="c:confirm.withdraw_api_access" name={installation.name} />,
       label: 'c:withdraw',
+      variant: 'destructive',
       icon: XIcon,
       onConfirm: () => withdraw(scope),
     });
@@ -301,6 +303,7 @@ function InstallationChannelTypes({ installation, path }: { installation: LtiIns
       id: `withdraw-lti-channel-type-${installation.id}-${channelType}`,
       title: <NamedText i18nKey={i18nKey} name={installation.name} values={{ resource: t(`c:${channelType}`), count }} />,
       label: 'c:withdraw',
+      variant: 'destructive',
       icon: XIcon,
       onConfirm: () => update(installation.channelTypes.filter((allowed) => allowed !== channelType)),
     });
@@ -412,6 +415,7 @@ export function LtiInstallationTile({ installation, organization }: { installati
       id: `reject-lti-tool-${installation.id}`,
       title: <NamedText i18nKey="c:confirm.reject_lti_tool" name={installation.name} />,
       label: 'c:reject',
+      variant: 'destructive',
       icon: XIcon,
       onConfirm: () =>
         reject(

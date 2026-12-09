@@ -4,7 +4,6 @@ import { generateId } from 'shared/utils/entity-id';
 import type { DbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
-import { updateStamps } from '#/db/utils/stamps';
 import { constraintErrorType } from '#/lib/error';
 import { guardedFetch, parseJson, requirePublicHost } from '#/lib/guarded-fetch';
 import { canvasMembers, ltiPlatformConfigurationMember } from '#/lib/lti-vocabulary';
@@ -189,11 +188,8 @@ export const registerLtiPlatformOp = async (query: z.infer<typeof ltiRegisterQue
     const connection = await updateConnection(dbCtx, {
       id,
       tenantId: link.tenantId,
-      values: {
-        clientId: registration.client_id,
-        status: 'active',
-        ...(link.createdBy && updateStamps(link.createdBy)),
-      },
+      values: { clientId: registration.client_id, status: 'active' },
+      by: link.createdBy,
     }).catch(async (err) => {
       throw await takenClientIdRefusal(err, taken);
     });

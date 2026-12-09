@@ -37,7 +37,7 @@ export const notificationRoutes = createXRoutes(['notifications', 'cella'], {
     xAnonymous: true,
     summary: 'Mark notifications as read',
     description:
-      'Marks specific notifications read by id, everything sharing one context, or all unread notifications when the body is empty. Idempotent.',
+      'Marks specific notifications read by id, everything sharing one context, or all unread notifications when the body is empty. An empty `ids` marks none, and `ids` with `contextId` is refused. Idempotent.',
     request: { body: jsonBody(markReadBodySchema) },
     responses: { 200: json('Marked read\n\n`updated` is the number of notifications this request marked read.', markReadResponseSchema) },
   }),
