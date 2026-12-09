@@ -1,20 +1,17 @@
-import type { z } from '@hono/zod-openapi';
 import type { DbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { updateStamps } from '#/db/utils/stamps';
 import { isCategoryToken, type UnsubscribeCategory } from '#/modules/notification/helpers/category-token';
 import { defaultPreferences } from '#/modules/notification/notification-db';
 import { updatePreferences } from '#/modules/notification/notification-queries';
-import type { updatePreferencesBodySchema } from '#/modules/notification/notification-schema';
+import type { UpdatePreferencesInput } from '#/modules/notification/notification-schema';
 import { findUserById, updateUser } from '#/modules/user/user-queries';
-
-type Preferences = z.infer<typeof updatePreferencesBodySchema>;
 
 const categoryPreferences = {
   digest: (enabled) => ({ digest: enabled ? defaultPreferences.digest : 'off' }),
   mention: (enabled) => ({ mentionEmails: enabled }),
   comment: (enabled) => ({ commentEmails: enabled }),
-} satisfies Record<Exclude<UnsubscribeCategory, 'newsletter'>, (enabled: boolean) => Preferences>;
+} satisfies Record<Exclude<UnsubscribeCategory, 'newsletter'>, (enabled: boolean) => UpdatePreferencesInput>;
 
 interface EmailCategoryInput {
   userId: string;

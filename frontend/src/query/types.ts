@@ -1,4 +1,4 @@
-import type { InfiniteData, QueryKey, UseInfiniteQueryOptions } from '@tanstack/react-query';
+import type { DehydratedState, InfiniteData, QueryKey, UseInfiniteQueryOptions } from '@tanstack/react-query';
 import type { ApiError } from '~/lib/api';
 import type { EnrichedChannel } from '~/modules/entities/types';
 
@@ -31,3 +31,8 @@ export interface ChannelListParams {
 export type ChannelListQueryOptions = UseInfiniteQueryOptions<ListPage<EnrichedChannel>, ApiError, PagedList<EnrichedChannel>, QueryKey, PageParam>;
 
 export type ChannelListQuery = (params: ChannelListParams) => ChannelListQueryOptions;
+
+export type DehydratedQuery = DehydratedState['queries'][number];
+
+/** A queued mutation as the persister stores it: `meta.variablesVersion` is the version of its variables. */
+export type DehydratedMutation = DehydratedState['mutations'][number];

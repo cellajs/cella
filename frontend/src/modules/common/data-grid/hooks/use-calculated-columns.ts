@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
+import type { BreakpointKey } from '~/hooks/use-breakpoints';
 import { renderValue } from '../cell-renderers';
 import { selectColumnKey } from '../columns';
 import { renderHeaderCell } from '../render-header-cell';
-import type { ActiveModes, BreakpointKey, CalculatedColumn, Column, ColumnMergeRule, ColumnWidth, MergedSlot, TileSide } from '../types';
+import type { ActiveModes, CalculatedColumn, Column, ColumnMergeRule, ColumnWidth, MergedSlot, TileSide } from '../types';
 import { breakpointOrder, clampColumnWidth, resolveMergeRule, resolveModeOverrides, warnInvalidMergeRule } from '../utils/grid-utils';
 
 type MutableCalculatedColumn<R, SR> = { -readonly [P in keyof CalculatedColumn<R, SR>]: CalculatedColumn<R, SR>[P] };

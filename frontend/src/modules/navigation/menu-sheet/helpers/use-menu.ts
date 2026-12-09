@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { appConfig, type ChannelEntityType } from 'shared';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
-import type { UserMenuItem } from '~/modules/me/types';
 import { buildMenu } from '~/modules/navigation/menu-sheet/helpers/build-menu';
 import { menuEntityTypes, menuItemsFromList } from '~/modules/navigation/menu-sheet/helpers/build-menu-from-cache';
+import type { UserMenuItem } from '~/modules/navigation/types';
 import { useChannelListQueries } from '~/query/lists/use-channel-list-queries';
 
 /** Built from the query results: the React Compiler drops update times that sit only in a dependency array. */

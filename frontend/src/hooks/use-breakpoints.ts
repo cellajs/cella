@@ -46,7 +46,7 @@ function subscribe(callback: () => void) {
 
 const getSnapshot = () => currentBreakpoint;
 
-type BreakpointKey = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
+export type BreakpointKey = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 
 export const useCurrentBreakpoint = (enableReactivity = true): BreakpointKey => {
   const breakpointState = useSyncExternalStore(enableReactivity ? subscribe : () => () => {}, getSnapshot);

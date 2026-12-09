@@ -1,12 +1,9 @@
 import type { Context } from 'hono';
-import type { Actor, DbContext, Env } from '#/core/context';
+import type { DbContext, Env, ServiceActor, UserActor } from '#/core/context';
 import { refusingConnection } from '#/middlewares/guard/sign-in-policy';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { statusRefusal } from '#/modules/tenants/tenant-serving';
 import type { TenantModel } from '#/modules/tenants/tenants-db';
-
-type UserActor = Extract<Actor, { kind: 'user' }>;
-type ServiceActor = Extract<Actor, { kind: 'service_account' }>;
 
 /** How a person signed in, which their tenants' sign-in policies judge. */
 export type SignedInPerson = Pick<UserActor, 'id' | 'authMethod' | 'connectionId'>;

@@ -20,8 +20,7 @@ import { makeBlobKey, type UploadStatus } from '~/modules/attachment/offline/att
 import { attachmentStorage } from '~/modules/attachment/offline/storage-service';
 import { toaster, toastOffline } from '~/modules/common/toaster/toaster';
 import { freshAssemblyOptions } from '~/modules/common/uploader/helpers/fresh-assembly-options';
-import type { CustomUppy, CustomUppyFile, CustomUppyOptions, Plugins } from '~/modules/common/uploader/types';
-import type { UploadTokenQuery } from '~/modules/me/types';
+import type { CustomUppy, CustomUppyFile, CustomUppyOptions, Plugins, UploadTokenQuery } from '~/modules/common/uploader/types';
 
 const cleanFileName = (name: string): string => {
   const originalName = name || 'na';

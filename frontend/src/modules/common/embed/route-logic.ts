@@ -6,9 +6,8 @@ import { keepEmbeddedSessionToken, takeEmbeddedHandoffCode } from '~/lib/embedde
 import { startSignedInApp } from '~/modules/common/app/route-logic';
 import { readMe } from '~/modules/me/query';
 import { userStore } from '~/modules/user/user-store';
+import type { RouteCause } from '~/routes/-router-instance';
 import { getEmbeddedChannelRoute } from '~/utils/channel-route';
-
-type RouteCause = 'preload' | 'enter' | 'stay';
 
 /**
  * A frame cannot sign anyone in: a visit without a session ends in the error notice for `embedded_session_missing`.

@@ -1,11 +1,10 @@
 import type { Key, ReactElement, ReactNode } from 'react';
+import type { BreakpointKey } from '~/hooks/use-breakpoints';
 import type { IconComponent } from '~/modules/common/icons/types';
 
 export type Omit<T, K extends keyof T> = Pick<T, Exclude<keyof T, K>>;
 
 export type Maybe<T> = T | undefined | null;
-
-export type BreakpointKey = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 
 /** Where a merged column sits relative to the host cell's content. */
 export type TileSide = 'top' | 'right' | 'bottom' | 'left';

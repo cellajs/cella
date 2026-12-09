@@ -14,8 +14,8 @@ import type {
   PolicyEntry,
   PolicyMatrix,
   PolicySetter,
+  VisitorViews,
 } from './types.ts';
-import type { VisitorViews } from './visitor-views.ts';
 
 const createChannelPolicyBuilder = (entityType: EntityType, channelType: ChannelEntityType, roles: readonly EntityRole[], entries: PolicyEntry[]) => {
   const builder: Record<string, PolicySetter> = {};

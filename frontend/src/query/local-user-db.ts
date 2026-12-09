@@ -3,8 +3,7 @@ import { Dexie, type EntityTable } from 'dexie';
 import type { ProductEntityType, YjsDocKey, YjsDocRef } from 'shared';
 import { sharedNamePrefix } from '~/lib/embedded-context';
 import type { AttachmentBlob, DownloadQueueEntry } from '~/modules/attachment/offline/attachments-db';
-
-type DehydratedQuery = DehydratedState['queries'][number];
+import type { DehydratedQuery } from '~/query/types';
 
 interface KvRecord {
   /** Store base name. */

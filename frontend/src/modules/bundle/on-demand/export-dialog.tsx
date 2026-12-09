@@ -20,7 +20,6 @@ import { ConfirmForm } from '~/modules/common/confirm-form';
 import { dialoger } from '~/modules/common/dialoger/use-dialoger';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
 import { useCan } from '~/modules/entities/use-can';
-import type { EntityRoute } from '~/modules/navigation/types';
 import { Alert, AlertDescription } from '~/modules/ui/alert';
 import { Button, buttonVariants } from '~/modules/ui/button';
 import { FieldContent, FieldDescription, FieldError, FieldLabel, FieldLayout, FieldLegend, FieldSet, FieldTitle } from '~/modules/ui/field';
@@ -28,6 +27,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from '~/modules/ui/input
 import { Label } from '~/modules/ui/label';
 import { Progress } from '~/modules/ui/progress';
 import { RadioGroup, RadioGroupItem } from '~/modules/ui/radio-group';
+import type { EntityRoute } from '~/utils/channel-route';
 import { cn } from '~/utils/cn';
 
 /** A closed save picker and a run the user cancelled show the form as it was. */

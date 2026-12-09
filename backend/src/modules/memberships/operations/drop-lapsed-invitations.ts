@@ -1,5 +1,5 @@
 import type { DbContext } from '#/core/context';
-import type { MembershipChannel } from '#/lib/module';
+import type { MembershipChannel } from '#/modules/memberships/helpers/membership-helpers';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import type { InvitationModel } from '#/modules/memberships/invitations-db';
 import { deleteLapsedInvitations } from '#/modules/memberships/invitations-queries';

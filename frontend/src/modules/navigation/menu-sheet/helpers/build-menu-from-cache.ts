@@ -3,8 +3,8 @@ import { appConfig, type ChannelEntityType, menuSections } from 'shared';
 import { getChannelListQuery } from '~/lib/entity-modules';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { findMembership, getCachedMemberships } from '~/modules/me/memberships-cache';
-import type { UserMenu, UserMenuItem } from '~/modules/me/types';
 import { buildMenu } from '~/modules/navigation/menu-sheet/helpers/build-menu';
+import type { UserMenu, UserMenuItem } from '~/modules/navigation/types';
 import { listRows } from '~/query/lists/list-data';
 import { queryClient } from '~/query/query-client';
 

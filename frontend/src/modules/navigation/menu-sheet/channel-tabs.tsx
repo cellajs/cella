@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { resolveChannelTabs } from '~/modules/common/page/tab-nav';
 import { useChannelTabOptions } from '~/modules/entities/use-channel-tab-options';
-import type { UserMenuItem } from '~/modules/me/types';
+import type { UserMenuItem } from '~/modules/navigation/types';
 import { getChannelRouteParams } from '~/utils/channel-route';
 import { cn } from '~/utils/cn';
 

@@ -1,9 +1,9 @@
+import type { LinkComponentProps } from '@tanstack/react-router';
 import { type ChannelEntityType, hierarchy, typedEntries } from 'shared';
 import type { NotificationLinkSearch } from 'shared/notification-link';
 import { asRecord } from 'shared/utils/as-record';
 import { getChannelProductRoute, getProductDeepLink, getProductPageRoute } from '~/lib/entity-modules';
 import type { AncestorSlugs, EnrichedChannel } from '~/modules/entities/types';
-import type { EntityRoute } from '~/modules/navigation/types';
 import { findInCache } from '~/query/lists/find-in-list-cache';
 import { channelRouteConfig, embeddedChannelRouteConfig } from '~/routes-config.app';
 
@@ -20,6 +20,8 @@ export const pageTopHashNav: { hash: string; hashScrollIntoView: ScrollIntoViewO
   hash: 'pt',
   hashScrollIntoView: { block: 'start', behavior: 'instant' },
 };
+
+export type EntityRoute = { to: LinkComponentProps['to']; params: LinkComponentProps['params']; search: LinkComponentProps['search'] };
 
 /** A channel's route with its params and search still readable; `EntityRoute` is what a `Link` takes. */
 export type ChannelRoute = { to: EntityRoute['to']; params: Record<string, string>; search: Record<string, string> };

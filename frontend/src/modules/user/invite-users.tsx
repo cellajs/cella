@@ -20,16 +20,9 @@ import type { EnrichedChannel } from '~/modules/entities/types';
 import { Alert, AlertDescription } from '~/modules/ui/alert';
 import { Button } from '~/modules/ui/button';
 import { Form, FormField, FormItem, FormLabel } from '~/modules/ui/field';
-import { InviteBulkField, InviteEmailField, InviteSearchField } from '~/modules/user/invite-fields';
+import { InviteBulkField, InviteEmailField, type InviteFieldProps, InviteSearchField } from '~/modules/user/invite-fields';
 import { InviteGroups } from '~/modules/user/invite-groups';
-import {
-  type InviteFieldProps,
-  type InviteForm,
-  type InviteReport,
-  inviteDialogId,
-  useInviteFormDraft,
-  useInviteSubmit,
-} from '~/modules/user/invite-submit';
+import { type InviteForm, type InviteReport, inviteDialogId, useInviteFormDraft, useInviteSubmit } from '~/modules/user/invite-submit';
 import { useInviteCheck } from '~/modules/user/use-invite-check';
 import { useInviteList } from '~/modules/user/use-invite-list';
 import { cn } from '~/utils/cn';

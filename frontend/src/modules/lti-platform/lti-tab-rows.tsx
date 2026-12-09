@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { CheckIcon, ChevronDownIcon, PencilIcon, UsersIcon } from 'lucide-react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ListLtiTabsResponse, LtiResourceLink } from 'sdk';
+import type { LtiResourceLink } from 'sdk';
 import { zLtiResourceLink } from 'sdk/zod.gen';
 import { ltiTabId } from 'shared/tools-config';
 import { DropdownActionItem } from '~/modules/common/dropdowner/dropdown-action-item';
@@ -14,12 +14,11 @@ import { channelOrganizationId } from '~/modules/entities/channel-organization-i
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { LtiToolOrigin } from '~/modules/lti-platform/lti-tool-origin';
 import { ltiTabsQueryOptions, useCreateLtiResourceLinkMutation, useUpdateLtiResourceLinkMutation } from '~/modules/lti-platform/query';
+import type { LtiTab } from '~/modules/lti-platform/types';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { Button } from '~/modules/ui/button';
 import { Switch } from '~/modules/ui/switch';
 import { cn } from '~/utils/cn';
-
-type LtiTab = ListLtiTabsResponse['results'][number];
 
 /** A row of a channel's tabs for an approved LTI tool, placed once its resource link exists, on or off. */
 export interface LtiTabRow {

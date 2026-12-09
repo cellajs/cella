@@ -9,7 +9,7 @@ import { guardedFetch, parseJson, requirePublicHost } from '#/lib/guarded-fetch'
 import { canvasMembers, ltiPlatformConfigurationMember } from '#/lib/lti-vocabulary';
 import { readHandoffToken, spendHandoffToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { mintConnectionKey } from '#/modules/auth/flows/lti/helpers/connection-key';
-import type { PlatformFetchOpts } from '#/modules/auth/flows/lti/helpers/platform-fetch';
+import type { PlatformFetchOpts } from '#/modules/auth/flows/lti/helpers/platform-memberships';
 import { ltiRegistrationRequest } from '#/modules/auth/flows/lti/helpers/registration-request';
 import {
   type LtiPlatformConfiguration,

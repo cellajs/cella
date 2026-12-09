@@ -1,4 +1,7 @@
-import type { RegisteredRouter } from '@tanstack/react-router';
+import type { AnyRouteMatch, RegisteredRouter } from '@tanstack/react-router';
+
+/** Why a route's `beforeLoad` or `loader` runs: the router's `cause`. */
+export type RouteCause = AnyRouteMatch['cause'];
 
 // Late-registered router for code outside React: importing the generated route tree here would be cyclic.
 let instance: RegisteredRouter | null = null;

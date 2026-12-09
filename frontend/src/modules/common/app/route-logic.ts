@@ -9,8 +9,7 @@ import { userStore } from '~/modules/user/user-store';
 import { localUserStorageReady } from '~/query/local-user-storage';
 import { queryClient } from '~/query/query-client';
 import { streamManager } from '~/query/sync/stream-manager';
-
-type RouteCause = 'preload' | 'enter' | 'stay';
+import type { RouteCause } from '~/routes/-router-instance';
 
 /** The sign-in gate of every page under the app layout, then the boot on entry. */
 export async function appLayoutBeforeLoad({ location, cause }: { location: ParsedLocation; cause: RouteCause }): Promise<void> {

@@ -1,7 +1,7 @@
 import { hierarchy } from 'shared';
 import { describe, expect, it } from 'vitest';
-import type { UserMenuItem } from '~/modules/me/types';
 import { type MenuGroup, sortAndFilterMenu } from '~/modules/navigation/menu-sheet/helpers/menu-rows';
+import type { UserMenuItem } from '~/modules/navigation/types';
 
 const row = (id: string, displayOrder: number, hidden: boolean, archived: boolean): UserMenuItem => ({
   id,

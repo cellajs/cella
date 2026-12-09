@@ -16,7 +16,7 @@ import type { UserModel } from '#/modules/user/user-db';
  * A user acting through a session (`scopes: null`, unmasked) or a delegated token (the token's scopes).
  * `authMethod` and `connectionId` name the sign-in behind the session or token; null when a token predates the claim.
  */
-type UserActor = {
+export type UserActor = {
   kind: 'user';
   id: UserId;
   bindings: MembershipBaseModel[];
@@ -26,7 +26,7 @@ type UserActor = {
 };
 
 /** A service account behind an API key or access token; `scopes` is the key's or token's mask. */
-type ServiceActor = {
+export type ServiceActor = {
   kind: 'service_account';
   id: ServiceAccountId;
   tenantId: string;

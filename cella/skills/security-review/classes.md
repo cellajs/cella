@@ -159,7 +159,7 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Advisories:** none.
 - **Sheets:** Authorization, Authorization_Patterns, Authorization_Decisions_And_Output_Handling, Authorization_Policy_And_Data_Distribution, Insecure_Direct_Object_Reference_Prevention, Multi_Tenant_Security.
 - **Files:**
-  - The engine: `shared/src/permissions/` (`check-access.ts`, `engine/check.ts`, `visitor-views.ts`, `row-conditions.ts`, `access-scopes.ts`).
+  - The engine: `shared/src/permissions/` (`check-access.ts`, `engine/check.ts`, `policy-matrix.ts`, `row-conditions.ts`, `access-scopes.ts`).
   - `backend/src/permissions/`: `get-valid-product.ts`, `get-valid-channel.ts` (re-exported by `index.ts`), `readable-rows.ts` (`listedProductsWhere`, `ownDraftsWhere`, `readableChannelsWhere`, `boundRowsWhere`), `read-grants.ts` (the grants as SQL), `split-by-permission.ts`, `view-read-status.ts` (`viewReadStatus`); the grants themselves are the engine's (`readGrants`, `channelReadGrants` in `shared/src/permissions/check-access.ts`); `backend/src/core/list-read-check.ts`.
   - `backend/src/db/tenant-transaction.ts` (`tenantRead`, `tenantWrite`).
   - `backend/src/modules/entities/entities-queries.ts`; `backend/src/modules/memberships/helpers/member-counts.ts`.

@@ -11,7 +11,6 @@ import {
   type DeleteLtiResourceLinkData,
   deleteLtiInstallation,
   deleteLtiResourceLink,
-  type ListLtiTabsResponse,
   type LtiInstallation,
   type LtiResourceLink,
   listLtiInstallations,
@@ -39,6 +38,7 @@ import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
+import type { LtiTab } from '~/modules/lti-platform/types';
 import { cacheRemove, cacheUpdate } from '~/query/lists/cache-mutations';
 import { fetchAllPages } from '~/query/lists/fetch-all-pages';
 import { queryClient } from '~/query/query-client';
@@ -98,8 +98,6 @@ export const ltiInstallationTabsQueryOptions = (path: QueryOrgContext, installat
     queryKey: ltiPlatformKeys.installationTabs(path.tenantId, installationId),
     queryFn: () => fetchAllPages((page) => listLtiInstallationTabs({ path: { ...path, ltiInstallationId: installationId }, query: page })),
   });
-
-type LtiTab = ListLtiTabsResponse['results'][number];
 
 /** Patches the cached tabs (`null` removes the link); the server decides which tabs the caller's bar shows. */
 const setCachedResourceLink = (tenantId: string, channelId: string, linkId: string, link: LtiResourceLink | null) => {

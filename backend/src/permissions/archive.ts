@@ -1,9 +1,8 @@
 import { archiveCloses, type EntityActionType, type RowToCheck, rowToCheck } from 'shared';
 import type { DbContext, Env } from '#/core/context';
 import { AppError } from '#/core/error';
-import type { MembershipChannel } from '#/lib/module';
 import { loadArchivedChannelIds } from '#/middlewares/guard/archived-channels-cache';
-import { channelIdColumnsOf } from '#/modules/memberships/helpers/membership-helpers';
+import { channelIdColumnsOf, type MembershipChannel } from '#/modules/memberships/helpers/membership-helpers';
 
 /** What the archive check reads: the ids `orgGuard` sets. */
 export interface ArchiveContext {

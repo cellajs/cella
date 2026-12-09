@@ -1,10 +1,11 @@
 import 'fake-indexeddb/auto';
 import '~/query/tests/query-client-env';
-import { type DehydratedState, dehydrate, QueryClient } from '@tanstack/react-query';
+import { dehydrate, QueryClient } from '@tanstack/react-query';
 import { appConfig } from 'shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NetworkError } from '~/lib/api';
 import type { QueryMeta } from '~/query/query-meta';
+import type { DehydratedMutation } from '~/query/types';
 
 // A store behind the one schema version runs the lens pass; `lensPassSaw` records the queue that pass was handed.
 const lensPassSaw = vi.hoisted(() => ({ variables: [] as unknown[] }));
@@ -47,15 +48,13 @@ const { syncStore } = await import('~/query/sync/sync-store');
 /** Collected at load: the harness clears a mock's calls before each test. */
 const pageHideListeners: (() => void)[] = addWindowListener.mock.calls.filter(([type]) => type === 'pagehide').map(([, listener]) => listener);
 
-type StoredMutation = DehydratedState['mutations'][number];
-
 const [productType] = appConfig.productEntityTypes;
 const productKey = (organizationId: string) => [productType, 'list', organizationId];
 const thisTabId = () => sessionStorageMap.get(`${appConfig.slug}-tab-session-id`);
 const tabRecords = async () => getLocalUserDb()!.meta.where('key').startsWith('rq:mut:').toArray();
 const storedQuery = async (queryKey: unknown[]) => getLocalUserDb()!.queries.get(`rq:${JSON.stringify(queryKey)}`);
 
-const storedWrite = (mutationKey: unknown[], variables: unknown): StoredMutation => ({
+const storedWrite = (mutationKey: unknown[], variables: unknown): DehydratedMutation => ({
   mutationKey,
   meta: { variablesVersion: 1 },
   state: {

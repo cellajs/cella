@@ -1,8 +1,7 @@
-import { type DehydratedState, dehydrate, hydrate, MutationObserver, onlineManager, QueryClient } from '@tanstack/react-query';
+import { dehydrate, hydrate, MutationObserver, onlineManager, QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NetworkError } from '~/lib/api';
-
-type StoredMutation = DehydratedState['mutations'][number];
+import type { DehydratedMutation } from '~/query/types';
 
 const { rowIdsOf, registerVariablesVersion, upgradePersistedMutation, withVariablesVersion } = await import('../mutation-variables');
 
@@ -33,7 +32,7 @@ describe('a queue restored by a newer bundle', () => {
   };
 
   /** Queues a mutation offline and returns it as a store holds it, stamped with `version` if given. */
-  const storedMutationOf = async (mutationKey: readonly unknown[], variables: unknown, version?: number): Promise<StoredMutation> => {
+  const storedMutationOf = async (mutationKey: readonly unknown[], variables: unknown, version?: number): Promise<DehydratedMutation> => {
     const issuer = new QueryClient({ defaultOptions: { mutations: { retry: 1, retryDelay: 0, networkMode: 'offlineFirst' } } });
     const observer = new MutationObserver(issuer, {
       mutationKey,
@@ -49,7 +48,7 @@ describe('a queue restored by a newer bundle', () => {
   };
 
   /** What the persister writes for the paused mutations of a client. */
-  const persistedBy = (client: QueryClient): StoredMutation[] =>
+  const persistedBy = (client: QueryClient): DehydratedMutation[] =>
     structuredClone(dehydrate(client, { shouldDehydrateMutation: ({ state }) => state.isPaused })).mutations.map(withVariablesVersion);
 
   beforeEach(() => {

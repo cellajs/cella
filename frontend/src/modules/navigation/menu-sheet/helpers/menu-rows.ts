@@ -1,9 +1,8 @@
 import type { TFunction } from 'i18next';
 import { type ChannelEntityType, hierarchy, isChannelHideable } from 'shared';
 import { getMenuSection } from '~/lib/entity-modules';
-import type { UserMenuItem } from '~/modules/me/types';
 import { useNavigationStore } from '~/modules/navigation/navigation-store';
-import type { MenuItemDragData } from '~/modules/navigation/types';
+import type { MenuItemDragData, UserMenuItem } from '~/modules/navigation/types';
 
 /** The list a menu row shows in: the active rows, or behind the Hidden or the Archived toggle below them. */
 export type MenuGroup = 'active' | 'hidden' | 'archived';

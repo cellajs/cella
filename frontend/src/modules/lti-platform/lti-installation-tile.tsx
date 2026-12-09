@@ -23,11 +23,10 @@ import {
   useSetLtiInstallationStatusMutation,
   useUpdateLtiInstallationMutation,
 } from '~/modules/lti-platform/query';
-import type { EntityRoute } from '~/modules/navigation/types';
 import type { EnrichedOrganization } from '~/modules/organization/types';
 import { Button } from '~/modules/ui/button';
 import type { QueryOrgContext } from '~/query/types';
-import { getChannelPageRoute } from '~/utils/channel-route';
+import { type EntityRoute, getChannelPageRoute } from '~/utils/channel-route';
 
 type PersonalField = LtiInstallation['requestedFields'][number];
 

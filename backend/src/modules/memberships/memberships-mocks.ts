@@ -1,5 +1,5 @@
 import { faker } from '@faker-js/faker';
-import { appConfig, type ChannelEntityType, type EntityIdColumns, type EntityRole, hierarchy } from 'shared';
+import { appConfig, type ChannelEntityType, type ChannelIdColumns, type EntityRole, hierarchy } from 'shared';
 import { mockListPage, mockPastIsoDate, mockTenantId, mockUuid, withFakerSeed } from '#/mocks';
 import { broughtAlongOrganizationRoles } from '#/modules/memberships/helpers/membership-helpers';
 import type { InvitationModel } from '#/modules/memberships/invitations-db';
@@ -18,21 +18,17 @@ export const getMembershipOrderOffset = (channelId: string): number => {
   return offset;
 };
 
-type ChannelRef = { id: string; tenantId: string } & Partial<MembershipChannelIdColumns>;
-
-type MembershipChannelIdColumns = EntityIdColumns<ChannelEntityType, string | null>;
-type ChannelIdOverrides = Partial<MembershipChannelIdColumns>;
+type ChannelRef = { id: string; tenantId: string } & Partial<ChannelIdColumns>;
+type ChannelIdOverrides = Partial<ChannelIdColumns>;
 
 /** An `ancestorId` that invents ids suits a wire mock only: in a database row those ids violate foreign keys. */
 const membershipChannelIdColumns = (
   channelType: ChannelEntityType,
   channelId: string,
-  ancestorId: (columnKey: keyof MembershipChannelIdColumns) => string | null,
+  ancestorId: (columnKey: keyof ChannelIdColumns) => string | null,
   overrides: ChannelIdOverrides = {},
-): MembershipChannelIdColumns => {
-  const columns = Object.fromEntries(
-    appConfig.channelEntityTypes.map((type) => [appConfig.entityIdColumnKeys[type], null]),
-  ) as MembershipChannelIdColumns;
+): ChannelIdColumns => {
+  const columns = Object.fromEntries(appConfig.channelEntityTypes.map((type) => [appConfig.entityIdColumnKeys[type], null])) as ChannelIdColumns;
 
   for (const ancestor of hierarchy.getOrderedAncestors(channelType)) {
     const columnKey = appConfig.entityIdColumnKeys[ancestor];

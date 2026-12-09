@@ -25,6 +25,5 @@ export { configurePermissions, getEntityPolicies } from './policy-matrix.ts';
 export type { RowConditionName } from './row-conditions.ts';
 export { isRowCondition } from './row-conditions.ts';
 export { peopleToCheck, rowToCheck, rowToCheckFrom } from './row-to-check.ts';
-export type { PolicyCallback, PolicyCell, PolicyCellInput, PolicyMatrix } from './types.ts';
+export type { PolicyCallback, PolicyCell, PolicyCellInput, PolicyMatrix, VisitorViews } from './types.ts';
 export { validateAncestorIds } from './validate-ancestor-ids.ts';
-export type { VisitorViews } from './visitor-views.ts';

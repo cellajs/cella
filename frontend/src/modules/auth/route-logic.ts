@@ -9,8 +9,7 @@ import { joinsWaitlist } from '~/modules/auth/sign-up-link';
 import { meKeys, meQueryOptions, readMe } from '~/modules/me/query';
 import { userStore } from '~/modules/user/user-store';
 import { queryClient } from '~/query/query-client';
-
-type RouteCause = 'preload' | 'enter' | 'stay';
+import type { RouteCause } from '~/routes/-router-instance';
 
 /** @throws the sign-in redirect on a 401; any other failure goes to the error boundary: only a 401 means signed out. */
 export async function requireSession(location: ParsedLocation): Promise<void> {
