@@ -9,8 +9,8 @@ defineBackendModule({
   description: `Per-recipient inbox for mentions and addressed activity, plus the daily/weekly
     email digest. Product modules opt in by declaring a notifications source on their own
     defineBackendModule call (who counts as a recipient is the only app-specific part); with no
-    source declared the whole module is dormant. Rows are partitioned by createdAt so retention is
-    automatic, and excluded from CDC because they are per-user state, not synced content.`,
+    source declared the whole module is dormant. The nightly retention run deletes rows by createdAt, and
+    CDC excludes them because they are per-user state, not synced content.`,
   jobs: [{ name: 'notification-digest', cron: '0 * * * *', run: () => runDigest() }],
   routes: [{ path: '/', app: notificationHandlers }],
   // RFC 8058 one-click unsubscribe: an email provider's form post with no Origin, which only the URL's token authorizes.

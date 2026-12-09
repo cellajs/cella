@@ -50,7 +50,7 @@ async function isOrganizationOfTenant(organizationId: string, tenantId: string):
 }
 
 /**
- * A security event's activity with `createdAt` from the body: a redelivery has the same key and inserts nothing.
+ * A security event's activity, dated by its body: a redelivery has the same id and inserts nothing.
  * @returns null for a body that does not parse, or one that names an organization outside its tenant or a removed one.
  * @throws When the organization cannot be read: the subscription reads the message again.
  */

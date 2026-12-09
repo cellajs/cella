@@ -3,6 +3,7 @@ import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { unreferencedBatchSql } from '#/db/retention-batches';
 import { rateLimitsTable } from '#/middlewares/rate-limiter/rate-limits-db';
 import { buildInsertableProduct } from '#/mocks';
 import { actorsTable } from '#/modules/actors/actors-db';
@@ -11,6 +12,7 @@ import { devicesTable } from '#/modules/auth/core/devices/devices-db';
 import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { connectionsTable } from '#/modules/connections/connections-db';
+import { runRetention } from '#/modules/entities/operations/run-retention';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { oidcPayloadsTable } from '#/modules/oauth-server/oidc-payloads-db';
@@ -18,7 +20,6 @@ import { pushSubscriptionsTable } from '#/modules/push/push-subscription-db';
 import { requestsTable } from '#/modules/requests/requests-db';
 import { identitiesTable } from '#/modules/user/identities-db';
 import { hashDeviceIdForUser } from '#/utils/hash-pii';
-import { unreferencedBatchSql } from '../scripts/migrations/10-retention.migration';
 import { memberRole } from './fixtures';
 import { createTestOrganization, createTestUser, adminDb as db, insertTestSession, insertTestToken } from './helpers';
 import { cleanupEntityHierarchy, insertAttachmentRow, seedAttachmentHome } from './hierarchy-helpers';
@@ -38,8 +39,8 @@ interface RuleCase {
   removed: string[];
 }
 
-/** Each rule runs on rows under the retention job's admin role: `apply_retention()` deletes personal data for good. */
-describe('apply_retention() row rules', () => {
+/** Each rule runs on rows under the retention job's admin role: `runRetention()` deletes personal data for good. */
+describe('runRetention() row rules', () => {
   const cases: RuleCase[] = [];
   const cleanups: (() => Promise<void>)[] = [];
 
@@ -336,7 +337,7 @@ describe('apply_retention() row rules', () => {
       removed: [ltiAccounts.unheld],
     });
 
-    await db.execute(sql`CALL apply_retention()`);
+    await runRetention();
   });
 
   afterAll(async () => {
@@ -357,10 +358,10 @@ describe('apply_retention() row rules', () => {
 });
 
 /**
- * The template declares no owned embedding: this runs the procedure's statement for one on a test host table.
+ * The template declares no owned embedding: this runs the batch statement for one on a test host table.
  * It runs against rows because the statement soft-deletes files.
  */
-describe('apply_retention() collection of unreferenced owned rows', () => {
+describe('runRetention() collection of unreferenced owned rows', () => {
   const rule = {
     table: 'attachments',
     hosts: [

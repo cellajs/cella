@@ -27,7 +27,7 @@ export type PendingSignUp = {
   familyName?: string;
 };
 
-/** Issued tokens of every kind; expired rows are swept nightly by apply_retention() (`appConfig.retention`). */
+/** Issued tokens of every kind; expired rows go in the nightly retention run (`appConfig.retention`). */
 export const tokensTable = snakeCase.table(
   'tokens',
   {

@@ -2,7 +2,7 @@ import { index, jsonb, primaryKey, snakeCase, varchar } from 'drizzle-orm/pg-cor
 import { maxLength } from '#/db/utils/constraints';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
 
-/** `node-oidc-provider`'s adapter store, one row per model instance, pruned by `apply_retention()`. */
+/** `node-oidc-provider`'s adapter store, one row per model instance, pruned by the nightly retention run. */
 export const oidcPayloadsTable = snakeCase.table(
   'oidc_payloads',
   {

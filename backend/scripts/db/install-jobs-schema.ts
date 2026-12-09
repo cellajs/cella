@@ -9,10 +9,62 @@ import { createQueues } from '#/lib/jobs';
 import { jobsOptions, jobsSchema } from '#/lib/pg-boss';
 import '#/modules.app'; // composition root: the queues to create are declared on the modules
 import { durationSuffix, timestamp } from '#/utils/console';
-import { jobsGrantsSql } from '../migrations/10-jobs.migration';
 
 /** Ceiling on the wait for the background index builds of a pg-boss upgrade. */
 const BAM_WAIT_MS = 10 * 60 * 1000;
+
+/** `queue` columns that name a queue's table or fix its shape. */
+const ownerOnlyQueueColumns = ['name', 'policy', 'partition', 'table_name'];
+
+/** pg-boss functions the runtime calls; the scheduler runs `create_queue` at every start. */
+const runtimeJobFunctions = ['job_now', 'create_queue'];
+
+/**
+ * Grants the runtime role what it needs on the job store, then checks that it holds nothing more.
+ * The runtime role only reads `bam`, updates no column of `ownerOnlyQueueColumns` and executes only `runtimeJobFunctions`.
+ * @throws When `runtime_role` still holds a privilege the check lists, through PUBLIC or a role it is a member of.
+ */
+function jobsGrantsSql(): string {
+  const ownerOnly = `'{${ownerOnlyQueueColumns.join(',')}}'::text[]`;
+  const callable = `'{${runtimeJobFunctions.join(',')}}'::text[]`;
+  return `DO $$
+DECLARE
+  queue_columns text;
+  widened text[];
+BEGIN
+  GRANT USAGE ON SCHEMA ${jobsSchema} TO runtime_role;
+  REVOKE ALL ON ALL TABLES IN SCHEMA ${jobsSchema} FROM runtime_role;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ${jobsSchema} TO runtime_role;
+  REVOKE INSERT, UPDATE, DELETE ON ${jobsSchema}.bam, ${jobsSchema}.version FROM runtime_role;
+  REVOKE UPDATE, DELETE ON ${jobsSchema}.queue FROM runtime_role;
+  GRANT UPDATE ON ${jobsSchema}.version TO runtime_role;
+  -- Read at grant time, so the columns a pg-boss upgrade adds follow.
+  SELECT string_agg(quote_ident(attname), ', ' ORDER BY attnum) INTO queue_columns FROM pg_attribute
+  WHERE attrelid = '${jobsSchema}.queue'::regclass AND attnum > 0 AND NOT attisdropped AND attname <> ALL (${ownerOnly});
+  EXECUTE format('GRANT UPDATE (%s) ON ${jobsSchema}.queue TO runtime_role', queue_columns);
+  GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA ${jobsSchema} TO runtime_role;
+  ALTER DEFAULT PRIVILEGES IN SCHEMA ${jobsSchema} REVOKE TRUNCATE ON TABLES FROM runtime_role;
+  ALTER DEFAULT PRIVILEGES IN SCHEMA ${jobsSchema} GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO runtime_role;
+  ALTER DEFAULT PRIVILEGES IN SCHEMA ${jobsSchema} GRANT USAGE, SELECT ON SEQUENCES TO runtime_role;
+  REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA ${jobsSchema} FROM PUBLIC, runtime_role;
+  GRANT EXECUTE ON FUNCTION ${jobsSchema}.job_now(), ${jobsSchema}.create_queue(text, jsonb) TO runtime_role;
+
+  widened := ARRAY(
+      SELECT e.tbl || ':' || e.priv FROM (VALUES ('bam', 'INSERT'), ('bam', 'UPDATE'), ('bam', 'DELETE'), ('queue', 'DELETE')) AS e(tbl, priv)
+      WHERE has_table_privilege('runtime_role', '${jobsSchema}.' || e.tbl, e.priv))
+    || ARRAY(
+      SELECT 'queue.' || col || ':UPDATE' FROM unnest(${ownerOnly}) AS col
+      WHERE has_column_privilege('runtime_role', '${jobsSchema}.queue', col, 'UPDATE'))
+    || ARRAY(
+      SELECT p.oid::regprocedure::text || ':EXECUTE' FROM pg_proc p
+      WHERE p.pronamespace = '${jobsSchema}'::regnamespace AND p.proname <> ALL (${callable})
+        AND has_function_privilege('runtime_role', p.oid, 'EXECUTE'));
+  IF cardinality(widened) > 0 THEN
+    RAISE EXCEPTION 'Job store grants: runtime_role holds more than the runtime needs: %', array_to_string(widened, ', ');
+  END IF;
+END $$;
+`;
+}
 
 /** Waits for pg-boss's background index builds so the owner finishes them, not a runtime role later. */
 async function waitForBackgroundMigrations(boss: PgBoss): Promise<void> {
@@ -66,7 +118,7 @@ export async function installJobsSchema(): Promise<void> {
   try {
     await waitForBackgroundMigrations(boss);
     await createQueues(boss);
-    await getAdminDb('job store grants').execute(sql.raw(jobsGrantsSql(jobsSchema)));
+    await getAdminDb('job store grants').execute(sql.raw(jobsGrantsSql()));
     const queues = (await boss.getQueues()).length;
     console.info(`${timestamp()} ${pc.green('✔')} Job store ready: schema ${jobsSchema}, ${queues} queues${durationSuffix(startedAt)}`);
   } finally {

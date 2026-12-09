@@ -10,7 +10,7 @@ const dayMs = 24 * 60 * 60 * 1000;
 /** Share of seeded rows marked read; the rest keep the badge count non-zero. */
 const readProbability = 0.4;
 
-/** At most 14 days old: the inbox looks recent and rows stay in live partitions, inside `retention.activityDays`. */
+/** At most 14 days old: the inbox looks recent and rows stay inside `retention.activityDays`. */
 function seedNotificationDate(subjectAt: string): string {
   const base = Math.max(Date.parse(subjectAt), Date.now() - 14 * dayMs);
   const jitter = faker.number.int({ min: 60_000, max: 6 * 60 * 60_000 });

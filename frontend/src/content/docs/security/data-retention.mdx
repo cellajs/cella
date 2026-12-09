@@ -12,7 +12,7 @@ import { RetentionCopies, RetentionEntities, RetentionRecords } from "~/modules/
 
 ## How to read it
 
-A row is gone after its period, plus a partition's width for a partitioned table, plus the wait for its job's next run. Its last copy is gone after that, plus the storage cleanup run when files or a collaborative document follow, plus the longest copy period. Each time is an upper bound to the hour; the privacy page rounds it to whole days.
+A row is gone after its period, plus the wait for the next run of the job that deletes it, nightly for most records. Its last copy is gone after that, plus the storage cleanup run when files or a collaborative document follow, plus the longest copy period. Each time is an upper bound to the hour; the privacy page rounds it to whole days.
 
 A hold differs per kind. A deleted tenant can be restored by a system admin until its period ends. A deleted product is a hidden tombstone that tells absent clients of the delete, and nobody restores it.
 

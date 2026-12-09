@@ -2,7 +2,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { cdcTestDatabase, testDatabaseUrl, testWorkerDatabase, withDatabase } from 'shared/testing/test-db';
 import type { TestProject } from 'vitest/node';
@@ -20,7 +19,7 @@ const resetHint = '   Reset the test volume: `pnpm docker:test:reset && pnpm doc
 /** Postgres codes for a duplicate column, table and object. */
 const alreadyExistsCodes = new Set(['42701', '42P07', '42710']);
 
-/** Provisions the RLS roles, then migrates the test databases; nothing repairs the catalog a migration produced. */
+/** Provisions the RLS roles, then migrates the test databases as a release does; nothing repairs the catalog a migration produced. */
 export default async function globalSetup(project: TestProject) {
   if (!DATABASE_URL) {
     console.error(`\n${crossMark}  Backend tests require a database: DATABASE_URL not set`);
@@ -61,7 +60,7 @@ export default async function globalSetup(project: TestProject) {
 
   const pool = new pg.Pool({ connectionString: DATABASE_URL });
 
-  // Roles first: without them a migration's grants fail and its ownership, RLS and trigger blocks do nothing.
+  // Roles first: the migrations and the grants fail without them.
   // `admin_role` lacks BYPASSRLS: Scaleway cannot grant it, and the suite must prove the owner-bypass path.
   await pool.query(`
     DO $$
@@ -92,9 +91,9 @@ export default async function globalSetup(project: TestProject) {
   const spinner = startSpinner('Running database migrations...');
 
   const urls = [DATABASE_URL, ...workerDatabases.map((database) => withDatabase(DATABASE_URL, database))];
-  let results: Awaited<ReturnType<typeof prepareDatabase>>[];
   try {
-    results = await Promise.all(urls.map(prepareDatabase));
+    const step = await importMigrationStep(project.config.env);
+    await Promise.all(urls.map((url) => prepareDatabase(url, step)));
     succeedSpinner('Migrations complete');
   } catch (error) {
     spinner.fail('Migration failed');
@@ -106,15 +105,6 @@ export default async function globalSetup(project: TestProject) {
     }
     process.exit(1);
   }
-
-  const degraded = results.filter((result) => result !== null);
-  for (const found of degraded) {
-    console.error(
-      `\n${crossMark}  Test database ${found.database} was migrated without the RLS roles (yjs_documents: ${JSON.stringify(found.state)})`,
-    );
-    console.error(resetHint);
-  }
-  if (degraded.length) process.exit(1);
 
   // Closing the session releases the lock for the next waiting run.
   return async () => {
@@ -130,23 +120,32 @@ function postgresErrorCode(error: unknown): string | undefined {
   return undefined;
 }
 
-/** Migrates one test database and returns its RLS state when degraded: RLS tests would pass vacuously on it. */
-async function prepareDatabase(url: string) {
+/**
+ * Imports the release's migration step under the env vitest gives the backend's test workers, which its modules read
+ * as they load. The env goes back after: the workers of the other projects start from this process's env.
+ */
+async function importMigrationStep(env: Partial<NodeJS.ProcessEnv>) {
+  const before = { ...process.env };
+  Object.assign(process.env, env);
+  try {
+    return await import('../scripts/db/migrate-database');
+  } finally {
+    for (const key of Object.keys(env)) {
+      const value = before[key];
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+}
+
+/** Migrates one test database, then grants and verifies it as a release does. */
+async function prepareDatabase(url: string, { runMigrations, grantAndVerify }: Awaited<ReturnType<typeof importMigrationStep>>) {
   const pool = new pg.Pool({ connectionString: url });
   try {
     await pool.query('GRANT USAGE ON SCHEMA public TO runtime_role, yjs_role; GRANT ALL ON SCHEMA public TO admin_role;');
-    await migrate(drizzle({ client: pool }), { migrationsFolder, migrationsSchema: 'drizzle-backend' });
-
-    const { rows } = await pool.query<{ enabled: boolean; forced: boolean; granted: boolean; owner: string }>(`
-      SELECT relrowsecurity AS enabled,
-             relforcerowsecurity AS forced,
-             has_table_privilege('runtime_role', 'public.yjs_documents', 'SELECT') AS granted,
-             pg_get_userbyid(relowner) AS owner
-      FROM pg_class WHERE relname = 'yjs_documents' AND relnamespace = 'public'::regnamespace
-    `);
-    const state = rows[0];
-    if (state?.enabled && !state.forced && state.granted && state.owner === 'admin_role') return null;
-    return { database: new URL(url).pathname.slice(1), state };
+    const db = drizzle({ client: pool });
+    await runMigrations(db, migrationsFolder);
+    await grantAndVerify(db);
   } finally {
     await pool.end();
   }

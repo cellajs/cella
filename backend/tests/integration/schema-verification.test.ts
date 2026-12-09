@@ -1,9 +1,9 @@
-import { getTableName, sql } from 'drizzle-orm';
+import { getTableName, sql, TransactionRollbackError } from 'drizzle-orm';
 import { appConfig, entityIdColumnName, hierarchy } from 'shared';
 import { describe, expect, it } from 'vitest';
 import { baseDb as adminDb, getAdminDb } from '#/db/db';
 import { entityTables } from '#/tables';
-import { verifyBlock } from '../../scripts/migrations/99-verify.migration';
+import { verifyDatabase } from '../../scripts/db/verify-database';
 
 /** Product tables carry RLS and the composite tenant foreign key. */
 const orgScopedProductTables = appConfig.productEntityTypes.map((t) => getTableName(entityTables[t as keyof typeof entityTables]));
@@ -36,7 +36,7 @@ function getRows<T = Record<string, unknown>>(result: any): T[] {
   return [];
 }
 
-// Covers what the migration's verify block (`scripts/migrations/99-verify`) leaves out.
+// Covers what the release verify (`scripts/db/verify-database.ts`) leaves out, and proves its refusals.
 describe('Schema verification', () => {
   describe('Channel entities stay outside RLS (app-layer isolation)', () => {
     it.each(channelTables)('should NOT have forced RLS on %s', async (tableName) => {
@@ -107,7 +107,7 @@ describe('Schema verification', () => {
   });
 
   // The template never trips these checks: each test makes a change an app could, in a transaction that rolls back.
-  describe('Verify block refusals', () => {
+  describe('Verify refusals', () => {
     const refusals: [name: string, change: string, finding: string][] = [
       [
         'a table with an organization_id and no tenant_id',
@@ -140,15 +140,20 @@ describe('Schema verification', () => {
         'ALTER FUNCTION queue_deleted_storage_organizations() SECURITY INVOKER',
         'definer:queue_deleted_storage_organizations',
       ],
+      ['a tracked table without its old rows', 'ALTER TABLE attachments REPLICA IDENTITY DEFAULT', 'replica-identity:attachments'],
+      ['a partitioned table', 'CREATE TABLE verify_probe (id uuid) PARTITION BY HASH (id)', 'partitioned:verify_probe'],
     ];
 
     it.each(refusals)('refuses %s', async (_name, change, finding) => {
-      const run = getAdminDb('test setup').transaction(async (tx) => {
-        await tx.execute(sql.raw(change));
-        await tx.execute(sql.raw(verifyBlock().sql));
-      });
-      // The cause holds only the findings; the failed query's text names every finding.
-      await expect(run).rejects.toMatchObject({ cause: { message: expect.stringContaining(finding) } });
+      let findings: string[] = [];
+      await expect(
+        getAdminDb('test setup').transaction(async (tx) => {
+          await tx.execute(sql.raw(change));
+          findings = await verifyDatabase(tx);
+          tx.rollback();
+        }),
+      ).rejects.toThrow(TransactionRollbackError);
+      expect(findings).toContain(finding);
     });
   });
 });

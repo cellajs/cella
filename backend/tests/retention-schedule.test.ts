@@ -1,6 +1,6 @@
 import { appConfig } from 'shared';
 import { describe, expect, it } from 'vitest';
-import { copyRules, expiryRules, partitionConfigs, sweepRules, tenantPeriods, tombstonePeriod, unreferencedPeriod } from '#/db/retention-rules';
+import { copyRules, expiryRules, sweepRules, tenantPeriods, tombstonePeriod, unreferencedPeriod } from '#/db/retention-rules';
 
 // Values no config holds, so a rendered condition shows which of them it reads.
 const probe = { after: "interval '987654 days'", cap: 876543 };
@@ -9,7 +9,6 @@ const probe = { after: "interval '987654 days'", cap: 876543 };
 describe('retention rules', () => {
   it('read every period of appConfig.retention', () => {
     const read = new Set<string | null>([
-      ...partitionConfigs.map(({ period }) => period),
       ...sweepRules.map(({ period }) => period),
       ...expiryRules.map(({ period }) => period),
       tombstonePeriod.period,

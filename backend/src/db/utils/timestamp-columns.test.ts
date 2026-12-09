@@ -9,7 +9,7 @@ describe('toIsoTimestamp', () => {
     expect(toIsoTimestamp('2026-10-22 10:00:00+00')).toBe('2026-10-22T10:00:00.000Z');
   });
 
-  it('reads text without a zone (a partition key column) as UTC', () => {
+  it('reads text without a zone as UTC', () => {
     expect(toIsoTimestamp('2026-10-22 10:00:00.5')).toBe('2026-10-22T10:00:00.500Z');
   });
 
