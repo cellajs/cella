@@ -5,6 +5,7 @@ import { isUuid } from 'shared/utils/entity-id';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { writeKeepingMark } from '~/query/lists/cache-mutations';
 import { queryClient } from '~/query/query-client';
+import type { RouteCause } from '~/routes/-router-instance';
 import { rewriteUrlToSlug } from '~/utils/rewrite-url-to-slug';
 
 type ResolveChannelBySlugConfig<T extends { id: string; slug: string }, TParams extends Record<string, string>, TQueryKey extends QueryKey> = {
@@ -18,7 +19,7 @@ type ResolveChannelBySlugConfig<T extends { id: string; slug: string }, TParams 
   /** Called only when no list cache holds the entity and the param is not an id. */
   fetchBySlug: () => Promise<T>;
   /** The router's: `enter` refetches a stale cached entry in the background, and an entry this call seeded refetches on any cause. */
-  cause: 'preload' | 'enter' | 'stay';
+  cause: RouteCause;
 };
 
 /** Rewrites the URL to the resolved channel's slug, and redirects to /home when the param resolves to nothing. */

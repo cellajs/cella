@@ -9,7 +9,6 @@ import type { DbContext, Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { ltiClaims } from '#/lib/lti-vocabulary';
-import type { MembershipChannel } from '#/lib/module';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { getAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { keepBrowserKey, setEmbeddedSession } from '#/modules/auth/core/sessions/operations/create-session';
@@ -26,7 +25,7 @@ import { findLaunchConnection, validateLtiLaunch } from '#/modules/auth/flows/lt
 import type { LtiConnection } from '#/modules/connections/connections-db';
 import { findConnectionById } from '#/modules/connections/connections-queries';
 import { resolveEntity } from '#/modules/entities/entities-queries';
-import { channelIdColumnsOf } from '#/modules/memberships/helpers/membership-helpers';
+import { channelIdColumnsOf, type MembershipChannel } from '#/modules/memberships/helpers/membership-helpers';
 import type { MembershipModel } from '#/modules/memberships/memberships-db';
 import { findMembershipsByUserIdsAndChannel } from '#/modules/memberships/memberships-queries';
 import type { OrganizationModel } from '#/modules/organization/organization-db';

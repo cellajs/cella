@@ -1,7 +1,6 @@
-import type { DehydratedState } from '@tanstack/react-query';
 import type { StxBase } from 'sdk';
 import { isRecord } from 'shared/utils/as-record';
-import type { QueryOrgContext } from '~/query/types';
+import type { DehydratedMutation, QueryOrgContext } from '~/query/types';
 
 /** A create of one or more rows, each under the id the client gave it. */
 export type CreateVariables<TRow> = QueryOrgContext & { data: TRow[]; stx: StxBase };
@@ -61,16 +60,13 @@ export function registerVariablesVersion(mutationKey: readonly unknown[], versio
 
 const variablesVersionOf = (mutationKey: unknown): number => versions.get(versionKey(mutationKey))?.version ?? 1;
 
-/** A queued mutation as the persister stores it: `meta.variablesVersion` is the version of its variables. */
-type StoredMutation = DehydratedState['mutations'][number];
-
-const stamped = (mutation: StoredMutation, variablesVersion: number): StoredMutation => ({
+const stamped = (mutation: DehydratedMutation, variablesVersion: number): DehydratedMutation => ({
   ...mutation,
   meta: { ...mutation.meta, variablesVersion },
 });
 
 /** Stamps a queued mutation this release issued with its key's current version for the persister; one from a restore keeps the stamp of the shape it holds. */
-export const withVariablesVersion = (mutation: StoredMutation): StoredMutation =>
+export const withVariablesVersion = (mutation: DehydratedMutation): DehydratedMutation =>
   mutation.meta?.variablesVersion === undefined ? stamped(mutation, variablesVersionOf(mutation.mutationKey)) : mutation;
 
 /** An stx marks a sync write: the server arbitrates the write when it is sent again. */
@@ -84,7 +80,7 @@ export const isReplayed = (variables: unknown): boolean => isRecord(variables) &
  * on, and one a newer release stored (a rollback), is dropped: replayed as it is, its `mutationFn` would misread it.
  * @returns The mutation to hydrate, carrying the stamp of its shape, or null when it was dropped.
  */
-export function upgradePersistedMutation(mutation: StoredMutation): StoredMutation | null {
+export function upgradePersistedMutation(mutation: DehydratedMutation): DehydratedMutation | null {
   const stored = mutation.meta?.variablesVersion ?? 1;
   const registered = versions.get(versionKey(mutation.mutationKey));
   if (!registered || stored === registered.version) return stamped(mutation, stored);

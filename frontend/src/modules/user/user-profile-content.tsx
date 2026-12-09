@@ -1,15 +1,9 @@
 import { Suspense } from 'react';
-import type { UserBase } from 'sdk';
-import { getTools, resolvePlacementList } from '~/lib/placements';
+import { getTools, resolvePlacementList, type SlotContexts } from '~/lib/placements';
 
 const slot = 'user.profile';
 
-interface UserProfileContentProps {
-  user: UserBase;
-  organizationId?: string;
-}
-
-export function UserProfileContent({ user, organizationId }: UserProfileContentProps) {
+export function UserProfileContent({ user, organizationId }: SlotContexts[typeof slot]) {
   const tools = resolvePlacementList(slot, getTools(slot));
 
   return (

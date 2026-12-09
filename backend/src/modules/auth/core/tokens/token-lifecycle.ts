@@ -28,6 +28,7 @@ import {
   findLinkToken,
   findTokenByCookie,
   findTokenBySingleUse,
+  type HandoffRef,
   type HandoffSpend,
   insertHandoffToken,
   insertTokens,
@@ -363,8 +364,6 @@ export const issueHandoffToken = async (ctx: DbContext, opts: IssueHandoffTokenO
   return { id, rawToken: raw, expiresAt };
 };
 
-type HandoffTokenRef = { kind: HandoffTokenKind; rawToken: string };
-
 const liveHandoff = <T extends { id: string; expiresAt: string }>(kind: HandoffTokenKind, found: T | undefined) => {
   if (!found) throw new AppError(401, `${kind}_not_found`, 'warn');
   if (isExpiredDate(found.expiresAt)) throw new AppError(401, `${kind}_expired`, 'warn', { meta: { tokenId: found.id } });
@@ -375,7 +374,7 @@ const liveHandoff = <T extends { id: string; expiresAt: string }>(kind: HandoffT
  * Reads the live handoff token a raw value names without spending it.
  * @throws AppError 401 `<kind>_not_found` for a value that names no row (never issued, or spent), 401 `<kind>_expired`.
  */
-export const readHandoffToken = async ({ kind, rawToken }: HandoffTokenRef) => liveHandoff(kind, await findHandoffToken(dbCtx, { kind, rawToken }));
+export const readHandoffToken = async ({ kind, rawToken }: HandoffRef) => liveHandoff(kind, await findHandoffToken(dbCtx, { kind, rawToken }));
 
 /**
  * Spends the handoff token and deletes a refused expired one too: of two concurrent requests, exactly one gets the row.

@@ -4,7 +4,7 @@ import type { RestrictionCap } from 'shared';
 import type { DbContext } from '#/core/context';
 import { baseDb } from '#/db/db';
 import type { ServiceAccountId } from '#/db/utils/ids';
-import type { BackendQueue, MembershipChannel } from '#/lib/module';
+import type { BackendQueue } from '#/lib/module';
 import { getPgBoss } from '#/lib/pg-boss';
 import {
   isFilteredMembershipsUrl,
@@ -20,6 +20,7 @@ import { endUnlistedLtiMemberships } from '#/modules/auth/flows/lti/operations/e
 import { isLtiConnection, type LtiConnection } from '#/modules/connections/connections-db';
 import { findConnectionById, holdConnection } from '#/modules/connections/connections-queries';
 import { resolveEntity } from '#/modules/entities/entities-queries';
+import type { MembershipChannel } from '#/modules/memberships/helpers/membership-helpers';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import { findOrganizationByTenant } from '#/modules/organization/organization-queries';
 import { tenantRefusal } from '#/modules/tenants/tenant-serving';

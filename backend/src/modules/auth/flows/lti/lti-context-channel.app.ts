@@ -1,8 +1,8 @@
 import { type ChannelEntityType, hierarchy } from 'shared';
 import type { DbContext } from '#/core/context';
 import { isLisContextRole, isLisContextType, lisContextRoles } from '#/lib/lti-vocabulary';
-import type { MembershipChannel } from '#/lib/module';
 import type { LtiConnection } from '#/modules/connections/connections-db';
+import type { MembershipChannel } from '#/modules/memberships/helpers/membership-helpers';
 import type { MembershipModel } from '#/modules/memberships/memberships-db';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 

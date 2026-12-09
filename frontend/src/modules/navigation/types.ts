@@ -1,10 +1,14 @@
-import type { LinkComponentProps } from '@tanstack/react-router';
 import type { ComponentType, ReactNode, RefObject } from 'react';
-import type { ChannelEntityType } from 'shared';
+import type { MembershipBase } from 'sdk';
+import type { ChannelEntityType, MenuSection } from 'shared';
 import type { IconComponent } from '~/modules/common/icons/types';
-import type { UserMenuItem } from '~/modules/me/types';
+import type { EnrichedChannel } from '~/modules/entities/types';
 import type { navItems } from '~/modules/navigation/nav-items';
 import type { DraggableItemData } from '~/utils/get-draggable-item-data';
+
+export type UserMenu = Record<MenuSection['entityType'], UserMenuItem[]>;
+
+export type UserMenuItem = EnrichedChannel & { membership: MembershipBase; submenu?: UserMenuItem[] };
 
 export type MenuItemDragData = DraggableItemData<UserMenuItem, 'menuItem'>;
 
@@ -33,5 +37,3 @@ export type NavItem = {
   /** Renders at the button's bottom right; `className` positions it per bar. */
   mark?: ComponentType<{ className?: string }>;
 };
-
-export type EntityRoute = { to: LinkComponentProps['to']; params: LinkComponentProps['params']; search: LinkComponentProps['search'] };

@@ -5,10 +5,11 @@ import { loadChannelTabGrants } from '~/modules/entities/use-channel-tab-options
 import { findOrganizationByIdOrSlug, organizationQueryOptions } from '~/modules/organization/query';
 import { resolveChannelBySlug } from '~/query/lists/resolve-channel-by-slug';
 import { queryClient } from '~/query/query-client';
+import type { RouteCause } from '~/routes/-router-instance';
 
 type OrganizationRouteContext = { organizationId: string; tenantId: string };
 
-type OrganizationLayoutBeforeLoadArgs = { params: { tenantId: string; organizationSlug: string }; cause: 'preload' | 'enter' | 'stay' };
+type OrganizationLayoutBeforeLoadArgs = { params: { tenantId: string; organizationSlug: string }; cause: RouteCause };
 
 export const organizationLayoutBeforeLoad = async ({ params, cause }: OrganizationLayoutBeforeLoadArgs): Promise<OrganizationRouteContext> => {
   const { tenantId, organizationSlug } = params;

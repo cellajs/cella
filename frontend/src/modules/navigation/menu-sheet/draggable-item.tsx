@@ -12,13 +12,13 @@ import { getMenuSection } from '~/lib/entity-modules';
 import { DropIndicator } from '~/modules/common/drop-indicator';
 import { EntityChip } from '~/modules/common/entity-chip';
 import { followReorderFocus } from '~/modules/common/reorder-handle/reorder-handle';
-import type { UserMenuItem } from '~/modules/me/types';
 import { menuListMotion, menuRowLandSeconds } from '~/modules/navigation/menu-sheet/helpers/menu-list-motion';
 import { canMove, isMenuItemDragData, isSubmenuShown, menuGroup, useSubmenuGroupOpen } from '~/modules/navigation/menu-sheet/helpers/menu-rows';
 import { useMenuRowMoves } from '~/modules/navigation/menu-sheet/helpers/use-menu-row-moves';
 import { MenuSheetHiddenGroup } from '~/modules/navigation/menu-sheet/hidden-group';
 import { MenuSheetItemEdit } from '~/modules/navigation/menu-sheet/item-edit';
 import { MenuSheetItemsListEdit } from '~/modules/navigation/menu-sheet/items-list-edit';
+import type { UserMenuItem } from '~/modules/navigation/types';
 import { cn } from '~/utils/cn';
 import { getDraggableItemData } from '~/utils/get-draggable-item-data';
 

@@ -69,4 +69,3 @@ export const activitiesTable = snakeCase.table(
 );
 
 export type ActivityModel = typeof activitiesTable.$inferSelect;
-export type InsertActivityModel = typeof activitiesTable.$inferInsert;

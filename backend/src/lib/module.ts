@@ -1,6 +1,6 @@
 import type { Context, Hono } from 'hono';
 import type { Job, Queue, WorkOptions } from 'pg-boss';
-import type { ChannelEntityType, ProductEntityType } from 'shared';
+import type { ProductEntityType } from 'shared';
 import { type ModuleConfig, registerModule } from 'shared/module-registry';
 import type { Env } from '#/core/context';
 import type { AppBackendServiceName } from '#/env-service-secrets';
@@ -8,7 +8,6 @@ import type { SecurityEventDeclaration } from '#/modules/activities/security-eve
 import type { StreamSignalDeclaration } from '#/modules/entities/stream/audiences';
 import type { ModuleNotifications } from '#/modules/notification/notification-sources';
 import type { YjsMaterializer } from '#/modules/yjs/yjs-materializers';
-import type { EntityModel } from '#/tables';
 
 /**
  * A job on a singleton queue named after it, run once per period by the jobs service; a throw is not retried.
@@ -70,9 +69,6 @@ export interface CrossSiteRequest {
   /** Writes no request log line and no span, for a route whose own line or span would come back to it. */
   untraced?: true;
 }
-
-/** The channel a membership is being inserted for. */
-export type MembershipChannel = EntityModel<ChannelEntityType> & { [key: string]: unknown; tenantId: string };
 
 /**
  * An app's service (`appBackendServices`), run in its own process when `SERVICE` names it, in the API process under `singleVM`.

@@ -1,9 +1,7 @@
-import type { Actor, DbContext } from '#/core/context';
+import type { DbContext, UserActor } from '#/core/context';
 import { isFederationKey } from '#/modules/auth/core';
 import { findUserSsoConnection } from '#/modules/connections/connections-queries';
 import type { TenantModel } from '#/modules/tenants/tenants-db';
-
-type UserActor = Extract<Actor, { kind: 'user' }>;
 
 /**
  * The tenant's connection when the person holds an identity through it and signed in another way, else undefined.

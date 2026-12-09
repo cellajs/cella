@@ -4,16 +4,25 @@ import { useTranslation } from 'react-i18next';
 import { lowercaseLabel } from 'shared/i18n-text';
 import { tileTones } from '~/modules/common/expandable-tile';
 import { StatusDot } from '~/modules/common/status-dot';
+import type { EnrichedChannel } from '~/modules/entities/types';
 import { FormControl, FormItem, FormLabel } from '~/modules/ui/field';
 import { Input, skipPasswordManagers } from '~/modules/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from '~/modules/ui/input-group';
-import type { InviteFieldProps } from '~/modules/user/invite-submit';
 import { isInviteEmail, parseInviteText } from '~/modules/user/invite-text';
 import type { InviteCheck } from '~/modules/user/use-invite-check';
 import type { InviteList } from '~/modules/user/use-invite-list';
 import { UserCombobox } from '~/modules/user/user-combobox';
 import { cn } from '~/utils/cn';
 import { focusOnMount } from '~/utils/focus-on-mount';
+
+export interface InviteFieldProps {
+  channel?: EnrichedChannel;
+  check: InviteCheck;
+  list: InviteList;
+  /** Takes focus on arrival, for a person who just picked this mode. */
+  autoFocus: boolean;
+  onToEmail: () => void;
+}
 
 // Outlasts the press that took focus: a list growing mid-press moves the element under the pointer.
 const blurDelay = 200;

@@ -9,11 +9,9 @@ import { entityTypeOf, migrateMutations, migrateQueryState } from '~/query/cache
 import { cacheWriteRecords, onCacheWriteRecord } from '~/query/idb-kv-storage';
 import { getLocalUserDb, type LocalUserDatabase, type PersistedMetaRecord, type PersistedQueryRecord } from '~/query/local-user-db';
 import { isReleaseStale, markReleaseStale } from '~/query/stale-release';
+import type { DehydratedMutation, DehydratedQuery } from '~/query/types';
 import { hasStx, upgradePersistedMutation, withVariablesVersion } from '~/query/writes/mutation-variables';
 import { onPageHide } from '~/utils/on-page-hide';
-
-type DehydratedQuery = DehydratedState['queries'][number];
-type DehydratedMutation = DehydratedState['mutations'][number];
 
 /** A stored queue with each mutation in the variables shape this release reads; one that cannot get there is left out. */
 const inCurrentShape = (mutations: DehydratedMutation[]): DehydratedMutation[] =>

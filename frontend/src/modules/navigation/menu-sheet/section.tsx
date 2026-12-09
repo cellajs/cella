@@ -11,7 +11,6 @@ import type { IconComponent } from '~/modules/common/icons/types';
 import { collapseMotion } from '~/modules/common/motion-presets';
 import { TooltipButton } from '~/modules/common/tooltip-button';
 import { useCan } from '~/modules/entities/use-can';
-import type { UserMenuItem } from '~/modules/me/types';
 import { FoldingChevron } from '~/modules/navigation/menu-sheet/folding-chevron';
 import { menuListMotion } from '~/modules/navigation/menu-sheet/helpers/menu-list-motion';
 import { foldedToggleLabel, menuGroup } from '~/modules/navigation/menu-sheet/helpers/menu-rows';
@@ -27,6 +26,7 @@ import { MenuSheetItemsListEdit } from '~/modules/navigation/menu-sheet/items-li
 import { RowEndSlot } from '~/modules/navigation/menu-sheet/row-end-slot';
 import { closeNavSheet } from '~/modules/navigation/nav-sheet';
 import { useNavigationStore } from '~/modules/navigation/navigation-store';
+import type { UserMenuItem } from '~/modules/navigation/types';
 import { useUnseenCount } from '~/modules/seen/use-unseen-count';
 import { Button } from '~/modules/ui/button';
 import { useCurrentUser } from '~/modules/user/user-store';

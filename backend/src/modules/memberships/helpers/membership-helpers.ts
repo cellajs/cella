@@ -10,7 +10,7 @@ import {
   type OrganizationRole,
   resolveHierarchy,
 } from 'shared';
-import type { MembershipChannel } from '#/lib/module';
+import type { EntityModel } from '#/tables';
 
 /** Organization role the source channel's `organizationRoles` names; config validation makes a missing entry a bug. */
 export const resolveOrganizationMembershipRole = (
@@ -52,6 +52,9 @@ export const organizationMembershipBroughtAlong = (
   if (channel.entityType === 'organization' || typeof channel.organizationId !== 'string') return null;
   return { channelId: channel.organizationId, role: resolveOrganizationMembershipRole(channel.entityType, role, hierarchy) };
 };
+
+/** The channel a membership is being inserted for. */
+export type MembershipChannel = EntityModel<ChannelEntityType> & { [key: string]: unknown; tenantId: string };
 
 /**
  * The entity's channel id columns for a membership: its own id plus its ancestors', null for an empty ancestor level.

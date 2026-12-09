@@ -3,11 +3,11 @@ import { useRef } from 'react';
 import { getRelativeOrder } from 'shared/utils/display-order';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import { followReorderFocus } from '~/modules/common/reorder-handle/reorder-handle';
-import type { UserMenuItem } from '~/modules/me/types';
 import { buildMembershipUpdate } from '~/modules/memberships/build-membership-update';
 import { canShowNow, useMemberUpdateMutation } from '~/modules/memberships/query-mutations';
 import { menuListOpenMs } from '~/modules/navigation/menu-sheet/helpers/menu-list-motion';
 import { isHiddenDropData, isMenuItemDragData, menuGroup, sortAndFilterMenu } from '~/modules/navigation/menu-sheet/helpers/menu-rows';
+import type { UserMenuItem } from '~/modules/navigation/types';
 
 const menuItemOrder = (siblings: UserMenuItem[], item: UserMenuItem, target: UserMenuItem, edge: 'top' | 'bottom') =>
   getRelativeOrder(

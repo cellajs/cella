@@ -50,3 +50,5 @@ export const markReadResponseSchema = z.object({ updated: z.number().int().min(0
 export const preferencesSchema = z.object({ mentionEmails: z.boolean(), commentEmails: z.boolean(), digest: z.enum(digestFrequencies) });
 
 export const updatePreferencesBodySchema = preferencesSchema.partial();
+
+export type UpdatePreferencesInput = z.infer<typeof updatePreferencesBodySchema>;

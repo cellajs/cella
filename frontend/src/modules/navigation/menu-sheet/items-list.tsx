@@ -4,12 +4,12 @@ import type { ChannelEntityType } from 'shared';
 import { getMenuSection } from '~/lib/entity-modules';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import { channelTabsInMenu } from '~/modules/common/page/tab-nav';
-import type { UserMenuItem } from '~/modules/me/types';
 import { MenuSheetChannelTabs } from '~/modules/navigation/menu-sheet/channel-tabs';
 import { isSubmenuShown, type MenuGroup, menuGroup, sortAndFilterMenu, useSubmenuGroupOpen } from '~/modules/navigation/menu-sheet/helpers/menu-rows';
 import { menuUnseenChannelIds } from '~/modules/navigation/menu-sheet/helpers/use-menu-item-unseen-count';
 import { MenuSheetHiddenGroup } from '~/modules/navigation/menu-sheet/hidden-group';
 import { MenuSheetItem } from '~/modules/navigation/menu-sheet/item';
+import type { UserMenuItem } from '~/modules/navigation/types';
 import { getChannelRoute } from '~/utils/channel-route';
 
 function OpenChannelTabs({ channel }: { channel: UserMenuItem }) {

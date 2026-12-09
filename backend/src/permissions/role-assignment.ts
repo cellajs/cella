@@ -11,8 +11,7 @@ import {
 import type { ActorBinding, OrgContext, TenantDbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import type { PreconditionContext } from '#/core/preconditions';
-import type { MembershipChannel } from '#/lib/module';
-import { channelIdColumnsOf, organizationMembershipBroughtAlong } from '#/modules/memberships/helpers/membership-helpers';
+import { channelIdColumnsOf, type MembershipChannel, organizationMembershipBroughtAlong } from '#/modules/memberships/helpers/membership-helpers';
 import { lockMembershipsOfUsers } from '#/modules/memberships/memberships-queries';
 import { type AccessContext, accessFrom } from '#/permissions/access';
 import type { ArchiveContext } from '#/permissions/archive';

@@ -1,9 +1,9 @@
 import type { ChannelEntityType } from 'shared';
 import { settledAfterMountMs, useDelayedFlag } from '~/hooks/use-delayed-flag';
-import type { UserMenuItem } from '~/modules/me/types';
 import { MenuSheetDraggableItem } from '~/modules/navigation/menu-sheet/draggable-item';
 import { type MenuGroup, sortAndFilterMenu } from '~/modules/navigation/menu-sheet/helpers/menu-rows';
 import { MenuSheetNoItems } from '~/modules/navigation/menu-sheet/items-list';
+import type { UserMenuItem } from '~/modules/navigation/types';
 
 interface MenuSheetItemsListEditProps {
   items: UserMenuItem[];

@@ -3,8 +3,12 @@ import { defaultOrder, orderGap } from 'shared/utils/display-order';
 import type { DbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import type { ActorId } from '#/db/utils/ids';
-import type { MembershipChannel } from '#/lib/module';
-import { channelIdColumnsOf, menuParentOf, organizationMembershipBroughtAlong } from '#/modules/memberships/helpers/membership-helpers';
+import {
+  channelIdColumnsOf,
+  type MembershipChannel,
+  menuParentOf,
+  organizationMembershipBroughtAlong,
+} from '#/modules/memberships/helpers/membership-helpers';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import type { InsertMembershipModel, MembershipModel } from '#/modules/memberships/memberships-db';
 import {

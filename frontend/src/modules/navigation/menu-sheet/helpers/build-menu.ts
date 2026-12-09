@@ -1,5 +1,5 @@
 import { appConfig, type ChannelEntityType, type MenuSection } from 'shared';
-import type { UserMenuItem } from '~/modules/me/types';
+import type { UserMenuItem } from '~/modules/navigation/types';
 
 function buildInitialMenu<const T extends readonly { entityType: ChannelEntityType }[]>(
   structure: T,

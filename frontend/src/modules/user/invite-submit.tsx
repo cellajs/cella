@@ -14,8 +14,7 @@ import { sendInBatches } from '~/modules/memberships/query';
 import { useInviteMemberMutation } from '~/modules/memberships/query-mutations';
 import { describeInviteResult, type InviteResultData } from '~/modules/user/invite-result';
 import { pendingSystemInvitesQueryOptions } from '~/modules/user/query';
-import type { InviteCheck } from '~/modules/user/use-invite-check';
-import type { InviteList, InvitePerson } from '~/modules/user/use-invite-list';
+import type { InvitePerson } from '~/modules/user/use-invite-list';
 import { formResolver } from '~/utils/form-resolver';
 
 export const inviteDialogId = 'invite-users';
@@ -47,15 +46,6 @@ export const useInviteFormDraft = (entityId?: string, entityType?: ChannelEntity
   });
 
 export type InviteForm = ReturnType<typeof useInviteFormDraft>;
-
-export interface InviteFieldProps {
-  channel?: EnrichedChannel;
-  check: InviteCheck;
-  list: InviteList;
-  /** Takes focus on arrival, for a person who just picked this mode. */
-  autoFocus: boolean;
-  onToEmail: () => void;
-}
 
 /** The result of a send that stopped part way. */
 export interface InviteReport {

@@ -1,6 +1,5 @@
 import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { actorsTable } from '#/modules/actors/actors-db';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
 import { usersTable } from '#/modules/user/user-db';
@@ -17,18 +16,12 @@ const actorRefSelect = {
 /** An actor without a kind row, such as a deleted user's, is absent from the result. */
 async function findActorRefsByIds(ctx: DbContext, ids: string[]): Promise<ActorRef[]> {
   if (ids.length === 0) return [];
-  const rows = await ctx.var.db
+  return ctx.var.db
     .select(actorRefSelect)
     .from(actorsTable)
     .leftJoin(usersTable, eq(usersTable.id, actorsTable.id))
     .leftJoin(serviceAccountsTable, eq(serviceAccountsTable.id, actorsTable.id))
     .where(and(inArray(actorsTable.id, ids), or(isNotNull(usersTable.id), isNotNull(serviceAccountsTable.id))));
-  return rows.map(({ kind, slug, ...ref }) => {
-    if (kind === 'service_account') return { ...ref, kind, slug: null };
-    // The where clause keeps a user actor only with its users row, whose slug is NOT NULL.
-    if (slug === null) throw new AppError(500, 'server_error', 'error', { meta: { reason: 'user_actor_without_slug' } });
-    return { ...ref, kind, slug };
-  });
 }
 
 const actorKeys = ['createdBy', 'updatedBy', 'deletedBy'] as const;

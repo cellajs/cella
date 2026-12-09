@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { CountBadge } from '~/modules/common/count-badge';
 import { channelTabsInMenu } from '~/modules/common/page/tab-nav';
 import { useCan } from '~/modules/entities/use-can';
-import type { UserMenu, UserMenuItem } from '~/modules/me/types';
 import { MenuSheetChannelTabs } from '~/modules/navigation/menu-sheet/channel-tabs';
 import { FoldingChevron } from '~/modules/navigation/menu-sheet/folding-chevron';
 import { organizationSections } from '~/modules/navigation/menu-sheet/helpers/menu-organizations';
@@ -12,6 +11,7 @@ import { useMenuItemUnseenCount } from '~/modules/navigation/menu-sheet/helpers/
 import { RowEndSlot } from '~/modules/navigation/menu-sheet/row-end-slot';
 import { MenuSheetSection, mayCreateIn } from '~/modules/navigation/menu-sheet/section';
 import { NavSheetDivider } from '~/modules/navigation/nav-sheet-divider';
+import type { UserMenu, UserMenuItem } from '~/modules/navigation/types';
 import { getChannelRoute } from '~/utils/channel-route';
 
 const hasTabsInMenu = channelTabsInMenu('organization');

@@ -1,5 +1,5 @@
 import type { ChannelEntityType, EntityActionType, EntityIdColumns, EntityRole, EntityType } from '../../../types.ts';
-import type { VisitorViews } from '../visitor-views.ts';
+import type { VisitorViews } from '../types.ts';
 import type { HierarchyOverrides } from './resolve-hierarchy.ts';
 
 export type ChannelIdColumns = EntityIdColumns<ChannelEntityType, string | null>;

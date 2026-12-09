@@ -141,58 +141,13 @@ export type Attachment = {
   tenantId: string;
   name: string;
   createdAt: string;
-  createdBy:
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'user';
-        slug: string;
-      }
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'service_account';
-        slug: null;
-      }
-    | null;
+  createdBy: ActorRef | null;
   updatedAt: string | null;
-  updatedBy:
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'user';
-        slug: string;
-      }
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'service_account';
-        slug: null;
-      }
-    | null;
+  updatedBy: ActorRef | null;
   stx: StxBase;
   description: string | null;
   deletedAt: string | null;
-  deletedBy:
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'user';
-        slug: string;
-      }
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'service_account';
-        slug: null;
-      }
-    | null;
+  deletedBy: ActorRef | null;
   seq: number;
   number: number;
   /**
@@ -234,6 +189,17 @@ export type Attachment = {
   publishedAt: string | null;
   organizationId: string;
   viewCount?: number;
+};
+
+/**
+ * Who wrote a row: a user or a service account, with the id, kind, name and avatar a cell renders. Embedded wherever a row names its writer, as `createdBy`, `updatedBy` and `deletedBy`; null once the actor is gone.
+ */
+export type ActorRef = {
+  id: string;
+  kind: 'user' | 'service_account';
+  name: string;
+  slug: string | null;
+  thumbnailUrl: string | null;
 };
 
 /**
@@ -395,58 +361,13 @@ export type Bundle = {
   tenantId: string;
   name: string;
   createdAt: string;
-  createdBy:
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'user';
-        slug: string;
-      }
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'service_account';
-        slug: null;
-      }
-    | null;
+  createdBy: ActorRef | null;
   updatedAt: string | null;
-  updatedBy:
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'user';
-        slug: string;
-      }
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'service_account';
-        slug: null;
-      }
-    | null;
+  updatedBy: ActorRef | null;
   stx: StxBase;
   description: string | null;
   deletedAt: string | null;
-  deletedBy:
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'user';
-        slug: string;
-      }
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'service_account';
-        slug: null;
-      }
-    | null;
+  deletedBy: ActorRef | null;
   seq: number;
   /**
    * `pending` until a volume starts, `building` while one packs, `ready` once every volume is stored, `failed` once one is not.
@@ -702,38 +623,8 @@ export type LtiInstallation = {
   approvedAt: string | null;
   createdAt: string;
   updatedAt: string | null;
-  createdBy:
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'user';
-        slug: string;
-      }
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'service_account';
-        slug: null;
-      }
-    | null;
-  updatedBy:
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'user';
-        slug: string;
-      }
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'service_account';
-        slug: null;
-      }
-    | null;
+  createdBy: ActorRef | null;
+  updatedBy: ActorRef | null;
 };
 
 /**
@@ -764,38 +655,8 @@ export type LtiResourceLink = {
   audience: 'members' | 'editors';
   createdAt: string;
   updatedAt: string | null;
-  createdBy:
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'user';
-        slug: string;
-      }
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'service_account';
-        slug: null;
-      }
-    | null;
-  updatedBy:
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'user';
-        slug: string;
-      }
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'service_account';
-        slug: null;
-      }
-    | null;
+  createdBy: ActorRef | null;
+  updatedBy: ActorRef | null;
 };
 
 /**
@@ -827,25 +688,6 @@ export type Me = {
     expiresAt: string;
   };
 };
-
-/**
- * Who wrote a row: a user or a service account, with the id, kind, name and avatar a cell renders. Embedded wherever a row names its writer, as `createdBy`, `updatedBy` and `deletedBy`; null once the actor is gone.
- */
-export type ActorRef =
-  | {
-      id: string;
-      name: string;
-      thumbnailUrl: string | null;
-      kind: 'user';
-      slug: string;
-    }
-  | {
-      id: string;
-      name: string;
-      thumbnailUrl: string | null;
-      kind: 'service_account';
-      slug: null;
-    };
 
 /**
  * Permission to upload files with one upload template, signed for the upload service, with the storage prefix the files land under. A client requests one before uploading; the template decides whether files are stored public or private.
@@ -913,39 +755,9 @@ export type Membership = {
   broughtAlong: boolean;
   organizationId: string;
   createdAt: string;
-  createdBy:
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'user';
-        slug: string;
-      }
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'service_account';
-        slug: null;
-      }
-    | null;
+  createdBy: ActorRef | null;
   updatedAt: string | null;
-  updatedBy:
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'user';
-        slug: string;
-      }
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'service_account';
-        slug: null;
-      }
-    | null;
+  updatedBy: ActorRef | null;
   hidden?: boolean;
   muted?: boolean;
   displayOrder?: number;
@@ -990,39 +802,9 @@ export type Organization = {
   tenantId: string;
   name: string;
   createdAt: string;
-  createdBy:
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'user';
-        slug: string;
-      }
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'service_account';
-        slug: null;
-      }
-    | null;
+  createdBy: ActorRef | null;
   updatedAt: string | null;
-  updatedBy:
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'user';
-        slug: string;
-      }
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'service_account';
-        slug: null;
-      }
-    | null;
+  updatedBy: ActorRef | null;
   slug: string;
   thumbnailUrl: string | null;
   bannerUrl: string | null;
@@ -1128,39 +910,9 @@ export type ServiceAccount = {
   oauthClientId: string | null;
   connectionId: string | null;
   createdAt: string;
-  createdBy:
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'user';
-        slug: string;
-      }
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'service_account';
-        slug: null;
-      }
-    | null;
+  createdBy: ActorRef | null;
   updatedAt: string | null;
-  updatedBy:
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'user';
-        slug: string;
-      }
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'service_account';
-        slug: null;
-      }
-    | null;
+  updatedBy: ActorRef | null;
   role: 'admin' | 'member';
   lastSeenAt: string | null;
 };
@@ -1178,22 +930,7 @@ export type ApiKey = {
   scopes: Array<'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write' | 'bundle:read' | 'bundle:write' | 'user:read'>;
   expiresAt: string | null;
   revokedAt: string | null;
-  createdBy:
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'user';
-        slug: string;
-      }
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'service_account';
-        slug: null;
-      }
-    | null;
+  createdBy: ActorRef | null;
   createdAt: string;
 };
 
@@ -1243,39 +980,9 @@ export type Tenant = {
   };
   authMethods: Array<'github' | 'google' | 'microsoft' | 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext'>;
   createdAt: string;
-  createdBy:
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'user';
-        slug: string;
-      }
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'service_account';
-        slug: null;
-      }
-    | null;
+  createdBy: ActorRef | null;
   updatedAt: string | null;
-  updatedBy:
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'user';
-        slug: string;
-      }
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'service_account';
-        slug: null;
-      }
-    | null;
+  updatedBy: ActorRef | null;
   /**
    * The organization this tenant holds, or null if none
    */
@@ -1344,39 +1051,9 @@ export type Connection = {
         logoUrl?: string;
       };
   createdAt: string;
-  createdBy:
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'user';
-        slug: string;
-      }
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'service_account';
-        slug: null;
-      }
-    | null;
+  createdBy: ActorRef | null;
   updatedAt: string | null;
-  updatedBy:
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'user';
-        slug: string;
-      }
-    | {
-        id: string;
-        name: string;
-        thumbnailUrl: string | null;
-        kind: 'service_account';
-        slug: null;
-      }
-    | null;
+  updatedBy: ActorRef | null;
 };
 
 export type ListAttachmentsData = {
@@ -7183,22 +6860,7 @@ export type ListMyInvitationsResponses = {
         createdAt: string;
         createdBy: ActorRef;
         updatedAt: string | null;
-        updatedBy:
-          | {
-              id: string;
-              name: string;
-              thumbnailUrl: string | null;
-              kind: 'user';
-              slug: string;
-            }
-          | {
-              id: string;
-              name: string;
-              thumbnailUrl: string | null;
-              kind: 'service_account';
-              slug: null;
-            }
-          | null;
+        updatedBy: ActorRef | null;
         id: string;
         tenantId: string;
         channelType: 'organization';

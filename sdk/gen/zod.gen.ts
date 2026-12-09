@@ -110,6 +110,17 @@ export const zServiceUnavailableError = zApiError.and(
 );
 
 /**
+ * Who wrote a row: a user or a service account, with the id, kind, name and avatar a cell renders. Embedded wherever a row names its writer, as `createdBy`, `updatedBy` and `deletedBy`; null once the actor is gone.
+ */
+export const zActorRef = z.object({
+  id: z.string(),
+  kind: z.enum(['user', 'service_account']),
+  name: z.string(),
+  slug: z.string().nullable(),
+  thumbnailUrl: z.string().nullable(),
+});
+
+/**
  * The sync envelope on every product write: a mutation ID, a source ID and per-field timestamps. Clients send it with each create and update; the server merges concurrent edits by its timestamps, and a client recognizes its own writes coming back by the source ID.
  */
 export const zStxBase = z.object({
@@ -128,64 +139,13 @@ export const zAttachment = z.object({
   tenantId: z.string().max(24),
   name: z.string().max(255),
   createdAt: z.string(),
-  createdBy: z
-    .union([
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['user']),
-        slug: z.string(),
-      }),
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service_account']),
-        slug: z.null(),
-      }),
-    ])
-    .nullable(),
+  createdBy: zActorRef.nullable(),
   updatedAt: z.string().nullable(),
-  updatedBy: z
-    .union([
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['user']),
-        slug: z.string(),
-      }),
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service_account']),
-        slug: z.null(),
-      }),
-    ])
-    .nullable(),
+  updatedBy: zActorRef.nullable(),
   stx: zStxBase,
   description: z.string().max(1000000).nullable(),
   deletedAt: z.string().nullable(),
-  deletedBy: z
-    .union([
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['user']),
-        slug: z.string(),
-      }),
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service_account']),
-        slug: z.null(),
-      }),
-    ])
-    .nullable(),
+  deletedBy: zActorRef.nullable(),
   seq: z.int().gte(-9007199254740991).lte(9007199254740991),
   number: z.int().gte(-2147483648).lte(2147483647),
   shared: z.boolean(),
@@ -335,64 +295,13 @@ export const zBundle = z.object({
   tenantId: z.string().max(24),
   name: z.string().max(255),
   createdAt: z.string(),
-  createdBy: z
-    .union([
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['user']),
-        slug: z.string(),
-      }),
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service_account']),
-        slug: z.null(),
-      }),
-    ])
-    .nullable(),
+  createdBy: zActorRef.nullable(),
   updatedAt: z.string().nullable(),
-  updatedBy: z
-    .union([
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['user']),
-        slug: z.string(),
-      }),
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service_account']),
-        slug: z.null(),
-      }),
-    ])
-    .nullable(),
+  updatedBy: zActorRef.nullable(),
   stx: zStxBase,
   description: z.string().max(1000000).nullable(),
   deletedAt: z.string().nullable(),
-  deletedBy: z
-    .union([
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['user']),
-        slug: z.string(),
-      }),
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service_account']),
-        slug: z.null(),
-      }),
-    ])
-    .nullable(),
+  deletedBy: zActorRef.nullable(),
   seq: z.int().gte(-9007199254740991).lte(9007199254740991),
   status: z.enum(['pending', 'building', 'ready', 'failed']),
   channel: z.object({
@@ -521,42 +430,8 @@ export const zLtiInstallation = z.object({
   approvedAt: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string().nullable(),
-  createdBy: z
-    .union([
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['user']),
-        slug: z.string(),
-      }),
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service_account']),
-        slug: z.null(),
-      }),
-    ])
-    .nullable(),
-  updatedBy: z
-    .union([
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['user']),
-        slug: z.string(),
-      }),
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service_account']),
-        slug: z.null(),
-      }),
-    ])
-    .nullable(),
+  createdBy: zActorRef.nullable(),
+  updatedBy: zActorRef.nullable(),
 });
 
 /**
@@ -572,42 +447,8 @@ export const zLtiResourceLink = z.object({
   audience: z.enum(['members', 'editors']),
   createdAt: z.string(),
   updatedAt: z.string().nullable(),
-  createdBy: z
-    .union([
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['user']),
-        slug: z.string(),
-      }),
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service_account']),
-        slug: z.null(),
-      }),
-    ])
-    .nullable(),
-  updatedBy: z
-    .union([
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['user']),
-        slug: z.string(),
-      }),
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service_account']),
-        slug: z.null(),
-      }),
-    ])
-    .nullable(),
+  createdBy: zActorRef.nullable(),
+  updatedBy: zActorRef.nullable(),
 });
 
 /**
@@ -633,26 +474,6 @@ export const zMe = z.object({
     expiresAt: z.string(),
   }),
 });
-
-/**
- * Who wrote a row: a user or a service account, with the id, kind, name and avatar a cell renders. Embedded wherever a row names its writer, as `createdBy`, `updatedBy` and `deletedBy`; null once the actor is gone.
- */
-export const zActorRef = z.union([
-  z.object({
-    id: z.string(),
-    name: z.string(),
-    thumbnailUrl: z.string().nullable(),
-    kind: z.enum(['user']),
-    slug: z.string(),
-  }),
-  z.object({
-    id: z.string(),
-    name: z.string(),
-    thumbnailUrl: z.string().nullable(),
-    kind: z.enum(['service_account']),
-    slug: z.null(),
-  }),
-]);
 
 /**
  * Permission to upload files with one upload template, signed for the upload service, with the storage prefix the files land under. A client requests one before uploading; the template decides whether files are stored public or private.
@@ -715,43 +536,9 @@ export const zMembership = z.object({
   broughtAlong: z.boolean(),
   organizationId: z.uuid(),
   createdAt: z.string(),
-  createdBy: z
-    .union([
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['user']),
-        slug: z.string(),
-      }),
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service_account']),
-        slug: z.null(),
-      }),
-    ])
-    .nullable(),
+  createdBy: zActorRef.nullable(),
   updatedAt: z.string().nullable(),
-  updatedBy: z
-    .union([
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['user']),
-        slug: z.string(),
-      }),
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service_account']),
-        slug: z.null(),
-      }),
-    ])
-    .nullable(),
+  updatedBy: zActorRef.nullable(),
   hidden: z.boolean().optional(),
   muted: z.boolean().optional(),
   displayOrder: z.number().gte(-140737488355328).lte(140737488355327).optional(),
@@ -793,43 +580,9 @@ export const zOrganization = z.object({
   tenantId: z.string().max(24),
   name: z.string().max(255),
   createdAt: z.string(),
-  createdBy: z
-    .union([
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['user']),
-        slug: z.string(),
-      }),
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service_account']),
-        slug: z.null(),
-      }),
-    ])
-    .nullable(),
+  createdBy: zActorRef.nullable(),
   updatedAt: z.string().nullable(),
-  updatedBy: z
-    .union([
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['user']),
-        slug: z.string(),
-      }),
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service_account']),
-        slug: z.null(),
-      }),
-    ])
-    .nullable(),
+  updatedBy: zActorRef.nullable(),
   slug: z.string().max(255),
   thumbnailUrl: z.string().max(2048).nullable(),
   bannerUrl: z.string().max(2048).nullable(),
@@ -933,43 +686,9 @@ export const zServiceAccount = z.object({
   oauthClientId: z.string().max(255).nullable(),
   connectionId: z.uuid().nullable(),
   createdAt: z.string(),
-  createdBy: z
-    .union([
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['user']),
-        slug: z.string(),
-      }),
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service_account']),
-        slug: z.null(),
-      }),
-    ])
-    .nullable(),
+  createdBy: zActorRef.nullable(),
   updatedAt: z.string().nullable(),
-  updatedBy: z
-    .union([
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['user']),
-        slug: z.string(),
-      }),
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service_account']),
-        slug: z.null(),
-      }),
-    ])
-    .nullable(),
+  updatedBy: zActorRef.nullable(),
   role: z.enum(['admin', 'member']),
   lastSeenAt: z.string().nullable(),
 });
@@ -989,24 +708,7 @@ export const zApiKey = z.object({
   ),
   expiresAt: z.string().nullable(),
   revokedAt: z.string().nullable(),
-  createdBy: z
-    .union([
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['user']),
-        slug: z.string(),
-      }),
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service_account']),
-        slug: z.null(),
-      }),
-    ])
-    .nullable(),
+  createdBy: zActorRef.nullable(),
   createdAt: z.string(),
 });
 
@@ -1038,43 +740,9 @@ export const zTenant = z.object({
   }),
   authMethods: z.array(z.enum(['github', 'google', 'microsoft', 'passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext'])),
   createdAt: z.string(),
-  createdBy: z
-    .union([
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['user']),
-        slug: z.string(),
-      }),
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service_account']),
-        slug: z.null(),
-      }),
-    ])
-    .nullable(),
+  createdBy: zActorRef.nullable(),
   updatedAt: z.string().nullable(),
-  updatedBy: z
-    .union([
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['user']),
-        slug: z.string(),
-      }),
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service_account']),
-        slug: z.null(),
-      }),
-    ])
-    .nullable(),
+  updatedBy: zActorRef.nullable(),
   organization: z
     .object({
       id: z.string(),
@@ -1116,43 +784,9 @@ export const zConnection = z.object({
     }),
   ]),
   createdAt: z.string(),
-  createdBy: z
-    .union([
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['user']),
-        slug: z.string(),
-      }),
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service_account']),
-        slug: z.null(),
-      }),
-    ])
-    .nullable(),
+  createdBy: zActorRef.nullable(),
   updatedAt: z.string().nullable(),
-  updatedBy: z
-    .union([
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['user']),
-        slug: z.string(),
-      }),
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service_account']),
-        slug: z.null(),
-      }),
-    ])
-    .nullable(),
+  updatedBy: zActorRef.nullable(),
 });
 
 export const zListAttachmentsPath = z.object({
@@ -2874,24 +2508,7 @@ export const zListMyInvitationsResponse = z.object({
         createdAt: z.string(),
         createdBy: zActorRef,
         updatedAt: z.string().nullable(),
-        updatedBy: z
-          .union([
-            z.object({
-              id: z.string(),
-              name: z.string(),
-              thumbnailUrl: z.string().nullable(),
-              kind: z.enum(['user']),
-              slug: z.string(),
-            }),
-            z.object({
-              id: z.string(),
-              name: z.string(),
-              thumbnailUrl: z.string().nullable(),
-              kind: z.enum(['service_account']),
-              slug: z.null(),
-            }),
-          ])
-          .nullable(),
+        updatedBy: zActorRef.nullable(),
         id: z.uuid(),
         tenantId: z.string().max(24),
         channelType: z.enum(['organization']),

@@ -5,8 +5,8 @@ import type { ReactNode } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { locales } from '~/lib/i18n-locales';
 import { ExportConfirmStop, ExportForm, ExportPacked, ExportRunning, ExportSaved } from '~/modules/bundle/on-demand/export-dialog';
-import type { EntityRoute } from '~/modules/navigation/types';
 import { withApp } from '~/stories/with-app';
+import type { EntityRoute } from '~/utils/channel-route';
 
 const name = 'Sleek Aluminum Car P5brlw 2026-12-01';
 const noGaps = { filesLeftOut: 0, failedRows: 0 };

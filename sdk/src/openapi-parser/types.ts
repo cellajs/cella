@@ -4,10 +4,6 @@ import type { OpenApiTagKind } from '../../../backend/src/core/openapi-tag-regis
 /** JSON Schema 2020-12 with OpenAPI v3.1 extensions, re-exported as a stable alias for the parser. */
 export type OpenApiSchema = JSONSchemaDraft2020_12.Document;
 
-export type OpenApiParameter = OpenAPIV3_1.ParameterObject;
-
-export type OpenApiRequestBody = OpenAPIV3_1.RequestBodyObject;
-
 export type OpenApiResponseObject = OpenAPIV3_1.ResponseObject;
 
 export type OpenApiReferenceObject = OpenAPIV3_1.ReferenceObject;

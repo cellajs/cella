@@ -3,13 +3,15 @@ import { z } from '@hono/zod-openapi';
 import { type JWTPayload, SignJWT } from 'jose';
 import { AppError } from '#/core/error';
 import { maxLength } from '#/db/utils/constraints';
-import { guardedFetch, isFetchableUrl, parseJson } from '#/lib/guarded-fetch';
+import { type GuardedFetchInit, guardedFetch, isFetchableUrl, parseJson } from '#/lib/guarded-fetch';
 import { lisRoleUri, ltiClaims, ltiNrps, ltiTestUserRole } from '#/lib/lti-vocabulary';
 import { connectionSigningKey } from '#/modules/auth/flows/lti/helpers/connection-key';
-import type { PlatformFetchOpts } from '#/modules/auth/flows/lti/helpers/platform-fetch';
 import type { LtiImportIssue } from '#/modules/auth/flows/lti/lti-contexts-db';
 import { ltiIdSchema, profileClaim } from '#/modules/auth/flows/lti/lti-schema';
 import type { LtiConnection } from '#/modules/connections/connections-db';
+
+/** Tests point `resolve` and `transport` at a fake platform; production leaves both to the guarded fetch. */
+export type PlatformFetchOpts = Pick<GuardedFetchInit, 'resolve' | 'transport'>;
 
 /** Fetch options of a member read, and a `signal` that aborts the read, also mid-page. */
 export type ReadLtiMembersOpts = PlatformFetchOpts & { signal?: AbortSignal };
