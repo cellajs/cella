@@ -13,7 +13,7 @@ import {
   findChannelsMinimal,
   findUsersMinimal,
   findVerifiedRecipients,
-  stampNotificationsMailed,
+  stampNotificationsEmailed,
   type WrittenNotification,
 } from '#/modules/notification/notification-queries';
 import { findContextNames } from '#/modules/notification/notification-sources';
@@ -26,8 +26,8 @@ const excerptLength = 250;
 const dbCtx = { var: { db: baseDb } };
 
 /**
- * Mails the `instantEmailKinds` rows to each recipient with a verified address who keeps that category on.
- * Only a mailed row is stamped `mailedAt`: any other row, a failed send included, stays for the digest.
+ * Emails the `instantEmailKinds` rows to each recipient with a verified address who keeps that category on.
+ * Only an emailed row is stamped `mailedAt`: any other row, a failed send included, stays for the digest.
  */
 export async function sendInstantEmails(rows: WrittenNotification[], subjects: Map<string, NotificationSubjectRow>): Promise<void> {
   const kinds = instantEmailKinds();
@@ -36,19 +36,19 @@ export async function sendInstantEmails(rows: WrittenNotification[], subjects: M
 
   const recipients = await findVerifiedRecipients(dbCtx, { userIds: instant.map((row) => row.userId) });
   const byUser = new Map(recipients.map((row) => [row.id, row]));
-  const mailable = instant.filter((row) => {
+  const sendable = instant.filter((row) => {
     const user = byUser.get(row.userId);
     return row.kind === 'mention' ? user?.mentionEmails : user?.commentEmails;
   });
-  if (mailable.length === 0) return;
+  if (sendable.length === 0) return;
 
-  const actors = await findUsersMinimal(dbCtx, { userIds: mailable.map((row) => row.actorId).filter((id): id is string => id !== null) });
-  const channels = await findChannelsMinimal(dbCtx, { channelIds: mailable.map((row) => row.channelId) });
-  const contextNames = await findContextNames(mailable.map((row) => ({ ...row, id: row.contextId })));
+  const actors = await findUsersMinimal(dbCtx, { userIds: sendable.map((row) => row.actorId).filter((id): id is string => id !== null) });
+  const channels = await findChannelsMinimal(dbCtx, { channelIds: sendable.map((row) => row.channelId) });
+  const contextNames = await findContextNames(sendable.map((row) => ({ ...row, id: row.contextId })));
 
-  let mailed = 0;
+  let emailed = 0;
 
-  for (const notification of mailable) {
+  for (const notification of sendable) {
     const user = byUser.get(notification.userId);
     const subject = subjects.get(notification.subjectId);
     if (!user || !subject) continue;
@@ -77,15 +77,15 @@ export async function sendInstantEmails(rows: WrittenNotification[], subjects: M
           { ...recipient, unsubscribeLink: buildUnsubscribeLink(user.id, 'comment') },
         ]);
       }
-      // Per send: a process that stops in the loop leaves only the row in flight for the digest to mail again.
-      await stampNotificationsMailed(dbCtx, { ids: [notification.id] });
-      mailed++;
+      // Per send: a process that stops in the loop leaves only the row in flight for the digest to email again.
+      await stampNotificationsEmailed(dbCtx, { ids: [notification.id] });
+      emailed++;
     } catch (err) {
       log.error('Instant notification email or its stamp failed', { err, notificationId: notification.id });
     }
   }
 
-  if (mailed > 0) log.info('Instant notification emails sent', { count: mailed });
+  if (emailed > 0) log.info('Instant notification emails sent', { count: emailed });
 }
 
 /** A block document flattens to plain text; legacy HTML passes through. */

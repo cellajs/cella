@@ -130,14 +130,14 @@ export const config = {
    * `retention.demoTenantDays`.
    */
   tenantKinds: {
-    live: { listed: true, counted: true, invitations: true, publicSharing: true, operatorMails: true },
-    test: { listed: false, counted: false, invitations: true, publicSharing: true, operatorMails: false },
+    live: { listed: true, counted: true, invitations: true, publicSharing: true, operatorEmails: true },
+    test: { listed: false, counted: false, invitations: true, publicSharing: true, operatorEmails: false },
     demo: {
       listed: false,
       counted: false,
       invitations: false,
       publicSharing: false,
-      operatorMails: false,
+      operatorEmails: false,
       restrictions: { quotas: { attachment: 1 } },
     },
   },

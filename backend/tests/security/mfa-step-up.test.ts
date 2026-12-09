@@ -6,7 +6,7 @@ import { baseDb as db } from '#/db/db';
 import type { StepUpProof } from '#/modules/auth/core/strategies';
 import { totpsTable } from '#/modules/auth/flows/totps/totps-db';
 import { usersTable } from '#/modules/user/user-db';
-import { createTotpUser, expectRefusal, insertPasskey, mailsTo } from '../helpers';
+import { createTotpUser, emailsTo, expectRefusal, insertPasskey } from '../helpers';
 import { createAppClient } from '../test-client';
 import { clearSecurityTestData, passkeysOf } from './helpers';
 import { insertStaleSession, insertSteppedUpSession } from './session-helpers';
@@ -42,14 +42,14 @@ describe('MFA toggle step-up', async () => {
     expect(await mfaRequiredOf(user.id)).toBe(false);
   });
 
-  it('mails an MFA change once, to the request that made it', async () => {
+  it('emails an MFA change once, to the request that made it', async () => {
     const { user, headers } = await totpUserWithSession(true);
-    const disabledMails = () => mailsTo(user.email).filter(({ statics }) => statics.type === 'mfa-disabled');
+    const disabledEmails = () => emailsTo(user.email).filter(({ statics }) => statics.type === 'mfa-disabled');
 
-    // The second request finds MFA already off and answers 200 too; only the first sends a mail.
+    // The second request finds MFA already off and answers 200 too; only the first sends an email.
     expect((await call(toggleMfa, { body: { mfaRequired: false }, headers })).response.status).toBe(200);
     expect((await call(toggleMfa, { body: { mfaRequired: false }, headers })).response.status).toBe(200);
-    expect(disabledMails()).toHaveLength(1);
+    expect(disabledEmails()).toHaveLength(1);
   });
 
   // MFA keeps two factors to replace a lost factor: deleting either while MFA is on would switch MFA off unasked.

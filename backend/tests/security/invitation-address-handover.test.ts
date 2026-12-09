@@ -6,7 +6,7 @@ import { baseDb as db } from '#/db/db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { emailsTable } from '#/modules/user/emails-db';
 import { defaultHeaders } from '../fixtures';
-import { CookieJar, createTestOrganization, createTestSession, createTestUser, expectRefusal, mailedLink, openHeldLink } from '../helpers';
+import { CookieJar, createTestOrganization, createTestSession, createTestUser, emailedLink, expectRefusal, openHeldLink } from '../helpers';
 import { createInvitation } from '../invitations/helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
@@ -36,7 +36,7 @@ describe('invitation address handover', async () => {
     await expectRefusal(await call(acceptInvitationToken, asVictim()), 403, 'invitation_address_unproven');
     expect((await call(confirmInvitationAddress, asVictim())).response.status).toBe(204);
 
-    await openInvitation(mailedLink('confirmUrl').token);
+    await openInvitation(emailedLink('confirmUrl').token);
     expect((await call(acceptInvitationToken, asVictim())).response.status).toBe(200);
     expect(await db.select().from(membershipsTable).where(eq(membershipsTable.userId, victim.id))).toHaveLength(1);
     expect(await db.select().from(emailsTable).where(eq(emailsTable.email, planted))).toEqual([]);
@@ -46,7 +46,7 @@ describe('invitation address handover', async () => {
     const asked = await call(sendMagicLink, { body: { email: planted }, headers: defaultHeaders });
     expect(asked.response.status).toBe(204);
     attackerBrowser.absorb(asked.response);
-    const { token } = await vi.waitFor(() => mailedLink('magicLinkUrl'));
+    const { token } = await vi.waitFor(() => emailedLink('magicLinkUrl'));
     const opened = await call(openLinkToken, { path: { kind: 'magic', token }, headers: { ...defaultHeaders, Cookie: attackerBrowser.header() } });
     attackerBrowser.absorb(opened.response);
 

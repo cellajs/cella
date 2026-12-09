@@ -983,11 +983,11 @@ describe('OAuth grants', async () => {
       expect(await grantRowsOf(ctx.member.id)).toEqual([]);
 
       // An emailed code proves presence, not the second factor a grant needs.
-      const viaMail = await authorizationCode(oauth.issuer, {
+      const viaEmail = await authorizationCode(oauth.issuer, {
         ...authorization(ctx),
         sessionCookie: (await stampSteppedUp(ctx.member, stale, 'email')).cookie,
       });
-      expect(viaMail.failure).toMatchObject({ status: 403, body: { type: 'step_up_required' } });
+      expect(viaEmail.failure).toMatchObject({ status: 403, body: { type: 'step_up_required' } });
 
       // Positive control: the same session once stepped up with the member's passkey gets its code.
       const granted = await authorizationCode(oauth.issuer, {

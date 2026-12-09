@@ -43,18 +43,18 @@ export const findNewDevices = async (ctx: DbContext, { userId, createdAfter }: F
     .where(and(eq(devicesTable.userId, userId), gt(devicesTable.createdAt, createdAfter), gt(devicesTable.createdAt, oldestCreatedAt)));
 };
 
-interface CountMailedDevicesOpts {
+interface CountEmailedDevicesOpts {
   userId: string;
-  /** Count mails sent after this ISO timestamp. */
+  /** Count emails sent after this ISO timestamp. */
   since: string;
 }
 
-/** How many new sign-in mails went out to the user since `since`. */
-export const countMailedDevices = async (ctx: DbContext, { userId, since }: CountMailedDevicesOpts) =>
+/** How many new sign-in emails went out to the user since `since`. */
+export const countEmailedDevices = async (ctx: DbContext, { userId, since }: CountEmailedDevicesOpts) =>
   ctx.var.db.$count(devicesTable, and(eq(devicesTable.userId, userId), gt(devicesTable.mailedAt, since)));
 
-/** Stamps the moment a new sign-in mail went out for this device row. */
-export const stampDeviceMailed = async (ctx: DbContext, { userId, deviceIdHash }: { userId: string; deviceIdHash: string }) => {
+/** Stamps the moment a new sign-in email went out for this device row. */
+export const stampDeviceEmailed = async (ctx: DbContext, { userId, deviceIdHash }: { userId: string; deviceIdHash: string }) => {
   await ctx.var.db
     .update(devicesTable)
     .set({ mailedAt: getIsoDate() })

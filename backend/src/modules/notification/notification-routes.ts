@@ -66,7 +66,7 @@ export const notificationRoutes = createXRoutes(['notifications', 'cella'], {
     xGuard: [publicGuard],
     summary: 'Open an unsubscribe link',
     description:
-      'Redirects an unsubscribe link from an email to the page that asks to confirm it, and changes nothing: mail scanners ' +
+      'Redirects an unsubscribe link from an email to the page that asks to confirm it, and changes nothing: email scanners ' +
       'and link previews open links on their own. No auth.',
     request: { query: unsubscribeQuerySchema },
     responses: { 302: { description: 'Redirect to confirmation', headers: locationSchema } },
@@ -79,7 +79,7 @@ export const notificationRoutes = createXRoutes(['notifications', 'cella'], {
     summary: 'Unsubscribe from a notification category',
     description:
       'Turns off one email category. The token identifies the user and the category, so unsubscribing from the digest ' +
-      "leaves other email untouched. The confirmation page and a mail client's one-click unsubscribe (RFC 8058) post here. No auth.",
+      "leaves other email untouched. The confirmation page and an email client's one-click unsubscribe (RFC 8058) post here. No auth.",
     request: { query: unsubscribeQuerySchema },
     responses: { 204: { description: 'Category turned off' }, ...errors(403, 404) },
   }),

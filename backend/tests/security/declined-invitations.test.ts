@@ -9,7 +9,7 @@ import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { markEmailVerified } from '#/modules/user/operations/email-proof';
 import { getIsoDate } from '#/utils/iso-date';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
-import { createTestOrganization, createTestSession, createTestUser, expectRefusal, mailsTo } from '../helpers';
+import { createTestOrganization, createTestSession, createTestUser, emailsTo, expectRefusal } from '../helpers';
 import { createInvitation, inviteToOrganization } from '../invitations/helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
@@ -122,7 +122,7 @@ describe('Rejected invitations', async () => {
     const invited = await inviteToOrganization(organization, [email], memberRole, admin.sessionCookie);
     expect(invited.response.status).toBe(200);
     expect(invited.data).toMatchObject({ outcomes: [{ email, outcome: 'declined', declinedAt: expect.any(String) }] });
-    expect(mailsTo(email)).toEqual([]);
+    expect(emailsTo(email)).toEqual([]);
     expect(await declinedAtOf(declined.inactiveMembership.id)).not.toBeNull();
 
     // Withdrawing the declined row is refused: the next invite would start a fresh invitation.

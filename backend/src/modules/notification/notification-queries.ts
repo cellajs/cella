@@ -27,7 +27,7 @@ import { getIsoDate } from '#/utils/iso-date';
 import { pick } from '#/utils/pick';
 
 /**
- * A recipient who left the organization, unless they hold system power, sees no inbox row, digest line or mail from it.
+ * A recipient who left the organization, unless they hold system power, sees no inbox row, digest line or email from it.
  * Each read checks per row what a member may read inside the organization.
  */
 const recipientStillBelongs = () => sql`(
@@ -262,7 +262,7 @@ interface UserIdsOpts {
   userIds: string[];
 }
 
-/** Recipients with a verified address and their instant mail settings; others get the in-app notification only. */
+/** Recipients with a verified address and their instant email settings; others get the in-app notification only. */
 export async function findVerifiedRecipients(ctx: DbContext, { userIds }: UserIdsOpts) {
   if (userIds.length === 0) return [];
 
@@ -294,8 +294,8 @@ export async function findUsersMinimal(ctx: DbContext, { userIds }: UserIdsOpts)
   return new Map(rows.map((row) => [row.id, { ...toMinimalBase('user', row), givenName: row.givenName }]));
 }
 
-/** Stamps the rows whose instant mail went out, so the digest does not repeat them. */
-export async function stampNotificationsMailed(ctx: DbContext, { ids }: { ids: string[] }): Promise<void> {
+/** Stamps the rows whose instant email went out, so the digest does not repeat them. */
+export async function stampNotificationsEmailed(ctx: DbContext, { ids }: { ids: string[] }): Promise<void> {
   if (ids.length === 0) return;
   await ctx.var.db.update(notificationsTable).set({ mailedAt: getIsoDate() }).where(inArray(notificationsTable.id, ids));
 }

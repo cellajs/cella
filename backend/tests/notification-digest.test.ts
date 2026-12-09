@@ -7,7 +7,7 @@ import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { notificationPreferencesTable, notificationsTable } from '#/modules/notification/notification-db';
 import { runDigest } from '#/modules/notification/operations/run-digest';
 import { adminRole, defaultHeaders } from './fixtures';
-import { adminDb, failNextMailSend, mailsTo } from './helpers';
+import { adminDb, emailsTo, failNextEmailSend } from './helpers';
 import { attachmentBody, seedAttachmentHome } from './hierarchy-helpers';
 import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant } from './security/helpers';
 import { createAppClient } from './test-client';
@@ -73,31 +73,31 @@ describe('Weekly digest by default', async () => {
   it('skips a user without a preferences row on a weekday that is not the weekly one', async () => {
     expect(await preferencesOf(member.id)).toBeUndefined();
     await runDigest(nextNoonOn(4));
-    expect(mailsTo(member.email)).toEqual([]);
+    expect(emailsTo(member.email)).toEqual([]);
   });
 
-  it('stamps no run when the digest mail fails, so the next tick sends it', async () => {
-    failNextMailSend();
+  it('stamps no run when the digest email fails, so the next tick sends it', async () => {
+    failNextEmailSend();
     await runDigest(nextNoonOn(5));
 
-    expect(mailsTo(member.email)).toHaveLength(1);
+    expect(emailsTo(member.email)).toHaveLength(1);
     expect(await preferencesOf(member.id)).toBeUndefined();
   });
 
-  it('mails the weekly digest to a user without a preferences row and stamps the run on a new row', async () => {
+  it('emails the weekly digest to a user without a preferences row and stamps the run on a new row', async () => {
     expect(await preferencesOf(member.id)).toBeUndefined();
     const friday = nextNoonOn(5);
     await runDigest(friday);
 
-    const [digest] = mailsTo(member.email);
+    const [digest] = emailsTo(member.email);
     const sectionsHtml = digest && 'sectionsHtml' in digest.recipient ? String(digest.recipient.sectionsHtml) : '';
     expect(sectionsHtml).toContain('Weekly item');
     const preferences = await preferencesOf(member.id);
     expect(preferences?.digest).toBe('weekly');
     expect(preferences?.lastDigestAt).not.toBeNull();
 
-    // A user with nothing undigested is not due: the run neither mails nor stamps that user.
-    expect(mailsTo(idle.email)).toEqual([]);
+    // A user with nothing undigested is not due: the run neither emails nor stamps that user.
+    expect(emailsTo(idle.email)).toEqual([]);
     expect(await preferencesOf(idle.id)).toBeUndefined();
   });
 });
@@ -118,7 +118,7 @@ describe('Digest window', async () => {
   thisRun.setUTCDate(thisRun.getUTCDate() - 1);
   const lastRun = new Date(thisRun.getTime() - 24 * hour);
 
-  const sectionsTo = (email: string) => mailsTo(email).map(({ recipient }) => ('sectionsHtml' in recipient ? String(recipient.sectionsHtml) : ''));
+  const sectionsTo = (email: string) => emailsTo(email).map(({ recipient }) => ('sectionsHtml' in recipient ? String(recipient.sectionsHtml) : ''));
 
   beforeAll(async () => {
     tenant = await createTestTenant(call, 'digest-window');

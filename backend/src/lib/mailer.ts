@@ -119,7 +119,7 @@ async function sendBatch({ subject, html, versions, replyTo, htmlParams, headers
 /** An anonymous account's address ends in `.invalid`, which RFC 2606 reserves for names that resolve nowhere. */
 const isUndeliverable = (email: string) => email.toLowerCase().endsWith('.invalid');
 
-/** Sends the app's mail through Brevo's transactional API. */
+/** Sends the app's email through Brevo's transactional API. */
 export const mailer = {
   /** False without a Brevo key, which makes every send a no-op. */
   enabled: !!env.BREVO_API_KEY,

@@ -58,8 +58,8 @@ export async function expectRefusal(answer: Answer, status: number, type: string
   expect({ status: actual, type: (body as { type?: unknown } | undefined)?.type }, label).toEqual({ status, type });
 }
 
-/** Every mail the app handed the mailer in this test, one per recipient, in the order sent. */
-export const sentMails = () =>
+/** Every email the app handed the mailer in this test, one per recipient, in the order sent. */
+export const sentEmails = () =>
   vi.mocked(mailer.sendEmails).mock.calls.flatMap(([template, statics, recipients]) =>
     recipients.map((recipient) => ({
       template,
@@ -68,25 +68,25 @@ export const sentMails = () =>
     })),
   );
 
-export const mailsTo = (email: string) => sentMails().filter(({ recipient }) => recipient.email === email);
+export const emailsTo = (email: string) => sentEmails().filter(({ recipient }) => recipient.email === email);
 
-/** Waits for mail sent after the response: a loaded runner can take longer than `vi.waitFor`'s default second. */
-export const waitForMail = (assert: () => void) => vi.waitFor(assert, { timeout: 10_000 });
+/** Waits for email sent after the response: a loaded runner can take longer than `vi.waitFor`'s default second. */
+export const waitForEmail = (assert: () => void) => vi.waitFor(assert, { timeout: 10_000 });
 
-/** Sends this test's mail through the real Brevo path and fails its next request like an unreachable Brevo. */
-export const failNextMailSend = () => {
+/** Sends this test's email through the real Brevo path and fails its next request like an unreachable Brevo. */
+export const failNextEmailSend = () => {
   onTestFinished(overrideConfig(env, { BREVO_API_KEY: 'test-brevo-key' }));
   vi.mocked(fetch).mockRejectedValueOnce(new TypeError('fetch failed'));
 };
 
-/** Ends the window of every bucket under `keyPrefix`; mail caps keep their buckets across tests and runs. */
+/** Ends the window of every bucket under `keyPrefix`; email caps keep their buckets across tests and runs. */
 export const endRateLimitWindows = (keyPrefix: string) => adminDb.delete(rateLimitsTable).where(like(rateLimitsTable.key, `${keyPrefix}:%`));
 
-/** The link at `key` in the last mail (or the last mail to `email`) and the raw token at its end. */
-export function mailedLink(key: string, email?: string) {
-  const last = (email ? mailsTo(email) : sentMails()).at(-1);
+/** The link at `key` in the last email (or the last email to `email`) and the raw token at its end. */
+export function emailedLink(key: string, email?: string) {
+  const last = (email ? emailsTo(email) : sentEmails()).at(-1);
   const url = last?.statics[key] ?? last?.recipient[key];
-  if (typeof url !== 'string') throw new Error(`The last mail carries no ${key}`);
+  if (typeof url !== 'string') throw new Error(`The last email carries no ${key}`);
   const token = url.split('/').at(-1) ?? '';
   expect(token, url).not.toBe('');
   return { url, token };

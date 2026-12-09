@@ -14,8 +14,8 @@ import {
   createSystemAdminUser,
   createTestOrganization,
   createTestSession,
-  mailedLink,
-  sentMails,
+  emailedLink,
+  sentEmails,
 } from '../helpers';
 import { clearSecurityTestData } from './helpers';
 
@@ -38,7 +38,7 @@ const emailSettings = async (userId: string) => {
   return { ...user, ...preferences };
 };
 
-/** Opens an unsubscribe link the way a reader, a mail scanner or a link preview does. */
+/** Opens an unsubscribe link the way a reader, an email scanner or a link preview does. */
 const openLink = async (link: string) => {
   const { baseApp } = await import('#/routes');
   const response = await baseApp.request(link.replace(appConfig.apiUrl, ''), { headers: defaultHeaders });
@@ -87,9 +87,9 @@ describe('Unsubscribe links', () => {
     expect([await emailSettings(owner.id), await emailSettings(other.id)]).toEqual(before);
   });
 
-  it("must not refuse a recipient's one-click unsubscribe via other recipients' dead links from the same mail provider", async () => {
+  it("must not refuse a recipient's one-click unsubscribe via other recipients' dead links from the same email provider", async () => {
     const reader = await signUp('one-click-reader');
-    // A mail provider posts every recipient's one-click from a few addresses, dead links included.
+    // An email provider posts every recipient's one-click from a few addresses, dead links included.
     const provider = `198.51.${Math.floor(Math.random() * 256)}.${1 + Math.floor(Math.random() * 254)}`;
     const deadLink = linkFor(reader.id, 'digest', '0'.repeat(64));
 
@@ -109,7 +109,7 @@ describe('Unsubscribe links', () => {
       await adminDb.insert(notificationPreferencesTable).values({ userId: owner.id });
       const link = buildUnsubscribeLink(owner.id, category);
 
-      // Mail scanners and link previews open links on their own: opening leads to the confirmation page only.
+      // Email scanners and link previews open links on their own: opening leads to the confirmation page only.
       const opened = await openLink(link);
       expect(opened.status, category).toBe(302);
       expect(opened.location.pathname, category).toBe('/auth/unsubscribe');
@@ -124,7 +124,7 @@ describe('Unsubscribe links', () => {
     }
   });
 
-  it('must not skip a member who signed up long ago, and must not mail one who unsubscribed', async () => {
+  it('must not skip a member who signed up long ago, and must not email one who unsubscribed', async () => {
     const organization = await createTestOrganization();
     const member = async (label: string, newsletter: boolean) => {
       const user = await createOrganizationAdminUser(`${label}@example.test`, organization.id, memberRole, organization.tenantId);
@@ -143,11 +143,11 @@ describe('Unsubscribe links', () => {
     });
     expect(response.status).toBe(204);
 
-    // The reader, who holds no row anywhere, is mailed; the member who unsubscribed is not.
-    expect(sentMails().map(({ recipient }) => recipient.email)).toEqual([reader.email]);
+    // The reader, who holds no row anywhere, is emailed; the member who unsubscribed is not.
+    expect(sentEmails().map(({ recipient }) => recipient.email)).toEqual([reader.email]);
 
-    // Positive control: the link in the mail turns the reader's newsletter off.
-    expect((await postLink(mailedLink('unsubscribeLink').url)).status).toBe(204);
+    // Positive control: the link in the email turns the reader's newsletter off.
+    expect((await postLink(emailedLink('unsubscribeLink').url)).status).toBe(204);
     expect(await emailSettings(reader.id)).toEqual({ newsletter: false });
   });
 });

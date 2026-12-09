@@ -14,7 +14,7 @@ import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { identitiesTable } from '#/modules/user/identities-db';
 import { usersTable } from '#/modules/user/user-db';
 
-/** An OAuth sign-up: no account exists until its mailed link is clicked and the provider account signs in again. */
+/** An OAuth sign-up: no account exists until its emailed link is clicked and the provider account signs in again. */
 export type PendingSignUp = {
   /** The OAuth provider's slug. */
   provider: string;

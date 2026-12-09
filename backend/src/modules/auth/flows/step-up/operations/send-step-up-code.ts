@@ -9,9 +9,9 @@ import { log } from '#/utils/logger';
 import { stepUpEmail } from '../../../../../../emails';
 
 /**
- * Mails a code that steps up this session only, within ten minutes; the mail names the browser that asked.
- * @throws AppError 400 `invalid_request` when the user may not step up by mail, 409 `resource_already_exists` with no
- *   mail when a concurrent request issued the session's code first.
+ * Emails a code that steps up this session only, within ten minutes; the email names the browser that asked.
+ * @throws AppError 400 `invalid_request` when the user may not step up by email, 409 `resource_already_exists` with no
+ *   email when a concurrent request issued the session's code first.
  */
 export const sendStepUpCodeOp = async (ctx: Context<Env>) => {
   const { user, session } = ctx.var;

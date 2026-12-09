@@ -13,7 +13,7 @@ import type { EmailTemplateDef } from '../../emails/types';
 const maxTries = 3;
 // Waits before the second and the third try, unless a 429 names its own wait.
 const retryWaitsMs = [1000, 3000];
-// A 429 that asks for longer goes to the mail at once: the operator hears sooner that way.
+// A 429 that asks for longer goes to email at once: the operator hears sooner that way.
 const maxRetryAfterMs = 10_000;
 
 interface SystemRoom {
@@ -83,8 +83,8 @@ async function post(room: SystemRoom, content: object): Promise<string | null> {
 }
 
 /**
- * Tells the operator in the system room, or mails `company.email` when there is no room, no chat text or a failed post.
- * @throws What the mailer throws when the mail fails too.
+ * Tells the operator in the system room, or emails `company.email` when there is no room, no chat text or a failed post.
+ * @throws What the mailer throws when the email fails too.
  */
 export async function sendToSystemRoom<TStatic extends DeliveryNoteStatic>(
   template: EmailTemplateDef<TStatic>,
@@ -92,11 +92,11 @@ export async function sendToSystemRoom<TStatic extends DeliveryNoteStatic>(
   replyTo?: string,
 ): Promise<void> {
   const lng = appConfig.defaultLanguageCode;
-  const mail = (mailStatics: TStatic) => mailer.sendEmails(template, mailStatics, [{ email: appConfig.company.email, lng }], replyTo);
+  const sendEmail = (emailStatics: TStatic) => mailer.sendEmails(template, emailStatics, [{ email: appConfig.company.email, lng }], replyTo);
 
   const room = systemRoom();
   const { chat } = template;
-  if (!room || !chat) return mail(statics);
+  if (!room || !chat) return sendEmail(statics);
 
   let reason: string | null;
   try {
@@ -108,8 +108,8 @@ export async function sendToSystemRoom<TStatic extends DeliveryNoteStatic>(
   }
   if (!reason) return;
 
-  log.warn('System room send failed', { reason, fallback: 'mail' });
-  await mail({ ...statics, deliveryNote: i18n.t('backend:email.delivery_note', { reason, lng }) });
+  log.warn('System room send failed', { reason, fallback: 'email' });
+  await sendEmail({ ...statics, deliveryNote: i18n.t('backend:email.delivery_note', { reason, lng }) });
 }
 
 /** Connects at boot, logging early whether the room takes messages; never throws. */

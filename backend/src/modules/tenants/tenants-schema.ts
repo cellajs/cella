@@ -20,7 +20,7 @@ const rateLimitsSchema = z.object({
   apiPointsPerHour: capSchema.describe(
     'Max API points per hour per actor within this tenant (`unlimited` = no tenant limit; the global safety ceiling still applies)',
   ),
-  invitationEmailsPerDay: capSchema.describe('Max invitation mails per day the tenant sends, new and resent alike'),
+  invitationEmailsPerDay: capSchema.describe('Max invitation emails per day the tenant sends, new and resent alike'),
 });
 
 const quotasSchema = z

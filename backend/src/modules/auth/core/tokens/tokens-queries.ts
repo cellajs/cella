@@ -76,7 +76,7 @@ export const findSystemInvitationTokens = async (ctx: DbContext, { emails }: { e
       and(inArray(tokensTable.email, emails), eq(tokensTable.kind, 'invitation'), isNull(tokensTable.invitationId), isNull(tokensTable.redeemedAt)),
     );
 
-/** An answered or claimed invitation goes on in the app. Its mailed links have no further use. */
+/** An answered or claimed invitation goes on in the app. Its emailed links have no further use. */
 export const deleteInvitationTokens = async (ctx: DbContext, { invitationIds }: { invitationIds: string[] }) => {
   if (!invitationIds.length) return;
   await ctx.var.db.delete(tokensTable).where(inArray(tokensTable.invitationId, invitationIds));

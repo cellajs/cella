@@ -1053,7 +1053,7 @@ export const getMfaChallenge = <ThrowOnError extends boolean = true>(
 /**
  * Open a link token
  *
- * Opens an emailed link of a link-carried token kind and redirects to the app. A magic link signs in once, in the browser that asked for it. An invitation or a provider address verification is held in this browser for its confirm page, which redeems it (`redeemLinkToken`), so a mail scanner that fetches the link uses up nothing; one this browser redeemed before goes on at once.
+ * Opens an emailed link of a link-carried token kind and redirects to the app. A magic link signs in once, in the browser that asked for it. An invitation or a provider address verification is held in this browser for its confirm page, which redeems it (`redeemLinkToken`), so an email scanner that fetches the link uses up nothing; one this browser redeemed before goes on at once.
  *
  * **GET /auth/invoke-token/{kind}/{token}** ·· [openLinkToken](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/invoke-token/{kind}/{token}) ·· _auth · cella_
  *
@@ -1137,7 +1137,7 @@ export const acceptInvitationToken = <ThrowOnError extends boolean = true>(
 /**
  * Confirm the invited address
  *
- * Mails the address the invitation in the single-use token session went to a new link for the signed-in account. The new link replaces the older ones; opened from that inbox, it lets the account accept, and the address stays off the account. An account without a proven address claims none (403 `anonymous_account`).
+ * Emails the address the invitation in the single-use token session went to a new link for the signed-in account. The new link replaces the older ones; opened from that inbox, it lets the account accept, and the address stays off the account. An account without a proven address claims none (403 `anonymous_account`).
  *
  * **POST /auth/confirm-invitation-address** ·· [confirmInvitationAddress](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/confirm-invitation-address) ·· _auth · cella_
  *
@@ -1272,7 +1272,7 @@ export const revokeMySessions = <ThrowOnError extends boolean = true>(
 /**
  * Sign a user out everywhere
  *
- * Ends every session of the user and every app they consented to, for a person locked out or whose account is compromised. The rows stay revoked for their sessions list, every stream they hold closes, and the person is mailed. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.
+ * Ends every session of the user and every app they consented to, for a person locked out or whose account is compromised. The rows stay revoked for their sessions list, every stream they hold closes, and the person is emailed. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.
  *
  * **DELETE /auth/users/{userId}/sessions** ·· [revokeUserSessions](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/users/{userId}/sessions) ·· _auth · cella_
  *
@@ -1293,7 +1293,7 @@ export const revokeUserSessions = <ThrowOnError extends boolean = true>(
 /**
  * Remove a user's lost factor
  *
- * Removes every passkey, or the authenticator app, of the user, for a person who lost them. When MFA is on and a required method is now gone, MFA turns off. The person is mailed about the removal, and about MFA when it turned off. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.
+ * Removes every passkey, or the authenticator app, of the user, for a person who lost them. When MFA is on and a required method is now gone, MFA turns off. The person is emailed about the removal, and about MFA when it turned off. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.
  *
  * **DELETE /auth/users/{userId}/factors/{factor}** ·· [removeUserFactor](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/users/{userId}/factors/{factor}) ·· _auth · cella_
  *
@@ -1315,7 +1315,7 @@ export const removeUserFactor = <ThrowOnError extends boolean = true>(
 /**
  * Send magic link
  *
- * Sends a magic link sign-in email to the specified address. Returns 204 whether or not the address has an account. An account whose organization requires its institution's sign-in gets a mail pointing there; only a browser that signed in to that account gets 403 `sso_required` instead.
+ * Sends a magic link sign-in email to the specified address. Returns 204 whether or not the address has an account. An account whose organization requires its institution's sign-in gets an email pointing there; only a browser that signed in to that account gets 403 `sso_required` instead.
  *
  * **POST /auth/send-magic-link** ·· [sendMagicLink](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/send-magic-link) ·· _auth · cella_
  *
@@ -1816,7 +1816,7 @@ export const ssoCallback = <ThrowOnError extends boolean = true>(
 /**
  * Send an SSO recovery link
  *
- * For a browser whose institution sign-in was refused because an account already holds the asserted address or the institution does not prove it: mails a magic link to that address, which returns to the account page to connect the institution account. Takes no input; the browser holds the offer for ten minutes and spends it by asking.
+ * For a browser whose institution sign-in was refused because an account already holds the asserted address or the institution does not prove it: emails a magic link to that address, which returns to the account page to connect the institution account. Takes no input; the browser holds the offer for ten minutes and spends it by asking.
  *
  * **POST /auth/send-sso-recovery-link** ·· [sendSsoRecoveryLink](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/send-sso-recovery-link) ·· _auth · cella_
  *
@@ -2038,7 +2038,7 @@ export const getStepUp = <ThrowOnError extends boolean = true>(
 /**
  * Step up
  *
- * Proves the user is present on this session with a passkey assertion (to a step-up passkey challenge), a TOTP code of a factor they hold, or the code a step-up mail carried. The proof counts for ten minutes.
+ * Proves the user is present on this session with a passkey assertion (to a step-up passkey challenge), a TOTP code of a factor they hold, or the code a step-up email carried. The proof counts for ten minutes.
  *
  * **POST /auth/step-up** ·· [stepUp](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/step-up) ·· _auth · cella_
  *
@@ -3273,7 +3273,7 @@ export const getApiProtectedResourceMetadata = <ThrowOnError extends boolean = t
 /**
  * Invite members
  *
- * Invites addresses to a channel entity such as an organization and says per address what happened: a new invitation, the earlier one sent again at the role this invite names, with the caller as its sender, an organization member added at once, or a declined invitation or a member left out. An invitation the channel holds at a role the caller may not hand out is not sent again: its address comes back in `refusedEmails`. A declined invitation keeps its address from being invited again until the sweep removes it, `retention.declinedInvitationHoldDays` after the decline. A tenant mails an address at most once a day: an address it mailed within the day gets no mail and no new link, and the link it holds keeps working. Past the tenant's daily invitation mails (`invitationEmailsPerDay`) the request answers 429 and changes nothing. A created membership carries muted, hidden and display order only when it is the caller's own.
+ * Invites addresses to a channel entity such as an organization and says per address what happened: a new invitation, the earlier one sent again at the role this invite names, with the caller as its sender, an organization member added at once, or a declined invitation or a member left out. An invitation the channel holds at a role the caller may not hand out is not sent again: its address comes back in `refusedEmails`. A declined invitation keeps its address from being invited again until the sweep removes it, `retention.declinedInvitationHoldDays` after the decline. A tenant emails an address at most once a day: an address it emailed within the day gets no email and no new link, and the link it holds keeps working. Past the tenant's daily invitation emails (`invitationEmailsPerDay`) the request answers 429 and changes nothing. A created membership carries muted, hidden and display order only when it is the caller's own.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/members:invite** ·· [inviteMembers](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/POST/tenants/{tenantId}/organizations/{organizationId}/members:invite) ·· _memberships · cella_
  *
@@ -3452,7 +3452,7 @@ export const listInvitations = <ThrowOnError extends boolean = true>(
 /**
  * Resend pending invitation
  *
- * Re-sends the invitation email for a pending invitation, named by its own id; an invitation holding a token gets a fresh one, and one held in a draft channel waits for its publish. An address the tenant mailed within the day gets nothing, and the link it holds keeps working. Answers 204 alike for every pending invitation, and 429 past the tenant's daily invitation mails. Requires what sending it requires: update permission on the invited channel and the right to hand out its role; the public auth resend endpoint stays for invitees holding an expired token.
+ * Re-sends the invitation email for a pending invitation, named by its own id; an invitation holding a token gets a fresh one, and one held in a draft channel waits for its publish. An address the tenant emailed within the day gets nothing, and the link it holds keeps working. Answers 204 alike for every pending invitation, and 429 past the tenant's daily invitation emails. Requires what sending it requires: update permission on the invited channel and the right to hand out its role; the public auth resend endpoint stays for invitees holding an expired token.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/invitations/{invitationId}:resend** ·· [resendInvitation](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/POST/tenants/{tenantId}/organizations/{organizationId}/invitations/{invitationId}:resend) ·· _memberships · cella_
  *
@@ -3615,7 +3615,7 @@ export const updateNotificationPreferences = <ThrowOnError extends boolean = tru
 /**
  * Open an unsubscribe link
  *
- * Redirects an unsubscribe link from an email to the page that asks to confirm it, and changes nothing: mail scanners and link previews open links on their own. No auth.
+ * Redirects an unsubscribe link from an email to the page that asks to confirm it, and changes nothing: email scanners and link previews open links on their own. No auth.
  *
  * **GET /notifications/unsubscribe** ·· [openUnsubscribeLink](https://www.cellajs.com/docs/operations?operationTag=notifications#tag/notifications/GET/notifications/unsubscribe) ·· _notifications · cella_
  *
@@ -3637,7 +3637,7 @@ export const openUnsubscribeLink = <ThrowOnError extends boolean = true>(
 /**
  * Unsubscribe from a notification category
  *
- * Turns off one email category. The token identifies the user and the category, so unsubscribing from the digest leaves other email untouched. The confirmation page and a mail client's one-click unsubscribe (RFC 8058) post here. No auth.
+ * Turns off one email category. The token identifies the user and the category, so unsubscribing from the digest leaves other email untouched. The confirmation page and an email client's one-click unsubscribe (RFC 8058) post here. No auth.
  *
  * **POST /notifications/unsubscribe** ·· [unsubscribeNotifications](https://www.cellajs.com/docs/operations?operationTag=notifications#tag/notifications/POST/notifications/unsubscribe) ·· _notifications · cella_
  *

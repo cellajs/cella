@@ -19,7 +19,7 @@ import { sendNotificationPush } from '#/modules/push/push-sender';
 import { materializeDescriptionOp } from '#/modules/yjs/operations/materialize-description';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { adminRole, defaultHeaders, overrideConfig } from './fixtures';
-import { createTestUser, failNextMailSend, mailsTo, sentMails } from './helpers';
+import { createTestUser, emailsTo, failNextEmailSend, sentEmails } from './helpers';
 import { cleanupEntityHierarchy, insertAttachmentIn, seedAttachmentHome } from './hierarchy-helpers';
 import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant } from './security/helpers';
 import { createAppClient } from './test-client';
@@ -47,7 +47,7 @@ const heard = () => ({
     .mocked(sendSignal)
     .mock.calls.flatMap(([type, audience]) => (type === 'notification.created' && audience.kind === 'user' ? [audience.userId] : [])),
   pushed: vi.mocked(sendNotificationPush).mock.calls.flatMap(([userIds]) => userIds),
-  mailed: sentMails().map(({ recipient }) => recipient.email),
+  emailed: sentEmails().map(({ recipient }) => recipient.email),
 });
 
 /** The context id of a notification link, from the query parameter the `/n` route reads. */
@@ -226,7 +226,7 @@ describe('Attachment mentions (template notification source)', async () => {
     expect(withNulInStx.response.status).toBe(400);
   });
 
-  it('fans out a mention a Yjs materialization wrote to the inbox and mails it instantly, never to the actor', async () => {
+  it('fans out a mention a Yjs materialization wrote to the inbox and emails it instantly, never to the actor', async () => {
     await materializeDescriptionOp({
       entityType: 'attachment',
       entityId: attachmentId,
@@ -241,20 +241,20 @@ describe('Attachment mentions (template notification source)', async () => {
     expect(await notificationsFor(member.id)).toEqual([]);
 
     await fanOutNotifications(updatedEvent(tenant.user.id));
-    // Mention email is on by default and the member's address is verified: the fan-out mails the row it wrote.
+    // Mention email is on by default and the member's address is verified: the fan-out emails the row it wrote.
     const [told] = await notificationsFor(member.id);
     expect(told?.kind).toBe('mention');
     expect(told?.mailedAt).not.toBeNull();
     const [{ name }] = await db.select({ name: attachmentsTable.name }).from(attachmentsTable).where(eq(attachmentsTable.id, attachmentId));
-    const mails = mailsTo(member.email);
-    expect(mails).toHaveLength(1);
-    expect(mails[0]?.recipient).toMatchObject({ subjectName: name, excerpt: expect.stringContaining('please sign the contract') });
+    const emails = emailsTo(member.email);
+    expect(emails).toHaveLength(1);
+    expect(emails[0]?.recipient).toMatchObject({ subjectName: name, excerpt: expect.stringContaining('please sign the contract') });
     // The push link opens the notification's context, which defaults to the row itself.
     const [, payload] = vi.mocked(sendNotificationPush).mock.calls.at(-1) ?? [];
     expect(linkedContextId(payload?.url)).toBe(attachmentId);
   });
 
-  it('links and titles the mention mail by the notification context, the item hosting the subject', async () => {
+  it('links and titles the mention email by the notification context, the item hosting the subject', async () => {
     const hostId = generateId();
     const source = attachmentSource();
     source.declaration.resolveContextId = () => hostId;
@@ -266,17 +266,17 @@ describe('Attachment mentions (template notification source)', async () => {
     const subjectId = await newSubject(mentionsOf([member.id]));
 
     await fanOutNotifications(createdEvent(subjectId));
-    const [mail] = mailsTo(member.email);
-    expect(linkedContextId(mail?.recipient.link)).toBe(hostId);
-    expect(mail?.recipient.subjectName).toBe('Host item');
+    const [email] = emailsTo(member.email);
+    expect(linkedContextId(email?.recipient.link)).toBe(hostId);
+    expect(email?.recipient.subjectName).toBe('Host item');
   });
 
-  it('leaves a mention whose mail failed unstamped, for the digest', async () => {
-    const subjectId = await newSubject(mentionsOf([member.id]), { name: 'Unmailed item' });
+  it('leaves a mention whose email failed unstamped, for the digest', async () => {
+    const subjectId = await newSubject(mentionsOf([member.id]), { name: 'Unsent item' });
 
-    failNextMailSend();
+    failNextEmailSend();
     await fanOutNotifications(createdEvent(subjectId));
-    expect(mailsTo(member.email)).toHaveLength(1);
+    expect(emailsTo(member.email)).toHaveLength(1);
 
     const [row] = await db
       .select({ mailedAt: notificationsTable.mailedAt })
@@ -286,7 +286,7 @@ describe('Attachment mentions (template notification source)', async () => {
     const minute = 60 * 1000;
     const window = { since: new Date(Date.now() - minute).toISOString(), before: new Date(Date.now() + minute).toISOString() };
     const sections = await buildDigestForUser({ var: { db: baseDb } }, { userId: member.id, ...window, lng: 'en' });
-    expect(sections.flatMap((section) => section.lines).join()).toContain('Unmailed item');
+    expect(sections.flatMap((section) => section.lines).join()).toContain('Unsent item');
   });
 
   it('lists the inbox row with the actor, channel and subject the card sentence needs', async () => {
@@ -327,8 +327,8 @@ describe('Attachment mentions (template notification source)', async () => {
     expect(items[0]?.id).toBe(newest.id);
   });
 
-  it('mails a fresh mention at once, and none of the unmailed rows the member already holds', async () => {
-    // Rows held unmailed, as a member who had mention email off holds them; more than an organization-wide pass took.
+  it('emails a fresh mention at once, and none of the unsent rows the member already holds', async () => {
+    // Rows held unsent, as a member who had mention email off holds them; more than an organization-wide pass took.
     const anHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
     const backlog = await db
       .insert(notificationsTable)
@@ -355,7 +355,7 @@ describe('Attachment mentions (template notification source)', async () => {
 
     await fanOutNotifications(createdEvent(subjectId));
 
-    expect(mailsTo(member.email).map(({ recipient }) => linkedContextId(recipient.link))).toEqual([subjectId]);
+    expect(emailsTo(member.email).map(({ recipient }) => linkedContextId(recipient.link))).toEqual([subjectId]);
     const stamped = await db
       .select({ id: notificationsTable.id })
       .from(notificationsTable)
@@ -384,7 +384,7 @@ describe('Attachment mentions (template notification source)', async () => {
       expect(await inboxOf(member.id, subjectId)).toEqual([]);
     });
 
-    it('mentions each user a description change adds, once, and signals, pushes and mails nobody told before', async () => {
+    it('mentions each user a description change adds, once, and signals, pushes and emails nobody told before', async () => {
       // Stored without the update op: the fan-out reads the body the row holds.
       const subjectId = await newSubject(mentionsOf([member.id]));
       await fanOutNotifications(createdEvent(subjectId));
@@ -393,11 +393,11 @@ describe('Attachment mentions (template notification source)', async () => {
       expect((await putDescription(mentionsOf([member.id, other.id]), subjectId)).response.status).toBe(200);
       vi.clearAllMocks();
       await fanOutNotifications(updatedEvent(tenant.user.id, { subjectId }));
-      expect(heard()).toEqual({ signalled: [other.id], pushed: [other.id], mailed: [other.email] });
+      expect(heard()).toEqual({ signalled: [other.id], pushed: [other.id], emailed: [other.email] });
 
       vi.clearAllMocks();
       await fanOutNotifications(updatedEvent(tenant.user.id, { subjectId }));
-      expect(heard()).toEqual({ signalled: [], pushed: [], mailed: [] });
+      expect(heard()).toEqual({ signalled: [], pushed: [], emailed: [] });
       expect(await inboxOf(member.id, subjectId)).toEqual([{ kind: 'mention' }]);
       expect(await inboxOf(other.id, subjectId)).toEqual([{ kind: 'mention' }]);
     });
@@ -406,13 +406,13 @@ describe('Attachment mentions (template notification source)', async () => {
       const subjectId = await newSubject(mentionsOf([member.id]));
       const created = createdEvent(subjectId);
       await fanOutNotifications(created);
-      expect(heard()).toEqual({ signalled: [member.id], pushed: [member.id], mailed: [member.email] });
+      expect(heard()).toEqual({ signalled: [member.id], pushed: [member.id], emailed: [member.email] });
 
       // The CDC worker delivers at least once; a republish arrives as a create of its own activity.
       vi.clearAllMocks();
       await fanOutNotifications(created);
       await fanOutNotifications(createdEvent(subjectId));
-      expect(heard()).toEqual({ signalled: [], pushed: [], mailed: [] });
+      expect(heard()).toEqual({ signalled: [], pushed: [], emailed: [] });
       expect(await inboxOf(member.id, subjectId)).toEqual([{ kind: 'mention' }]);
     });
 
@@ -430,7 +430,7 @@ describe('Attachment mentions (template notification source)', async () => {
       }
     });
 
-    it('stamps each mention right after its mail, so a stop before the next send leaves no mailed row for the digest', async () => {
+    it('stamps each mention right after its email, so a stop before the next send leaves no emailed row for the digest', async () => {
       const subjectId = await newSubject(mentionsOf([member.id, other.id]));
       const stampedRows = async () =>
         (
@@ -514,7 +514,7 @@ describe('Attachment mentions (template notification source)', async () => {
       return subjectId;
     };
 
-    /** The member's rows on the subject; an unmailed row is left to the digest. */
+    /** The member's rows on the subject; an unsent row is left to the digest. */
     const rowsOf = async (subjectId: string) =>
       (
         await db
@@ -542,21 +542,21 @@ describe('Attachment mentions (template notification source)', async () => {
       await db.delete(notificationPreferencesTable).where(eq(notificationPreferencesTable.userId, member.id));
     });
 
-    it('mails the comment and reply rows a fan-out writes once the recipient turns comment email on, and no older row', async () => {
+    it('emails the comment and reply rows a fan-out writes once the recipient turns comment email on, and no older row', async () => {
       offerCommentEmail();
-      // Written while the recipient had comment email off: turning it on mails what comes next only.
+      // Written while the recipient had comment email off: turning it on emails what comes next only.
       await setCommentEmail(false);
       const older = await fanOutAs('comment');
       await setCommentEmail(true);
       const comment = await fanOutAs('comment');
       const reply = await fanOutAs('reply');
 
-      const mails = mailsTo(member.email);
-      expect(mails.map(({ template, statics }) => [template, statics.reply])).toEqual([
+      const emails = emailsTo(member.email);
+      expect(emails.map(({ template, statics }) => [template, statics.reply])).toEqual([
         [commentEmail, false],
         [commentEmail, true],
       ]);
-      for (const { recipient } of mails) expect(String(recipient.unsubscribeLink)).toContain('category=comment');
+      for (const { recipient } of emails) expect(String(recipient.unsubscribeLink)).toContain('category=comment');
       expect(await rowsOf(comment)).toEqual([{ kind: 'comment', emailed: true }]);
       expect(await rowsOf(reply)).toEqual([{ kind: 'reply', emailed: true }]);
       expect(await rowsOf(older)).toEqual([{ kind: 'comment', emailed: false }]);
@@ -567,26 +567,26 @@ describe('Attachment mentions (template notification source)', async () => {
       await setCommentEmail(false);
       const subjectId = await fanOutAs('comment');
 
-      expect(mailsTo(member.email)).toEqual([]);
+      expect(emailsTo(member.email)).toEqual([]);
       expect(await rowsOf(subjectId)).toEqual([{ kind: 'comment', emailed: false }]);
     });
 
-    it('mails no comment row while the app does not offer comment email', async () => {
+    it('emails no comment row while the app does not offer comment email', async () => {
       expect(appConfig.has.commentEmails).toBe(false);
       await setCommentEmail(true);
       const subjectId = await fanOutAs('comment');
 
-      expect(mailsTo(member.email)).toEqual([]);
+      expect(emailsTo(member.email)).toEqual([]);
       expect(await rowsOf(subjectId)).toEqual([{ kind: 'comment', emailed: false }]);
     });
 
-    it('mails a mention and a comment on the same subject once, as the mention', async () => {
+    it('emails a mention and a comment on the same subject once, as the mention', async () => {
       offerCommentEmail();
       await setCommentEmail(true);
       // A mention outranks a comment for the same user.
       const subjectId = await fanOutAs('comment', mentionsOf([member.id]));
 
-      expect(mailsTo(member.email).map(({ template }) => template)).toEqual([mentionEmail]);
+      expect(emailsTo(member.email).map(({ template }) => template)).toEqual([mentionEmail]);
       expect(await rowsOf(subjectId)).toEqual([{ kind: 'mention', emailed: true }]);
     });
   });

@@ -77,8 +77,8 @@ export const releaseHeldInvitations = async (ctx: DbContext, { channelIds }: { c
   );
 };
 
-/** Stamps `mailedAt` on invitations just mailed; `by` becomes their sender, and without `by` the sender stays. */
-export const stampInvitationsMailed = async (ctx: DbContext, { ids, by }: { ids: string[]; by?: UserId }) => {
+/** Stamps `mailedAt` on invitations just emailed; `by` becomes their sender, and without `by` the sender stays. */
+export const stampInvitationsEmailed = async (ctx: DbContext, { ids, by }: { ids: string[]; by?: UserId }) => {
   if (!ids.length) return;
   const at = getIsoDate();
   await writeTransaction(ctx, (txCtx) =>

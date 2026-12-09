@@ -33,7 +33,7 @@ const dbCtx = { var: { db: baseDb } };
 
 /**
  * Turns one activity event into inbox rows; a mention never reaches a user who may not read the row.
- * A signal and a push go only to recipients of a new inbox row, after it commits; the instant mail waits for every row.
+ * A signal and a push go only to recipients of a new inbox row, after it commits; the instant email waits for every row.
  */
 export async function fanOutNotifications(event: ProductActivityEvent): Promise<void> {
   const source = getNotificationSource(event.entityType);

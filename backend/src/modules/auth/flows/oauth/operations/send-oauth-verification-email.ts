@@ -12,14 +12,14 @@ import { findEmail, findUserById } from '#/modules/user/user-queries';
 import { log } from '#/utils/logger';
 import { oauthVerificationEmail } from '../../../../../../emails';
 
-/** The mail goes out after the callback's transactions, on the base pool. */
+/** The email goes out after the callback's transactions, on the base pool. */
 const dbCtx = { var: { db: baseDb } };
 
 type Props = { redirectPath?: string | null } & (
   | { userId: string; identityId: string }
   | {
       signUp: PendingSignUp;
-      /** The address the provider asserted, where the mail goes. */
+      /** The address the provider asserted, where the email goes. */
       email: string;
     }
 );
@@ -27,7 +27,7 @@ type Props = { redirectPath?: string | null } & (
 /** An identity stores the strategy slug as its provider. */
 const readableProviderName = (provider: string) => strategyLabels[provider as AuthStrategy] ?? provider;
 
-/** The token to issue and what the mail says, for a sign-up or for an identity. */
+/** The token to issue and what the email says, for a sign-up or for an identity. */
 const verificationFor = async (props: Props) => {
   // Kept on the token row (not the emailed URL) so the deep link doesn't leak into email bodies
   const redirectPath = props.redirectPath || null;
@@ -62,7 +62,7 @@ const verificationFor = async (props: Props) => {
   return { token, name: user.name, lng: user.languageCode, providerName: readableProviderName(identity.provider), isNewUser: false };
 };
 
-/** Mails a link proving whoever holds the provider account also holds the mailed address; a fresh mail replaces earlier ones. */
+/** Emails a link proving whoever holds the provider account also holds the emailed address; a fresh email replaces earlier ones. */
 export const sendOAuthVerificationEmail = async (props: Props) => {
   const { token, name, lng, providerName, isNewUser } = await verificationFor(props);
 

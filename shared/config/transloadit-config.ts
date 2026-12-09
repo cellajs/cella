@@ -136,7 +136,7 @@ const attachment = {
 };
 
 /**
- * Newsletter images: email clients load them from the public bucket. JPEG for mail clients, never enlarged, and only a
+ * Newsletter images: email clients load them from the public bucket. JPEG for email clients, never enlarged, and only a
  * system admin gets a token for them.
  */
 const newsletter = {

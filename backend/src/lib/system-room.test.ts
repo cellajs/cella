@@ -2,7 +2,7 @@ import { appConfig } from 'shared';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { sendToSystemRoom } from '#/lib/system-room';
 import { requestReceivedEmail } from '../../emails';
-import { mailsTo, sentMails } from '../../tests/helpers';
+import { emailsTo, sentEmails } from '../../tests/helpers';
 
 // Set ahead of every import: the env is read when the first module imports it.
 const token = vi.hoisted(() => {
@@ -43,7 +43,7 @@ afterAll(() => {
 });
 
 describe('sendToSystemRoom', () => {
-  it('posts typed markup as text, mentions no one, keeps the token out of the URL and sends no mail', async () => {
+  it('posts typed markup as text, mentions no one, keeps the token out of the URL and sends no email', async () => {
     const sends = homeserver(() => Response.json({ event_id: '$event' }));
     const message = '<script>alert(1)</script> <a href="https://evil.example">click</a> @room';
 
@@ -58,18 +58,18 @@ describe('sendToSystemRoom', () => {
     expect(content.formatted_body).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(content.formatted_body).not.toContain('<script');
     expect(content.formatted_body).not.toContain('href="https://evil.example"');
-    expect(sentMails()).toHaveLength(0);
+    expect(sentEmails()).toHaveLength(0);
   });
 
-  it('mails the message with the reason when the homeserver refuses the token', async () => {
+  it('emails the message with the reason when the homeserver refuses the token', async () => {
     const sends = homeserver(() => Response.json({ errcode: 'M_UNKNOWN_TOKEN' }, { status: 401 }));
 
     await sendToSystemRoom(requestReceivedEmail, { ...request, message: 'Hello' }, request.email);
 
     // A refused token is no reason to try again.
     expect(sends).toHaveLength(1);
-    const mails = mailsTo(appConfig.company.email);
-    expect(mails).toHaveLength(1);
-    expect(mails[0].statics.deliveryNote).toContain('M_UNKNOWN_TOKEN');
+    const emails = emailsTo(appConfig.company.email);
+    expect(emails).toHaveLength(1);
+    expect(emails[0].statics.deliveryNote).toContain('M_UNKNOWN_TOKEN');
   });
 });

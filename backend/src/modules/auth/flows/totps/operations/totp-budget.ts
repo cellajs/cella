@@ -4,7 +4,7 @@ import type { BucketLimits, Tier } from '#/middlewares/rate-limiter/types';
 import { sendAccountSecurityEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';
 import type { UserModel } from '#/modules/user/user-db';
 
-/** The account whose codes are checked; a lockout mails it. */
+/** The account whose codes are checked; a lockout emails it. */
 export type TotpUser = Pick<UserModel, 'id' | 'email' | 'name' | 'languageCode'>;
 
 const hourly: BucketLimits = { points: 5, duration: 60 * 60, blockDuration: 60 * 30 };
@@ -36,7 +36,7 @@ const tiers: Tier[] = [
  */
 export const takeTotpAttempt = (userId: string) => reserveTiers(tiers, `userId:${userId}`);
 
-/** Settles an attempt after its code is checked; a lockout mails the user once, naming the longest block. */
+/** Settles an attempt after its code is checked; a lockout emails the user once, naming the longest block. */
 export const settleTotpAttempt = async (attempt: Reservation, user: TotpUser, verified: boolean) => {
   const lockedOut = await settleTiers(attempt, verified ? 'success' : 'fail');
   const [longest] = lockedOut.map(({ limits }) => limits).sort((a, b) => b.blockDuration - a.blockDuration);

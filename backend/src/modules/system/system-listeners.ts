@@ -7,8 +7,8 @@ import { log } from '#/utils/logger';
 
 const securityEmailType = { create: 'system-role-granted', update: 'system-role-changed', delete: 'system-role-revoked' } as const;
 
-/** Mails the security contact; the session listeners drop the user's cached sessions on the same event. */
-const mailSystemRoleChange = async (event: RowActivityEvent) => {
+/** Emails the security contact; the session listeners drop the user's cached sessions on the same event. */
+const emailSystemRoleChange = async (event: RowActivityEvent) => {
   const systemRole = getEventRow(event, 'system_role');
   if (!systemRole) return;
 
@@ -26,6 +26,6 @@ const mailSystemRoleChange = async (event: RowActivityEvent) => {
   }
 };
 
-activityBus.on('system_role.created', mailSystemRoleChange);
-activityBus.on('system_role.updated', mailSystemRoleChange);
-activityBus.on('system_role.deleted', mailSystemRoleChange);
+activityBus.on('system_role.created', emailSystemRoleChange);
+activityBus.on('system_role.updated', emailSystemRoleChange);
+activityBus.on('system_role.deleted', emailSystemRoleChange);

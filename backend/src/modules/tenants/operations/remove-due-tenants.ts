@@ -45,18 +45,18 @@ export async function removeDueTenants(): Promise<number> {
   let removed = 0;
   const failed: string[] = [];
   for (const tenant of tenants) {
-    const { operatorMails } = appConfig.tenantKinds[tenant.kind];
+    const { operatorEmails } = appConfig.tenantKinds[tenant.kind];
     try {
-      const counts = operatorMails ? await countTenantRows(tenant.id) : [];
+      const counts = operatorEmails ? await countTenantRows(tenant.id) : [];
       const memberIds = await findMemberUserIdsByTenant(dbCtx, { tenantId: tenant.id });
       const deleted = await removeDueTenant(dbCtx, { tenantId: tenant.id });
-      // Restored, deleted again or given more time since the listing: kept, and no mail.
+      // Restored, deleted again or given more time since the listing: kept, and no email.
       if (!deleted) continue;
       removed += 1;
       const orphaned = await findOrphanedAnonymousUserIds(dbCtx, { ids: memberIds });
       if (orphaned.length > 0) await deleteAccounts(dbCtx, { userIds: orphaned, by: null, deleteActors: true });
       log.info('Tenant removed', { tenantId: tenant.id, kind: tenant.kind, counts, orphanedAccounts: orphaned.length });
-      if (!operatorMails) continue;
+      if (!operatorEmails) continue;
       const deletedAt = tenant.status === 'deleted' ? tenant.statusChangedAt : (tenant.expiresAt ?? due.now);
       const statics = { tenantId: tenant.id, tenantName: tenant.name, deletedAt, removedAt: getIsoDate(), counts };
       await sendToSystemRoom(tenantRemovedEmail, statics).catch((err) =>

@@ -14,11 +14,11 @@ import {
   authCookie,
   createTestOrganization,
   createTestUser,
+  emailsTo,
   insertPasskey,
   insertTestSession,
   insertTestToken,
-  mailsTo,
-  waitForMail,
+  waitForEmail,
 } from '../helpers';
 import { createInvitation } from '../invitations/helpers';
 import { softwarePasskey } from '../software-passkey';
@@ -187,8 +187,8 @@ describe('Account enumeration', async () => {
     expect(forStranger).toEqual({ status: 204, body: '' });
 
     // The difference reaches only the inboxes, after the answer.
-    await waitForMail(() => expect(mailsTo(stranger).map(({ template }) => template)).toEqual([requestResponseEmail]));
-    await waitForMail(() => expect(mailsTo(account.email).map(({ template }) => template)).toEqual([accountExistsEmail]));
+    await waitForEmail(() => expect(emailsTo(stranger).map(({ template }) => template)).toEqual([requestResponseEmail]));
+    await waitForEmail(() => expect(emailsTo(account.email).map(({ template }) => template)).toEqual([accountExistsEmail]));
     const waitlisted = await db
       .select({ email: requestsTable.email })
       .from(requestsTable)
@@ -204,7 +204,7 @@ describe('Account enumeration', async () => {
     expect(answered).toBe(204);
 
     // Stored once the write gets through (positive control).
-    await waitForMail(() => expect(mailsTo(stranger).map(({ template }) => template)).toEqual([requestResponseEmail]));
+    await waitForEmail(() => expect(emailsTo(stranger).map(({ template }) => template)).toEqual([requestResponseEmail]));
     expect(await db.select({ email: requestsTable.email }).from(requestsTable).where(eq(requestsTable.email, stranger))).toEqual([
       { email: stranger },
     ]);
@@ -219,7 +219,7 @@ describe('Account enumeration', async () => {
     expect(answered).toBe(204);
 
     // The link goes out once the write gets through (positive control).
-    await waitForMail(() => expect(mailsTo(account.email).map(({ template }) => template)).toEqual([magicLinkEmail]));
+    await waitForEmail(() => expect(emailsTo(account.email).map(({ template }) => template)).toEqual([magicLinkEmail]));
     expect(await db.select({ userId: tokensTable.userId }).from(tokensTable).where(eq(tokensTable.email, account.email))).toEqual([
       { userId: account.id },
     ]);
@@ -257,13 +257,13 @@ describe('Account enumeration', async () => {
     expect(await providerCallback(invited)).toEqual(closed);
     expect(closed).toEqual({ status: 403, location: null, type: 'sign_up_restricted' });
 
-    // Open registration: a sign-up waiting on the mail to the address, held or free.
+    // Open registration: a sign-up waiting on the email to the address, held or free.
     setSelfRegistration(true);
     const open = await providerCallback(account.email);
     expect(await providerCallback(stranger)).toEqual(open);
     expect(open).toEqual({ status: 302, location: `${appConfig.frontendUrl}/auth/email-verification/signup?provider=github`, type: undefined });
 
-    // Signed in to an own account, connecting the provider account: held or free, the connect waits on the mail.
+    // Signed in to an own account, connecting the provider account: held or free, the connect waits on the email.
     const prober = await createTestUser(`prober-${nanoid(8)}@security-test.com`.toLowerCase());
     const connectPin = async () => {
       const { id: sessionId } = await insertTestSession(prober);

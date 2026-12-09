@@ -21,7 +21,7 @@ export type SsoTarget = { connectionId: string } | { federation: string };
  */
 export const startSso = async (ctx: OAuthStartContext, target: SsoTarget) => {
   const { kind } = ctx.req.valid('query');
-  // No verification mail: the assertion is the proof. No invitation pinning: an invitation resumes after the sign-in.
+  // No verification email: the assertion is the proof. No invitation pinning: an invitation resumes after the sign-in.
   if (kind !== 'auth' && kind !== 'connect') throw new AppError(400, 'invalid_request', 'warn', { meta: { reason: 'unsupported_flow' } });
 
   let federation: Federation;

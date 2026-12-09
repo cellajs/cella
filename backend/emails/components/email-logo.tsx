@@ -2,7 +2,7 @@ import type { JSX } from 'react';
 import { appConfig } from 'shared';
 import { Img } from './primitives';
 
-// Mail clients never recolor an image: the file carries a tile in the page's color to stay legible on any background.
+// Email clients never recolor an image: the file carries a tile in the page's color to stay legible on any background.
 const logoUrl = `${appConfig.productionUrl}/static/common/logo/logo-email.png`;
 
 /** The app's logo, linked to its about page. */

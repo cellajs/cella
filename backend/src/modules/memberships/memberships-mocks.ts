@@ -162,7 +162,7 @@ const mockMemberResponse = (key = 'member:default') => {
 
 export const mockMembersPageResponse = (count = 2) => mockListPage(mockMemberResponse, count);
 
-/** An address the channel invited before, which the invite mails again. */
+/** An address the channel invited before, which the invite emails again. */
 export const mockInviteOutcome = () => ({ email: 'p.okafor@example.net', outcome: 'resend' as const, invitedAt: '2026-10-20T09:12:00.000Z' });
 
 const mockInviteOutcomes = () => [

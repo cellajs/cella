@@ -108,7 +108,7 @@ describe('fail-mode budgets under a parallel burst', () => {
 
     const refused = await route.attempt(ip);
     expect(refused.status).toBe(429);
-    // Every process reads the same block, and the lockout mail announces the same length.
+    // Every process reads the same block, and the lockout email announces the same length.
     const row = await bucketOf(route.limiter, ip);
     const blockSeconds = ((row?.expire?.getTime() ?? 0) - Date.now()) / 1000;
     expect(blockSeconds).toBeGreaterThan(budget.blockDuration - 60);

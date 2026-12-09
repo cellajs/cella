@@ -3,7 +3,7 @@ import { Button, Section } from './primitives';
 
 const { button, buttonEdge, buttonLabel } = appConfig.theme.email;
 
-/** The mail's one action; Outlook for Windows draws its VML button from the color props, never from `style`. */
+/** The email's one action; Outlook for Windows draws its VML button from the color props, never from `style`. */
 export const EmailButton = ({ ButtonText, href }: { ButtonText: string; href: string }) => (
   <Section style={{ textAlign: 'center', marginBottom: '2rem', marginTop: '2rem' }}>
     <Button

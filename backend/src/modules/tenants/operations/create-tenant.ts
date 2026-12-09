@@ -15,8 +15,8 @@ export async function createTenant(
 
   log.info('Tenant created', { tenantId: tenant.id, name, createdBy });
 
-  // Any signed-in user creates tenants, so the operator mail is throttled per creator.
-  if (appConfig.tenantKinds[tenant.kind].operatorMails) await sendSecurityInboxEmail('tenant-created', { tenantName: name, userEmail }, createdBy);
+  // Any signed-in user creates tenants, so the operator email is throttled per creator.
+  if (appConfig.tenantKinds[tenant.kind].operatorEmails) await sendSecurityInboxEmail('tenant-created', { tenantName: name, userEmail }, createdBy);
 
   return tenant;
 }

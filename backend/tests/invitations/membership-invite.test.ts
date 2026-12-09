@@ -15,7 +15,7 @@ import {
   createTestOrganization,
   createTestSession,
   createTestUser,
-  mailedLink,
+  emailedLink,
 } from '../helpers';
 import { createAppClient } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
@@ -80,9 +80,9 @@ describe('Membership Invitation', async () => {
     expect(inactiveMemberships[0].role).toBe(memberRole);
     expect(inactiveMemberships[1].role).toBe(memberRole);
 
-    // The last mail carries the link of its own address's token.
+    // The last email carries the link of its own address's token.
     const [token] = await db.select().from(tokensTable).where(eq(tokensTable.invitationId, inactiveMemberships[1].id));
-    expect(token.secretHash).toBe(hashToken(mailedLink('inviteLink').token));
+    expect(token.secretHash).toBe(hashToken(emailedLink('inviteLink').token));
   });
 
   it('should invite existing users to organization', async () => {

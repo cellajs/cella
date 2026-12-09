@@ -4,19 +4,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { requestsTable } from '#/modules/requests/requests-db';
 import { defaultHeaders } from '../fixtures';
-import { createTestUser, mailsTo, waitForMail } from '../helpers';
+import { createTestUser, emailsTo, waitForEmail } from '../helpers';
 import { clearDatabase } from '../test-utils';
 
 afterEach(async () => await clearDatabase());
 
-/** Anyone may type anyone's address into the public request form, so each send is a mail the attacker aims. */
-describe('Request form mail caps', async () => {
+/** Anyone may type anyone's address into the public request form: each send is an email the attacker aims. */
+describe('Request form email caps', async () => {
   const { baseApp: app } = await import('#/routes');
 
   const submit = async (email: string, kind: 'contact' | 'waitlist', message: string | null) =>
     (await app.request('/requests', { method: 'POST', headers: defaultHeaders, body: JSON.stringify({ email, kind, message }) })).status;
 
-  it('must not mail one address more than once a day through the request form', async () => {
+  it('must not email one address more than once a day through the request form', async () => {
     const victim = `request-victim-${nanoid(8)}@security-test.com`.toLowerCase();
     const account = await createTestUser(`request-holder-${nanoid(8)}@security-test.com`.toLowerCase());
 
@@ -27,10 +27,10 @@ describe('Request form mail caps', async () => {
     await vi.waitFor(async () =>
       expect(await db.select({ kind: requestsTable.kind }).from(requestsTable).where(eq(requestsTable.email, victim))).toHaveLength(3),
     );
-    expect(mailsTo(victim)).toHaveLength(1);
+    expect(emailsTo(victim)).toHaveLength(1);
 
-    // A waitlist request with an account's address mails the address once, about its existing account.
+    // A waitlist request with an account's address emails the address once, about its existing account.
     expect([await submit(account.email, 'waitlist', null), await submit(account.email, 'waitlist', null)]).toEqual([204, 204]);
-    await waitForMail(() => expect(mailsTo(account.email)).toHaveLength(1));
+    await waitForEmail(() => expect(emailsTo(account.email)).toHaveLength(1));
   });
 });

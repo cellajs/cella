@@ -7,7 +7,7 @@ import { passkeysTable } from '#/modules/auth/flows/passkeys/passkeys-db';
 import { passkeySchema } from '#/modules/auth/flows/passkeys/passkeys-schema';
 import { usersTable } from '#/modules/user/user-db';
 import { defaultHeaders, signUpUser } from '../fixtures';
-import { authCookie, createMfaToken, createTestSession, createTestUser, expectRefusal, insertPasskey, mailsTo, rawJsonRequest } from '../helpers';
+import { authCookie, createMfaToken, createTestSession, createTestUser, emailsTo, expectRefusal, insertPasskey, rawJsonRequest } from '../helpers';
 import { passkeyChallenge, passkeySignIn } from '../security/helpers';
 import { softwarePasskey } from '../software-passkey';
 import { createAppClient } from '../test-client';
@@ -108,14 +108,14 @@ describe('Passkey Authentication', async () => {
   });
 
   describe('Passkey Deletion Notice', () => {
-    it('should mail a passkey deletion once, for the delete that removed it', async () => {
+    it('should email a passkey deletion once, for the delete that removed it', async () => {
       const { user, passkey } = await userWithPasskey();
       const headers = { ...defaultHeaders, Cookie: await createTestSession(user) };
-      const deletionMails = () => mailsTo(user.email).filter(({ statics }) => statics.type === 'passkey-deleted');
+      const deletionEmails = () => emailsTo(user.email).filter(({ statics }) => statics.type === 'passkey-deleted');
 
       expect((await call(deletePasskey, { path: { passkeyId: passkey.id }, headers })).response.status).toBe(204);
       expect((await call(deletePasskey, { path: { passkeyId: passkey.id }, headers })).response.status).toBe(204);
-      expect(deletionMails()).toHaveLength(1);
+      expect(deletionEmails()).toHaveLength(1);
     });
   });
 

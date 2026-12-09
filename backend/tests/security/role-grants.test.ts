@@ -195,7 +195,7 @@ describe('Role grants above the actor', async () => {
       expect((await invite(own, asSysAdmin, 'by-sysadmin@security-test.com', adminRole)).response.status).toBe(200);
     });
 
-    it('must not mail an invitation at the top role again by inviting its address at their own role', async () => {
+    it('must not email an invitation at the top role again by inviting its address at their own role', async () => {
       const shared = await fixture('again');
       const { data, response } = await invite(shared, shared.member, shared.topInvitee, memberRole);
       expect(response.status).toBe(200);

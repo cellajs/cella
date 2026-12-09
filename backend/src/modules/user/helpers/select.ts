@@ -28,7 +28,7 @@ const isAnonymous = sql<boolean>`NOT ${hasProvenEmail(usersTable.id)}`;
 
 const { userFlags: _userFlags, ...userColumns } = getColumns(usersTable);
 
-/** The user row for the server's own flows (a sign-in, a mail), with the address as stored. */
+/** The user row for the server's own flows (a sign-in, an email), with the address as stored. */
 export const userSelect = {
   ...userColumns,
   userFlags: sql<UserFlags>`${JSON.stringify(appConfig.defaultUserFlags)}::jsonb || ${usersTable.userFlags}`,

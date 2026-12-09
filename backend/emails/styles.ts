@@ -7,16 +7,16 @@ export const greetingStyle: React.CSSProperties = { marginBottom: '4px' };
 
 export const smallTextStyle: React.CSSProperties = { fontSize: '0.75rem', lineHeight: '1.125rem' };
 
-const mail = appConfig.theme.email;
+const colors = appConfig.theme.email;
 
 /**
- * Mail is light-only: a client that recolors it for dark mode works from the light colors.
+ * Email is light-only: a client that recolors it for dark mode works from the light colors.
  * Links are underlined: no link color reads well on both white and a recolored dark panel.
  */
 export const headStyles = `
   :root { color-scheme: light; supported-color-schemes: light; }
   .email-panel a { text-decoration: underline; }
-  .email-muted a { color: ${mail.muted}; }
+  .email-muted a { color: ${colors.muted}; }
 `;
 
 const finePrintStyle: React.CSSProperties = { ...smallTextStyle, textAlign: 'center' };
@@ -29,7 +29,7 @@ export const newsletterContentStyles = `
     font-family: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
     font-size: 0.888rem;
     line-height: 1.5;
-    color: ${mail.text};
+    color: ${colors.text};
   }
   .bn-email-content p {
     font-size: 0.888rem;
@@ -63,7 +63,7 @@ export const newsletterContentStyles = `
   }
   .bn-email-content code {
     font-size: 0.85em;
-    background: ${mail.page};
+    background: ${colors.page};
     color: #e8912d;
     border-radius: 0.25rem;
     padding: 0.15rem 0.3rem;
@@ -98,11 +98,11 @@ export const newsletterContentStyles = `
   .bn-email-content td,
   .bn-email-content th {
     padding: 4px 8px;
-    border: 1px solid ${mail.border};
+    border: 1px solid ${colors.border};
   }
   .bn-email-content th {
     font-weight: 600;
-    background: ${mail.page};
+    background: ${colors.page};
   }
   .bn-email-content .notify {
     display: flex;

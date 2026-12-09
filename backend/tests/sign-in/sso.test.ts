@@ -324,7 +324,7 @@ describe('SSO sign-in through an institution', async () => {
     const invitee = async (id: string) => (await db.select().from(invitationsTable).where(eq(invitationsTable.id, id)))[0].userId;
     const ledgerOf = (email: string) => db.select().from(emailsTable).where(eq(emailsTable.email, email));
 
-    // A first sign-in is refused, with an offer to prove the inbox by mail.
+    // A first sign-in is refused, with an offer to prove the inbox by email.
     await expectRefusal(await signInThrough(connection.id, claimsOf({ email: foreign, sub: 'attacker' })), 409, 'sso_email_unproven');
     expect(await getUserByEmail(foreign)).toHaveLength(0);
     expect(JSON.parse(mockCookieStore.get('sso-recovery') ?? '{}')).toEqual({ email: foreign, connectionId: connection.id });

@@ -34,7 +34,7 @@ export const registerHeldLink = (kind: HeldLinkKind, target: RedeemedLinkTarget)
 /** The link kinds an opener is registered for. */
 export const registeredLinkKinds = (): LinkTokenKind[] => [...linkOpeners.keys()];
 
-/** The link of an accepted invitation is gone: a signed-in member who opens the mail again goes to the app. */
+/** The link of an accepted invitation is gone: a signed-in member who opens the email again goes to the app. */
 const appOnceAccepted = async (ctx: Context<Env>, err: unknown): Promise<string> => {
   if (err instanceof AppError && err.type === 'invitation_not_found' && (await findSession(ctx))) {
     return `${appConfig.frontendUrl}${appConfig.defaultRedirectPath}`;

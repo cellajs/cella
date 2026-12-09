@@ -35,7 +35,7 @@ import {
   createTestSession,
   expectRefusal,
   openHeldLink,
-  sentMails,
+  sentEmails,
   setCookiePair,
 } from '../helpers';
 import { createInvitation } from '../invitations/helpers';
@@ -56,7 +56,7 @@ const isLive = () => isNull(sessionsTable.revokedAt);
 const rows = async (table: typeof usersTable | typeof actorsTable | typeof tenantsTable, id: string) =>
   (await db.select({ total: count() }).from(table).where(eq(table.id, id)))[0].total;
 
-/** Nothing a demo does may mail a third party, outlive its tenant or turn the demo into an account. */
+/** Nothing a demo does may email a third party, outlive its tenant or turn the demo into an account. */
 describe('Demo tenants', async () => {
   const call = await createAppClient();
 
@@ -98,16 +98,16 @@ describe('Demo tenants', async () => {
     });
     const invited = await call(inviteMembers, { ...invite(demo.tenant.id, demo.tenant.organization.id), headers: demo.headers });
     await expectRefusal(invited, 403, 'restrict_by_tenant_kind');
-    expect(sentMails()).toHaveLength(0);
+    expect(sentEmails()).toHaveLength(0);
 
-    // The rightful user: an admin of a live tenant invites, and the invitation mails out.
+    // The rightful user: an admin of a live tenant invites, and the invitation goes out.
     const live = await createTestTenant(call, 'demo-live');
     const liveInvite = await call(inviteMembers, {
       ...invite(live.tenantId, live.organization.id),
       headers: { ...defaultHeaders, Cookie: live.sessionCookie },
     });
     expect(liveInvite.response.status).toBe(200);
-    expect(sentMails().map(({ recipient }) => recipient.email)).toEqual(['third-party@security-test.com']);
+    expect(sentEmails().map(({ recipient }) => recipient.email)).toEqual(['third-party@security-test.com']);
   });
 
   it('signs a demo in for no longer than its tenant, and gives a browser whose demo ended a new one', async () => {
@@ -135,7 +135,7 @@ describe('Demo tenants', async () => {
     ).toBe(0);
   });
 
-  it('must not let a demo account bind or accept an invitation, nor be mailed a step-up code', async () => {
+  it('must not let a demo account bind or accept an invitation, nor be emailed a step-up code', async () => {
     const demo = await takeDemo();
     const live = await createTestTenant(call, 'demo-invited');
     const { rawToken } = await createInvitation({
@@ -150,7 +150,7 @@ describe('Demo tenants', async () => {
     await expectRefusal(await call(confirmInvitationAddress, asDemo()), 403, 'anonymous_session_restricted');
     await expectRefusal(await call(acceptInvitationToken, asDemo()), 403, 'anonymous_session_restricted');
     await expectRefusal(await call(sendStepUpCode, { headers: demo.headers }), 403, 'anonymous_session_restricted');
-    expect(sentMails()).toHaveLength(0);
+    expect(sentEmails()).toHaveLength(0);
     const elsewhere = await db
       .select()
       .from(membershipsTable)
@@ -219,8 +219,8 @@ describe('Demo tenants', async () => {
     expect(await rows(usersTable, demo.user.id)).toBe(0);
     expect(await rows(actorsTable, demo.user.id)).toBe(0);
     expect(await rows(usersTable, proven.id)).toBe(1);
-    // A demo held no customer's data: the operator gets no removal mail.
-    expect(sentMails()).toHaveLength(0);
+    // A demo held no customer's data: the operator gets no removal email.
+    expect(sentEmails()).toHaveLength(0);
     const gone = await call(createDemo, { headers: demo.headers });
     expect([201, 503]).toContain(gone.response.status);
   });

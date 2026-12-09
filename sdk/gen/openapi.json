@@ -232,7 +232,7 @@
           },
           "oneClickUnsubscribeLimiter": {
             "name": "One-click unsubscribes",
-            "description": "Requests for each IP address, whatever the answer: a mail provider posts many recipients' unsubscribes from one address.",
+            "description": "Requests for each IP address, whatever the answer: an email provider posts many recipients' unsubscribes from one address.",
             "policy": {
               "mode": "limit",
               "points": 1000,
@@ -304,8 +304,8 @@
             }
           },
           "spamLimiter": {
-            "name": "Requests that send mail",
-            "description": "Requests that send mail for each user, or for each IP address when not signed in, however many addresses one mails. A failed request does not count.",
+            "name": "Requests that send email",
+            "description": "Requests that send email for each user, or for each IP address when not signed in, however many addresses one emails. A failed request does not count.",
             "policy": {
               "mode": "success",
               "points": 10,
@@ -3995,7 +3995,7 @@
           "outcome": {
             "type": "string",
             "enum": ["invite", "resend", "add", "member", "declined"],
-            "description": "`invite`: a new invitation. `resend`: the channel invited it before, and the invitation goes out again unless the tenant mailed the address within the day. `add`: a member of the organization, added to the channel at once. `member`: already a member, left out. `declined`: the invitee declined, and the address cannot be invited again before the sweep removes the invitation, `retention.declinedInvitationHoldDays` after the decline."
+            "description": "`invite`: a new invitation. `resend`: the channel invited it before, and the invitation goes out again unless the tenant emailed the address within the day. `add`: a member of the organization, added to the channel at once. `member`: already a member, left out. `declined`: the invitee declined, and the address cannot be invited again before the sweep removes the invitation, `retention.declinedInvitationHoldDays` after the decline."
           },
           "invitedAt": {
             "type": "string"
@@ -5262,7 +5262,7 @@
                         "enum": ["unlimited"]
                       }
                     ],
-                    "description": "Max invitation mails per day the tenant sends, new and resent alike"
+                    "description": "Max invitation emails per day the tenant sends, new and resent alike"
                   }
                 },
                 "required": ["apiPointsPerHour", "invitationEmailsPerDay"]
@@ -8197,7 +8197,7 @@
         "operationId": "openLinkToken",
         "tags": ["auth", "cella"],
         "summary": "Open a link token",
-        "description": "Opens an emailed link of a link-carried token kind and redirects to the app. A magic link signs in once, in the browser that asked for it. An invitation or a provider address verification is held in this browser for its confirm page, which redeems it (`redeemLinkToken`), so a mail scanner that fetches the link uses up nothing; one this browser redeemed before goes on at once.",
+        "description": "Opens an emailed link of a link-carried token kind and redirects to the app. A magic link signs in once, in the browser that asked for it. An invitation or a provider address verification is held in this browser for its confirm page, which redeems it (`redeemLinkToken`), so an email scanner that fetches the link uses up nothing; one this browser redeemed before goes on at once.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["tokenLimiter"],
         "parameters": [
@@ -8466,7 +8466,7 @@
         "operationId": "confirmInvitationAddress",
         "tags": ["auth", "cella"],
         "summary": "Confirm the invited address",
-        "description": "Mails the address the invitation in the single-use token session went to a new link for the signed-in account. The new link replaces the older ones; opened from that inbox, it lets the account accept, and the address stays off the account. An account without a proven address claims none (403 `anonymous_account`).",
+        "description": "Emails the address the invitation in the single-use token session went to a new link for the signed-in account. The new link replaces the older ones; opened from that inbox, it lets the account accept, and the address stays off the account. An account without a proven address claims none (403 `anonymous_account`).",
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["spamLimiter"],
         "responses": {
@@ -8859,7 +8859,7 @@
         "operationId": "revokeUserSessions",
         "tags": ["auth", "cella"],
         "summary": "Sign a user out everywhere",
-        "description": "Ends every session of the user and every app they consented to, for a person locked out or whose account is compromised. The rows stay revoked for their sessions list, every stream they hold closes, and the person is mailed. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.",
+        "description": "Ends every session of the user and every app they consented to, for a person locked out or whose account is compromised. The rows stay revoked for their sessions list, every stream they hold closes, and the person is emailed. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -8919,7 +8919,7 @@
         "operationId": "removeUserFactor",
         "tags": ["auth", "cella"],
         "summary": "Remove a user's lost factor",
-        "description": "Removes every passkey, or the authenticator app, of the user, for a person who lost them. When MFA is on and a required method is now gone, MFA turns off. The person is mailed about the removal, and about MFA when it turned off. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.",
+        "description": "Removes every passkey, or the authenticator app, of the user, for a person who lost them. When MFA is on and a required method is now gone, MFA turns off. The person is emailed about the removal, and about MFA when it turned off. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -8988,7 +8988,7 @@
         "operationId": "sendMagicLink",
         "tags": ["auth", "cella"],
         "summary": "Send magic link",
-        "description": "Sends a magic link sign-in email to the specified address. Returns 204 whether or not the address has an account. An account whose organization requires its institution's sign-in gets a mail pointing there; only a browser that signed in to that account gets 403 `sso_required` instead.",
+        "description": "Sends a magic link sign-in email to the specified address. Returns 204 whether or not the address has an account. An account whose organization requires its institution's sign-in gets an email pointing there; only a browser that signed in to that account gets 403 `sso_required` instead.",
         "x-enabled-by": {
           "strategy": "magic"
         },
@@ -9019,7 +9019,7 @@
         },
         "responses": {
           "204": {
-            "description": "Accepted\n\nThe same answer whether a sign-in link, a pointer to the institution's sign-in or nothing was mailed, so it does not tell whether the address has an account."
+            "description": "Accepted\n\nThe same answer whether a sign-in link, a pointer to the institution's sign-in or nothing was emailed, so it does not tell whether the address has an account."
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -10670,7 +10670,7 @@
         "operationId": "sendSsoRecoveryLink",
         "tags": ["auth", "cella"],
         "summary": "Send an SSO recovery link",
-        "description": "For a browser whose institution sign-in was refused because an account already holds the asserted address or the institution does not prove it: mails a magic link to that address, which returns to the account page to connect the institution account. Takes no input; the browser holds the offer for ten minutes and spends it by asking.",
+        "description": "For a browser whose institution sign-in was refused because an account already holds the asserted address or the institution does not prove it: emails a magic link to that address, which returns to the account page to connect the institution account. Takes no input; the browser holds the offer for ten minutes and spends it by asking.",
         "x-enabled-by": {
           "strategy": "sso"
         },
@@ -11365,7 +11365,7 @@
         "operationId": "stepUp",
         "tags": ["auth", "cella"],
         "summary": "Step up",
-        "description": "Proves the user is present on this session with a passkey assertion (to a step-up passkey challenge), a TOTP code of a factor they hold, or the code a step-up mail carried. The proof counts for ten minutes.",
+        "description": "Proves the user is present on this session with a passkey assertion (to a step-up passkey challenge), a TOTP code of a factor they hold, or the code a step-up email carried. The proof counts for ten minutes.",
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["stepUpLimiter"],
         "requestBody": {
@@ -17291,7 +17291,7 @@
         "operationId": "inviteMembers",
         "tags": ["memberships", "cella"],
         "summary": "Invite members",
-        "description": "Invites addresses to a channel entity such as an organization and says per address what happened: a new invitation, the earlier one sent again at the role this invite names, with the caller as its sender, an organization member added at once, or a declined invitation or a member left out. An invitation the channel holds at a role the caller may not hand out is not sent again: its address comes back in `refusedEmails`. A declined invitation keeps its address from being invited again until the sweep removes it, `retention.declinedInvitationHoldDays` after the decline. A tenant mails an address at most once a day: an address it mailed within the day gets no mail and no new link, and the link it holds keeps working. Past the tenant's daily invitation mails (`invitationEmailsPerDay`) the request answers 429 and changes nothing. A created membership carries muted, hidden and display order only when it is the caller's own.",
+        "description": "Invites addresses to a channel entity such as an organization and says per address what happened: a new invitation, the earlier one sent again at the role this invite names, with the caller as its sender, an organization member added at once, or a declined invitation or a member left out. An invitation the channel holds at a role the caller may not hand out is not sent again: its address comes back in `refusedEmails`. A declined invitation keeps its address from being invited again until the sweep removes it, `retention.declinedInvitationHoldDays` after the decline. A tenant emails an address at most once a day: an address it emailed within the day gets no email and no new link, and the link it holds keeps working. Past the tenant's daily invitation emails (`invitationEmailsPerDay`) the request answers 429 and changes nothing. A created membership carries muted, hidden and display order only when it is the caller's own.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["spamLimiter", "pointsLimiter"],
         "parameters": [
@@ -18522,7 +18522,7 @@
         "operationId": "resendInvitation",
         "tags": ["memberships", "cella"],
         "summary": "Resend pending invitation",
-        "description": "Re-sends the invitation email for a pending invitation, named by its own id; an invitation holding a token gets a fresh one, and one held in a draft channel waits for its publish. An address the tenant mailed within the day gets nothing, and the link it holds keeps working. Answers 204 alike for every pending invitation, and 429 past the tenant's daily invitation mails. Requires what sending it requires: update permission on the invited channel and the right to hand out its role; the public auth resend endpoint stays for invitees holding an expired token.",
+        "description": "Re-sends the invitation email for a pending invitation, named by its own id; an invitation holding a token gets a fresh one, and one held in a draft channel waits for its publish. An address the tenant emailed within the day gets nothing, and the link it holds keeps working. Answers 204 alike for every pending invitation, and 429 past the tenant's daily invitation emails. Requires what sending it requires: update permission on the invited channel and the right to hand out its role; the public auth resend endpoint stays for invitees holding an expired token.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["spamLimiter", "pointsLimiter"],
         "parameters": [
@@ -19169,7 +19169,7 @@
         "operationId": "openUnsubscribeLink",
         "tags": ["notifications", "cella"],
         "summary": "Open an unsubscribe link",
-        "description": "Redirects an unsubscribe link from an email to the page that asks to confirm it, and changes nothing: mail scanners and link previews open links on their own. No auth.",
+        "description": "Redirects an unsubscribe link from an email to the page that asks to confirm it, and changes nothing: email scanners and link previews open links on their own. No auth.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
@@ -19226,7 +19226,7 @@
         "operationId": "unsubscribeNotifications",
         "tags": ["notifications", "cella"],
         "summary": "Unsubscribe from a notification category",
-        "description": "Turns off one email category. The token identifies the user and the category, so unsubscribing from the digest leaves other email untouched. The confirmation page and a mail client's one-click unsubscribe (RFC 8058) post here. No auth.",
+        "description": "Turns off one email category. The token identifies the user and the category, so unsubscribing from the digest leaves other email untouched. The confirmation page and an email client's one-click unsubscribe (RFC 8058) post here. No auth.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["oneClickUnsubscribeLimiter"],
         "parameters": [
@@ -23625,7 +23625,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "Max invitation mails per day the tenant sends, new and resent alike"
+                            "description": "Max invitation emails per day the tenant sends, new and resent alike"
                           }
                         }
                       },
@@ -23814,7 +23814,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "Max invitation mails per day the tenant sends, new and resent alike"
+                            "description": "Max invitation emails per day the tenant sends, new and resent alike"
                           }
                         }
                       },

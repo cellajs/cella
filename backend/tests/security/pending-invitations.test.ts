@@ -6,7 +6,7 @@ import { mockPastIsoDate } from '#/mocks';
 import { emailsTable } from '#/modules/user/emails-db';
 import { usersTable } from '#/modules/user/user-db';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
-import { createTestOrganization, createTestUser, endRateLimitWindows, rawJsonRequest, sentMails } from '../helpers';
+import { createTestOrganization, createTestUser, endRateLimitWindows, rawJsonRequest, sentEmails } from '../helpers';
 import { inviteToOrganization } from '../invitations/helpers';
 import { assumeMembersReadPeople } from '../members-read-people';
 import { createAppClient } from '../test-client';
@@ -100,15 +100,15 @@ describe('Pending invitations list', async () => {
     const { items } = await listPending(inviter);
     const byEmail = new Map(items.map((item) => [item.email, item.id]));
 
-    // A day after the invitations, so the resends mail.
-    await endRateLimitWindows('invitationMailAddress');
+    // A day after the invitations, so the resends go out.
+    await endRateLimitWindows('invitationEmailAddress');
     const toAccount = await resend(byEmail.get(accountAlternate) ?? '');
     const toNewcomer = await resend(byEmail.get(newcomer) ?? '');
     expect(toAccount.response.status).toBe(204);
     expect(toNewcomer.response.status).toBe(204);
 
     expect(
-      sentMails()
+      sentEmails()
         .map(({ recipient }) => recipient.email)
         .sort(),
     ).toEqual([accountAlternate, newcomer].sort());

@@ -888,7 +888,7 @@ export type MembershipBase = {
 export type InviteOutcome = {
   email: string;
   /**
-   * `invite`: a new invitation. `resend`: the channel invited it before, and the invitation goes out again unless the tenant mailed the address within the day. `add`: a member of the organization, added to the channel at once. `member`: already a member, left out. `declined`: the invitee declined, and the address cannot be invited again before the sweep removes the invitation, `retention.declinedInvitationHoldDays` after the decline.
+   * `invite`: a new invitation. `resend`: the channel invited it before, and the invitation goes out again unless the tenant emailed the address within the day. `add`: a member of the organization, added to the channel at once. `member`: already a member, left out. `declined`: the invitee declined, and the address cannot be invited again before the sweep removes the invitation, `retention.declinedInvitationHoldDays` after the decline.
    */
   outcome: 'invite' | 'resend' | 'add' | 'member' | 'declined';
   invitedAt?: string;
@@ -1228,7 +1228,7 @@ export type Tenant = {
        */
       apiPointsPerHour: number | 'unlimited';
       /**
-       * Max invitation mails per day the tenant sends, new and resent alike
+       * Max invitation emails per day the tenant sends, new and resent alike
        */
       invitationEmailsPerDay: number | 'unlimited';
     };
@@ -3030,7 +3030,7 @@ export type SendMagicLinkResponses = {
   /**
    * Accepted
    *
-   * The same answer whether a sign-in link, a pointer to the institution's sign-in or nothing was mailed, so it does not tell whether the address has an account.
+   * The same answer whether a sign-in link, a pointer to the institution's sign-in or nothing was emailed, so it does not tell whether the address has an account.
    */
   204: void;
 };
@@ -10407,7 +10407,7 @@ export type UpdateTenantData = {
          */
         apiPointsPerHour?: number | 'unlimited' | null;
         /**
-         * Max invitation mails per day the tenant sends, new and resent alike
+         * Max invitation emails per day the tenant sends, new and resent alike
          */
         invitationEmailsPerDay?: number | 'unlimited' | null;
       } | null;

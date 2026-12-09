@@ -70,7 +70,7 @@ export interface FeaturesConfig {
   pwa: boolean;
   /** Web Push delivery for notifications; sending also needs VAPID_* backend env vars. */
   push: boolean;
-  /** Comment and reply emails: shows the preference in the account settings and mails those who turn it on. */
+  /** Comment and reply emails: shows the preference in the account settings and emails those who turn it on. */
   commentEmails: boolean;
   selfRegistration: boolean;
   waitlist: boolean;
@@ -103,12 +103,12 @@ export interface TenantKindConfig<Q extends string = string> {
   listed: boolean;
   /** Counted in the public counts, with the members such tenants alone hold. */
   counted: boolean;
-  /** May invite, which mails third parties. */
+  /** May invite, which emails third parties. */
   invitations: boolean;
   /** May share with the public: a share link to a product row, a link preview of its content. */
   publicSharing: boolean;
   /** The operator hears of a tenant of this kind being created or removed. */
-  operatorMails: boolean;
+  operatorEmails: boolean;
   /** Laid over `defaultRestrictions` when a tenant of this kind is created. */
   restrictions?: {
     quotas?: Partial<Record<Q, RestrictionCap>>;
@@ -198,7 +198,7 @@ export interface RetentionConfig {
   requestDays: number;
   /** A pending invitation, from the last of creation, release and resend; a held one goes with its draft channel. */
   invitationDays: number;
-  /** A declined invitation, from the decline: until the sweep removes it, no invite mails its address. */
+  /** A declined invitation, from the decline: until the sweep removes it, no invite emails its address. */
   declinedInvitationHoldDays: number;
   rateLimitDaysAfterWindow: number;
   pushSubscriptionDaysUnseen: number;
@@ -220,9 +220,9 @@ export interface ThemeNavigationConfig {
   sidebarTextLabels: boolean;
 }
 
-/** Mail colors, each `#rrggbb`: mail clients read neither CSS variables nor oklch. */
+/** Email colors, each `#rrggbb`: email clients read neither CSS variables nor oklch. */
 export interface ThemeEmailConfig {
-  /** Behind the panel, and the tile baked into the mail logo. */
+  /** Behind the panel, and the tile baked into the email logo. */
   page: string;
   panel: string;
   text: string;
@@ -420,7 +420,7 @@ export interface RequiredConfig<T extends ConfigStringArrays = ConfigStringArray
   defaultRestrictions: {
     /** Hard caps per tenant on entity types, machine actors and their keys, and LTI connections. */
     quotas: Record<QuotaKeyOf<T>, RestrictionCap>;
-    /** Points count per actor, mails per tenant, resends too; an `unlimited` points cap means the global ceiling. */
+    /** Points count per actor, emails per tenant, resends too; an `unlimited` points cap means the global ceiling. */
     rateLimits: { apiPointsPerHour: RestrictionCap; invitationEmailsPerDay: RestrictionCap };
     /** Whether members may consent to an unregistered OAuth client that names a Client ID Metadata Document. */
     allowUnregisteredClients: boolean;
@@ -464,7 +464,7 @@ export interface RequiredConfig<T extends ConfigStringArrays = ConfigStringArray
   has: FeaturesConfig;
   /** Unset, the app takes no shares. */
   shareTarget?: ShareTargetConfig;
-  /** Unset, system messages go out by mail. */
+  /** Unset, system messages go out by email. */
   matrix?: MatrixConfig;
 
   enabledAuthStrategies: readonly BaseAuthStrategies[];

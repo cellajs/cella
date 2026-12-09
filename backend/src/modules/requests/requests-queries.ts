@@ -59,8 +59,8 @@ export const findRequestsPage = async (ctx: DbContext, { q, sort, order, limit, 
 export const deleteRequestsByIds = async (ctx: DbContext, { ids }: { ids: string[] }) =>
   writeTransaction(ctx, (txCtx) => txCtx.var.db.delete(requestsTable).where(inArray(requestsTable.id, ids)).returning({ id: requestsTable.id }));
 
-/** Stamps the address's waitlist request as mailed now; a request mailed before keeps its first time. */
-export const stampWaitlistRequestMailed = async (ctx: DbContext, { email }: { email: string }) =>
+/** Stamps the address's waitlist request as emailed now; a request emailed before keeps its first time. */
+export const stampWaitlistRequestEmailed = async (ctx: DbContext, { email }: { email: string }) =>
   writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
       .update(requestsTable)

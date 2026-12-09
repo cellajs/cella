@@ -13,9 +13,9 @@ import {
   createTestSession,
   createTestUser,
   createTotpUser,
+  emailsTo,
   enableMFAForUser,
   expectRefusal,
-  mailsTo,
   sessionsOf,
   setCookiePair,
   totpCode,
@@ -87,15 +87,15 @@ describe('TOTP Authentication', async () => {
   });
 
   describe('TOTP Deletion Notice', () => {
-    it('should mail a deletion once, for the delete that removed the authenticator app', async () => {
+    it('should email a deletion once, for the delete that removed the authenticator app', async () => {
       const user = await createTotpUser(signUpUser.email);
       await db.update(usersTable).set({ mfaRequired: false }).where(eq(usersTable.id, user.id));
       const headers = { ...defaultHeaders, Cookie: await createTestSession(user, { steppedUpVia: 'totp' }) };
-      const deletionMails = () => mailsTo(user.email).filter(({ statics }) => statics.type === 'totp-deleted');
+      const deletionEmails = () => emailsTo(user.email).filter(({ statics }) => statics.type === 'totp-deleted');
 
       expect((await call(deleteTotp, { headers })).response.status).toBe(204);
       expect((await call(deleteTotp, { headers })).response.status).toBe(204);
-      expect(deletionMails()).toHaveLength(1);
+      expect(deletionEmails()).toHaveLength(1);
     });
   });
 

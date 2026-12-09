@@ -90,7 +90,7 @@ export const useDecideConsentMutation = (uid: string) =>
     onSuccess: ({ redirectUrl }) => window.location.assign(redirectUrl),
   });
 
-/** Mails a magic link; the server decides whether the link signs in or signs up. */
+/** Emails a magic link; the server decides whether the link signs in or signs up. */
 export const useSendMagicLinkMutation = () => {
   const navigate = useNavigate();
   const { tokenId, redirect } = useSearch({ from: '/_public/auth/authenticate' });

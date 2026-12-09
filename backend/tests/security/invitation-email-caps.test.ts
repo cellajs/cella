@@ -11,7 +11,7 @@ import { organizationsTable } from '#/modules/organization/organization-db';
 import { defaultRestrictions } from '#/modules/tenants/tenant-restrictions';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
-import { createTestOrganization, endRateLimitWindows, expectRefusal, mailsTo, membersOf } from '../helpers';
+import { createTestOrganization, emailsTo, endRateLimitWindows, expectRefusal, membersOf } from '../helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser } from './helpers';
@@ -21,8 +21,8 @@ setTestConfig({ enabledAuthStrategies: ['passkey'] });
 type Organization = { id: string; tenantId: string };
 type Inviter = { sessionCookie: string };
 
-/** A tenant mails one address at most once a day, and all its admins together at most its daily cap. */
-describe('Invitation mail caps', async () => {
+/** A tenant emails one address at most once a day, and all its admins together at most its daily cap. */
+describe('Invitation email caps', async () => {
   const call = await createAppClient();
 
   afterEach(async () => await clearSecurityTestData());
@@ -51,7 +51,7 @@ describe('Invitation mail caps', async () => {
     return { organization, first, second };
   }
 
-  it('must not mail more invitations per tenant per day than the cap', async () => {
+  it('must not email more invitations per tenant per day than the cap', async () => {
     const { organization, first, second } = await tenantWithAdmins('tenant-cap');
     // A cap of three spares the test 250 addresses.
     const restrictions = defaultRestrictions();
@@ -69,15 +69,15 @@ describe('Invitation mail caps', async () => {
     const { retryAfter } = membersOf(refused.error);
     expect(typeof retryAfter).toBe('number');
     expect(refused.response.headers.get('retry-after')).toBe(String(retryAfter));
-    expect([...mailsTo(c), ...mailsTo(d)]).toEqual([]);
+    expect([...emailsTo(c), ...emailsTo(d)]).toEqual([]);
     expect([await invitationOf(organization, c), await invitationOf(organization, d)]).toEqual([undefined, undefined]);
 
     // A reminder counts against the tenant's daily cap like a new invitation.
     expect((await invite(organization, second, [c])).response.status).toBe(200);
-    expect(mailsTo(c)).toHaveLength(1);
-    await endRateLimitWindows('invitationMailAddress');
+    expect(emailsTo(c)).toHaveLength(1);
+    await endRateLimitWindows('invitationEmailAddress');
     await expectRefusal(await invite(organization, first, [a]), 429, 'invitation_limit_reached');
-    expect(mailsTo(a)).toHaveLength(1);
+    expect(emailsTo(a)).toHaveLength(1);
   });
 
   // An inviter to a full draft organization must not spend the tenant's daily cap with invitations the limit refuses.
@@ -136,15 +136,15 @@ describe('Invitation mail caps', async () => {
     const email = 'remind-victim@security-test.com';
 
     expect((await invite(organization, first, [email])).response.status).toBe(200);
-    const [mailedLink] = await linksTo(email);
+    const [emailedLink] = await linksTo(email);
 
     const { response } = await again(organization, { first, second }, email);
     expect(response.status).toBeLessThan(300);
-    expect(mailsTo(email)).toHaveLength(1);
-    expect(await linksTo(email)).toEqual(path === 'withdrawn and invited again' ? [] : [mailedLink]);
+    expect(emailsTo(email)).toHaveLength(1);
+    expect(await linksTo(email)).toEqual(path === 'withdrawn and invited again' ? [] : [emailedLink]);
 
-    await endRateLimitWindows('invitationMailAddress');
+    await endRateLimitWindows('invitationEmailAddress');
     await again(organization, { first, second }, email);
-    expect(mailsTo(email)).toHaveLength(2);
+    expect(emailsTo(email)).toHaveLength(2);
   });
 });

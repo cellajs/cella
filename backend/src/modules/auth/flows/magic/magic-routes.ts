@@ -16,12 +16,12 @@ export const authMagicLinkRoutes = createXRoutes(['auth', 'cella'], {
     middleware: requireNoBot,
     summary: 'Send magic link',
     description:
-      "Sends a magic link sign-in email to the specified address. Returns 204 whether or not the address has an account. An account whose organization requires its institution's sign-in gets a mail pointing there; only a browser that signed in to that account gets 403 `sso_required` instead.",
+      "Sends a magic link sign-in email to the specified address. Returns 204 whether or not the address has an account. An account whose organization requires its institution's sign-in gets an email pointing there; only a browser that signed in to that account gets 403 `sso_required` instead.",
     request: { body: jsonBody(magicLinkBodySchema) },
     responses: {
       204: {
         description:
-          "Accepted\n\nThe same answer whether a sign-in link, a pointer to the institution's sign-in or nothing was mailed, so it does not tell whether the address has an account.",
+          "Accepted\n\nThe same answer whether a sign-in link, a pointer to the institution's sign-in or nothing was emailed, so it does not tell whether the address has an account.",
       },
       ...errors(403),
     },

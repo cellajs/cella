@@ -14,7 +14,7 @@ export const sendAccountSecurityEmail = (
 ) => {
   const lng = recipient.languageCode ?? appConfig.defaultLanguageCode;
 
-  // Addresses and IPs stay out of the log; the type and the user id find the mail.
+  // Addresses and IPs stay out of the log; the type and the user id find the email.
   log[type === 'new-sign-in' ? 'info' : 'warn'](`Security email: ${type}`, recipient.id ? { userId: recipient.id } : undefined);
 
   mailer
@@ -24,14 +24,14 @@ export const sendAccountSecurityEmail = (
 
 const perUserLimits = { points: 1, duration: 60 * 60 };
 const perTypeLimits = { points: 20, duration: 60 * 60 };
-const inboxMailsPerUser = getRateLimiterInstance({ keyPrefix: 'securityInboxMailUser', ...perUserLimits });
-const inboxMailsPerType = getRateLimiterInstance({ keyPrefix: 'securityInboxMailType', ...perTypeLimits });
+const inboxEmailsPerUser = getRateLimiterInstance({ keyPrefix: 'securityInboxEmailUser', ...perUserLimits });
+const inboxEmailsPerType = getRateLimiterInstance({ keyPrefix: 'securityInboxEmailType', ...perTypeLimits });
 
 /** Spends the user's budget before the per-type one: one user alone cannot use up the type's ceiling. */
 const inboxHasRoom = async (type: AccountSecurityType, raisedBy: string) => {
   try {
-    const perUser = await reserveAttempt(inboxMailsPerUser, `${type}:${keyPartOf('actorId', raisedBy)}`, perUserLimits);
-    return perUser.allowed && (await reserveAttempt(inboxMailsPerType, type, perTypeLimits)).allowed;
+    const perUser = await reserveAttempt(inboxEmailsPerUser, `${type}:${keyPartOf('actorId', raisedBy)}`, perUserLimits);
+    return perUser.allowed && (await reserveAttempt(inboxEmailsPerType, type, perTypeLimits)).allowed;
   } catch (err) {
     log.error('Security inbox throttle failed', { type, err });
     return true;
@@ -40,7 +40,7 @@ const inboxHasRoom = async (type: AccountSecurityType, raisedBy: string) => {
 
 /**
  * Sends an account security email to the app's security inbox; never rejects.
- * @param raisedBy - The user who raised a type any user can raise; without it the mail is never throttled.
+ * @param raisedBy - The user who raised a type any user can raise; without it the email is never throttled.
  */
 export const sendSecurityInboxEmail = async (type: AccountSecurityType, details?: Record<string, string | number>, raisedBy?: string) => {
   if (raisedBy && !(await inboxHasRoom(type, raisedBy))) return;

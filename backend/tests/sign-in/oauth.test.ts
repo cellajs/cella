@@ -20,12 +20,12 @@ import {
   createTestOrganization,
   createTestUser,
   type ErrorResponse,
+  emailedLink,
+  emailsTo,
   expectRefusal,
   insertTestSession,
   insertTestToken,
   linkIdentity,
-  mailedLink,
-  mailsTo,
   membersOf,
   openHeldLink,
   setCookieOf,
@@ -178,7 +178,7 @@ describe('OAuth Authentication', async () => {
       expect(untouched.userId).toBe(user.id);
     });
 
-    // Signed out, a provider sign-in mails an identity's verification only to the account's own address.
+    // Signed out, a provider sign-in emails an identity's verification only to the account's own address.
     // The provider holder's inbox could verify into the account an identity whose address the provider never verified.
     it("must not move an unverified identity's verification to another address via a signed-out sign-in", async () => {
       const user = await createTestUser('local-account@example.com');
@@ -196,7 +196,7 @@ describe('OAuth Authentication', async () => {
       expect(unchanged).toMatchObject({ email: 'local-account@example.com', verifiedAt: null });
     });
 
-    it("mails the verification to the account's own address, refreshing a stale snapshot (positive control)", async () => {
+    it("emails the verification to the account's own address, refreshing a stale snapshot (positive control)", async () => {
       const user = await createTestUser('github-user@example.com');
       const identity = await linkIdentity(user, { verifiedAt: null, email: 'old-address@example.com' });
 
@@ -212,7 +212,7 @@ describe('OAuth Authentication', async () => {
       const [refreshed] = await db.select().from(identitiesTable).where(eq(identitiesTable.id, identity.id));
       expect(refreshed.email).toBe('github-user@example.com');
       // An identity on an account reads as connecting, under the provider's name.
-      expect(mailsTo('github-user@example.com').at(-1)?.statics).toMatchObject({ isNewUser: false, providerName: 'GitHub' });
+      expect(emailsTo('github-user@example.com').at(-1)?.statics).toMatchObject({ isNewUser: false, providerName: 'GitHub' });
     });
 
     it('should redirect to email verification for unverified OAuth account', async () => {
@@ -469,11 +469,11 @@ describe('OAuth Authentication', async () => {
     });
   });
 
-  describe('Verify flow: the click on the verification mail proves the inbox', () => {
+  describe('Verify flow: the click on the verification email proves the inbox', () => {
     const state = 'mock-state-verify';
     const providerEmail = 'github-user@example.com';
 
-    /** A connected-but-unverified GitHub account on another address, with the mailed single-use token in hand. */
+    /** A connected-but-unverified GitHub account on another address, with the emailed single-use token in hand. */
     const connectedUnverified = async () => {
       const user = await createTestUser('local-account@example.com');
       const oauthAccount = await linkIdentity(user, { verifiedAt: null, email: providerEmail });
@@ -730,7 +730,7 @@ describe('OAuth Authentication', async () => {
       vi.mocked(googleAuth.validateAuthorizationCode).mockResolvedValueOnce({ accessToken: 'mock-access-token', claims: { ...profile, ...claims } });
     };
 
-    it('creates the account verified, accepts the invitation and signs in, with no second verification mail', async () => {
+    it('creates the account verified, accepts the invitation and signs in, with no second verification email', async () => {
       // A Google Workspace account: the sign-in proves the inbox because Google hosts the address.
       const { inactiveMembership, organization } = await openedInvitation(providerEmail, 'google');
       await googleAsserts({ email: providerEmail, hd: 'example.com' });
@@ -776,8 +776,8 @@ describe('OAuth Authentication', async () => {
       expect(await db.select().from(usersTable).where(eq(usersTable.email, providerEmail))).toHaveLength(0);
       expect(await db.select().from(identitiesTable)).toHaveLength(0);
 
-      // The sign-up waits on the mail to the invited address; completing it claims the invitation with the account.
-      expect(mailsTo(providerEmail)).toHaveLength(1);
+      // The sign-up waits on the email to the invited address; completing it claims the invitation with the account.
+      expect(emailsTo(providerEmail)).toHaveLength(1);
       const pending = await db.select().from(tokensTable).where(eq(tokensTable.kind, 'oauth-verification'));
       expect(pending).toEqual([
         expect.objectContaining({
@@ -807,8 +807,8 @@ describe('OAuth Authentication', async () => {
       expect(cookieChange(res, 'session')).toBeUndefined();
       expect(await db.select().from(usersTable).where(eq(usersTable.email, providerEmail))).toHaveLength(0);
       expect(await db.select().from(identitiesTable)).toHaveLength(0);
-      // The sign-up waits on the mail to the invited address, like any provider sign-up.
-      expect(mailsTo(providerEmail)).toHaveLength(1);
+      // The sign-up waits on the email to the invited address, like any provider sign-up.
+      expect(emailsTo(providerEmail)).toHaveLength(1);
     });
 
     it('must not create an account via an invite round trip in a browser that did not open the invitation', async () => {
@@ -874,13 +874,13 @@ describe('OAuth Authentication', async () => {
           pendingSignUp: expect.objectContaining({ provider: 'github', subject: 'github-user-id', givenName: 'Test', familyName: 'User' }),
         }),
       ]);
-      // The mail asks to finish signing up, not to connect a provider to an account the visitor does not have.
-      expect(mailsTo(providerEmail).at(-1)?.statics).toMatchObject({ isNewUser: true, providerName: 'GitHub' });
+      // The email asks to finish signing up, not to connect a provider to an account the visitor does not have.
+      expect(emailsTo(providerEmail).at(-1)?.statics).toMatchObject({ isNewUser: true, providerName: 'GitHub' });
     });
 
-    it('creates the account once the mailed link and the same provider account prove it (positive control)', async () => {
+    it('creates the account once the emailed link and the same provider account prove it (positive control)', async () => {
       await signUpCallback();
-      const { url, token } = mailedLink('verificationLink');
+      const { url, token } = emailedLink('verificationLink');
       expect(url).toBe(`${appConfig.apiAuthUrl}/invoke-token/oauth-verification/${token}`);
       const opened = await openVerificationLink(token);
       expect(opened.response.status).toBe(200);
@@ -912,7 +912,7 @@ describe('OAuth Authentication', async () => {
 
     it('must not complete an OAuth sign-up via another provider account', async () => {
       await signUpCallback();
-      await openVerificationLink(mailedLink('verificationLink').token);
+      await openVerificationLink(emailedLink('verificationLink').token);
 
       const { transformGithubProfile } = await import('#/modules/auth/flows/oauth/helpers/provider-profile');
       vi.mocked(transformGithubProfile).mockReturnValueOnce({
@@ -931,7 +931,7 @@ describe('OAuth Authentication', async () => {
       expect(await db.select().from(identitiesTable)).toHaveLength(0);
     });
 
-    it('must not complete an OAuth sign-up in a browser that did not open the mailed link', async () => {
+    it('must not complete an OAuth sign-up in a browser that did not open the emailed link', async () => {
       await signUpCallback();
 
       const { response: res, error } = await verifyCallback();
@@ -942,7 +942,7 @@ describe('OAuth Authentication', async () => {
 
     it('refuses to complete a sign-up when an account took the address meanwhile', async () => {
       await signUpCallback();
-      await openVerificationLink(mailedLink('verificationLink').token);
+      await openVerificationLink(emailedLink('verificationLink').token);
       const holder = await createTestUser(providerEmail);
 
       const { response: res, error } = await verifyCallback();
@@ -958,7 +958,7 @@ describe('OAuth Authentication', async () => {
 
     it('must not create an account via a pending OAuth sign-up once registration has closed', async () => {
       await signUpCallback();
-      await openVerificationLink(mailedLink('verificationLink').token);
+      await openVerificationLink(emailedLink('verificationLink').token);
       closeRegistration();
 
       const { response: res, error } = await verifyCallback();
@@ -974,7 +974,7 @@ describe('OAuth Authentication', async () => {
 
     it('completes the sign-up of an invited address after registration closed (positive control)', async () => {
       await signUpCallback();
-      await openVerificationLink(mailedLink('verificationLink').token);
+      await openVerificationLink(emailedLink('verificationLink').token);
       closeRegistration();
       const organization = await createTestOrganization();
       const inviter = await createTestUser('inviter@example.com');

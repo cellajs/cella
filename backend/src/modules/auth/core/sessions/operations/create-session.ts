@@ -7,7 +7,7 @@ import { baseDb } from '#/db/db';
 import { deviceColumns } from '#/lib/request-device';
 import { recordSecurityEvent } from '#/modules/activities/record-security-event';
 import { recordDevice } from '#/modules/auth/core/devices/operations/record-device';
-import { type NewDevice, sendSignInMails } from '#/modules/auth/core/devices/operations/send-sign-in-mails';
+import { type NewDevice, sendSignInEmails } from '#/modules/auth/core/devices/operations/send-sign-in-emails';
 import { getAuthCookie, setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { collectSignInContext, type SignInContext } from '#/modules/auth/core/sessions/helpers/sign-in-context';
 import { findSession } from '#/modules/auth/core/sessions/operations/resolve-session';
@@ -45,7 +45,7 @@ export const revokeExcessSessions = async (userId: string, { embedded = false }:
   await revokeSessions(dbCtx, { userId, sessionIds: excess.map(({ id }) => id), reason: 'session_cap', by: null });
 };
 
-/** Must run before `lastSignInAt` changes; a failure skips the new sign-in mail and never fails the sign-in. */
+/** Must run before `lastSignInAt` changes; a failure skips the new sign-in email and never fails the sign-in. */
 const recordNewDevice = async (userId: string, deviceId: string): Promise<NewDevice | null> => {
   try {
     const { deviceIdHash, isNew } = await recordDevice(userId, deviceId);
@@ -137,7 +137,7 @@ interface StartSessionOpts {
   extras: SessionExtras;
 }
 
-/** Stores a session once a system admin passes the IP allow-list, then sends the sign-in mails. */
+/** Stores a session once a system admin passes the IP allow-list, then sends the sign-in emails. */
 const startSession = async (ctx: Context<Env>, user: UserModel, { strategy, kind, extras }: StartSessionOpts) => {
   const isSystemAdmin = !!(await findSystemRole(dbCtx, { userId: user.id, role: 'admin' }));
 
@@ -152,7 +152,7 @@ const startSession = async (ctx: Context<Env>, user: UserModel, { strategy, kind
     details: { strategy, kind, embedded: !!extras.browserKey },
   });
 
-  sendSignInMails({ user, isSystemAdmin, context, strategy, newDevice: created.newDevice });
+  sendSignInEmails({ user, isSystemAdmin, context, strategy, newDevice: created.newDevice });
 
   log.info('User signed in', { strategy });
   return created;

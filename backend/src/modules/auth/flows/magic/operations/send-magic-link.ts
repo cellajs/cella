@@ -17,7 +17,7 @@ import { findUserByEmail } from '#/modules/user/user-queries';
 import { log } from '#/utils/logger';
 import { magicLinkEmail, ssoRequiredEmail } from '../../../../../../emails';
 
-/** `mailMagicLink` may run after the response is sent: it reads and writes on the base pool. */
+/** `emailMagicLink` may run after the response is sent: it reads and writes on the base pool. */
 const dbCtx = { var: { db: baseDb } };
 
 interface SendMagicLinkOpts {
@@ -41,9 +41,9 @@ interface MagicLinkRequest extends Pick<SendMagicLinkOpts, 'assertedThrough'> {
 }
 
 /**
- * Mails the address a sign-in link, a sign-up link, a pointer to its institution's sign-in, or nothing.
+ * Emails the address a sign-in link, a sign-up link, a pointer to its institution's sign-in, or nothing.
  * A caller without `knowsAccount` gets the same 204, equally fast, whether or not the address has an account.
- * @throws AppError 403 `sso_required` in place of the pointer mail, for a caller that knows the account.
+ * @throws AppError 403 `sso_required` in place of the pointer email, for a caller that knows the account.
  */
 export const sendMagicLinkOp = async (ctx: Context<Env>, { email, redirectPath, assertedThrough }: SendMagicLinkOpts) => {
   const normalizedEmail = email.toLowerCase().trim();
@@ -58,19 +58,19 @@ export const sendMagicLinkOp = async (ctx: Context<Env>, { email, redirectPath, 
     followedInvitationId: followed?.email.toLowerCase() === normalizedEmail ? followed.invitationId : null,
   };
 
-  // Only a caller that may hear `sso_required` waits for `mailMagicLink`.
-  if (request.knowsAccount) await mailMagicLink(request);
-  else mailMagicLink(request).catch((err) => log.error('Failed to send magic link', { err }));
+  // Only a caller that may hear `sso_required` waits for `emailMagicLink`.
+  if (request.knowsAccount) await emailMagicLink(request);
+  else emailMagicLink(request).catch((err) => log.error('Failed to send magic link', { err }));
 
   // Opening the link in this browser signs in directly; elsewhere it asks for a confirmation first.
   rememberMagicLinkRequest(ctx, request.tokenId);
 };
 
 /**
- * Mails the link, the institution's pointer or nothing, depending on the address's account.
- * @throws AppError 403 `sso_required` in place of the pointer mail, for a request that `knowsAccount`.
+ * Emails the link, the institution's pointer or nothing, depending on the address's account.
+ * @throws AppError 403 `sso_required` in place of the pointer email, for a request that `knowsAccount`.
  */
-const mailMagicLink = async ({ email, redirectPath, assertedThrough, knowsAccount, tokenId, followedInvitationId }: MagicLinkRequest) => {
+const emailMagicLink = async ({ email, redirectPath, assertedThrough, knowsAccount, tokenId, followedInvitationId }: MagicLinkRequest) => {
   const existingUser = await findUserByEmail(dbCtx, { email });
   const invited = !existingUser && (await hasPendingInvitation(dbCtx, { email }));
 
@@ -88,7 +88,7 @@ const mailMagicLink = async ({ email, redirectPath, assertedThrough, knowsAccoun
       mailer
         .sendEmails(ssoRequiredEmail, statics, [{ email, lng: existingUser.languageCode }])
         .catch((err) => log.error('Failed to send SSO-required email', { err }));
-      log.info('Magic link refused by the sign-in policy, institution entry mailed', { userId: existingUser.id, connectionId });
+      log.info('Magic link refused by the sign-in policy, institution entry emailed', { userId: existingUser.id, connectionId });
       return;
     }
   } else if (!appConfig.has.selfRegistration && !invited) {

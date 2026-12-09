@@ -27,7 +27,7 @@ export async function toggleMfaOp(ctx: Context<Env>, mfaRequired: boolean) {
       // `factor` steps up the mfa session minted below; an SSO-proven session has none and must step up first.
       if (!factor) throw new AppError(403, 'step_up_required', 'info', { meta: { methods } });
     }
-    // Read under the lock. The account's user is mailed only for a switch this request flipped.
+    // Read under the lock. The account's user is emailed only for a switch this request flipped.
     const changed = (await findMfaRequired(txCtx, { userId: user.id })) !== mfaRequired;
     const updated = await updateUserMfa(txCtx, { id: user.id, mfaRequired });
     if (updated.mfaRequired) {

@@ -167,7 +167,7 @@ export const useRevokeSessionsMutation = () =>
 /** The factor an administrator removes from another account: every passkey, or the authenticator app. */
 export type RecoverableFactor = RemoveUserFactorData['path']['factor'];
 
-/** A system administrator ends every session of another user, with a step-up; the person is mailed. */
+/** A system administrator ends every session of another user, with a step-up; the person is emailed. */
 export const useRevokeUserSessionsMutation = (userId: string) =>
   useMutation<RevokeUserSessionsResponse, ApiError, void>({
     mutationKey: [...accountKeys.recovery, userId, 'sessions'],

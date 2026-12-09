@@ -11,7 +11,7 @@ setTestConfig({ enabledAuthStrategies: ['magic', 'oauth'], enabledOAuthProviders
 
 afterEach(async () => await clearSecurityTestData());
 
-/** A link-rewriting mail gateway fetches every link in a mail first, with a desktop browser's User-Agent. */
+/** A link-rewriting email gateway fetches every link in an email first, with a desktop browser's User-Agent. */
 const scannerHeaders = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36',
   'x-forwarded-for': '203.0.113.7',

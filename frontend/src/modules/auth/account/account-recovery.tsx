@@ -28,7 +28,7 @@ function RemoveFactorConfirm({ userId, factor }: { userId: string; factor: Recov
   );
 }
 
-/** Each action asks for a confirmation and a step-up, and mails the user. */
+/** Each action asks for a confirmation and a step-up, and emails the user. */
 export function AccountRecovery({ user }: { user: BaseUser }) {
   const { t } = useTranslation();
   const currentUser = useCurrentUser();

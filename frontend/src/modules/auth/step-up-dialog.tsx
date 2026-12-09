@@ -107,7 +107,7 @@ function StepUpDialog({ methods, onStepUp }: { methods: StepUpMethod[]; onStepUp
           onCancel={() => setView(next ? 'add' : 'choose')}
         />
         <p className="text-muted-foreground text-center text-sm">
-          {t('c:step_up_no_mail')}{' '}
+          {t('c:step_up_no_email')}{' '}
           <InlineLinkButton disabled={sending} onClick={() => sendCode()}>
             {t('c:step_up_code_resend')}
           </InlineLinkButton>
@@ -163,7 +163,7 @@ function StepUpDialog({ methods, onStepUp }: { methods: StepUpMethod[]; onStepUp
     );
   }
 
-  // `enroll` sets up a new factor, `email` (while setting one up) mails the code: both are for a lost factor.
+  // `enroll` sets up a new factor, `email` (while setting one up) emails the code: both are for a lost factor.
   const recovery = methods.includes('enroll') ? 'enroll' : methods.includes('email') ? 'email' : null;
 
   return (

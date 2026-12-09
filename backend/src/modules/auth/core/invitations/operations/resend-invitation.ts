@@ -5,15 +5,15 @@ import { findInvitationToken, type TokenModel } from '#/modules/auth/core/tokens
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { findPendingInvitation } from '#/modules/memberships/invitations-queries';
 import { dropLapsedInvitations } from '#/modules/memberships/operations/drop-lapsed-invitations';
-import { mailWithinCaps } from '#/modules/memberships/operations/mail-invitations';
-import { sendInvitationMails } from '#/modules/memberships/operations/send-invitation-mails';
-import { stampWaitlistRequestMailed } from '#/modules/requests/requests-queries';
+import { emailWithinCaps } from '#/modules/memberships/operations/email-invitations';
+import { sendInvitationEmails } from '#/modules/memberships/operations/send-invitation-emails';
+import { stampWaitlistRequestEmailed } from '#/modules/requests/requests-queries';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRefusal } from '#/modules/tenants/tenant-serving';
 import { findUserByEmail, findUserById } from '#/modules/user/user-queries';
 import { log } from '#/utils/logger';
 
-/** Re-sends the invitation an expired link's token names; the answer never shows whether a mail went out. */
+/** Re-sends the invitation an expired link's token names; the answer never shows whether an email went out. */
 export async function resendInvitationByTokenOp(ctx: DbContext, tokenId: string): Promise<void> {
   const token = await findInvitationToken(ctx, { id: tokenId });
   if (!token) return;
@@ -31,7 +31,7 @@ export async function resendInvitationByTokenOp(ctx: DbContext, tokenId: string)
   if (!(await dropLapsedInvitations(ctx, [{ invitation, channel }])).length) return;
 
   const tenantCtx = { var: { db: ctx.var.db, tenantId: tenant.id, tenant } };
-  await mailWithinCaps(tenantCtx, { invitations: [invitation], organization }).catch((err) => {
+  await emailWithinCaps(tenantCtx, { invitations: [invitation], organization }).catch((err) => {
     if (!(err instanceof AppError) || err.type !== 'invitation_limit_reached') throw err;
   });
 }
@@ -49,13 +49,13 @@ async function resendSystemInvitation(ctx: DbContext, oldToken: TokenModel) {
     if (!anchor) return null;
 
     const issued = await issueToken(txCtx, { kind: 'invitation', email, createdBy });
-    await stampWaitlistRequestMailed(txCtx, { email });
+    await stampWaitlistRequestEmailed(txCtx, { email });
     return issued;
   });
   if (!reissued) return;
 
-  // Replies reach the inviter; a mail without a sender reads as a system invite.
+  // Replies reach the inviter; an email without a sender reads as a system invite.
   const sender = createdBy ? await findUserById(ctx, { id: createdBy }) : undefined;
-  await sendInvitationMails(ctx, { sender, invited: [{ email, rawToken: reissued.rawToken }] });
+  await sendInvitationEmails(ctx, { sender, invited: [{ email, rawToken: reissued.rawToken }] });
   log.info('System invitation has been resent', { tokenId: reissued.token.id });
 }

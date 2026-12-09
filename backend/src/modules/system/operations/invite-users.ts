@@ -1,7 +1,7 @@
 import type { UserContext } from '#/core/context';
 import { findSystemInvitationTokens, issueTokens } from '#/modules/auth/core';
-import { sendInvitationMails } from '#/modules/memberships/operations/send-invitation-mails';
-import { stampWaitlistRequestMailed } from '#/modules/requests/requests-queries';
+import { sendInvitationEmails } from '#/modules/memberships/operations/send-invitation-emails';
+import { stampWaitlistRequestEmailed } from '#/modules/requests/requests-queries';
 import { findVerifiedEmails } from '#/modules/system/system-queries';
 import { isExpiredDate } from '#/utils/is-expired-date';
 import { log } from '#/utils/logger';
@@ -31,11 +31,11 @@ export async function inviteUsersOp(ctx: UserContext, emails: string[]) {
     recipientEmails.map((email) => ({ kind: 'invitation' as const, email, createdBy: user.id })),
   );
 
-  await Promise.all(issued.map(({ token }) => stampWaitlistRequestMailed(ctx, { email: token.email })));
+  await Promise.all(issued.map(({ token }) => stampWaitlistRequestEmailed(ctx, { email: token.email })));
 
-  // No account holds these addresses and no organization is involved: the mail goes out in the app's language.
+  // No account holds these addresses and no organization is involved: the email goes out in the app's language.
   const invited = issued.map(({ token, rawToken }) => ({ email: token.email, rawToken }));
-  await sendInvitationMails(ctx, { sender: user, invited });
+  await sendInvitationEmails(ctx, { sender: user, invited });
 
   log.info('Users invited on system level', { count: issued.length });
 

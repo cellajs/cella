@@ -155,7 +155,7 @@ describe('restrictions of a new tenant', async () => {
   });
 });
 
-/** Each tenant costs a slug, a membership, a points budget and mail: the tenants one user creates are capped. */
+/** Each tenant costs a slug, a membership, a points budget and email: the tenants one user creates are capped. */
 describe('self-service tenants per user', async () => {
   const call = await createAppClient();
 
@@ -209,15 +209,15 @@ describe('deleted-tenant sweep', () => {
     expect(await db.select().from(deletedStorageTable).where(eq(deletedStorageTable.entityId, expired.id))).toHaveLength(1);
     expect(await tenantExists(recent.tenantId)).toBe(true);
     expect(await tenantExists(active.tenantId)).toBe(true);
-    const mailed = vi.mocked(mailer.sendEmails).mock.calls.map(([, statics]) => (statics as { tenantId: string }).tenantId);
-    expect(mailed).toEqual([expired.tenantId]);
+    const emailed = vi.mocked(mailer.sendEmails).mock.calls.map(([, statics]) => (statics as { tenantId: string }).tenantId);
+    expect(emailed).toEqual([expired.tenantId]);
   });
 
   it('keeps a tenant restored after the sweep listed it', async () => {
     const period = appConfig.retention.deletedTenantDays;
     const tenantIds = [(await deletedDaysAgo(period + 1)).tenantId, (await deletedDaysAgo(period + 1)).tenantId];
     let restored = '';
-    // A system admin restores the other tenant during the first removal's mail, before the sweep reaches it.
+    // A system admin restores the other tenant during the first removal's email, before the sweep reaches it.
     vi.mocked(mailer.sendEmails)
       .mockClear()
       .mockImplementationOnce(async (_template, statics) => {

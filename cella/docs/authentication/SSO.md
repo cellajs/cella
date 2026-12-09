@@ -41,7 +41,7 @@ The institution's sign-in is refused for:
 - a person whose identifier at the institution changed
 - a first sign-in with an address the institution does not prove
 
-The error page then offers a recovery link: a magic link mailed to the asserted address. The link lands on the account page, which offers to connect the institution account. The address never travels in a URL. No one can ask for the link without first signing in at the institution.
+The error page then offers a recovery link: a magic link emailed to the asserted address. The link lands on the account page, which offers to connect the institution account. The address never travels in a URL. No one can ask for the link without first signing in at the institution.
 
 ## Where SSO shows
 
@@ -63,7 +63,7 @@ On a user-level route the tenant's memberships lend a refused session nothing. T
 
 An address proven through a federation inherits the policy for magic links. While the tenant serves and excludes `magic`:
 
-- No magic link is sent for that address. The account gets a mail pointing to its institution's sign-in.
+- No magic link is sent for that address. The account gets an email pointing to its institution's sign-in.
 - The request answers 204 as for any address. Only a browser that signed in to that account before gets `sso_required`.
 - The user keeps every other method and address.
 - The recovery link above is the one exception.

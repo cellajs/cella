@@ -41,7 +41,7 @@ import {
   createTestSession,
   createTestUser,
   insertOrgMembership,
-  sentMails,
+  sentEmails,
   sessionRow,
   sessionsOf,
 } from './helpers';
@@ -628,8 +628,8 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect((await fetchApp('/me', { headers: embeddedHeaders(embedded) })).status).toBe(200);
   });
 
-  // Bug: a frame keeps no device cookie: each launch counted as a new device and sent a new sign-in mail.
-  it('records no device for a launch and sends no new sign-in mail', async () => {
+  // Bug: a frame keeps no device cookie: each launch counted as a new device and sent a new sign-in email.
+  it('records no device for a launch and sends no new sign-in email', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const sub = `lms-${nanoid(6)}`;
     await launch(connected, { sub });
@@ -644,7 +644,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
       expect([redeemed.status, cookieChange(redeemed, 'device-id')]).toEqual([200, undefined]);
     }
     await new Promise((resolve) => setTimeout(resolve, 300));
-    expect(sentMails().filter(({ statics, recipient }) => statics.type === 'new-sign-in' && recipient.email === person.email)).toEqual([]);
+    expect(sentEmails().filter(({ statics, recipient }) => statics.type === 'new-sign-in' && recipient.email === person.email)).toEqual([]);
   });
 
   it('signs out of the session a request asks for and leaves the other', async () => {

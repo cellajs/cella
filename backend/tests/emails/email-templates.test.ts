@@ -70,7 +70,7 @@ describe('email storybook', () => {
   });
 });
 
-/** Details reach these mails from request data, and the body renders as HTML. */
+/** Details reach these emails from request data, and the body renders as HTML. */
 describe('account security email escapes its details', () => {
   const hostile = '<a href="https://evil.test">click</a>';
 
@@ -86,7 +86,7 @@ describe('account security email escapes its details', () => {
     expect(html).toContain('<strong>');
   });
 
-  it('ends a new sign-in mail with a working link to the account', async () => {
+  it('ends a new sign-in email with a working link to the account', async () => {
     const translated = accountSecurityEmail.translate('en', { name: 'Emily', type: 'new-sign-in', details: { strategy: 'Passkey' } });
     const html = await render(accountSecurityEmail.component({ ...translated, frame: {} }));
 

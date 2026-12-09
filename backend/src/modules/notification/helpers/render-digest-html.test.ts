@@ -14,7 +14,7 @@ describe('htmlToExcerpt', () => {
     expect(htmlToExcerpt('<p>a &amp; b &lt; c</p>', 100)).toBe('a & b < c');
   });
 
-  // Plain text for a param Brevo escapes once; tests/emails/brevo-send.test.ts checks the mail as filled.
+  // Plain text for a param Brevo escapes once; tests/emails/brevo-send.test.ts checks the email as filled.
   it('returns escaped markup in the body as the text it spells', () => {
     expect(htmlToExcerpt('<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>', 100)).toBe('<script>alert(1)</script>');
   });

@@ -59,10 +59,10 @@ A peer shares a feature with the template, whatever its language: its advisories
 
 | Peer | Shares | Classes | Advisories on 2026-12-07 |
 | --- | --- | --- | ---: |
-| better-auth/better-auth | sign-in by mailed link, provider sign-in and account linking, organizations with invitations, an authorization server | A1 to A5, B2 | 49 |
+| better-auth/better-auth | sign-in by emailed link, provider sign-in and account linking, organizations with invitations, an authorization server | A1 to A5, B2 | 49 |
 | logto-io/logto | an authorization server, provider connectors, second factors | A3, A4, A5 | 36 |
-| nextauthjs/next-auth | provider sign-in, sign-in by mailed link | A1, A4 | 15 |
-| supabase/auth | sign-in by mailed link, provider sign-in, second factors | A1, A3, A4 | 4 |
+| nextauthjs/next-auth | provider sign-in, sign-in by emailed link | A1, A4 | 15 |
+| supabase/auth | sign-in by emailed link, provider sign-in, second factors | A1, A3, A4 | 4 |
 | zitadel/zitadel | an authorization server with tenants | A4, A5, B2 | 93 |
 | goauthentik/authentik | an authorization server, provider sign-in | A4, A5 | 58 |
 | keycloak/keycloak | the reference authorization server | A4, A5 | 84 |

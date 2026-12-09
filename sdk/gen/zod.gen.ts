@@ -1682,7 +1682,7 @@ export const zSendMagicLinkBody = z.object({
 /**
  * Accepted
  *
- * The same answer whether a sign-in link, a pointer to the institution's sign-in or nothing was mailed, so it does not tell whether the address has an account.
+ * The same answer whether a sign-in link, a pointer to the institution's sign-in or nothing was emailed, so it does not tell whether the address has an account.
  */
 export const zSendMagicLinkResponse = z.void();
 

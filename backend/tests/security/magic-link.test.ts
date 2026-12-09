@@ -22,11 +22,11 @@ import {
   createTestOrganization,
   createTestSession,
   createTestUser,
+  emailedLink,
+  emailsTo,
   expectRefusal,
   insertTestSession,
   insertTestToken,
-  mailedLink,
-  mailsTo,
   setCookiePair,
   tokenRow,
 } from '../helpers';
@@ -78,10 +78,10 @@ describe('magic link replay', async () => {
     expect(cookieChange(response, 'session')).toBeUndefined();
   });
 
-  it('tells a second click from the mail client that the link was opened, not that it expired', async () => {
+  it('tells a second click from the email client that the link was opened, not that it expired', async () => {
     const user = await createTestUser(`double-click-${nanoid(6)}@security-test.com`.toLowerCase());
     const { raw, row } = await magicLink(user);
-    // A click in a mail client is a navigation from another site: only the Lax request marker comes along.
+    // A click in an email client is a navigation from another site: only the Lax request marker comes along.
     const click = () =>
       call(openLinkToken, { path: { kind: 'magic', token: raw }, headers: { ...defaultHeaders, Cookie: authCookie('magic-requested', row.id) } });
 
@@ -306,12 +306,12 @@ describe('magic-link sign-up', async () => {
   };
 
   const requestLink = async (email: string) => {
-    const mailed = mailsTo(email).length;
+    const emailed = emailsTo(email).length;
     const { response } = await call(sendMagicLink, { body: { email }, headers: defaultHeaders });
     expect(response.status).toBe(204);
     // The link goes out after the answer.
-    await vi.waitFor(() => expect(mailsTo(email)).toHaveLength(mailed + 1));
-    const { url, token: rawToken } = mailedLink('magicLinkUrl');
+    await vi.waitFor(() => expect(emailsTo(email)).toHaveLength(emailed + 1));
+    const { url, token: rawToken } = emailedLink('magicLinkUrl');
     expect(url).toBe(`${appConfig.apiAuthUrl}/invoke-token/magic/${rawToken}`);
     return { rawToken, requestedHere: setCookiePair(response, 'magic-requested') };
   };

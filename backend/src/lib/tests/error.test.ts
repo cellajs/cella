@@ -58,7 +58,7 @@ describe('toClientError', () => {
     }
   });
 
-  it('answers what a caller wrote, a cancelled statement, a write in a read-only transaction and a mail service cut off as before, never as an outage', () => {
+  it('answers what a caller wrote, a cancelled statement, a write in a read-only transaction and an email service cut off as before, never as an outage', () => {
     const quoted = Object.assign(new DatabaseError('invalid input syntax for type uuid: "Query read timeout"', 0, 'error'), { code: '22P02' });
     expect(seenByClient(new DrizzleQueryError('select 1 where id = $1', ['Query read timeout'], quoted))).toMatchObject({
       status: 400,

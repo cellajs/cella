@@ -174,7 +174,7 @@ describe('apply_retention() row rules', () => {
       }),
       // Created long ago in a draft and released by a recent publish.
       releasedRecently: await invitation('pending', { at: inside(retention.invitationDays) }),
-      neverMailed: await invitation('pending'),
+      neverEmailed: await invitation('pending'),
       held: await invitation('held'),
     };
     cases.push({
@@ -184,7 +184,7 @@ describe('apply_retention() row rules', () => {
           (row) => row.id,
         ),
       kept: [invitations.declinedInHold, invitations.releasedRecently, invitations.resentByManager, invitations.held],
-      removed: [invitations.declinedPastHold, invitations.resentFromLink, invitations.neverMailed],
+      removed: [invitations.declinedPastHold, invitations.resentFromLink, invitations.neverEmailed],
     });
 
     // `newest` holds the latest seq and still goes: a rebuild that regresses the counter moves the generation.

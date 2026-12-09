@@ -106,7 +106,7 @@ export const issueCookieToken = async (ctx: Context<Env>, token: NewToken & { ki
 /** Names the expired token by id for an error page to offer a new link, and never by its raw value. */
 const expired = (token: TokenModel) => new AppError(401, `${token.kind}_expired`, 'warn', { meta: { tokenId: token.id } });
 
-/** A link redeemed elsewhere or spent logs at `info`: a second click on a mail that did its job ends here. */
+/** A link redeemed elsewhere or spent logs at `info`: a second click on an email that did its job ends here. */
 const opened = (kind: LinkTokenKind, token: TokenModel) => new AppError(401, `${kind}_opened`, 'info', { meta: { tokenId: token.id } });
 
 /**
@@ -223,7 +223,7 @@ export const dropHeldLink = async (ctx: Context<Env>, kind: LinkTokenKind) => {
 export const heldLinkLifetime = new TimeSpan(10, 'm');
 
 /**
- * Holds a link on a GET, which redeems nothing (RFC 9110 §9.2.1): a mail scanner fetching the link leaves it unused.
+ * Holds a link on a GET, which redeems nothing (RFC 9110 §9.2.1): an email scanner fetching the link leaves it unused.
  * @returns The token this browser redeemed before, or null once the link is held.
  * @throws What `redeemToken` throws, before anything is held.
  */
@@ -249,7 +249,7 @@ export const redeemHeldLink = async (ctx: Context<Env>, kind: HeldLinkKind): Pro
   return token;
 };
 
-/** Marks this browser as the asker of the magic link, in a Lax cookie (`cookie.ts`) the mail's click carries. */
+/** Marks this browser as the asker of the magic link, in a Lax cookie (`cookie.ts`) the email's click carries. */
 export const rememberMagicLinkRequest = (ctx: Context<Env>, tokenId: string) =>
   setAuthCookie(ctx, 'magic-requested', tokenId, tokenPolicies.magic.ttl);
 
@@ -293,7 +293,7 @@ interface IssueCodeTokenOpts {
 
 /**
  * Issues an emailed code for one session, replacing the session's earlier code of the kind.
- * @returns The stored row and the code, which exists only here and in the mail.
+ * @returns The stored row and the code, which exists only here and in the email.
  */
 export const issueCodeToken = async ({ kind, userId, email, sessionId }: IssueCodeTokenOpts) => {
   const { token, rawToken } = await issueToken(dbCtx, { kind, userId, email, createdBy: userId, sessionId });

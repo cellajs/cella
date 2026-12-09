@@ -6,14 +6,14 @@ import {
   createTestSession,
   createTestUser,
   createTotpUser,
+  emailsTo,
   enableMFAForUser,
   expectRefusal,
   getUserByEmail,
   insertPasskey,
   insertTestSession,
-  mailsTo,
   sessionsOf,
-  waitForMail,
+  waitForEmail,
 } from '../helpers';
 import { createAppClient } from '../test-client';
 import { clearDatabase } from '../test-utils';
@@ -29,9 +29,9 @@ describe('account recovery by a system administrator', async () => {
     await insertPasskey(admin);
     return { admin, headers: { ...defaultHeaders, Cookie: await createTestSession(admin, { steppedUpVia: 'passkey' }) } };
   };
-  const mailTypesTo = (email: string) => mailsTo(email).map(({ statics }) => statics.type);
+  const emailTypesTo = (email: string) => emailsTo(email).map(({ statics }) => statics.type);
 
-  it('ends every session of the user, marked as the administrator’s act, and mails the person', async () => {
+  it('ends every session of the user, marked as the administrator’s act, and emails the person', async () => {
     const user = await createTestUser('locked-out@security-test.com');
     await insertTestSession(user);
     await insertTestSession(user, { authStrategy: 'magic' });
@@ -43,10 +43,10 @@ describe('account recovery by a system administrator', async () => {
     expect(data).toEqual({ revoked: 2 });
     const sessions = await sessionsOf(user.id);
     expect(sessions.map((session) => session.revocationReason)).toEqual(['admin_revoke', 'admin_revoke']);
-    await waitForMail(() => expect(mailTypesTo(user.email)).toContain('admin-sessions-revoked'));
+    await waitForEmail(() => expect(emailTypesTo(user.email)).toContain('admin-sessions-revoked'));
   });
 
-  it('removing the last required factor turns MFA off, and both are mailed', async () => {
+  it('removing the last required factor turns MFA off, and both are emailed', async () => {
     const user = await createTotpUser('lost-phone@security-test.com');
     await insertPasskey(user);
     await enableMFAForUser(user.id);
@@ -55,12 +55,12 @@ describe('account recovery by a system administrator', async () => {
     const passkeys = await call(removeUserFactor, { path: { userId: user.id, factor: 'passkey' }, headers });
     expect(passkeys.data).toEqual({ removed: 1, mfaDisabled: true });
     expect((await getUserByEmail(user.email))[0].mfaRequired).toBe(false);
-    await waitForMail(() => expect(mailTypesTo(user.email)).toEqual(expect.arrayContaining(['admin-passkeys-removed', 'mfa-disabled'])));
+    await waitForEmail(() => expect(emailTypesTo(user.email)).toEqual(expect.arrayContaining(['admin-passkeys-removed', 'mfa-disabled'])));
 
     // With MFA off already, removing the authenticator changes nothing else.
     const totp = await call(removeUserFactor, { path: { userId: user.id, factor: 'totp' }, headers });
     expect(totp.data).toEqual({ removed: 1, mfaDisabled: false });
-    await waitForMail(() => expect(mailTypesTo(user.email)).toContain('admin-totp-removed'));
+    await waitForEmail(() => expect(emailTypesTo(user.email)).toContain('admin-totp-removed'));
   });
 
   it('is refused without the system role, without a proven factor, for the own account and for another administrator', async () => {

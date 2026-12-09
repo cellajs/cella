@@ -18,7 +18,7 @@ function seedNotificationDate(subjectAt: string): string {
 }
 
 /**
- * An inbox row for a seeded subject; `mailedAt` is stamped on every row: no digest mails seeded activity.
+ * An inbox row for a seeded subject; `mailedAt` is stamped on every row: no digest emails seeded activity.
  * The seed script skips the actor and finds its rows by the `seed:` prefix of `activityId`.
  */
 export function mockSeedNotification(

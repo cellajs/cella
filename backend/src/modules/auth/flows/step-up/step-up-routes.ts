@@ -34,7 +34,7 @@ export const authStepUpRoutes = createXRoutes(['auth', 'cella'], {
     xRateLimiter: [stepUpLimiter],
     summary: 'Step up',
     description:
-      'Proves the user is present on this session with a passkey assertion (to a step-up passkey challenge), a TOTP code of a factor they hold, or the code a step-up mail carried. The proof counts for ten minutes.',
+      'Proves the user is present on this session with a passkey assertion (to a step-up passkey challenge), a TOTP code of a factor they hold, or the code a step-up email carried. The proof counts for ten minutes.',
     request: { body: jsonBody(stepUpBodySchema) },
     responses: { 204: { description: 'Session stepped up' }, ...errors(404) },
   }),

@@ -4,7 +4,7 @@ import { getIp } from '#/utils/get-ip';
 import { getIsoDate } from '#/utils/iso-date';
 import { ambientRequest } from '#/utils/logger';
 
-/** Details of the request that caused a mail: one value per send, the same for every recipient. */
+/** Details of the request that caused an email: one value per send, the same for every recipient. */
 export interface RequestDetails {
   /** The request's `X-Request-Id`, which its log lines and its trace carry. */
   requestId: string;

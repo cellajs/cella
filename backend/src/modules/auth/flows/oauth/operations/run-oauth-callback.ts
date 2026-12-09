@@ -35,12 +35,12 @@ const dbCtx = { var: { db: baseDb } };
 type OAuthFlowResult =
   | { type: 'verified'; user: UserWithActorTimes; identity: IdentityModel; joined?: JoinedChannel | null }
   | {
-      /** A provider account a proven user connected, awaiting the click on its verification mail. */
+      /** A provider account a proven user connected, awaiting the click on its verification email. */
       type: 'unverified';
       identity: IdentityModel;
     }
   | {
-      /** A sign-up without an account: it waits on the verification mail sent to the provider's address. */
+      /** A sign-up without an account: it waits on the verification email sent to the provider's address. */
       type: 'pending';
       signUp: PendingSignUp;
       email: string;
@@ -52,7 +52,7 @@ interface BaseCallbackProps {
   identity?: IdentityModel | null;
 }
 
-/** Runs the callback's auth, connect, invite or verify flow, then signs in or sends a verification mail. */
+/** Runs the callback's auth, connect, invite or verify flow, then signs in or sends a verification email. */
 export const runOAuthCallback = async (
   ctx: Context<Env>,
   roundTrip: RoundTrip,
@@ -83,10 +83,10 @@ const authCallbackFlow = async ({ profile, provider, identity = null }: BaseCall
     return { type: 'verified', user, identity };
   }
 
-  // An unverified identity is a connect awaiting its mail: the mail goes again, to the account's own address.
+  // An unverified identity is a connect awaiting its email: the email goes again, to the account's own address.
   if (identity) {
     const user = await findUserById(dbCtx, { id: identity.userId });
-    // Signed out, the mail never goes to another inbox: its click would sign that inbox's holder in to this account.
+    // Signed out, the email never goes to another inbox: its click would sign that inbox's holder in to this account.
     if (profile.email !== user.email) throw new AppError(409, 'oauth_conflict', 'warn');
     await refreshIdentityEmail(identity, profile);
     return { type: 'unverified', identity };
@@ -109,7 +109,7 @@ const authCallbackFlow = async ({ profile, provider, identity = null }: BaseCall
   return pendingSignUp(profile, provider);
 };
 
-/** No account until the provider's address is proven: the sign-up waits on its verification mail. */
+/** No account until the provider's address is proven: the sign-up waits on its verification email. */
 const pendingSignUp = (profile: ProviderProfile, provider: EnabledOAuthProvider): OAuthFlowResult => {
   const { name, slug, givenName, familyName } = profile;
   const signUp = { provider, subject: profile.id, name, slug, givenName, familyName: familyName || undefined };
@@ -150,7 +150,7 @@ const connectCallbackFlow = async ({
   return { type: 'unverified', identity: newIdentity };
 };
 
-/** An invitation link can be forwarded: only a provider that hosts the address (`provesAddress`) skips the mail. */
+/** An invitation link can be forwarded: only a provider that hosts the address (`provesAddress`) skips the email. */
 const inviteCallbackFlow = async ({
   ctx,
   profile,
@@ -228,7 +228,7 @@ const verifyCallbackFlow = async ({
 };
 
 /**
- * Creates the pending sign-up's account: the click on its verification mail proved the inbox.
+ * Creates the pending sign-up's account: the click on its verification email proved the inbox.
  * @throws AppError 403 `sign_up_restricted` when the address may no longer sign up; the verification stays unspent.
  */
 const completeSignUp = async ({

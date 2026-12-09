@@ -42,7 +42,7 @@ export function describeDigestRow(kind: string, contextTitle: string, lng: strin
 }
 
 /**
- * Digest sections as HTML, the digest mail's declared HTML param.
+ * Digest sections as HTML, the digest email's declared HTML param.
  * Only the channel names are escaped here: each line goes in as given and must come from `describeDigestRow`.
  */
 export function renderSectionsHtml(sections: DigestSection[], lng: string): string {

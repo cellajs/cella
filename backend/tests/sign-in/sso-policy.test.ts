@@ -39,12 +39,12 @@ import {
   createTestOrganization,
   createTestSession,
   createTestUser,
+  emailedLink,
+  emailsTo,
   expectRefusal,
   insertOrgMembership,
   insertTestSession,
   linkIdentity,
-  mailedLink,
-  mailsTo,
 } from '../helpers';
 import { createInvitation } from '../invitations/helpers';
 import { asSession, cancelOpenStreams, expectClosedWith, openStream } from '../security/session-helpers';
@@ -254,7 +254,7 @@ describe("the tenant's sign-in policy", async () => {
     expect((await accept({ authStrategy: 'surfconext', connectionId: connection.id })).response.status).toBe(200);
   });
 
-  it('mails no magic link to an address the institution proved while the tenant excludes magic links', async () => {
+  it('emails no magic link to an address the institution proved while the tenant excludes magic links', async () => {
     const { organization, connection } = await seed({}, ['surfconext']);
     const email = `l.jansen-${suffix()}@hu.nl`;
     const user = await createTestUser(email);
@@ -264,7 +264,7 @@ describe("the tenant's sign-in policy", async () => {
     // Any browser gets the answer every address gets: the inbox learns where to sign in.
     expect((await call(sendMagicLink, { body: { email }, headers: defaultHeaders })).response.status).toBe(204);
     await vi.waitFor(() =>
-      expect(mailsTo(email)).toMatchObject([
+      expect(emailsTo(email)).toMatchObject([
         {
           template: ssoRequiredEmail,
           statics: { institution: 'Hogeschool Utrecht', entryUrl: `${appConfig.frontendUrl}/auth/sso/${connection.id}` },
@@ -304,8 +304,8 @@ describe("the tenant's sign-in policy", async () => {
     const requested = await call(sendMagicLink, { body: { email }, headers: defaultHeaders });
     expect(requested.response.status).toBe(204);
     browser.absorb(requested.response);
-    await vi.waitFor(() => expect(mailsTo(email)).toMatchObject([{ template: magicLinkEmail }]));
-    const { token } = mailedLink('magicLinkUrl', email);
+    await vi.waitFor(() => expect(emailsTo(email)).toMatchObject([{ template: magicLinkEmail }]));
+    const { token } = emailedLink('magicLinkUrl', email);
 
     // The restored policy is checked before the link signs in, which proves the address by its mailbox.
     await setStatus('active');

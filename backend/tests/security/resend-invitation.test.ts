@@ -18,12 +18,12 @@ import {
   createTestOrganization,
   createTestSession,
   createTestUser,
+  emailedLink,
   expectRefusal,
-  failNextMailSend,
+  failNextEmailSend,
   insertTestToken,
-  mailedLink,
   openHeldLink,
-  sentMails,
+  sentEmails,
 } from '../helpers';
 import { createInvitation } from '../invitations/helpers';
 import { createAppClient } from '../test-client';
@@ -42,8 +42,8 @@ const invitationTokensOf = (email: string) =>
     .from(tokensTable)
     .where(and(eq(tokensTable.kind, 'invitation'), eq(tokensTable.email, email)));
 
-const mailedRawToken = () => {
-  const { url, token } = mailedLink('inviteLink');
+const emailedRawToken = () => {
+  const { url, token } = emailedLink('inviteLink');
   expect(url.startsWith(`${appConfig.apiAuthUrl}/invoke-token/invitation/`)).toBe(true);
   return token;
 };
@@ -80,7 +80,7 @@ describe('Resend an invitation', async () => {
 
     expect(mailer.sendEmails).toHaveBeenCalledTimes(1);
     const recipient = expect.objectContaining({ email: invitedEmail });
-    expect(sentMails()).toEqual([expect.objectContaining({ template: memberInviteWithTokenEmail, recipient })]);
+    expect(sentEmails()).toEqual([expect.objectContaining({ template: memberInviteWithTokenEmail, recipient })]);
 
     const tokens = await invitationTokensOf(invitedEmail);
     expect(tokens).toHaveLength(1);
@@ -88,7 +88,7 @@ describe('Resend an invitation', async () => {
     expect(fresh.id).not.toBe(token.id);
     expect(fresh).toMatchObject({ invitationId: inactiveMembership.id, redeemedAt: null, singleUseToken: null });
     expect(new Date(fresh.expiresAt).getTime()).toBeGreaterThan(Date.now() + 6 * 24 * 60 * 60 * 1000);
-    const rawFresh = mailedRawToken();
+    const rawFresh = emailedRawToken();
     expect(fresh.secretHash).toBe(hashToken(rawFresh));
 
     const opened = await openHeldLink('invitation', rawFresh);
@@ -130,13 +130,13 @@ describe('Resend an invitation', async () => {
 
     expect(mailer.sendEmails).toHaveBeenCalledTimes(1);
     const recipient = expect.objectContaining({ email: 'newcomer@example.com' });
-    expect(sentMails()).toEqual([expect.objectContaining({ template: systemInviteEmail, recipient })]);
+    expect(sentEmails()).toEqual([expect.objectContaining({ template: systemInviteEmail, recipient })]);
 
     const tokens = await invitationTokensOf('newcomer@example.com');
     expect(tokens).toHaveLength(1);
     expect(tokens[0].id).not.toBe(token.id);
     expect(tokens[0]).toMatchObject({ invitationId: null, redeemedAt: null });
-    expect(tokens[0].secretHash).toBe(hashToken(mailedRawToken()));
+    expect(tokens[0].secretHash).toBe(hashToken(emailedRawToken()));
   });
 
   it('must not re-mint a declined invitation via resend-invitation', async () => {
@@ -163,9 +163,9 @@ describe('Resend an invitation', async () => {
     expect(await invitationTokensOf(invitedEmail)).toHaveLength(0);
   });
 
-  it("must not mail past its tenant's caps via resend-invitation, and mails in its organization's language", async () => {
+  it("must not email past its tenant's caps via resend-invitation, and emails in its organization's language", async () => {
     const languages: readonly Language[] = appConfig.languageCodes;
-    // A non-default language proves the mail follows the organization, when the app has more than one language.
+    // A non-default language proves the email follows the organization, when the app has more than one language.
     const language = languages.find((code) => code !== appConfig.defaultLanguageCode) ?? appConfig.defaultLanguageCode;
     const organization = await createTestOrganization({ defaultLanguageCode: language });
     const restrictions = defaultRestrictions();
@@ -178,9 +178,9 @@ describe('Resend an invitation', async () => {
     const second = await createInvitation({ organization, email: 'second-invitee@example.com', createdBy: inviter.id });
 
     expect((await resend({ tokenId: first.token.id })).response.status).toBe(204);
-    expect(sentMails()).toEqual([expect.objectContaining({ recipient: expect.objectContaining({ email: invitedEmail, lng: language }) })]);
+    expect(sentEmails()).toEqual([expect.objectContaining({ recipient: expect.objectContaining({ email: invitedEmail, lng: language }) })]);
 
-    // The address had its daily mail and the tenant its one mail: both resends answer like an unknown id.
+    // The address had its daily email and the tenant its one email: both resends answer like an unknown id.
     const [fresh] = await invitationTokensOf(invitedEmail);
     expect((await resend({ tokenId: fresh.id })).response.status).toBe(204);
     expect((await resend({ tokenId: second.token.id })).response.status).toBe(204);
@@ -188,7 +188,7 @@ describe('Resend an invitation', async () => {
     expect(await invitationTokensOf('second-invitee@example.com')).toEqual([second.token]);
   });
 
-  it('must not leave a live link to an invitation answered while it is mailed again', async () => {
+  it('must not leave a live link to an invitation answered while it is emailed again', async () => {
     const organization = await createTestOrganization();
     const admin = await createOrganizationAdminUser('org-admin@example.com', organization.id, adminRole, organization.tenantId);
     const { inactiveMembership } = await createInvitation({ organization, email: invitedEmail, createdBy: admin.id });
@@ -291,17 +291,17 @@ describe('Resend a pending invitation from the pending list', async () => {
     const tokens = await invitationTokensOf(invitedEmail);
     expect(tokens).toHaveLength(1);
     expect(tokens[0].id).not.toBe(token.id);
-    expect(tokens[0].secretHash).toBe(hashToken(mailedRawToken()));
+    expect(tokens[0].secretHash).toBe(hashToken(emailedRawToken()));
     const [resent] = await db.select().from(invitationsTable).where(eq(invitationsTable.id, path.invitationId));
     expect(resent.mailedAt).not.toBeNull();
   });
 
-  it('gives the address its day back when the resend mail fails, so the next resend goes out', async () => {
+  it('gives the address its day back when the resend email fails, so the next resend goes out', async () => {
     const { headers, path } = await setup();
     const mailedAt = async () =>
       (await db.select({ mailedAt: invitationsTable.mailedAt }).from(invitationsTable).where(eq(invitationsTable.id, path.invitationId)))[0].mailedAt;
 
-    failNextMailSend();
+    failNextEmailSend();
     expect((await call(resendInvitation, { path, headers })).response.status).toBe(204);
     expect(await mailedAt()).toBeNull();
 

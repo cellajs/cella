@@ -11,7 +11,7 @@ import { log } from '#/utils/logger';
 import { invitationAddressEmail } from '../../../../../../emails';
 
 /**
- * Mails the invited address a new invitation link for the signed-in account; every older link stops working.
+ * Emails the invited address a new invitation link for the signed-in account; every older link stops working.
  * @throws AppError 403 `anonymous_account` for an account without a proven address, which claims no invitation.
  * @throws AppError 409 `user_mismatch` for a token issued for another account or an address another account holds.
  * @throws AppError 400 `invalid_request` when the account holds the address already.

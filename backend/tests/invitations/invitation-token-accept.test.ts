@@ -16,10 +16,10 @@ import {
   createTestOrganization,
   createTestSession,
   createTestUser,
+  emailedLink,
   insertTestToken,
-  mailedLink,
   openHeldLink,
-  sentMails,
+  sentEmails,
 } from '../helpers';
 import { assumeMembersReadPeople } from '../members-read-people';
 import { createAppClient } from '../test-client';
@@ -78,7 +78,7 @@ describe('Accept an invitation token as the signed-in user', async () => {
 
     const confirm = await call(confirmInvitationAddress, { headers: { ...defaultHeaders, Cookie: cookies.join('; ') } });
     expect(confirm.response.status).toBe(204);
-    expect(sentMails().map(({ recipient }) => recipient.email)).toEqual([invitedEmail]);
+    expect(sentEmails().map(({ recipient }) => recipient.email)).toEqual([invitedEmail]);
     // The new link replaces the forwarded one, which can no longer be used by anyone.
     expect(await db.select().from(tokensTable).where(eq(tokensTable.id, token.id))).toHaveLength(0);
     expect(await membershipsOf(other.id)).toHaveLength(0);
@@ -91,7 +91,7 @@ describe('Accept an invitation token as the signed-in user', async () => {
     await call(confirmInvitationAddress, { headers: { ...defaultHeaders, Cookie: [sessionCookie, invitationCookie].join('; ') } });
 
     const browser = new CookieJar([sessionCookie]);
-    const opened = await openHeldLink('invitation', mailedLink('confirmUrl').token, browser);
+    const opened = await openHeldLink('invitation', emailedLink('confirmUrl').token, browser);
     expect(opened.response.status).toBe(200);
 
     const { response } = await accept([browser.header()]);

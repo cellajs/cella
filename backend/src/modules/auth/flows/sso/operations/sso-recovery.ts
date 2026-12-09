@@ -29,7 +29,7 @@ export const rememberSsoCollision = (ctx: Context<Env>, collision: SsoCollision)
 const ssoConnectPath = (connectionId: string) => `/account?connect=${connectionId}#authentication`;
 
 /**
- * Mails a magic link to the remembered collision's address once: another link takes another sign-in at the institution.
+ * Emails a magic link to the remembered collision's address once: another link takes another sign-in at the institution.
  * @throws AppError 400 `forbidden_strategy` while magic links are off, 401 `sso_recovery_expired` without a live offer.
  */
 export const sendSsoRecoveryLinkOp = async (ctx: Context<Env>) => {

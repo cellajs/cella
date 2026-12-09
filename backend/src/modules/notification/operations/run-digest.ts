@@ -24,7 +24,7 @@ const dbCtx = { var: { db: baseDb } };
 
 /**
  * One hourly digest run; a missed hour or a failed send is picked up by the next run.
- * Only a crash between a send and its `lastDigestAt` stamp mails one window twice.
+ * Only a crash between a send and its `lastDigestAt` stamp emails one window twice.
  */
 export async function runDigest(now: Date = new Date()): Promise<{ sent: number; skipped: number }> {
   // The wall clock, since a test passes a `now` of its own.

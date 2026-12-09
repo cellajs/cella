@@ -57,7 +57,7 @@ describe('rate limiter identifier validation', () => {
     });
 
     it('normalizes case and whitespace into a single bucket', async () => {
-      // Handlers lowercase and trim before delivering mail, so the limiter must too or one inbox gets three buckets
+      // Handlers lowercase and trim before delivering email. The limiter must too, or one inbox gets three buckets.
       for (const email of ['Victim@Example.COM', 'victim@example.com', ' VICTIM@example.com ']) {
         await route.app.request(jsonRequest('/test', { email }));
       }

@@ -12,7 +12,7 @@ import { newsletterEmail } from '../../../../emails';
 type SendNewsletterInput = z.infer<typeof sendNewsletterBodySchema> & { toSelf: boolean };
 
 /**
- * Mails subscribed members of `organizationIds` who hold one of `roles`, or only the sender for a preview (`toSelf`).
+ * Emails subscribed members of `organizationIds` who hold one of `roles`, or only the sender for a preview (`toSelf`).
  * @throws AppError 400 `no_recipients` when no member qualifies.
  */
 export async function sendNewsletterOp(ctx: UserContext, input: SendNewsletterInput) {

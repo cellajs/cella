@@ -18,7 +18,7 @@ export const devicesTable = snakeCase.table(
     /** The first sign-in from this browser. */
     createdAt: timestampColumns.createdAt,
     lastSignInAt: isoTimestamp().notNull(),
-    /** When the last new sign-in mail for this row went out; the per-user daily budget counts these. */
+    /** When the last new sign-in email for this row went out; the per-user daily budget counts these. */
     mailedAt: isoTimestamp(),
   },
   (table) => [

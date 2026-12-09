@@ -22,7 +22,7 @@ type BuildDigestOpts = Omit<FindUndigestedNotificationsOpts, 'limit'> & {
 
 /**
  * One user's digest sections for `[since, before)`, naming only what the recipient can open now.
- * Rows mailed instantly are left out, unless their `mailedAt` stamp failed after the mail went out.
+ * Rows emailed instantly are left out, unless their `mailedAt` stamp failed after the email went out.
  */
 export async function buildDigestForUser(ctx: DbContext, { userId, since, before, lng }: BuildDigestOpts): Promise<DigestSection[]> {
   const undigested = await findUndigestedNotifications(ctx, { userId, since, before, limit: maxRows });

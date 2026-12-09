@@ -49,7 +49,7 @@ export const requireTenantQuota = (ctx: ActorContext, key: QuotaKey, existing: n
 };
 
 /**
- * Refuses an invitation in a tenant whose kind invites no one, system admins included: a demo mails no third party.
+ * Refuses an invitation in a tenant whose kind invites no one, system admins included: a demo emails no third party.
  * @throws AppError 403 `restrict_by_tenant_kind` with the kind in `meta.kind`.
  */
 export const requireTenantInvites = ({ kind }: { kind: TenantKind }): void => {

@@ -2,7 +2,7 @@ import { AppError } from '#/core/error';
 import { xMiddleware } from '#/core/x-middleware';
 import type { AuthStrategy } from '#/modules/auth/core';
 
-/** These sign-ins prove no address: such an account may not bind, mail or create anything beyond its memberships. */
+/** These sign-ins prove no address: such an account may not bind, email or create anything beyond its memberships. */
 const unprovenStrategies = new Set<AuthStrategy | null | undefined>(['anonymous', 'lti']);
 
 /** `createXRoute` runs it after the first guard of every route bound to no tenant that does not set `xAnonymous`. */

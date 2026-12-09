@@ -14,7 +14,7 @@ import { runDigest } from '#/modules/notification/operations/run-digest';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { defaultHeaders, memberRole } from '../fixtures';
-import { adminDb, mailsTo } from '../helpers';
+import { adminDb, emailsTo } from '../helpers';
 import { attachmentBody, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
@@ -25,7 +25,7 @@ setTestConfig({ enabledAuthStrategies: ['passkey'] });
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
-/** A member who lost access to an item never reads its current title or channel name in the inbox or a mail. */
+/** A member who lost access to an item never reads its current title or channel name in the inbox or an email. */
 describe('Notification access', async () => {
   assumeMemberAttachmentPolicy({ read: 1, update: 'own', delete: 'own' });
   const call = await createAppClient();
@@ -162,28 +162,28 @@ describe('Notification access', async () => {
     });
   });
 
-  it("must not mail a left organization's mention via the instant email", async () => {
+  it("must not email a left organization's mention via the instant email", async () => {
     await fanOutMention();
-    expect(mailsTo(leaver.email)).toEqual([]);
+    expect(emailsTo(leaver.email)).toEqual([]);
     const leaverRows = await db.select().from(notificationsTable).where(eq(notificationsTable.userId, leaver.id));
     expect(leaverRows.map((row) => row.subjectId)).toEqual([attachmentIds.secret]);
-    expect(mailsTo(stayer.email).map(({ recipient }) => 'subjectName' in recipient && recipient.subjectName)).toEqual(['Mentioning item']);
+    expect(emailsTo(stayer.email).map(({ recipient }) => 'subjectName' in recipient && recipient.subjectName)).toEqual(['Mentioning item']);
   });
 
-  it("must not mail a left organization's items, nor reach past the first window, via the digest", async () => {
+  it("must not email a left organization's items, nor reach past the first window, via the digest", async () => {
     await runDigest(noon());
 
-    expect(mailsTo(leaver.email)).toEqual([]);
+    expect(emailsTo(leaver.email)).toEqual([]);
 
     // The stayer's first digest covers the fresh mention only, not the month-old one.
-    const [digest] = mailsTo(stayer.email);
+    const [digest] = emailsTo(stayer.email);
     const sectionsHtml = digest && 'sectionsHtml' in digest.recipient ? String(digest.recipient.sectionsHtml) : '';
     expect(sectionsHtml).toContain('Fresh item');
     expect(sectionsHtml).not.toContain('Old item');
   });
 
   // Attack: a member reads a suspended tenant's organization, item or channel names through the inbox or digest.
-  it("must not list, count or mail a suspended tenant's notifications", async () => {
+  it("must not list, count or email a suspended tenant's notifications", async () => {
     expect((await inbox(stayer)).unreadCount).toBe(2);
     const setStatus = async (status: 'active' | 'suspended') => {
       await db.update(tenantsTable).set({ status }).where(eq(tenantsTable.id, tenant.tenantId));
@@ -196,23 +196,23 @@ describe('Notification access', async () => {
     expect(items).toEqual([]);
     expect(unreadCount).toBe(0);
     await runDigest(noon());
-    expect(mailsTo(stayer.email)).toEqual([]);
+    expect(emailsTo(stayer.email)).toEqual([]);
   });
 
   describe('with a member role that reads only its own attachments', () => {
     // `read: 'own'` hides the admin's items from the stayer, who stays in the organization.
     assumeMemberAttachmentPolicy({ read: 'own' });
 
-    it('must not name an item the member may no longer read via the inbox, the mention mail or the digest', async () => {
+    it('must not name an item the member may no longer read via the inbox, the mention email or the digest', async () => {
       const { results: items, unreadCount } = await inbox(stayer);
       expect(unreadCount).toBe(2);
       for (const item of items) expect(item).toMatchObject({ subjectName: '', channel: null });
 
       await fanOutMention();
-      expect(mailsTo(stayer.email)).toEqual([]);
+      expect(emailsTo(stayer.email)).toEqual([]);
 
       await runDigest(noon());
-      expect(mailsTo(stayer.email)).toEqual([]);
+      expect(emailsTo(stayer.email)).toEqual([]);
     });
   });
 });

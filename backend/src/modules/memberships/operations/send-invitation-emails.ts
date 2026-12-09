@@ -9,21 +9,21 @@ import { log } from '#/utils/logger';
 import { displayNameFromEmail } from '#/utils/slug';
 import { memberAddedEmail, memberInviteEmail, memberInviteWithTokenEmail, systemInviteEmail } from '../../../../emails';
 
-/** An address an invitation mail goes to. */
+/** An address an invitation email goes to. */
 export interface InvitedAddress {
   email: string;
-  /** The account holding the address, if any: the mail is in that account's language. */
+  /** The account holding the address, if any: the email is in that account's language. */
   userId?: string | null;
-  /** The token minted for an address without an account: the mail carries its link. */
+  /** The token minted for an address without an account: the email carries its link. */
   rawToken?: string;
 }
 
-interface InvitationMailOpts {
-  /** The inviter, named in the mail; replies reach their address. */
+interface InvitationEmailOpts {
+  /** The inviter, named in the email; replies reach their address. */
   sender?: { name: string; email?: string };
   /** The invited channel and role; a system invitation names none. */
   channel?: Pick<InvitationModel, 'channelType' | 'channelId' | 'tenantId' | 'organizationId' | 'role'> & { name: string };
-  /** `defaultLanguageCode` serves an address without an account; `name` shows in a mail about a channel below it. */
+  /** `defaultLanguageCode` serves an address without an account; `name` shows in an email about a channel below it. */
   organization?: { defaultLanguageCode: string; name: string } | null;
   /** Addresses that each hold a pending invitation. */
   invited: InvitedAddress[];
@@ -32,10 +32,10 @@ interface InvitationMailOpts {
 }
 
 /**
- * Sends the invitation mails; an account's mail links home, where the account answers its invitation.
- * @returns Whether every mail went out; a failed send is logged since the rows are stored, and a failed render throws.
+ * Sends the invitation emails; an account's email links home, where the account answers its invitation.
+ * @returns Whether every email went out; a failed send is logged since the rows are stored, and a failed render throws.
  */
-export async function sendInvitationMails(ctx: DbContext, opts: InvitationMailOpts): Promise<boolean> {
+export async function sendInvitationEmails(ctx: DbContext, opts: InvitationEmailOpts): Promise<boolean> {
   const { sender = { name: 'System' }, channel, organization, invited, added = [] } = opts;
 
   const userIds = [...invited, ...added].flatMap(({ userId }) => (userId ? [userId] : []));
@@ -55,7 +55,7 @@ export async function sendInvitationMails(ctx: DbContext, opts: InvitationMailOp
   let sent = true;
   const logFailure = (err: unknown) => {
     if (!(err instanceof AggregateError)) throw err;
-    log.error('Failed to send invitation mails', { err });
+    log.error('Failed to send invitation emails', { err });
     sent = false;
   };
 

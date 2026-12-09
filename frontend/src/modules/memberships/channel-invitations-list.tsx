@@ -53,8 +53,8 @@ function PendingTile({ row, channel, onResent }: PendingTileProps) {
 
   const describe = () => {
     if (status === 'held') return { tone: 'muted', label: t('c:not_sent_yet'), detail: t('c:invite_state_on_publish') } as const;
-    // Pending with no mail: the tenant mailed the address within the day, or the mail failed.
-    if (!mailedAt || !linkExpiresAt) return { tone: 'warning', label: t('c:not_sent_yet'), detail: t('c:pending_not_mailed') } as const;
+    // Pending with no email: the tenant emailed the address within the day, or the email failed.
+    if (!mailedAt || !linkExpiresAt) return { tone: 'warning', label: t('c:not_sent_yet'), detail: t('c:pending_not_emailed') } as const;
     if (Date.parse(linkExpiresAt) < Date.now()) {
       return { tone: 'warning', label: t('c:pending_expired'), detail: t('c:pending_last_email', { date: dateShort(mailedAt) }) } as const;
     }

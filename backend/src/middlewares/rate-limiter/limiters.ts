@@ -15,9 +15,9 @@ const proofSuccessStatusCodes = [200, 201, 204, 302];
 /** Keyed per actor when authenticated, so invite flows behind a shared NAT IP get their own budget. */
 export const spamLimiter = rateLimiter('success', 'spam', [['actorId', 'ip']], {
   limits: { successStatusCodes: [200, 201, 204] },
-  name: 'Requests that send mail',
+  name: 'Requests that send email',
   description:
-    'Requests that send mail for each user, or for each IP address when not signed in, however many addresses one mails. A failed request does not count.',
+    'Requests that send email for each user, or for each IP address when not signed in, however many addresses one emails. A failed request does not count.',
 });
 
 /** Lookups per IP an hour, hits included: check-email is truthful only to a browser that signed in to the address. */
@@ -62,7 +62,7 @@ export const oneClickUnsubscribeLimiter = rateLimiter('limit', 'oneClickUnsubscr
   limits: { points: 1000, duration: 60 * 5 },
   countsInProcess: true,
   name: 'One-click unsubscribes',
-  description: "Requests for each IP address, whatever the answer: a mail provider posts many recipients' unsubscribes from one address.",
+  description: "Requests for each IP address, whatever the answer: an email provider posts many recipients' unsubscribes from one address.",
 });
 
 /** A budget that holds for the hour, like API points: the client keeps the links it got. */
@@ -118,7 +118,7 @@ export const linkCardsLimiter = rateLimiter('limit', 'linkCards', ['actorId'], {
   description: 'Link cards and image imports for each user.',
 });
 
-/** Keyed by IP, across accounts. Each account also has its own budget, with a lockout mail, in `verifyTotp`. */
+/** Keyed by IP, across accounts. Each account also has its own budget, with a lockout email, in `verifyTotp`. */
 export const totpVerificationLimiter = rateLimiter('failseries', 'totpVerification', ['ip'], {
   limits: { points: 5, duration: 60 * 60, blockDuration: 60 * 30, successStatusCodes: proofSuccessStatusCodes },
   failureEvent: 'auth.sign_in',
