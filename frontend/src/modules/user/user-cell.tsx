@@ -8,7 +8,7 @@ import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 
 interface UserCellProps {
-  user: UserMinimalBase;
+  user: Omit<UserMinimalBase, 'slug'>;
   tabIndex: number;
   compactable?: boolean;
   className?: string;
