@@ -12,7 +12,7 @@ import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './helpers';
 import { paragraph, seedAttachment } from './yjs-helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 type Headers = Record<string, string>;
 

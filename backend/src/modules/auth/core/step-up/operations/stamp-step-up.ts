@@ -1,10 +1,10 @@
 import type { Context } from 'hono';
 import type { Env } from '#/core/context';
 import { recordSecurityEvent } from '#/modules/activities/record-security-event';
+import type { StepUpProof } from '#/modules/auth/core/auth-methods';
 import { setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { updateSessionSteppedUp } from '#/modules/auth/core/sessions/sessions-queries';
 import { stepUpWindow } from '#/modules/auth/core/step-up/helpers/step-up';
-import type { StepUpProof } from '#/modules/auth/core/strategies';
 import { newHashedToken } from '#/utils/hash-token';
 
 /**

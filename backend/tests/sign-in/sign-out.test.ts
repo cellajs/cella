@@ -7,7 +7,7 @@ import { authCookie, createTestUser, expectRefusal, insertTestSession, sessionRo
 import { createAppClient } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 afterEach(async () => await clearDatabase());
 

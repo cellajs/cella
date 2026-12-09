@@ -293,7 +293,7 @@ export async function findUsersMinimal(ctx: DbContext, { userIds }: UserIdsOpts)
 /** Stamps the rows whose instant email went out, so the digest does not repeat them. */
 export async function stampNotificationsEmailed(ctx: DbContext, { ids }: { ids: string[] }): Promise<void> {
   if (ids.length === 0) return;
-  await ctx.var.db.update(notificationsTable).set({ mailedAt: getIsoDate() }).where(inArray(notificationsTable.id, ids));
+  await ctx.var.db.update(notificationsTable).set({ emailedAt: getIsoDate() }).where(inArray(notificationsTable.id, ids));
 }
 
 /**
@@ -301,7 +301,7 @@ export async function stampNotificationsEmailed(ctx: DbContext, { ids }: { ids: 
  * A row whose transaction began before the run and committed after this read falls in no window: no digest carries it.
  */
 const undigestedRows = (since: SQL | string, before: string) => sql`${notificationsTable.readAt} is null
-  and ${notificationsTable.mailedAt} is null
+  and ${notificationsTable.emailedAt} is null
   and ${notificationsTable.createdAt} >= ${since}
   and ${notificationsTable.createdAt} < ${before}
   and ${recipientStillBelongs()}

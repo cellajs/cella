@@ -20,7 +20,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -135,7 +135,7 @@ describe('Notification access', async () => {
 
   beforeEach(async () => {
     const users = [leaver.id, stayer.id];
-    await db.update(notificationsTable).set({ mailedAt: null, readAt: null }).where(inArray(notificationsTable.userId, users));
+    await db.update(notificationsTable).set({ emailedAt: null, readAt: null }).where(inArray(notificationsTable.userId, users));
     await db.update(notificationPreferencesTable).set({ lastDigestAt: null }).where(inArray(notificationPreferencesTable.userId, users));
   });
 

@@ -24,7 +24,7 @@ import { createInvitation } from './helpers';
 
 const invitedEmail = 'colleague@example.com';
 
-setTestConfig({ enabledAuthStrategies: ['passkey', 'magic'], selfRegistration: true });
+setTestConfig({ enabledAuthMethods: ['passkey', 'magic'], selfRegistration: true });
 
 afterEach(async () => await clearDatabase());
 

@@ -453,7 +453,7 @@ describe('collectMessage: a message of the API that does not hold', () => {
     await apiMessage(activityContextPrefix, '{"source": "request",', true);
     await collectMessage('0/D1', mockDmlMessage('update', 'usr-1'));
     await commit('0/D8');
-    await apiMessage(securityEventPrefix, JSON.stringify({ ...context, type: 'auth.sign_in', category: 'auth', outcome: 'failed' }), false);
+    await apiMessage(securityEventPrefix, JSON.stringify({ ...context, type: 'auth.sign_in', kind: 'auth', outcome: 'failed' }), false);
     await vi.runAllTimersAsync();
 
     expect(metrics.droppedMessages - refusedBefore).toBe(3);

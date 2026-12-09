@@ -11,9 +11,9 @@ import { log } from '#/utils/logger';
 /** Cancels a deleted bundle's uploading volumes and removes its zips, best effort: the delete has committed. */
 async function clearBundleStorage(removed: BundleModel[]) {
   for (const bundle of removed) {
-    const running = bundle.volumes.flatMap(({ state }, index) => {
+    const running = bundle.volumes.flatMap(({ status }, index) => {
       const assembly = bundle.assemblies[String(index + 1)];
-      return state === 'uploading' && assembly?.statusUrl ? [assembly.statusUrl] : [];
+      return status === 'uploading' && assembly?.statusUrl ? [assembly.statusUrl] : [];
     });
     await Promise.all(running.map(cancelAssembly));
 

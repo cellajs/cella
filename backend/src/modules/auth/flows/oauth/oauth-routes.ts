@@ -9,7 +9,7 @@ export const authOAuthRoutes = createXRoutes(['auth', 'cella'], {
   startOAuthConnect: xRoute({
     method: 'post',
     path: '/start-oauth-connect',
-    xEnabledBy: { strategy: 'oauth' },
+    xEnabledBy: { authMethod: 'oauth' },
     xGuard: [userGuard, stepUpGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Start connecting a provider',
@@ -20,7 +20,7 @@ export const authOAuthRoutes = createXRoutes(['auth', 'cella'], {
   startGithubOAuth: xRoute({
     method: 'get',
     path: '/github',
-    xEnabledBy: { strategy: 'oauth', provider: 'github' },
+    xEnabledBy: { authMethod: 'oauth', provider: 'github' },
     xGuard: [publicGuard],
     summary: 'Authenticate with GitHub',
     description:
@@ -31,7 +31,7 @@ export const authOAuthRoutes = createXRoutes(['auth', 'cella'], {
   githubCallback: xRoute({
     method: 'get',
     path: '/github/callback',
-    xEnabledBy: { strategy: 'oauth', provider: 'github' },
+    xEnabledBy: { authMethod: 'oauth', provider: 'github' },
     xGuard: [publicGuard],
     xRateLimiter: [tokenLimiter('github')],
     summary: 'Callback for GitHub',
@@ -42,7 +42,7 @@ export const authOAuthRoutes = createXRoutes(['auth', 'cella'], {
   startGoogleOAuth: xRoute({
     method: 'get',
     path: '/google',
-    xEnabledBy: { strategy: 'oauth', provider: 'google' },
+    xEnabledBy: { authMethod: 'oauth', provider: 'google' },
     xGuard: [publicGuard],
     summary: 'Authenticate with Google',
     description:
@@ -53,7 +53,7 @@ export const authOAuthRoutes = createXRoutes(['auth', 'cella'], {
   googleCallback: xRoute({
     method: 'get',
     path: '/google/callback',
-    xEnabledBy: { strategy: 'oauth', provider: 'google' },
+    xEnabledBy: { authMethod: 'oauth', provider: 'google' },
     xGuard: [publicGuard],
     xRateLimiter: [tokenLimiter('google')],
     summary: 'Callback for Google',
@@ -64,7 +64,7 @@ export const authOAuthRoutes = createXRoutes(['auth', 'cella'], {
   startMicrosoftOAuth: xRoute({
     method: 'get',
     path: '/microsoft',
-    xEnabledBy: { strategy: 'oauth', provider: 'microsoft' },
+    xEnabledBy: { authMethod: 'oauth', provider: 'microsoft' },
     xGuard: [publicGuard],
     summary: 'Authenticate with Microsoft',
     description:
@@ -75,7 +75,7 @@ export const authOAuthRoutes = createXRoutes(['auth', 'cella'], {
   microsoftCallback: xRoute({
     method: 'get',
     path: '/microsoft/callback',
-    xEnabledBy: { strategy: 'oauth', provider: 'microsoft' },
+    xEnabledBy: { authMethod: 'oauth', provider: 'microsoft' },
     xGuard: [publicGuard],
     xRateLimiter: [tokenLimiter('microsoft')],
     summary: 'Callback for Microsoft',

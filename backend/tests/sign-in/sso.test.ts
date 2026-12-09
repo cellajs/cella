@@ -32,7 +32,7 @@ import { createInvitation } from '../invitations/helpers';
 import { createAppClient } from '../test-client';
 import { clearCookieStore, clearDatabase, mockCookieStore, setTestConfig } from '../test-utils';
 
-setTestConfig({ enabledAuthStrategies: ['passkey', 'sso'], selfRegistration: false });
+setTestConfig({ enabledAuthMethods: ['passkey', 'sso'], selfRegistration: false });
 
 // The federation is out of reach: the mock returns the claims a test hands it and echoes `state` and the IdP pin.
 vi.mock('#/modules/auth/flows/sso/helpers/federation-client', () => ({
@@ -212,13 +212,13 @@ describe('SSO sign-in through an institution', async () => {
       provider: 'surfconext',
       subject,
       email: studentEmail,
-      verifiedAt: expect.any(String),
+      provenAt: expect.any(String),
       connectionId: connection.id,
     });
     expect(identity.data).toMatchObject({ eduperson_affiliation: ['student', 'member'], acr: claimsOf().acr });
 
     const [address] = await db.select().from(emailsTable).where(eq(emailsTable.email, studentEmail));
-    expect(address).toMatchObject({ userId: user.id, verifiedAt: expect.any(String), lastVerifiedVia: 'surfconext' });
+    expect(address).toMatchObject({ userId: user.id, provenAt: expect.any(String), lastProvenVia: 'surfconext' });
 
     expect(await membershipsOf(user.id)).toMatchObject([{ channelType: 'organization', channelId: organization.id, role: memberRole }]);
 
@@ -344,7 +344,7 @@ describe('SSO sign-in through an institution', async () => {
     const own = 'sanne@hu.nl';
     const { inactiveMembership: ownInvitation } = await createInvitation({ organization: victim, email: own, createdBy: inviter.id });
     expect((await signInThrough(connection.id, claimsOf({ email: own }))).response.status).toBe(302);
-    expect(await ledgerOf(own)).toMatchObject([{ userId: student.id, lastVerifiedVia: 'surfconext' }]);
+    expect(await ledgerOf(own)).toMatchObject([{ userId: student.id, lastProvenVia: 'surfconext' }]);
     expect(await invitee(ownInvitation.id)).toBe(student.id);
   });
 
@@ -468,11 +468,11 @@ describe('SSO sign-in through an institution', async () => {
       expect(response.status).toBe(302);
       expect(cookieChange(response, 'session')).toBe('set');
       expect(await identitiesOf(user.id)).toMatchObject([
-        { kind: 'sso', provider: 'surfconext', subject: 'lars-subject', verifiedAt: expect.any(String), connectionId: connection.id },
+        { kind: 'sso', provider: 'surfconext', subject: 'lars-subject', provenAt: expect.any(String), connectionId: connection.id },
       ]);
       // The institution operates the mailboxes on its domains: the address joins the account's ledger.
       expect(await db.select().from(emailsTable).where(eq(emailsTable.email, 'lars@student.hu.nl'))).toMatchObject([
-        { userId: user.id, lastVerifiedVia: 'surfconext' },
+        { userId: user.id, lastProvenVia: 'surfconext' },
       ]);
       expect(await membershipsOf(user.id)).toMatchObject([{ channelId: organization.id, role: memberRole }]);
       expect(lastSessionCall()).toEqual(['surfconext', 'regular', { connectionId: connection.id }]);
@@ -516,15 +516,15 @@ describe('SSO sign-in through an institution', async () => {
   });
 
   describe('recovery: the asserted address already has an account', () => {
-    beforeAll(() => setTestConfig({ enabledAuthStrategies: ['passkey', 'magic', 'sso'] }));
-    afterAll(() => setTestConfig({ enabledAuthStrategies: ['passkey', 'sso'] }));
+    beforeAll(() => setTestConfig({ enabledAuthMethods: ['passkey', 'magic', 'sso'] }));
+    afterAll(() => setTestConfig({ enabledAuthMethods: ['passkey', 'sso'] }));
 
     const recover = () => call(sendSsoRecoveryLink, { headers: defaultHeaders });
     const magicTokensOf = (userId: string) => db.select().from(tokensTable).where(eq(tokensTable.userId, userId));
     const requireSso = (tenantId: string) =>
       db
         .update(tenantsTable)
-        .set({ authStrategies: ['surfconext'] as never })
+        .set({ authMethods: ['surfconext'] as never })
         .where(eq(tenantsTable.id, tenantId));
 
     it('offers one sign-in link to that address, which returns to connect the institution account', async () => {
@@ -553,9 +553,9 @@ describe('SSO sign-in through an institution', async () => {
       await createTestUser(studentEmail);
       await expectRefusal(await signInThrough(connection.id), 409, 'sso_email_exists');
 
-      setTestConfig({ enabledAuthStrategies: ['passkey', 'sso'] });
-      await expectRefusal(await recover(), 400, 'forbidden_strategy');
-      setTestConfig({ enabledAuthStrategies: ['passkey', 'magic', 'sso'] });
+      setTestConfig({ enabledAuthMethods: ['passkey', 'sso'] });
+      await expectRefusal(await recover(), 400, 'forbidden_auth_method');
+      setTestConfig({ enabledAuthMethods: ['passkey', 'magic', 'sso'] });
 
       expect((await recover()).response.status).toBe(200);
     });
@@ -564,7 +564,7 @@ describe('SSO sign-in through an institution', async () => {
       const { organization, connection } = await seedConnection();
       const user = await createTestUser(studentEmail);
       await linkIdentity(user, { kind: 'sso', provider: 'surfconext', subject: 'the-subject-before', connectionId: connection.id });
-      await db.update(emailsTable).set({ lastVerifiedVia: 'surfconext' }).where(eq(emailsTable.email, studentEmail));
+      await db.update(emailsTable).set({ lastProvenVia: 'surfconext' }).where(eq(emailsTable.email, studentEmail));
       await requireSso(organization.tenantId);
 
       // The institution proved the address and its tenant excludes magic links: a request mints no magic link.
@@ -582,7 +582,7 @@ describe('SSO sign-in through an institution', async () => {
       const other = await seedConnection({ name: 'Universiteit Utrecht', claimValues: ['uu.nl'] });
       const user = await createTestUser(studentEmail);
       await linkIdentity(user, { kind: 'sso', provider: 'surfconext', subject: 'the-subject-before', connectionId: connection.id });
-      await db.update(emailsTable).set({ lastVerifiedVia: 'surfconext' }).where(eq(emailsTable.email, studentEmail));
+      await db.update(emailsTable).set({ lastProvenVia: 'surfconext' }).where(eq(emailsTable.email, studentEmail));
       await requireSso(organization.tenantId);
 
       // Another connected institution asserts the same address, outside its own domains.

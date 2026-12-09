@@ -169,7 +169,7 @@ describe('Role grants above the actor', async () => {
       {
         act: 'resend an invitation at the top role',
         attempt: async (fixture, actor) => call(resendInvitation, { path: await topInvitationPath(fixture), headers: headers(actor) }),
-        unchanged: async ({ topInvitee }) => expect((await invitationsTo(topInvitee)).map(({ mailedAt }) => mailedAt)).toEqual([null]),
+        unchanged: async ({ topInvitee }) => expect((await invitationsTo(topInvitee)).map(({ emailedAt }) => emailedAt)).toEqual([null]),
         okStatus: 204,
       },
     ];
@@ -200,8 +200,8 @@ describe('Role grants above the actor', async () => {
       const { data, response } = await invite(shared, shared.member, shared.topInvitee, memberRole);
       expect(response.status).toBe(200);
       expect(data).toMatchObject({ outcomes: [], refusedEmails: [shared.topInvitee] });
-      expect((await invitationsTo(shared.topInvitee)).map(({ role, mailedAt }) => ({ role, mailedAt }))).toEqual([
-        { role: adminRole, mailedAt: null },
+      expect((await invitationsTo(shared.topInvitee)).map(({ role, emailedAt }) => ({ role, emailedAt }))).toEqual([
+        { role: adminRole, emailedAt: null },
       ]);
 
       // Rightful control: an invitation at their own role goes out again.

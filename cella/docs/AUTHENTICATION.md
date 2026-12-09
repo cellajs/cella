@@ -18,7 +18,7 @@ Changing how an account is protected first asks the session to prove its user ag
 | Institutional sign-in | An account at the institution, asserted through an identity federation ([Institutional sign-in](./authentication/SSO.md)) |
 | TOTP | A code from an authenticator app, as a second factor only |
 
-You turn methods on in `appConfig.enabledAuthStrategies` and can narrow Microsoft sign-in to one Entra tenant. A method that is off refuses its routes. A passkey or TOTP already set up can still be deleted.
+You turn methods on in `appConfig.enabledAuthMethods` and can narrow Microsoft sign-in to one Entra tenant. A method that is off refuses its routes. A passkey or TOTP already set up can still be deleted.
 
 The sign-in page first asks for the address. A browser that signed in to that account before goes on to sign in. Every other browser sees the same page, account or not: the link, if any, arrives by email.
 
@@ -60,7 +60,7 @@ A token is anything that must work once. The `auth/core/tokens/` module issues, 
 | `magic` | link | Signing in or up through the inbox | minutes |
 | `invitation` | link | Joining the channel it invites to | a week |
 | `oauth-verification` | link | Proving the address of a provider sign-up | hours |
-| `confirm-mfa` | cookie | The MFA challenge between the first proof and the session | minutes |
+| `mfa-challenge` | cookie | The MFA challenge between the first proof and the session | minutes |
 | `oauth-connect` | cookie | Connecting a provider account to the signed-in account | minutes |
 | `step-up` | code | Proving presence again with an emailed code | minutes |
 
@@ -80,7 +80,7 @@ A token or code issued for a session serves that session alone and dies with it.
 
 With MFA on, the inbox or a provider account alone no longer signs in. MFA needs both a passkey and an authenticator app. When one is lost, the other still signs in.
 
-A passkey sign-in needs no challenge. A passkey proves both factors itself: every passkey registration and sign-in requires user verification. Any other sign-in of such an account issues a `confirm-mfa` challenge. Only a passkey or an authenticator code completes it.
+A passkey sign-in needs no challenge. A passkey proves both factors itself: every passkey registration and sign-in requires user verification. Any other sign-in of such an account issues an `mfa-challenge` token. Only a passkey or an authenticator code completes it.
 
 Setting up a factor or connecting a provider sends a security email to the account's address.
 

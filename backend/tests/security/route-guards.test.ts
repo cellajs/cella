@@ -13,7 +13,7 @@ import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createFactorOrgUser, createOrgUser } from './helpers';
 
 // Every sign-in method is on: a route's config switch must let the request through to the guard under test.
-setTestConfig({ enabledAuthStrategies: ['passkey', 'totp', 'oauth', 'magic', 'sso'], enabledOAuthProviders: ['github', 'google', 'microsoft'] });
+setTestConfig({ enabledAuthMethods: ['passkey', 'totp', 'oauth', 'magic', 'sso'], enabledOAuthProviders: ['github', 'google', 'microsoft'] });
 
 interface Operation {
   operationId: string;

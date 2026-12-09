@@ -3,7 +3,7 @@ import { Link2OffIcon } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Tenant } from 'sdk';
-import { isStrategyEnabled } from 'shared';
+import { isAuthMethodEnabled } from 'shared';
 import { enumSelectEditorOptions, RenderEnumSelect } from '~/modules/common/data-grid/cell-renderers';
 import { CellLabel, dateColumn } from '~/modules/common/data-table/columns';
 import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
@@ -38,7 +38,7 @@ export const openUpdateTenantSheet = (tenant: Tenant, triggerRef: TriggerRef) =>
     triggerRef,
     section: { label: 'c:general', id: 'update-tenant-general' },
     children: <UpdateTenantForm tenant={tenant} sheet />,
-    after: isStrategyEnabled('sso') ? <ConnectionsCard tenant={tenant} className="mb-20" /> : undefined,
+    after: isAuthMethodEnabled('sso') ? <ConnectionsCard tenant={tenant} className="mb-20" /> : undefined,
   });
 
 export const useColumns = () => {

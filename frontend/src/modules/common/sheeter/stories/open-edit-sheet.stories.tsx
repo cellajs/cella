@@ -129,13 +129,13 @@ export const OrganizationSheet: Story = {
 export const TenantSheet: Story = {
   name: 'Tenant',
   args: { open: (triggerRef) => openUpdateTenantSheet(tenant, triggerRef) },
-  // The connections section shows only while the sso strategy is on, which an app may keep off.
+  // The connections section shows only while the sso method is on, which an app may keep off.
   beforeEach: () => {
-    const { enabledAuthStrategies } = appConfig;
-    // Reflect: an app's config types its strategies as the literal list it enables, which may leave sso out.
-    Reflect.set(appConfig, 'enabledAuthStrategies', [...enabledAuthStrategies, 'sso']);
+    const { enabledAuthMethods } = appConfig;
+    // Reflect: an app's config types its methods as the literal list it enables, which may leave sso out.
+    Reflect.set(appConfig, 'enabledAuthMethods', [...enabledAuthMethods, 'sso']);
     return () => {
-      Reflect.set(appConfig, 'enabledAuthStrategies', enabledAuthStrategies);
+      Reflect.set(appConfig, 'enabledAuthMethods', enabledAuthMethods);
     };
   },
   play: async ({ canvasElement }) => {

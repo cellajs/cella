@@ -66,7 +66,7 @@ export async function recordSecurityEvent(type: SecurityEventType, facts: Securi
     const message: SecurityEventMessage = {
       ...context,
       type,
-      category: declaration.category,
+      kind: declaration.kind,
       outcome,
       at: getIsoDate(),
       entityType: subject && 'entityType' in subject ? subject.entityType : null,

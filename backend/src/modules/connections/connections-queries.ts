@@ -258,11 +258,11 @@ export const findUserSsoConnection = async (ctx: DbContext, { userId, tenantId }
  */
 export const findAddressGovernance = async (ctx: DbContext, { email }: { email: string }) => {
   const [row] = await ctx.var.db
-    .select({ connectionId: connectionsTable.id, name: connectionsTable.name, authStrategies: tenantsTable.authStrategies })
+    .select({ connectionId: connectionsTable.id, name: connectionsTable.name, authMethods: tenantsTable.authMethods })
     .from(emailsTable)
     .innerJoin(
       identitiesTable,
-      and(eq(identitiesTable.userId, emailsTable.userId), eq(identitiesTable.kind, 'sso'), eq(identitiesTable.provider, emailsTable.lastVerifiedVia)),
+      and(eq(identitiesTable.userId, emailsTable.userId), eq(identitiesTable.kind, 'sso'), eq(identitiesTable.provider, emailsTable.lastProvenVia)),
     )
     .innerJoin(connectionsTable, eq(connectionsTable.id, identitiesTable.connectionId))
     .innerJoin(tenantsTable, eq(tenantsTable.id, connectionsTable.tenantId))

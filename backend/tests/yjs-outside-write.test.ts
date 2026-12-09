@@ -33,7 +33,7 @@ import { setTestConfig } from './test-utils';
 const seedState = (description: string | null) =>
   buildYjsSeed({ entityType: 'attachment', entityId: '00000000-0000-7000-8000-000000005eed' }, description).state;
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 /** A paragraph under a fixed id: a write that keeps the id keeps the block's elements. */
 const block = (id: string, text: string) => ({ id, type: 'paragraph', props: {}, content: [{ type: 'text', text, styles: {} }], children: [] });

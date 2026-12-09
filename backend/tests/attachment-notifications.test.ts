@@ -28,7 +28,7 @@ import { setTestConfig } from './test-utils';
 // Seeding and inspection run as admin: the runtime role sees attachments only inside a tenant transaction.
 const db = getSeedDb();
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 vi.mock('#/modules/push/push-sender', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#/modules/push/push-sender')>()),
@@ -104,7 +104,7 @@ describe('Attachment mentions (template notification source)', async () => {
 
   const notificationsFor = (userId: string) =>
     db
-      .select({ kind: notificationsTable.kind, mailedAt: notificationsTable.mailedAt })
+      .select({ kind: notificationsTable.kind, emailedAt: notificationsTable.emailedAt })
       .from(notificationsTable)
       .where(and(eq(notificationsTable.userId, userId), eq(notificationsTable.subjectId, attachmentId)));
 
@@ -244,7 +244,7 @@ describe('Attachment mentions (template notification source)', async () => {
     // Mention email is on by default and the member's address is verified: the fan-out emails the row it wrote.
     const [told] = await notificationsFor(member.id);
     expect(told?.kind).toBe('mention');
-    expect(told?.mailedAt).not.toBeNull();
+    expect(told?.emailedAt).not.toBeNull();
     const [{ name }] = await db.select({ name: attachmentsTable.name }).from(attachmentsTable).where(eq(attachmentsTable.id, attachmentId));
     const emails = emailsTo(member.email);
     expect(emails).toHaveLength(1);
@@ -279,10 +279,10 @@ describe('Attachment mentions (template notification source)', async () => {
     expect(emailsTo(member.email)).toHaveLength(1);
 
     const [row] = await db
-      .select({ mailedAt: notificationsTable.mailedAt })
+      .select({ emailedAt: notificationsTable.emailedAt })
       .from(notificationsTable)
       .where(and(eq(notificationsTable.userId, member.id), eq(notificationsTable.subjectId, subjectId)));
-    expect(row?.mailedAt).toBeNull();
+    expect(row?.emailedAt).toBeNull();
     const minute = 60 * 1000;
     const window = { since: new Date(Date.now() - minute).toISOString(), before: new Date(Date.now() + minute).toISOString() };
     const sections = await buildDigestForUser({ var: { db: baseDb } }, { userId: member.id, ...window, lng: 'en' });
@@ -359,7 +359,7 @@ describe('Attachment mentions (template notification source)', async () => {
     const stamped = await db
       .select({ id: notificationsTable.id })
       .from(notificationsTable)
-      .where(and(inArray(notificationsTable.id, backlogIds), isNotNull(notificationsTable.mailedAt)));
+      .where(and(inArray(notificationsTable.id, backlogIds), isNotNull(notificationsTable.emailedAt)));
     expect(stamped).toEqual([]);
   });
 
@@ -437,7 +437,7 @@ describe('Attachment mentions (template notification source)', async () => {
           await db
             .select({ id: notificationsTable.id })
             .from(notificationsTable)
-            .where(and(eq(notificationsTable.subjectId, subjectId), isNotNull(notificationsTable.mailedAt)))
+            .where(and(eq(notificationsTable.subjectId, subjectId), isNotNull(notificationsTable.emailedAt)))
         ).length;
 
       // The second send sees the rows a process that stopped after the first send would leave.
@@ -518,10 +518,10 @@ describe('Attachment mentions (template notification source)', async () => {
     const rowsOf = async (subjectId: string) =>
       (
         await db
-          .select({ kind: notificationsTable.kind, mailedAt: notificationsTable.mailedAt })
+          .select({ kind: notificationsTable.kind, emailedAt: notificationsTable.emailedAt })
           .from(notificationsTable)
           .where(and(eq(notificationsTable.userId, member.id), eq(notificationsTable.subjectId, subjectId)))
-      ).map(({ kind, mailedAt }) => ({ kind, emailed: mailedAt !== null }));
+      ).map(({ kind, emailedAt }) => ({ kind, emailed: emailedAt !== null }));
 
     const setCommentEmail = (commentEmails: boolean) =>
       db

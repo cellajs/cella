@@ -4,15 +4,15 @@ import { BuildingIcon, InfoIcon } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type MeAuth, startOAuthConnect } from 'sdk';
-import { appConfig, isStrategyEnabled } from 'shared';
+import { appConfig, isAuthMethodEnabled } from 'shared';
 import { MfaSwitch } from '~/modules/auth/account/mfa-switch';
 import { PasskeysList } from '~/modules/auth/account/passkeys-list';
 import { meAuthQueryOptions } from '~/modules/auth/account/query';
 import { SessionsList } from '~/modules/auth/account/sessions-list';
 import { Totp } from '~/modules/auth/account/totp';
-import { enabledOAuthProviders, OAuthProviderIcon } from '~/modules/auth/oauth-strategy';
+import { enabledOAuthProviders, OAuthProviderIcon } from '~/modules/auth/oauth-method';
 import { ssoEntryQueryOptions } from '~/modules/auth/query';
-import { ssoStartUrl } from '~/modules/auth/sso-strategy';
+import { ssoStartUrl } from '~/modules/auth/sso-method';
 import { withStepUp } from '~/modules/auth/step-up';
 import { ExpandableTile, ExpandableTileDetail } from '~/modules/common/expandable-tile';
 import { HelpText } from '~/modules/common/help-text';
@@ -98,7 +98,7 @@ export function AccountAuthenticationCard() {
   return (
     <ToolCard label="c:authentication" description={t('c:authentication.text')}>
       <Accordion className="text-sm *:last:mb-0">
-        {isStrategyEnabled('passkey') && isStrategyEnabled('totp') && (
+        {isAuthMethodEnabled('passkey') && isAuthMethodEnabled('totp') && (
           <>
             <HelpText content={t('c:mfa.text')} className="mb-3">
               <h3 className="group-label">{t('c:mfa')}</h3>
@@ -112,9 +112,9 @@ export function AccountAuthenticationCard() {
           </>
         )}
 
-        {isStrategyEnabled('passkey') && <PasskeysList />}
+        {isAuthMethodEnabled('passkey') && <PasskeysList />}
 
-        {isStrategyEnabled('totp') && (
+        {isAuthMethodEnabled('totp') && (
           <>
             <HelpText content={t('c:totp.text')} className="mb-3">
               <h3 className="group-label">{t('c:totp')}</h3>
@@ -123,7 +123,7 @@ export function AccountAuthenticationCard() {
           </>
         )}
 
-        {isStrategyEnabled('oauth') && (
+        {isAuthMethodEnabled('oauth') && (
           <>
             <HelpText content={t('c:oauth.text')} className="mb-3">
               <h3 className="group-label">{t('c:oauth')}</h3>
@@ -150,7 +150,7 @@ export function AccountAuthenticationCard() {
           </>
         )}
 
-        {isStrategyEnabled('sso') && institutions.length > 0 && (
+        {isAuthMethodEnabled('sso') && institutions.length > 0 && (
           <>
             <HelpText content={t('c:institution_accounts.text')} className="mb-3">
               <h3 className="group-label">{t('c:institution_accounts')}</h3>

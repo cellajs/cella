@@ -19,7 +19,7 @@
   "email.account_security.mfa-disabled.title": "Multi-factor authentication disabled",
   "email.account_security.mfa-enabled.text": "Your account on {{appName}} now has MFA enabled for extra security.",
   "email.account_security.mfa-enabled.title": "Multi-factor authentication enabled",
-  "email.account_security.new-sign-in.text": "Your {{appName}} account was just signed in to with {{strategy}}, from a browser you have not used before.",
+  "email.account_security.new-sign-in.text": "Your {{appName}} account was just signed in to with {{authMethod}}, from a browser you have not used before.",
   "email.account_security.new-sign-in.title": "New sign-in to your account",
   "email.account_security.passkey-added.text": "The passkey <strong>{{passkeyName}}</strong> was added to your {{appName}} account.",
   "email.account_security.passkey-added.title": "Passkey added",

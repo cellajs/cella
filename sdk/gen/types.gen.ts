@@ -153,7 +153,7 @@ export type Attachment = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -170,7 +170,7 @@ export type Attachment = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -189,7 +189,7 @@ export type Attachment = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -323,7 +323,7 @@ export type MeAuth = {
     deviceType: 'desktop' | 'mobile';
     deviceOs: string | null;
     browser: string | null;
-    authStrategy: 'github' | 'google' | 'microsoft' | 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext';
+    authMethod: 'github' | 'google' | 'microsoft' | 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext';
     connectionId: string | null;
     ipHash: string | null;
     ipSubnetHash: string | null;
@@ -407,7 +407,7 @@ export type Bundle = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -424,7 +424,7 @@ export type Bundle = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -443,19 +443,19 @@ export type Bundle = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
   seq: number;
   /**
-   * `draft` until a volume starts, `building` while one packs, `ready` once every volume is stored, `failed` once one is not.
+   * `pending` until a volume starts, `building` while one packs, `ready` once every volume is stored, `failed` once one is not.
    */
-  status: 'draft' | 'building' | 'ready' | 'failed';
+  status: 'pending' | 'building' | 'ready' | 'failed';
   /**
    * What was exported: the organization or one of its channels, which its creator read when the bundle was made.
    */
-  scope: {
+  channel: {
     entityType: 'organization';
     id: string;
     name: string;
@@ -464,7 +464,7 @@ export type Bundle = {
    * One zip each, in order: volume `n` is index `n - 1`. `bytes` is the planned size until the zip is stored, then its stored size; `failure` names why that volume failed, and `startedAt` when its start began.
    */
   volumes: Array<{
-    state: 'pending' | 'starting' | 'uploading' | 'stored' | 'failed';
+    status: 'pending' | 'starting' | 'uploading' | 'stored' | 'failed';
     fileCount: number;
     textCount: number;
     filesMissing: number;
@@ -710,7 +710,7 @@ export type LtiInstallation = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -726,7 +726,7 @@ export type LtiInstallation = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -772,7 +772,7 @@ export type LtiResourceLink = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -788,7 +788,7 @@ export type LtiResourceLink = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -839,7 +839,7 @@ export type ActorRef =
       id: string;
       name: string;
       thumbnailUrl: string | null;
-      kind: 'service';
+      kind: 'service_account';
       slug: null;
     };
 
@@ -921,7 +921,7 @@ export type Membership = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -938,7 +938,7 @@ export type Membership = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -998,7 +998,7 @@ export type Organization = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -1015,7 +1015,7 @@ export type Organization = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -1136,7 +1136,7 @@ export type ServiceAccount = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -1153,7 +1153,7 @@ export type ServiceAccount = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -1186,7 +1186,7 @@ export type ApiKey = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -1237,7 +1237,7 @@ export type Tenant = {
      */
     allowUnregisteredClients: boolean;
   };
-  authStrategies: Array<'github' | 'google' | 'microsoft' | 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext'>;
+  authMethods: Array<'github' | 'google' | 'microsoft' | 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext'>;
   createdAt: string;
   createdBy:
     | {
@@ -1251,7 +1251,7 @@ export type Tenant = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -1268,7 +1268,7 @@ export type Tenant = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -1352,7 +1352,7 @@ export type Connection = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -1369,7 +1369,7 @@ export type Connection = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -2861,7 +2861,7 @@ export type RevokeMySessionsResponses = {
       deviceType: 'desktop' | 'mobile';
       deviceOs: string | null;
       browser: string | null;
-      authStrategy: 'github' | 'google' | 'microsoft' | 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext';
+      authMethod: 'github' | 'google' | 'microsoft' | 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext';
       connectionId: string | null;
       ipHash: string | null;
       ipSubnetHash: string | null;
@@ -4837,7 +4837,7 @@ export type CreateBundleData = {
   body: {
     id: string;
     name: string;
-    scope: {
+    channel: {
       entityType: 'organization';
       id: string;
       name: string;
@@ -7187,7 +7187,7 @@ export type ListMyInvitationsResponses = {
               id: string;
               name: string;
               thumbnailUrl: string | null;
-              kind: 'service';
+              kind: 'service_account';
               slug: null;
             }
           | null;
@@ -7201,7 +7201,7 @@ export type ListMyInvitationsResponses = {
         status: 'held' | 'pending' | 'declined';
         statusChangedAt: string;
         declinedAt: string | null;
-        mailedAt: string | null;
+        emailedAt: string | null;
         organizationId: string;
       };
       /**
@@ -8111,7 +8111,7 @@ export type ListInvitationsResponses = {
       role: 'admin' | 'member';
       status: 'held' | 'pending' | 'declined';
       createdAt: string;
-      mailedAt: string | null;
+      emailedAt: string | null;
       linkExpiresAt: string | null;
       createdBy: ActorRef;
     }>;
@@ -10380,7 +10380,7 @@ export type UpdateTenantData = {
   body: {
     name?: string;
     status?: 'active' | 'suspended' | 'deleted';
-    authStrategies?: Array<'github' | 'google' | 'microsoft' | 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext'>;
+    authMethods?: Array<'github' | 'google' | 'microsoft' | 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext'>;
     /**
      * When the tenant goes with everything in it, or `null` for no end; a demo keeps one.
      */

@@ -153,7 +153,7 @@ export const invitationSchema = z.object({
   status: z.enum(invitationStatuses),
   createdAt: membershipSchema.shape.createdAt,
   /** When the last email went out; null before the first. */
-  mailedAt: z.string().nullable(),
+  emailedAt: z.string().nullable(),
   /** When a link in the last email stops working, derived for every row alike; null while no email went out. */
   linkExpiresAt: z.string().nullable(),
   createdBy: actorRefSchema,

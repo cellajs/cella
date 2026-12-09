@@ -17,7 +17,7 @@ export const connectionRoutes = createXRoutes(['connections', 'cella'], {
   listConnections: xRoute({
     method: 'get',
     path: '/',
-    xEnabledBy: { strategy: 'sso' },
+    xEnabledBy: { authMethod: 'sso' },
     xGuard: [userGuard, sysAdminGuard, tenantGuard],
     summary: 'Get connections',
     description:
@@ -28,7 +28,7 @@ export const connectionRoutes = createXRoutes(['connections', 'cella'], {
   createConnection: xRoute({
     method: 'post',
     path: '/',
-    xEnabledBy: { strategy: 'sso' },
+    xEnabledBy: { authMethod: 'sso' },
     xGuard: [userGuard, sysAdminGuard, tenantGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Create connection',
@@ -40,7 +40,7 @@ export const connectionRoutes = createXRoutes(['connections', 'cella'], {
   updateConnection: xRoute({
     method: 'patch',
     path: '/{connectionId}',
-    xEnabledBy: { strategy: 'sso' },
+    xEnabledBy: { authMethod: 'sso' },
     xGuard: [userGuard, sysAdminGuard, tenantGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Update connection',
@@ -51,7 +51,7 @@ export const connectionRoutes = createXRoutes(['connections', 'cella'], {
   deleteConnection: xRoute({
     method: 'delete',
     path: '/{connectionId}',
-    xEnabledBy: { strategy: 'sso' },
+    xEnabledBy: { authMethod: 'sso' },
     xGuard: [userGuard, sysAdminGuard, tenantGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Delete connection',
@@ -67,7 +67,7 @@ export const organizationConnectionRoutes = createXRoutes(['connections', 'cella
   listLtiConnections: xRoute({
     method: 'get',
     path: '/',
-    xEnabledBy: { strategy: 'lti' },
+    xEnabledBy: { authMethod: 'lti' },
     xGuard: [userGuard, tenantGuard, orgGuard],
     summary: 'Get LTI connections',
     description: "The LTI platforms the app is registered at for the organization's tenant. Requires permission to update the organization.",
@@ -77,7 +77,7 @@ export const organizationConnectionRoutes = createXRoutes(['connections', 'cella
   createLtiRegistrationLink: xRoute({
     method: 'post',
     path: '/~create-lti-registration-link',
-    xEnabledBy: { strategy: 'lti' },
+    xEnabledBy: { authMethod: 'lti' },
     xGuard: [userGuard, tenantGuard, orgGuard, stepUpFactorGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Create LTI registration link',
@@ -94,7 +94,7 @@ export const organizationConnectionRoutes = createXRoutes(['connections', 'cella
   deleteLtiConnection: xRoute({
     method: 'delete',
     path: '/{connectionId}',
-    xEnabledBy: { strategy: 'lti' },
+    xEnabledBy: { authMethod: 'lti' },
     xGuard: [userGuard, tenantGuard, orgGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Delete LTI connection',

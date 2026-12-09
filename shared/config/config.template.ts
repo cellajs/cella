@@ -1,5 +1,5 @@
 import type {
-  BaseAuthStrategies,
+  BaseAuthMethods,
   FederationConfig,
   MatrixConfig,
   NavigationConfig,
@@ -281,26 +281,26 @@ export const config = {
   // Authentication
 
   /** No `sso` until the app declares a federation. */
-  enabledAuthStrategies: ['passkey', 'oauth', 'totp', 'magic'] as readonly BaseAuthStrategies[],
+  enabledAuthMethods: ['passkey', 'oauth', 'totp', 'magic'] as readonly BaseAuthMethods[],
   enabledOAuthProviders: ['github'] as const,
   /**
    * The origins of the LTI platforms whose pages may frame the app's embedded pages (under `/embed/`), per mode while
-   * `enabledAuthStrategies` names `lti`: the frontend's CSP for those documents lists them in `frame-ancestors`. Empty
+   * `enabledAuthMethods` names `lti`: the frontend's CSP for those documents lists them in `frame-ancestors`. Empty
    * lets no page frame them.
    */
   ltiFrameAncestors: [] as string[],
   /**
-   * Identity federations institutions sign in through (`sso`). The key is the session strategy, the identities provider
-   * slug and the env prefix of the client secret (`SSO_<KEY>_CLIENT_ID` / `SSO_<KEY>_CLIENT_SECRET`); a federation is
-   * live when those are set. Every mode but production signs in through its `sandbox`. A tenant's connection names one
-   * entry and the institution behind it. A new app starts with none; the template's own config declares `surfconext` as
-   * a worked example.
+   * Identity federations institutions sign in through (`sso`). The key is the session's sign-in method, the identities
+   * provider slug and the env prefix of the client secret (`SSO_<KEY>_CLIENT_ID` / `SSO_<KEY>_CLIENT_SECRET`); a
+   * federation is live when those are set. Every mode but production signs in through its `sandbox`. A tenant's
+   * connection names one entry and the institution behind it. A new app starts with none; the template's own config
+   * declares `surfconext` as a worked example.
    */
   federations: {} as Record<string, FederationConfig>,
   tokenKinds: [
     'oauth-verification',
     'invitation',
-    'confirm-mfa',
+    'mfa-challenge',
     'magic',
     'oauth-connect',
     'step-up',

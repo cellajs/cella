@@ -12,7 +12,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser, createTestTenant } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 type SchemaNode = { $ref?: string; anyOf?: SchemaNode[]; items?: SchemaNode; properties?: Record<string, SchemaNode>; enum?: unknown[] };
 type Row = Record<string, unknown>;

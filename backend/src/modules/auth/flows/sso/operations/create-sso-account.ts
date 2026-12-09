@@ -30,22 +30,22 @@ export const createSsoAccount = async (
   { federation, connection, claims, profile, snapshot, subject }: SsoSignInFacts,
 ): Promise<UserWithActorTimes> => {
   const email = profile.email;
-  if (!email) throw new AppError(400, 'sso_email_missing', 'warn', { meta: { strategy: federation.key } });
+  if (!email) throw new AppError(400, 'sso_email_missing', 'warn', { meta: { authMethod: federation.key } });
 
   // Refused before the lookup: the refusal tells nothing about who holds the address.
   if (!provesAddress(federation, connection, email)) {
     rememberSsoCollision(ctx, { email, connectionId: connection.id });
-    throw new AppError(409, 'sso_email_unproven', 'warn', { meta: { strategy: federation.key } });
+    throw new AppError(409, 'sso_email_unproven', 'warn', { meta: { authMethod: federation.key } });
   }
 
   // The holder signs in with their own method and connects the institution account from the account page.
   if (await findUserByEmail(dbCtx, { email })) {
     rememberSsoCollision(ctx, { email, connectionId: connection.id });
-    throw new AppError(409, 'sso_email_exists', 'warn', { meta: { strategy: federation.key } });
+    throw new AppError(409, 'sso_email_exists', 'warn', { meta: { authMethod: federation.key } });
   }
 
   if (!connection.jitProvisioning && !(await hasPendingInvitation(dbCtx, { email }))) {
-    throw new AppError(403, 'sign_up_restricted', 'info', { meta: { strategy: federation.key } });
+    throw new AppError(403, 'sign_up_restricted', 'info', { meta: { authMethod: federation.key } });
   }
 
   const organization = await findOrganizationByTenant(dbCtx, { tenantId: connection.tenantId });
@@ -66,7 +66,7 @@ export const createSsoAccount = async (
     return user;
   });
 
-  log.info('User provisioned through SSO', { userId: created.id, strategy: federation.key, connectionId: connection.id });
+  log.info('User provisioned through SSO', { userId: created.id, authMethod: federation.key, connectionId: connection.id });
 
   const user = await findUserById(dbCtx, { id: created.id });
   if (!user) throw new AppError(404, 'not_found', 'error', { entityType: 'user' });

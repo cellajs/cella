@@ -36,7 +36,7 @@ app.openapi(authGeneralRoutes.checkEmail, async (ctx) => {
 
 app.openapi(authGeneralRoutes.getMfaChallenge, async (ctx) => {
   // Reads only: the challenge stays open for its second factor.
-  const { email } = await readCookieToken(ctx, 'confirm-mfa');
+  const { email } = await readCookieToken(ctx, 'mfa-challenge');
   return ctx.json({ email }, 200, { 'Cache-Control': 'no-store' });
 });
 

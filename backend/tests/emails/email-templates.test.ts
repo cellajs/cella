@@ -87,7 +87,7 @@ describe('account security email escapes its details', () => {
   });
 
   it('ends a new sign-in email with a working link to the account', async () => {
-    const translated = accountSecurityEmail.translate('en', { name: 'Emily', type: 'new-sign-in', details: { strategy: 'Passkey' } });
+    const translated = accountSecurityEmail.translate('en', { name: 'Emily', type: 'new-sign-in', details: { authMethod: 'Passkey' } });
     const html = await render(accountSecurityEmail.component({ ...translated, frame: { lang: 'en' } }));
 
     expect(html).toContain(`href="${appConfig.frontendUrl}/account"`);

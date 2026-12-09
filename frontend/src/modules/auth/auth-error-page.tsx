@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { LogInIcon, MailIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { resendInvitationWithToken, sendSsoRecoveryLink } from 'sdk';
-import { isStrategyEnabled } from 'shared';
+import { isAuthMethodEnabled } from 'shared';
 import { useAuthStore } from '~/modules/auth/auth-store';
 import { ErrorNotice } from '~/modules/common/error-notice';
 import { ResendInvitationButton } from '~/modules/memberships/resend-invitation-button';
@@ -23,7 +23,7 @@ export function AuthErrorPage() {
   const resumeTokenId = resendTokenId ? undefined : tokenId;
 
   // This browser may ask once for a sign-in link, which opens the account page to connect the institution.
-  const offersRecoveryLink = (errorType === 'sso_email_exists' || errorType === 'sso_email_unproven') && isStrategyEnabled('magic');
+  const offersRecoveryLink = (errorType === 'sso_email_exists' || errorType === 'sso_email_unproven') && isAuthMethodEnabled('magic');
   const { mutate: sendRecoveryLink, isPending: isSendingRecoveryLink } = useMutation({
     mutationFn: () => sendSsoRecoveryLink(),
     onSuccess: ({ email }) => {

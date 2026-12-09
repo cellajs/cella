@@ -17,7 +17,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createFactorOrgUser, createOrgUser, createTestTenant } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 type Parameter = { name: string; in: string; schema?: { enum?: unknown[] } };
 type BodySchema = { properties?: { ops?: { properties?: Record<string, { type?: string }> } } };

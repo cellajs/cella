@@ -1,10 +1,10 @@
 import { appConfig } from 'shared';
 import { baseDb } from '#/db/db';
+import type { AuthMethod } from '#/modules/auth/core/auth-methods';
 import { countEmailedDevices, stampDeviceEmailed } from '#/modules/auth/core/devices/devices-queries';
+import { authMethodLabels } from '#/modules/auth/core/general/helpers/auth-method-labels';
 import { sendAccountSecurityEmail, sendSecurityInboxEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';
-import { strategyLabels } from '#/modules/auth/core/general/helpers/strategy-labels';
 import type { SignInContext } from '#/modules/auth/core/sessions/helpers/sign-in-context';
-import type { AuthStrategy } from '#/modules/auth/core/strategies';
 import type { UserModel } from '#/modules/user/user-db';
 import { isoDateAgo } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
@@ -17,12 +17,12 @@ type SignInEmail = {
   user: UserModel;
   isSystemAdmin: boolean;
   context: SignInContext;
-  strategy: AuthStrategy;
+  authMethod: AuthMethod;
   newDevice: NewDevice | null;
 };
 
 /** Sign-ins through the inbox: a second email tells the user nothing, and an intruder in the inbox deletes it. */
-const inboxStrategies: AuthStrategy[] = ['magic', 'email'];
+const inboxMethods: AuthMethod[] = ['magic', 'email'];
 
 /** Emails per user per `newSignInEmailWindow`, for browsers that drop cookies on exit; only emails actually sent count. */
 const newSignInEmailBudget = 3;
@@ -32,18 +32,18 @@ const newSignInEmailWindow = new TimeSpan(24, 'h');
 const dbCtx = { var: { db: baseDb } };
 
 /** Sends the security emails of a completed sign-in; an email failure never undoes the sign-in. */
-export const sendSignInEmails = ({ user, isSystemAdmin, context, strategy, newDevice }: SignInEmail) => {
+export const sendSignInEmails = ({ user, isSystemAdmin, context, authMethod, newDevice }: SignInEmail) => {
   // Skipped in development, where every local sign-in would email the security inbox.
   if (isSystemAdmin && appConfig.mode !== 'development') {
     sendSecurityInboxEmail('sysadmin-signin', { email: user.email, ip: context.rawIp ?? 'unknown' });
   }
 
-  if (newDevice) void sendNewSignInEmail({ user, strategy, newDevice });
+  if (newDevice) void sendNewSignInEmail({ user, authMethod, newDevice });
 };
 
 /** Emails the user about a sign-in from a browser they had not used before; never throws. */
-export const sendNewSignInEmail = async ({ user, strategy, newDevice }: Pick<SignInEmail, 'user' | 'strategy'> & { newDevice: NewDevice }) => {
-  if (!newDevice.previousSignInAt || inboxStrategies.includes(strategy)) return;
+export const sendNewSignInEmail = async ({ user, authMethod, newDevice }: Pick<SignInEmail, 'user' | 'authMethod'> & { newDevice: NewDevice }) => {
+  if (!newDevice.previousSignInAt || inboxMethods.includes(authMethod)) return;
 
   try {
     const sent = await countEmailedDevices(dbCtx, { userId: user.id, since: isoDateAgo(newSignInEmailWindow) });
@@ -56,7 +56,7 @@ export const sendNewSignInEmail = async ({ user, strategy, newDevice }: Pick<Sig
     await stampDeviceEmailed(dbCtx, { userId: user.id, deviceIdHash: newDevice.deviceIdHash });
 
     // Country, browser and time come with the email's request details: this runs inside the sign-in's request.
-    sendAccountSecurityEmail(user, 'new-sign-in', { strategy: strategyLabels[strategy] });
+    sendAccountSecurityEmail(user, 'new-sign-in', { authMethod: authMethodLabels[authMethod] });
   } catch (err) {
     log.error('Failed to send new sign-in email', { userId: user.id, err });
   }

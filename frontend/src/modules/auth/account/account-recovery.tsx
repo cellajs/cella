@@ -1,7 +1,7 @@
 import { KeyRoundIcon, LogOutIcon, SmartphoneIcon } from 'lucide-react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isStrategyEnabled } from 'shared';
+import { isAuthMethodEnabled } from 'shared';
 import { type RecoverableFactor, useRemoveUserFactorMutation, useRevokeUserSessionsMutation } from '~/modules/auth/account/query';
 import { DeleteForm } from '~/modules/common/delete-form';
 import { dialoger } from '~/modules/common/dialoger/use-dialoger';
@@ -64,7 +64,7 @@ export function AccountRecovery({ user }: { user: BaseUser }) {
           <LogOutIcon />
           {t('c:sign_out_everywhere')}
         </Button>
-        {isStrategyEnabled('passkey') && (
+        {isAuthMethodEnabled('passkey') && (
           <Button
             variant="secondary"
             onClick={() =>
@@ -80,7 +80,7 @@ export function AccountRecovery({ user }: { user: BaseUser }) {
             {t('c:remove_passkeys')}
           </Button>
         )}
-        {isStrategyEnabled('totp') && (
+        {isAuthMethodEnabled('totp') && (
           <Button
             variant="secondary"
             onClick={() =>

@@ -7,7 +7,7 @@ import { type EmailProofOpts, updateEmailProof, upsertProvenEmail } from '#/modu
  * Records an inbox proof on the user's address and claims the invitations waiting for it.
  * @returns false when the account does not hold the address: drift to report, never to ignore.
  */
-export const markEmailVerified = async (ctx: DbContext, { userId, email, via }: EmailProofOpts): Promise<boolean> => {
+export const markEmailProven = async (ctx: DbContext, { userId, email, via }: EmailProofOpts): Promise<boolean> => {
   const stamped = await updateEmailProof(ctx, { userId, email, via });
   if (!stamped) return false;
 
@@ -16,8 +16,8 @@ export const markEmailVerified = async (ctx: DbContext, { userId, email, via }: 
 };
 
 /** For flows whose whole purpose is verification: an address the account does not hold fails the request. */
-export const requireEmailVerified = async (ctx: DbContext, opts: EmailProofOpts): Promise<void> => {
-  if (await markEmailVerified(ctx, opts)) return;
+export const requireEmailProven = async (ctx: DbContext, opts: EmailProofOpts): Promise<void> => {
+  if (await markEmailProven(ctx, opts)) return;
   throw new AppError(500, 'server_error', 'error', { meta: { reason: 'verified_address_not_on_account', userId: opts.userId } });
 };
 

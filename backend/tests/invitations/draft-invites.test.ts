@@ -29,7 +29,7 @@ import { createAppClient } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 import { inviteToOrganization } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'], selfRegistration: true });
+setTestConfig({ enabledAuthMethods: ['passkey'], selfRegistration: true });
 
 afterEach(async () => await clearDatabase());
 
@@ -74,7 +74,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
     expect(row.role).toBe(memberRole);
     expect(await linksOf(row.id)).toHaveLength(0); // the publish mints the link it emails
     expect(row.status).toBe('held');
-    expect(row.mailedAt).toBeNull();
+    expect(row.emailedAt).toBeNull();
     expect(mailer.sendEmails).not.toHaveBeenCalled();
 
     const memberships = await db.select().from(membershipsTable).where(eq(membershipsTable.channelId, organization.id));
@@ -91,7 +91,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
     expect(row).toBeDefined();
     expect(row.role).toBe('admin');
     expect(row.status).toBe('pending'); // a prepare role is never held
-    expect(row.mailedAt).not.toBeNull();
+    expect(row.emailedAt).not.toBeNull();
     expect(mailer.sendEmails).toHaveBeenCalledOnce();
   });
 
@@ -199,21 +199,21 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
     expect(emailsTo('held@example.com').map(({ recipient }) => recipient.lng)).toEqual([otherLanguage]);
   });
 
-  it("dispatch mints a held invitation's first link, stamps mailedAt and the waitlist request, and sends it once", async () => {
+  it("dispatch mints a held invitation's first link, stamps emailedAt and the waitlist request, and sends it once", async () => {
     const { organization, sessionCookie } = await createDraftOrgWorld();
     await insertRequest({ var: { db } }, { email: 'deferred@example.com', kind: 'waitlist' });
-    const waitlistInvitedAt = async () => (await db.select().from(requestsTable).where(eq(requestsTable.email, 'deferred@example.com')))[0].mailedAt;
+    const waitlistInvitedAt = async () => (await db.select().from(requestsTable).where(eq(requestsTable.email, 'deferred@example.com')))[0].emailedAt;
 
     await inviteToOrganization(organization, ['deferred@example.com'], memberRole, sessionCookie);
     const [beforeRow] = await getInactiveRows(organization.id);
-    expect(beforeRow.mailedAt).toBeNull();
+    expect(beforeRow.emailedAt).toBeNull();
     expect(await waitlistInvitedAt()).toBeNull();
 
     const first = await emailHeld(organization);
     expect(first).toBe(1);
 
     const [afterRow] = await getInactiveRows(organization.id);
-    expect(afterRow).toMatchObject({ status: 'pending', mailedAt: expect.any(String) });
+    expect(afterRow).toMatchObject({ status: 'pending', emailedAt: expect.any(String) });
     expect(await waitlistInvitedAt()).not.toBeNull();
     const [link, ...more] = await linksOf(afterRow.id);
     expect(more).toEqual([]);
@@ -223,7 +223,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
     const second = await emailHeld(organization);
     expect(second).toBe(0);
     const [afterSecond] = await getInactiveRows(organization.id);
-    expect(afterSecond.mailedAt).toBe(afterRow.mailedAt);
+    expect(afterSecond.emailedAt).toBe(afterRow.emailedAt);
     expect((await linksOf(afterSecond.id)).map(({ id }) => id)).toEqual([link.id]);
   });
 
@@ -234,7 +234,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
     failNextEmailSend();
     expect(await emailHeld(organization)).toBe(0);
     const [failed] = await getInactiveRows(organization.id);
-    expect(failed).toMatchObject({ status: 'pending', mailedAt: null });
+    expect(failed).toMatchObject({ status: 'pending', emailedAt: null });
 
     // The move to pending is the claim: a second dispatch finds nothing held.
     expect(await emailHeld(organization)).toBe(0);
@@ -313,7 +313,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
     await inviteToOrganization(organization, [invitee.email], memberRole, sessionCookie);
     const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const [initial] = await getInactiveRows(organization.id);
-    await db.update(invitationsTable).set({ mailedAt: dayAgo }).where(eq(invitationsTable.id, initial.id));
+    await db.update(invitationsTable).set({ emailedAt: dayAgo }).where(eq(invitationsTable.id, initial.id));
     await endRateLimitWindows('invitationEmailAddress');
 
     // Re-adding the address is as deliberate as a resend: the email goes out again.
@@ -321,7 +321,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
     expect(data).toMatchObject({ outcomes: [{ email: invitee.email, outcome: 'resend', invitedAt: initial.createdAt }] });
     expect(emailsTo(invitee.email)).toHaveLength(2);
     const [reminded] = await getInactiveRows(organization.id);
-    expect(reminded.mailedAt).not.toBe(dayAgo);
+    expect(reminded.emailedAt).not.toBe(dayAgo);
   });
 
   it('reminds a pending invitation to a new address with a fresh link that retires the one emailed before', async () => {

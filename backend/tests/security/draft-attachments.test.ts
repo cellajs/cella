@@ -22,7 +22,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createFactorOrgUser } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 /** A file uploaded into an unpublished document (`draft` at create) is its uploader's until a host publishes it. */
 describe('Draft attachments', async () => {

@@ -4,7 +4,7 @@ import { FingerprintPatternIcon, MailIcon, SmartphoneIcon } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getStepUp, type StepUpData, sendStepUpCode, stepUp } from 'sdk';
-import { isStrategyEnabled } from 'shared';
+import { isAuthMethodEnabled } from 'shared';
 import { useCreatePasskeyMutation } from '~/modules/auth/account/query';
 import { getPasskeyStepUpCredential } from '~/modules/auth/passkey-credentials';
 import { StepUpDismissedError, type StepUpMethod } from '~/modules/auth/step-up-retry';
@@ -127,13 +127,13 @@ function StepUpDialog({ methods, onStepUp }: { methods: StepUpMethod[]; onStepUp
   if (view === 'add') {
     return (
       <div className="flex flex-col gap-2">
-        {isStrategyEnabled('passkey') && (
+        {isAuthMethodEnabled('passkey') && (
           <Button className="w-full" loading={preparing || sending || addingPasskey} onClick={() => startSetUp('passkey')}>
             <FingerprintPatternIcon />
             {t('c:step_up_add_passkey')}
           </Button>
         )}
-        {isStrategyEnabled('totp') && (
+        {isAuthMethodEnabled('totp') && (
           <Button variant="secondary" className="w-full" disabled={preparing || sending} onClick={() => startSetUp('totp')}>
             <SmartphoneIcon />
             {t('c:step_up_add_totp')}

@@ -23,10 +23,10 @@ export async function refreshBundleOp(ctx: OrgContext, bundleId: string) {
 
   const ref = { tenantId: entity.tenantId, organizationId: entity.organizationId, bundleId: entity.id };
   let bundle = servedRow(bundlesTable, entity);
-  for (const [index, { state }] of entity.volumes.entries()) {
+  for (const [index, { status }] of entity.volumes.entries()) {
     const volume = index + 1;
     const assembly = row?.assemblies[String(volume)];
-    if (state !== 'uploading' || !assembly?.statusUrl) continue;
+    if (status !== 'uploading' || !assembly?.statusUrl) continue;
 
     let outcome: VolumeOutcome = { kind: 'running' };
     try {

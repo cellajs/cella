@@ -124,7 +124,7 @@ export async function answerInvitationOp(
 
   if (answer === 'accept') {
     const { session, isSystemAdmin = false } = ctx.var;
-    const signIn = session && { person: { id: userId, authStrategy: session.authStrategy, connectionId: session.connectionId }, isSystemAdmin };
+    const signIn = session && { person: { id: userId, authMethod: session.authMethod, connectionId: session.connectionId }, isSystemAdmin };
     const refusal = await admissionRefusal(ctx, await loadTenant(invitation.tenantId), signIn);
     if (refusal) throw tenantRefusalError(refusal);
 

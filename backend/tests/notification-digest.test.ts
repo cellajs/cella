@@ -13,7 +13,7 @@ import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 /** Noon UTC on the next `isoWeekday` (1 = Monday … 7 = Sunday) after today: past the send hour. */
 const nextNoonOn = (isoWeekday: number) => {

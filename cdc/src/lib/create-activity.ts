@@ -1,7 +1,7 @@
 import { getTableName } from 'drizzle-orm';
 import type { ActivityAction, EntityHierarchy, ResourceType } from 'shared';
 import { actionToVerb, entityIdColumnKey, hierarchy, recordFromKeys } from 'shared';
-import type { ActivityCategory } from '#/modules/activities/activities-db';
+import type { ActivityKind } from '#/modules/activities/activities-db';
 import { getIsoDate } from '#/utils/iso-date';
 import type { CdcActivity } from '../pipeline/parse-message';
 import type { TableMeta } from '../types';
@@ -29,7 +29,7 @@ function actorOf(row: Record<string, unknown>, action: ActivityAction): string |
 
 const accessResources = new Set<string>(['membership', 'invitation', 'system_role'] satisfies ResourceType[]);
 
-function categoryOf(tableMeta: TableMeta, h: EntityHierarchy): ActivityCategory {
+function activityKindOf(tableMeta: TableMeta, h: EntityHierarchy): ActivityKind {
   if (tableMeta.kind === 'entity') return h.isProduct(tableMeta.type) ? 'content' : 'admin';
   return accessResources.has(tableMeta.type) ? 'access' : 'admin';
 }
@@ -92,7 +92,7 @@ export function createActivity(
     ...channelIds,
     changedFields,
     stx: stxOf(row),
-    category: categoryOf(tableMeta, h),
+    kind: activityKindOf(tableMeta, h),
     outcome: 'success',
     // The context message of the write, applied at its commit, replaces these.
     source: 'none',

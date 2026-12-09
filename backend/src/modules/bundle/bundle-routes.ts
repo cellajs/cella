@@ -43,7 +43,7 @@ export const bundleRoutes = createXRoutes(['bundles', 'cella', 'product'], {
     xRateLimiter: [bundleLimiter],
     summary: 'Create bundle',
     description:
-      "Creates a bundle as a draft of pending volumes, within the tenant quota and the caller's own cap of live bundles. Its scope is the organization or one of its channels the caller reads. The client then starts each volume with `startBundleVolume`. A create sent again with the same id answers with the row the first attempt created.",
+      "Creates a pending bundle of pending volumes, within the tenant quota and the caller's own cap of live bundles. Its channel is the organization or one of its channels the caller reads. The client then starts each volume with `startBundleVolume`. A create sent again with the same id answers with the row the first attempt created.",
     request: { params: tenantOrgParamSchema, body: jsonBody(bundleCreateBodyStxSchema, mockCreateBundleBody()) },
     responses: {
       200: json('Created before\n\nAn earlier attempt of this create inserted the bundle; this one inserted nothing.', bundleSchema),

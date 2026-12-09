@@ -13,7 +13,7 @@ const activityEventTypeSchema = z.enum(trackedEventTypes);
 
 /** Columns CDC never sends the API: one activity it sends can cover transactions with different contexts. */
 export const auditOnlyColumns = {
-  category: true,
+  kind: true,
   outcome: true,
   source: true,
   proofType: true,

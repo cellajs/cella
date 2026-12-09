@@ -32,7 +32,7 @@ vi.mock('#/modules/auth/flows/oauth/helpers/providers', async (importOriginal) =
 }));
 vi.mock('#/modules/auth/flows/oauth/helpers/provider-profile', () => ({ transformGithubProfile: vi.fn(), transformOidcClaims: vi.fn() }));
 
-setTestConfig({ enabledAuthStrategies: ['passkey', 'totp', 'magic', 'oauth'], enabledOAuthProviders: ['github'] });
+setTestConfig({ enabledAuthMethods: ['passkey', 'totp', 'magic', 'oauth'], enabledOAuthProviders: ['github'] });
 
 const setSelfRegistration = (open: boolean) => {
   setTestConfig({ selfRegistration: open });

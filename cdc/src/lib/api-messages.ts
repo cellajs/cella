@@ -18,7 +18,7 @@ type RecordedActivity = CdcActivity & { id: string };
 type SentActivity = Omit<RecordedActivity, keyof typeof auditOnlyColumns>;
 
 function toSentActivity(activity: RecordedActivity): SentActivity {
-  const { category, outcome, source, proofType, proofId, requestId, traceId, context, changes, details, ...wire } = activity;
+  const { kind, outcome, source, proofType, proofId, requestId, traceId, context, changes, details, ...wire } = activity;
   return wire;
 }
 

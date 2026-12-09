@@ -37,7 +37,7 @@ vi.mock('@simplewebauthn/server', async (importOriginal) => {
   };
 });
 
-setTestConfig({ enabledAuthStrategies: ['passkey', 'totp'] });
+setTestConfig({ enabledAuthMethods: ['passkey', 'totp'] });
 
 const storedPasskey = async (credentialId: string) => (await db.select().from(passkeysTable).where(eq(passkeysTable.credentialId, credentialId)))[0];
 
@@ -80,7 +80,7 @@ describe('Passkey challenges', async () => {
   it('must not answer an MFA challenge via a passkey challenge issued for signing in', async () => {
     const { user, passkey } = await userWithPasskey({ mfaRequired: true });
     const mfaToken = await createMfaToken(user);
-    const mfaCookie = authCookie('confirm-mfa', mfaToken);
+    const mfaCookie = authCookie('mfa-challenge', mfaToken);
 
     const signInChallenge = await passkeyChallenge('authentication');
     const wrongPurpose = await passkeySignIn(
@@ -90,19 +90,19 @@ describe('Passkey challenges', async () => {
     );
     await expectRefusal(wrongPurpose, 401, 'passkey_verification_failed');
     expect(await sessionsOf(user.id)).toHaveLength(0);
-    expect(await tokenRowOf('confirm-mfa', mfaToken)).toBeDefined();
+    expect(await tokenRowOf('mfa-challenge', mfaToken)).toBeDefined();
 
     // Positive control: a challenge issued for this MFA challenge completes it.
     const mfaChallenge = await passkeyChallenge('mfa', mfaCookie);
     const completed = await passkeySignIn(passkey.assert(mfaChallenge.challenge, { counter: 1 }), `${mfaCookie}; ${mfaChallenge.cookie}`, 'mfa');
     expect(completed.response.status).toBe(204);
-    expect(await tokenRowOf('confirm-mfa', mfaToken)).toBeUndefined();
+    expect(await tokenRowOf('mfa-challenge', mfaToken)).toBeUndefined();
   });
 
   it("must not answer an MFA challenge via another account's passkey", async () => {
     const { user } = await userWithPasskey({ mfaRequired: true });
     const { passkey: attackerPasskey } = await userWithPasskey();
-    const mfaCookie = authCookie('confirm-mfa', await createMfaToken(user));
+    const mfaCookie = authCookie('mfa-challenge', await createMfaToken(user));
 
     // The first factor is taken; the passkey that answers is registered to the attacker's own account.
     const mfaChallenge = await passkeyChallenge('mfa', mfaCookie);

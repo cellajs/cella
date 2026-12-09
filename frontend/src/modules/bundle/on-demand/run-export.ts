@@ -31,7 +31,7 @@ function serverRefusalOf(error: unknown): ExportRefusal | null {
   if (error.status === 429) return refused('rate_limited');
   if (error.type === 'bundle_limit_reached') return refused('bundle_limit_reached');
   if (error.type === 'restrict_by_app') return refused('quota');
-  if (error.type === 'bundle_state') return refused('bundle_state');
+  if (error.type === 'bundle_status') return refused('bundle_status');
   // The server reckons sizes from the files' own rows: a volume the plan passed can still be too large
   if (error.type === 'invalid_request') {
     return refused(error.reason === 'volume_too_large' || error.reason === 'params_too_large' ? 'too_large' : 'invalid_request');
@@ -46,7 +46,7 @@ function serverRefusalOf(error: unknown): ExportRefusal | null {
 const isStartRetryable = (error: unknown) => {
   if (isNetworkError(error)) return true;
   if (!(error instanceof ApiError) || error.type === 'bundle_unavailable') return false;
-  return (error.type === 'bundle_state' && error.state === 'starting') || gatewayStatuses.has(error.status);
+  return (error.type === 'bundle_status' && error.reason === 'starting') || gatewayStatuses.has(error.status);
 };
 
 const isAbort = (error: unknown) => error instanceof DOMException && error.name === 'AbortError';
@@ -123,7 +123,7 @@ async function handOver(
   const body = {
     id: bundleId,
     name: definition.name,
-    scope: { entityType, id, name },
+    channel: { entityType, id, name },
     volumeCount: volumes.length,
     fileCount: volumes.reduce((sum, { fileEntries }) => sum + fileEntries.length, 0),
     totalBytes: volumes.reduce((sum, { bytes }) => sum + bytes, 0),

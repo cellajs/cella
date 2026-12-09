@@ -1,6 +1,6 @@
 import { and, asc, eq, isNotNull } from 'drizzle-orm';
 import pc from 'picocolors';
-import { appConfig, hierarchy, isStrategyEnabled } from 'shared';
+import { appConfig, hierarchy, isAuthMethodEnabled } from 'shared';
 import { getSeedDb } from '#/db/db';
 import type { GuardedTransport } from '#/lib/guarded-fetch';
 import { ltiNrps } from '#/lib/lti-vocabulary';
@@ -40,7 +40,7 @@ const inProcessPlatform: GuardedTransport = async ({ url, method, headers, body 
 /** Connects two organizations the seed admin administers: the second registers as an LTI tool at the first. */
 export const ltiSeed = async () => {
   const startedAt = performance.now();
-  if (!appConfig.has.ltiPlatform || !isStrategyEnabled('lti')) return console.info('LTI is off in this mode → skip seeding an LTI connection');
+  if (!appConfig.has.ltiPlatform || !isAuthMethodEnabled('lti')) return console.info('LTI is off in this mode → skip seeding an LTI connection');
 
   const [seeded] = await db.select({ id: connectionsTable.id }).from(connectionsTable).where(eq(connectionsTable.kind, 'lti')).limit(1);
   if (seeded) return console.warn('An LTI connection exists → skip seeding one');

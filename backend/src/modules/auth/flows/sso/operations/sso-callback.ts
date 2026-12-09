@@ -14,11 +14,11 @@ export const finishSso = async (ctx: OAuthCallbackContext) => {
   const { code, state, iss, error } = ctx.req.valid('query');
 
   const roundTrip = readOAuthCookie(ctx, state);
-  const strategy = roundTrip?.provider ?? 'sso';
+  const authMethod = roundTrip?.provider ?? 'sso';
 
-  if (error || !code) throw new AppError(400, 'oauth_failed', 'error', { meta: { strategy, error: error ?? null } });
+  if (error || !code) throw new AppError(400, 'oauth_failed', 'error', { meta: { authMethod, error: error ?? null } });
   if (!roundTrip || !isFederationKey(roundTrip.provider) || !roundTrip.codeVerifier || !roundTrip.nonce) {
-    throw new AppError(401, 'invalid_state', 'error', { meta: { strategy } });
+    throw new AppError(401, 'invalid_state', 'error', { meta: { authMethod } });
   }
 
   const federation = getFederation(roundTrip.provider);

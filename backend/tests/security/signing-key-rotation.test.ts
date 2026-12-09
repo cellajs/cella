@@ -47,7 +47,13 @@ describe('signing key rotation', async () => {
     const org = await createTestOrganization();
     const admin = await createFactorOrgUser(call, org.tenantId, org.id, `admin-${nanoid(8)}`, adminRole);
     const { clientId: accountId, keyId } = await serviceAccountWithKey(org, admin.sessionCookie);
-    const jwt = await new SignJWT({ tenant_id: org.tenantId, client_id: accountId, actor_kind: 'service', key_id: keyId, scope: 'attachment:read' })
+    const jwt = await new SignJWT({
+      tenant_id: org.tenantId,
+      client_id: accountId,
+      actor_kind: 'service_account',
+      key_id: keyId,
+      scope: 'attachment:read',
+    })
       .setProtectedHeader({ alg: 'RS256', kid: key.kid, typ: 'at+jwt' })
       .setSubject(accountId)
       .setIssuer(appConfig.oauthUrl)

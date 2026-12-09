@@ -55,7 +55,7 @@ const oauthProviders = {
  */
 export const startOAuth = async (ctx: OAuthStartContext, provider: BaseOAuthProviders) => {
   const { client, scopes } = oauthProviders[provider];
-  if (!client.configured) throw new AppError(503, 'oauth_not_configured', 'warn', { meta: { strategy: provider } });
+  if (!client.configured) throw new AppError(503, 'oauth_not_configured', 'warn', { meta: { authMethod: provider } });
   const state = generateRandomState();
   const flow = { codeVerifier: generateRandomCodeVerifier(), ...(client.oidc && { nonce: generateRandomNonce() }) };
   const url = await client.createAuthorizationURL(state, scopes, flow);
@@ -73,15 +73,15 @@ export const finishOAuth = async (ctx: OAuthCallbackContext, provider: BaseOAuth
   const { code, state, iss, error } = ctx.req.valid('query');
   const { client, fetchUser } = oauthProviders[provider];
   // The route's `xEnabledBy` switch refuses a provider this app has off.
-  const strategy = provider as EnabledOAuthProvider;
+  const authMethod = provider as EnabledOAuthProvider;
 
   const roundTrip = readOAuthCookie(ctx, state);
 
-  if (error || !code) throw new AppError(400, 'oauth_failed', 'error', { meta: { strategy } });
+  if (error || !code) throw new AppError(400, 'oauth_failed', 'error', { meta: { authMethod } });
 
   // The cookie must come from this provider's start and hold its verifier, which ties the code to this browser.
   if (!roundTrip || roundTrip.provider !== provider || !roundTrip.codeVerifier) {
-    throw new AppError(401, 'invalid_state', 'error', { meta: { strategy } });
+    throw new AppError(401, 'invalid_state', 'error', { meta: { authMethod } });
   }
 
   try {
@@ -89,11 +89,11 @@ export const finishOAuth = async (ctx: OAuthCallbackContext, provider: BaseOAuth
     const grant = await client.validateAuthorizationCode({ code, state, iss }, { codeVerifier, nonce });
     const profile = await fetchUser(grant);
 
-    return await runOAuthCallback(ctx, roundTrip, profile, strategy);
+    return await runOAuthCallback(ctx, roundTrip, profile, authMethod);
   } catch (error) {
     if (error instanceof AppError) throw error;
 
     const type = error instanceof OAuthCodeExchangeError ? 'invalid_proof' : 'oauth_failed';
-    throw new AppError(401, type, 'error', { meta: { strategy }, ...(error instanceof Error ? { originalError: error } : {}) });
+    throw new AppError(401, type, 'error', { meta: { authMethod }, ...(error instanceof Error ? { originalError: error } : {}) });
   }
 };

@@ -22,7 +22,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 overrideConfig(appConfig.has, { userProfiles: true });
 
 /** Sets whether `role` reads the organization's people for one suite, overriding the app's configured matrix. */

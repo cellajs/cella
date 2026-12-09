@@ -16,7 +16,7 @@ export const authPasskeysRoutes = createXRoutes(['auth', 'cella'], {
   generatePasskeyChallenge: xRoute({
     method: 'post',
     path: '/generate-passkey-challenge',
-    xEnabledBy: { strategy: 'passkey' },
+    xEnabledBy: { authMethod: 'passkey' },
     xGuard: [publicGuard],
     xRateLimiter: [passkeyChallengeLimiter],
     summary: 'Generate passkey challenge',
@@ -27,7 +27,7 @@ export const authPasskeysRoutes = createXRoutes(['auth', 'cella'], {
   createPasskey: xRoute({
     method: 'post',
     path: '/passkeys',
-    xEnabledBy: { strategy: 'passkey' },
+    xEnabledBy: { authMethod: 'passkey' },
     xGuard: [userGuard, stepUpEnrollGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Create passkey',
@@ -49,7 +49,7 @@ export const authPasskeysRoutes = createXRoutes(['auth', 'cella'], {
   signInWithPasskey: xRoute({
     method: 'post',
     path: '/sign-in-with-passkey',
-    xEnabledBy: { strategy: 'passkey' },
+    xEnabledBy: { authMethod: 'passkey' },
     xGuard: [publicGuard],
     xRateLimiter: [tokenLimiter('passkey')],
     summary: 'Verify passkey',

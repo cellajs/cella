@@ -48,7 +48,7 @@ vi.mock('shared/schema-evolution/lens-list', async () => {
   };
 });
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 /** A host row answers with the fields of the rows it embeds: it keeps only the ids its writer reads. */
 describe('Embedded ids and create homes', async () => {

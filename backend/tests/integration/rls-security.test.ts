@@ -853,7 +853,7 @@ const rlsSuiteReady = await (async () => {
 
       beforeAll(async () => {
         await adminDb.execute(sql`
-          INSERT INTO sessions (id, secret_hash, user_id, auth_strategy, expires_at)
+          INSERT INTO sessions (id, secret_hash, user_id, auth_method, expires_at)
           VALUES (${sessionId}, 'rls-session-hash', ${TEST_USER_A}, 'passkey', now() + interval '1 hour')
         `);
       });

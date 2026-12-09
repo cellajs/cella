@@ -20,7 +20,7 @@ import { clearSecurityTestData, createTestTenant, type TestTenant } from './secu
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 type RenameItem = { id: string; name: string };
 type DescribeItem = { id: string; description: string };

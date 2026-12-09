@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { setTestConfig } from './test-utils';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 // Keeps the real job store read; a test can make it fail once.
 vi.mock('#/lib/jobs-health', async (importOriginal) => {

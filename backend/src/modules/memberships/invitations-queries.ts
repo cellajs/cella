@@ -77,14 +77,14 @@ export const releaseHeldInvitations = async (ctx: DbContext, { channelIds }: { c
   );
 };
 
-/** Stamps `mailedAt` on invitations just emailed; `by` becomes their sender, and without `by` the sender stays. */
+/** Stamps `emailedAt` on invitations just emailed; `by` becomes their sender, and without `by` the sender stays. */
 export const stampInvitationsEmailed = async (ctx: DbContext, { ids, by }: { ids: string[]; by?: UserId }) => {
   if (!ids.length) return;
   const at = getIsoDate();
   await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
       .update(invitationsTable)
-      .set({ mailedAt: at, ...(by && updateStamps(by, at)) })
+      .set({ emailedAt: at, ...(by && updateStamps(by, at)) })
       .where(inArray(invitationsTable.id, ids)),
   );
 };
@@ -236,7 +236,7 @@ export const findInvitationsPage = async (ctx: DbContext, opts: FindInvitationsP
   const where = and(eq(table.channelId, channelId), eq(table.organizationId, organizationId), ne(table.status, 'declined'));
 
   const itemsQuery = db
-    .select(pick(table, ['id', 'role', 'email', 'status', 'createdAt', 'mailedAt', 'createdBy']))
+    .select(pick(table, ['id', 'role', 'email', 'status', 'createdAt', 'emailedAt', 'createdBy']))
     .from(table)
     .where(where)
     .orderBy(...orderBy)

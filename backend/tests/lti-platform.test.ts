@@ -37,7 +37,7 @@ vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) =>
 );
 
 // The app takes both LTI roles: the round trip registers it with itself.
-setTestConfig({ enabledAuthStrategies: ['passkey', 'lti'] });
+setTestConfig({ enabledAuthMethods: ['passkey', 'lti'] });
 overrideConfig(appConfig.has, { ltiPlatform: true });
 
 const toolRegistrationUrl = 'https://peer-review.example.com/lti/register?course=7';

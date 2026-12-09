@@ -16,7 +16,7 @@ import { defaultHook } from '#/utils/default-hook';
 /** Transport behavior needs no session, only an actor carrying scopes. */
 const contextWith = (scopes: string[] | null) =>
   ({
-    var: { actor: { kind: 'service', scopes }, tenantId: 'tenant-1', organizationId: 'org-1' },
+    var: { actor: { kind: 'service_account', scopes }, tenantId: 'tenant-1', organizationId: 'org-1' },
     req: { url: 'http://localhost/tenant-1/org-1/mcp', header: () => undefined },
     env: undefined,
   }) as unknown as Context<Env>;

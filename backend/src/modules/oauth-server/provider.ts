@@ -8,7 +8,7 @@ import { guardedFetch } from '#/lib/guarded-fetch';
 import { ltiNrps } from '#/lib/lti-vocabulary';
 import { chargeLimiter } from '#/middlewares/rate-limiter/buckets';
 import { clientMetadataFetchLimiter } from '#/middlewares/rate-limiter/limiters';
-import { amrOf, authStrategiesEnum, cookieSecrets, stepUpProofs } from '#/modules/auth/core';
+import { amrOf, authMethodsEnum, cookieSecrets, stepUpProofs } from '#/modules/auth/core';
 import { appClientProperties, clientKindOf, DrizzleAdapter, ltiInstallationOf } from '#/modules/oauth-server/adapter';
 import { usedGrantRefusal } from '#/modules/oauth-server/grant-policy';
 import { appInteractionPolicy } from '#/modules/oauth-server/interaction-policy';
@@ -72,19 +72,19 @@ export type IssuedTokenClaims =
       actor_kind: 'user';
       tenant_id: string;
       gid: string;
-      auth_strategy: string | null;
+      auth_method: string | null;
       connection_id: string | null;
       amr: string[];
       auth_time?: number;
     }
-  | { actor_kind: 'service'; tenant_id: string; key_id: string }
-  | { actor_kind: 'service'; tenant_id: string; installation_id: string };
+  | { actor_kind: 'service_account'; tenant_id: string; key_id: string }
+  | { actor_kind: 'installation'; tenant_id: string; installation_id: string };
 
 /** The `amr` values of a grant's stamped sign-in; empty for an unknown method, and an unknown proof adds nothing. */
-const amrOfStamp = (authStrategy: string | null, proof: string | null) => {
-  const strategy = authStrategiesEnum.find((known) => known === authStrategy);
+const amrOfStamp = (authMethod: string | null, proof: string | null) => {
+  const method = authMethodsEnum.find((known) => known === authMethod);
   const stamp = stepUpProofs.find((known) => known === proof) ?? null;
-  return strategy ? amrOf(strategy, stamp) : [];
+  return method ? amrOf(method, stamp) : [];
 };
 
 /** The code or refresh token that `findAccount` receives at the token endpoint. */
@@ -234,19 +234,20 @@ export async function createProvider(): Promise<Provider> {
           actor_kind: 'user',
           tenant_id: resource.tenantId,
           gid: token.grantId,
-          auth_strategy: signIn.authStrategy,
+          auth_method: signIn.authMethod,
           connection_id: signIn.connectionId,
-          amr: amrOfStamp(signIn.authStrategy, signIn.proof),
+          amr: amrOfStamp(signIn.authMethod, signIn.proof),
           ...(signIn.authTime && { auth_time: Math.floor(Date.parse(signIn.authTime) / 1000) }),
         } satisfies IssuedTokenClaims;
       }
       // An installed LTI tool acts as its installation, which `getResourceServerInfo` kept to its own tenant.
       const installation = ltiInstallationOf(ctx.oidc.client ?? {});
-      if (installation) return { actor_kind: 'service', tenant_id: resource.tenantId, installation_id: installation.id } satisfies IssuedTokenClaims;
+      if (installation)
+        return { actor_kind: 'installation', tenant_id: resource.tenantId, installation_id: installation.id } satisfies IssuedTokenClaims;
       // Without a consenting person the token acts as a service account: the client must have presented its API key.
       const key = presentedKeys.get(ctx);
       if (!key) throw new errors.UnauthorizedClient('client_credentials is for service accounts and their API keys');
-      return { actor_kind: 'service', tenant_id: resource.tenantId, key_id: key.id } satisfies IssuedTokenClaims;
+      return { actor_kind: 'service_account', tenant_id: resource.tenantId, key_id: key.id } satisfies IssuedTokenClaims;
     },
     renderError: async (ctx, out, error) => {
       // A client's own mistake is request noise; only the server's faults are warnings.

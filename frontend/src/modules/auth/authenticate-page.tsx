@@ -3,17 +3,17 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import { ArrowLeftIcon, FingerprintPatternIcon, TriangleAlertIcon } from 'lucide-react';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { appConfig, isStrategyEnabled } from 'shared';
+import { appConfig, isAuthMethodEnabled } from 'shared';
 import { useShallow } from 'zustand/react/shallow';
 import { useDelayedFlag } from '~/hooks/use-delayed-flag';
 import { type AuthAlternative, AuthAlternatives } from '~/modules/auth/auth-alternatives';
 import { useAuthStore } from '~/modules/auth/auth-store';
-import { useOAuthAlternatives } from '~/modules/auth/oauth-strategy';
-import { usePasskeySignIn } from '~/modules/auth/passkey-strategy';
+import { useOAuthAlternatives } from '~/modules/auth/oauth-method';
+import { usePasskeySignIn } from '~/modules/auth/passkey-method';
 import { resolvePostAuthRedirect } from '~/modules/auth/post-auth-redirect';
 import { authHealthQueryOptions, redeemedLinkQueryOptions } from '~/modules/auth/query';
 import { ServerUnavailableAlert } from '~/modules/auth/server-unavailable-alert';
-import { useSsoAlternatives } from '~/modules/auth/sso-strategy';
+import { useSsoAlternatives } from '~/modules/auth/sso-method';
 import { AcceptInvitationStep } from '~/modules/auth/steps/accept-invitation';
 import { CheckEmailStep } from '~/modules/auth/steps/check-email';
 import { InvitationStep } from '~/modules/auth/steps/invitation';
@@ -123,7 +123,7 @@ export function AuthenticatePage() {
 
   // On the email step too: a synced passkey works in a browser that never signed in here.
   const passkeyWays: AuthAlternative[] =
-    isSigningIn && isStrategyEnabled('passkey')
+    isSigningIn && isAuthMethodEnabled('passkey')
       ? [{ id: 'passkey', icon: FingerprintPatternIcon, label: t('c:passkey.sign_in'), shortLabel: t('c:passkey'), onClick: passkeySignIn }]
       : [];
   const ssoWays = sso.institution ? [sso.institution, ...sso.federations] : sso.federations;

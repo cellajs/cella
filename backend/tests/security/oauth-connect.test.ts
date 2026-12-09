@@ -10,7 +10,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['oauth'], enabledOAuthProviders: ['github'] });
+setTestConfig({ enabledAuthMethods: ['oauth'], enabledOAuthProviders: ['github'] });
 
 afterEach(async () => await clearSecurityTestData());
 

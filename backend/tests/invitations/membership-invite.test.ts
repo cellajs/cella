@@ -20,7 +20,7 @@ import {
 import { createAppClient } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'], selfRegistration: true });
+setTestConfig({ enabledAuthMethods: ['passkey'], selfRegistration: true });
 
 // Hides invitations from the invite's plan, as if another request inserted one between the plan and the insert.
 const planSees = vi.hoisted(() => ({ invitations: true }));
@@ -192,7 +192,7 @@ describe('Membership Invitation', async () => {
     await makeInviteRequest(organization.tenantId, organization.id, { emails: ['waiting@example.com'], role: memberRole }, sessionCookie);
 
     const [request] = await db.select().from(requestsTable).where(eq(requestsTable.email, 'waiting@example.com'));
-    expect(request.mailedAt).not.toBeNull();
+    expect(request.emailedAt).not.toBeNull();
   });
 
   it('returns the membership a system admin joins by inviting themself, hide, mute and order included', async () => {

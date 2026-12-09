@@ -2162,7 +2162,7 @@ export const listBundles = <ThrowOnError extends boolean = true>(
 /**
  * Create bundle
  *
- * Creates a bundle as a draft of pending volumes, within the tenant quota and the caller's own cap of live bundles. Its scope is the organization or one of its channels the caller reads. The client then starts each volume with `startBundleVolume`. A create sent again with the same id answers with the row the first attempt created.
+ * Creates a pending bundle of pending volumes, within the tenant quota and the caller's own cap of live bundles. Its channel is the organization or one of its channels the caller reads. The client then starts each volume with `startBundleVolume`. A create sent again with the same id answers with the row the first attempt created.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/bundles** ·· [createBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/tenants/{tenantId}/organizations/{organizationId}/bundles) ·· _bundles · cella · product_
  *
@@ -2171,7 +2171,7 @@ export const listBundles = <ThrowOnError extends boolean = true>(
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.body.id - `string`
  * @param {string} options.body.name - `string`
- * @param {object} options.body.scope - `object`
+ * @param {object} options.body.channel - `object`
  * @param {integer} options.body.volumeCount - `integer`
  * @param {integer} options.body.fileCount - `integer`
  * @param {integer} options.body.totalBytes - `integer`
@@ -4423,7 +4423,7 @@ export const createTenant = <ThrowOnError extends boolean = true>(
  * @param {string} options.path.tenantId - `string`
  * @param {string=} options.body.name - `string` (optional)
  * @param {enum=} options.body.status - `enum` (optional)
- * @param {enum[]=} options.body.authStrategies - `enum[]` (optional)
+ * @param {enum[]=} options.body.authMethods - `enum[]` (optional)
  * @param {string | null=} options.body.expiresAt - `string | null` (optional)
  * @param {object=} options.body.restrictions - `object` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 413, 415, 429

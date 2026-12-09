@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { signInWithPasskey } from 'sdk';
-import { appConfig, isStrategyEnabled } from 'shared';
+import { appConfig, isAuthMethodEnabled } from 'shared';
 import { useShallow } from 'zustand/react/shallow';
 import { AuthEmailButton, AuthHeader, InvitationAvatar } from '~/modules/auth/auth-header';
 import { useAuthStore } from '~/modules/auth/auth-store';
@@ -23,8 +23,8 @@ import { useUserStore } from '~/modules/user/user-store';
 import { defaultOnInvalid } from '~/utils/form-on-invalid';
 import { formResolver } from '~/utils/form-resolver';
 
-const passkeyEnabled = isStrategyEnabled('passkey');
-const magicLinkEnabled = isStrategyEnabled('magic');
+const passkeyEnabled = isAuthMethodEnabled('passkey');
+const magicLinkEnabled = isAuthMethodEnabled('magic');
 
 export function SignInStep({ invitation }: { invitation?: TokenInvitation }) {
   const { t } = useTranslation();

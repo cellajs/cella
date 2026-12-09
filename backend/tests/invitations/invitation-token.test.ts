@@ -6,7 +6,7 @@ import { createAppClient } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 import { createInvitation } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'], selfRegistration: true });
+setTestConfig({ enabledAuthMethods: ['passkey'], selfRegistration: true });
 
 afterEach(async () => await clearDatabase());
 

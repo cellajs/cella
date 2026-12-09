@@ -34,7 +34,7 @@ describe('account recovery by a system administrator', async () => {
   it('ends every session of the user, marked as the administrator’s act, and emails the person', async () => {
     const user = await createTestUser('locked-out@security-test.com');
     await insertTestSession(user);
-    await insertTestSession(user, { authStrategy: 'magic' });
+    await insertTestSession(user, { authMethod: 'magic' });
     const { headers } = await signedInAdmin();
 
     const { data, response } = await call(revokeUserSessions, { path: { userId: user.id }, headers });
@@ -76,7 +76,7 @@ describe('account recovery by a system administrator', async () => {
     expect(asMember.response.status).toBe(403);
 
     // A recent sign-in is no factor: removing someone's factor needs a factor of the administrator's own.
-    const cold = { ...defaultHeaders, Cookie: await createTestSession(coldAdmin, { authStrategy: 'magic' }) };
+    const cold = { ...defaultHeaders, Cookie: await createTestSession(coldAdmin, { authMethod: 'magic' }) };
     await expectRefusal(await call(removeUserFactor, { path: { userId: user.id, factor: 'passkey' }, headers: cold }), 403, 'step_up_required');
 
     await expectRefusal(await call(revokeUserSessions, { path: { userId: admin.id }, headers }), 400, 'invalid_request');

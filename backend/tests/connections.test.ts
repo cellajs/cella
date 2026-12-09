@@ -8,7 +8,7 @@ import { createSystemAdminUser, createTestOrganization, createTestSession, creat
 import { createAppClient } from './test-client';
 import { clearDatabase, setTestConfig } from './test-utils';
 
-setTestConfig({ enabledAuthStrategies: ['passkey', 'sso'] });
+setTestConfig({ enabledAuthMethods: ['passkey', 'sso'] });
 
 // The test deployment holds no federation client: the mock reports one configured unless a test says otherwise.
 vi.mock('#/modules/auth/core/federations/federations', async (importOriginal) => ({
@@ -115,7 +115,7 @@ describe('connections, managed per tenant by system admins', async () => {
     await call(updateConnection, { path, body: { status: 'active' }, headers });
 
     const student = await createTestUser(`student-${nanoid(8)}@hu.nl`);
-    const cookie = await createTestSession(student, { authStrategy: 'surfconext', connectionId: path.connectionId });
+    const cookie = await createTestSession(student, { authMethod: 'surfconext', connectionId: path.connectionId });
     const me = async () => (await call(getMe, { headers: { ...defaultHeaders, Cookie: cookie } })).response.status;
     expect(await me()).toBe(200);
 
@@ -144,9 +144,9 @@ describe('connections, managed per tenant by system admins', async () => {
     const memberHeaders = { ...defaultHeaders, Cookie: await createTestSession(user) };
     expect((await call(listConnections, { path: { tenantId: organization.tenantId }, headers: memberHeaders })).response.status).toBe(403);
 
-    setTestConfig({ enabledAuthStrategies: ['passkey'] });
-    onTestFinished(() => setTestConfig({ enabledAuthStrategies: ['passkey', 'sso'] }));
+    setTestConfig({ enabledAuthMethods: ['passkey'] });
+    onTestFinished(() => setTestConfig({ enabledAuthMethods: ['passkey', 'sso'] }));
     const headers = await adminHeaders();
-    await expectRefusal(await call(listConnections, { path: { tenantId: organization.tenantId }, headers }), 400, 'forbidden_strategy');
+    await expectRefusal(await call(listConnections, { path: { tenantId: organization.tenantId }, headers }), 400, 'forbidden_auth_method');
   });
 });

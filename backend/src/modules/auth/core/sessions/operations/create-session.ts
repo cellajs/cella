@@ -6,6 +6,7 @@ import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { deviceColumns } from '#/lib/request-device';
 import { recordSecurityEvent } from '#/modules/activities/record-security-event';
+import type { AuthMethod, StepUpProof } from '#/modules/auth/core/auth-methods';
 import { recordDevice } from '#/modules/auth/core/devices/operations/record-device';
 import { type NewDevice, sendSignInEmails } from '#/modules/auth/core/devices/operations/send-sign-in-emails';
 import { getAuthCookie, setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
@@ -15,7 +16,6 @@ import { revokeSessions } from '#/modules/auth/core/sessions/operations/revoke-s
 import type { SessionKind } from '#/modules/auth/core/sessions/sessions-db';
 import { findLiveSessionsHeldByUser, insertSession } from '#/modules/auth/core/sessions/sessions-queries';
 import { stepUpWindow } from '#/modules/auth/core/step-up/helpers/step-up';
-import type { AuthStrategy, StepUpProof } from '#/modules/auth/core/strategies';
 import { findSystemRole } from '#/modules/system/system-queries';
 import type { UserModel } from '#/modules/user/user-db';
 import { findLastSignInAt, updateLastSignInAt } from '#/modules/user/user-queries';
@@ -79,7 +79,7 @@ interface EmbeddedSession {
 export const createSession = async (
   user: Pick<UserModel, 'id'>,
   context: SignInContext,
-  strategy: AuthStrategy,
+  authMethod: AuthMethod,
   kind: SessionKind = 'regular',
   { steppedUpVia = null, steppedUpAt, connectionId = null, expiresAt: endsAt }: SessionExtras = {},
   embedded?: EmbeddedSession,
@@ -104,7 +104,7 @@ export const createSession = async (
     userId: user.id,
     kind,
     ...deviceColumns(device),
-    authStrategy: strategy,
+    authMethod,
     ipHash: rawIp ? hashIpForUser(rawIp, user.id) : null,
     ipSubnetHash: subnet ? hashSubnet(subnet) : null,
     ipRegionCode: regionCode,
@@ -136,30 +136,30 @@ export const createSession = async (
 };
 
 interface StartSessionOpts {
-  strategy: AuthStrategy;
+  authMethod: AuthMethod;
   kind: SessionKind;
   extras: SessionExtras;
   embedded?: EmbeddedSession;
 }
 
 /** Stores a session once a system admin passes the IP allow-list, then sends the sign-in emails. */
-const startSession = async (ctx: Context<Env>, user: UserModel, { strategy, kind, extras, embedded }: StartSessionOpts) => {
+const startSession = async (ctx: Context<Env>, user: UserModel, { authMethod, kind, extras, embedded }: StartSessionOpts) => {
   const isSystemAdmin = !!(await findSystemRole(dbCtx, { userId: user.id, role: 'admin' }));
 
   if (isSystemAdmin && !isSystemAccessAllowed(ctx)) throw new AppError(403, 'system_access_forbidden', 'warn');
 
   const context = await collectSignInContext(ctx, { embedded: !!embedded });
-  const created = await createSession(user, context, strategy, kind, extras, embedded);
+  const created = await createSession(user, context, authMethod, kind, extras, embedded);
   await recordSecurityEvent('auth.sign_in', {
     outcome: 'success',
     actorId: user.id,
     subject: { entityType: 'user', id: user.id },
-    details: { strategy, kind, embedded: !!embedded },
+    details: { authMethod, kind, embedded: !!embedded },
   });
 
-  sendSignInEmails({ user, isSystemAdmin, context, strategy, newDevice: created.newDevice });
+  sendSignInEmails({ user, isSystemAdmin, context, authMethod, newDevice: created.newDevice });
 
-  log.info('User signed in', { strategy });
+  log.info('User signed in', { authMethod });
   return created;
 };
 
@@ -167,12 +167,12 @@ const startSession = async (ctx: Context<Env>, user: UserModel, { strategy, kind
 export const setUserSession = async (
   ctx: Context<Env>,
   user: UserModel,
-  strategy: AuthStrategy,
+  authMethod: AuthMethod,
   kind: SessionKind = 'regular',
   extras: SessionExtras = {},
 ) => {
   const presented = await findSession(ctx, { embedded: false });
-  const { sessionToken, stepUpCookie, timeSpan } = await startSession(ctx, user, { strategy, kind, extras });
+  const { sessionToken, stepUpCookie, timeSpan } = await startSession(ctx, user, { authMethod, kind, extras });
   if (presented) {
     await revokeSessions(dbCtx, { userId: presented.session.userId, sessionIds: [presented.session.id], reason: 'replaced', by: null });
   }
@@ -186,7 +186,7 @@ export const setEmbeddedSession = async (
   ctx: Context<Env>,
   user: UserModel,
   { connectionId, browserKey }: { connectionId: string; browserKey: string },
-) => (await startSession(ctx, user, { strategy: 'lti', kind: 'regular', extras: { connectionId }, embedded: { browserKey } })).sessionToken;
+) => (await startSession(ctx, user, { authMethod: 'lti', kind: 'regular', extras: { connectionId }, embedded: { browserKey } })).sessionToken;
 
 /** Refreshes or sets this partition's browser key; of two first launches at once, the earlier frame's key is lost. */
 export const keepBrowserKey = (ctx: Context<Env>) => {

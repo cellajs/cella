@@ -9,7 +9,7 @@ import type { SecurityEventType } from '#/modules/activities/security-event-type
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
 
 /** How an activity is filtered: `content` is a product row change, the rest audit records. */
-export const activityCategories = ['content', 'access', 'admin', 'auth'] as const;
+export const activityKinds = ['content', 'access', 'admin', 'auth'] as const;
 
 export const activityOutcomes = ['success', 'denied', 'failed'] as const;
 
@@ -19,7 +19,7 @@ export const activitySources = ['request', 'job', 'none', 'legacy'] as const;
 /** The proof a request acted with. */
 export const proofTypes = ['session', 'api_key', 'access_token'] as const;
 
-export type ActivityCategory = (typeof activityCategories)[number];
+export type ActivityKind = (typeof activityKinds)[number];
 export type ActivityOutcome = (typeof activityOutcomes)[number];
 export type ProofType = (typeof proofTypes)[number];
 
@@ -43,7 +43,7 @@ export const activitiesTable = snakeCase.table(
     changedFields: jsonb().$type<string[]>(),
     stx: jsonb().$type<StxBase>(),
     // The defaults mark rows recorded before these columns: CDC sets each of the three.
-    category: varchar({ enum: activityCategories }).notNull().default('content'),
+    kind: varchar({ enum: activityKinds }).notNull().default('content'),
     outcome: varchar({ enum: activityOutcomes }).notNull().default('success'),
     source: varchar({ enum: activitySources }).notNull().default('legacy'),
     proofType: varchar({ enum: proofTypes }),

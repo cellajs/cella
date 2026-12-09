@@ -9,7 +9,7 @@ import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData } from './helpers';
 import { insertSession, sessionSetBy } from './session-helpers';
 
-setTestConfig({ enabledAuthStrategies: ['magic', 'passkey'] });
+setTestConfig({ enabledAuthMethods: ['magic', 'passkey'] });
 
 afterEach(async () => await clearSecurityTestData());
 

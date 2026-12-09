@@ -7,7 +7,7 @@ import { acceptFollowedInvitation, type FollowedInvitation } from '#/modules/aut
 import { spendRedeemedLink } from '#/modules/auth/core/tokens/token-lifecycle';
 import type { TokenModel } from '#/modules/auth/core/tokens/tokens-queries';
 import { finishSignIn } from '#/modules/auth/flows/finish-sign-in';
-import { markEmailVerified } from '#/modules/user/operations/email-proof';
+import { markEmailProven } from '#/modules/user/operations/email-proof';
 import { findUserById } from '#/modules/user/user-queries';
 import { log } from '#/utils/logger';
 
@@ -24,7 +24,7 @@ export const signInWithMagicLink = async (ctx: Context<Env>, token: TokenModel, 
   if (!user) throw new AppError(404, 'not_found', 'error', { entityType: 'user', meta: { userId: token.userId } });
 
   // An address missing from the account is logged, not fatal: the sign-in is the point here.
-  const verified = await markEmailVerified(dbCtx, { userId: user.id, email: token.email, via: 'magic' });
+  const verified = await markEmailProven(dbCtx, { userId: user.id, email: token.email, via: 'magic' });
   if (!verified) log.error('Magic link address is not on the account', { userId: user.id });
 
   const asked = token.followedInvitationId ? { invitationId: token.followedInvitationId, email: token.email } : null;

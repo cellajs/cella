@@ -22,7 +22,7 @@ import { lockWaiters, paragraph, seedAttachment } from './security/yjs-helpers';
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 /** A write with a stale `If-Match` answers 412: it never overwrites a write its caller did not see. */
 describe('Conditional writes', async () => {

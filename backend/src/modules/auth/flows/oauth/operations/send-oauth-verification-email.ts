@@ -2,8 +2,8 @@ import { appConfig } from 'shared';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { mailer } from '#/lib/mailer';
-import { strategyLabels } from '#/modules/auth/core/general/helpers/strategy-labels';
-import type { AuthStrategy } from '#/modules/auth/core/strategies';
+import type { AuthMethod } from '#/modules/auth/core/auth-methods';
+import { authMethodLabels } from '#/modules/auth/core/general/helpers/auth-method-labels';
 import { issueToken, type NewToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { tokenLinkUrl } from '#/modules/auth/core/tokens/token-policies';
 import type { PendingSignUp } from '#/modules/auth/core/tokens/tokens-queries';
@@ -24,8 +24,8 @@ type Props = { redirectPath?: string | null } & (
     }
 );
 
-/** An identity stores the strategy slug as its provider. */
-const readableProviderName = (provider: string) => strategyLabels[provider as AuthStrategy] ?? provider;
+/** An identity stores the method slug as its provider. */
+const readableProviderName = (provider: string) => authMethodLabels[provider as AuthMethod] ?? provider;
 
 /** The token to issue and what the email says, for a sign-up or for an identity. */
 const verificationFor = async (props: Props) => {
@@ -47,7 +47,7 @@ const verificationFor = async (props: Props) => {
   // The address under verification is the provider's, which may differ from the account's own.
   const email = identity.email ?? user.email;
 
-  if (identity.verifiedAt !== null && (await findEmail(dbCtx, { email }))) {
+  if (identity.provenAt !== null && (await findEmail(dbCtx, { email }))) {
     throw new AppError(409, 'email_exists', 'warn', { entityType: 'user' });
   }
 

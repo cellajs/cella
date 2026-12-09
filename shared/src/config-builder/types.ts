@@ -17,11 +17,11 @@ export type DeepPartial<T> = T extends object
   : WidenScalars<T>;
 
 export type ConfigMode = 'development' | 'tunnel' | 'staging' | 'production' | 'test';
-export type BaseAuthStrategies = 'passkey' | 'oauth' | 'totp' | 'magic' | 'sso' | 'lti';
+export type BaseAuthMethods = 'passkey' | 'oauth' | 'totp' | 'magic' | 'sso' | 'lti';
 
 /**
  * Public metadata of an identity federation for the `sso` method.
- * Its key in `federations` is the session strategy, the identities provider slug and the env prefix `SSO_<KEY>_`.
+ * Its key in `federations` is the session's sign-in method, the identities provider slug and the env prefix `SSO_<KEY>_`.
  */
 export interface FederationConfig {
   /** Shown on sign-in buttons and in session lists. */
@@ -467,7 +467,7 @@ export interface RequiredConfig<T extends ConfigStringArrays = ConfigStringArray
   /** Unset, system messages go out by email. */
   matrix?: MatrixConfig;
 
-  enabledAuthStrategies: readonly BaseAuthStrategies[];
+  enabledAuthMethods: readonly BaseAuthMethods[];
   enabledOAuthProviders: readonly BaseOAuthProviders[];
   ltiFrameAncestors: string[];
   /** Set, an LTI platform is asked for each person's email beside their name; unset, for the name alone. */

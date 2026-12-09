@@ -105,7 +105,7 @@ export async function deleteGrant(ctx: DbContext, { grantId }: { grantId: string
 interface StampGrantSignInOpts {
   grantId: string;
   /** How the person signed in to the session that consented, and through which SSO connection. */
-  authStrategy: string;
+  authMethod: string;
   connectionId: string | null;
   /** The session's step-up proof at consent, and when that proof was made (an ISO timestamp). */
   proof: StepUpProof | null;
@@ -113,11 +113,8 @@ interface StampGrantSignInOpts {
 }
 
 /** Stamps the grant with how its consenting session signed in and was proven; a later consent replaces the stamp. */
-export async function stampGrantSignIn(
-  ctx: DbContext,
-  { grantId, authStrategy, connectionId, proof, authTime }: StampGrantSignInOpts,
-): Promise<void> {
-  const stamp = { authStrategy, connectionId, proof, authTime };
+export async function stampGrantSignIn(ctx: DbContext, { grantId, authMethod, connectionId, proof, authTime }: StampGrantSignInOpts): Promise<void> {
+  const stamp = { authMethod, connectionId, proof, authTime };
   await ctx.var.db
     .update(oidcPayloadsTable)
     .set({ payload: sql`${oidcPayloadsTable.payload} || ${JSON.stringify(stamp)}::jsonb` })
@@ -128,7 +125,7 @@ export async function stampGrantSignIn(
 export async function findGrantSignIn(ctx: DbContext, { grantId }: { grantId: string }) {
   const [row] = await ctx.var.db
     .select({
-      authStrategy: sql<string | null>`${oidcPayloadsTable.payload} ->> 'authStrategy'`,
+      authMethod: sql<string | null>`${oidcPayloadsTable.payload} ->> 'authMethod'`,
       connectionId: sql<string | null>`${oidcPayloadsTable.payload} ->> 'connectionId'`,
       proof: sql<string | null>`${oidcPayloadsTable.payload} ->> 'proof'`,
       authTime: sql<string | null>`${oidcPayloadsTable.payload} ->> 'authTime'`,
@@ -136,5 +133,5 @@ export async function findGrantSignIn(ctx: DbContext, { grantId }: { grantId: st
     .from(oidcPayloadsTable)
     .where(and(eq(oidcPayloadsTable.type, 'Grant'), eq(oidcPayloadsTable.id, grantId)))
     .limit(1);
-  return row ?? { authStrategy: null, connectionId: null, proof: null, authTime: null };
+  return row ?? { authMethod: null, connectionId: null, proof: null, authTime: null };
 }

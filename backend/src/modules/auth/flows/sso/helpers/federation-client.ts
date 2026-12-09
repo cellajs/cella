@@ -58,7 +58,7 @@ export const createFederationAuthorizationUrl = async (
   options: FederationClientOpts = {},
 ): Promise<URL> => {
   const as = await discoverFederation(federation, options);
-  if (!as.authorization_endpoint) throw new AppError(400, 'oauth_failed', 'error', { meta: { strategy: federation.key } });
+  if (!as.authorization_endpoint) throw new AppError(400, 'oauth_failed', 'error', { meta: { authMethod: federation.key } });
 
   const { clientId, redirectUri, scopes } = federation;
   const url = await authorizationUrl(as.authorization_endpoint, { clientId, redirectUri, scopes, state, codeVerifier, nonce, loginHint });
@@ -103,7 +103,7 @@ export const exchangeFederationCode = async (
     await oauth.validateApplicationLevelSignature(as, response, requestOptions(options));
 
     const idClaims = oauth.getValidatedIdTokenClaims(tokens);
-    if (!idClaims) throw new AppError(401, 'invalid_proof', 'error', { meta: { strategy: federation.key } });
+    if (!idClaims) throw new AppError(401, 'invalid_proof', 'error', { meta: { authMethod: federation.key } });
 
     const userinfoResponse = await oauth.userInfoRequest(as, client, tokens.access_token, requestOptions(options));
     const userinfo = await oauth.processUserInfoResponse(as, client, idClaims.sub, userinfoResponse);
@@ -114,8 +114,8 @@ export const exchangeFederationCode = async (
     if (isProviderRefusal(error)) {
       // Stale metadata or keys can fail a valid sign-in: the next sign-in rediscovers.
       forgetFederation(federation.key);
-      log.warn('Federation code exchange failed', { strategy: federation.key, error: error.message });
-      throw new AppError(401, 'invalid_proof', 'error', { meta: { strategy: federation.key }, originalError: error });
+      log.warn('Federation code exchange failed', { authMethod: federation.key, error: error.message });
+      throw new AppError(401, 'invalid_proof', 'error', { meta: { authMethod: federation.key }, originalError: error });
     }
     throw error;
   }

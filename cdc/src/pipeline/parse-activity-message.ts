@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import { activityContextPrefix, securityEventPrefix } from 'shared/sync/replication';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { securityEventMessageSchema, type WriteContext, writeContextSchema } from '#/modules/activities/activity-messages';
 import { entityTables } from '#/tables';
 import { metrics } from '../lib/cdc-metrics';
@@ -29,6 +29,12 @@ function parseBody<T>(prefix: string, content: Uint8Array, schema: z.ZodType<T>)
   return null;
 }
 
+// An API one release older names the kind `category`: drop this once every running API sends `kind`.
+const securityEventBodySchema = z.preprocess(
+  (body) => (body && typeof body === 'object' && 'category' in body && !('kind' in body) ? { ...body, kind: body.category } : body),
+  securityEventMessageSchema,
+);
+
 /** The context of a write from its `activityContextPrefix` message; null for a body that does not parse. */
 export const parseWriteContext = (content: Uint8Array): WriteContext | null => parseBody(activityContextPrefix, content, writeContextSchema);
 
@@ -49,7 +55,7 @@ async function isOrganizationOfTenant(organizationId: string, tenantId: string):
  * @throws When the organization cannot be read: the subscription reads the message again.
  */
 export async function parseSecurityEvent(content: Uint8Array): Promise<SecurityActivity | null> {
-  const event = parseBody(securityEventPrefix, content, securityEventMessageSchema);
+  const event = parseBody(securityEventPrefix, content, securityEventBodySchema);
   if (!event) return null;
   if (event.organizationId && !(event.tenantId && (await isOrganizationOfTenant(event.organizationId, event.tenantId)))) {
     dropMessage(securityEventPrefix, 'an organization outside its tenant');

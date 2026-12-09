@@ -6,16 +6,16 @@ import { authPasskeysRoutes } from '#/modules/auth/flows/passkeys/passkeys-route
 import { authTotpsRoutes } from '#/modules/auth/flows/totps/totps-routes';
 
 /** A route here is refused before its guards while its sign-in method is off, except a factor deletion. */
-const strategyRoutes = { totp: authTotpsRoutes, passkey: authPasskeysRoutes, magic: authMagicLinkRoutes, oauth: authOAuthRoutes };
+const methodRoutes = { totp: authTotpsRoutes, passkey: authPasskeysRoutes, magic: authMagicLinkRoutes, oauth: authOAuthRoutes };
 const reachableWhileOff = new Set(['deletePasskey', 'deleteTotp']);
 
 const switchOf = (route: object) => (route as { 'x-enabled-by'?: ConfigSwitch })['x-enabled-by'];
 
 describe('auth routes name their sign-in method as their switch', () => {
-  for (const [method, routes] of Object.entries(strategyRoutes)) {
+  for (const [method, routes] of Object.entries(methodRoutes)) {
     const switched = Object.entries(routes).filter(([name]) => !reachableWhileOff.has(name));
     it.each(switched)(`${method}: %s is switched by ${method}`, (_name, route) => {
-      expect(switchOf(route)).toMatchObject({ strategy: method });
+      expect(switchOf(route)).toMatchObject({ authMethod: method });
     });
   }
 

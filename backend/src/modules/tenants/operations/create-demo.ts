@@ -71,7 +71,7 @@ async function buildDemo() {
 export async function createDemoOp(ctx: Context<Env>) {
   const presented = await findSession(ctx);
   if (presented) {
-    if (presented.session.authStrategy !== 'anonymous') throw new AppError(409, 'demo_signed_in', 'info');
+    if (presented.session.authMethod !== 'anonymous') throw new AppError(409, 'demo_signed_in', 'info');
     const own = await findDemoTenant(dbCtx, { userId: presented.user.id });
     if (own) return { tenant: await withActorRef(dbCtx, own), created: false };
     // The demo this session held is over: a new one replaces it, session and all

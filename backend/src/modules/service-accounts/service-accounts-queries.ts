@@ -73,7 +73,7 @@ export async function findServiceAccountsPage(ctx: DbContext, { tenantId, q, off
 export async function insertServiceAccount(ctx: DbContext, { values }: { values: InsertServiceAccountModel }): Promise<ServiceAccountModel> {
   const id = values.id ?? generateId();
   return writeTransaction(ctx, async (txCtx) => {
-    await insertActors(txCtx, { ids: [id], kind: 'service' });
+    await insertActors(txCtx, { ids: [id], kind: 'service_account' });
     const [account] = await txCtx.var.db
       .insert(serviceAccountsTable)
       .values({ ...values, id })

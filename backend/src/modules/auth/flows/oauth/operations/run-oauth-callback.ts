@@ -6,9 +6,9 @@ import type { DbContext, Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { maxLength } from '#/db/utils/constraints';
+import { authMethodLabels } from '#/modules/auth/core/general/helpers/auth-method-labels';
 import { deleteAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { sendAccountSecurityEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';
-import { strategyLabels } from '#/modules/auth/core/general/helpers/strategy-labels';
 import {
   acceptFollowedInvitation,
   findFollowedInvitation,
@@ -26,7 +26,7 @@ import type { UserWithActorTimes } from '#/modules/user/helpers/select';
 import type { IdentityModel } from '#/modules/user/identities-db';
 import { findIdentityBySubject, insertIdentity, updateIdentity } from '#/modules/user/identities-queries';
 import { createAccount } from '#/modules/user/operations/create-account';
-import { addProvenEmail, requireEmailVerified } from '#/modules/user/operations/email-proof';
+import { addProvenEmail, requireEmailProven } from '#/modules/user/operations/email-proof';
 import { findUserByEmail, findUserById } from '#/modules/user/user-queries';
 import { getIsoDate } from '#/utils/iso-date';
 
@@ -77,7 +77,7 @@ export const runOAuthCallback = async (
 
 /** Sign-in or sign-up: yields a verified identity, an unverified identity or a pending sign-up. */
 const authCallbackFlow = async ({ profile, provider, identity = null }: BaseCallbackProps): Promise<OAuthFlowResult> => {
-  if (identity && identity.verifiedAt !== null) {
+  if (identity && identity.provenAt !== null) {
     const user = await findUserById(dbCtx, { id: identity.userId });
     await touchIdentity(identity, profile);
     return { type: 'verified', user, identity };
@@ -128,7 +128,7 @@ const connectCallbackFlow = async ({
   if (identity) {
     if (identity.userId !== user.id) throw new AppError(409, 'oauth_conflict', 'warn');
 
-    if (identity.verifiedAt !== null) {
+    if (identity.provenAt !== null) {
       await touchIdentity(identity, profile);
       return { type: 'verified', user, identity };
     }
@@ -146,7 +146,7 @@ const connectCallbackFlow = async ({
   const newIdentity = await insertIdentity(dbCtx, {
     values: { userId: user.id, provider, subject: profile.id, email: profile.email },
   });
-  sendAccountSecurityEmail(user, 'provider-connected', { provider: strategyLabels[provider] });
+  sendAccountSecurityEmail(user, 'provider-connected', { provider: authMethodLabels[provider] });
   return { type: 'unverified', identity: newIdentity };
 };
 
@@ -211,13 +211,13 @@ const verifyCallbackFlow = async ({
   await baseDb.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
     await spendVerification(ctx, txCtx, verifyToken);
-    if (identity.verifiedAt !== null) return;
+    if (identity.provenAt !== null) return;
 
-    await updateIdentity(txCtx, { id: identity.id, userId: user.id, values: { verifiedAt: now, lastSignInAt: now } });
+    await updateIdentity(txCtx, { id: identity.id, userId: user.id, values: { provenAt: now, lastSignInAt: now } });
 
     // The click proved the inbox: a magic link to the address now signs in to the account.
     if (verifyToken.email === user.email) {
-      await requireEmailVerified(txCtx, { userId: user.id, email: verifyToken.email, via: provider });
+      await requireEmailProven(txCtx, { userId: user.id, email: verifyToken.email, via: provider });
     } else {
       await addProvenEmail(txCtx, { userId: user.id, email: verifyToken.email, via: provider });
     }

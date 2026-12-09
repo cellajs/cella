@@ -51,8 +51,8 @@ function refusalText(refusal: ExportRefusal, t: TFunction): string {
         return t('error:bundle_limit_reached.text');
       case 'quota':
         return t('c:export.refused.quota.text');
-      case 'bundle_state':
-        return t('error:bundle_state.text');
+      case 'bundle_status':
+        return t('error:bundle_status.text');
       case 'bundle_unavailable':
         return t('error:bundle_unavailable.text');
       case 'packer_unavailable':

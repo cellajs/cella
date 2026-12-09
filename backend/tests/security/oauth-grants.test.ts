@@ -371,7 +371,7 @@ describe('OAuth grants', async () => {
         .returning({ id: connectionsTable.id });
 
       // The member consents in a session through the connection; the grant records the connection.
-      const sessionCookie = await createTestSession(ctx.member, { authStrategy: 'surfconext', connectionId: connection.id, steppedUpVia: 'sso' });
+      const sessionCookie = await createTestSession(ctx.member, { authMethod: 'surfconext', connectionId: connection.id, steppedUpVia: 'sso' });
       const result = await authorizationCodeToken(oauth.issuer, authorization(ctx, APP_ID, { ...ctx.member, sessionCookie }));
       expect(result.status).toBe(200);
       const access = String(result.body.access_token);
@@ -543,7 +543,7 @@ describe('OAuth grants', async () => {
 
       for (const jwt of [
         await sign({ actor_kind: 'user', client_id: APP_ID }, ctx.member.id),
-        await sign({ actor_kind: 'service', client_id: accountId }, accountId),
+        await sign({ actor_kind: 'service_account', client_id: accountId }, accountId),
       ]) {
         const read = await readAttachments(ctx, jwt);
         expect(read.response.status).toBe(401);

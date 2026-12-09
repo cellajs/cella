@@ -10,7 +10,7 @@ export const authMagicLinkRoutes = createXRoutes(['auth', 'cella'], {
   sendMagicLink: xRoute({
     method: 'post',
     path: '/send-magic-link',
-    xEnabledBy: { strategy: 'magic' },
+    xEnabledBy: { authMethod: 'magic' },
     xGuard: [publicGuard],
     xRateLimiter: [magicLinkLimiter, recognizedMagicLinkLimiter, spamLimiter],
     middleware: requireNoBot,
@@ -29,7 +29,7 @@ export const authMagicLinkRoutes = createXRoutes(['auth', 'cella'], {
   getHeldMagicLink: xRoute({
     method: 'get',
     path: '/held-magic-link',
-    xEnabledBy: { strategy: 'magic' },
+    xEnabledBy: { authMethod: 'magic' },
     xGuard: [publicGuard],
     xRateLimiter: [tokenLimiter('magic')],
     summary: 'Get held magic link',
@@ -46,7 +46,7 @@ export const authMagicLinkRoutes = createXRoutes(['auth', 'cella'], {
   confirmMagicLink: xRoute({
     method: 'post',
     path: '/confirm-magic-link',
-    xEnabledBy: { strategy: 'magic' },
+    xEnabledBy: { authMethod: 'magic' },
     xGuard: [publicGuard],
     xRateLimiter: [tokenLimiter('magic')],
     summary: 'Confirm magic link',

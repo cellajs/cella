@@ -213,7 +213,7 @@ describe('brute-force budgets', async () => {
     const ip = randomIp();
     const answerFrom = async (from: string, code: string) => {
       const user = await createTotpUser(`totp-ip-${nanoid(8)}@security-test.com`);
-      const Cookie = authCookie('confirm-mfa', await createMfaToken(user));
+      const Cookie = authCookie('mfa-challenge', await createMfaToken(user));
       return (await call(signInWithTotp, { body: { code }, headers: { ...fromIp(from), Cookie } })).response;
     };
 
@@ -233,7 +233,7 @@ describe('brute-force budgets', async () => {
     const ip = randomIp();
     const answerFrom = async (code: string) => {
       const user = await createTotpUser(`totp-shared-${nanoid(8)}@security-test.com`);
-      const Cookie = authCookie('confirm-mfa', await createMfaToken(user));
+      const Cookie = authCookie('mfa-challenge', await createMfaToken(user));
       return (await call(signInWithTotp, { body: { code }, headers: { ...fromIp(ip), Cookie } })).response.status;
     };
 
@@ -244,7 +244,7 @@ describe('brute-force budgets', async () => {
 
   it("must not keep guessing one account's authenticator codes from many IPs via totp-verification", async () => {
     const user = await createTotpUser(`totp-spread-${nanoid(8)}@security-test.com`);
-    const cookie = authCookie('confirm-mfa', await createMfaToken(user));
+    const cookie = authCookie('mfa-challenge', await createMfaToken(user));
 
     // One wrong code from each of five addresses: every IP budget stays far from its limit.
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -262,7 +262,7 @@ describe('brute-force budgets', async () => {
 
   it('lets the owner through from many IPs before the account budget runs out (positive control)', async () => {
     const user = await createTotpUser(`totp-spread-ok-${nanoid(8)}@security-test.com`);
-    const cookie = authCookie('confirm-mfa', await createMfaToken(user));
+    const cookie = authCookie('mfa-challenge', await createMfaToken(user));
 
     for (let attempt = 0; attempt < 4; attempt++) {
       const { response } = await call(signInWithTotp, { body: { code: wrongTotpCode() }, headers: { ...fromIp(randomIp()), Cookie: cookie } });
@@ -275,7 +275,7 @@ describe('brute-force budgets', async () => {
 
   it("must not check more of one account's codes than its budget via a parallel burst", async () => {
     const user = await createTotpUser(`totp-burst-${nanoid(8)}@security-test.com`);
-    const cookie = authCookie('confirm-mfa', await createMfaToken(user));
+    const cookie = authCookie('mfa-challenge', await createMfaToken(user));
 
     // Twenty parallel attempts overlap enough that a budget counted by read-then-write lets more through.
     const statuses = await Promise.all(
@@ -295,7 +295,7 @@ describe('brute-force budgets', async () => {
 
   it("must not keep one account's TOTP checks locked in a process after the lockout ended in the database", async () => {
     const user = await createTotpUser(`totp-ended-${nanoid(8)}@security-test.com`);
-    const cookie = authCookie('confirm-mfa', await createMfaToken(user));
+    const cookie = authCookie('mfa-challenge', await createMfaToken(user));
     const attempt = async (code: string) =>
       (await call(signInWithTotp, { body: { code }, headers: { ...fromIp(randomIp()), Cookie: cookie } })).response;
 
@@ -337,7 +337,7 @@ describe('brute-force budgets', async () => {
   });
 
   it('must not grow the limiter table or read on past the budget via LTI key sets of ever new connection ids from one address', async () => {
-    onTestFinished(overrideConfig(appConfig, { enabledAuthStrategies: [...appConfig.enabledAuthStrategies, 'lti'] }));
+    onTestFinished(overrideConfig(appConfig, { enabledAuthMethods: [...appConfig.enabledAuthMethods, 'lti'] }));
     const ip = randomIp();
     const read = async () => (await call(getLtiKeySet, { path: { connectionId: generateId() }, headers: fromIp(ip) })).response.status;
     const { points } = ltiKeySetLimiter.buckets[0].limits;

@@ -35,7 +35,7 @@ export const invitationsTable = snakeCase.table(
     statusChangedAt: isoTimestamp().defaultNow().notNull(),
     declinedAt: isoTimestamp(),
     /** When the last email went out; null until the first. */
-    mailedAt: isoTimestamp(),
+    emailedAt: isoTimestamp(),
     /**
      * The inviter, credited in its emails and membership; an accept re-checks `updatedBy`, the last manager to send it,
      * else this inviter. A bind, an invitee's resend and a publish's release leave `updatedBy` and `updatedAt` alone.

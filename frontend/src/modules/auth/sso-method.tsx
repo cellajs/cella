@@ -3,7 +3,7 @@ import { useSearch } from '@tanstack/react-router';
 import { BuildingIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { GetAuthHealthResponse } from 'sdk';
-import { appConfig, type FederationKey, isStrategyEnabled } from 'shared';
+import { appConfig, type FederationKey, isAuthMethodEnabled } from 'shared';
 import { safeRedirectPath } from 'shared/utils/safe-redirect-path';
 import type { AuthAlternative } from '~/modules/auth/auth-alternatives';
 import { invitationResumePath } from '~/modules/auth/post-auth-redirect';
@@ -44,7 +44,7 @@ export function useSsoAlternatives(connectionId?: string, federations: GetAuthHe
   const { data: entry, isLoading } = useQuery(ssoEntryQueryOptions(connectionId));
   const redirectPath = tokenId ? invitationResumePath(tokenId) : safeRedirectPath(redirect);
 
-  if (!isStrategyEnabled('sso')) return { institution: null, federations: [], isLoading: false };
+  if (!isAuthMethodEnabled('sso')) return { institution: null, federations: [], isLoading: false };
 
   const contextual = entry?.status === 'active' ? entry : null;
   const institution = contextual && {

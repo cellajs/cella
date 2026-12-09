@@ -78,7 +78,7 @@ export const mockMeAuthResponse = (key = 'me-auth:default') =>
           deviceType: faker.helpers.arrayElement(['desktop', 'mobile'] as const),
           deviceOs: faker.helpers.arrayElement(['macOS', 'Windows', 'iOS', 'Android']),
           browser: faker.helpers.arrayElement(['Chrome', 'Firefox', 'Safari', 'Edge']),
-          authStrategy: 'passkey' as const,
+          authMethod: 'passkey' as const,
           connectionId: null,
           ipHash: null,
           ipSubnetHash: null,

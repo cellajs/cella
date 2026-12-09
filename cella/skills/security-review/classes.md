@@ -6,11 +6,11 @@ One class is one review iteration. The scout verifies every path below at the re
 
 ### A1 Token and link lifecycle
 - **Gain:** account takeover.
-- **Merges:** replay, a link opened in another browser, expiry, single-use races, hash-only storage, randomness and length, every carrier (magic, invitation, oauth-verification, confirm-mfa, oauth-connect, step-up code, unsubscribe).
+- **Merges:** replay, a link opened in another browser, expiry, single-use races, hash-only storage, randomness and length, every carrier (magic, invitation, oauth-verification, mfa-challenge, oauth-connect, step-up code, unsubscribe).
 - **Advisories:** 9 (nanoid predictability and looping on bad sizes).
 - **Files:**
   - `backend/src/modules/auth/core/tokens/`: `token-lifecycle.ts`, `token-policies.ts`, `tokens-queries.ts` (the compare-and-set), `tokens-db.ts`, `operations/open-link-token.ts`, tests `token-lifecycle.test.ts`, `token-policies.test.ts`.
-  - Token kinds in `shared/config/config.default.ts` (and `config.template.ts`): six, `oauth-verification, invitation, confirm-mfa, magic, oauth-connect, step-up`; policies are exhaustive through `satisfies Record<TokenType, TokenPolicy>`.
+  - Token kinds in `shared/config/config.default.ts` (and `config.template.ts`): six, `oauth-verification, invitation, mfa-challenge, magic, oauth-connect, step-up`; policies are exhaustive through `satisfies Record<TokenType, TokenPolicy>`.
   - Issuers: `auth/magic/operations/send-magic-link.ts`, `auth/oauth/operations/send-oauth-verification-email.ts`, `auth/oauth/oauth-handlers.ts` (connect token), `auth/mfa/operations/mfa-challenge.ts`, `auth/step-up/operations/send-step-up-code.ts`.
   - Invitation issuers: `modules/memberships/operations/email-invitations.ts` (every membership invitation link), `auth/invitations/operations/{resend-invitation,confirm-invitation-address}.ts`, `modules/system/operations/invite-users.ts`.
   - Spenders: `auth/sessions/operations/sign-out.ts`, `auth/mfa/operations/mfa-challenge.ts`, `auth/passkeys/passkeys-handlers.ts`, `auth/oauth/operations/{spend-connect-token,run-oauth-callback}.ts`, `auth/general/general-handlers.ts` (invitation), `auth/step-up/step-up-handlers.ts`.
@@ -21,7 +21,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `sign-out-magic-link`: the next person at a shared computer reopening the owner's link. `sign-out-mfa-challenge`: a session kept alive through a challenge at sign-out.
   - `totp-replay`: a replayed code at sign-in, step-up and setup, and two sessions from one code at once (A3 scope).
   - `unsubscribe-tokens`: a link for another user or category; GET changes nothing, POST turns off.
-  - `auth/tokens/token-lifecycle.test.ts`: hash-only storage, replacement rules, browser binding, unknown or expired tokens, two concurrent confirm-mfa spends (exactly one wins), spend through the single-use cookie, rollback keeps the token.
+  - `auth/tokens/token-lifecycle.test.ts`: hash-only storage, replacement rules, browser binding, unknown or expired tokens, two concurrent mfa-challenge spends (exactly one wins), spend through the single-use cookie, rollback keeps the token.
   - `backend/tests/invitations/*`: replay after accept, a token bound to another user, the single-use cookie, expiry, two racing sessions, another invitation's data.
   - Two auth-1 removals re-verified at HEAD in `removed-protections.json`.
 - **Asks:** one table, token kind x (issue, open, spend, expire, revoke with its session, race, other account) -> the line that enforces it and the test; where each random value comes from (`crypto` or nanoid) and its length.
@@ -84,7 +84,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `backend/src/modules/auth/flows/oauth/`: `oauth-handlers.ts`, `oauth-routes.ts`, `oauth-schema.ts`, `identities-{db,queries}.ts`, `helpers/{providers,code-flow,oauth-cookie,provider-profile}.ts`, `operations/{provider-round-trip,redirect-to-provider,run-oauth-callback,oauth-verification-url,send-oauth-verification-email,spend-connect-token}.ts`.
   - `backend/src/modules/auth/flows/sso/`: `sso-routes.ts`, `role-from-claims.app.ts`, `helpers/{federation-client,federations,federation-keys,transform-sso-claims}.ts`, `operations/{start-sso,sso-callback,complete-sso-sign-in,connect-sso-identity,create-sso-account,sso-recovery,insert-sso-membership,get-sso-entry,list-sign-in-federations}.ts`.
   - `backend/src/modules/connections/`: routes, queries, `operations/{create,update,delete,get,assert-claim-values-free}`.
-  - Tenant strategies: no tenants strategy module; the policy field is `tenants.authStrategies` in `modules/tenants/tenants-db.ts`, enforced in `backend/src/middlewares/guard/tenant-guard.ts`.
+  - Tenant sign-in methods: no tenants method module; the policy field is `tenants.authMethods` in `modules/tenants/tenants-db.ts`, enforced in `backend/src/middlewares/guard/tenant-guard.ts`.
   - Redirect: `backend/src/lib/error.ts` (redirect handling).
   - Docs: `cella/docs/AUTHENTICATION.md`, `cella/docs/authentication/SSO.md`.
   - Routes: social starts and callbacks use `publicGuard` with `tokenLimiter` on callbacks; SSO routes are all `publicGuard`; connections CRUD uses `userGuard, sysAdminGuard, tenantGuard`.
@@ -116,7 +116,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `backend/src/modules/service-accounts/`: `helpers/api-key.ts`, `operations/{issue,create,revoke}-api-key.ts`, `service-accounts-queries.ts`.
   - `backend/src/middlewares/guard/`: `machine-guard.ts`, `token-guard.ts`, `actor-guard.ts`, `api-key-cache.ts`, `token-grant-cache.ts`, `invalidate-cache.ts`.
   - `jose` is imported in `verify-access-token.ts` (verify), `keystore.ts` (mint and local set), `signing-keys-db.ts` (type). The `mcp/` package holds no jose, jwt or Bearer code; MCP tokens are checked in the backend `tokenGuard`.
-  - Tests: `backend/tests/{oauth-server,service-accounts,mcp,mcp-service}.test.ts`, `backend/src/modules/mcp/mcp-{server,tools}.test.ts`, `backend/src/middlewares/guard/{token-guard,api-key-cache}.test.ts`, `backend/tests/auth-strategies/{enforcement,route-strategies}.test.ts`.
+  - Tests: `backend/tests/{oauth-server,service-accounts,mcp,mcp-service}.test.ts`, `backend/src/modules/mcp/mcp-{server,tools}.test.ts`, `backend/src/middlewares/guard/{token-guard,api-key-cache}.test.ts`, `backend/tests/auth-methods/{enforcement,route-methods}.test.ts`.
 - **Holds:**
   - `token-guard.test.ts` (`it.each(forgeries)`): other issuer, expired, another organization's audience each give 401 and set no actor, with a positive control.
   - `api-key-scope`: a read-only key cannot mint write scopes through `client_credentials`.
@@ -126,7 +126,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `service-accounts.test.ts`: a revoked key gives 401, a browser Origin gives 403, a foreign tenant gives 403 (guard order puts `tenant-guard` before the tenant lookup), roll overlap, expiry boundary, a disabled account with a cached key, revoke through another account, an account without a grant at the tenant door, only the hash is stored, the list never shows the hash.
   - `api-key-cache.test.ts`: an account drop empties its keys, an in-flight read at the drop stores nothing, unknown keys are never cached.
   - `mcp.test.ts`: a tokenless call gets the RFC 9728 challenge, a call outside scope is refused per call; `token-guard.test.ts`: an API key on the MCP face is no token.
-  - `auth-strategies/*`: tenant sign-in policy against `actor.authStrategy` (tokens carry `auth_strategy`); A4 policy tests, cited here for the token path.
+  - `auth-methods/*`: tenant sign-in policy against `actor.authMethod` (tokens carry `auth_method`); A4 policy tests, cited here for the token path.
   - In code: key shape and CRC reject typos before a lookup (`api-key.ts`); the `Origin` refusal and live grant reads in `machine-guard.ts`; `isSystemAdmin` false for every machine proof; `client_secret_basic` and `none` only, PKCE required (`provider.ts`).
 - **Asks:** the verify options as a table; a forged token under each wrong option; the CSRF skip decision; a token used after its grant or key is revoked, within the cache TTL; the rotation gap; audience, issuer and tenant checked on every face (REST, MCP, the relay, LTI), and a kind checked by every verifier; every route a key or token reaches narrowing by scope and by binding, none falling back to its owner's role above the token's organization; session-only routes (passkeys, keys, clients, address change) refusing keys and access tokens; a service account, its keys and tokens after its creator is demoted or leaves, or the account is disabled; routes that take an actor, user or tenant id from the request; routes that use a connection's or client's stored secret for a caller who cannot read it; whether a request without a proof can look like an internal actor.
 - **Not this class:** session cookie signing and the session cache belong to A2. Magic link and invitation token lifecycle belong to A1. `hash-pii`, TOTP and cookie helpers in `backend/src/utils` belong to A2 and A3. The Yjs upgrade token belongs to B5. MCP tool-level reads and writes belong to B6. Request-size caps on tokens and the metadata fetch size belong to C1. The metadata document fetch belongs to C5. IP-based trust for the system admin belongs to A6. Provider-side OIDC sign-in with `oauth4webapi` belongs to A4.

@@ -10,9 +10,9 @@ import { env } from '#/env';
 import { mailer } from '#/lib/mailer';
 import { rateLimitsTable } from '#/middlewares/rate-limiter/rate-limits-db';
 import { mockPastIsoDate } from '#/mocks';
+import type { AuthMethod, StepUpProof } from '#/modules/auth/core/auth-methods';
 import { authCookieName, type CookieName, sealAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { type SessionKind, sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
-import type { AuthStrategy, StepUpProof } from '#/modules/auth/core/strategies';
 import type { HeldLinkKind } from '#/modules/auth/core/tokens/token-policies';
 import { type InsertTokenModel, tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { passkeysTable } from '#/modules/auth/flows/passkeys/passkeys-db';
@@ -129,9 +129,9 @@ export function keysNamed(body: unknown, names: readonly string[], path = 'body'
   ]);
 }
 
-/** Inserts a live MFA challenge for `user` like a sign-in with `authStrategy`; returns the raw token. */
-export async function createMfaToken(user: { id: string; email: string }, authStrategy: AuthStrategy = 'magic') {
-  return (await insertTestToken('confirm-mfa', user, { expiresInMs: 10 * 60 * 1000, authStrategy })).raw;
+/** Inserts a live MFA challenge for `user` like a sign-in with `authMethod`; returns the raw token. */
+export async function createMfaToken(user: { id: string; email: string }, authMethod: AuthMethod = 'magic') {
+  return (await insertTestToken('mfa-challenge', user, { expiresInMs: 10 * 60 * 1000, authMethod })).raw;
 }
 
 /** The Base32 authenticator secret `createTotpUser` stores. */
@@ -252,7 +252,7 @@ export async function createTestOrganization(
 
 interface TestSessionOpts {
   kind?: SessionKind;
-  authStrategy?: AuthStrategy;
+  authMethod?: AuthMethod;
   /** Backdates the session's creation, e.g. past the step-up window. */
   ageMs?: number;
   expiresInMs?: number;
@@ -265,7 +265,7 @@ interface TestSessionOpts {
 /** Inserts a session row like a sign-in does: the cookie carries the token, the row keeps its hash. */
 export async function insertTestSession(
   user: { id: string },
-  { kind = 'regular', authStrategy = 'passkey', ageMs = 0, expiresInMs = 7 * 24 * 60 * 60 * 1000, steppedUpVia, connectionId }: TestSessionOpts = {},
+  { kind = 'regular', authMethod = 'passkey', ageMs = 0, expiresInMs = 7 * 24 * 60 * 60 * 1000, steppedUpVia, connectionId }: TestSessionOpts = {},
 ) {
   const { raw: token, hash: secretHash } = newHashedToken();
   const stepUp = steppedUpVia ? newHashedToken() : null;
@@ -277,7 +277,7 @@ export async function insertTestSession(
     secretHash,
     userId: user.id,
     kind,
-    authStrategy,
+    authMethod,
     createdAt,
     expiresAt: new Date(Date.now() + expiresInMs).toISOString(),
     connectionId,
@@ -431,7 +431,7 @@ export async function linkIdentity(user: { id: string; email: string }, override
       provider: 'github',
       subject: 'github-user-id',
       email: user.email,
-      verifiedAt: mockPastIsoDate(),
+      provenAt: mockPastIsoDate(),
       createdAt: mockPastIsoDate(),
       ...overrides,
     })

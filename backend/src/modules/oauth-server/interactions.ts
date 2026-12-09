@@ -88,7 +88,7 @@ export function createInteractionsApp(provider: Provider): Hono<Env> {
     const grantId = await grant.save();
     await stampGrantSignIn(
       { var: { db: baseDb } },
-      { grantId, authStrategy: session.authStrategy, connectionId: session.connectionId, proof, authTime: provenAt },
+      { grantId, authMethod: session.authMethod, connectionId: session.connectionId, proof, authTime: provenAt },
     );
 
     const redirectUrl = await provider.interactionResult(

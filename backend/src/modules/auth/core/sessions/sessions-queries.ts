@@ -2,6 +2,7 @@ import { type AnyColumn, and, desc, eq, gt, inArray, isNotNull, isNull, or, sql 
 import type { DbContext } from '#/core/context';
 import type { ActorId } from '#/db/utils/ids';
 import { actorsTable } from '#/modules/actors/actors-db';
+import type { StepUpProof } from '#/modules/auth/core/auth-methods';
 import {
   type InsertSessionModel,
   type SessionKind,
@@ -11,7 +12,6 @@ import {
   sessionsTable,
 } from '#/modules/auth/core/sessions/sessions-db';
 import { countingFactorMethods } from '#/modules/auth/core/step-up/helpers/step-up';
-import type { StepUpProof } from '#/modules/auth/core/strategies';
 import { heldFactorsSql } from '#/modules/auth/flows/mfa/mfa-queries';
 import { connectionsTable } from '#/modules/connections/connections-db';
 import { systemRolesTable } from '#/modules/system/system-roles-db';
@@ -86,7 +86,7 @@ export const findSessionBySecret = async (ctx: DbContext, { secretHash }: FindSe
 export const findSessionStates = async (ctx: DbContext, { ids }: { ids: string[] }) =>
   ctx.var.db
     .select({
-      ...pick(sessionsTable, ['id', 'userId', 'revokedAt', 'revocationReason', 'expiresAt', 'authStrategy', 'connectionId']),
+      ...pick(sessionsTable, ['id', 'userId', 'revokedAt', 'revocationReason', 'expiresAt', 'authMethod', 'connectionId']),
       connectionTenantId: connectionsTable.tenantId,
       connectionStatus: connectionsTable.status,
     })

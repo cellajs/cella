@@ -25,7 +25,7 @@ import { useUserStore } from '~/modules/user/user-store';
 import type { QueryOrgContext } from '~/query/types';
 import { dateShort } from '~/utils/date-short';
 
-const statusTones = { draft: 'muted', building: 'info', ready: 'success', failed: 'destructive' } as const satisfies Record<
+const statusTones = { pending: 'muted', building: 'info', ready: 'success', failed: 'destructive' } as const satisfies Record<
   Bundle['status'],
   TileTone
 >;
@@ -72,7 +72,7 @@ export function BundlesCard({ organization }: { organization: Pick<EnrichedOrgan
 }
 
 const packingVolume = (bundle: Bundle) => {
-  const index = bundle.volumes.findIndex(({ state }) => state !== 'stored');
+  const index = bundle.volumes.findIndex(({ status }) => status !== 'stored');
   const volume = index === -1 ? bundle.volumes.length : index + 1;
   return { volume, startedAt: bundle.volumes[volume - 1]?.startedAt ?? null };
 };
@@ -129,7 +129,7 @@ function BundleTile({ bundle, context }: { bundle: Bundle; context: QueryOrgCont
       meta={<TileMeta bundle={bundle} />}
       details={
         <>
-          <ExpandableTileDetail label={t('c:export.scope')}>{bundle.scope.name}</ExpandableTileDetail>
+          <ExpandableTileDetail label={t('c:export.channel')}>{bundle.channel.name}</ExpandableTileDetail>
           <ExpandableTileDetail label={t('c:file_other')}>
             {bundle.filesMissing > 0
               ? t('c:export.files_missing', { count: bundle.fileCount, missing: bundle.filesMissing })

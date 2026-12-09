@@ -13,7 +13,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 /** Within the 16 millis digits the stamp shape takes, and far past any wall clock. */
 const farFutureStamp = '9999999999999999:0000:abcde';

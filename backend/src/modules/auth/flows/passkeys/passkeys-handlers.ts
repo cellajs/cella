@@ -81,7 +81,7 @@ app.openapi(authPasskeysRoutes.signInWithPasskey, async (ctx) => {
   const { purpose, assertion } = ctx.req.valid('json');
 
   if (purpose === 'mfa') {
-    await completeMfaChallenge(ctx, { strategy: 'passkey', assertion });
+    await completeMfaChallenge(ctx, { factor: 'passkey', assertion });
     return ctx.body(null, 204);
   }
 
@@ -90,7 +90,7 @@ app.openapi(authPasskeysRoutes.signInWithPasskey, async (ctx) => {
   if (!user) throw new AppError(404, 'not_found', 'error', { entityType: 'user' });
 
   // A regular passkey sign-in also ends an MFA challenge this browser left open.
-  await spendCookieToken(ctx, 'confirm-mfa');
+  await spendCookieToken(ctx, 'mfa-challenge');
 
   await setUserSession(ctx, user, 'passkey', 'regular');
 

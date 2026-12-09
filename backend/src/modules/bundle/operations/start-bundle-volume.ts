@@ -18,7 +18,7 @@ import { readableAttachmentIds } from '#/modules/attachment/operations/get-presi
 import { type BundleAssembly, type BundleModel, bundlesTable, pendingVolume } from '#/modules/bundle/bundle-db';
 import { findBundleStorage, lockBundle, updateBundle } from '#/modules/bundle/bundle-queries';
 import { type BundleVolumeState, bundleContract, type bundleStartVolumeBodySchema } from '#/modules/bundle/bundle-schema';
-import { bundleRequestRefused, bundleStateRefused, bundleUnavailable, requireBundlesAvailable } from '#/modules/bundle/helpers/bundle-refusals';
+import { bundleRequestRefused, bundleStatusRefused, bundleUnavailable, requireBundlesAvailable } from '#/modules/bundle/helpers/bundle-refusals';
 import { bundleNotifyUrl, bundleVolumeKey } from '#/modules/bundle/helpers/bundle-storage';
 import { getOwnBundle } from '#/modules/bundle/operations/get-bundle';
 import { accessFrom } from '#/permissions/access';
@@ -94,15 +94,15 @@ async function claimVolume(ctx: OrgContext, bundleId: string, { volume, files, t
     requireBundlesAvailable();
     // The served row lacks the secret column; the lock above holds the row this read finds
     const bundle = { ...entity, assemblies: (await findBundleStorage(txCtx, entity))?.assemblies ?? {} };
-    if (bundle.status !== 'draft' && bundle.status !== 'building') throw bundleStateRefused(bundle.status);
+    if (bundle.status !== 'pending' && bundle.status !== 'building') throw bundleStatusRefused(bundle.status);
     const current = bundle.volumes[volume - 1];
     if (!current) throw bundleRequestRefused('volume_out_of_range');
 
     const started = bundle.assemblies[String(volume)];
-    if (current.state === 'uploading' && started?.tusUrl && started.statusUrl)
+    if (current.status === 'uploading' && started?.tusUrl && started.statusUrl)
       return { target: { tusUrl: started.tusUrl, assemblyUrl: started.statusUrl, bundle } };
-    if (current.state !== 'pending') throw bundleStateRefused(current.state);
-    if (Date.now() - Date.parse(bundle.createdAt) > bundleStartWindowMs) throw bundleStateRefused('start_window_passed');
+    if (current.status !== 'pending') throw bundleStatusRefused(current.status);
+    if (Date.now() - Date.parse(bundle.createdAt) > bundleStartWindowMs) throw bundleStatusRefused('start_window_passed');
 
     const ids = [...new Set(files.map(({ attachmentId }) => attachmentId))];
     const attachments = ids.length ? await findAttachmentsByIds(txCtx, { ids }) : [];
@@ -132,7 +132,7 @@ async function claimVolume(ctx: OrgContext, bundleId: string, { volume, files, t
     const storeKey = bundleVolumeKey(bundle, volume);
     const startedAt = getIsoDate();
     const claimed: BundleVolumeState = {
-      state: 'starting',
+      status: 'starting',
       fileCount: files.length,
       textCount,
       filesMissing: files.length - resolved.length,
@@ -160,7 +160,7 @@ async function lockHeldClaim(txCtx: DbContext, ctx: OrgContext, { bundle: { id }
   const bundle = await lockBundle(txCtx, { id, tenantId: ctx.var.tenantId, organizationId: ctx.var.organization.id });
   const held = bundle?.assemblies[String(volume)];
   const current = bundle?.volumes[volume - 1];
-  if (!bundle || !held || current?.state !== 'starting' || held.tokenHash !== token.hash) return undefined;
+  if (!bundle || !held || current?.status !== 'starting' || held.tokenHash !== token.hash) return undefined;
   return { bundle, held, current };
 }
 
@@ -171,7 +171,7 @@ async function recordAssembly(ctx: OrgContext, claim: Claim, assembly: CreatedAs
     if (!locked) return undefined;
     const { bundle, held, current } = locked;
     const recorded: BundleAssembly = { ...held, assemblyId: assembly.assemblyId, statusUrl: assembly.statusUrl, tusUrl: assembly.tusUrl };
-    const volumes = bundle.volumes.with(claim.volume - 1, { ...current, state: 'uploading' });
+    const volumes = bundle.volumes.with(claim.volume - 1, { ...current, status: 'uploading' });
     return writeStart(txCtx, bundle, { volumes }, { ...bundle.assemblies, [claim.volume]: recorded });
   });
 }
@@ -189,8 +189,8 @@ async function releaseClaim(ctx: OrgContext, claim: Claim) {
 /**
  * Starts one volume's packing; no transaction waits on Transloadit, and the Assembly params never leave the server.
  * @throws AppError 404 for a bundle the caller did not create, and alike for a missing or unreadable file.
- * @throws AppError 409 `bundle_state` for a bundle that is ready or failed or past its start window.
- * @throws AppError 409 `bundle_state` for a volume another start holds or that is done.
+ * @throws AppError 409 `bundle_status` for a bundle that is ready or failed or past its start window.
+ * @throws AppError 409 `bundle_status` for a volume another start holds or that is done.
  * @throws AppError 400 `invalid_request` for a refused path, a file named twice or a volume number out of range.
  * @throws AppError 400 `invalid_request` for a cap the request breaks, or a volume with no file and no text.
  * @throws AppError 503 `bundle_unavailable`, with `reason: 'packer_refused'` when Transloadit refuses the Assembly.
@@ -231,7 +231,7 @@ export async function startBundleVolumeOp(ctx: OrgContext, bundleId: string, inp
   }
   if (!recorded) {
     await cancelAssembly(assembly.statusUrl);
-    throw bundleStateRefused('claim_lost');
+    throw bundleStatusRefused('claim_lost');
   }
 
   log.info('Bundle volume started', { bundleId, volume, files: files.length, textCount });

@@ -80,7 +80,7 @@ export const accountSecurityEmail = defineEmailTemplate<AccountSecurityStatic>()
     statics: {
       name: 'Emily',
       type: 'new-sign-in',
-      details: { strategy: 'Passkey' },
+      details: { authMethod: 'Passkey' },
     },
     recipient: {},
   },

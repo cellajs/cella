@@ -42,7 +42,7 @@ export const redirectToProvider = async (ctx: OAuthStartContext, { provider, url
 
   setAuthCookie(ctx, 'oauth-state', stringifiedContent, roundTripLifetime);
 
-  log.info('User redirected to OAuth provider', { strategy: 'oauth', provider, kind });
+  log.info('User redirected to OAuth provider', { authMethod: 'oauth', provider, kind });
 
   return ctx.redirect(url.toString(), 302);
 };

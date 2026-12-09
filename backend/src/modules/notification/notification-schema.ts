@@ -15,7 +15,7 @@ const nullableActorSchema = z.union([
 ]);
 
 /** The stored columns an inbox row answers with: all but its recipient, activity and email stamp. */
-export const notificationRowSchema = createSelectSchema(notificationsTable).omit({ userId: true, activityId: true, mailedAt: true });
+export const notificationRowSchema = createSelectSchema(notificationsTable).omit({ userId: true, activityId: true, emailedAt: true });
 
 // Route params accept ids in place of slugs: `tenantId`, `organizationId` and `channelId` deep-link as they are.
 export const notificationSchema = notificationRowSchema.extend({

@@ -204,15 +204,15 @@ export interface EmailProofOpts {
 const provenEmailRow = ({ userId, email, via }: EmailProofOpts, now: string) => ({
   email,
   userId,
-  verifiedAt: now,
-  lastVerifiedVia: via,
-  lastVerifiedAt: now,
+  provenAt: now,
+  lastProvenVia: via,
+  lastProvenAt: now,
 });
 
 const proofStamps = (via: EmailProof, now: string) => ({
-  verifiedAt: sql<string>`coalesce(${emailsTable.verifiedAt}, ${now})`,
-  lastVerifiedVia: via,
-  lastVerifiedAt: now,
+  provenAt: sql<string>`coalesce(${emailsTable.provenAt}, ${now})`,
+  lastProvenVia: via,
+  lastProvenAt: now,
 });
 
 /** Stores an address as proven now; fails on the unique constraint when any account holds the address. */

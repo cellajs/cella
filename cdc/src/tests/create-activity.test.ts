@@ -19,7 +19,7 @@ describe('createActivity actor', () => {
   it('names no actor for a system role grant without context, not the grantee', () => {
     const row = { id: 'r1', userId: 'u-grantee', role: 'admin' };
     const activity = createActivity(metaFor('system_roles'), row, 'create');
-    expect(activity).toMatchObject({ resourceType: 'system_role', category: 'access', source: 'none', actorId: null });
+    expect(activity).toMatchObject({ resourceType: 'system_role', kind: 'access', source: 'none', actorId: null });
   });
 
   it('keeps updatedBy first for service accounts', () => {

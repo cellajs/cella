@@ -12,7 +12,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['magic', 'passkey'], selfRegistration: true });
+setTestConfig({ enabledAuthMethods: ['magic', 'passkey'], selfRegistration: true });
 
 /** A victim who accepts an invitation to an attacker's address gives the attacker no way into the victim's account. */
 describe('invitation address handover', async () => {

@@ -65,7 +65,7 @@ export const completeSsoSignIn = async (ctx: Context<Env>, { federation, claims,
     !claimed ||
     !connection.claimValues.includes(claimed)
   ) {
-    throw new AppError(403, 'sso_wrong_institution', 'warn', { meta: { strategy: federation.key, institution: claimed ?? null } });
+    throw new AppError(403, 'sso_wrong_institution', 'warn', { meta: { authMethod: federation.key, institution: claimed ?? null } });
   }
 
   const profile = transformSsoClaims(claims);
@@ -111,7 +111,7 @@ const proveAssertedAddress = async (userId: string, email: string, via: EmailPro
     await addProvenEmail(dbCtx, { userId, email, via });
   } catch (error) {
     if (error instanceof AppError && error.status === 409) {
-      log.warn('Asserted address held by another account', { userId, strategy: via });
+      log.warn('Asserted address held by another account', { userId, authMethod: via });
       return;
     }
     throw error;

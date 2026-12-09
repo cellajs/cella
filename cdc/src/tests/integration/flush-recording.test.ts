@@ -294,7 +294,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
   it('records a security event exactly once when it is read again, beside a commit that starts where the event ends', async () => {
     const at = new Date().toISOString();
     const event = { source: 'none', actorId: null, proofType: null, proofId: null, requestId: null, traceId: null, context: null };
-    const body = JSON.stringify({ ...event, type: 'auth.sign_in', category: 'auth', outcome: 'failed', at, tenantId });
+    const body = JSON.stringify({ ...event, type: 'auth.sign_in', kind: 'auth', outcome: 'failed', at, tenantId });
     let stream: { lsn: string; message: Pgoutput.Message }[] = [];
     let position: string | null = null;
     // Any other WAL between the event and the commit moves the commit: the write is tried again until the two meet.
@@ -330,7 +330,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
       // One row each, under two ids: the event's time comes from its body, the same on every delivery.
       expect(await recorded()).toEqual(ids.toSorted());
       const [eventRow] = await cdcDb.select().from(activitiesTable).where(eq(activitiesTable.id, ids[0]));
-      expect(eventRow).toMatchObject({ type: 'auth.sign_in', category: 'auth', outcome: 'failed', action: null, tenantId, createdAt: at });
+      expect(eventRow).toMatchObject({ type: 'auth.sign_in', kind: 'auth', outcome: 'failed', action: null, tenantId, createdAt: at });
     } finally {
       replicationState.reset();
       await cdcDb.delete(activitiesTable).where(inArray(activitiesTable.id, ids));
@@ -383,7 +383,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
         .where(or(eq(activitiesTable.subjectId, membershipId), eq(activitiesTable.subjectId, systemRoleId)));
       const bySubject = new Map(rows.map((row) => [row.subjectId, row]));
       const { actorId, ...recorded } = context;
-      expect(bySubject.get(membershipId)).toMatchObject({ type: 'membership.deleted', category: 'access', actorId, ...recorded });
+      expect(bySubject.get(membershipId)).toMatchObject({ type: 'membership.deleted', kind: 'access', actorId, ...recorded });
       expect(bySubject.get(systemRoleId)).toMatchObject({
         type: 'system_role.created',
         actorId: null,

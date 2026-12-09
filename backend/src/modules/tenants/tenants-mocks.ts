@@ -16,7 +16,7 @@ export const mockTenantResponse = (key = 'tenant:default') =>
       expiresAt: null,
       // The base config keeps the example the same in every mode `pnpm sdk` runs in.
       restrictions: config.defaultRestrictions,
-      authStrategies: [],
+      authMethods: [],
       createdBy: mockActorRef(`${key}:created-by`),
       updatedBy: null,
       ...timestamps,

@@ -27,7 +27,7 @@ import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, issuedChallenge, passkeyChallenge } from './helpers';
 import { askStepUpCode, asSession, insertStaleSession, keepCookiesOf, type TestSession } from './session-helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey', 'totp', 'magic'] });
+setTestConfig({ enabledAuthMethods: ['passkey', 'totp', 'magic'] });
 
 afterEach(async () => await clearSecurityTestData());
 
@@ -56,7 +56,7 @@ describe('step-up', async () => {
 
   it('must not step up a session via a passkey response to a sign-in or MFA challenge', async () => {
     const { user, passkey, session } = await passkeyHolder('passkey-step-up');
-    const challengeCookies = { authentication: '', mfa: authCookie('confirm-mfa', await createMfaToken(user)) };
+    const challengeCookies = { authentication: '', mfa: authCookie('mfa-challenge', await createMfaToken(user)) };
 
     for (const [type, cookie] of Object.entries(challengeCookies) as ['authentication' | 'mfa', string][]) {
       const issued = await passkeyChallenge(type, cookie);

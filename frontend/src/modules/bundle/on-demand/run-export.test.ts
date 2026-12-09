@@ -103,14 +103,14 @@ const definition = (entries: BundleEntry[]) => ({
   },
 });
 
-const row = (id: string, volumeCount: number, status = 'draft') => ({
+const row = (id: string, volumeCount: number, status = 'pending') => ({
   id,
   entityType: 'bundle',
   tenantId: 't',
   organizationId: 'o',
   name: 'Acme export',
   status,
-  volumes: Array.from({ length: volumeCount }, () => ({ state: 'pending' })),
+  volumes: Array.from({ length: volumeCount }, () => ({ status: 'pending' })),
 });
 
 const defaultCreate = async ({ body }: { body: { id: string; volumeCount: number } }) => {
@@ -120,7 +120,7 @@ const defaultCreate = async ({ body }: { body: { id: string; volumeCount: number
 const defaultStart = async ({ path, body }: { path: { bundleId: string }; body: { volume: number } }) => {
   events.push(`start:${body.volume}`);
   if (body.volume === 2 && startsRefused-- > 0) {
-    throw Object.assign(new ApiError({ status: 409, type: 'bundle_state' }), { state: 'starting' });
+    throw Object.assign(new ApiError({ status: 409, type: 'bundle_status' }), { reason: 'starting' });
   }
   return {
     tusUrl: 'https://api2.transloadit.com/resumable/files/',

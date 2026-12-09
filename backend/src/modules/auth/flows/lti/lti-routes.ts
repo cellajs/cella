@@ -32,7 +32,7 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
   registerLtiPlatform: xRoute({
     method: 'get',
     path: '/lti/register',
-    xEnabledBy: { strategy: 'lti' },
+    xEnabledBy: { authMethod: 'lti' },
     xGuard: [publicGuard],
     summary: 'Register at an LTI platform',
     description:
@@ -58,7 +58,7 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
   initiateLtiLogin: xRoute({
     method: 'get',
     path: '/lti/login',
-    xEnabledBy: { strategy: 'lti' },
+    xEnabledBy: { authMethod: 'lti' },
     xGuard: [publicGuard],
     xRateLimiter: [ltiLoginLimiter],
     summary: 'Start an LTI launch',
@@ -69,7 +69,7 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
   initiateLtiLoginByPost: xRoute({
     method: 'post',
     path: '/lti/login',
-    xEnabledBy: { strategy: 'lti' },
+    xEnabledBy: { authMethod: 'lti' },
     xGuard: [publicGuard],
     xRateLimiter: [ltiLoginLimiter],
     summary: 'Start an LTI launch by form post',
@@ -81,7 +81,7 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
   receiveLtiLaunch: xRoute({
     method: 'post',
     path: '/lti/launch',
-    xEnabledBy: { strategy: 'lti' },
+    xEnabledBy: { authMethod: 'lti' },
     xGuard: [publicGuard],
     xRateLimiter: [ltiLaunchLimiter],
     summary: 'Receive an LTI launch',
@@ -99,7 +99,7 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
   getLtiKeySet: xRoute({
     method: 'get',
     path: '/lti/connections/{connectionId}/jwks',
-    xEnabledBy: { strategy: 'lti' },
+    xEnabledBy: { authMethod: 'lti' },
     xGuard: [publicGuard],
     xRateLimiter: [ltiKeySetLimiter],
     summary: 'Get LTI key set',
@@ -119,7 +119,7 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
   finishLtiLaunch: xRoute({
     method: 'post',
     path: '/lti/finish',
-    xEnabledBy: { strategy: 'lti' },
+    xEnabledBy: { authMethod: 'lti' },
     xGuard: [publicGuard],
     xRateLimiter: [ltiLaunchLimiter],
     summary: 'Finish an LTI launch',
@@ -144,7 +144,7 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
   redeemLtiHandoff: xRoute({
     method: 'post',
     path: '/lti/~redeem-handoff',
-    xEnabledBy: { strategy: 'lti' },
+    xEnabledBy: { authMethod: 'lti' },
     xGuard: [publicGuard],
     xRateLimiter: [ltiLaunchLimiter],
     summary: 'Redeem an LTI handoff',
@@ -163,7 +163,7 @@ export const ltiContextRoutes = createXRoutes(['connections', 'cella'], {
   listLtiContexts: xRoute({
     method: 'get',
     path: '/',
-    xEnabledBy: { strategy: 'lti' },
+    xEnabledBy: { authMethod: 'lti' },
     xGuard: [userGuard, tenantGuard, orgGuard],
     summary: 'Get LTI contexts',
     description:

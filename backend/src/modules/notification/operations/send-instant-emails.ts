@@ -27,7 +27,7 @@ const dbCtx = { var: { db: baseDb } };
 
 /**
  * Emails the `instantEmailKinds` rows to each recipient with a verified address who keeps that category on.
- * Only an emailed row is stamped `mailedAt`: any other row, a failed send included, stays for the digest.
+ * Only an emailed row is stamped `emailedAt`: any other row, a failed send included, stays for the digest.
  */
 export async function sendInstantEmails(rows: WrittenNotification[], subjects: Map<string, NotificationSubjectRow>): Promise<void> {
   const kinds = instantEmailKinds();

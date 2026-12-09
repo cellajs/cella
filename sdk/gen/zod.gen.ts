@@ -141,7 +141,7 @@ export const zAttachment = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -160,7 +160,7 @@ export const zAttachment = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -181,7 +181,7 @@ export const zAttachment = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -268,7 +268,7 @@ export const zMeAuth = z.object({
       deviceType: z.enum(['desktop', 'mobile']),
       deviceOs: z.string().max(255).nullable(),
       browser: z.string().max(255).nullable(),
-      authStrategy: z.enum(['github', 'google', 'microsoft', 'passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext']),
+      authMethod: z.enum(['github', 'google', 'microsoft', 'passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext']),
       connectionId: z.uuid().nullable(),
       ipHash: z.string().max(64).nullable(),
       ipSubnetHash: z.string().max(64).nullable(),
@@ -348,7 +348,7 @@ export const zBundle = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -367,7 +367,7 @@ export const zBundle = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -388,21 +388,21 @@ export const zBundle = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
     .nullable(),
   seq: z.int().gte(-9007199254740991).lte(9007199254740991),
-  status: z.enum(['draft', 'building', 'ready', 'failed']),
-  scope: z.object({
+  status: z.enum(['pending', 'building', 'ready', 'failed']),
+  channel: z.object({
     entityType: z.enum(['organization']),
     id: z.uuid(),
     name: z.string().max(255),
   }),
   volumes: z.array(
     z.object({
-      state: z.enum(['pending', 'starting', 'uploading', 'stored', 'failed']),
+      status: z.enum(['pending', 'starting', 'uploading', 'stored', 'failed']),
       fileCount: z.int(),
       textCount: z.int(),
       filesMissing: z.int(),
@@ -533,7 +533,7 @@ export const zLtiInstallation = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -551,7 +551,7 @@ export const zLtiInstallation = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -584,7 +584,7 @@ export const zLtiResourceLink = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -602,7 +602,7 @@ export const zLtiResourceLink = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -648,7 +648,7 @@ export const zActorRef = z.union([
     id: z.string(),
     name: z.string(),
     thumbnailUrl: z.string().nullable(),
-    kind: z.enum(['service']),
+    kind: z.enum(['service_account']),
     slug: z.null(),
   }),
 ]);
@@ -727,7 +727,7 @@ export const zMembership = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -746,7 +746,7 @@ export const zMembership = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -805,7 +805,7 @@ export const zOrganization = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -824,7 +824,7 @@ export const zOrganization = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -945,7 +945,7 @@ export const zServiceAccount = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -964,7 +964,7 @@ export const zServiceAccount = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -1001,7 +1001,7 @@ export const zApiKey = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -1035,7 +1035,7 @@ export const zTenant = z.object({
     }),
     allowUnregisteredClients: z.boolean(),
   }),
-  authStrategies: z.array(z.enum(['github', 'google', 'microsoft', 'passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext'])),
+  authMethods: z.array(z.enum(['github', 'google', 'microsoft', 'passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext'])),
   createdAt: z.string(),
   createdBy: z
     .union([
@@ -1050,7 +1050,7 @@ export const zTenant = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -1069,7 +1069,7 @@ export const zTenant = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -1128,7 +1128,7 @@ export const zConnection = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -1147,7 +1147,7 @@ export const zConnection = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -1631,7 +1631,7 @@ export const zRevokeMySessionsResponse = z.object({
       deviceType: z.enum(['desktop', 'mobile']),
       deviceOs: z.string().max(255).nullable(),
       browser: z.string().max(255).nullable(),
-      authStrategy: z.enum(['github', 'google', 'microsoft', 'passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext']),
+      authMethod: z.enum(['github', 'google', 'microsoft', 'passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext']),
       connectionId: z.uuid().nullable(),
       ipHash: z.string().max(64).nullable(),
       ipSubnetHash: z.string().max(64).nullable(),
@@ -2166,7 +2166,7 @@ export const zCreateBundleBody = z.object({
     .min(1)
     .max(255)
     .regex(/^[^\x00-\x1F\x7F-\x9F<>]+$/),
-  scope: z.object({
+  channel: z.object({
     entityType: z.enum(['organization']),
     id: z.uuid(),
     name: z.string().max(255),
@@ -2886,7 +2886,7 @@ export const zListMyInvitationsResponse = z.object({
               id: z.string(),
               name: z.string(),
               thumbnailUrl: z.string().nullable(),
-              kind: z.enum(['service']),
+              kind: z.enum(['service_account']),
               slug: z.null(),
             }),
           ])
@@ -2901,7 +2901,7 @@ export const zListMyInvitationsResponse = z.object({
         status: z.enum(['held', 'pending', 'declined']),
         statusChangedAt: z.string(),
         declinedAt: z.string().nullable(),
-        mailedAt: z.string().nullable(),
+        emailedAt: z.string().nullable(),
         organizationId: z.uuid(),
       }),
       organizationName: z.string().nullable(),
@@ -3224,7 +3224,7 @@ export const zListInvitationsResponse = z.object({
       role: z.enum(['admin', 'member']),
       status: z.enum(['held', 'pending', 'declined']),
       createdAt: z.string(),
-      mailedAt: z.string().nullable(),
+      emailedAt: z.string().nullable(),
       linkExpiresAt: z.string().nullable(),
       createdBy: zActorRef,
     }),
@@ -4074,7 +4074,7 @@ export const zUpdateTenantBody = z.object({
     .regex(/^[^\x00-\x1F\x7F-\x9F<>]+$/)
     .optional(),
   status: z.enum(['active', 'suspended', 'deleted']).optional(),
-  authStrategies: z
+  authMethods: z
     .array(z.enum(['github', 'google', 'microsoft', 'passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext']))
     .max(10)
     .optional(),

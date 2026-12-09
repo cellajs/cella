@@ -80,7 +80,7 @@ export type ExportProgress =
 export type ExportServerRefusal =
   | 'bundle_limit_reached'
   | 'quota'
-  | 'bundle_state'
+  | 'bundle_status'
   | 'invalid_request'
   | 'too_large'
   | 'bundle_unavailable'

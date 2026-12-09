@@ -15,19 +15,19 @@ vi.mock('#/modules/memberships/memberships-queries', () => ({ holdsMembershipInT
 const testTenantId = 'tenant1';
 const otherTenantId = 'tenant2';
 
-const tenantRow = (status = 'active', authStrategies: string[] = []) =>
-  ({ id: testTenantId, status, createdBy: 'founder', restrictions: {}, authStrategies }) as never;
+const tenantRow = (status = 'active', authMethods: string[] = []) =>
+  ({ id: testTenantId, status, createdBy: 'founder', restrictions: {}, authMethods }) as never;
 
 const membership = (tenantId: string) =>
   ({ tenantId, channelType: 'organization', channelId: 'org-1', organizationId: 'org-1', role: 'member', userId: 'u1' }) as never;
 
 type Actor = {
-  kind: 'user' | 'service';
+  kind: 'user' | 'service_account';
   id: string;
   bindings: unknown[];
   scopes: null;
   tenantId?: string;
-  authStrategy?: string | null;
+  authMethod?: string | null;
   connectionId?: string;
 };
 
@@ -57,7 +57,7 @@ const runExpectingError = (ctx: Awaited<ReturnType<typeof mockCtx>>) => thrownBy
 
 const user = (bindings: unknown[]): Actor => ({ kind: 'user', id: 'u1', bindings, scopes: null });
 const service = (tenantId: string, bindings: unknown[] = [membership(tenantId)]): Actor => ({
-  kind: 'service',
+  kind: 'service_account',
   id: 'sa1',
   tenantId,
   bindings,
@@ -75,11 +75,11 @@ describe('tenantGuard', () => {
     vi.mocked(holdsMembershipInTenant).mockReset().mockResolvedValue(true);
   });
 
-  describe('sign-in policy (tenants.authStrategies)', () => {
+  describe('sign-in policy (tenants.authMethods)', () => {
     const bound = { id: 'conn-1' };
-    const member = (authStrategy: string | null, connectionId?: string): Actor => ({
+    const member = (authMethod: string | null, connectionId?: string): Actor => ({
       ...user([membership(testTenantId)]),
-      authStrategy,
+      authMethod,
       connectionId,
     });
 
@@ -97,7 +97,7 @@ describe('tenantGuard', () => {
 
       // An identity without a membership learns nothing of the tenant's policy.
       vi.mocked(holdsMembershipInTenant).mockResolvedValue(false);
-      const former = await runExpectingError(await mockCtx({ actor: { ...user([]), authStrategy: 'magic' }, tenantId: testTenantId }));
+      const former = await runExpectingError(await mockCtx({ actor: { ...user([]), authMethod: 'magic' }, tenantId: testTenantId }));
       expect(former.type).toBe('forbidden');
       expect(former.meta).toEqual({ resource: 'tenant' });
     });

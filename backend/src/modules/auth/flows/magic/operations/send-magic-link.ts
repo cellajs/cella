@@ -78,7 +78,7 @@ const emailMagicLink = async ({ email, redirectPath, assertedThrough, knowsAccou
   // An address that institution just asserted is exempt: an account whose institution identifier changed gets back in.
   if (existingUser) {
     const governance = await findAddressGovernance(dbCtx, { email });
-    const excludesMagic = !!governance && governance.authStrategies.length > 0 && !governance.authStrategies.includes('magic');
+    const excludesMagic = !!governance && governance.authMethods.length > 0 && !governance.authMethods.includes('magic');
     if (excludesMagic && governance.connectionId !== assertedThrough) {
       const { connectionId, name: institution } = governance;
       const entryPath = `/auth/sso/${connectionId}`;

@@ -5,8 +5,8 @@ import { generateId } from 'shared/utils/entity-id';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
 import type { UserId } from '#/db/utils/ids';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
+import { authMethodsEnum } from '#/modules/auth/core/auth-methods';
 import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
-import { authStrategiesEnum } from '#/modules/auth/core/strategies';
 import { connectionsTable } from '#/modules/connections/connections-db';
 import { ltiResourceLinksTable } from '#/modules/lti-platform/lti-resource-links-db';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
@@ -52,9 +52,9 @@ export const tokensTable = snakeCase.table(
     pendingSignUp: jsonb().$type<PendingSignUp>(),
     /** A step-up link stamps only this session; an LTI launch record is spent only in this session. */
     sessionId: uuid().references(() => sessionsTable.id, { onDelete: 'cascade' }),
-    /** For a `confirm-mfa` challenge: the method the sign-in started with, recorded on the resulting mfa session. */
-    authStrategy: varchar({ enum: authStrategiesEnum }),
-    /** For a `confirm-mfa` SSO sign-in: its connection; for an `lti-nonce`: the connection the launch must use. */
+    /** For an `mfa-challenge`: the method the sign-in started with, recorded on the resulting mfa session. */
+    authMethod: varchar({ enum: authMethodsEnum }),
+    /** For an `mfa-challenge` SSO sign-in: its connection; for an `lti-nonce`: the connection the launch must use. */
     connectionId: uuid().references(() => connectionsTable.id, { onDelete: 'set null' }),
     /** For an `lti-launch` record: the resource link it launches. A removed placement takes its live launches along. */
     ltiResourceLinkId: uuid().references(() => ltiResourceLinksTable.id, { onDelete: 'cascade' }),

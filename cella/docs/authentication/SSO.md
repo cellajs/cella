@@ -49,7 +49,7 @@ SSO shows on the entry page, the authenticate page and the account page. System 
 
 ## Tenant sign-in policy
 
-`tenantGuard` enforces a tenant's allowed sign-in methods, `tenants.authStrategies`, where an empty list allows every enabled method. For a person with an identity through the tenant's connection:
+`tenantGuard` enforces a tenant's allowed sign-in methods, `tenants.authMethods`, where an empty list allows every enabled method. For a person with an identity through the tenant's connection:
 
 - **Allowed method.** The person must act with an allowed method.
 - **Own connection.** The session records the federation and the connection. A federation counts only through the tenant's own connection.

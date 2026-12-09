@@ -113,7 +113,7 @@ const replacedTokensWhere = {
   'oauth-connect': (token) => (token.userId ? eq(tokensTable.userId, token.userId) : undefined),
   'step-up': (token) => (token.sessionId ? eq(tokensTable.sessionId, token.sessionId) : undefined),
   // Every sign-in holds its own second-factor challenge.
-  'confirm-mfa': () => undefined,
+  'mfa-challenge': () => undefined,
 } satisfies Record<AddressedTokenKind, (token: ReplacingToken) => SQL | undefined>;
 
 const replacedWhere = (token: ReplacingToken): SQL | undefined => {

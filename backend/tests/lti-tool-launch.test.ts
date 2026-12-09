@@ -71,7 +71,7 @@ vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) => {
 });
 
 // The app takes both LTI roles: the round trip launches it in itself.
-setTestConfig({ enabledAuthStrategies: ['passkey', 'lti'] });
+setTestConfig({ enabledAuthMethods: ['passkey', 'lti'] });
 overrideConfig(appConfig.has, { ltiPlatform: true });
 
 /** The organization role of a person whose context role is the top one: the highest that administers nothing. */
@@ -470,7 +470,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     const embedded = await embeddedSessionOf(fetchApp, (await launch(connected)).response);
     const [{ userId }] = await db.select().from(identitiesTable).where(eq(identitiesTable.connectionId, connected.connection.id));
     await insertOrgMembership(userId, await createTestOrganization(), { role: memberRole, displayOrder: 2 });
-    const [{ id: sessionId }] = (await sessionsOf(userId)).filter(({ authStrategy }) => authStrategy === 'lti');
+    const [{ id: sessionId }] = (await sessionsOf(userId)).filter(({ authMethod }) => authMethod === 'lti');
 
     const response = await fetchApp(`/me/stream?${new URLSearchParams({ [embeddedSessionParam]: embedded.token })}`, {
       headers: { Cookie: embedded.cookie },

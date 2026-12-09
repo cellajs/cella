@@ -5,7 +5,7 @@ import { nanoidTenant } from 'shared/utils/nanoid';
 import { auditColumns } from '#/db/utils/audit-columns';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
-import type { AuthStrategy } from '#/modules/auth/core';
+import type { AuthMethod } from '#/modules/auth/core';
 import type { Restrictions } from '#/modules/tenants/tenants-schema';
 import type { MergePatch } from '#/utils/merge-patch';
 
@@ -30,7 +30,7 @@ export const tenantsTable = snakeCase.table(
      */
     restrictions: jsonb().$type<MergePatch<Restrictions>>().notNull().default({}),
     /** Sign-in methods the tenant's members may use (empty = every enabled method); `tenantGuard` enforces them. */
-    authStrategies: jsonb().$type<AuthStrategy[]>().notNull().default([]),
+    authMethods: jsonb().$type<AuthMethod[]>().notNull().default([]),
     ...auditColumns(),
   },
   (table) => [

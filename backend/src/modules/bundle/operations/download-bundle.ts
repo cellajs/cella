@@ -5,7 +5,7 @@ import { isObjectStorageConfigured } from '#/lib/object-storage';
 import { recordSecurityEvent } from '#/modules/activities/record-security-event';
 import { getSignedUrlFromKey } from '#/modules/attachment/helpers/signed-url';
 import type { bundleDownloadBodySchema } from '#/modules/bundle/bundle-schema';
-import { bundleRequestRefused, bundleStateRefused, bundleUnavailable } from '#/modules/bundle/helpers/bundle-refusals';
+import { bundleRequestRefused, bundleStatusRefused, bundleUnavailable } from '#/modules/bundle/helpers/bundle-refusals';
 import { bundleVolumeFileName } from '#/modules/bundle/helpers/bundle-storage';
 import { getOwnBundle } from '#/modules/bundle/operations/get-bundle';
 
@@ -15,15 +15,15 @@ const downloadUrlSeconds = 5 * 60;
 /**
  * Signs a URL to one volume's zip of a ready bundle.
  * @throws AppError 404 for a bundle that is not the caller's.
- * @throws AppError 409 `bundle_state` for a bundle not ready, or past `expiresAt` while the nightly expiry has not run.
+ * @throws AppError 409 `bundle_status` for a bundle not ready, or past `expiresAt` while the nightly expiry has not run.
  * @throws AppError 400 `invalid_request` for a volume the bundle does not have.
  * @throws AppError 503 `bundle_unavailable` without object storage keys.
  */
 export async function downloadBundleOp(ctx: OrgContext, bundleId: string, { volume }: z.infer<typeof bundleDownloadBodySchema>) {
   if (!isObjectStorageConfigured()) throw bundleUnavailable();
   const entity = await getOwnBundle(ctx, bundleId);
-  if (entity.status !== 'ready') throw bundleStateRefused(entity.status);
-  if (!entity.expiresAt || Date.parse(entity.expiresAt) <= Date.now()) throw bundleStateRefused('expired');
+  if (entity.status !== 'ready') throw bundleStatusRefused(entity.status);
+  if (!entity.expiresAt || Date.parse(entity.expiresAt) <= Date.now()) throw bundleStatusRefused('expired');
   const key = entity.keys[String(volume)];
   if (!key || !isSignableKey(key, entity.bucketName, entity.organizationId)) {
     throw bundleRequestRefused('volume_out_of_range');

@@ -29,11 +29,11 @@ export async function listInvitationsOp(ctx: UserContext, input: ListInvitations
     limit,
   });
 
-  // From `mailedAt`, never the token: only an address without an account has a token, and a row must not show which.
+  // From `emailedAt`, never the token: only an address without an account has a token, and a row must not show which.
   const linkMs = tokenPolicies.invitation.ttl.milliseconds();
   const withExpiry = rawItems.map((item) => ({
     ...item,
-    linkExpiresAt: item.mailedAt ? new Date(Date.parse(item.mailedAt) + linkMs).toISOString() : null,
+    linkExpiresAt: item.emailedAt ? new Date(Date.parse(item.emailedAt) + linkMs).toISOString() : null,
   }));
 
   return { items: await withCreatorRefs(ctx, withExpiry), total };

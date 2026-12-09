@@ -26,7 +26,7 @@ import { lockWaiters, paragraph, seedAttachment } from './security/yjs-helpers';
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 // Unmocked to prove the per-user limiter's 429: every request in this file counts in its buckets.
 vi.unmock('#/middlewares/rate-limiter/core');

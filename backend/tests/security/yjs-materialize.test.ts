@@ -21,7 +21,7 @@ import { holdAttachmentRow, lockWaiters, paragraph, seedAttachment } from './yjs
 const seedState = (description: string | null) =>
   buildYjsSeed({ entityType: 'attachment', entityId: '00000000-0000-7000-8000-000000005eed' }, description).state;
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 /** Materialize writes only in the entity's own scope, credited to the newest editor who may still update it. */
 describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope', async () => {

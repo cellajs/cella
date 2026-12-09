@@ -35,7 +35,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['magic', 'passkey'] });
+setTestConfig({ enabledAuthMethods: ['magic', 'passkey'] });
 
 /** Fails the next read from `table` with the error a pool without a free connection throws. */
 const failNextReadOf = (table: PgTable) => {
@@ -347,7 +347,7 @@ describe('magic-link sign-up', async () => {
 
     const { users, emails } = await rowsFor(email);
     expect(users).toHaveLength(1);
-    expect(emails).toEqual([expect.objectContaining({ userId: users[0].id, verifiedAt: expect.any(String), lastVerifiedVia: 'magic' })]);
+    expect(emails).toEqual([expect.objectContaining({ userId: users[0].id, provenAt: expect.any(String), lastProvenVia: 'magic' })]);
     expect(await tokensFor(email)).toEqual([expect.objectContaining({ userId: users[0].id })]);
   });
 
@@ -404,7 +404,7 @@ describe('magic-link sign-up', async () => {
 
     const { users, emails } = await rowsFor(email);
     expect(users.map((user) => user.id)).toEqual([holder.id]);
-    expect(emails).toEqual([expect.objectContaining({ verifiedAt: expect.any(String), lastVerifiedVia: 'magic' })]);
+    expect(emails).toEqual([expect.objectContaining({ provenAt: expect.any(String), lastProvenVia: 'magic' })]);
   });
 
   it('must not create an account via a sign-up link once registration has closed', async () => {

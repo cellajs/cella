@@ -13,7 +13,7 @@ import { setTestConfig } from './test-utils';
 
 const seedDb = getSeedDb();
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 /**
  * Recalculation must agree with CDC's incremental writes: `sequence` is the max stamped seq, `e:f:{type}` the max

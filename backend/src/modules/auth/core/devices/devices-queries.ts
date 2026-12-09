@@ -51,12 +51,12 @@ interface CountEmailedDevicesOpts {
 
 /** How many new sign-in emails went out to the user since `since`. */
 export const countEmailedDevices = async (ctx: DbContext, { userId, since }: CountEmailedDevicesOpts) =>
-  ctx.var.db.$count(devicesTable, and(eq(devicesTable.userId, userId), gt(devicesTable.mailedAt, since)));
+  ctx.var.db.$count(devicesTable, and(eq(devicesTable.userId, userId), gt(devicesTable.emailedAt, since)));
 
 /** Stamps the moment a new sign-in email went out for this device row. */
 export const stampDeviceEmailed = async (ctx: DbContext, { userId, deviceIdHash }: { userId: string; deviceIdHash: string }) => {
   await ctx.var.db
     .update(devicesTable)
-    .set({ mailedAt: getIsoDate() })
+    .set({ emailedAt: getIsoDate() })
     .where(and(eq(devicesTable.userId, userId), eq(devicesTable.deviceIdHash, deviceIdHash)));
 };

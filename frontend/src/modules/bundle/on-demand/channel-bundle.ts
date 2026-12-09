@@ -73,7 +73,7 @@ const isPerson = (value: unknown): value is ManifestPerson =>
   isRecord(value) &&
   typeof value.id === 'string' &&
   typeof value.name === 'string' &&
-  (value.kind === 'user' || value.kind === 'service' || value.entityType === 'user');
+  (value.kind === 'user' || value.kind === 'service_account' || value.entityType === 'user');
 
 const addPeople = (row: ItemData, people: Map<string, ManifestPerson>) => {
   for (const value of Object.values(asRecord(row))) {

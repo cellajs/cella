@@ -47,7 +47,7 @@ export const setServiceActor = async (
   ctx.set('proof', proof);
   ctx.set('isSystemAdmin', false);
   ctx.set('db', baseDb);
-  await setAdmittedServiceActor(ctx, { kind: 'service', id: account.id, tenantId: account.tenantId, bindings: account.bindings, scopes });
+  await setAdmittedServiceActor(ctx, { kind: 'service_account', id: account.id, tenantId: account.tenantId, bindings: account.bindings, scopes });
 };
 
 /** Sets the token's consenting user or `client_credentials` service account as actor, never as system admin. */
@@ -67,7 +67,7 @@ export const setActorFromToken = async (ctx: Context<Env>, jwt: string, route: {
       id: user.id,
       bindings: [],
       scopes: token.scopes,
-      authStrategy: token.authStrategy,
+      authMethod: token.authMethod,
       connectionId: token.connectionId,
     };
     await setAdmittedUserActor(
@@ -98,7 +98,7 @@ const readTokenGrant = async (token: UserToken): Promise<TokenGrantEntry> => {
 };
 
 /** A revoked or expired key, a disabled account or an issuer without standing stops the token at its next request. */
-const resolveServiceToken = async (token: Extract<VerifiedAccessToken, { kind: 'service' }>) => {
+const resolveServiceToken = async (token: Extract<VerifiedAccessToken, { kind: 'service_account' }>) => {
   const found = await findApiKeyWithAccount({ var: { db: baseDb } }, { key: { id: token.keyId }, actorId: token.actorId });
   if (!found) throw unauthorized('invalid_api_key');
   const refusal = apiKeyRefusal(found);

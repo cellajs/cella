@@ -19,7 +19,7 @@ export const authStepUpRoutes = createXRoutes(['auth', 'cella'], {
   generateStepUpPasskeyChallenge: xRoute({
     method: 'post',
     path: '/generate-step-up-passkey-challenge',
-    xEnabledBy: { strategy: 'passkey' },
+    xEnabledBy: { authMethod: 'passkey' },
     xGuard: [userGuard],
     xRateLimiter: [passkeyChallengeLimiter],
     summary: 'Get a step-up passkey challenge',

@@ -132,7 +132,7 @@ const mockInvitation = (key = 'invitation:default', options: MockMembershipBaseO
       status: 'pending',
       statusChangedAt: createdAt,
       declinedAt: null,
-      mailedAt: createdAt,
+      emailedAt: createdAt,
       createdAt,
       createdBy: mockUuid(),
       updatedAt: null,
@@ -149,8 +149,8 @@ export const mockInviteeInvitationResponse = (key = 'invitation:default', option
 };
 
 const mockChannelInvitationResponse = (key = 'channel-invitation:default') => {
-  const { id, email, role, status, createdAt, mailedAt, createdBy } = mockInviteeInvitationResponse(key);
-  return { id, email, role, status, createdAt, mailedAt, linkExpiresAt: createdAt, createdBy };
+  const { id, email, role, status, createdAt, emailedAt, createdBy } = mockInviteeInvitationResponse(key);
+  return { id, email, role, status, createdAt, emailedAt, linkExpiresAt: createdAt, createdBy };
 };
 
 export const mockChannelInvitationsPageResponse = (count = 2) => mockListPage(mockChannelInvitationResponse, count);

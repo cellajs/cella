@@ -82,7 +82,7 @@ app.openapi(authTotpsRoutes.deleteTotp, async (ctx) => {
 });
 
 app.openapi(authTotpsRoutes.signInWithTotp, async (ctx) => {
-  await completeMfaChallenge(ctx, { strategy: 'totp', code: ctx.req.valid('json').code });
+  await completeMfaChallenge(ctx, { factor: 'totp', code: ctx.req.valid('json').code });
 
   return ctx.body(null, 204);
 });

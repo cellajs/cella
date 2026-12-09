@@ -26,9 +26,9 @@ defineBackendModule({
     },
   },
   securityEvents: [
-    { type: 'bundle.requested', category: 'access', details: ['scopeType', 'scopeId', 'volumeCount', 'fileCount', 'totalBytes'] },
-    { type: 'bundle.downloaded', category: 'access', details: ['volume'] },
-    { type: 'bundle.deleted', category: 'access', details: ['status'] },
+    { type: 'bundle.requested', kind: 'access', details: ['channelType', 'channelId', 'volumeCount', 'fileCount', 'totalBytes'] },
+    { type: 'bundle.downloaded', kind: 'access', details: ['volume'] },
+    { type: 'bundle.deleted', kind: 'access', details: ['status'] },
   ],
   routes: [{ path: '/tenants/:tenantId/organizations/:organizationId/bundles', app: bundleHandlers }],
   crossSiteRequests: [{ matches: (ctx) => ctx.req.method === 'POST' && notifyPath.test(ctx.req.path) }],

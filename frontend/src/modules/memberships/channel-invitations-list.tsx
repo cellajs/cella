@@ -49,14 +49,14 @@ interface PendingTileProps {
 
 function PendingTile({ row, channel, onResent }: PendingTileProps) {
   const { t } = useTranslation();
-  const { id, email, role, status, createdAt, mailedAt, linkExpiresAt, createdBy } = row;
+  const { id, email, role, status, createdAt, emailedAt, linkExpiresAt, createdBy } = row;
 
   const describe = () => {
     if (status === 'held') return { tone: 'muted', label: t('c:not_sent_yet'), detail: t('c:invite_state_on_publish') } as const;
     // Pending with no email: the tenant emailed the address within the day, or the email failed.
-    if (!mailedAt || !linkExpiresAt) return { tone: 'warning', label: t('c:not_sent_yet'), detail: t('c:pending_not_emailed') } as const;
+    if (!emailedAt || !linkExpiresAt) return { tone: 'warning', label: t('c:not_sent_yet'), detail: t('c:pending_not_emailed') } as const;
     if (Date.parse(linkExpiresAt) < Date.now()) {
-      return { tone: 'warning', label: t('c:pending_expired'), detail: t('c:pending_last_email', { date: dateShort(mailedAt) }) } as const;
+      return { tone: 'warning', label: t('c:pending_expired'), detail: t('c:pending_last_email', { date: dateShort(emailedAt) }) } as const;
     }
     return { tone: 'info', label: t('c:pending_sent'), detail: t('c:pending_link_expires', { time: dateRelative(linkExpiresAt) }) } as const;
   };
@@ -78,7 +78,7 @@ function PendingTile({ row, channel, onResent }: PendingTileProps) {
       details={
         <>
           <ExpandableTileDetail label={t('c:invited_at')}>{dateShort(createdAt)}</ExpandableTileDetail>
-          <ExpandableTileDetail label={t('c:last_email')}>{mailedAt ? dateShort(mailedAt) : t('c:not_sent_yet')}</ExpandableTileDetail>
+          <ExpandableTileDetail label={t('c:last_email')}>{emailedAt ? dateShort(emailedAt) : t('c:not_sent_yet')}</ExpandableTileDetail>
           <ExpandableTileDetail label={t('c:invited_by')}>{createdBy.name}</ExpandableTileDetail>
         </>
       }

@@ -35,7 +35,7 @@ export type MenuSection = MenuStructureItem<MenuStructureEntry['entityType'], No
 export const menuSections: readonly MenuSection[] = appConfig.menuStructure;
 
 export type EnabledOAuthProvider = (typeof appConfig.enabledOAuthProviders)[number];
-/** A federation in `appConfig.federations`: a session strategy, an identities provider slug and an env prefix. */
+/** A federation in `appConfig.federations`: a session's sign-in method, an identities provider slug and an env prefix. */
 export type FederationKey = keyof typeof appConfig.federations & string;
 
 export type UploadTemplateId = (typeof appConfig.uploadTemplateIds)[number];

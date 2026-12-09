@@ -44,7 +44,7 @@ const tenantTransaction = async <T>(vars: TenantSessionVars, readOnly: boolean, 
 const admittedTenantOf = async (ctx: ActorContext, organizationId: string): Promise<string> => {
   const { actor, isSystemAdmin } = ctx.var;
   const bound =
-    actor.kind === 'service'
+    actor.kind === 'service_account'
       ? actor.bindings.some((binding) => binding.organizationId === organizationId) && actor.tenantId
       : actor.bindings.find((binding) => binding.organizationId === organizationId)?.tenantId;
   if (bound) return bound;

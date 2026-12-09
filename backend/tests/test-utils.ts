@@ -6,10 +6,10 @@ import { getAdminDb } from '#/db/db';
 import { resetMockEnforcers } from '#/mocks/mock-unique';
 import { overrideConfig } from './fixtures';
 
-type AuthStrategy = 'passkey' | 'oauth' | 'totp' | 'magic' | 'sso' | 'lti';
+type AuthMethod = 'passkey' | 'oauth' | 'totp' | 'magic' | 'sso' | 'lti';
 type OAuthProvider = 'github' | 'google' | 'microsoft';
 
-type ConfigOverride = { enabledAuthStrategies?: AuthStrategy[]; enabledOAuthProviders?: OAuthProvider[]; selfRegistration?: boolean };
+type ConfigOverride = { enabledAuthMethods?: AuthMethod[]; enabledOAuthProviders?: OAuthProvider[]; selfRegistration?: boolean };
 
 /** Empties the auth tables and every table that references them, and resets the mock enforcers. */
 export async function clearDatabase() {

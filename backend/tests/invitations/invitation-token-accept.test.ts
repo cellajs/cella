@@ -28,7 +28,7 @@ import { createInvitation, readMembersAs } from './helpers';
 
 const invitedEmail = 'invited-address@example.com';
 
-setTestConfig({ enabledAuthStrategies: ['passkey', 'magic'], selfRegistration: true });
+setTestConfig({ enabledAuthMethods: ['passkey', 'magic'], selfRegistration: true });
 
 assumeMembersReadPeople();
 

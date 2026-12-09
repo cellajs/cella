@@ -6,7 +6,7 @@ import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { defaultRestrictions } from '#/modules/tenants/tenant-restrictions';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
-import { markEmailVerified } from '#/modules/user/operations/email-proof';
+import { markEmailProven } from '#/modules/user/operations/email-proof';
 import { getIsoDate } from '#/utils/iso-date';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
 import { createTestOrganization, createTestSession, createTestUser, emailsTo, expectRefusal } from '../helpers';
@@ -15,7 +15,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 type PendingList = { results: { id: string; email: string }[]; totalSize: number };
 
@@ -101,7 +101,7 @@ describe('Rejected invitations', async () => {
     await markDeclined(declined.inactiveMembership.id);
     const pending = await createInvitation({ organization: await createTestOrganization(), email: owner.email, createdBy: owner.id });
 
-    expect(await markEmailVerified({ var: { db } }, { userId: owner.id, email: owner.email, via: 'magic' })).toBe(true);
+    expect(await markEmailProven({ var: { db } }, { userId: owner.id, email: owner.email, via: 'magic' })).toBe(true);
 
     const boundUserOf = async (id: string) =>
       (await db.select({ userId: invitationsTable.userId }).from(invitationsTable).where(eq(invitationsTable.id, id)))[0]?.userId;

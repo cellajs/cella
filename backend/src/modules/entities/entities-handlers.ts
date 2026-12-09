@@ -56,7 +56,7 @@ function releaseAdmission(userId: string): void {
 app.openapi(entityRoutes.getMyStream, async (ctx) => {
   const { user, memberships, isSystemAdmin, session } = ctx.var;
   // A memberless stream carries its user topic alone.
-  const isOutsider = session.authStrategy === 'anonymous' || memberships.length === 0;
+  const isOutsider = session.authMethod === 'anonymous' || memberships.length === 0;
 
   const admitted = admittedStreams.get(user.id) ?? 0;
   if (

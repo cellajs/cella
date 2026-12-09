@@ -1,7 +1,7 @@
 import '#/lib/tracing';
 import { sql } from 'drizzle-orm';
 import pc from 'picocolors';
-import { type AppServiceConfig, appConfig, isStrategyEnabled } from 'shared';
+import { type AppServiceConfig, appConfig, isAuthMethodEnabled } from 'shared';
 import { setupGracefulShutdown } from 'shared/service/service-lifecycle';
 import { registerOpenApiDocs, writeOpenApiCache } from '#/core/openapi-registration';
 import { baseDb } from '#/db/db';
@@ -22,8 +22,8 @@ import { timestamp } from '#/utils/console';
 otel.start();
 otel.verifyConnection();
 
-if (isStrategyEnabled('lti')) validateBroughtAlongRolesOpenNothing();
-if (isStrategyEnabled('lti') || isStrategyEnabled('sso')) validateLeastRoleAdministersNothing();
+if (isAuthMethodEnabled('lti')) validateBroughtAlongRolesOpenNothing();
+if (isAuthMethodEnabled('lti') || isAuthMethodEnabled('sso')) validateLeastRoleAdministersNothing();
 
 let server: ReturnType<typeof servePublic> | undefined;
 let internalListener: ReturnType<typeof serveInternal> | undefined;

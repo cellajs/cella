@@ -51,7 +51,7 @@ await db.insert(sessionsTable).values({
   userId: owner.userId,
   deviceName,
   kind: 'regular',
-  authStrategy: countingFactorMethods().find((method) => held?.[method]) ?? 'magic',
+  authMethod: countingFactorMethods().find((method) => held?.[method]) ?? 'magic',
   createdAt: now,
   expiresAt: new Date(Date.now() + hours * 60 * 60 * 1000).toISOString(),
 });

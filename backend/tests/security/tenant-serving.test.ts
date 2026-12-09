@@ -19,7 +19,7 @@ import { createAppClient } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 import { asSession, cancelOpenStreams, expectClosedWith, expectStillOpen, openStream } from './session-helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 // An upload token needs uploads on, and an app's config may turn them off.
 overrideConfig(appConfig.has, { uploads: true });
 assumeMembersReadPeople();

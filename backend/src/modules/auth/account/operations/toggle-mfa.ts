@@ -42,7 +42,7 @@ export async function toggleMfaOp(ctx: Context<Env>, mfaRequired: boolean) {
   if (updatedUser.mfaRequired && factor) {
     // The mfa session's cookie overwrites this session's: one Set-Cookie per name (RFC 6265bis 4.1.1).
     // This session is revoked already: a sign-in that throws (a system admin outside the allowlist) clears its cookie.
-    await setUserSession(ctx, user, session.authStrategy, 'mfa', { steppedUpVia: factor, connectionId: session.connectionId }).catch((err) => {
+    await setUserSession(ctx, user, session.authMethod, 'mfa', { steppedUpVia: factor, connectionId: session.connectionId }).catch((err) => {
       deleteAuthCookie(ctx, 'session');
       throw err;
     });

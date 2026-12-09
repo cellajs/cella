@@ -13,7 +13,7 @@ import { softwarePasskey } from '../software-passkey';
 import { createAppClient } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 afterEach(async () => {
   await clearDatabase();
@@ -39,7 +39,7 @@ describe('Passkey Authentication', async () => {
     it("should list the account's passkeys for an MFA challenge", async () => {
       const { user } = await userWithPasskey();
       const second = await insertPasskey(user);
-      const mfaCookie = authCookie('confirm-mfa', await createMfaToken(user));
+      const mfaCookie = authCookie('mfa-challenge', await createMfaToken(user));
 
       const { credentialIds } = await passkeyChallenge('mfa', mfaCookie);
       expect(credentialIds).toHaveLength(2);
@@ -51,7 +51,7 @@ describe('Passkey Authentication', async () => {
       await db.update(usersTable).set({ mfaRequired: true }).where(eq(usersTable.id, user.id));
 
       const { response: res, error } = await call(generatePasskeyChallenge, { body: { purpose: 'mfa' }, headers: defaultHeaders });
-      await expectRefusal({ response: res, error }, 401, 'confirm-mfa_not_found');
+      await expectRefusal({ response: res, error }, 401, 'mfa-challenge_not_found');
     });
   });
 

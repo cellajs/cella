@@ -11,7 +11,7 @@ export const authSsoRoutes = createXRoutes(['auth', 'cella'], {
   getSsoEntry: xRoute({
     method: 'get',
     path: '/sso/connections/{connectionId}',
-    xEnabledBy: { strategy: 'sso' },
+    xEnabledBy: { authMethod: 'sso' },
     xGuard: [publicGuard],
     summary: 'Get an SSO entry',
     description:
@@ -22,7 +22,7 @@ export const authSsoRoutes = createXRoutes(['auth', 'cella'], {
   startSso: xRoute({
     method: 'get',
     path: '/sso/connections/{connectionId}/start',
-    xEnabledBy: { strategy: 'sso' },
+    xEnabledBy: { authMethod: 'sso' },
     xGuard: [publicGuard],
     summary: 'Sign in through an institution',
     description:
@@ -33,7 +33,7 @@ export const authSsoRoutes = createXRoutes(['auth', 'cella'], {
   startSsoFederation: xRoute({
     method: 'get',
     path: '/sso/federations/{federation}/start',
-    xEnabledBy: { strategy: 'sso' },
+    xEnabledBy: { authMethod: 'sso' },
     xGuard: [publicGuard],
     summary: 'Sign in through a federation',
     description:
@@ -44,7 +44,7 @@ export const authSsoRoutes = createXRoutes(['auth', 'cella'], {
   ssoCallback: xRoute({
     method: 'get',
     path: '/sso/callback',
-    xEnabledBy: { strategy: 'sso' },
+    xEnabledBy: { authMethod: 'sso' },
     xGuard: [publicGuard],
     xRateLimiter: [tokenLimiter('sso')],
     summary: 'Callback for SSO',
@@ -56,7 +56,7 @@ export const authSsoRoutes = createXRoutes(['auth', 'cella'], {
   sendSsoRecoveryLink: xRoute({
     method: 'post',
     path: '/send-sso-recovery-link',
-    xEnabledBy: { strategy: 'sso' },
+    xEnabledBy: { authMethod: 'sso' },
     xGuard: [publicGuard],
     xRateLimiter: [spamLimiter],
     middleware: requireNoBot,

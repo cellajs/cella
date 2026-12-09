@@ -117,7 +117,7 @@ else checkAppShape();
 
 if (failed && mode === 'template') {
   console.error('\nThe repo does not typecheck or pass as a new app: see the output above. Usual cause: code that reads a');
-  console.error('sign-in method or a federation the template config leaves out. Ask `isStrategyEnabled` for a method.');
+  console.error('sign-in method or a federation the template config leaves out. Ask `isAuthMethodEnabled` for a method.');
   process.exit(1);
 }
 if (failed) {

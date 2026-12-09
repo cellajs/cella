@@ -1,7 +1,7 @@
 import { useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { appConfig, type EnabledOAuthProvider, isStrategyEnabled } from 'shared';
+import { appConfig, type EnabledOAuthProvider, isAuthMethodEnabled } from 'shared';
 import type { BaseOAuthProviders } from 'shared/config-builder/types';
 import { safeRedirectPath } from 'shared/utils/safe-redirect-path';
 import { useEventListener } from '~/hooks/use-event-listener';
@@ -62,7 +62,7 @@ export function useOAuthAlternatives(authStep: AuthStep): AuthAlternative[] {
     window.location.assign(`${appConfig.apiAuthUrl}/${provider}?${params}`);
   };
 
-  if (!isStrategyEnabled('oauth')) return [];
+  if (!isAuthMethodEnabled('oauth')) return [];
 
   return enabledOAuthProviders.map(({ id, name, icon }) => ({
     id,

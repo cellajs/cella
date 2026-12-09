@@ -28,7 +28,7 @@ const tenantColumns = pick(tenantsTable, [
   'statusChangedAt',
   'expiresAt',
   'restrictions',
-  'authStrategies',
+  'authMethods',
   'createdBy',
   'createdAt',
   'updatedAt',

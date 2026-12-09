@@ -1783,7 +1783,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -1837,7 +1837,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -1898,7 +1898,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -2326,7 +2326,7 @@
                   "type": ["string", "null"],
                   "maxLength": 255
                 },
-                "authStrategy": {
+                "authMethod": {
                   "type": "string",
                   "enum": ["github", "google", "microsoft", "passkey", "totp", "email", "magic", "anonymous", "lti", "surfconext"]
                 },
@@ -2391,7 +2391,7 @@
                 "deviceType",
                 "deviceOs",
                 "browser",
-                "authStrategy",
+                "authMethod",
                 "connectionId",
                 "ipHash",
                 "ipSubnetHash",
@@ -2477,7 +2477,7 @@
               "deviceType": "desktop",
               "deviceOs": "macOS",
               "browser": "Edge",
-              "authStrategy": "passkey",
+              "authMethod": "passkey",
               "connectionId": null,
               "ipHash": null,
               "ipSubnetHash": null,
@@ -2680,7 +2680,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -2734,7 +2734,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -2795,7 +2795,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -2815,10 +2815,10 @@
           },
           "status": {
             "type": "string",
-            "enum": ["draft", "building", "ready", "failed"],
-            "description": "`draft` until a volume starts, `building` while one packs, `ready` once every volume is stored, `failed` once one is not."
+            "enum": ["pending", "building", "ready", "failed"],
+            "description": "`pending` until a volume starts, `building` while one packs, `ready` once every volume is stored, `failed` once one is not."
           },
-          "scope": {
+          "channel": {
             "type": "object",
             "properties": {
               "entityType": {
@@ -2842,7 +2842,7 @@
             "items": {
               "type": "object",
               "properties": {
-                "state": {
+                "status": {
                   "type": "string",
                   "enum": ["pending", "starting", "uploading", "stored", "failed"]
                 },
@@ -2866,7 +2866,7 @@
                   "type": ["string", "null"]
                 }
               },
-              "required": ["state", "fileCount", "textCount", "filesMissing", "bytes", "failure", "startedAt"]
+              "required": ["status", "fileCount", "textCount", "filesMissing", "bytes", "failure", "startedAt"]
             },
             "description": "One zip each, in order: volume `n` is index `n - 1`. `bytes` is the planned size until the zip is stored, then its stored size; `failure` names why that volume failed, and `startedAt` when its start began."
           },
@@ -2930,7 +2930,7 @@
           "deletedBy",
           "seq",
           "status",
-          "scope",
+          "channel",
           "volumes",
           "bucketName",
           "keys",
@@ -2975,14 +2975,14 @@
           "seq": 206,
           "organizationId": "14f5eee7-9e4b-49d6-89cc-ed86f7025285",
           "status": "ready",
-          "scope": {
+          "channel": {
             "entityType": "organization",
             "id": "14f5eee7-9e4b-49d6-89cc-ed86f7025285",
             "name": "Corwin - Huels"
           },
           "volumes": [
             {
-              "state": "stored",
+              "status": "stored",
               "fileCount": 29,
               "textCount": 12,
               "filesMissing": 0,
@@ -3377,7 +3377,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -3428,7 +3428,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -3582,7 +3582,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -3633,7 +3633,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -3827,7 +3827,7 @@
               },
               "kind": {
                 "type": "string",
-                "enum": ["service"]
+                "enum": ["service_account"]
               },
               "slug": {
                 "type": "null"
@@ -4092,7 +4092,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -4146,7 +4146,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -4355,7 +4355,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -4409,7 +4409,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -4868,7 +4868,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -4922,7 +4922,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -5067,7 +5067,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -5274,7 +5274,7 @@
             },
             "required": ["quotas", "rateLimits", "allowUnregisteredClients"]
           },
-          "authStrategies": {
+          "authMethods": {
             "type": "array",
             "items": {
               "type": "string",
@@ -5322,7 +5322,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -5376,7 +5376,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -5421,7 +5421,7 @@
           "statusChangedAt",
           "expiresAt",
           "restrictions",
-          "authStrategies",
+          "authMethods",
           "createdAt",
           "createdBy",
           "updatedAt",
@@ -5452,7 +5452,7 @@
             },
             "allowUnregisteredClients": false
           },
-          "authStrategies": [],
+          "authMethods": [],
           "createdBy": {
             "id": "75b8af80-b170-4f44-867f-4d401a4d1e6a",
             "kind": "user",
@@ -5623,7 +5623,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -5677,7 +5677,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -8731,7 +8731,7 @@
                             "type": ["string", "null"],
                             "maxLength": 255
                           },
-                          "authStrategy": {
+                          "authMethod": {
                             "type": "string",
                             "enum": ["github", "google", "microsoft", "passkey", "totp", "email", "magic", "anonymous", "lti", "surfconext"]
                           },
@@ -8789,7 +8789,7 @@
                           "deviceType",
                           "deviceOs",
                           "browser",
-                          "authStrategy",
+                          "authMethod",
                           "connectionId",
                           "ipHash",
                           "ipSubnetHash",
@@ -8990,7 +8990,7 @@
         "summary": "Send magic link",
         "description": "Sends a magic link sign-in email to the specified address. Returns 204 whether or not the address has an account. An account whose organization requires its institution's sign-in gets an email pointing there; only a browser that signed in to that account gets 403 `sso_required` instead.",
         "x-enabled-by": {
-          "strategy": "magic"
+          "authMethod": "magic"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["magicLinkLimiter", "recognizedMagicLinkLimiter", "spamLimiter"],
@@ -9047,7 +9047,7 @@
         "summary": "Get held magic link",
         "description": "For a magic link opened in a browser that did not request it: the address it signs in, so the holder can recognize the account before confirming.",
         "x-enabled-by": {
-          "strategy": "magic"
+          "authMethod": "magic"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["tokenLimiter"],
@@ -9088,7 +9088,7 @@
         "summary": "Confirm magic link",
         "description": "Signs in with the magic link this browser holds, confirmed from the app page. A form post from the app origin; redirects like opening the link.",
         "x-enabled-by": {
-          "strategy": "magic"
+          "authMethod": "magic"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["tokenLimiter"],
@@ -9137,7 +9137,7 @@
         "summary": "Generate TOTP key",
         "description": "Generates a new TOTP key for current user and returns a provisioning URI and Base32 manual key.",
         "x-enabled-by": {
-          "strategy": "totp"
+          "authMethod": "totp"
         },
         "x-guard": ["userGuard", "stepUpEnrollGuard"],
         "x-rate-limiter": ["pointsLimiter"],
@@ -9195,7 +9195,7 @@
         "summary": "Set TOTP",
         "description": "Confirms TOTP setup by verifying a code from the authenticator app for the first time. On success, TOTP is registered for current user.",
         "x-enabled-by": {
-          "strategy": "totp"
+          "authMethod": "totp"
         },
         "x-guard": ["userGuard", "stepUpEnrollGuard"],
         "x-rate-limiter": ["pointsLimiter"],
@@ -9283,7 +9283,7 @@
         "summary": "Verify TOTP",
         "description": "Validates the TOTP code and completes TOTP based authentication.",
         "x-enabled-by": {
-          "strategy": "totp"
+          "authMethod": "totp"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["totpVerificationLimiter"],
@@ -9354,7 +9354,7 @@
         "summary": "Create passkey",
         "description": "Register a passkey for passwordless authentication by verifying a signed challenge and linking it to the current user. Multiple passkeys can be created for different devices/browsers.",
         "x-enabled-by": {
-          "strategy": "passkey"
+          "authMethod": "passkey"
         },
         "x-guard": ["userGuard", "stepUpEnrollGuard"],
         "x-rate-limiter": ["pointsLimiter"],
@@ -9578,7 +9578,7 @@
         "summary": "Generate passkey challenge",
         "description": "Starts the passkey registration or authentication flow by generating a challenge tied to this device.",
         "x-enabled-by": {
-          "strategy": "passkey"
+          "authMethod": "passkey"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["passkeyChallengeLimiter"],
@@ -9673,7 +9673,7 @@
         "summary": "Verify passkey",
         "description": "Validates the signed challenge and completes passkey based authentication.",
         "x-enabled-by": {
-          "strategy": "passkey"
+          "authMethod": "passkey"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["tokenLimiter"],
@@ -9789,7 +9789,7 @@
         "summary": "Start connecting a provider",
         "description": "Ties this browser's next provider sign-in with `kind=connect` to the current user, for ten minutes and once: the provider's callback connects the provider account to the user that started it. Call it right before sending the browser to the provider.",
         "x-enabled-by": {
-          "strategy": "oauth"
+          "authMethod": "oauth"
         },
         "x-guard": ["userGuard", "stepUpGuard"],
         "x-rate-limiter": ["pointsLimiter"],
@@ -9829,7 +9829,7 @@
         "summary": "Authenticate with GitHub",
         "description": "Starts OAuth authentication with GitHub. Can be used for account connection, email verification, invitation process, defaults to authentication.",
         "x-enabled-by": {
-          "strategy": "oauth",
+          "authMethod": "oauth",
           "provider": "github"
         },
         "x-guard": ["publicGuard"],
@@ -9887,7 +9887,7 @@
         "summary": "Authenticate with Google",
         "description": "Starts OAuth authentication with Google. Can be used for account connection, email verification, invitation process, defaults to authentication.",
         "x-enabled-by": {
-          "strategy": "oauth",
+          "authMethod": "oauth",
           "provider": "google"
         },
         "x-guard": ["publicGuard"],
@@ -9945,7 +9945,7 @@
         "summary": "Authenticate with Microsoft",
         "description": "Starts OAuth authentication with Microsoft. Can be used for account connection, email verification, invitation process, defaults to authentication.",
         "x-enabled-by": {
-          "strategy": "oauth",
+          "authMethod": "oauth",
           "provider": "microsoft"
         },
         "x-guard": ["publicGuard"],
@@ -10003,7 +10003,7 @@
         "summary": "Callback for GitHub",
         "description": "Handles GitHub OAuth callback, retrieves user identity, and establishes a session or links account.",
         "x-enabled-by": {
-          "strategy": "oauth",
+          "authMethod": "oauth",
           "provider": "github"
         },
         "x-guard": ["publicGuard"],
@@ -10105,7 +10105,7 @@
         "summary": "Callback for Google",
         "description": "Handles Google OAuth callback, retrieves user identity, and establishes a session or links account.",
         "x-enabled-by": {
-          "strategy": "oauth",
+          "authMethod": "oauth",
           "provider": "google"
         },
         "x-guard": ["publicGuard"],
@@ -10207,7 +10207,7 @@
         "summary": "Callback for Microsoft",
         "description": "Handles Microsoft OAuth callback, retrieves user identity, and establishes a session or links account.",
         "x-enabled-by": {
-          "strategy": "oauth",
+          "authMethod": "oauth",
           "provider": "microsoft"
         },
         "x-guard": ["publicGuard"],
@@ -10309,7 +10309,7 @@
         "summary": "Get an SSO entry",
         "description": "What the entry page of an institution's sign-in shows: the organization, the institution and whether sign-in is active. Public by the connection id, the link an institution shares with its members.",
         "x-enabled-by": {
-          "strategy": "sso"
+          "authMethod": "sso"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -10429,7 +10429,7 @@
         "summary": "Sign in through an institution",
         "description": "Sends the browser to the connection's federation, pinned to the institution's identity providers, so its own picker is skipped. `kind=connect` connects the institution account to the signed-in user instead; other types are refused.",
         "x-enabled-by": {
-          "strategy": "sso"
+          "authMethod": "sso"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -10501,7 +10501,7 @@
         "summary": "Sign in through a federation",
         "description": "Sends the browser to the federation without naming an institution: the federation's own picker lists the connected ones, and the callback finds the connection by the institution the sign-in asserts.",
         "x-enabled-by": {
-          "strategy": "sso"
+          "authMethod": "sso"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -10571,7 +10571,7 @@
         "summary": "Callback for SSO",
         "description": "The redirect URI registered at every federation. Verifies the tokens, asserts the institution against the connection, signs the user in (creating the account and its membership on a first sign-in) or links the identity, and redirects to the frontend.",
         "x-enabled-by": {
-          "strategy": "sso"
+          "authMethod": "sso"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["tokenLimiter"],
@@ -10672,7 +10672,7 @@
         "summary": "Send an SSO recovery link",
         "description": "For a browser whose institution sign-in was refused because an account already holds the asserted address or the institution does not prove it: emails a magic link to that address, which returns to the account page to connect the institution account. Takes no input; the browser holds the offer for ten minutes and spends it by asking.",
         "x-enabled-by": {
-          "strategy": "sso"
+          "authMethod": "sso"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["spamLimiter"],
@@ -10716,7 +10716,7 @@
         "summary": "Register at an LTI platform",
         "description": "The registration link an organization admin pastes into an LTI platform, which opens it in a frame (LTI Dynamic Registration). Checks the one-use link, the tenant's quota of LTI connections and the configuration's address, then spends the link, reads the platform's OpenID configuration, registers the app as an LTI tool and stores the connection for the link's tenant. A refusal before the link is spent leaves it usable. Any LTI platform may frame the page, which holds no session.",
         "x-enabled-by": {
-          "strategy": "lti"
+          "authMethod": "lti"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -10785,7 +10785,7 @@
         "summary": "Start an LTI launch",
         "description": "A platform's login initiation for a launch (LTI 1.3, OIDC third-party login), as a GET or a form post into a frame of the platform's page; the page refuses outside a frame. Finds the active LTI connection by issuer and client id, stores a one-use nonce and answers a page that keeps the nonce's value in the frame's own storage, or in platform storage when the frame keeps nothing and the platform names a storage frame, then goes on to the platform's authorization endpoint. Its page may be framed by the origin of the platform's authorization endpoint and the origin of the platform's own pages its registration recorded; a refusal, text only, by any page.",
         "x-enabled-by": {
-          "strategy": "lti"
+          "authMethod": "lti"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["ltiLoginLimiter"],
@@ -10890,7 +10890,7 @@
         "summary": "Start an LTI launch by form post",
         "description": "A platform's login initiation for a launch (LTI 1.3, OIDC third-party login), as a GET or a form post into a frame of the platform's page; the page refuses outside a frame. Finds the active LTI connection by issuer and client id, stores a one-use nonce and answers a page that keeps the nonce's value in the frame's own storage, or in platform storage when the frame keeps nothing and the platform names a storage frame, then goes on to the platform's authorization endpoint. Its page may be framed by the origin of the platform's authorization endpoint and the origin of the platform's own pages its registration recorded; a refusal, text only, by any page. A cross-site form post by design: the CSRF check leaves it out.",
         "x-enabled-by": {
-          "strategy": "lti"
+          "authMethod": "lti"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["ltiLoginLimiter"],
@@ -10984,7 +10984,7 @@
         "summary": "Receive an LTI launch",
         "description": "The launch address a platform posts the ID token to, cross-site by design: the CSRF check leaves it out. Acts on nothing: answers a page that reads the login's value back from the frame's own storage, or else from platform storage, accepting an answer from the platform's origin alone, and posts it with the ID token and the state to the finish route. The page refuses outside a frame.",
         "x-enabled-by": {
-          "strategy": "lti"
+          "authMethod": "lti"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["ltiLaunchLimiter"],
@@ -11049,7 +11049,7 @@
         "summary": "Get LTI key set",
         "description": "The key set of one LTI connection, the `jwks_uri` the app registered at its platform: the public halves of the connection's own keys, which sign the client assertions the app sends that platform alone. It holds one key, and two while the key rotates: the next key is published days before it signs, and the key it replaces stays days after. It answers from before the platform answers the registration until the connection is deleted, and a platform may keep it five minutes. A connection without a key that decrypts answers 404.",
         "x-enabled-by": {
-          "strategy": "lti"
+          "authMethod": "lti"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["ltiKeySetLimiter"],
@@ -11151,7 +11151,7 @@
         "summary": "Finish an LTI launch",
         "description": "Posted same-origin by the launch page; a request the browser does not mark same-origin is refused. Checks the ID token in the order of the 1EdTech Security Framework and spends the login's nonce with the value the frame kept. Maps the launch's context to a channel, finds or creates the person by the platform's issuer and user id and applies the mapped role there. A launch without a context, or with one the app maps to no channel (by default one whose types name no course or group, such as a Canvas account), signs in only a person known here as a member of the organization, and adds no membership, role or seat. Then it keeps the browser key in a partitioned cookie, set at the first launch on the platform's site and kept by later ones, and redirects to the channel's embedded page with a one-use code for the embedded session in the address fragment. Refusals answer a page naming why.",
         "x-enabled-by": {
-          "strategy": "lti"
+          "authMethod": "lti"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["ltiLaunchLimiter"],
@@ -11226,7 +11226,7 @@
         "summary": "Redeem an LTI handoff",
         "description": "Posted by the embedded page a finished launch opened, with the code from its address fragment. Spends the hand-over and only then starts the embedded session, answering its token, which the page keeps in memory alone and sends with every request. The code works once, for two minutes, only beside the browser key cookie the launch set and while its LTI connection is active: a second redemption, another browser, another platform's site and a deleted or disabled connection get a 401. A system admin outside the addresses allowed for system access gets a 403, as at any sign-in.",
         "x-enabled-by": {
-          "strategy": "lti"
+          "authMethod": "lti"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["ltiLaunchLimiter"],
@@ -11476,7 +11476,7 @@
         "summary": "Get a step-up passkey challenge",
         "description": "Issues a passkey challenge for a step-up of this session, tied to the current user, with the user's passkeys to offer. Only a step-up answers it.",
         "x-enabled-by": {
-          "strategy": "passkey"
+          "authMethod": "passkey"
         },
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["passkeyChallengeLimiter"],
@@ -11578,7 +11578,7 @@
         "summary": "Get LTI contexts",
         "description": "The contexts of the LTI connections of the organization's tenant, or of the one `connectionId` names, that a launch mapped to one of the organization's channels the caller can read, each with how its last member import ran. Requires permission to update the organization.",
         "x-enabled-by": {
-          "strategy": "lti"
+          "authMethod": "lti"
         },
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -11984,14 +11984,14 @@
                       "seq": 425,
                       "organizationId": "10af2a4b-700b-463f-920b-c295d29966a0",
                       "status": "ready",
-                      "scope": {
+                      "channel": {
                         "entityType": "organization",
                         "id": "10af2a4b-700b-463f-920b-c295d29966a0",
                         "name": "Daugherty Inc"
                       },
                       "volumes": [
                         {
-                          "state": "stored",
+                          "status": "stored",
                           "fileCount": 28,
                           "textCount": 19,
                           "filesMissing": 0,
@@ -12043,14 +12043,14 @@
                       "seq": 179,
                       "organizationId": "80cc1edd-9017-4e5b-949f-b1c3cc0f3df8",
                       "status": "ready",
-                      "scope": {
+                      "channel": {
                         "entityType": "organization",
                         "id": "80cc1edd-9017-4e5b-949f-b1c3cc0f3df8",
                         "name": "Larkin LLC"
                       },
                       "volumes": [
                         {
-                          "state": "stored",
+                          "status": "stored",
                           "fileCount": 11,
                           "textCount": 16,
                           "filesMissing": 0,
@@ -12164,7 +12164,7 @@
         "operationId": "createBundle",
         "tags": ["bundles", "cella", "product"],
         "summary": "Create bundle",
-        "description": "Creates a bundle as a draft of pending volumes, within the tenant quota and the caller's own cap of live bundles. Its scope is the organization or one of its channels the caller reads. The client then starts each volume with `startBundleVolume`. A create sent again with the same id answers with the row the first attempt created.",
+        "description": "Creates a pending bundle of pending volumes, within the tenant quota and the caller's own cap of live bundles. Its channel is the organization or one of its channels the caller reads. The client then starts each volume with `startBundleVolume`. A create sent again with the same id answers with the row the first attempt created.",
         "x-enabled-by": {
           "product": "bundle"
         },
@@ -12197,7 +12197,7 @@
               "example": {
                 "id": "00b65275-3a8e-4e7b-bd6e-3c642a83da58",
                 "name": "Hammes Inc export",
-                "scope": {
+                "channel": {
                   "entityType": "organization",
                   "id": "14f5eee7-9e4b-49d6-89cc-ed86f7025285",
                   "name": "Corwin - Huels"
@@ -12224,7 +12224,7 @@
                     "maxLength": 255,
                     "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$"
                   },
-                  "scope": {
+                  "channel": {
                     "type": "object",
                     "properties": {
                       "entityType": {
@@ -12261,7 +12261,7 @@
                     "$ref": "#/components/schemas/StxBase"
                   }
                 },
-                "required": ["id", "name", "scope", "volumeCount", "fileCount", "totalBytes", "stx"]
+                "required": ["id", "name", "channel", "volumeCount", "fileCount", "totalBytes", "stx"]
               }
             }
           }
@@ -16438,7 +16438,7 @@
                         "status": "pending",
                         "statusChangedAt": "2024-12-28T23:38:29.815Z",
                         "declinedAt": null,
-                        "mailedAt": "2024-12-28T23:38:29.815Z",
+                        "emailedAt": "2024-12-28T23:38:29.815Z",
                         "createdAt": "2024-12-28T23:38:29.815Z",
                         "createdBy": {
                           "id": "a2b7f811-e985-4793-81c9-a4e4da1ba9e1",
@@ -16477,7 +16477,7 @@
                         "status": "pending",
                         "statusChangedAt": "2024-11-12T07:37:16.970Z",
                         "declinedAt": null,
-                        "mailedAt": "2024-11-12T07:37:16.970Z",
+                        "emailedAt": "2024-11-12T07:37:16.970Z",
                         "createdAt": "2024-11-12T07:37:16.970Z",
                         "createdBy": {
                           "id": "ea83c39c-9b30-4346-97b5-282392a9850e",
@@ -16557,7 +16557,7 @@
                                       },
                                       "kind": {
                                         "type": "string",
-                                        "enum": ["service"]
+                                        "enum": ["service_account"]
                                       },
                                       "slug": {
                                         "type": "null"
@@ -16608,7 +16608,7 @@
                               "declinedAt": {
                                 "type": ["string", "null"]
                               },
-                              "mailedAt": {
+                              "emailedAt": {
                                 "type": ["string", "null"]
                               },
                               "organizationId": {
@@ -16631,7 +16631,7 @@
                               "status",
                               "statusChangedAt",
                               "declinedAt",
-                              "mailedAt",
+                              "emailedAt",
                               "organizationId"
                             ],
                             "description": "An invitation to join a channel that is not accepted yet: the invited email, the role and who invited. It becomes a membership once accepted; the signed-in user's invitations list it with the channel it is for.",
@@ -16645,7 +16645,7 @@
                               "status": "pending",
                               "statusChangedAt": "2024-02-25T07:27:39.959Z",
                               "declinedAt": null,
-                              "mailedAt": "2024-02-25T07:27:39.959Z",
+                              "emailedAt": "2024-02-25T07:27:39.959Z",
                               "createdAt": "2024-02-25T07:27:39.959Z",
                               "createdBy": {
                                 "id": "286daa14-6e23-4676-90b4-1371509433c5",
@@ -18404,7 +18404,7 @@
                       "role": "member",
                       "status": "pending",
                       "createdAt": "2024-11-21T01:19:53.533Z",
-                      "mailedAt": "2024-11-21T01:19:53.533Z",
+                      "emailedAt": "2024-11-21T01:19:53.533Z",
                       "linkExpiresAt": "2024-11-21T01:19:53.533Z",
                       "createdBy": {
                         "id": "617f1449-7605-4cc9-8f52-1e3f100f6db2",
@@ -18420,7 +18420,7 @@
                       "role": "member",
                       "status": "pending",
                       "createdAt": "2024-10-29T04:35:17.725Z",
-                      "mailedAt": "2024-10-29T04:35:17.725Z",
+                      "emailedAt": "2024-10-29T04:35:17.725Z",
                       "linkExpiresAt": "2024-10-29T04:35:17.725Z",
                       "createdBy": {
                         "id": "ba7cf4de-5ede-48cc-9fef-453bf074c2ef",
@@ -18461,7 +18461,7 @@
                           "createdAt": {
                             "type": "string"
                           },
-                          "mailedAt": {
+                          "emailedAt": {
                             "type": ["string", "null"]
                           },
                           "linkExpiresAt": {
@@ -18471,7 +18471,7 @@
                             "$ref": "#/components/schemas/ActorRef"
                           }
                         },
-                        "required": ["id", "email", "role", "status", "createdAt", "mailedAt", "linkExpiresAt", "createdBy"]
+                        "required": ["id", "email", "role", "status", "createdAt", "emailedAt", "linkExpiresAt", "createdBy"]
                       }
                     },
                     "nextPageToken": {
@@ -23253,7 +23253,7 @@
                         },
                         "allowUnregisteredClients": false
                       },
-                      "authStrategies": [],
+                      "authMethods": [],
                       "createdBy": {
                         "id": "99a36819-e0f2-470b-88d0-2f92a164c4d7",
                         "kind": "user",
@@ -23295,7 +23295,7 @@
                         },
                         "allowUnregisteredClients": false
                       },
-                      "authStrategies": [],
+                      "authMethods": [],
                       "createdBy": {
                         "id": "d296abdd-ef82-40aa-a7f0-4fba2ed8a6dc",
                         "kind": "user",
@@ -23464,7 +23464,7 @@
                     "type": "string",
                     "enum": ["active", "suspended", "deleted"]
                   },
-                  "authStrategies": {
+                  "authMethods": {
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -23653,7 +23653,7 @@
                     "type": "string",
                     "enum": ["active", "suspended", "deleted"]
                   },
-                  "authStrategies": {
+                  "authMethods": {
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -23905,7 +23905,7 @@
                     },
                     "allowUnregisteredClients": false
                   },
-                  "authStrategies": [],
+                  "authMethods": [],
                   "createdBy": {
                     "id": "5e502393-1195-4f13-8bcb-05c6902a0d1c",
                     "kind": "user",
@@ -23957,7 +23957,7 @@
                     },
                     "allowUnregisteredClients": false
                   },
-                  "authStrategies": [],
+                  "authMethods": [],
                   "createdBy": {
                     "id": "5e502393-1195-4f13-8bcb-05c6902a0d1c",
                     "kind": "user",
@@ -24009,7 +24009,7 @@
         "summary": "Get connections",
         "description": "The tenant's connections: the institutions whose members sign in to its organization through an SSO federation. System admin access required.",
         "x-enabled-by": {
-          "strategy": "sso"
+          "authMethod": "sso"
         },
         "x-guard": ["userGuard", "sysAdminGuard", "tenantGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -24147,7 +24147,7 @@
         "summary": "Create connection",
         "description": "Connects an institution to the tenant: the federation it signs in through, its domains and its IdP entity ids. Starts `pending` until the institution activated the service at the federation; one SSO connection per tenant, and a domain belongs to one connection.",
         "x-enabled-by": {
-          "strategy": "sso"
+          "authMethod": "sso"
         },
         "x-guard": ["userGuard", "sysAdminGuard", "tenantGuard"],
         "x-rate-limiter": ["pointsLimiter"],
@@ -24270,7 +24270,7 @@
         "summary": "Update connection",
         "description": "Changes the name, domains, IdP entity ids, status or provisioning of a connection; the federation stays what it was.",
         "x-enabled-by": {
-          "strategy": "sso"
+          "authMethod": "sso"
         },
         "x-guard": ["userGuard", "sysAdminGuard", "tenantGuard"],
         "x-rate-limiter": ["pointsLimiter"],
@@ -24447,7 +24447,7 @@
         "summary": "Delete connection",
         "description": "Removes a connection and ends every session that came through it. Identities that came through it keep their rows; members stay members.",
         "x-enabled-by": {
-          "strategy": "sso"
+          "authMethod": "sso"
         },
         "x-guard": ["userGuard", "sysAdminGuard", "tenantGuard"],
         "x-rate-limiter": ["pointsLimiter"],
@@ -24505,7 +24505,7 @@
         "summary": "Get LTI connections",
         "description": "The LTI platforms the app is registered at for the organization's tenant. Requires permission to update the organization.",
         "x-enabled-by": {
-          "strategy": "lti"
+          "authMethod": "lti"
         },
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -24662,7 +24662,7 @@
         "summary": "Create LTI registration link",
         "description": "A one-use link to paste into an LTI platform's Dynamic Registration. Whoever opens it first registers the platform's connection for the organization's tenant, so it is answered once and only its hash is stored. Requires permission to update the organization.",
         "x-enabled-by": {
-          "strategy": "lti"
+          "authMethod": "lti"
         },
         "x-guard": ["userGuard", "tenantGuard", "orgGuard", "stepUpFactorGuard"],
         "x-rate-limiter": ["pointsLimiter"],
@@ -24742,7 +24742,7 @@
         "summary": "Delete LTI connection",
         "description": "Removes an LTI connection: its platform launches the app no more, and every session its launches started ends. Identities that came through it keep their rows; members stay members.",
         "x-enabled-by": {
-          "strategy": "lti"
+          "authMethod": "lti"
         },
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["pointsLimiter"],

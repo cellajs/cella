@@ -5,12 +5,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { mailer } from '#/lib/mailer';
 import { actorsTable } from '#/modules/actors/actors-db';
+import type { AuthMethod } from '#/modules/auth/core/auth-methods';
 import { devicesTable } from '#/modules/auth/core/devices/devices-db';
 import { recordDevice } from '#/modules/auth/core/devices/operations/record-device';
 import { sendNewSignInEmail } from '#/modules/auth/core/devices/operations/send-sign-in-emails';
 import type { SignInContext } from '#/modules/auth/core/sessions/helpers/sign-in-context';
 import { createSession } from '#/modules/auth/core/sessions/operations/create-session';
-import type { AuthStrategy } from '#/modules/auth/core/strategies';
 import { hashDeviceIdForUser } from '#/utils/hash-pii';
 import { defaultHeaders, signUpUser } from '../fixtures';
 import { authCookie, createMfaToken, createTestSession, createTestUser, createTotpUser, sentEmails, setCookiePair } from '../helpers';
@@ -20,7 +20,7 @@ import { clearDatabase, setTestConfig } from '../test-utils';
 // New-device emails are under test, not authenticator codes: every TOTP check passes.
 vi.mock('#/modules/auth/flows/totps/operations/verify-totp', () => ({ verifyTotp: vi.fn().mockResolvedValue(0) }));
 
-setTestConfig({ enabledAuthStrategies: ['passkey', 'totp'] });
+setTestConfig({ enabledAuthMethods: ['passkey', 'totp'] });
 
 afterEach(async () => await clearDatabase());
 
@@ -46,9 +46,9 @@ const newSignInEmails = () =>
     .map(({ statics }) => statics as { type: string; details: Record<string, string> })
     .filter((statics) => statics.type === 'new-sign-in');
 
-const signIn = async (user: Awaited<ReturnType<typeof createTestUser>>, context: SignInContext, strategy: AuthStrategy = 'passkey') => {
-  const { newDevice } = await createSession(user, context, strategy);
-  if (newDevice) await sendNewSignInEmail({ user, strategy, newDevice });
+const signIn = async (user: Awaited<ReturnType<typeof createTestUser>>, context: SignInContext, authMethod: AuthMethod = 'passkey') => {
+  const { newDevice } = await createSession(user, context, authMethod);
+  if (newDevice) await sendNewSignInEmail({ user, authMethod, newDevice });
   return newDevice;
 };
 
@@ -101,10 +101,10 @@ describe('new sign-in email', () => {
     await signIn(user, browser());
 
     expect(newSignInEmails()).toHaveLength(1);
-    expect(newSignInEmails()[0].details).toEqual({ strategy: 'Passkey' });
+    expect(newSignInEmails()[0].details).toEqual({ authMethod: 'Passkey' });
 
     const [row] = await devicesOf(user.id);
-    expect(row.mailedAt).toBeTruthy();
+    expect(row.emailedAt).toBeTruthy();
   });
 
   it('stays silent for the first sign-in of a new account, and for the same browser afterwards', async () => {
@@ -120,12 +120,12 @@ describe('new sign-in email', () => {
     expect(await devicesOf(user.id)).toHaveLength(1);
   });
 
-  it.each(['magic', 'email'] as const)('records but does not email a %s sign-in, which went through the inbox', async (strategy) => {
+  it.each(['magic', 'email'] as const)('records but does not email a %s sign-in, which went through the inbox', async (authMethod) => {
     const user = await createTestUser(signUpUser.email);
     await seedEarlierSignIn(user.id);
     const context = browser();
 
-    await signIn(user, context, strategy);
+    await signIn(user, context, authMethod);
     // The inbox sign-in records the browser: a later passkey sign-in from the same browser is not new.
     const later = await signIn(user, context, 'passkey');
 
@@ -143,7 +143,7 @@ describe('new sign-in email', () => {
     expect(newSignInEmails()).toHaveLength(3);
     const rows = await devicesOf(user.id);
     expect(rows).toHaveLength(4);
-    expect(rows.filter((row) => row.mailedAt)).toHaveLength(3);
+    expect(rows.filter((row) => row.emailedAt)).toHaveLength(3);
   });
 
   it('does not let a mailer failure surface', async () => {
@@ -161,7 +161,7 @@ describe('new sign-in email through the sign-in endpoint', async () => {
   // A GitHub sign-in through its MFA challenge: a sign-in through the inbox would send no email.
   const signInWithMfa = async (user: { id: string; email: string }, deviceCookie?: string) => {
     const mfaToken = await createMfaToken(user, 'github');
-    const cookies = [authCookie('confirm-mfa', mfaToken), deviceCookie].filter(Boolean).join('; ');
+    const cookies = [authCookie('mfa-challenge', mfaToken), deviceCookie].filter(Boolean).join('; ');
     const { response } = await call(signInWithTotp, { body: { code: '123456' }, headers: { ...defaultHeaders, Cookie: cookies } });
     expect(response.status).toBe(204);
     return setCookiePair(response, 'device-id');
@@ -173,7 +173,7 @@ describe('new sign-in email through the sign-in endpoint', async () => {
 
     const deviceCookie = await signInWithMfa(user);
     await vi.waitFor(() => expect(newSignInEmails()).toHaveLength(1));
-    expect(newSignInEmails()[0].details.strategy).toBe('GitHub');
+    expect(newSignInEmails()[0].details.authMethod).toBe('GitHub');
 
     await signInWithMfa(user, deviceCookie);
     // Wait for a wrongly sent second email to arrive before asserting there is none.

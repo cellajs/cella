@@ -13,7 +13,7 @@ import { signInWithMagicLink } from '#/modules/auth/flows/magic/operations/sign-
 
 // Of the link kinds, only `magic` belongs to a sign-in method: its handler checks the method's switch.
 registerLinkOpener('magic', async (ctx, rawToken) => {
-  requireSwitchOn({ strategy: 'magic' });
+  requireSwitchOn({ authMethod: 'magic' });
   const held = await holdMagicLinkOutsideItsBrowser(ctx, rawToken);
   if (held) return held;
 

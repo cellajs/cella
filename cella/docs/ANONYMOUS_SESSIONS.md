@@ -23,7 +23,7 @@ The template ships one flow that mints an anonymous account, the demo ([Multi-te
 `backend/src/modules/auth/core/anonymous/anonymous-account.ts`:
 
 - `insertAnonymousUser(ctx, { id, name, slug })` inserts the `users` row under a placeholder address no email reaches, `<id>@anonymous.invalid`, and no `emails` row.
-- `startAnonymousSession(ctx, user, { expiresAt })` signs the browser in with the strategy `anonymous` until `expiresAt`, a week at most. An anonymous session always has an expiry: a demo's is its tenant's.
+- `startAnonymousSession(ctx, user, { expiresAt })` signs the browser in with the method `anonymous` until `expiresAt`, a week at most. An anonymous session always has an expiry: a demo's is its tenant's.
 
 Only a server flow calls these. Your flow decides the name, the expiry and what the account is a member of. `createDemo` (`tenants/operations/create-demo.ts`) is the worked example: one transaction builds the account, a tenant of kind `demo`, its organization and the membership, then the app's `onDemoCreated` hooks run.
 

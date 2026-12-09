@@ -82,7 +82,7 @@ vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) =>
 );
 
 // The app is both LTI platform and LTI tool: the round trip imports the people of one tenant into another.
-setTestConfig({ enabledAuthStrategies: ['passkey', 'lti'] });
+setTestConfig({ enabledAuthMethods: ['passkey', 'lti'] });
 overrideConfig(appConfig.has, { ltiPlatform: true });
 
 assumeMembersReadPeople();
@@ -953,7 +953,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
       secretHash: nanoid(),
       userId: side.admin.id,
       deviceType: 'desktop' as const,
-      authStrategy: 'lti' as const,
+      authMethod: 'lti' as const,
       connectionId: side.connection.id,
       expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
     };

@@ -23,9 +23,9 @@ import { log } from '#/utils/logger';
 type CreateBundleInput = z.infer<typeof bundleCreateBodyStxSchema>;
 
 /**
- * Creates a bundle as a draft of `volumeCount` pending volumes.
+ * Creates a pending bundle of `volumeCount` pending volumes.
  * @returns The bundle, and `created` when this request inserted it.
- * @throws AppError 404 for a scope the caller does not read or outside the organization.
+ * @throws AppError 404 for a channel the caller does not read or outside the organization.
  * @throws AppError 503 `bundle_unavailable` on a server that cannot pack or store a bundle.
  * @throws AppError 403 `restrict_by_app` past the tenant's quota, `bundle_limit_reached` past `liveBundlesPerCreator`.
  * @throws AppError 409 `resource_already_exists` when the id names a row that is not the caller's live bundle.
@@ -38,10 +38,10 @@ export async function createBundleOp(ctx: OrgContext, rawInput: CreateBundleInpu
   if (replayed) return { bundle: await withActorRef(ctx, servedRow(bundlesTable, replayed)), created: false };
 
   requireBundlesAvailable();
-  const { scope } = input;
-  if (scope.entityType === 'organization' && scope.id !== organization.id)
+  const { channel } = input;
+  if (channel.entityType === 'organization' && channel.id !== organization.id)
     throw new AppError(404, 'not_found', 'warn', { entityType: 'organization' });
-  await getValidChannel(ctx, scope.id, scope.entityType, 'read');
+  await getValidChannel(ctx, channel.id, channel.entityType, 'read');
 
   const [inserted] = await tenantWrite(ctx, async (txCtx) => {
     // Locked before the count: two creates by one person count one after the other.
@@ -82,8 +82,8 @@ export async function createBundleOp(ctx: OrgContext, rawInput: CreateBundleInpu
     tenantId: inserted.tenantId,
     organizationId: inserted.organizationId,
     details: {
-      scopeType: input.scope.entityType,
-      scopeId: input.scope.id,
+      channelType: input.channel.entityType,
+      channelId: input.channel.id,
       volumeCount,
       fileCount: input.fileCount,
       totalBytes: input.totalBytes,

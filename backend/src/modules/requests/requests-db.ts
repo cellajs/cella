@@ -16,7 +16,7 @@ export const requestsTable = snakeCase.table(
     email: varchar({ length: maxLength.field }).notNull(),
     kind: varchar({ enum: requestKinds }).notNull(),
     /** When the first invitation email went to a waitlist request's address; responses carry it as `invited`. */
-    mailedAt: isoTimestamp(),
+    emailedAt: isoTimestamp(),
   },
   (table) => [
     index('requests_emails').on(table.email.desc()),

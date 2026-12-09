@@ -10,8 +10,8 @@ import { getOrderColumns } from '#/utils/order-column';
 import { pick } from '#/utils/pick';
 import { searchFilter } from '#/utils/sql';
 
-/** Responses carry `mailedAt` only as `invited`. */
-const { mailedAt, ...requestColumns } = getColumns(requestsTable);
+/** Responses carry `emailedAt` only as `invited`. */
+const { emailedAt, ...requestColumns } = getColumns(requestsTable);
 
 const requestOrderColumns = pick(requestsTable, ['id', 'email', 'createdAt', 'kind']);
 
@@ -45,7 +45,7 @@ export const findRequestsPage = async (ctx: DbContext, { q, sort, order, limit, 
   const orderBy = getOrderColumns({ sort, order, columns: requestOrderColumns, tieBreaker: requestsTable.id });
 
   const itemsQuery = db
-    .select({ ...requestColumns, invited: sql<boolean>`${requestsTable.mailedAt} IS NOT NULL`.as('invited') })
+    .select({ ...requestColumns, invited: sql<boolean>`${requestsTable.emailedAt} IS NOT NULL`.as('invited') })
     .from(requestsTable)
     .where(filter)
     .orderBy(...orderBy)
@@ -64,6 +64,6 @@ export const stampWaitlistRequestEmailed = async (ctx: DbContext, { email }: { e
   writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
       .update(requestsTable)
-      .set({ mailedAt: getIsoDate() })
-      .where(and(eq(requestsTable.email, email), eq(requestsTable.kind, 'waitlist'), isNull(requestsTable.mailedAt))),
+      .set({ emailedAt: getIsoDate() })
+      .where(and(eq(requestsTable.email, email), eq(requestsTable.kind, 'waitlist'), isNull(requestsTable.emailedAt))),
   );

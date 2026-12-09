@@ -16,7 +16,7 @@ import { clearSecurityTestData, createTestTenant } from './security/helpers';
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 const deletedKeys = () => vi.mocked(deleteStoredObjects).mock.calls.flatMap(([, keys]) => keys);
 const deletedPrefixes = () => vi.mocked(deleteStoredPrefix).mock.calls.map(([bucket, prefix]) => `${bucket}:${prefix}`);

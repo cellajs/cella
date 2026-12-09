@@ -5,19 +5,19 @@ import { maxLength } from '#/db/utils/constraints';
 import { organizationForeignKey } from '#/db/utils/organization-foreign-key';
 import { productColumns, productIndexes } from '#/db/utils/product-columns';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
-import type { BundleScope, BundleVolumeState } from '#/modules/bundle/bundle-schema';
+import type { BundleChannel, BundleVolumeState } from '#/modules/bundle/bundle-schema';
 
-const bundleStatuses = ['draft', 'building', 'ready', 'failed'] as const;
+const bundleStatuses = ['pending', 'building', 'ready', 'failed'] as const;
 
 /** `starting` while a start holds the claim and creates the Assembly; a second start meanwhile is refused. */
-export const bundleVolumeStates = ['pending', 'starting', 'uploading', 'stored', 'failed'] as const;
+export const bundleVolumeStatuses = ['pending', 'starting', 'uploading', 'stored', 'failed'] as const;
 
 /** Why a volume failed; the bundle keeps the failure of its first volume that failed. */
 export const bundleFailures = ['packing_failed', 'upload_aborted', 'canceled', 'timeout', 'zip_missing'] as const;
 
 /** A volume before its start, and again after a start that created no Assembly releases its claim. */
 export const pendingVolume: BundleVolumeState = {
-  state: 'pending',
+  status: 'pending',
   fileCount: 0,
   textCount: 0,
   filesMissing: 0,
@@ -41,8 +41,8 @@ export const bundlesTable = snakeCase.table(
   'bundles',
   {
     ...productColumns('bundle'),
-    status: varchar({ enum: bundleStatuses }).notNull().default('draft'),
-    scope: jsonb().$type<BundleScope>().notNull(),
+    status: varchar({ enum: bundleStatuses }).notNull().default('pending'),
+    channel: jsonb().$type<BundleChannel>().notNull(),
     volumes: jsonb().$type<BundleVolumeState[]>().notNull(),
     /** By volume number. */
     assemblies: jsonb().$type<Record<string, BundleAssembly>>().notNull().default({}),

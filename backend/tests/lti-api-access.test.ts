@@ -245,7 +245,7 @@ describe('LTI installation API access', async () => {
     expect(decodeJwt(accessToken)).toMatchObject({
       scope: 'user:read',
       aud: resourceUri({ face: 'api', tenantId: org.org.tenantId }),
-      actor_kind: 'service',
+      actor_kind: 'installation',
       installation_id: ltiTool.installationId,
       client_id: ltiTool.clientId,
     });

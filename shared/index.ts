@@ -4,7 +4,7 @@ export { hierarchy, roles } from './config/config.default.ts';
 export { appConfig, originEnvName, syncAwayMarginDays, withConfiguredDevPorts } from './src/config-builder/app-config.ts';
 export { appBackendServicePaths, authPath, servicePaths } from './src/config-builder/service-paths.ts';
 export type { AppServiceConfig, ConfigMode } from './src/config-builder/types.ts';
-export { type ConfigSwitch, isStrategyEnabled, isSwitchOn } from './src/config-switch.ts';
+export { type ConfigSwitch, isAuthMethodEnabled, isSwitchOn } from './src/config-switch.ts';
 
 // `isChannel` and `isProduct` are arrow fields of the app singleton: they keep their binding when destructured.
 // A mock that replaces `hierarchy` must also override `isChannel` and `isProduct` from the same instance.

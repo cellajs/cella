@@ -11,7 +11,7 @@ import { createSystemAdminUser, createTestSession, createTestUser, emailedLink }
 import { createAppClient } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'], selfRegistration: true });
+setTestConfig({ enabledAuthMethods: ['passkey'], selfRegistration: true });
 
 afterEach(async () => await clearDatabase());
 
@@ -83,7 +83,7 @@ describe('System Invitation', async () => {
       ]);
 
       // A later invitation to the address leaves the first time standing.
-      const invitedAtOf = async () => (await db.select().from(requestsTable).where(eq(requestsTable.kind, 'waitlist'))).map((r) => r.mailedAt);
+      const invitedAtOf = async () => (await db.select().from(requestsTable).where(eq(requestsTable.kind, 'waitlist'))).map((r) => r.emailedAt);
       const first = await invitedAtOf();
       await stampWaitlistRequestEmailed({ var: { db } }, { email: 'waiting@example.com' });
       expect(await invitedAtOf()).toEqual(first);

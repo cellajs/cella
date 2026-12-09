@@ -30,7 +30,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 const invitedEmail = 'invitee@example.com';
 
@@ -293,21 +293,22 @@ describe('Resend a pending invitation from the pending list', async () => {
     expect(tokens[0].id).not.toBe(token.id);
     expect(tokens[0].secretHash).toBe(hashToken(emailedRawToken()));
     const [resent] = await db.select().from(invitationsTable).where(eq(invitationsTable.id, path.invitationId));
-    expect(resent.mailedAt).not.toBeNull();
+    expect(resent.emailedAt).not.toBeNull();
   });
 
   it('gives the address its day back when the resend email fails, so the next resend goes out', async () => {
     const { headers, path } = await setup();
-    const mailedAt = async () =>
-      (await db.select({ mailedAt: invitationsTable.mailedAt }).from(invitationsTable).where(eq(invitationsTable.id, path.invitationId)))[0].mailedAt;
+    const emailedAt = async () =>
+      (await db.select({ emailedAt: invitationsTable.emailedAt }).from(invitationsTable).where(eq(invitationsTable.id, path.invitationId)))[0]
+        .emailedAt;
 
     failNextEmailSend();
     expect((await call(resendInvitation, { path, headers })).response.status).toBe(204);
-    expect(await mailedAt()).toBeNull();
+    expect(await emailedAt()).toBeNull();
 
     expect((await call(resendInvitation, { path, headers })).response.status).toBe(204);
     expect(mailer.sendEmails).toHaveBeenCalledTimes(2);
-    expect(await mailedAt()).not.toBeNull();
+    expect(await emailedAt()).not.toBeNull();
   });
 
   it('must not re-mint a declined invitation via the pending list', async () => {

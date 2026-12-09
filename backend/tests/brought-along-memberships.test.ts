@@ -14,7 +14,7 @@ import { inviteToOrganization } from './invitations/helpers';
 import { clearSecurityTestData } from './security/helpers';
 import { setTestConfig } from './test-utils';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 // The template declares no course or section type: this fixture takes the shape `menuStructure` gives them in an app.
 const sections = [{ entityType: 'course', nestedType: 'section' }] as unknown as MenuSection[];
