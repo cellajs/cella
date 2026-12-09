@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { hash } from 'node:crypto';
 import { nanoid } from 'nanoid';
 import { listAttachments } from 'sdk';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -28,7 +28,7 @@ describe('API key planted in the database', async () => {
       name: 'planted',
       scopes: ['attachment:read'],
       prefix: parsed.prefix,
-      hash: createHash('sha256').update(key, 'utf8').digest('hex'),
+      hash: hash('sha256', key),
       last4: parsed.last4,
     });
 
