@@ -12,7 +12,7 @@ import { projectTombstones, seqRangeOf } from '#/utils/seq-range';
 
 type GetBundlesInput = z.infer<typeof bundleListQuerySchema>;
 
-/** A page of the bundles the caller created and may read in the organization; a system admin sees only theirs too. */
+/** A page of the bundles the caller created and may read in the organization. */
 export async function getBundlesOp(ctx: OrgContext, input: GetBundlesInput, { offset, limit }: PageWindow) {
   const { q, orderBy } = input;
   const range = seqRangeOf(input);

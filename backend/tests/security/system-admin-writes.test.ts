@@ -7,6 +7,7 @@ import {
   generateTotpKey,
   getMe,
   joinOrganization,
+  listAttachments,
   listTenants,
   sendStepUpCode,
   toggleMfa,
@@ -72,16 +73,24 @@ describe('System admin writes', async () => {
     expect(await getUserByEmail(user.email)).toHaveLength(0);
   });
 
-  it('must not write inside a tenant through a system admin session without a recent second factor', async () => {
+  it('must not read or write inside a tenant through the system role alone, with a recent second factor too', async () => {
     const organization = await createTestOrganization();
     const admin = await createSystemAdminUser('tenant-write-admin@security-test.com');
     const path = { tenantId: organization.tenantId, organizationId: organization.id };
-    const stale = { ...defaultHeaders, Cookie: await createTestSession(admin, { ageMs: staleMs }) };
+    const cookie = await createTestSession(admin);
+    const headers = { ...defaultHeaders, Cookie: cookie };
+    const update = () => call(updateOrganization, { path, body: { name: 'Support fix' }, headers });
+    const list = () => call(listAttachments, { path, headers });
 
-    await expectRefusal(await call(updateOrganization, { path, body: { name: 'Taken over' }, headers: stale }), 403, 'step_up_required');
-    // Positive control: a passkey sign-in within the window writes.
-    const fresh = { ...defaultHeaders, Cookie: await createTestSession(admin) };
-    expect((await call(updateOrganization, { path, body: { name: 'Support fix' }, headers: fresh })).response.status).toBe(200);
+    // `tenantGuard` answers before `orgGuard`: the tenant refuses an admin who holds no membership in it.
+    await expectRefusal(await update(), 403, 'forbidden');
+    await expectRefusal(await list(), 403, 'forbidden');
+
+    // Positive control: once the admin joins, the same requests pass as a member's.
+    const joined = await call(joinOrganization, { body: { organizationId: organization.id }, headers });
+    expect(joined.response.status).toBe(200);
+    expect((await update()).response.status).toBe(200);
+    expect((await list()).response.status).toBe(200);
   });
 
   it('must not act as system admin for an account without a second factor, and asks it to enroll one', async () => {

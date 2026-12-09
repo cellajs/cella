@@ -94,7 +94,7 @@ export default defineScreenshotsBase({
     {
       id: 'system-page',
       device: 'pcWide',
-      path: '/system/organizations',
+      path: '/system/tenants',
       out: `${marketing}/system-page`,
       open: async (page) => {
         await openMenu(page);

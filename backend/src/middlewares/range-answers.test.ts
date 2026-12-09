@@ -35,7 +35,6 @@ const standInGuard = xMiddleware<Env>(
     const userId = ctx.req.header('x-test-user') ?? '';
     if (!roles[userId]) return ctx.json({ refused: userId }, 403);
     ctx.set('actor', { kind: 'user', id: userId, bindings: bindingsOf(userId), scopes: null } as never);
-    ctx.set('isSystemAdmin', false);
     ctx.set('tenantId', 'tenant-1');
     ctx.set('organization', { id: 'org-1' } as never);
     return next();
@@ -157,8 +156,7 @@ describe('sharedRangeAnswers', () => {
 });
 
 describe('readClassOf', () => {
-  const access = (actorId: string, scopes: string[] | null = null) =>
-    ({ actorId, isSystemAdmin: false, bindings: bindingsOf(actorId), scopes }) as never;
+  const access = (actorId: string, scopes: string[] | null = null) => ({ actorId, bindings: bindingsOf(actorId), scopes }) as never;
 
   it('puts readers of the same rows and roles in one class, and a reader of another role in another', () => {
     expect(readClassOf(access('admin1'), 'attachment', 'org-1')).toBe(readClassOf(access('admin2'), 'attachment', 'org-1'));

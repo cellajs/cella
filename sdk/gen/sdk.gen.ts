@@ -2391,7 +2391,7 @@ export const checkSlug = <ThrowOnError extends boolean = true>(
 /**
  * Archive channel
  *
- * Archives a channel below the organization, which closes it: nobody changes it, creates anything in it or changes a product homed in it, system admins included, until it is unarchived. It still reads and streams, a list shows it when asked to, and a member can still be removed or leave. The channels inside it close with it and keep their own flag, which lists read, unless `includeDescendants` sets theirs too. Requires update permission on the channel. The organization is never archived; its tenant is.
+ * Archives a channel below the organization, which closes it: nobody changes it, creates anything in it or changes a product homed in it, until it is unarchived. It still reads and streams, a list shows it when asked to, and a member can still be removed or leave. The channels inside it close with it and keep their own flag, which lists read, unless `includeDescendants` sets theirs too. Requires update permission on the channel. The organization is never archived; its tenant is.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/channels:archive** ·· [archiveChannel](https://www.cellajs.com/docs/operations?operationTag=entities#tag/entities/POST/tenants/{tenantId}/organizations/{organizationId}/channels:archive) ·· _entities · cella_
  *
@@ -3701,7 +3701,6 @@ export const resubscribeNotifications = <ThrowOnError extends boolean = true>(
  * @param {enum=} options.query.role - `enum` (optional)
  * @param {enum | boolean=} options.query.excludeHidden - `enum | boolean` (optional)
  * @param {string=} options.query.include - `string` (optional)
- * @param {string=} options.query.kind - `string` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 429
  */
 export const listOrganizations = <ThrowOnError extends boolean = true>(

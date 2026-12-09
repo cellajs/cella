@@ -52,7 +52,6 @@ const cleo = {
     organization: { id: org },
     organizationId: org,
     actor: { id: 'cleo', bindings: [wideBinding('project', p1, 'member'), wideBinding('project', p2, 'guest')], scopes: null },
-    isSystemAdmin: false,
     archivedChannelIds: new Set<string>(),
   },
 } as unknown as OrgContext;

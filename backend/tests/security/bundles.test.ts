@@ -7,6 +7,7 @@ import {
   downloadBundle,
   getBundle,
   getOrganization,
+  joinOrganization,
   type ListBundlesResponse,
   listBundles,
   listOrganizations,
@@ -514,12 +515,14 @@ describe('Bundles', async () => {
     expect(vi.mocked(deleteStoredObjects)).toHaveBeenCalledWith(appConfig.s3.privateBucketName, [keyOf(id)]);
   });
 
-  it("must not let a system admin read, list, refresh, download or start another person's bundle", async () => {
+  it("must not let a system admin who joined read, list, refresh, download or start another person's bundle", async () => {
     const { id, volume } = await started();
     await notify(id, 1, volume.token, completed(volume.assemblyId));
     const bundlePath = { ...path(), bundleId: id };
     const sysAdminUser = await createSystemAdminUser('bundle-sysadmin@security-test.com');
     const sysAdmin = { id: sysAdminUser.id, sessionCookie: await createTestSession(sysAdminUser) };
+    // The join makes the system admin an admin of the organization, who reads no one else's bundle either.
+    expect((await call(joinOrganization, { body: { organizationId: organization.id }, headers: as(sysAdmin) })).response.status).toBe(200);
 
     await expectRefusal(await call(getBundle, { path: bundlePath, headers: as(sysAdmin) }), 404, 'not_found');
     await expectRefusal(await call(refreshBundle, { path: bundlePath, headers: as(sysAdmin) }), 404, 'not_found');

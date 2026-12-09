@@ -55,7 +55,6 @@ describe('Product shares in an archived home', async () => {
     return {
       var: {
         actor: { kind: 'user', id: userId, bindings, scopes: null },
-        isSystemAdmin: false,
         db: baseDb,
         tenant,
         tenantId: live.tenantId,

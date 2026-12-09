@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { appConfig } from 'shared';
 import type { ActorContext, TenantDbContext } from '#/core/context';
 import { AppError } from '#/core/error';
@@ -7,7 +7,6 @@ import { baseDb, type DbOrTx, type Tx } from '#/db/db';
 import { type TenantSessionVars, tenantTransactionOpening } from '#/db/tenant-transaction-opening';
 import { markContextOpened } from '#/db/write-transaction';
 import { writeContextMessage } from '#/lib/write-context';
-import { organizationsTable } from '#/modules/organization/organization-db';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRefusal } from '#/modules/tenants/tenant-serving';
 
@@ -39,22 +38,16 @@ const tenantTransaction = async <T>(vars: TenantSessionVars, readOnly: boolean, 
 /**
  * The tenant of an organization the actor is admitted to: a client's `organizationId` only selects among them.
  * A binding admits only while its tenant serves the actor: the guard that set the actor decided.
- * @throws AppError 404 without a binding in the organization, unless a system admin asks and its tenant serves.
+ * @throws AppError 404 without a binding in the organization.
  */
-const admittedTenantOf = async (ctx: ActorContext, organizationId: string): Promise<string> => {
-  const { actor, isSystemAdmin } = ctx.var;
+const admittedTenantOf = (ctx: ActorContext, organizationId: string): string => {
+  const { actor } = ctx.var;
   const bound =
     actor.kind === 'service'
       ? actor.bindings.some((binding) => binding.organizationId === organizationId) && actor.tenantId
       : actor.bindings.find((binding) => binding.organizationId === organizationId)?.tenantId;
-  if (bound) return bound;
-
-  const [organization] = isSystemAdmin
-    ? await baseDb.select({ tenantId: organizationsTable.tenantId }).from(organizationsTable).where(eq(organizationsTable.id, organizationId))
-    : [];
-  const tenant = organization && (await loadTenant(organization.tenantId));
-  if (!tenant || tenantRefusal(tenant)) throw new AppError(404, 'not_found', 'warn', { entityType: 'organization' });
-  return tenant.id;
+  if (!bound) throw new AppError(404, 'not_found', 'warn', { entityType: 'organization' });
+  return bound;
 };
 
 /** `set_config` is transaction-local; inside a savepoint it reverts on rollback but survives release. */
@@ -74,7 +67,7 @@ const requestTransaction = async <T>(
   readOnly: boolean,
   fn: (txCtx: ActorContext) => Promise<T>,
 ): Promise<T> => {
-  const tenantId = organizationId ? await admittedTenantOf(ctx, organizationId) : ctx.var.tenantId;
+  const tenantId = organizationId ? admittedTenantOf(ctx, organizationId) : ctx.var.tenantId;
   // With `organizationId`, `fn` gets the tenant and organization ids the guards would set: read builders read them.
   const scope = organizationId ? { tenantId, organizationId } : {};
   const open = openTransactions.get(ctx.var.db);

@@ -117,9 +117,7 @@ const randomScenario = (random: () => number, { hierarchy, permissions }: Matrix
   }
 
   const anonymous = random() < 0.08;
-  const access: Access<MembershipBaseModel> = anonymous
-    ? { visitor: true }
-    : { actorId: pick(random, users), isSystemAdmin: random() < 0.08, bindings: memberships, scopes: null };
+  const access: Access<MembershipBaseModel> = anonymous ? { visitor: true } : { actorId: pick(random, users), bindings: memberships, scopes: null };
   const holds = memberships.map((m) => `${m.channelType}:${m.channelId}:${m.role}`).join(', ');
   return {
     policies,
@@ -163,8 +161,7 @@ describe.each([projectsMatrixFixture, coursesMatrixFixture])('$name matrix: the 
 
     for (let i = 0; i < 100; i++) {
       const { policies, visitorViews, access, label } = randomScenario(random, fixture, product, i);
-      const actor: { actorId?: string; isSystemAdmin?: boolean } =
-        'visitor' in access ? {} : { actorId: access.actorId, isSystemAdmin: access.isSystemAdmin };
+      const actor: { actorId?: string } = 'visitor' in access ? {} : { actorId: access.actorId };
       const bindings = 'visitor' in access ? [] : access.bindings;
 
       const engineRows = rows.filter((row) => {

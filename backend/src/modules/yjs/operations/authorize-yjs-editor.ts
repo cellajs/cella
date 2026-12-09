@@ -5,7 +5,7 @@ import { AppError } from '#/core/error';
 import { onBackendModuleRegister } from '#/lib/module';
 import type { HandedRow } from '#/lib/mutation-bus';
 import { yjsMaterializeWindow } from '#/modules/yjs/helpers/materialize-window';
-import { accessFrom, withoutSystemAdmin } from '#/permissions/access';
+import { accessFrom } from '#/permissions/access';
 import { getValidProduct } from '#/permissions/get-valid-product';
 
 /** Whether a row the caller may update takes collaborative edits now. */
@@ -45,7 +45,6 @@ interface AuthorizeYjsEditorOpts {
  * Returns the document scope of an entity the caller may collaboratively edit, read from the row and never the request.
  * @throws AppError 404 for a missing or soft-deleted row, or a row outside the request's tenant and organization.
  * @throws AppError 403 for a row the caller may read but not update, or one its module's `yjsEditable` closes.
- * @throws AppError 403 for a system admin whose memberships do not grant update: the relay has no admin bypass either.
  */
 export async function authorizeYjsEditor(ctx: OrgContext, { entityType, entityId }: AuthorizeYjsEditorOpts): Promise<YjsDocScope> {
   const { entity } = await getValidProduct(ctx, entityId, entityType, 'update');
@@ -53,7 +52,7 @@ export async function authorizeYjsEditor(ctx: OrgContext, { entityType, entityId
   const access = accessFrom(ctx);
   const row = rowToCheck(entityType, entity);
   const editable = editableChecks.get(entityType);
-  if ('visitor' in access || !checkAccess(withoutSystemAdmin(access), 'update', row).allowed || (editable && !(await editable(ctx, entity)))) {
+  if ('visitor' in access || !checkAccess(access, 'update', row).allowed || (editable && !(await editable(ctx, entity)))) {
     throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { action: 'update' } });
   }
 

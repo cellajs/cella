@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { joinOrganization } from 'sdk';
 import { appConfig } from 'shared';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { generateId } from 'shared/utils/entity-id';
@@ -137,22 +138,33 @@ describe('Upload visibility', async () => {
       }
     });
 
-    it('must not sign an upload into any organization, or a system upload, for a system admin without a factor step-up', async () => {
+    it('must not sign a system upload without a factor step-up, or an upload into an organization the system admin is no member of', async () => {
       const admin = await createSystemAdminUser('upload-stale-sysadmin@security-test.com');
       // Past the ten-minute window: the passkey sign-in no longer proves the session.
       const stale = await createTestSession(admin, { ageMs: 11 * 60 * 1000 });
-      const queries = [
-        { templateId: 'attachment', organizationId: tenant.organization.id },
-        { templateId: 'thumbnail', organizationId: tenant.organization.id },
-        ...systemQueries(),
-      ];
-
-      for (const query of queries) {
+      for (const query of systemQueries()) {
         const { status, body } = await requestToken(query, stale);
         await expectRefusal({ status, body }, 403, 'step_up_required');
       }
-      // Positive control: a fresh passkey sign-in signs under the organization, though the admin is no member.
-      const fresh = await requestToken({ templateId: 'attachment', organizationId: tenant.organization.id }, await createTestSession(admin));
+
+      // The system role opens no organization: a fresh passkey sign-in gets the 404 of one it is no member of.
+      const cookie = await createTestSession(admin);
+      const organizationQueries = [
+        { templateId: 'attachment', organizationId: tenant.organization.id },
+        { templateId: 'thumbnail', organizationId: tenant.organization.id },
+      ];
+      for (const query of organizationQueries) {
+        const { status, body } = await requestToken(query, cookie);
+        await expectRefusal({ status, body }, 404, 'not_found');
+      }
+
+      // Positive control: once the admin joins, it signs under the organization.
+      const joined = await call(joinOrganization, {
+        body: { organizationId: tenant.organization.id },
+        headers: { ...defaultHeaders, Cookie: cookie },
+      });
+      expect(joined.response.status).toBe(200);
+      const fresh = await requestToken({ templateId: 'attachment', organizationId: tenant.organization.id }, cookie);
       expect(fresh.status).toBe(200);
       expect(fresh.body.sub).toBe(`${tenant.organization.id}/${admin.id}`);
     });

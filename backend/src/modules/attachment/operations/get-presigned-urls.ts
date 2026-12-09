@@ -23,7 +23,7 @@ interface PresignedUrlsResult {
 }
 
 /**
- * The ids of the `rows` that `access` may read, system-admin bypass included: the set is the final verdict.
+ * The ids of the `rows` that `access` may read: the set is the final verdict.
  * A draft is readable by its uploader alone, and a bound file only when `hosts` holds its host and `access` reads it.
  */
 export function readableAttachmentIds(

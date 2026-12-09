@@ -3421,7 +3421,6 @@ export const zListOrganizationsQuery = z.object({
     .optional()
     .default('false'),
   include: z.string().max(2048).optional(),
-  kind: z.string().max(2048).optional(),
 });
 
 /**

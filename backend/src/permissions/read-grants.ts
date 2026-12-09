@@ -75,17 +75,9 @@ export const ownDraftsAmong = (granted: SQL, table: AnyPgTable, actorId: string 
   return and(granted, unboundWhere(table), isNull(publishedAt), eq(createdBy, actorId)) ?? sql`false`;
 };
 
-/**
- * A channel type's read grants as SQL: rows `read` reaches, a draft among them only where `drafts` reaches it too.
- * @returns undefined where the grants read every row, e.g. a system admin's.
- */
-export const channelGrantsWhere = (
-  { everyRow, read, drafts }: ChannelReadGrants,
-  table: AnyPgTable,
-  channelType: string,
-  actorId: string | undefined,
-): SQL | undefined => {
-  if (everyRow) return undefined;
+/** A channel type's read grants as SQL: rows `read` reaches, a draft among them only where `drafts` reaches it too. */
+export const channelGrantsWhere = ({ read, drafts }: ChannelReadGrants, table: AnyPgTable, channelType: string, actorId: string | undefined): SQL => {
+  const granted = grantsWhere(read, table, channelType, actorId);
   const shown = drafts && or(isNotNull(columnOf(table, 'publishedAt', 'draft rule')), grantsWhere(drafts, table, channelType, actorId));
-  return and(grantsWhere(read, table, channelType, actorId), shown);
+  return and(granted, shown) ?? granted;
 };

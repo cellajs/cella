@@ -15,6 +15,7 @@ import {
   createTestOrganization,
   createTestSession,
   createTestUser,
+  expectRefusal,
   mailedLink,
 } from '../helpers';
 import { createAppClient } from '../test-client';
@@ -195,21 +196,17 @@ describe('Membership Invitation', async () => {
     expect(request.mailedAt).not.toBeNull();
   });
 
-  it('returns the membership a system admin joins by inviting themself, hide, mute and order included', async () => {
+  it('refuses a system admin who invites themself into an organization it is no member of: the join is the way in', async () => {
     const organization = await createTestOrganization();
     const sysAdmin = await createSystemAdminUser('sysadmin@example.com');
 
-    const { response: res, data } = await makeInviteRequest(
+    const answer = await makeInviteRequest(
       organization.tenantId,
       organization.id,
       { emails: [sysAdmin.email], role: memberRole },
       await createTestSession(sysAdmin),
     );
 
-    expect(res.status).toBe(200);
-    // The client files this membership with the user's other memberships, menu order included.
-    const [joined] = (data as { results: Record<string, unknown>[] }).results;
-    expect(joined).toMatchObject({ userId: sysAdmin.id, role: memberRole, hidden: false, muted: false });
-    expect(joined.displayOrder).toEqual(expect.any(Number));
+    await expectRefusal(answer, 403, 'forbidden');
   });
 });

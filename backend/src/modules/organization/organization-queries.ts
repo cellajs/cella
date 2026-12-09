@@ -1,7 +1,7 @@
 import type { z } from '@hono/zod-openapi';
 import { and, count, eq, exists, inArray, isNull, ne, notExists, notInArray, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { hierarchy, type TenantKind } from 'shared';
+import { hierarchy } from 'shared';
 import type { ActorContext, DbContext, UserContext } from '#/core/context';
 import { preconditionWhere } from '#/core/preconditions';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
@@ -14,7 +14,6 @@ import { withOrganizationDefaults } from '#/modules/organization/helpers/select'
 import { type InsertOrganizationModel, organizationsTable } from '#/modules/organization/organization-db';
 import type { organizationListQuerySchema } from '#/modules/organization/organization-schema';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
-import { tenantOfKind } from '#/modules/tenants/tenants-queries';
 import { hasProvenEmail } from '#/modules/user/helpers/select';
 import { readableChannelsWhere } from '#/permissions/readable-rows';
 import { getIsoDate } from '#/utils/iso-date';
@@ -117,8 +116,6 @@ export const publishOrganization = async (ctx: UserContext, { id }: { id: string
 };
 
 interface FindListedOrganizationsOpts extends Pick<z.infer<typeof organizationListQuerySchema>['orderBy'], 'sort' | 'order'> {
-  /** A system admin's list across tenants: deleted tenants' organizations included. */
-  acrossTenants: boolean;
   /** Keeps the organizations this user holds a membership in. */
   memberUserId?: string;
   /** Keeps only these organizations. */
@@ -126,13 +123,11 @@ interface FindListedOrganizationsOpts extends Pick<z.infer<typeof organizationLi
   /** The user whose menu order `displayOrder` sorts by. */
   menuUserId: string;
   q?: string;
-  /** Keeps the organizations of tenants of these kinds; unset keeps every kind. */
-  tenantKinds?: TenantKind[];
 }
 
 /** A page of the live organizations the caller reads, in the list's order, and their total. */
 export const findListedOrganizations = async (ctx: UserContext, opts: FindListedOrganizationsOpts, page: PageWindow) => {
-  const { acrossTenants, memberUserId, organizationIds, menuUserId, q, sort, order, tenantKinds } = opts;
+  const { memberUserId, organizationIds, menuUserId, q, sort, order } = opts;
   const { db } = ctx.var;
   const entityType = 'organization';
 
@@ -142,11 +137,10 @@ export const findListedOrganizations = async (ctx: UserContext, opts: FindListed
   const where = and(
     readableChannelsWhere(ctx, organizationsTable),
     eq(organizationsTable.archived, false),
-    acrossTenants ? undefined : inUndeletedTenant(organizationsTable.tenantId),
+    inUndeletedTenant(organizationsTable.tenantId),
     searchFilter([organizationsTable.name], q),
     organizationIds ? inArray(organizationsTable.id, organizationIds) : undefined,
     memberUserId ? exists(db.select({ id: membershipsTable.id }).from(membershipsTable).where(membershipOf(memberUserId))) : undefined,
-    tenantKinds ? tenantOfKind(organizationsTable.tenantId, tenantKinds) : undefined,
   );
 
   const menuOrder = db.select({ displayOrder: membershipsTable.displayOrder }).from(membershipsTable).where(membershipOf(menuUserId));

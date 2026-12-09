@@ -8637,10 +8637,6 @@ export type ListOrganizationsData = {
      * Comma-separated values
      */
     include?: string;
-    /**
-     * Tenant kinds a system admin's list across tenants covers, comma-separated; absent covers the kinds the app lists by default. A member's own list ignores it.
-     */
-    kind?: string;
   };
   url: '/tenants/-/organizations';
 };

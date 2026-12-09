@@ -112,16 +112,14 @@ describe.each(sets)('$setKey list ≍ single read', ({ setKey, hierarchy, polici
     ...[channelType, ...hierarchy.getOrderedAncestors(channelType)].flatMap((level) =>
       hierarchy.getRoles(level).map((role) => ({
         label: `${level} ${role}`,
-        isSystemAdmin: false,
         memberships: membershipIdsAt(level).map((id) => actorMembership(level, id, role, channelType === 'organization' ? id : 'org-1')),
       })),
     ),
-    { label: 'system admin', isSystemAdmin: true, memberships: [] as MembershipBaseModel[] },
-    { label: 'no membership', isSystemAdmin: false, memberships: [] as MembershipBaseModel[] },
+    { label: 'no membership', memberships: [] as MembershipBaseModel[] },
   ];
 
-  it.each(cases)('$label', async ({ isSystemAdmin, memberships }) => {
-    const grants = channelReadGrantsOf(policies, { bindings: memberships, isSystemAdmin }, channelType as ChannelEntityType, { hierarchy });
+  it.each(cases)('$label', async ({ memberships }) => {
+    const grants = channelReadGrantsOf(policies, { bindings: memberships }, channelType as ChannelEntityType, { hierarchy });
     const reads = (row: ChannelRow) => {
       const columns = { id: row.id, publishedAt: row.publishedAt, ...columnsOf(row) };
       // The fixtures' channel types are not the app's, and no product binding applies to a channel.
@@ -132,7 +130,7 @@ describe.each(sets)('$setKey list ≍ single read', ({ setKey, hierarchy, polici
         channelIds: row.chain,
         fields: columns,
       } as unknown as RowToCheck;
-      const options = { actorId: 'actor', isSystemAdmin, visitorViews: {}, hierarchy, productBindings: [] };
+      const options = { actorId: 'actor', visitorViews: {}, hierarchy, productBindings: [] };
       return getAllDecisions(policies, memberships, toCheck, options).can.read;
     };
 
@@ -158,7 +156,6 @@ const memberOf: OrganizationKey[] = ['live', 'draft', 'archived', 'second'];
 
 interface ListCase {
   label: string;
-  isSystemAdmin: boolean;
   role: string | null;
   /** The scope mask of an API key or access token; unset for a session. */
   scopes?: [];
@@ -170,17 +167,11 @@ interface ListCase {
 }
 
 const accesses = [
-  ...appHierarchy.getRoles('organization').map((role) => ({ label: role, isSystemAdmin: false, role })),
-  { label: 'non-member', isSystemAdmin: false, role: null },
-  { label: 'system admin', isSystemAdmin: true, role: null },
-  { label: 'key without organization:read', isSystemAdmin: false, role: appHierarchy.getMostPrivilegedRole('organization'), scopes: [] as [] },
+  ...appHierarchy.getRoles('organization').map((role) => ({ label: role, role })),
+  { label: 'non-member', role: null },
+  { label: 'key without organization:read', role: appHierarchy.getMostPrivilegedRole('organization'), scopes: [] as [] },
 ];
-const variants: Omit<ListCase, 'label' | 'isSystemAdmin' | 'role'>[] = [
-  {},
-  { tenantOf: 'live' },
-  { includeArchived: true },
-  { keep: ['draft', 'foreign', 'second'] },
-];
+const variants: Omit<ListCase, 'label' | 'role'>[] = [{}, { tenantOf: 'live' }, { includeArchived: true }, { keep: ['draft', 'foreign', 'second'] }];
 const listCases: ListCase[] = accesses.flatMap((access) =>
   variants.map((variant) => ({ ...access, ...variant, label: `${access.label} ${JSON.stringify(variant)}` })),
 );
@@ -214,9 +205,9 @@ describe('organization list ≍ single read', () => {
       },
     );
 
-  it.each(listCases)('$label', async ({ isSystemAdmin, role, scopes = null, tenantOf, includeArchived = false, keep }) => {
+  it.each(listCases)('$label', async ({ role, scopes = null, tenantOf, includeArchived = false, keep }) => {
     const memberships = role ? memberOf.map((key) => actorMembership('organization', organizations[key].id, role, organizations[key].id)) : [];
-    const vars = { db: baseDb, actor: { id: 'actor', bindings: memberships, scopes }, isSystemAdmin };
+    const vars = { db: baseDb, actor: { id: 'actor', bindings: memberships, scopes } };
     const tenantId = tenantOf && organizations[tenantOf].tenantId;
     const keptIds = keep?.map((key) => organizations[key].id);
 

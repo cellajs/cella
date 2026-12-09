@@ -4,7 +4,6 @@ import { generateId } from 'shared/utils/entity-id';
 import type { DbContext } from '#/core/context';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';
-import { findSystemPowerHolders, systemPowerSql } from '#/modules/auth/core';
 import { type MembershipBaseModel, toMembershipBase } from '#/modules/memberships/helpers/select';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { findMembershipsByUserIds } from '#/modules/memberships/memberships-queries';
@@ -27,16 +26,13 @@ import { getIsoDate } from '#/utils/iso-date';
 import { pick } from '#/utils/pick';
 
 /**
- * A recipient who left the organization, unless they hold system power, sees no inbox row, digest line or mail from it.
+ * A recipient who left the organization sees no inbox row, digest line or mail from it.
  * Callers check per row what a member may read inside the organization.
  */
-const recipientStillBelongs = () => sql`(
-  exists (
-    select 1 from ${membershipsTable}
-    where ${membershipsTable.userId} = ${notificationsTable.userId}
-      and ${membershipsTable.organizationId} = ${notificationsTable.organizationId}
-  )
-  or ${systemPowerSql(notificationsTable.userId)}
+const recipientStillBelongs = () => sql`exists (
+  select 1 from ${membershipsTable}
+  where ${membershipsTable.userId} = ${notificationsTable.userId}
+    and ${membershipsTable.organizationId} = ${notificationsTable.organizationId}
 )`;
 
 /** Whose inbox a request reads, and the tenants whose rows it shows. */
@@ -44,16 +40,10 @@ export interface InboxReader {
   userId: string;
   /** The tenants the session may act in now (`ctx.var.memberships`). */
   tenantIds: string[];
-  /** A system admin also sees the rows of any other tenant that serves. */
-  isSystemAdmin: boolean;
 }
 
-const inboxRows = ({ userId, tenantIds, isSystemAdmin }: InboxReader) =>
-  and(
-    eq(notificationsTable.userId, userId),
-    recipientStillBelongs(),
-    isSystemAdmin ? servingTenantWhere(notificationsTable.tenantId) : inArray(notificationsTable.tenantId, tenantIds),
-  );
+const inboxRows = ({ userId, tenantIds }: InboxReader) =>
+  and(eq(notificationsTable.userId, userId), recipientStillBelongs(), inArray(notificationsTable.tenantId, tenantIds));
 
 export interface FindNotificationsOpts extends InboxReader {
   unreadOnly: boolean;
@@ -210,13 +200,8 @@ export async function getUserAccess(ctx: DbContext, { userIds }: { userIds: stri
 
   const unique = [...new Set(userIds)];
 
-  const [users, memberships, systemAdmins] = await Promise.all([
-    findExistingUserIds(ctx, { ids: unique }),
-    findMembershipsByUserIds(ctx, { userIds: unique }),
-    findSystemPowerHolders(ctx, { userIds: unique }),
-  ]);
+  const [users, memberships] = await Promise.all([findExistingUserIds(ctx, { ids: unique }), findMembershipsByUserIds(ctx, { userIds: unique })]);
 
-  const adminIds = new Set(systemAdmins.map((row) => row.userId));
   const bases = memberships.map((row) => toMembershipBase(row));
   const byUser = Map.groupBy(bases, (membership) => membership.userId);
 
@@ -225,7 +210,6 @@ export async function getUserAccess(ctx: DbContext, { userIds }: { userIds: stri
       // An offline user is read as a session would be: unmasked.
       scopes: null,
       actorId: userId,
-      isSystemAdmin: adminIds.has(userId),
       bindings: byUser.get(userId) ?? [],
     });
   }

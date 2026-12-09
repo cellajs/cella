@@ -24,7 +24,6 @@ const nullAncestors = Object.fromEntries(
 );
 const member: SubscriberAccess = {
   userId: 'reader',
-  isSystemAdmin: false,
   memberships: [
     { id: 'mem-1', userId: 'reader', channelType: 'organization', channelId: 'org-1', organizationId: 'org-1', role: 'admin' } as MembershipBaseModel,
   ],

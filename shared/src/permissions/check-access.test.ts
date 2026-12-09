@@ -43,15 +43,14 @@ describe('checkAccess with a scoped key or token', () => {
     expect(checkAccess(admin(['organization:write']), 'read', row()).allowed).toBe(false);
   });
 
-  it('must not let a system admin act beyond a scoped key or token: the mask applies to the bypass too', () => {
-    const systemAdmin = (scopes: readonly AccessScope[] | null): Access => ({ actorId: 'u1', isSystemAdmin: true, bindings: [], scopes });
-    // Positive control: the bypass itself holds, with no membership at all.
-    expect(checkAccess(systemAdmin(null), 'delete', row()).allowed).toBe(true);
-    expect(checkAccess(systemAdmin(['attachment:read']), 'read', row()).allowed).toBe(true);
-    expect(checkAccess(systemAdmin(['attachment:read']), 'delete', row()).allowed).toBe(false);
-    expect(checkAccess(systemAdmin(['organization:write']), 'read', row()).allowed).toBe(false);
-    expect(checkAccessPerRow(systemAdmin(['attachment:read']), 'update', [row()]).get('a1')?.allowed).toBe(false);
-    expect(checkAccessPerActor([systemAdmin(['attachment:read'])], 'update', row())[0]).toBe(false);
+  it('must not let an access that still names the system role act without a binding', () => {
+    // An app's call site that still passes the field compiles through a variable: the engine reads no such field.
+    const stale = { actorId: 'u1', isSystemAdmin: true, bindings: [], scopes: null };
+    const memberless: Access = stale;
+    expect(checkAccess(memberless, 'read', row()).allowed).toBe(false);
+    expect(checkAccess(memberless, 'delete', row()).allowed).toBe(false);
+    expect(checkAccessPerRow(memberless, 'read', [row()]).get('a1')?.allowed).toBe(false);
+    expect(checkAccessPerActor([memberless], 'read', row())[0]).toBe(false);
   });
 
   it('the membership is still reported when the mask denies, so callers can tell the two apart', () => {

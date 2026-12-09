@@ -59,7 +59,7 @@ describe("Another user's organizations, where the caller sees them (memberUserId
     expect(total).toBe(1);
   });
 
-  it('lists the shared organization with its members and counts, and every one to the user and a system admin', async () => {
+  it('lists the shared organization with its members and counts, every one to the user, and to a system admin those it shares', async () => {
     const { data } = await listAs(viewer, target.id);
     const org = (data as OrgList).results.find((item) => item.id === shared.id);
     expect(org?.included.members?.map((member) => member.id)).toContain(viewer.id);
@@ -68,9 +68,13 @@ describe("Another user's organizations, where the caller sees them (memberUserId
     const own = await listAs(target, target.id);
     expect((own.data as OrgList).results.map((o) => o.id).sort()).toEqual([shared.id, foreign.id].sort());
 
+    // The system role finds the user but lists no organization the admin is no member of.
     const sysAdmin = await createSystemAdminUser('relatable-sysadmin@security-test.com');
-    const asAdmin = await listAs({ sessionCookie: await createTestSession(sysAdmin) }, target.id);
-    expect((asAdmin.data as OrgList).results.map((o) => o.id).sort()).toEqual([shared.id, foreign.id].sort());
+    const adminSession = { sessionCookie: await createTestSession(sysAdmin) };
+    expect(((await listAs(adminSession, target.id)).data as OrgList).results).toEqual([]);
+    await insertOrgMembership(sysAdmin.id, shared, { role: memberRole, displayOrder: 1 });
+    invalidateCache.user(sysAdmin.id);
+    expect(((await listAs(adminSession, target.id)).data as OrgList).results.map((o) => o.id)).toEqual([shared.id]);
   });
 
   it('must not pass a malformed memberUserId to the database', async () => {

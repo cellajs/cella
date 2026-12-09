@@ -1,7 +1,7 @@
 import type { ChannelEntityType, EntityActionType, EntityType } from '../../../types.ts';
 import { appConfig } from '../../config-builder/app-config.ts';
 import type { EntityHierarchy } from '../../config-builder/entity-hierarchy.ts';
-import { allActionsAllowed, allActionsDenied, createActionRecord } from '../action-helpers.ts';
+import { allActionsDenied, createActionRecord } from '../action-helpers.ts';
 import { boundHostIdOf } from '../bound-rows.ts';
 import { type ConditionActor, conditionRowOf, isRowCondition, matchesRowCondition, type RowConditionName } from '../row-conditions.ts';
 import type { EntityActionPermissions, PolicyMatrix } from '../types.ts';
@@ -80,7 +80,7 @@ const isDraftRow = (row: RowToCheck, hierarchy: EntityHierarchy): boolean => {
   return publishedAt === null;
 };
 
-/** The product draft rule: a draft is missing to everyone but its author, system admins included. */
+/** The product draft rule: a draft is missing to everyone but its author. */
 export const hidesProductDraft = (row: RowToCheck, actorId: string | undefined, hierarchy: EntityHierarchy): boolean =>
   hierarchy.isProduct(row.entityType) && isDraftRow(row, hierarchy) && (!actorId || row.createdBy !== actorId);
 
@@ -127,7 +127,7 @@ const grantsFrom = (
 };
 
 /**
- * Leaves out the system admin bypass and access scopes.
+ * Leaves out access scopes.
  * @throws Error for a binding `validateBinding` refuses.
  */
 const grantsOf = (policies: PolicyMatrix, bindings: readonly Binding[], entityType: EntityType, overrides?: HierarchyOverrides): GrantsByAction => {
@@ -143,8 +143,8 @@ const draftChannelGrants = (update: readonly Grant[], heldRoles: Iterable<RoleCh
 ];
 
 /**
- * A draft product is missing to all but its author, system admins included.
- * A draft channel is missing to all but a system admin and an actor whose `draftChannelGrants` reach it.
+ * A draft product is missing to all but its author.
+ * A draft channel is missing to all but an actor whose `draftChannelGrants` reach it.
  */
 const decide = <T extends Binding>(
   index: BindingIndex<T>,
@@ -161,10 +161,9 @@ const decide = <T extends Binding>(
   const primaryChannelId = channelIdAt(row, primaryChannel);
   const binding = (primaryChannelId && index.byChannel.get(`${primaryChannel}:${primaryChannelId}`)?.[0]) || null;
 
-  // A bound row reads where its host row reads, which this row cannot tell: refused here, system admins included.
+  // A bound row reads where its host row reads, which this row cannot tell: refused here.
   if (boundHostIdOf(row, options.productBindings) !== null) return { can: { ...allActionsDenied }, membership: binding };
   if (hidesProductDraft(row, actorId, hierarchy)) return { can: { ...allActionsDenied }, membership: binding };
-  if (options.isSystemAdmin === true) return { can: { ...allActionsAllowed }, membership: binding };
 
   const conditionRow = conditionRowOf(row);
   const conditionActor: ConditionActor = { actorId, shareCode };
@@ -191,7 +190,6 @@ const decide = <T extends Binding>(
 export interface EngineAccess<T extends Binding = Binding> {
   bindings: T[];
   actorId?: string;
-  isSystemAdmin?: boolean;
   shareCode?: string;
 }
 
@@ -200,26 +198,23 @@ export type OrganizationBinding = Binding & { organizationId: string };
 
 /**
  * Grants for the product or `user` rows the row check admits in one organization, product drafts and bound rows aside.
- * Only that organization's bindings count; a system admin holds one grant on the whole organization.
+ * Only that organization's bindings count.
  * A visitor holds no grant: a share opens one row, never a list.
  * @throws Error for a binding `validateBinding` refuses.
  */
 export const readGrantsOf = <T extends OrganizationBinding>(
   policies: PolicyMatrix,
-  { bindings, isSystemAdmin }: EngineAccess<T>,
+  { bindings }: EngineAccess<T>,
   entityType: EntityType,
   organizationId: string,
   overrides?: HierarchyOverrides,
 ): Grant[] => {
-  if (isSystemAdmin) return [{ channelType: 'organization', channelIds: new Set([organizationId]), notIn: [] }];
   const inOrganization = ({ channelType, channelId, organizationId: id }: T) => (channelType === 'organization' ? channelId : id) === organizationId;
   return grantsOf(policies, bindings.filter(inOrganization), entityType, overrides).read;
 };
 
 /** What an actor reads of a channel type, as the grants a channel list turns into SQL. */
 export interface ChannelReadGrants {
-  /** A system admin reads every channel of the type. */
-  everyRow: boolean;
   read: Grant[];
   /** Set for a drafting type: a draft that `read` reaches shows only where one of these grants reaches it too. */
   drafts?: Grant[];
@@ -231,14 +226,13 @@ export interface ChannelReadGrants {
  */
 export const channelReadGrantsOf = (
   policies: PolicyMatrix,
-  { bindings, isSystemAdmin }: EngineAccess,
+  { bindings }: EngineAccess,
   channelType: ChannelEntityType,
   overrides?: HierarchyOverrides,
 ): ChannelReadGrants => {
-  if (isSystemAdmin) return { everyRow: true, read: [] };
   const { read, update } = grantsOf(policies, bindings, channelType, overrides);
-  if (!resolveHierarchy(overrides).hierarchy.canDraft(channelType)) return { everyRow: false, read };
-  return { everyRow: false, read, drafts: draftChannelGrants(update, getBindingIndex(bindings).byRole.values(), channelType) };
+  if (!resolveHierarchy(overrides).hierarchy.canDraft(channelType)) return { read };
+  return { read, drafts: draftChannelGrants(update, getBindingIndex(bindings).byRole.values(), channelType) };
 };
 
 /**
@@ -320,7 +314,7 @@ export const getDecisionsForAccesses = <T extends Binding>(
   const channels = orderedChannels(row.entityType);
   const policyIndex = buildPolicyIndex(policies, row.entityType);
 
-  return accesses.map(({ bindings, actorId, isSystemAdmin, shareCode }) => {
+  return accesses.map(({ bindings, actorId, shareCode }) => {
     let index: BindingIndex<T>;
     try {
       index = getBindingIndex(bindings);
@@ -328,6 +322,6 @@ export const getDecisionsForAccesses = <T extends Binding>(
       return allActionsDenied;
     }
     const grants = grantsFrom(policyIndex, index.byRole.values(), row.entityType, channels, hierarchy);
-    return decide(index, grants, row, channels, hierarchy, { ...options, actorId, isSystemAdmin, shareCode }).can;
+    return decide(index, grants, row, channels, hierarchy, { ...options, actorId, shareCode }).can;
   });
 };

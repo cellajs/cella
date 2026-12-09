@@ -2,8 +2,7 @@ import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { withActorRef } from '#/modules/actors/actor-refs';
-import { organizationRole } from '#/modules/service-accounts/helpers/organization-role';
-import { getManagedServiceAccount, requireKeyIssuer } from '#/modules/service-accounts/operations/get-managed-service-account';
+import { getManagedServiceAccount } from '#/modules/service-accounts/operations/get-managed-service-account';
 import { issueApiKey } from '#/modules/service-accounts/operations/issue-api-key';
 import { countLiveApiKeys, scheduleApiKeyExpiry } from '#/modules/service-accounts/service-accounts-queries';
 import type { ApiKeyInput, CreateApiKeyInput } from '#/modules/service-accounts/service-accounts-schema';
@@ -18,8 +17,7 @@ import { TimeSpan } from '#/utils/time-span';
  */
 export async function createApiKeyOp(ctx: UserContext, serviceAccountId: string, input: CreateApiKeyInput) {
   const { tenantId } = ctx.var;
-  const { account, organization } = await getManagedServiceAccount(ctx, serviceAccountId);
-  requireKeyIssuer(ctx, organization, organizationRole(account));
+  const { account } = await getManagedServiceAccount(ctx, serviceAccountId);
   requireTenantQuota(ctx, 'apiKey', await countLiveApiKeys(ctx, { tenantId }));
 
   // One transaction: a bad `rollFrom` never leaves a live key whose plaintext nobody received.

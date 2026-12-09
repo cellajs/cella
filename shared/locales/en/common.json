@@ -653,7 +653,6 @@
   "lti_tab_not_member.text": "A tab for the members of <strong>{{name}}</strong> does not open for you: you are not one of them.",
   "lti_tab_off": "Off",
   "lti_tab_reads.text": "The LTI tool reads who is in <strong>{{name}}</strong>, whoever the tab opens for.",
-  "lti_tab_system_admin.text": "System admin rights open no LTI tab: a tab of <strong>{{name}}</strong> opens for you only by your own memberships, and you hold none in it.",
   "lti_tabs.failed": "The LTI tools could not be loaded.",
   "lti_tool": "LTI tool",
   "lti_tool_approve.text": "Once it is approved, choose on its tile which personal fields it gets and where it may get a tab, and grant there any API access it asks for.",
@@ -1231,11 +1230,10 @@
   "sync_engine": "Sync engine",
   "sync_limited.text": "Live sync is unavailable. Your edits save through the server, and others' edits arrive every few seconds.",
   "system_panel": "System panel",
-  "system_panel.text": "System admins can manage and monitor all organizations and their members.",
+  "system_panel.text": "System admins manage tenants, users and requests here. To work in an organization, join it from the tenants table.",
   "tab": "Tab",
   "tab_attachments.text": "Files uploaded to this organization, such as images and documents.",
   "tab_members.text": "People with a membership in this organization, including pending invites.",
-  "tab_organizations.text": "Every organization in the system, across all tenants.",
   "tab_requests.text": "Waitlist, info and contact requests received from visitors and users.",
   "tab_settings.text": "General details, tab arrangement and deletion of this organization.",
   "tab_tenants.text": "Every tenant in the system, each an isolated boundary around its organizations.",
@@ -1377,7 +1375,6 @@
   "your_email_address": "Your email address",
   "your_institution": "Your institution",
   "your_resource": "your {{resource, lowercase}}",
-  "your_role": "Your role",
   "zoom_in": "Zoom in",
   "zoom_out": "Zoom out"
 }

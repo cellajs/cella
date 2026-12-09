@@ -26,7 +26,6 @@ export async function getNotificationsOp(ctx: UserContext, input: GetNotificatio
   const reader = {
     userId: ctx.var.user.id,
     tenantIds: [...new Set(ctx.var.memberships.map(({ tenantId }) => tenantId))],
-    isSystemAdmin: ctx.var.isSystemAdmin,
   };
 
   const [{ items: rows, total }, unreadCount] = await Promise.all([

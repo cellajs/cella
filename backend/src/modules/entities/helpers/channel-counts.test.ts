@@ -44,7 +44,6 @@ describe('Channel counts as a reader sees them', () => {
     const channel = channelRowOf(channelType);
     const access: Access<ActorBinding> = {
       actorId: 'reader',
-      isSystemAdmin: false,
       scopes,
       bindings: [actorMembership(level, idOf[level], role, idOf.organization)],
     };

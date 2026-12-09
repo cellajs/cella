@@ -39,7 +39,7 @@ const project = (publishedAt: string | null): RowToCheck => {
   } as unknown as RowToCheck;
 };
 
-const reads = (memberships: MembershipBaseModel[], publishedAt: string | null = null, actor: { actorId?: string; isSystemAdmin?: boolean } = {}) =>
+const reads = (memberships: MembershipBaseModel[], publishedAt: string | null = null, actor: { actorId?: string } = {}) =>
   getAllDecisions(policies, memberships, project(publishedAt), { actorId: 'actor', ...actor, hierarchy: deepDraftHierarchy, productBindings: [] }).can
     .read;
 
@@ -61,8 +61,7 @@ describe('the channel draft rule', () => {
     expect(reads([membership('courseSection', 'section-1', 'student')])).toBe(false);
   });
 
-  it('reads a draft for a system admin, and for no one without a grant or a visitor', () => {
-    expect(reads([], null, { isSystemAdmin: true })).toBe(true);
+  it('reads a draft for no one without a grant, and for no visitor', () => {
     expect(reads([])).toBe(false);
     expect(reads([], null, { actorId: undefined })).toBe(false);
   });

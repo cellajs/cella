@@ -17,22 +17,21 @@ import { defaultWelcomeText } from '#json/text-blocks.app.json';
 
 /**
  * Creates the tenant's one organization with its creator as admin; other items are rejected as `org_limit_reached`.
- * @throws 403 `restrict_by_app` when the tenant holds one, or its quota is spent and the caller is not a system admin.
+ * @throws 403 `restrict_by_app` when the tenant holds one, or its quota is spent.
  */
 export async function createOrganizationsOp(ctx: UserContext, rawItems: z.infer<typeof organizationContract.createItemSchema>[]) {
   const items = rawItems.map((item) => organizationContract.normalizeBody(item));
-  const { user, isSystemAdmin, tenantId } = ctx.var;
+  const { user, tenantId } = ctx.var;
 
   const existingOrgsCount = await countOrganizationsByTenant(ctx, { tenantId });
 
-  // 1 tenant = 1 organization: a hard unique index on organizations.tenant_id, so it binds system admins too.
+  // 1 tenant = 1 organization: a hard unique index on organizations.tenant_id.
   const tenantOrgSlots = Math.max(0, 1 - existingOrgsCount);
 
-  // A soft cap: system admins bypass it.
   const orgQuota = ctx.var.tenant.restrictions.quotas.organization;
   const quotaSlots = orgQuota === 'unlimited' ? items.length : orgQuota - existingOrgsCount;
 
-  const availableSlots = Math.min(isSystemAdmin ? items.length : quotaSlots, tenantOrgSlots);
+  const availableSlots = Math.min(quotaSlots, tenantOrgSlots);
 
   if (availableSlots <= 0) throw new AppError(403, 'restrict_by_app', 'warn', { entityType: 'organization' });
 

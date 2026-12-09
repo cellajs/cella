@@ -100,7 +100,7 @@ export default defineA11yBase({
     { id: 'org-members', path: '{org}/organization/members', auth: true },
     { id: 'org-settings', path: '{org}/organization/settings', auth: true },
     { id: 'system-users', path: '/system/users', auth: true },
-    { id: 'system-organizations', path: '/system/organizations', auth: true },
+    { id: 'system-tenants', path: '/system/tenants', auth: true },
 
     // No overlay: the page beside a pinned sheet stays in use and must be exposed. Pinning needs the `2xl` width.
     {

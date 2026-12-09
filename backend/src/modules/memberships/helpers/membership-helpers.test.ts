@@ -62,12 +62,12 @@ describe("must not create an organization or parent-channel role above the invit
   const inProject = (role: WideRole) => wideBinding('project', project.id, role);
 
   /** Channel types where an invitation to the project at `role` hands out a role the inviter may not assign. */
-  const refusedOn = (inviter: Binding[], role: WideRole, isSystemAdmin = false) =>
+  const refusedOn = (inviter: Binding[], role: WideRole) =>
     [{ channelType: 'project' as const, channelId: project.id, role }, ...membershipsBroughtAlong(project, role, menuParent, hierarchy)]
       .filter((grant) => {
         const channelIds = grant.channelType === 'organization' ? {} : { organization: project.organizationId };
         const row = wideRow({ entityType: grant.channelType, id: grant.channelId, channelIds });
-        const options = { ...wideOverrides, hierarchy, isSystemAdmin };
+        const options = { ...wideOverrides, hierarchy };
         const allows = (memberships: Binding[]) => getAllDecisions(policyMatrix, memberships, row, options).can.update;
         return !mayAssignRole(inviter, { channel: row, role: grant.role, action: 'update' }, allows, options);
       })
@@ -87,7 +87,6 @@ describe("must not create an organization or parent-channel role above the invit
     expect(refusedOn([organization('member'), workspace('member'), inProject('admin')], 'member')).toEqual([]);
     expect(refusedOn([organization('admin')], 'admin')).toEqual([]);
     expect(refusedOn([organization('member'), workspace('member'), inProject('member')], 'guest')).toEqual([]);
-    expect(refusedOn([], 'admin', true)).toEqual([]);
   });
 });
 

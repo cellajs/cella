@@ -1,11 +1,11 @@
-import { getOrganization, listTenants } from 'sdk';
+import { listTenants } from 'sdk';
 import { afterEach, describe, expect, it } from 'vitest';
 import { env } from '#/env';
 import { defaultHeaders, overrideConfig } from '../fixtures';
 import { createSystemAdminUser, createTestSession, expectRefusal } from '../helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
-import { clearSecurityTestData, createTestTenant } from './helpers';
+import { clearSecurityTestData } from './helpers';
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
@@ -20,40 +20,37 @@ afterEach(async () => await clearSecurityTestData());
 describe('System-admin rights follow the request address', async () => {
   const call = await createAppClient();
 
-  /** A tenant the system admin holds no membership in, and a reader of its organization from a given address. */
+  /** A system admin's reader of the tenants list, a system route, from a given address. */
   const setup = async () => {
-    const foreign = await createTestTenant(call, 'foreign');
     const admin = await createSystemAdminUser('sysadmin@example.com');
     const cookie = await createTestSession(admin);
     const headersFrom = (ip: string) => ({ ...defaultHeaders, 'x-forwarded-for': ip, Cookie: cookie });
-    const readForeignOrg = (ip: string) =>
-      call(getOrganization, { path: { tenantId: foreign.tenantId, organizationId: foreign.organization.id }, headers: headersFrom(ip) });
     const readTenants = (ip: string) => call(listTenants, { query: {}, headers: headersFrom(ip) });
-    return { readForeignOrg, readTenants };
+    return { readTenants };
   };
 
   it('must not grant system-admin scope via a session cached from the allowlisted address', async () => {
-    const { readForeignOrg } = await setup();
+    const { readTenants } = await setup();
 
     // Authenticated from the allowlisted address, which also caches the session.
-    const allowlisted = await readForeignOrg(allowlistedIp);
+    const allowlisted = await readTenants(allowlistedIp);
     expect(allowlisted.response.status).toBe(200);
 
-    const elsewhere = await readForeignOrg(otherIp);
-    await expectRefusal(elsewhere, 403, 'forbidden');
+    const elsewhere = await readTenants(otherIp);
+    await expectRefusal(elsewhere, 403, 'no_sysadmin');
 
-    const back = await readForeignOrg(allowlistedIp);
+    const back = await readTenants(allowlistedIp);
     expect(back.response.status).toBe(200);
   });
 
   it('keeps system-admin scope on the allowlisted address after a first request from elsewhere', async () => {
-    const { readForeignOrg } = await setup();
+    const { readTenants } = await setup();
 
     // Authenticated from another address first, which caches the session there.
-    const elsewhere = await readForeignOrg(otherIp);
-    await expectRefusal(elsewhere, 403, 'forbidden');
+    const elsewhere = await readTenants(otherIp);
+    await expectRefusal(elsewhere, 403, 'no_sysadmin');
 
-    const allowlisted = await readForeignOrg(allowlistedIp);
+    const allowlisted = await readTenants(allowlistedIp);
     expect(allowlisted.response.status).toBe(200);
   });
 

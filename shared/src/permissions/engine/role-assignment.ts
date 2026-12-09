@@ -9,7 +9,7 @@ export interface RoleAssignment {
 }
 
 /**
- * A role the channel does not declare never passes; otherwise a system admin and the least-privileged role pass.
+ * A role the channel does not declare never passes; otherwise the least-privileged role passes.
  * Another role may not outrank the actor's role on the channel unless an elevated role above it allows the action.
  * @param allows - The engine's decision: whether a subset of the actor's bindings allows the action on the channel.
  */
@@ -23,7 +23,6 @@ export const mayAssignRole = <T extends Binding>(
   const channelType = row.entityType;
   const declared: readonly string[] = hierarchy.getRoles(channelType);
   if (!declared.includes(role)) return false;
-  if (options.isSystemAdmin === true) return true;
 
   const onChannel = (binding: T) => binding.channelType === channelType && binding.channelId === row.id;
   const ownRole = bindings.find(onChannel)?.role ?? null;

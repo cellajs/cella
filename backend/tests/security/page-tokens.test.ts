@@ -1,5 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, expectRefusal, rawJsonRequest } from '../helpers';
+import { memberRole } from '../fixtures';
+import {
+  createSystemAdminUser,
+  createTestOrganization,
+  createTestSession,
+  createTestUser,
+  expectRefusal,
+  insertOrgMembership,
+  rawJsonRequest,
+} from '../helpers';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData } from './helpers';
 
@@ -22,7 +31,9 @@ describe('Page tokens', async () => {
     await clearSecurityTestData();
     const admin = await createSystemAdminUser('page-token-admin@example.com');
     for (const name of ['one', 'two', 'three', 'four']) await createTestUser(`page-token-${name}@example.com`);
-    for (let count = 0; count < 2; count++) await createTestOrganization();
+    // The admin lists only the organizations it is a member of.
+    for (let count = 0; count < 2; count++)
+      await insertOrgMembership(admin.id, await createTestOrganization(), { role: memberRole, displayOrder: count });
     cookie = await createTestSession(admin);
   });
 

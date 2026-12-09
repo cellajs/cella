@@ -71,7 +71,6 @@ describe('Embedded ids and create homes', async () => {
     return {
       var: {
         actor: { kind: 'user', id: member.id, bindings, scopes: null },
-        isSystemAdmin: false,
         db: baseDb,
         tenantId: organization.tenantId,
         organizationId: organization.id,

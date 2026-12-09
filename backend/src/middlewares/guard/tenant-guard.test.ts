@@ -95,6 +95,11 @@ describe('tenantGuard', () => {
       // A token minted before the claim existed carries no method: refused the same way.
       expect((await runExpectingError(await mockCtx({ actor: member(null), tenantId: testTenantId }))).type).toBe('sso_required');
 
+      // The system role exempts no member from the policy.
+      expect((await runExpectingError(await mockCtx({ actor: member('magic'), isSystemAdmin: true, tenantId: testTenantId }))).type).toBe(
+        'sso_required',
+      );
+
       // An identity without a membership learns nothing of the tenant's policy.
       vi.mocked(holdsMembershipInTenant).mockResolvedValue(false);
       const former = await runExpectingError(await mockCtx({ actor: { ...user([]), authStrategy: 'magic' }, tenantId: testTenantId }));
@@ -102,7 +107,7 @@ describe('tenantGuard', () => {
       expect(former.meta).toEqual({ resource: 'tenant' });
     });
 
-    it('admits an allowed method without a lookup, a federation sign-in through the connection, an external without an identity, a system admin as themselves or as a user, and every tenant without a policy', async () => {
+    it('admits an allowed method without a lookup, a federation sign-in through the connection, an external without an identity, a service account, and every tenant without a policy', async () => {
       setTenantCache(testTenantId, tenantRow('active', ['surfconext', 'passkey']));
       expect(await run(await mockCtx({ actor: member('passkey'), tenantId: testTenantId }))).toHaveBeenCalled();
       expect(findUserSsoConnection).not.toHaveBeenCalled();
@@ -115,7 +120,6 @@ describe('tenantGuard', () => {
       expect(findUserSsoConnection).toHaveBeenCalledWith(expect.anything(), { userId: 'u1', tenantId: testTenantId });
 
       vi.mocked(findUserSsoConnection).mockResolvedValue(bound);
-      expect(await run(await mockCtx({ actor: member('magic'), isSystemAdmin: true, tenantId: testTenantId }))).toHaveBeenCalled();
       expect(await run(await mockCtx({ actor: service(testTenantId), tenantId: testTenantId }))).toHaveBeenCalled();
 
       setTenantCache(testTenantId, tenantRow('active', []));
@@ -135,8 +139,10 @@ describe('tenantGuard', () => {
     expect(error.status).toBe(403);
   });
 
-  it('admits a system admin, and the tenant creator without a membership while the tenant has no organization', async () => {
-    expect(await run(await mockCtx({ actor: user([]), isSystemAdmin: true, tenantId: testTenantId }))).toHaveBeenCalled();
+  it('refuses a system admin without a membership, and admits the tenant creator without one while the tenant has no organization', async () => {
+    const systemAdmin = await runExpectingError(await mockCtx({ actor: user([]), isSystemAdmin: true, tenantId: testTenantId }));
+    expect(systemAdmin.status).toBe(403);
+    expect(systemAdmin.meta).toEqual({ resource: 'tenant' });
     const creator: Actor = { kind: 'user', id: 'founder', bindings: [], scopes: null };
     expect(await run(await mockCtx({ actor: creator, tenantId: testTenantId }))).toHaveBeenCalled();
 

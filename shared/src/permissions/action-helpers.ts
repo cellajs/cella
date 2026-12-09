@@ -9,5 +9,5 @@ export const createActionRecord = <T>(valueFn: (action: EntityActionType) => T):
 /** The secure-by-default base for building a permission record. */
 export const allActionsDenied = Object.freeze(createActionRecord(() => false as const));
 
-/** For system admin and other full-access cases. */
+/** For full-access cases. */
 export const allActionsAllowed = Object.freeze(createActionRecord(() => true as const));

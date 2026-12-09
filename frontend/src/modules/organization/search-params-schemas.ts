@@ -1,15 +1,5 @@
 import { zListOrganizationsQuery } from 'sdk/zod.gen';
-import { tenantKindValues } from 'shared';
-import { z } from 'zod';
-import { csvSearchParam, listSearchDefaults, listSearchSchema } from '~/modules/common/search-params-schemas';
+import { listSearchDefaults } from '~/modules/common/search-params-schemas';
 
 /** The API's default: the caller's menu order. */
 export const organizationsSearchDefaults = listSearchDefaults(zListOrganizationsQuery);
-
-/** The system table lists organizations the admin is no member of, which have no menu order: it opens newest first. */
-export const organizationsTableSearchDefaults = { ...organizationsSearchDefaults, orderBy: 'createdAt desc' } as const;
-
-export const organizationsRouteSearchParamsSchema = listSearchSchema(zListOrganizationsQuery, organizationsTableSearchDefaults).extend({
-  /** Empty covers the tenant kinds the app lists by default. */
-  kind: csvSearchParam(z.enum(tenantKindValues)),
-});

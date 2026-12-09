@@ -10,24 +10,22 @@ import { toMembershipBase } from '#/modules/memberships/helpers/select';
 import { findMemberPreviewsByChannels, findOrganizationIdsWhereSeen } from '#/modules/memberships/memberships-queries';
 import { findListedOrganizations } from '#/modules/organization/organization-queries';
 import type { organizationListQuerySchema } from '#/modules/organization/organization-schema';
-import { listedTenantKinds } from '#/modules/tenants/tenant-restrictions';
 import { accessFrom } from '#/permissions/access';
 import type { UserMinimalBase } from '#/schemas/minimal-base';
 import type { PageWindow } from '#/utils/list-page';
 
 /**
- * A page of readable organizations, the caller's or `memberUserId`'s; a system admin without `memberUserId` lists all.
+ * A page of readable organizations, the caller's or `memberUserId`'s.
  * `include=members` previews admins only of organizations whose people the caller reads.
  * @throws 403 `forbidden` when `role` or `excludeHidden` filters another user's list.
  * @throws 403 `forbidden` (`entityType: 'user'`) for a user the caller sees nowhere, missing and unseen alike.
  */
 export async function getOrganizationsOp(ctx: UserContext, input: z.infer<typeof organizationListQuerySchema>, page: PageWindow) {
   const { user, memberships } = ctx.var;
-  const { q, orderBy, memberUserId, role, excludeHidden, include, kind } = input;
+  const { q, orderBy, memberUserId, role, excludeHidden, include } = input;
   const { sort, order } = orderBy;
 
   const entityType = 'organization';
-  const acrossTenants = ctx.var.isSystemAdmin && !memberUserId;
 
   const ofAnotherUser = !!memberUserId && memberUserId !== user.id;
   // Another user's organizations are listed only where the caller sees that user, unless the caller is a system admin.
@@ -41,14 +39,11 @@ export async function getOrganizationsOp(ctx: UserContext, input: z.infer<typeof
     throw new AppError(403, 'forbidden', 'warn', { entityType: 'organization', meta: { reason: 'other_user_membership' } });
   }
   // The caller's own list comes from `memberships`: only those in tenants that serve the caller now.
-  const ownOrganizationIds =
-    acrossTenants || ofAnotherUser
-      ? undefined
-      : memberships
-          .filter(
-            (membership) => membership.channelType === entityType && (!role || membership.role === role) && !(excludeHidden && membership.hidden),
-          )
-          .map(({ channelId }) => channelId);
+  const ownOrganizationIds = ofAnotherUser
+    ? undefined
+    : memberships
+        .filter((membership) => membership.channelType === entityType && (!role || membership.role === role) && !(excludeHidden && membership.hidden))
+        .map(({ channelId }) => channelId);
 
   const includeCounts = include.includes('counts');
   const includeMembership = include.includes('membership');
@@ -57,15 +52,12 @@ export async function getOrganizationsOp(ctx: UserContext, input: z.infer<typeof
   const { items: organizations, total } = await findListedOrganizations(
     ctx,
     {
-      acrossTenants,
       memberUserId: ofAnotherUser ? memberUserId : undefined,
       organizationIds: whereCallerSeesUser ?? ownOrganizationIds,
       menuUserId: user.id,
       q,
       sort: ofAnotherUser && sort === 'displayOrder' ? ('name' as const) : sort,
       order,
-      // The kind filter applies only across tenants: a member's own list holds every organization they belong to.
-      tenantKinds: acrossTenants ? (kind.length ? kind : listedTenantKinds()) : undefined,
     },
     page,
   );

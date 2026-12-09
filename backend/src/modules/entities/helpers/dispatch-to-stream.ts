@@ -30,14 +30,11 @@ export interface StreamSubscriber {
   /** Ending this session closes the stream. */
   sessionId: string;
   organizationIds: Set<string>;
-  isSystemAdmin: boolean;
-  /** True when the address and a second factor allow system access, which the system role needs to apply. */
-  systemAccessAllowed: boolean;
   memberships: MembershipBaseModel[];
 }
 
 /** The subscriber fields a read decision takes. */
-export type SubscriberAccess = Pick<StreamSubscriber, 'userId' | 'isSystemAdmin' | 'memberships'>;
+export type SubscriberAccess = Pick<StreamSubscriber, 'userId' | 'memberships'>;
 
 const channelColumns = appConfig.channelEntityTypes.map((channelType) => appConfig.entityIdColumnKeys[channelType]);
 
@@ -73,7 +70,7 @@ function rowToCheckOf(event: StreamProductEvent, row: PermissionRowData): RowToC
 
 /** Subscribers hold sessions, never an API key or access token: `scopes` stays null. */
 function accessesOf(subscribers: readonly SubscriberAccess[]): Access[] {
-  return subscribers.map(({ userId, isSystemAdmin, memberships }) => ({ actorId: userId, isSystemAdmin, bindings: memberships, scopes: null }));
+  return subscribers.map(({ userId, memberships }) => ({ actorId: userId, bindings: memberships, scopes: null }));
 }
 
 function decide(accesses: Access[], action: EntityActionType, row: RowToCheck): boolean[] {

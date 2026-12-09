@@ -13,13 +13,12 @@ import {
   type UpdateOrganizationData,
   updateOrganization,
 } from 'sdk';
-import { appConfig, type TenantKind } from 'shared';
+import { appConfig } from 'shared';
 import type { ApiError } from '~/lib/api';
 import type { ChannelReadParams } from '~/lib/entity-modules';
 import { channelCreateOptions, channelUpdateOptions } from '~/modules/entities/channel-mutations';
 import { organizationsSearchDefaults } from '~/modules/organization/search-params-schemas';
 import type { EnrichedOrganization } from '~/modules/organization/types';
-import { tenantKindsParam } from '~/modules/tenants/query';
 import { cacheUpdate } from '~/query/basic/cache-mutations';
 import { createEntityKeys } from '~/query/basic/create-query-keys';
 import { registerEntityQueryKeys } from '~/query/basic/entity-query-registry';
@@ -30,8 +29,7 @@ import { invalidateIfLastMutation } from '~/query/basic/invalidation-helpers';
 import { preserveIncluded } from '~/query/basic/preserve-included';
 import type { ListFilters, MutationData, QueryData } from '~/query/types';
 
-/** `kind` is a list here; the request joins it with commas. */
-type OrganizationFilters = Omit<ListFilters<NonNullable<ListOrganizationsData['query']>>, 'kind'> & { kind?: TenantKind[] };
+type OrganizationFilters = ListFilters<NonNullable<ListOrganizationsData['query']>>;
 
 const keys = createEntityKeys<OrganizationFilters>('organization');
 
@@ -63,15 +61,14 @@ const withDefaults = ({
   memberUserId,
   excludeHidden,
   role,
-  kind = [],
-}: OrganizationFilters) => ({ q, orderBy, memberUserId, excludeHidden, role, kind });
+}: OrganizationFilters) => ({ q, orderBy, memberUserId, excludeHidden, role });
 
 // Cache enrichment adds the ancestor slugs.
 const fetchOrganizationsPage = async (
-  { kind, ...query }: ReturnType<typeof withDefaults> & Pick<OrganizationFilters, 'include'>,
+  query: ReturnType<typeof withDefaults> & Pick<OrganizationFilters, 'include'>,
   page: PageRequest,
   signal?: AbortSignal,
-): Promise<QueryData<EnrichedOrganization>> => listOrganizations({ query: { ...query, kind: tenantKindsParam(kind), ...page }, signal });
+): Promise<QueryData<EnrichedOrganization>> => listOrganizations({ query: { ...query, ...page }, signal });
 
 export const organizationsListQueryOptions = ({ include, limit = appConfig.pageSizes.organizations, ...params }: OrganizationsListParams) => {
   const filters = withDefaults(params);
@@ -117,6 +114,3 @@ export const useOrganizationPublishMutation = () => {
 /** Takes organizations of one tenant only. */
 export const deleteOrganizations = (organizations: Organization[]) =>
   batchDeleteOrganizations({ path: { tenantId: organizations[0].tenantId }, body: { ids: organizations.map(({ id }) => id) } });
-
-export const fetchOrganizationsForExport = ({ q, orderBy }: Pick<OrganizationFilters, 'q' | 'orderBy'>, page: PageRequest) =>
-  fetchOrganizationsPage({ ...withDefaults({ q, orderBy }), include: 'counts' }, page);
