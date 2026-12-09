@@ -11,22 +11,22 @@ interface ToolCardProps {
   /** Interpolated into the title as `resource`. */
   resource?: TKey;
   description?: ReactNode;
-  unsaved?: boolean;
-  id?: string;
+  /** The `formContainerId` of the form inside: the card takes it as its id and shows the form's unsaved badge. */
+  formContainerId?: string;
   className?: string;
   children: ReactNode;
 }
 
 /** A settings section; below `sm` it drops the card chrome, like native settings pages. */
-export function ToolCard({ label, resource, description, unsaved, id, className, children }: ToolCardProps) {
+export function ToolCard({ label, resource, description, formContainerId, className, children }: ToolCardProps) {
   const { t } = useTranslation();
   const title = label && t(label, { resource: resource ? t(resource) : '' });
 
   return (
-    <Card id={id} className={cn('max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent', className)}>
+    <Card id={formContainerId} className={cn('max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent', className)}>
       {title && (
         <CardHeader className="max-sm:px-0">
-          <CardTitle level={2}>{unsaved ? <UnsavedBadge title={title} /> : title}</CardTitle>
+          <CardTitle level={2}>{formContainerId ? <UnsavedBadge title={title} /> : title}</CardTitle>
           {description && <CardDescription>{description}</CardDescription>}
         </CardHeader>
       )}

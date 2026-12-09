@@ -11,16 +11,10 @@ export const enumSelectEditorOptions = { editorType: 'select', commitOnOutsideCl
 
 type Props<TRow, TValue extends string> = Pick<RenderEditCellProps<TRow>, 'column' | 'onRowChange' | 'onClose'> & {
   row: TRow;
-  options: readonly TValue[] | readonly SelectDrawerOption<TValue>[];
-  /** Only for a plain string list of `options` */
-  renderOption?: (value: TValue) => ReactNode;
-  /** In px, for the desktop popover */
-  width?: number;
-  /** A flat row field to read and write; excludes `currentValue` and `setValue` */
-  field?: keyof TRow;
-  /** With `setValue`, for nested or derived fields */
-  currentValue?: TValue;
-  setValue?: (row: TRow, value: TValue) => TRow;
+  options: readonly TValue[];
+  renderOption: (value: TValue) => ReactNode;
+  currentValue: TValue;
+  setValue: (row: TRow, value: TValue) => TRow;
 };
 
 /** Pair the column with `enumSelectEditorOptions`. */
@@ -31,9 +25,7 @@ export function RenderEnumSelect<TRow extends { id: string; name?: string | null
   onRowChange,
   onClose,
   renderOption,
-  width = 220,
-  field,
-  currentValue: currentValueProp,
+  currentValue,
   setValue,
 }: Props<TRow, TValue>) {
   // Resolved once the probe mounts: base-ui accepts a `null` anchor and repositions once it is set.
@@ -44,25 +36,15 @@ export function RenderEnumSelect<TRow extends { id: string; name?: string | null
     if (probe) setAnchor(probe.closest<HTMLElement>('[role="gridcell"]') ?? probe);
   };
 
-  const currentValue: TValue | undefined = field !== undefined ? (row[field] as unknown as TValue) : currentValueProp;
-
-  const buildNextRow = (value: TValue): TRow => {
-    if (field !== undefined) return { ...row, [field]: value } as TRow;
-    if (!setValue) throw new Error('RenderEnumSelect: provide either `field` or `setValue`.');
-    return setValue(row, value);
-  };
-
   // `EditCell` passes the commit to the grid, which flushes it and restores focus to the cell.
-  const handleSelect = (value: TValue) => onRowChange(buildNextRow(value), true);
+  const handleSelect = (value: TValue) => onRowChange(setValue(row, value), true);
 
   // ESC, outside click, drawer swipe → exit edit mode without committing.
   const handleOpenChange = (open: boolean) => {
     if (!open) onClose();
   };
 
-  const normalized: SelectDrawerOption<TValue>[] = options.map((opt) =>
-    typeof opt === 'string' ? { value: opt as TValue, label: renderOption?.(opt as TValue) ?? opt } : opt,
-  );
+  const normalized: SelectDrawerOption<TValue>[] = options.map((value) => ({ value, label: renderOption(value) }));
 
   if (isMobile) {
     // The sheet covers the row, so it names the row it edits
@@ -95,7 +77,7 @@ export function RenderEnumSelect<TRow extends { id: string; name?: string | null
           className="p-0"
           // Skips focus return to the replaced anchor cell; the grid focuses the new cell instance.
           finalFocus={false}
-          style={{ width }}
+          style={{ width: 220 }}
         >
           <EnumSelectMenu currentValue={currentValue} options={normalized} onSelect={handleSelect} />
         </PopoverContent>
@@ -109,7 +91,7 @@ function EnumSelectMenu<TValue extends string>({
   options,
   onSelect,
 }: {
-  currentValue: TValue | undefined;
+  currentValue: TValue;
   options: SelectDrawerOption<TValue>[];
   onSelect: (value: TValue) => void;
 }) {
@@ -122,7 +104,7 @@ function EnumSelectMenu<TValue extends string>({
       inline
       openOnInputClick={false}
       items={options.map((o) => o.value)}
-      value={currentValue ?? null}
+      value={currentValue}
       onValueChange={(value) => {
         if (value != null) onSelect(value);
       }}

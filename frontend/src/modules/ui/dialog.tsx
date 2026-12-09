@@ -7,7 +7,7 @@ import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 
-// Below `sm` a dialog with neither a dock nor a container fills the screen above the keyboard
+// Below `sm` a dialog that is neither docked nor inline fills the screen above the keyboard
 const phoneScreenClass = tw(
   'max-sm:m-0 max-sm:h-(--visual-viewport-height,100dvh) max-sm:max-h-none max-sm:w-full max-sm:content-start max-sm:self-start max-sm:overflow-y-auto max-sm:rounded-none max-sm:border-0 max-sm:pt-[calc(1rem+env(safe-area-inset-top))] max-sm:shadow-none max-sm:ring-0',
 );
@@ -66,56 +66,63 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
   );
 }
 
+/** Where the popup sits: `dock` at the bottom of `layer` or else the screen, `inline` in `container` with no backdrop. */
+export type DialogPlacement =
+  | { type: 'center' }
+  | { type: 'scroll-outside' }
+  | { type: 'dock'; layer: HTMLElement | null }
+  | { type: 'inline'; container: HTMLElement };
+
+const viewportPlacementClass = {
+  center: 'grid place-items-center overflow-hidden',
+  'scroll-outside': 'flex flex-col items-center overflow-y-auto overscroll-none p-4 max-sm:p-0',
+  dock: 'grid items-end justify-items-center overflow-hidden p-4',
+};
+
+const popupPlacementClass = {
+  center: tw('max-h-[calc(100%-2rem)] overflow-y-auto sm:motion-safe:data-ending-style:scale-95 sm:motion-safe:starting:scale-95'),
+  'scroll-outside': tw('my-auto sm:motion-safe:data-ending-style:scale-95 sm:motion-safe:starting:scale-95'),
+  dock: tw(
+    'shadow-floating ease-drawer max-h-[calc(100%-2rem)] overflow-y-auto duration-300 motion-safe:data-ending-style:translate-y-full motion-safe:starting:translate-y-full',
+  ),
+  // A container owns the scroll: the popup only clips
+  inline: tw('mt-4 overflow-y-clip sm:motion-safe:data-ending-style:scale-95 sm:motion-safe:starting:scale-95'),
+};
+
 export function DialogContent({
   className,
   children,
-  container,
-  layer,
-  outsideScroll,
+  placement = { type: 'center' },
   viewportClassName,
-  dock,
   ...props
 }: DialogPrimitive.Popup.Props & {
-  container?: HTMLElement | null;
-  /** A positioned element the backdrop and viewport cover in place of the screen. */
-  layer?: HTMLElement | null;
-  /** Scroll tall content inside the popup by default, or outside through the viewport. */
-  outsideScroll?: boolean;
+  placement?: DialogPlacement;
   viewportClassName?: string;
-  dock?: 'bottom';
 }) {
+  const { type } = placement;
+  const layer = placement.type === 'dock' ? placement.layer : null;
+  const container = placement.type === 'inline' ? placement.container : undefined;
+
   return (
-    <DialogPortal container={container || layer || undefined}>
-      {!container && <DialogOverlay className={cn(layer && 'absolute', !dock && phoneMotionClass)} />}
+    <DialogPortal container={container ?? layer ?? undefined}>
+      {type !== 'inline' && <DialogOverlay className={cn(layer && 'absolute', type !== 'dock' && phoneMotionClass)} />}
       <DialogPrimitive.Viewport
         data-slot="dialog-viewport"
         className={cn(
-          !container && [
-            'inset-0 z-115 in-[.sheeter-open]:z-125',
-            layer ? 'absolute' : 'fixed',
-            dock
-              ? 'grid items-end justify-items-center overflow-hidden p-4'
-              : outsideScroll
-                ? 'flex flex-col items-center overflow-y-auto overscroll-none p-4 max-sm:p-0'
-                : 'grid place-items-center overflow-hidden',
-          ],
+          type !== 'inline' && ['inset-0 z-115 in-[.sheeter-open]:z-125', layer ? 'absolute' : 'fixed', viewportPlacementClass[type]],
           viewportClassName,
         )}
       >
         <DialogPrimitive.Popup
           data-slot="dialog-content"
-          data-dock={dock}
+          data-dock={type === 'dock' || undefined}
           className={cn(
             'bg-background relative mx-auto grid w-[95vw] max-w-full grid-cols-1 gap-4 overflow-x-clip overscroll-none rounded-lg p-4 shadow-lg focus-visible:outline-hidden',
             // A transition: a close during the enter reverses from where the dialog is.
             // The dialoger mounts each dialog open, without `data-starting-style`: `starting:` runs the enter.
             'transition-[opacity,translate,scale] duration-200 ease-out data-ending-style:opacity-0 starting:opacity-0',
-            dock
-              ? 'shadow-floating ease-drawer duration-300 motion-safe:data-ending-style:translate-y-full motion-safe:starting:translate-y-full'
-              : 'sm:motion-safe:data-ending-style:scale-95 sm:motion-safe:starting:scale-95',
-            // A container owns the scroll: the popup only clips
-            container ? 'mt-4 overflow-y-clip' : outsideScroll ? 'my-auto' : 'max-h-[calc(100%-2rem)] overflow-y-auto',
-            !dock && !container && [phoneScreenClass, phoneMotionClass, phoneRiseClass],
+            popupPlacementClass[type],
+            (type === 'center' || type === 'scroll-outside') && [phoneScreenClass, phoneMotionClass, phoneRiseClass],
             className,
           )}
           {...props}
@@ -131,6 +138,7 @@ export function DialogContent({
 export interface HeaderBarProps extends Omit<ComponentProps<'div'>, 'ref'> {
   /** Only this bar sticks: a description renders after it and scrolls away with the content. */
   sticky?: boolean;
+  /** On by default; a bottom drawer never shows it. */
   closeButton?: boolean;
 }
 

@@ -6,14 +6,12 @@ import type { IconComponent } from '~/modules/common/icons/types';
 import { TooltipButton } from '~/modules/common/tooltip-button';
 import { Button } from '~/modules/ui/button';
 import { ButtonGroup } from '~/modules/ui/button-group';
-import { cn } from '~/utils/cn';
 
 interface RenderImageProps {
   image: string;
   alt?: string;
-  imageClassName?: string;
-  showButtons?: boolean;
-  /** Called on a tap beside the image; also sizes the image to its content, so a letterbox tap misses it. */
+  active?: boolean;
+  /** Called on a tap beside the image: the image fits its content, so a letterbox tap misses it. */
   onBackdropClick?: () => void;
 }
 
@@ -44,7 +42,7 @@ function ControlButton({ tooltipContent, onClick, icon: Icon }: ControlButtonPro
   );
 }
 
-export function RenderImage({ image, alt, showButtons, imageClassName, onBackdropClick }: RenderImageProps) {
+export function RenderImage({ image, alt, active, onBackdropClick }: RenderImageProps) {
   const { t } = useTranslation();
   const { rotation, zoomed, panBy, panProps, layerStyle, zoomIn, zoomOut, rotateRight, reset } = usePanZoom(onBackdropClick);
 
@@ -57,12 +55,12 @@ export function RenderImage({ image, alt, showButtons, imageClassName, onBackdro
       event.preventDefault();
       panBy(...step);
     },
-    { enabled: zoomed && !!showButtons, capture: true },
+    { enabled: zoomed && !!active, capture: true },
   );
 
   return (
     <>
-      {showButtons && (
+      {active && (
         <ButtonGroup className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-md shadow-xs max-sm:hidden">
           <ControlButton tooltipContent={t('c:zoom_in')} onClick={zoomIn} icon={PlusIcon} />
           <ControlButton tooltipContent={t('c:zoom_out')} onClick={zoomOut} icon={MinusIcon} />
@@ -73,12 +71,7 @@ export function RenderImage({ image, alt, showButtons, imageClassName, onBackdro
 
       <div data-carousel-hold={zoomed || undefined} className="flex size-full items-center justify-center" {...panProps}>
         <div className="flex size-full items-center justify-center" style={layerStyle}>
-          <img
-            style={{ transform: `rotate(${rotation * 90}deg)` }}
-            className={cn('object-contain', onBackdropClick ? 'max-h-full max-w-full' : 'size-full', imageClassName)}
-            src={image}
-            alt={alt}
-          />
+          <img style={{ transform: `rotate(${rotation * 90}deg)` }} className="max-h-full max-w-full object-contain" src={image} alt={alt} />
         </div>
       </div>
     </>

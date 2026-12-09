@@ -41,7 +41,7 @@ describe('readAllRows of attachments', () => {
     server.rows = [...stamped, ...unstamped];
     stamped[3].deletedAt = '2026-12-01T00:00:00.000Z';
 
-    const read = await readAllRows('attachment', scope);
+    const read = await readAllRows('attachment', scope, { signal: new AbortController().signal });
     expect(read).toHaveLength(1499);
     expect(new Set(read.map((row) => row.id)).size).toBe(1499);
     expect(read.map((row) => row.id)).not.toContain(stamped[3].id);

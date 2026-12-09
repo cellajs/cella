@@ -83,14 +83,14 @@ export const membershipCreateBodySchema = z.object({ emails: validEmailSchema.ar
 
 export const membershipCheckBodySchema = membershipCreateBodySchema.pick({ emails: true });
 
-const inviteOutcomes = ['invite', 'resend', 'add', 'member', 'declined'] as const;
+const inviteOutcomes = ['invite', 'resend', 'add', 'member', 'declined', 'outside_parent'] as const;
 
 export const inviteOutcomeSchema = z
   .object({
     email: validEmailSchema,
     outcome: z.enum(inviteOutcomes).openapi({
       description:
-        '`invite`: a new invitation. `resend`: the channel invited it before, and the invitation goes out again unless the tenant emailed the address within the day. `add`: a member of the organization, added to the channel at once. `member`: already a member, left out. `declined`: the invitee declined, and the address cannot be invited again before the sweep removes the invitation, `retention.declinedInvitationHoldDays` after the decline.',
+        '`invite`: a new invitation. `resend`: the channel invited it before, and the invitation goes out again unless the tenant emailed the address within the day. `add`: a member of the organization, added to the channel at once. `member`: already a member, left out. `declined`: the invitee declined, and the address cannot be invited again before the sweep removes the invitation, `retention.declinedInvitationHoldDays` after the decline. `outside_parent`: not the listed address of a member the inviter sees in the channel the menu nests this one under, left out.',
     }),
     /** resend, declined: when the channel first invited the address. */
     invitedAt: z.string().optional(),

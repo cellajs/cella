@@ -13,8 +13,6 @@ export type NavItemId = (typeof navItems)[number]['id'];
 /** A result opened from AppSearch, by reference: the query cache holds the entity. */
 export type RecentSelection = { entityType: ChannelEntityType | 'user'; id: string };
 
-export type TriggerNavItemFn = (id: NavItemId, ref?: RefObject<HTMLButtonElement | null>) => void | Promise<void>;
-
 /** `isActive` while the item's sheet is open; `className` positions the badge per bar. */
 export interface NavBadgeProps {
   isActive: boolean;
@@ -28,8 +26,8 @@ export type NavItem = {
   sheet?: () => ReactNode;
   action?: (ref: RefObject<HTMLButtonElement | null>) => void;
   href?: string;
-  /** Replaces the default `icon` rendering; `className` holds the base icon classes. */
-  iconOverride?: ComponentType<{ className?: string; icon: IconComponent }>;
+  /** Draws the icon in place of `icon` alone, which it receives; `className` holds the base icon classes. */
+  iconComponent?: ComponentType<{ className?: string; icon: IconComponent }>;
   /** Renders over the button. */
   badge?: ComponentType<NavBadgeProps>;
   /** Renders at the button's bottom right; `className` positions it per bar. */
@@ -37,6 +35,3 @@ export type NavItem = {
 };
 
 export type EntityRoute = { to: LinkComponentProps['to']; params: LinkComponentProps['params']; search: LinkComponentProps['search'] };
-
-/** Opens the menu sheet with one organization alone. */
-export type TriggerOrganizationFn = (organization: UserMenuItem, triggerRef: RefObject<HTMLButtonElement | null>) => void;

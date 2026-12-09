@@ -1,11 +1,11 @@
-import { type Dispatch, type ReactNode, type SetStateAction, useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import type { TKey } from '~/lib/i18n-locales';
 import { TableBarSearch, type TableBarSearchProps } from '~/modules/common/data-table/table-bar-search';
 import { TableCount } from '~/modules/common/data-table/table-count';
 import { TableFilterBar } from '~/modules/common/data-table/table-filter-bar';
-import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
+import type { ColumnState } from '~/modules/common/data-table/types';
 import { ViewMenu, type ViewMenuExport, type ViewMenuSort } from '~/modules/common/data-table/view-menu';
 import type { TriggerRef } from '~/modules/common/dialoger/use-dialoger';
 import { FocusView } from '~/modules/common/focus-view';
@@ -82,8 +82,7 @@ export interface TableBarShellProps<TRow extends object> extends Omit<ReturnType
   /** `onOpen` is called on a focus or press in the field, e.g. to start reading its options. */
   searchField?: Partial<Pick<TableBarSearchProps, 'wide' | 'label' | 'isSearching'>> & { onOpen?: () => void };
   /** Columns the view menu lists and an export writes; a grid has none. */
-  columns?: ColumnOrColumnGroup<TRow>[];
-  setColumns?: Dispatch<SetStateAction<ColumnOrColumnGroup<TRow>[]>>;
+  columnState?: ColumnState<TRow>;
   /** Before the count; on a phone a floating button */
   action?: TableBarAction;
   /** False keeps the action in the row on a phone. */
@@ -119,8 +118,7 @@ export function TableBarShell<TRow extends object>({
   searchName,
   allowOfflineSearch,
   searchField = {},
-  columns,
-  setColumns,
+  columnState,
   action,
   floatAction = true,
   countExtra,
@@ -186,11 +184,11 @@ export function TableBarShell<TRow extends object>({
         }
         controls={
           <>
-            <ViewMenu sort={sort} columns={columns} setColumns={setColumns} export={exportOptions && { count: resultCount, ...exportOptions }}>
+            <ViewMenu sort={sort} {...columnState} export={exportOptions && { count: resultCount, ...exportOptions }}>
               {viewMenuRows}
             </ViewMenu>
             {controls}
-            {focusView && <FocusView iconOnly />}
+            {focusView && <FocusView />}
           </>
         }
       />

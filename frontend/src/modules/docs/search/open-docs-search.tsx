@@ -1,7 +1,6 @@
 import i18n from 'i18next';
 import { dialoger, type TriggerRef } from '~/modules/common/dialoger/use-dialoger';
 import { DocsSearch, docsSearchDialogId } from '~/modules/docs/search/docs-search';
-import { tw } from '~/utils/tw';
 
 /** Fallback focus target when opened via hotkey (no triggering button). */
 const hotkeyTriggerRef: TriggerRef = { current: null };
@@ -11,10 +10,8 @@ export const openDocsSearch = (triggerRef: TriggerRef = hotkeyTriggerRef) =>
     id: docsSearchDialogId,
     triggerRef,
     title: i18n.t('c:search'),
-    className: tw('shadow-floating border-0 p-0 sm:mb-4 sm:max-w-3xl'),
-    headerClassName: 'hidden',
-    drawerOnMobile: false,
-    searchLayout: true,
+    className: 'sm:max-w-3xl',
+    layout: 'search',
   });
 
 export function toggleDocsSearch() {

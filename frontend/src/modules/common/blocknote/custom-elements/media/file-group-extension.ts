@@ -16,8 +16,8 @@ import {
 import { uploadsStore } from '~/modules/common/blocknote/custom-elements/media/media-uploads-extension';
 import type { AnyBlockNoteEditor } from '~/modules/common/blocknote/types';
 
-/** A tile of a group, a lone document's tile, or a lone picture or video in its own shape. */
-export type MemberLayout = 'tile' | 'lone' | 'ownShape';
+/** A tile of a group, a lone document's tile, or a lone picture or video in its natural shape. */
+export type MemberLayout = 'tile' | 'lone' | 'naturalShape';
 
 interface FileGroupState {
   groups: readonly FileGroup[];
@@ -42,7 +42,7 @@ interface PluginState {
 const pluginKey = new PluginKey<PluginState>('fileGroups');
 
 const membersOf = (groups: readonly FileGroup[]): ReadonlyMap<string, MemberLayout> =>
-  new Map(groups.flatMap(({ blockIds, spans }) => blockIds.map((id) => [id, spans ? (blockIds.length > 1 ? 'tile' : 'lone') : 'ownShape'])));
+  new Map(groups.flatMap(({ blockIds, spans }) => blockIds.map((id) => [id, spans ? (blockIds.length > 1 ? 'tile' : 'lone') : 'naturalShape'])));
 
 const topLevelBlocks = (doc: EditorState['doc'], uploading?: (id: string) => boolean) => {
   const blocks: (GroupedBlock & { from: number; to: number })[] = [];

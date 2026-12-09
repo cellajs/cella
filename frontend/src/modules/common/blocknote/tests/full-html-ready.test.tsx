@@ -22,7 +22,7 @@ describe('BlockNoteFullHtml onReady', () => {
   const container = document.createElement('div');
   const root = createRoot(container);
   const render = (defaultValue: string, onReady?: () => void) =>
-    act(async () => root.render(<BlockNoteFullHtml id="doc" defaultValue={defaultValue} organizationId="org-1" onReady={onReady} />));
+    act(async () => root.render(<BlockNoteFullHtml id="doc" defaultValue={defaultValue} files={{ organizationId: 'org-1' }} onReady={onReady} />));
 
   afterEach(() => act(() => root.render(null)));
 

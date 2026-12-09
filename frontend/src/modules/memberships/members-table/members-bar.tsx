@@ -1,6 +1,6 @@
 import { onlineManager } from '@tanstack/react-query';
 import { TrashIcon, UserRoundPlusIcon } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import { TableBarButton } from '~/modules/common/data-table/table-bar-button';
@@ -21,7 +21,7 @@ import { openInviteDialog } from '~/modules/user/invite-users';
 import type { PageRequest } from '~/query/lists/fetch-all-pages';
 import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
-interface MembersTableBarProps extends MembersTableProps, BaseTableBarProps<Member, MembersRouteSearchParams> {
+interface MembersTableBarProps extends Required<MembersTableProps>, BaseTableBarProps<Member, MembersRouteSearchParams> {
   canUpdate: boolean;
 }
 
@@ -31,10 +31,8 @@ export function MembersTableBar({
   searchVars,
   setSearch,
   queryKey,
-  columns,
-  setColumns,
-  isSheet,
-  inviteOnOpen,
+  columnState,
+  ownsPage,
   canUpdate,
   clearSelection,
 }: MembersTableBarProps) {
@@ -65,7 +63,7 @@ export function MembersTableBar({
       triggerRef: deleteButtonRef,
       resource: 'c:member',
       count: selected.length,
-      content: <DeleteMemberships channel={channel} members={selected} callback={clearSelection} />,
+      content: <DeleteMemberships channel={channel} members={selected} onDeleted={clearSelection} />,
       title: t('c:remove_resource', { resource: t('c:member_other') }),
       description: (
         <NamedText
@@ -78,13 +76,8 @@ export function MembersTableBar({
 
   const openInvite = (triggerRef: TriggerRef) => {
     if (!onlineManager.isOnline()) return toastOffline();
-    const description = <NamedText i18nKey="c:invite_members.text" name={channel.name} />;
-    openInviteDialog({ channel, description, triggerRef, containerRef: inviteContainerRef });
+    openInviteDialog({ channel, triggerRef, containerRef: inviteContainerRef });
   };
-
-  useEffect(() => {
-    if (inviteOnOpen && canUpdate) openInvite({ current: null });
-  }, []);
 
   const fetchExport = (page: PageRequest) => {
     const { id: channelId, entityType: channelType, tenantId } = channel;
@@ -94,17 +87,17 @@ export function MembersTableBar({
   return (
     <TableBarShell
       {...barFilters}
-      {...{ searchVars, total, columns, setColumns }}
+      {...{ searchVars, total, columnState }}
       label="c:member"
       searchName="memberSearch"
       action={canUpdate ? { icon: UserRoundPlusIcon, label: t('c:invite'), onClick: openInvite } : undefined}
-      floatAction={!isSheet}
+      floatAction={ownsPage}
       countExtra={canUpdate && !barFilters.isFiltered && <ChannelInvitationsCount channel={channel} />}
       searchFilters={searchFilters}
       export={
-        !isSheet && canUpdate ? { filename: `${appConfig.slug}-${channel.slug}-members`, selectedRows: selected, fetchRows: fetchExport } : undefined
+        ownsPage && canUpdate ? { filename: `${appConfig.slug}-${channel.slug}-members`, selectedRows: selected, fetchRows: fetchExport } : undefined
       }
-      focusView={!isSheet}
+      focusView={ownsPage}
       selection={{
         count: selected.length,
         onClear: clearSelection,

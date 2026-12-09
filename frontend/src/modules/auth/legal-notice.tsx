@@ -42,8 +42,7 @@ function LegalNoticeLink({ subject, children }: { subject: LegalSubject; childre
       triggerRef,
       title: t(legalConfig[subject].label),
       className: tw('p-6 md:max-w-4xl'),
-      outsideScroll: true,
-      drawerOnMobile: false,
+      layout: 'page',
     });
 
   return (

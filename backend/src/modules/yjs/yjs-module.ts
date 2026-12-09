@@ -1,6 +1,6 @@
 import { appConfig, type ProductEntityType } from 'shared';
-import { type BackendModule, defineBackendModule } from '#/lib/module';
-import type { MutationHandler } from '#/lib/mutation-bus';
+import { defineBackendModule } from '#/lib/module';
+import { type MutationHandler, onMutation } from '#/lib/mutation-bus';
 import { yjsMaterializeWindow } from '#/modules/yjs/helpers/materialize-window';
 import { requireDescriptionEditable } from '#/modules/yjs/operations/authorize-yjs-editor';
 import { recordYjsOutsideWrite } from '#/modules/yjs/operations/record-outside-write';
@@ -10,7 +10,7 @@ import { yjsHandlers } from '#/modules/yjs/yjs-handlers';
 import { getYjsMaterializer } from '#/modules/yjs/yjs-materializers';
 
 /**
- * Records each description written outside the relay into its document; 403 for a row its `yjsEditable` closes.
+ * Records each description written outside the relay into its document; 403 for a row its product's `yjsEditable` closes.
  * A batch runs that check per row before its dispatch (`writeEachRow`) and refuses the closed row alone.
  * The relay's write records nothing for its window's row; any other row written inside the window is an outside write.
  */
@@ -39,12 +39,6 @@ const retireOnDelete =
     await retireYjsDocuments(ctx, { entityType, entityIds: before.map(({ id }) => id) });
   };
 
-const onMutation: NonNullable<BackendModule['onMutation']> = {};
-for (const entityType of appConfig.productEntityTypes) {
-  onMutation[`${entityType}.updated` as const] = recordOnUpdate(entityType);
-  onMutation[`${entityType}.deleted` as const] = retireOnDelete(entityType);
-}
-
 defineBackendModule({
   name: 'yjs',
   maintainer: 'cella',
@@ -54,5 +48,9 @@ defineBackendModule({
     relay's materialize route, which saves the merged collaborative document to its entity, is served on the internal
     listener only.`,
   routes: [{ path: '/tenants/:tenantId/organizations/:organizationId/yjs', app: yjsHandlers }],
-  onMutation,
 });
+
+for (const entityType of appConfig.productEntityTypes) {
+  onMutation(`${entityType}.updated`, recordOnUpdate(entityType));
+  onMutation(`${entityType}.deleted`, retireOnDelete(entityType));
+}

@@ -18,13 +18,8 @@ export type TreeRow<T> = T & {
   _subtreeHeight: number;
 };
 
-interface BuildTreeOptions {
-  toggledIds: ReadonlySet<string>;
-  defaultExpanded?: boolean;
-}
-
-/** Builds the visible depth-first rows; expansion is `defaultExpanded XOR toggledIds.has(id)`. */
-export function buildTree<T extends TreeItem>(items: T[], { toggledIds, defaultExpanded = false }: BuildTreeOptions): TreeRow<T>[] {
+/** Builds the visible depth-first rows; a parent is expanded unless `collapsedIds` holds it. */
+export function buildTree<T extends TreeItem>(items: T[], collapsedIds: ReadonlySet<string>): TreeRow<T>[] {
   const childrenMap = new Map<string | null, T[]>();
   for (const item of items) {
     const siblings = childrenMap.get(item.parentId);
@@ -63,8 +58,7 @@ export function buildTree<T extends TreeItem>(items: T[], { toggledIds, defaultE
       const { id } = item;
       const directChildren = childrenMap.get(id);
       const hasChildren = directChildren !== undefined;
-      const isToggled = toggledIds.has(id);
-      const isExpanded = hasChildren && (defaultExpanded ? !isToggled : isToggled);
+      const isExpanded = hasChildren && !collapsedIds.has(id);
       const isLastChild = i === children.length - 1;
       result.push({
         ...item,

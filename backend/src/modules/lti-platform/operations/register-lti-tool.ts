@@ -69,7 +69,7 @@ const registrationResponse = ({ request, recorded, requestedScopes }: RecordedRe
 export async function registerLtiToolOp({ registrationToken, body }: { registrationToken: string; body: unknown }) {
   return baseDb.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
-    const token = await spendHandoffToken({ kind: 'lti-tool-registration', rawToken: registrationToken, txCtx });
+    const token = await spendHandoffToken(txCtx, { kind: 'lti-tool-registration', rawToken: registrationToken });
     const registration = parseRegistrationRequest(body);
     const { request, recorded, requestedScopes } = registration;
     const organization = await findOrganizationByTenant(txCtx, { tenantId: token.tenantId });

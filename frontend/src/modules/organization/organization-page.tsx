@@ -15,6 +15,7 @@ import { ArchivedBanner } from '~/modules/entities/archived-banner';
 import { DraftBanner } from '~/modules/entities/draft-banner';
 import { useCan } from '~/modules/entities/use-can';
 import { useChannelTabOptions } from '~/modules/entities/use-channel-tab-options';
+import { AddLtiTab } from '~/modules/lti-platform/add-lti-tab';
 import { findMembership } from '~/modules/me/memberships-cache';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { organizationQueryOptions, useOrganizationPublishMutation, useOrganizationUpdateMutation } from '~/modules/organization/query';
@@ -72,10 +73,7 @@ export function OrganizationPage({ organizationId, tenantId }: { organizationId:
     <>
       <PageHeader
         entity={organization}
-        organizationId={organization.id}
-        canUpdate={canUpdate}
-        onCoverUpdate={updateCover}
-        onCoverDelete={deleteCover}
+        cover={canUpdate ? { onUpdate: updateCover, onDelete: deleteCover, organizationId: organization.id } : undefined}
         panel={
           membership && (
             <Suspense>
@@ -92,7 +90,13 @@ export function OrganizationPage({ organizationId, tenantId }: { organizationId:
         <DraftBanner channel={organization} publishForm={(close) => <PublishOrganizationForm organization={organization} close={close} />} />
       )}
       <ScrollReset>
-        <PageTabNav title={organization.name} avatar={organization} parentRouteId="/_app/$tenantId/$organizationSlug/organization" {...tabOptions} />
+        <PageTabNav
+          title={organization.name}
+          avatar={organization}
+          parentRouteId="/_app/$tenantId/$organizationSlug/organization"
+          end={<AddLtiTab channel={organization} />}
+          {...tabOptions}
+        />
         <FocusViewContainer>
           <Outlet />
         </FocusViewContainer>

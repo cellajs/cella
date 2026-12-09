@@ -18,7 +18,7 @@ import type { GetPublicCountsResponse } from 'sdk';
 import { appConfig } from 'shared';
 import { nanoid } from 'shared/utils/nanoid';
 import type { TKey } from '~/lib/i18n-locales';
-import type { CarouselItemData } from '~/modules/attachment/attachments-carousel';
+import type { CarouselItemData } from '~/modules/attachment/attachment-viewer';
 import { ElementIcon } from '~/modules/common/icons/element';
 import type { IconComponent } from '~/modules/common/icons/types';
 import type { InfoCard } from '~/modules/marketing/about/info-cards';

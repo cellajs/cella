@@ -3,23 +3,9 @@ import { useState } from 'react';
 import { expect, userEvent, waitFor } from 'storybook/test';
 import { FocusTrap } from '../focus-trap';
 
-function TrapWithButtons({
-  label = 'Trap',
-  count = 3,
-  active,
-  containFocus,
-  initialFocus,
-  returnFocus,
-}: {
-  label?: string;
-  count?: number;
-  active?: boolean;
-  containFocus?: boolean;
-  initialFocus?: boolean;
-  returnFocus?: boolean;
-}) {
+function TrapWithButtons({ label = 'Trap', count = 3, active, strict }: { label?: string; count?: number; active?: boolean; strict?: boolean }) {
   return (
-    <FocusTrap active={active} containFocus={containFocus} initialFocus={initialFocus} returnFocus={returnFocus}>
+    <FocusTrap active={active} strict={strict}>
       <fieldset className="flex flex-col gap-2 rounded border p-4">
         <legend className="text-sm font-medium">{label}</legend>
         {Array.from({ length: count }, (_, i) => (
@@ -44,26 +30,14 @@ function ToggleTrap() {
   );
 }
 
-function InitialFocusTrap() {
-  const [active, setActive] = useState(false);
-  return (
-    <div className="flex flex-col gap-4">
-      <button type="button" onClick={() => setActive(true)} className="rounded border px-3 py-1.5 text-sm" data-testid="activate">
-        Activate trap
-      </button>
-      {active && <TrapWithButtons active initialFocus label="Trap with initialFocus" />}
-    </div>
-  );
-}
-
-function ReturnFocusTrap() {
+function StrictTrap() {
   const [active, setActive] = useState(false);
   return (
     <div className="flex flex-col gap-4">
       <button type="button" onClick={() => setActive(!active)} className="rounded border px-3 py-1.5 text-sm" data-testid="toggle">
         {active ? 'Deactivate' : 'Activate'} trap
       </button>
-      {active && <TrapWithButtons active initialFocus returnFocus label="Trap with returnFocus" />}
+      {active && <TrapWithButtons active strict label="Strict trap" />}
     </div>
   );
 }
@@ -74,7 +48,7 @@ function ContainFocusTrap() {
       <button type="button" className="rounded border px-3 py-1.5 text-sm" data-testid="outside">
         Outside button
       </button>
-      <TrapWithButtons active containFocus initialFocus label="Contained trap" />
+      <TrapWithButtons active strict label="Contained trap" />
     </div>
   );
 }
@@ -94,18 +68,13 @@ export const Toggleable: Story = {
   render: () => <ToggleTrap />,
 };
 
-/** With `initialFocus`, focus moves to the trap's first focusable element on activation. */
-export const InitialFocus: Story = {
-  render: () => <InitialFocusTrap />,
+/** With `strict`, focus moves in on activation and returns to the toggle on deactivation. */
+export const Strict: Story = {
+  render: () => <StrictTrap />,
 };
 
-/** With `returnFocus`, deactivation returns focus to the element that held it before the trap. */
-export const ReturnFocus: Story = {
-  render: () => <ReturnFocusTrap />,
-};
-
-/** With `containFocus`, a click outside the trap pulls focus back to the trap's first focusable element. */
-export const ContainFocus: Story = {
+/** With `strict`, a click outside the trap pulls focus back to the trap's first focusable element. */
+export const StrictOutsideClick: Story = {
   render: () => <ContainFocusTrap />,
 };
 
@@ -158,13 +127,12 @@ export const ShouldCycleBackwardOnShiftTab: Story = {
 };
 
 export const ShouldMoveInitialFocus: Story = {
-  name: 'when initialFocus is set, should focus first element on activate',
+  name: 'when strict, should focus first element on activate',
   tags: ['!dev', '!autodocs'],
-  render: () => <InitialFocusTrap />,
+  render: () => <StrictTrap />,
   play: async ({ canvas, step }) => {
     await step('activate the trap', async () => {
-      const activateBtn = canvas.getByTestId('activate');
-      await userEvent.click(activateBtn);
+      await userEvent.click(canvas.getByTestId('toggle'));
     });
 
     await step('first button inside trap should receive focus', async () => {
@@ -178,9 +146,9 @@ export const ShouldMoveInitialFocus: Story = {
 };
 
 export const ShouldReturnFocusOnDeactivate: Story = {
-  name: 'when returnFocus is set, should restore focus on deactivate',
+  name: 'when strict, should restore focus on deactivate',
   tags: ['!dev', '!autodocs'],
-  render: () => <ReturnFocusTrap />,
+  render: () => <StrictTrap />,
   play: async ({ canvas, step }) => {
     const toggleBtn = canvas.getByTestId('toggle');
 
@@ -206,7 +174,7 @@ export const ShouldReturnFocusOnDeactivate: Story = {
 };
 
 export const ShouldContainFocusOnOutsideClick: Story = {
-  name: 'when containFocus is set, should pull focus back on outside click',
+  name: 'when strict, should pull focus back on outside click',
   tags: ['!dev', '!autodocs'],
   render: () => <ContainFocusTrap />,
   play: async ({ canvas, step }) => {

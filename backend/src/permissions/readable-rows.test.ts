@@ -122,7 +122,7 @@ describe.each(sets)('$setKey list ≍ single read', ({ setKey, hierarchy, polici
     const grants = channelReadGrantsOf(policies, { bindings: memberships }, channelType as ChannelEntityType, { hierarchy });
     const reads = (row: ChannelRow) => {
       const columns = { id: row.id, publishedAt: row.publishedAt, ...columnsOf(row) };
-      // The fixtures' channel types are not the app's, and no product binding applies to a channel.
+      // The fixtures' channel types are not the app's.
       const toCheck = {
         entityType: channelType,
         id: row.id,
@@ -130,8 +130,7 @@ describe.each(sets)('$setKey list ≍ single read', ({ setKey, hierarchy, polici
         channelIds: row.chain,
         fields: columns,
       } as unknown as RowToCheck;
-      const options = { actorId: 'actor', visitorViews: {}, hierarchy, productBindings: [] };
-      return getAllDecisions(policies, memberships, toCheck, options).can.read;
+      return getAllDecisions(policies, { bindings: memberships, actorId: 'actor' }, toCheck, { visitorViews: {}, hierarchy }).can.read;
     };
 
     const listed = await seedDb

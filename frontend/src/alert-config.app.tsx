@@ -1,10 +1,10 @@
 import { t } from 'i18next';
 import { InfoIcon } from 'lucide-react';
 import { appConfig } from 'shared';
-import type { AlertBanner } from '~/modules/common/alerter/alert-banner';
+import type { AlertConfigEntry } from '~/modules/common/alerter/alert-banner';
 import { tw } from '~/utils/tw';
 
-const alerts: AlertBanner[] = [];
+const alerts: AlertConfigEntry[] = [];
 
 // Explain how to sign in using test account
 if (appConfig.mode === 'development') {

@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { isProduct, type ProductEntityType } from 'shared';
-import { activityAttributes, cdcAttributes, cdcSpanNames } from 'shared/telemetry/tracing';
+import { type EntityType, isProduct, type ProductEntityType } from 'shared';
+import { type CleanSpanAttributes, cdcSpanNames } from 'shared/telemetry/tracing';
 import { activitiesTable } from '#/modules/activities/activities-db';
 import { stripEmbeddingReferences } from '../embeddings/embedding-strip';
 import { generateActivityId, type ProductRow, securityEventId, sendMessageToApi, sendProductMessagesToApi } from '../lib/api-messages';
@@ -26,6 +26,29 @@ const activityChunkSize = 1000;
 
 /** Row ids per read of the `seq` a redelivered change's row already holds: one parameter each. */
 const readBackChunkSize = 5000;
+
+/** The attributes of a CDC span sending a change of `table`, tagged with its action. */
+const cdcAttributes = ({ lsn, tag, table }: { lsn: string; tag: string; table: string }): CleanSpanAttributes => ({
+  'cdc.lsn': lsn,
+  'cdc.tag': tag,
+  'cdc.table': table,
+});
+
+interface ActivityInput {
+  type: string;
+  /** Null for a security event, which changes no row. */
+  action: string | null;
+  subjectId?: string | null;
+  entityType?: EntityType | null;
+}
+
+/** The attributes of an activity span; an absent subject reads `'unknown'`, an absent entity type `null`. */
+const activityAttributes = (input: ActivityInput): CleanSpanAttributes => ({
+  'activity.type': input.type,
+  'activity.action': input.action,
+  'activity.subject_id': input.subjectId ?? 'unknown',
+  'activity.entity_type': input.entityType ?? null,
+});
 
 function productTypeOf({ result: { tableMeta } }: PendingChange): ProductEntityType | null {
   return tableMeta.kind === 'entity' && isProduct(tableMeta.type) ? tableMeta.type : null;

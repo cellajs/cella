@@ -109,12 +109,11 @@ function buildRowMigration(lens: LensDefinition): {
   }
 
   if ('drop' in delta) {
-    const { field } = delta.drop;
+    const { field, lossy } = delta.drop;
     return {
       forward: (row) => dropKeyDeep(row, field),
       backward: (row, ctx) => {
-        if (lens.lossyBackward) return row;
-        ctx.warn(`lens ${lens.id}: cannot restore dropped field "${field}"`);
+        if (!lossy) ctx.warn(`lens ${lens.id}: cannot restore dropped field "${field}"`);
         return row;
       },
     };
@@ -170,7 +169,7 @@ export function migrateCachedRow(entityType: LensEntityType, row: AnyRecord, fro
   return transformRow(entityType, row, versionNodeFor(entityType, fromVersion), versionNodeFor(entityType, currentSchemaVersion));
 }
 
-/** A `drop` lens without custom converters never restores its field, `lossyBackward` or not. */
+/** A `drop` lens without custom converters never restores its field, `lossy` or not. */
 export function migrateRowBackward(entityType: LensEntityType, row: AnyRecord, toVersion: number): Promise<AnyRecord> {
   return transformRow(entityType, row, versionNodeFor(entityType, currentSchemaVersion), versionNodeFor(entityType, toVersion));
 }

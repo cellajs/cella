@@ -10,14 +10,19 @@ export type ColumnOrColumnGroup<TData> = GridColumnOrColumnGroup<TData> & {
   exportValue?: (row: TData) => string | number | null | undefined;
 };
 
+/** A table's columns with their visibility toggles, as `useColumnVisibility` returns them. */
+export interface ColumnState<TRow> {
+  columns: ColumnOrColumnGroup<TRow>[];
+  setColumns: Dispatch<SetStateAction<ColumnOrColumnGroup<TRow>[]>>;
+}
+
 export interface BaseTableBarProps<T, K> {
   selected: T[];
   queryKey: QueryKey;
-  columns: ColumnOrColumnGroup<T>[];
-  setColumns: Dispatch<SetStateAction<ColumnOrColumnGroup<T>[]>>;
+  columnState: ColumnState<T>;
   clearSelection: () => void;
   searchVars: K;
-  setSearch: (newValues: Partial<K>, saveSearch?: boolean) => void;
+  setSearch: (newValues: Partial<K>) => void;
 }
 
 export type CallbackArgs<T = void> =

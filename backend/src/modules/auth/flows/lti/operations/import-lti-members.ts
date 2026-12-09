@@ -60,9 +60,16 @@ const importPerson = async (ctx: DbContext, { connection, context, channel, orga
   const role = ltiRoleIn(channel.entityType, { ltiRoles: person.roles, connection });
   if (!role) return 'no_role';
   const { user_id: sub, name, given_name: givenName, family_name: familyName, email } = person;
-  const admitted = await admitLtiPerson(ctx, { connection, organization, memberQuota, person: { sub, name, givenName, familyName, email }, by });
+  const admission = { via: 'import', by } as const;
+  const admitted = await admitLtiPerson(ctx, {
+    connection,
+    organization,
+    memberQuota,
+    person: { sub, name, givenName, familyName, email },
+    admission,
+  });
   if (!admitted) return 'member_limit';
-  await applyLtiRole(ctx, { organization, contextId: context.id, listed: true, channel, userId: admitted.userId, seat: admitted.seat, role, by });
+  await applyLtiRole(ctx, { organization, contextId: context.id, channel, userId: admitted.userId, seat: admitted.seat, role, admission });
   return 'imported';
 };
 
@@ -70,9 +77,6 @@ interface ImportLtiMembersOpts extends ReadLtiMembersOpts {
   /** False when the job will try a failed import again: the failure records `retrying`. */
   lastAttempt?: boolean;
 }
-
-/** These refusals forget the member list address until a launch names it again. */
-const forgetsAddress = new Set<LtiImportIssue>(['scope_not_granted', 'members_refused']);
 
 /**
  * Imports the people a platform lists as active for an LTI context into the context's channel.
@@ -99,9 +103,7 @@ export async function importLtiMembersOp(contextId: string, { lastAttempt = true
 
     const readFrom = getIsoDate();
     const read = await readLtiMembers(connection, context.membershipsUrl, options);
-    if ('refusal' in read) {
-      return recordLtiImport(dbCtx, { id: context.id, readCount: 0, issue: read.refusal, forgetAddress: forgetsAddress.has(read.refusal), by });
-    }
+    if ('refusal' in read) return record(0, read.refusal);
 
     const target: ImportTarget = { connection, context, channel, organization, memberQuota: tenant.restrictions.quotas.user, by };
     let issue: LtiImportIssue | null = read.issue;

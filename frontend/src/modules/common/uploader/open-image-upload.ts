@@ -20,7 +20,7 @@ export const openImageUpload = ({ templateId, organizationId, title, onUploaded,
 
   const [resultStep] = uploadTemplates[templateId].use;
   uploader.getState().create({
-    ...(organizationId ? { organizationId, personalUpload: false } : { personalUpload: true }),
+    organizationId,
     plugins: ['webcam', 'image-editor', 'url'],
     templateId,
     onComplete(results) {

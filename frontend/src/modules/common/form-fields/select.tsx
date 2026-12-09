@@ -5,14 +5,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~
 
 type SelectFormFieldProps<TFieldValues extends FieldValues> = BaseFormFieldProps<TFieldValues> & {
   options: { value: string; label: string }[];
-  description?: string;
 };
 
 export function SelectFormField<TFieldValues extends FieldValues>({
   control,
   name,
   label,
-  description,
   required,
   disabled,
   options,
@@ -23,9 +21,7 @@ export function SelectFormField<TFieldValues extends FieldValues>({
       name={name}
       render={({ field }) => (
         <FormItem name={name}>
-          <FormLabel help={description} required={required}>
-            {label}
-          </FormLabel>
+          <FormLabel required={required}>{label}</FormLabel>
           <Select value={field.value} onValueChange={field.onChange} items={options} disabled={disabled}>
             <SelectTrigger className="w-full">
               <SelectValue />

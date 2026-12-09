@@ -1,7 +1,7 @@
 import i18n from 'i18next';
 import { ChevronRightIcon, CircleAlertIcon, CircleCheckIcon, ClipboardPasteIcon, ClockIcon, MailIcon, SendIcon, UsersRoundIcon } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { type ComponentType, Fragment, type ReactNode, type RefObject, type SubmitEvent, useRef, useState } from 'react';
+import { type ComponentType, Fragment, type RefObject, type SubmitEvent, useRef, useState } from 'react';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { type ChannelEntityType, hierarchy, isUnpublishedDraft } from 'shared';
@@ -14,6 +14,7 @@ import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import type { IconComponent } from '~/modules/common/icons/types';
 import { fadeMotion, scaleInMotion } from '~/modules/common/motion-presets';
 import { NamedText } from '~/modules/common/named-text';
+import { useOverlayClose } from '~/modules/common/overlay-close';
 import { UnsavedBadge } from '~/modules/common/unsaved-badge';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { Alert, AlertDescription } from '~/modules/ui/alert';
@@ -40,22 +41,20 @@ type InviteMode = 'email' | 'search' | 'bulk';
 interface OpenInviteDialogOptions {
   /** Absent for a system invite. */
   channel?: EnrichedChannel;
-  description: ReactNode;
   triggerRef: TriggerRef;
-  /** The element under the table bar the dialog renders into. */
-  containerRef: RefObject<HTMLDivElement | null>;
+  /** The element under the table bar the dialog renders into; without it the dialog opens over the page. */
+  containerRef?: RefObject<HTMLDivElement | null>;
 }
 
-export function openInviteDialog({ channel, description, triggerRef, containerRef }: OpenInviteDialogOptions) {
-  dialoger.getState().create(<InviteUsers channel={channel} dialog />, {
+export function openInviteDialog({ channel, triggerRef, containerRef }: OpenInviteDialogOptions) {
+  dialoger.getState().create(<InviteUsers channel={channel} />, {
     id: inviteDialogId,
     triggerRef,
     drawerOnMobile: false,
     className: tw('w-auto max-w-4xl border shadow-none'),
-    container: { ref: containerRef, overlay: true },
-    title: i18n.t('c:invite'),
-    titleContent: <UnsavedBadge title={i18n.t('c:invite')} />,
-    description,
+    container: containerRef && { ref: containerRef, overlay: true },
+    title: <UnsavedBadge title={i18n.t('c:invite')} />,
+    description: channel ? <NamedText i18nKey="c:invite_members.text" name={channel.name} /> : i18n.t('c:invite_users.text'),
   });
 }
 
@@ -143,7 +142,7 @@ function InviteRoleField({ form, channel, held }: InviteRoleFieldProps) {
           <FormLabel nativeLabel={false} help={<RoleHelp entityType={channel.entityType} />}>
             {t('c:join_as')}
           </FormLabel>
-          <SelectRoleRadio value={value} onChange={onChange} entityType={channel.entityType} />
+          <SelectRoleRadio value={value} onChange={onChange} options={hierarchy.getRoles(channel.entityType)} />
           {isUnpublishedDraft(channel) && (
             <Alert variant="info">
               <ClockIcon />
@@ -164,18 +163,18 @@ function InviteRoleField({ form, channel, held }: InviteRoleFieldProps) {
 
 interface InviteUsersProps {
   channel?: EnrichedChannel;
-  /** Rendered in the `invite-users` dialog, which a send closes once nothing is left to send again. */
-  dialog?: boolean;
-  /** Skips the chooser. Without the dialog's title there is no way back to it. */
-  mode?: InviteMode;
 }
 
-/** A mode switch swaps only the field: the form, its draft and a running send survive the switch. */
-export function InviteUsers({ channel, dialog, mode: initialMode }: InviteUsersProps) {
+/**
+ * A mode switch swaps only the field: the form, its draft and a running send survive the switch.
+ * A send closes its overlay once nothing is left to send again.
+ */
+export function InviteUsers({ channel }: InviteUsersProps) {
   const { t } = useTranslation();
+  const overlay = useOverlayClose();
   const formRef = useRef<HTMLFormElement>(null);
 
-  const [inviteMode, setInviteMode] = useState<InviteMode | null>(initialMode ?? null);
+  const [inviteMode, setInviteMode] = useState<InviteMode | null>(null);
   const [report, setReport] = useState<InviteReport | null>(null);
 
   const form = useInviteFormDraft(channel?.id, channel?.entityType);
@@ -185,16 +184,12 @@ export function InviteUsers({ channel, dialog, mode: initialMode }: InviteUsersP
   const held = !!channel && isUnpublishedDraft(channel) && !hierarchy.getPrepareRoles(channel.entityType).includes(role);
   const check = useInviteCheck(channel, list.emails, list.unparsed, held, list.people, role);
 
-  const close = () => {
-    if (dialog) dialoger.getState().remove(inviteDialogId);
-  };
-
   const { onSubmit, isPending } = useInviteSubmit({
     channel,
     shownOut: check.groups.out,
     onDone: () => {
       list.reset();
-      close();
+      overlay?.close();
     },
     onPartial: (next) => {
       list.keep(next.unsent);
@@ -206,7 +201,7 @@ export function InviteUsers({ channel, dialog, mode: initialMode }: InviteUsersP
   const chooseMode = (mode: InviteMode | null) => {
     list.leaveField();
     setInviteMode(mode);
-    if (dialog) dialoger.getState().update(inviteDialogId, { titleContent: <InviteTitle mode={mode} onBack={() => chooseMode(null)} /> });
+    dialoger.getState().update(inviteDialogId, { title: <InviteTitle mode={mode} onBack={() => chooseMode(null)} /> });
   };
 
   // Searching people needs a channel to check them against.
@@ -240,7 +235,7 @@ export function InviteUsers({ channel, dialog, mode: initialMode }: InviteUsersP
           <AnimatePresence mode="popLayout">
             {inviteMode && Field ? (
               <motion.div key="invite-form" {...scaleInMotion} className="flex flex-col gap-6">
-                <Field channel={channel} check={check} list={list} autoFocus={!initialMode} onToEmail={() => chooseMode('email')} />
+                <Field channel={channel} check={check} list={list} autoFocus onToEmail={() => chooseMode('email')} />
                 {channel && <InviteRoleField form={form} channel={channel} held={held} />}
                 {/* Stays mounted, so a report is announced */}
                 <p role="status" className={cn('flex items-center gap-2 text-sm', !shownReport && 'sr-only')}>

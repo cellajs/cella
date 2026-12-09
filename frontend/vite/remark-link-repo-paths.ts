@@ -6,8 +6,6 @@ export interface RepoLinkOptions {
   repoRoot: string;
   /** Repo URL; empty renders repo paths without a link. */
   repoUrl: string;
-  /** Branch the blob URLs point at. */
-  branch?: string;
   /** Docs site route per repo-relative document path. */
   docRoutes?: Readonly<Record<string, string>>;
 }
@@ -17,7 +15,7 @@ export interface RepoLinkOptions {
  * @returns null when the target is outside the repo or missing, or has no docs route and no repo URL.
  */
 export function relativeRepoLink(
-  { repoRoot, repoUrl, branch = 'main', docRoutes = {} }: RepoLinkOptions,
+  { repoRoot, repoUrl, docRoutes = {} }: RepoLinkOptions,
   docDir: string,
   url: string,
   routeUrl = (route: string) => route,
@@ -30,7 +28,7 @@ export function relativeRepoLink(
   const docsRoute = docRoutes[rel];
   if (docsRoute) return `${routeUrl(docsRoute)}${suffix}`;
   if (!repoUrl) return null;
-  return `${repoUrl.replace(/\/+$/, '')}/blob/${branch}/${rel}${suffix}`;
+  return `${repoUrl.replace(/\/+$/, '')}/blob/main/${rel}${suffix}`;
 }
 
 type MdNode = { type: string; value?: string; url?: string; children?: MdNode[] };
@@ -42,9 +40,9 @@ const DIR_RE = /^([\w.][\w./-]*)\/$/;
 
 /** Links existing repo paths in inline code and rewrites relative links in imported repo docs. */
 export function remarkLinkRepoPaths(options: RepoLinkOptions) {
-  const { repoRoot, repoUrl, branch = 'main' } = options;
+  const { repoRoot, repoUrl } = options;
   const root = repoUrl.replace(/\/+$/, '');
-  const base = `${root}/blob/${branch}/`;
+  const base = `${root}/blob/main/`;
 
   // Stay inside the repo; reject traversal/absolute paths before touching the fs.
   const escapesRepo = (p: string) => p.startsWith('/') || p.split('/').includes('..');
@@ -60,7 +58,7 @@ export function remarkLinkRepoPaths(options: RepoLinkOptions) {
     }
     const dir = DIR_RE.exec(value)?.[1];
     if (dir && !escapesRepo(dir) && statSync(path.join(repoRoot, dir), { throwIfNoEntry: false })?.isDirectory()) {
-      return `${root}/tree/${branch}/${dir}`;
+      return `${root}/tree/main/${dir}`;
     }
     return null;
   };

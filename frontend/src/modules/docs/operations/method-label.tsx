@@ -15,7 +15,7 @@ interface MethodLabelProps {
   method: string;
   size?: keyof typeof sizes;
   /** The operation is switched off: the method drops its color. */
-  off?: boolean;
+  off: boolean;
 }
 
 export function MethodLabel({ method, size = 'sm', off }: MethodLabelProps) {

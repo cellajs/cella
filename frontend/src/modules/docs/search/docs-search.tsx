@@ -128,12 +128,10 @@ export function DocsSearch() {
             ref={focusRef}
             value={searchValue}
             isSearching={isSearching}
-            spinnerDelay={0}
             enterKeyHint="search"
             // The field's size-5 icon centers on the rows' size-4 icons, and its text lines up with the rows' text
-            className="-ml-0.5 h-12 text-lg"
-            size="lg"
-            wrapClassName="h-12 flex-1 border-b-0 pl-3.5"
+            className="-ml-0.5 text-lg"
+            wrapClassName="pl-3.5"
             placeholder={placeholder}
           />
         </SearchDialogBar>
@@ -225,7 +223,7 @@ function DocsSearchRow({ item }: { item: DocsSearchResult }) {
           </span>
         )}
         <span className="truncate font-medium">
-          <StruckText struck={item.deprecated || item.switchedOff}>
+          <StruckText struck={!!(item.deprecated || item.switchedOff)}>
             <HighlightText text={item.title} />
           </StruckText>
         </span>
@@ -233,7 +231,7 @@ function DocsSearchRow({ item }: { item: DocsSearchResult }) {
       {/* After the title: the method label's width varies, and the titles stay in one column */}
       {item.method && (
         <span className="flex h-5 items-center">
-          <MethodLabel method={item.method} off={item.switchedOff} />
+          <MethodLabel method={item.method} off={!!item.switchedOff} />
         </span>
       )}
     </div>

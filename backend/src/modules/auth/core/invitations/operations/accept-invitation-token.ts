@@ -1,7 +1,7 @@
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import type { TokenModel } from '#/modules/auth/core/tokens/tokens-queries';
-import { answerInvitationOp } from '#/modules/memberships/operations/answer-invitation';
+import { acceptInvitationByTokenOp } from '#/modules/memberships/operations/answer-invitation';
 import { findUserByEmail } from '#/modules/user/user-queries';
 
 /**
@@ -26,5 +26,5 @@ export async function acceptInvitationTokenOp(ctx: UserContext, token: TokenMode
   // A token issued for this account reached it through the invited inbox.
   if (!holder && userId !== user.id) throw new AppError(403, 'invitation_address_unproven', 'info', { meta: { email } });
 
-  return answerInvitationOp(ctx, invitationId, 'accept', { viaToken: true });
+  return acceptInvitationByTokenOp(ctx, invitationId);
 }

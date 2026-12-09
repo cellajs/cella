@@ -250,37 +250,32 @@ export function ChannelTileDescription() {
   return <p className="text-muted-foreground w-full text-sm">{(description && descriptionPreview(description)) || t('c:no_description')}</p>;
 }
 
-interface ChannelTileMembershipProps {
-  /** Shows only `fallback`, for grids that describe another user. */
-  hideOwnRole?: boolean;
-  fallback?: ReactNode;
-}
-
 /** The viewer's own state; the pending-invite badge shows only once the invites list is cached. */
-export function ChannelTileMembership({ hideOwnRole, fallback = null }: ChannelTileMembershipProps) {
+export function ChannelTileMembership({ fallback = null }: { fallback?: ReactNode }) {
   const { t } = useTranslation();
   const entity = useTileEntity();
   const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
   const { data: myInvites } = useQuery({ ...meInvitationsQueryOptions(), enabled: false });
   const membership = findMembership(myMemberships?.results ?? [], entity.id);
-  if (hideOwnRole) return fallback;
   if (myInvites?.results.some((invite) => invite.entity.id === entity.id)) return <Badge variant="secondary">{t('c:pending')}</Badge>;
   if (membership) return <JoinedButton channel={entity} role={membership.role} redirectPath={null} />;
   return fallback;
 }
 
-interface ChannelTileProps extends Pick<ChannelTileMembershipProps, 'hideOwnRole'> {
+interface ChannelTileProps {
   entity: ChannelTileEntity;
+  /** Default: `<ChannelTileMembership />`; a grid of another user's channels passes `null`. */
+  membership?: ReactNode;
 }
 
 /** The default tile, composed from the parts. */
-export function ChannelTile({ entity, hideOwnRole }: ChannelTileProps) {
+export function ChannelTile({ entity, membership }: ChannelTileProps) {
   return (
     <ChannelTileCard entity={entity}>
       <ChannelTileBanner overlay={<ChannelTileMembers />} />
       <ChannelTileFooter>
         <ChannelTileDescription />
-        <ChannelTileMembership hideOwnRole={hideOwnRole} />
+        {membership === undefined ? <ChannelTileMembership /> : membership}
         <ChannelTileMemberCount />
       </ChannelTileFooter>
     </ChannelTileCard>

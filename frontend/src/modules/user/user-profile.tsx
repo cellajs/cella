@@ -16,10 +16,9 @@ const UserProfileContent = lazyNamed(() => import('~/modules/user/user-profile-c
 interface UserProfileProps {
   user: GetUserResponse;
   organizationId?: string;
-  isSheet?: boolean;
 }
 
-export function UserProfile({ user, organizationId, isSheet }: UserProfileProps) {
+export function UserProfile({ user, organizationId }: UserProfileProps) {
   const { t } = useTranslation();
   const isSelf = useUserStore((state) => state.user?.id === user.id);
 
@@ -33,9 +32,7 @@ export function UserProfile({ user, organizationId, isSheet }: UserProfileProps)
     <>
       <PageHeader
         entity={user}
-        canUpdate={isSelf}
-        onCoverUpdate={updateCover}
-        onCoverDelete={deleteCover}
+        cover={isSelf ? { onUpdate: updateCover, onDelete: deleteCover } : undefined}
         // The text column clips: pr-1 keeps it from scrolling when the link takes focus
         subline={
           <div className="text-muted-foreground flex min-w-0 items-center gap-2 pr-1">
@@ -63,7 +60,7 @@ export function UserProfile({ user, organizationId, isSheet }: UserProfileProps)
       />
       <Suspense>
         {/* No wrapper: each tool brings its own container, and may run a full-width tab nav */}
-        <UserProfileContent user={user} organizationId={organizationId} isSheet={isSheet} />
+        <UserProfileContent user={user} organizationId={organizationId} />
       </Suspense>
     </>
   );

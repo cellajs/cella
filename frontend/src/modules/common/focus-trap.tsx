@@ -1,4 +1,4 @@
-import { type CSSProperties, type FocusEventHandler, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef } from 'react';
+import { type CSSProperties, type FocusEventHandler, type KeyboardEvent, type ReactNode, useEffect, useRef } from 'react';
 import { useEventListener } from '~/hooks/use-event-listener';
 import { isTouchInteraction } from '~/utils/input-modality';
 
@@ -36,37 +36,33 @@ function FocusGuard({ onFocus }: { onFocus: FocusEventHandler }) {
 interface FocusTrapProps {
   children: ReactNode;
   active?: boolean;
-  /** `true`: the first element, or the trap itself after touch; a ref: that element. */
-  initialFocus?: boolean | RefObject<HTMLElement | null>;
-  returnFocus?: boolean;
-  /** Also pull back focus that escapes by click or script. */
-  containFocus?: boolean;
+  /**
+   * Focus moves in on activation (to the first element, or the trap itself after touch), focus that escapes by click
+   * or script comes back, and focus returns to where it was on deactivation. Otherwise only Tab wraps.
+   */
+  strict?: boolean;
 }
 
-export function FocusTrap({ children, active = true, initialFocus, returnFocus, containFocus }: FocusTrapProps) {
+export function FocusTrap({ children, active = true, strict }: FocusTrapProps) {
   const trapRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const trap = trapRef.current;
-    if (!active || !trap) return;
+    if (!active || !strict || !trap) return;
 
-    if (returnFocus && document.activeElement instanceof HTMLElement) previousFocusRef.current = document.activeElement;
+    if (document.activeElement instanceof HTMLElement) previousFocusRef.current = document.activeElement;
 
-    if (initialFocus) {
-      queueMicrotask(() => {
-        if (trap.contains(document.activeElement) && document.activeElement !== trap) return;
-        // preventScroll: portaled content may still sit at (0,0), so focus would jump the page to the top
-        if (typeof initialFocus === 'object' && initialFocus.current) return initialFocus.current.focus({ preventScroll: true });
-        // A `data-autofocus` element wins, so a confirmation can start on its safe option.
-        const preferred = trap.querySelector<HTMLElement>('[data-autofocus]');
-        // After touch the first element may be a text field, whose focus opens the on-screen keyboard.
-        const first = isTouchInteraction() ? trap : getFocusableElements(trap)[0];
-        (preferred ?? first ?? trap).focus({ preventScroll: true });
-      });
-    }
+    queueMicrotask(() => {
+      if (trap.contains(document.activeElement) && document.activeElement !== trap) return;
+      // A `data-autofocus` element wins, so a confirmation can start on its safe option.
+      const preferred = trap.querySelector<HTMLElement>('[data-autofocus]');
+      // After touch the first element may be a text field, whose focus opens the on-screen keyboard.
+      const first = isTouchInteraction() ? trap : getFocusableElements(trap)[0];
+      // preventScroll: portaled content may still sit at (0,0), where focus would jump the page to the top
+      (preferred ?? first ?? trap).focus({ preventScroll: true });
+    });
 
-    if (!returnFocus) return;
     return () => {
       const element = previousFocusRef.current;
       if (element?.isConnected) queueMicrotask(() => element.focus({ preventScroll: true }));
@@ -84,7 +80,7 @@ export function FocusTrap({ children, active = true, initialFocus, returnFocus, 
       // preventScroll: the redirect is involuntary and must not scroll off-screen content into view
       (focusable[0] ?? trap).focus({ preventScroll: true });
     },
-    { enabled: active && !!containFocus },
+    { enabled: active && !!strict },
   );
 
   const preventEmptyTab = (event: KeyboardEvent<HTMLDivElement>) => {

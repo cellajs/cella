@@ -11,21 +11,23 @@ import { useUIStore } from '~/modules/ui/ui-store';
 
 export type AlertContextMode = 'public' | 'app';
 
-/** An entry of the app's `alertsConfig` (`alert-config.app.tsx`). */
-export interface AlertBanner {
+interface AlertBannerProps {
   className?: string;
   id: string;
-  modes?: AlertContextMode[];
   icon?: IconComponent;
   children: ReactNode;
   title?: TKey;
   action?: ReactNode;
   variant?: ComponentProps<typeof Alert>['variant'];
   animate?: boolean;
-  contextMode?: AlertContextMode;
+  /** The layout whose list of seen alerts records the close (default: 'app') */
+  seenIn?: AlertContextMode;
 }
 
-export function AlertBanner({ id, icon: Icon, children, className, title, action, variant, animate, contextMode }: AlertBanner) {
+/** A banner entry of the app's `alertsConfig` (`alert-config.app.tsx`), shown in the layouts it lists. */
+export type AlertConfigEntry = Omit<AlertBannerProps, 'seenIn'> & { modes?: AlertContextMode[] };
+
+export function AlertBanner({ id, icon: Icon, children, className, title, action, variant, animate, seenIn = 'app' }: AlertBannerProps) {
   const { t } = useTranslation();
   const alertsSeen = useAlertStore((state) => state.alertsSeen);
   const setAlertSeen = useAlertStore((state) => state.setAlertSeen);
@@ -34,7 +36,7 @@ export function AlertBanner({ id, icon: Icon, children, className, title, action
   const publicAlertsSeen = useUIStore((state) => state.publicAlertsSeen);
   const setPublicAlertSeen = useUIStore((state) => state.setPublicAlertSeen);
 
-  const isPublicContext = contextMode === 'public';
+  const isPublicContext = seenIn === 'public';
   const seenAlerts = isPublicContext ? publicAlertsSeen : alertsSeen;
   const setAsSeen = () => (isPublicContext ? setPublicAlertSeen(id) : setAlertSeen(id));
   const showAlert = !isServerDown && isOnline && !seenAlerts.includes(id);

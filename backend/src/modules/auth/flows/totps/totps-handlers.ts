@@ -10,7 +10,7 @@ import { stampStepUp } from '#/modules/auth/core/step-up/operations/stamp-step-u
 import { mfaFactorRules } from '#/modules/auth/flows/mfa/operations/factor-rules';
 import { completeMfaChallenge } from '#/modules/auth/flows/mfa/operations/mfa-challenge';
 import { createTOTPKeyURI } from '#/modules/auth/flows/totps/helpers/totp-core';
-import { verifyTotp } from '#/modules/auth/flows/totps/operations/verify-totp';
+import { confirmTotpSetup } from '#/modules/auth/flows/totps/operations/verify-totp';
 import { deleteTotp, findTotp, insertTotp } from '#/modules/auth/flows/totps/totps-queries';
 import { authTotpsRoutes } from '#/modules/auth/flows/totps/totps-routes';
 import { encodeBase32 } from '#/utils/base32';
@@ -48,7 +48,7 @@ app.openapi(authTotpsRoutes.createTotp, async (ctx) => {
   if (!pendingSecret) throw new AppError(400, 'invalid_proof', 'warn');
 
   // The confirming code's step is stored with the secret: the same code cannot also answer a second factor.
-  const lastUsedStep = await verifyTotp({ user, code, pendingSecret });
+  const lastUsedStep = await confirmTotpSetup({ user, code, secret: pendingSecret });
   const inserted = await insertTotp(ctx, { userId: user.id, secret: pendingSecret, lastUsedStep });
   if (!inserted) throw new AppError(409, 'resource_already_exists', 'warn');
 

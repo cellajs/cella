@@ -12,29 +12,32 @@ const detailKey = (id: string) => ['organization', 'detail', id] as const;
 const listRow: Channel = { id: 'org-1', slug: 'acme' };
 const stored: Channel = { ...listRow, included: { counts: { membership: { pending: 3 } } } };
 
-/** Resolves `acme` as a route does on entry; `revalidateIfStale: false` acts as a param change within the route. */
-const resolveOnEnter = (fetchDetail: () => Promise<Channel>, revalidateIfStale = true, findInCache: () => Channel | undefined = () => listRow) =>
+/** Resolves `acme` as a route does on entry; cause `stay` acts as a param change within the route. */
+const resolveOnEnter = (
+  fetchDetail: () => Promise<Channel>,
+  cause: 'enter' | 'stay' = 'enter',
+  findInCache: () => Channel | undefined = () => listRow,
+) =>
   resolveChannelBySlug({
-    idOrSlug: 'acme',
+    params: { organizationSlug: 'acme' },
+    slugParam: 'organizationSlug',
     tenantId: 'ten-1',
     findInCache,
     detailQueryOptions: (id) => ({ queryKey: detailKey(id), queryFn: fetchDetail }),
     fetchBySlug: fetchDetail,
-    revalidateIfStale,
-    params: { organizationSlug: 'acme' },
-    buildSlugOverrides: (entity) => ({ organizationSlug: entity.slug }),
+    cause,
   });
 
 describe('resolveChannelBySlug', () => {
   afterEach(() => queryClient.clear());
 
   it('fetches the detail behind a list row it resolved from, on entering the route and on a param change within it, since a list row is no detail', async () => {
-    for (const revalidateIfStale of [true, false]) {
+    for (const cause of ['enter', 'stay'] as const) {
       queryClient.clear();
       const fetchDetail = vi.fn(async () => stored);
 
       // The navigation resolves with the list row, without waiting for the fetch.
-      expect(await resolveOnEnter(fetchDetail, revalidateIfStale)).toEqual(listRow);
+      expect(await resolveOnEnter(fetchDetail, cause)).toEqual(listRow);
 
       await vi.waitFor(() => expect(queryClient.getQueryData(detailKey('org-1'))).toEqual(stored));
       expect(fetchDetail).toHaveBeenCalledTimes(1);
@@ -52,7 +55,7 @@ describe('resolveChannelBySlug', () => {
   it('fetches by slug when no row is cached, and caches the answer under the key of its detail query', async () => {
     const fetchBySlug = vi.fn(async () => stored);
 
-    expect(await resolveOnEnter(fetchBySlug, true, () => undefined)).toEqual(stored);
+    expect(await resolveOnEnter(fetchBySlug, 'enter', () => undefined)).toEqual(stored);
     expect(queryClient.getQueryData(detailKey('org-1'))).toEqual(stored);
     expect(fetchBySlug).toHaveBeenCalledTimes(1);
   });
@@ -64,13 +67,13 @@ describe('resolveChannelBySlug', () => {
     const fetchBySlug = vi.fn(async () => joined);
 
     const resolving = resolveChannelBySlug({
-      idOrSlug: id,
+      params: { organizationSlug: id },
+      slugParam: 'organizationSlug',
       tenantId: 'ten-1',
       findInCache: () => undefined,
       detailQueryOptions: () => ({ queryKey: detailKey(id), queryFn: fetchDetail }),
       fetchBySlug,
-      params: { organizationSlug: id },
-      buildSlugOverrides: (entity) => ({ organizationSlug: entity.slug }),
+      cause: 'enter',
     });
 
     // Resolved by id, the URL is rewritten to the slug the detail names

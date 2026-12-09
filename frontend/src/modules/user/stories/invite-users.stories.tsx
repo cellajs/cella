@@ -42,6 +42,9 @@ const meta = {
     // Story tests run without the app's translations; these are the texts the plays read.
     i18n.addResourceBundle('en', 'c', {
       invite_add_to_list: 'Add to list',
+      invite_mode_bulk: 'Paste a list',
+      invite_mode_email: 'By email',
+      invite_mode_search: 'Search people',
       invite_already_listed: '{{address}} is already in the list.',
       invite_result_invited: '{{count}} invited',
       invite_state_not_address: 'Not an address',
@@ -82,19 +85,36 @@ const playTags = ['!dev', '!autodocs'];
 /** A changed tile summary rolls in from opacity 0: the check waits until the summary is visible. */
 const expectSummaryShown = (canvasElement: HTMLElement, text: string) => waitFor(() => expect(within(canvasElement).getByText(text)).toBeVisible());
 
+/** Opens a form through its tile on the chooser, waits for the chooser to leave and returns the form's text box. */
+const openForm = async (canvasElement: HTMLElement, mode: 'email' | 'bulk') => {
+  const canvas = within(canvasElement);
+  const tile = canvas.getByRole('button', { name: new RegExp(`^${i18n.t(`c:invite_mode_${mode}`)}`) });
+  await userEvent.click(tile);
+  await waitFor(() => expect(tile).not.toBeInTheDocument());
+  return canvas.getByRole('textbox');
+};
+
 export const Chooser: Story = { args: { channel } };
 
-export const EmailForm: Story = { args: { mode: 'email' } };
+export const EmailForm: Story = {
+  play: async ({ canvasElement }) => {
+    await openForm(canvasElement, 'email');
+  },
+};
 
-export const BulkForm: Story = { args: { mode: 'bulk', channel } };
+export const BulkForm: Story = {
+  args: { channel },
+  play: async ({ canvasElement }) => {
+    await openForm(canvasElement, 'bulk');
+  },
+};
 
 export const ShouldMoveTypedAddressBelow: Story = {
   name: 'when an address is typed, Enter, a separator or leaving the field should move it below and clear the field',
   tags: playTags,
-  args: { mode: 'email' },
   play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement);
-    const input = canvas.getByRole('textbox');
+    const input = await openForm(canvasElement, 'email');
 
     await step('Enter and each separator add a whole address, and Enter never submits', async () => {
       await userEvent.type(input, 'a@x.com{Enter}b@x.com,c@x.com;d@x.com {Enter}');
@@ -128,10 +148,9 @@ export const ShouldMoveTypedAddressBelow: Story = {
 export const ShouldKeepEveryPastedAddress: Story = {
   name: 'when text is pasted in the email field, should add each address and name what it could not read',
   tags: playTags,
-  args: { mode: 'email' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const input = canvas.getByRole('textbox');
+    const input = await openForm(canvasElement, 'email');
 
     await userEvent.click(input);
     await userEvent.paste('a@x.com, b@x.com; nope@x');
@@ -149,9 +168,9 @@ export const ShouldKeepEveryPastedAddress: Story = {
 export const ShouldInviteAddressStillInField: Story = {
   name: 'when Invite is pressed with a whole address still in the field, should send it too',
   tags: playTags,
-  args: { mode: 'email' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await openForm(canvasElement, 'email');
 
     await userEvent.type(canvas.getByRole('textbox'), 'only@x.com');
     await userEvent.click(canvas.getByRole('button', { name: /^invite/i }));
@@ -164,9 +183,9 @@ export const ShouldInviteAddressStillInField: Story = {
 export const ShouldSendSystemInvite: Story = {
   name: 'when emails are invited without a channel, should send a system invite',
   tags: playTags,
-  args: { mode: 'email' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await openForm(canvasElement, 'email');
 
     await expect(canvas.queryByText('Join as')).not.toBeInTheDocument();
     await userEvent.type(canvas.getByRole('textbox'), 'a@x.com{Enter}b@x.com{Enter}');
@@ -186,10 +205,11 @@ export const ShouldSendSystemInvite: Story = {
 export const ShouldSendMembershipInvite: Story = {
   name: 'when emails are invited to a channel, should send a membership invite with the role',
   tags: playTags,
-  args: { mode: 'email', channel },
+  args: { channel },
   parameters: { known: { 'b@x.com': 'member' } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await openForm(canvasElement, 'email');
 
     await expect(canvas.getByText('Join as')).toBeInTheDocument();
     await userEvent.type(canvas.getByRole('textbox'), 'a@x.com{Enter}b@x.com{Enter}');
@@ -212,9 +232,9 @@ export const ShouldSendMembershipInvite: Story = {
 export const ShouldCancelEmailForm: Story = {
   name: 'when the email form is cancelled, should clear the list',
   tags: playTags,
-  args: { mode: 'email' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await openForm(canvasElement, 'email');
 
     await expect(canvas.queryByRole('button', { name: /cancel/i })).not.toBeInTheDocument();
     await userEvent.type(canvas.getByRole('textbox'), 'a@x.com{Enter}');
@@ -228,11 +248,11 @@ export const ShouldCancelEmailForm: Story = {
 export const ShouldSendBulkInvite: Story = {
   name: 'when text with addresses is pasted in the bulk form, should keep it until Add moves the addresses below, then invite them',
   tags: playTags,
-  args: { mode: 'bulk', channel },
+  args: { channel },
   parameters: { known: { 'b@x.com': 'member' } },
   play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement);
-    const textarea = canvas.getByRole('textbox');
+    const textarea = await openForm(canvasElement, 'bulk');
 
     await step('a paste and leaving the box move nothing', async () => {
       await userEvent.click(textarea);
@@ -266,9 +286,9 @@ export const ShouldSendBulkInvite: Story = {
 export const ShouldCheckTypedBulkText: Story = {
   name: 'when Invite is pressed with typed text in the bulk box, should move it below and send nothing yet',
   tags: playTags,
-  args: { mode: 'bulk' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await openForm(canvasElement, 'bulk');
 
     await userEvent.type(canvas.getByRole('textbox'), 'a@x.com{Meta>}{Enter}{/Meta}');
     await expectSummaryShown(canvasElement, i18n.t('c:invite_summary_new', { count: 1 }));

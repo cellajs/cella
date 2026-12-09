@@ -21,8 +21,7 @@ export function NewsletterPreview() {
           id={`${appConfig.name}-newsletter-preview-content`}
           defaultValue={content}
           className="text-muted-foreground"
-          clickOpensPreview
-          organizationId={systemUploadPrefix}
+          files={{ organizationId: systemUploadPrefix, opensPreview: true }}
         />
       </Suspense>
     </section>

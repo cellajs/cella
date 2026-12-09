@@ -2,7 +2,7 @@ import { codeBlockLanguage, supportedLanguage } from '~/modules/common/blocknote
 import { tableLayout } from '~/modules/common/blocknote/helpers/table-layout';
 import { isLayoutTable } from '~/modules/common/blocknote/helpers/table-repair';
 
-/** The most lines pasted text may add to a document before it becomes a file, for an editor that names no limit. */
+/** The most lines pasted text may add to a document before it becomes a file. */
 export const pastedTextMaxLines = 40;
 
 /** Most characters of a text file its block keeps; the description and its Y.Doc store them for every file block. */

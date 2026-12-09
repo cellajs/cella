@@ -52,7 +52,6 @@ interface SchemaDetailProps {
 
 function SchemaDetail({ schema, id, className }: SchemaDetailProps) {
   const { zodIndex, typesIndex } = useDefinitionIndexes();
-  const renderRef = useSchemaRefLink();
   const { href } = useRouter().buildLocation(schemaLinkOptions(schema));
 
   return (
@@ -76,7 +75,6 @@ function SchemaDetail({ schema, id, className }: SchemaDetailProps) {
             typeCode={getTypeCodeForSchema(typesIndex, schema.name)}
             example={schema.example}
             defaultInspectDepth={3}
-            renderRef={renderRef}
           />
         </div>
       </CardContent>

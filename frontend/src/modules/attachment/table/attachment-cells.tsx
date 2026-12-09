@@ -30,7 +30,7 @@ export function ThumbnailCell({ row, tabIndex }: AttachmentCellProps) {
   const { id, filename, contentType, groupId } = row;
   const navigate = useNavigate();
 
-  const { url } = useAttachmentUrl(row, { preferredVariant: 'thumbnail' });
+  const { url } = useAttachmentUrl(row, 'thumbnail');
 
   const handleClick = () => {
     navigate({ to: '.', replace: false, resetScroll: false, search: openAttachmentDialogSearch(id, groupId) });

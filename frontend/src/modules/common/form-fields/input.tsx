@@ -1,22 +1,15 @@
-import type { ReactNode } from 'react';
 import type { FieldValues } from 'react-hook-form';
 import type { BaseFormFieldProps } from '~/modules/common/form-fields/types';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/field';
 import { Input } from '~/modules/ui/input';
 import { Textarea } from '~/modules/ui/textarea';
-import { cn } from '~/utils/cn';
 
 type InputFormFieldProps<TFieldValues extends FieldValues> = BaseFormFieldProps<TFieldValues> & {
   description?: string;
   type?: Parameters<typeof Input>[0]['type'] | 'textarea';
   placeholder?: string;
-  onFocus?: () => void;
-  onBlur?: () => void;
-  readOnly?: boolean;
-  icon?: ReactNode;
   autoFocus?: boolean;
   inputClassName?: string;
-  labelClassName?: string;
   autoComplete?: string;
 };
 
@@ -25,17 +18,12 @@ export function InputFormField<TFieldValues extends FieldValues>({
   name,
   label,
   description,
-  onFocus,
-  onBlur,
   type = 'text',
   placeholder,
   required,
-  readOnly,
   disabled,
-  icon,
   autoFocus,
   inputClassName,
-  labelClassName,
   autoComplete = 'off',
 }: InputFormFieldProps<TFieldValues>) {
   const InputComponent = type === 'textarea' ? Textarea : Input;
@@ -44,38 +32,20 @@ export function InputFormField<TFieldValues extends FieldValues>({
     <FormField
       control={control}
       name={name}
-      render={({ field: { value: formFieldValue, onBlur: fieldOnBlur, ...rest } }) => (
+      render={({ field: { value: formFieldValue, ...rest } }) => (
         <FormItem name={name}>
-          <FormLabel help={description} className={labelClassName} required={required}>
+          <FormLabel help={description} required={required}>
             {label}
           </FormLabel>
-          <div className="relative flex w-full items-center">
-            {icon && (
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'pointer-events-none absolute left-3 flex size-4 items-center justify-center',
-                  type === 'textarea' ? 'top-3' : 'top-1/2 -translate-y-1/2',
-                  !formFieldValue && 'opacity-50',
-                )}
-              >
-                {icon}
-              </span>
-            )}
-            <FormControl>
-              <InputComponent
-                className={cn(icon && 'pl-10', inputClassName)}
-                {...{ placeholder, onFocus, readOnly, autoComplete, autoFocus, disabled }}
-                onBlur={() => {
-                  fieldOnBlur();
-                  onBlur?.();
-                }}
-                value={formFieldValue || ''}
-                {...(type === 'textarea' ? { autoResize: true } : { type })}
-                {...rest}
-              />
-            </FormControl>
-          </div>
+          <FormControl>
+            <InputComponent
+              className={inputClassName}
+              {...{ placeholder, autoComplete, autoFocus, disabled }}
+              value={formFieldValue || ''}
+              {...(type === 'textarea' ? { autoResize: true } : { type })}
+              {...rest}
+            />
+          </FormControl>
           <FormMessage />
         </FormItem>
       )}

@@ -7,8 +7,8 @@ import { AppError } from '#/core/error';
 import { createServerStx } from '#/core/stx/create-server-stx';
 import { baseDb } from '#/db/db';
 import { tenantWrite } from '#/db/tenant-transaction';
-import { defineBackendModule } from '#/lib/module';
-import type { MutationRows } from '#/lib/mutation-bus';
+import { getProductModule } from '#/lib/module';
+import { type MutationRows, onMutation } from '#/lib/mutation-bus';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { deleteProductsOp, tombstoneProducts } from '#/modules/entities/operations/delete-products';
 import { type RowWriter, updateProductsOp } from '#/modules/entities/operations/update-products';
@@ -88,18 +88,11 @@ describe('Product batch parts', async () => {
     plan = await seedAttachmentHome(org, tenant.user.id);
     await joinAttachmentHome(org, plan, tenant.user.id);
 
-    defineBackendModule({
-      name: 'product-batch-parts-probe',
-      maintainer: 'app',
-      packages: ['backend'],
-      description: 'Records what the batch parts dispatch, and closes the description of a row named closed',
-      productEntity: 'attachment',
-      yjsEditable: (_ctx, entity) => entity.name !== closedName,
-      onMutation: {
-        'attachment.updated': async (_ctx, payload) => void dispatched.updated.push(payload),
-        'attachment.deleted': async (_ctx, payload) => void dispatched.deleted.push(payload),
-      },
-    });
+    const attachment = getProductModule('attachment');
+    if (!attachment) throw new Error('No module declares the attachment product');
+    attachment.yjsEditable = (_ctx, entity) => entity.name !== closedName;
+    onMutation('attachment.updated', async (_ctx, payload) => void dispatched.updated.push(payload));
+    onMutation('attachment.deleted', async (_ctx, payload) => void dispatched.deleted.push(payload));
   });
 
   afterAll(async () => {
@@ -136,7 +129,7 @@ describe('Product batch parts', async () => {
     expect(changedFields).toEqual([['name'], ['name']]);
   });
 
-  it("rejects a row whose description its module's yjsEditable closes, and writes the others", async () => {
+  it("rejects a row whose description its product's yjsEditable closes, and writes the others", async () => {
     const [open, closed] = await insert(2);
     await adminDb.update(attachmentsTable).set({ name: closedName }).where(eq(attachmentsTable.id, closed));
     const { [closed]: closedBefore } = await stored([closed]);

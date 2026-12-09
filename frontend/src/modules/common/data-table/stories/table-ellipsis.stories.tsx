@@ -56,7 +56,7 @@ const meta = {
   beforeEach: () => {
     onDelete.mockClear();
     onEdit.mockClear();
-    dropdowner.setState({ dropdown: null, lastRemovedTriggerId: null, lastRemovedAt: 0 });
+    dropdowner.setState({ dropdown: null, lastRemovedTrigger: null, lastRemovedAt: 0 });
   },
 } satisfies Meta<typeof RowActions>;
 

@@ -40,8 +40,9 @@ export function SchemasSidebar({ activeTag, isOnRoute }: { activeTag?: string; i
 
         return (
           <CollapsibleTagItem
-            type="schemas"
             key={tag.name}
+            reference="schemas"
+            label={tag.name}
             items={tagSchemas}
             isExpanded={activeTag === tag.name}
             {...{ tag, layoutId, isActive, isAtTag, isOnRoute, renderItem, itemKey }}

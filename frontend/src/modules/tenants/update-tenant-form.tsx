@@ -13,7 +13,7 @@ import { FormActions } from '~/modules/common/form-fields/form-actions';
 import { InputFormField } from '~/modules/common/form-fields/input';
 import { SelectFormField } from '~/modules/common/form-fields/select';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
-import { sheeter } from '~/modules/common/sheeter/use-sheeter';
+import { useOverlayClose } from '~/modules/common/overlay-close';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { useTenantUpdateMutation } from '~/modules/tenants/query';
 import { Checkbox } from '~/modules/ui/checkbox';
@@ -28,8 +28,9 @@ export const statusOptions = ['active', 'suspended', 'deleted'] as const;
 
 type SignInMethod = NonNullable<NonNullable<UpdateTenantData['body']>['authMethods']>[number];
 
-export function UpdateTenantForm({ tenant, sheet: isSheet }: { tenant: Tenant; sheet?: boolean }) {
+export function UpdateTenantForm({ tenant }: { tenant: Tenant }) {
   const { t } = useTranslation();
+  const overlay = useOverlayClose();
   const { mutate, isPending } = useTenantUpdateMutation();
 
   const signInMethods: { value: SignInMethod; label: string }[] = [
@@ -55,7 +56,7 @@ export function UpdateTenantForm({ tenant, sheet: isSheet }: { tenant: Tenant; s
       { path: { tenantId: tenant.id }, body: changes },
       {
         onSuccess: (updatedTenant) => {
-          if (isSheet) sheeter.getState().remove(sheetId);
+          overlay?.close();
           form.reset(formValuesOf(formSchema, updatedTenant));
           toaster.success(t('c:success.update_resource', { resource: t('c:tenant') }));
         },

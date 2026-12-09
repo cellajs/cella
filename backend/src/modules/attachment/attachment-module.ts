@@ -14,9 +14,7 @@ defineBackendModule({
     organization or one of its channels. Files are uploaded directly by the client, while the API registers their
     metadata, links the stored files and signs download URLs. The description is edited collaboratively and is a
     notification source for mentions.`,
-  productEntity: 'attachment',
-  yjsMaterializer: updateAttachmentOp,
-  notifications: true,
+  product: { entityType: 'attachment', yjsMaterializer: updateAttachmentOp, notifications: {} },
   routes: [
     { path: '/tenants/:tenantId/organizations/:organizationId/attachments', app: attachmentHandlers },
     { path: '/tenants/:tenantId/organizations/:organizationId/attachments', app: shareHandlers('attachment', attachmentSchema, attachmentTags) },

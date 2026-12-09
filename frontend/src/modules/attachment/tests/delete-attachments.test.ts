@@ -26,10 +26,10 @@ const attachments = [{ id: 'att-1', tenantId: 'ten-1', organizationId: 'org-1' }
 
 describe('DeleteAttachments', () => {
   it('deletes offline as its hook does: the form lets the press through, and the dialog closes without waiting for the server', async () => {
-    const callback = vi.fn();
+    const onDeleted = vi.fn();
     const close = vi.fn();
     renderToStaticMarkup(
-      createElement(OverlayCloseContext.Provider, { value: { close, back: vi.fn() } }, createElement(DeleteAttachments, { attachments, callback })),
+      createElement(OverlayCloseContext.Provider, { value: { close, back: vi.fn() } }, createElement(DeleteAttachments, { attachments, onDeleted })),
     );
 
     expect(shown.form?.allowOffline).toBe(true);
@@ -37,6 +37,6 @@ describe('DeleteAttachments', () => {
     await Promise.resolve();
 
     expect(close).toHaveBeenCalledTimes(1);
-    expect(callback).toHaveBeenCalledWith({ data: attachments, status: 'success' });
+    expect(onDeleted).toHaveBeenCalledTimes(1);
   });
 });

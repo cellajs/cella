@@ -1,50 +1,26 @@
-import { appConfig } from 'shared';
-import { setupGracefulShutdown } from 'shared/service/service-lifecycle';
+import './lib/tracing'; // the relay's gauges, also where the API process hosts the relay under `singleVM`
 import { waitForApi } from 'shared/service/wait-for-api';
 import { catchUpEverySession, onLogNotice } from './collab/relay';
 import { materializeOrphanedLogs, startPeriodicSweep } from './collab/sweep';
 import { startLogListener } from './data/listener';
 import { env } from './env';
 import { log } from './lib/pino';
-import { otel } from './lib/tracing';
 import { closeWsServer, startWsServer } from './server/ws-server';
 
 let stopSweep: (() => void) | undefined;
 
-/** `inProcess` marks the backend's single-VM boot, where the API's cleanup calls `stopYjsRelay`. */
-export async function startYjsRelay(options: { inProcess?: boolean } = {}): Promise<void> {
-  if (appConfig.services.yjs.enabled === false) {
-    log.info('Yjs relay disabled by appConfig');
-    return;
-  }
-
+/** Starts the relay, in its own process or in the API process under `singleVM`. */
+export async function startYjsRelay(): Promise<void> {
   // Starts first so the container platform sees an open port before waitForApi runs.
   startWsServer();
   // Outside writes and other relays' appends reach live sessions through the log listener.
   if (!env.NODB) startLogListener(onLogNotice, catchUpEverySession);
 
-  if (!options.inProcess) {
-    otel.start();
-    otel.verifyConnection();
-  }
-
   // Logs no session holds (a relay crash, an HTTP post) are saved at boot and every `yjsFinishDelayMs` after.
   stopSweep = env.NODB ? undefined : startPeriodicSweep();
 
-  if (!options.inProcess) {
-    setupGracefulShutdown({
-      name: 'yjs',
-      cleanup: async () => {
-        await stopYjsRelay();
-        await otel.shutdown();
-      },
-      flush: otel.forceFlush,
-      log: (msg) => log.info(msg),
-    });
-  }
-
   if (env.NODB) return;
-  if (env.NODE_ENV === 'development' && !options.inProcess) {
+  if (env.NODE_ENV === 'development') {
     // A timeout here must not crash the process: the server already listens and serves once the backend is up.
     waitForApi()
       .then(() => materializeOrphanedLogs())

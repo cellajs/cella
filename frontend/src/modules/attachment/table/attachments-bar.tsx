@@ -2,8 +2,8 @@ import { InfoIcon, TrashIcon, UploadIcon } from 'lucide-react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Attachment } from 'sdk';
-import { appConfig } from 'shared';
 import { DeleteAttachments } from '~/modules/attachment/delete-attachments';
+import { useCanUploadAttachments } from '~/modules/attachment/helpers/use-can-upload-attachments';
 import type { AttachmentsTableProps } from '~/modules/attachment/table/attachments-table';
 import { useAttachmentsUploadDialog } from '~/modules/attachment/table/use-attachments-upload-dialog';
 import type { AttachmentsRouteSearchParams } from '~/modules/attachment/types';
@@ -12,29 +12,15 @@ import { TableBarButton } from '~/modules/common/data-table/table-bar-button';
 import { TableBarShell, useTableBarFilters } from '~/modules/common/data-table/table-bar-shell';
 import type { BaseTableBarProps } from '~/modules/common/data-table/types';
 import { openDeleteDialog } from '~/modules/common/open-confirm';
-import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import { useCan } from '~/modules/entities/use-can';
 import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
-type AttachmentsTableBarProps = AttachmentsTableProps & BaseTableBarProps<Attachment, AttachmentsRouteSearchParams> & { canUpload: boolean };
+type AttachmentsTableBarProps = AttachmentsTableProps & BaseTableBarProps<Attachment, AttachmentsRouteSearchParams>;
 
-export function AttachmentsTableBar({
-  channel,
-  selected,
-  searchVars,
-  setSearch,
-  columns,
-  setColumns,
-  clearSelection,
-  canUpload,
-  queryKey,
-}: AttachmentsTableBarProps) {
+export function AttachmentsTableBar({ channel, selected, searchVars, setSearch, columnState, clearSelection, queryKey }: AttachmentsTableBarProps) {
   const { t } = useTranslation();
-  // A sub-organization channel homes its uploads on itself; the organization needs no placement.
-  const isOrganization = channel.entityType === 'organization';
-  const organizationId = channelOrganizationId(channel);
-  const placement = isOrganization ? undefined : { [appConfig.entityIdColumnKeys[channel.entityType]]: channel.id };
-  const { open } = useAttachmentsUploadDialog(channel.tenantId, organizationId, placement);
+  const canUpload = useCanUploadAttachments(channel);
+  const { open } = useAttachmentsUploadDialog(channel);
   const can = useCan();
 
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
@@ -51,13 +37,13 @@ export function AttachmentsTableBar({
       triggerRef: deleteButtonRef,
       resource: 'c:attachment',
       count: deletable.length,
-      content: <DeleteAttachments attachments={deletable} callback={clearSelection} />,
+      content: <DeleteAttachments attachments={deletable} onDeleted={clearSelection} />,
     });
 
   return (
     <TableBarShell
       {...barFilters}
-      {...{ searchVars, total, columns, setColumns }}
+      {...{ searchVars, total, columnState }}
       label="c:attachment"
       searchName="attachmentSearch"
       allowOfflineSearch

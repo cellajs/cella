@@ -16,7 +16,7 @@ import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
 type TenantsTableBarProps = BaseTableBarProps<Tenant, TenantsRouteSearchParams>;
 
-export function TenantsTableBar({ selected, queryKey, searchVars, setSearch, columns, setColumns, clearSelection }: TenantsTableBarProps) {
+export function TenantsTableBar({ selected, queryKey, searchVars, setSearch, columnState, clearSelection }: TenantsTableBarProps) {
   const { t } = useTranslation();
   const total = useListQueryTotal(queryKey);
   const newsletterButtonRef = useRef<HTMLButtonElement>(null);
@@ -42,8 +42,7 @@ export function TenantsTableBar({ selected, queryKey, searchVars, setSearch, col
       id: newsletterFormId,
       side: 'right',
       triggerRef: newsletterButtonRef,
-      title: t('c:newsletter'),
-      titleContent: <UnsavedBadge title={t('c:newsletter')} />,
+      title: <UnsavedBadge title={t('c:newsletter')} />,
       description: t('c:newsletter.text'),
       onClose: clearSelection,
     });
@@ -52,7 +51,7 @@ export function TenantsTableBar({ selected, queryKey, searchVars, setSearch, col
   return (
     <TableBarShell
       {...barFilters}
-      {...{ searchVars, total, columns, setColumns }}
+      {...{ searchVars, total, columnState }}
       label="c:tenant"
       searchName="tenantSearch"
       searchFilters={searchFilters}

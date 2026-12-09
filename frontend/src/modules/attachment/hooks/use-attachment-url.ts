@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Attachment } from 'sdk';
-import { type AttachmentMeta, type ResolveOptions, resolveAttachmentUrl } from '~/modules/attachment/helpers/resolve-url';
+import { type AttachmentMeta, resolveAttachmentUrl } from '~/modules/attachment/helpers/resolve-url';
 import type { BlobVariant } from '~/modules/attachment/offline/attachments-db';
 
 interface UseAttachmentUrlResult {
@@ -13,7 +13,7 @@ interface UseAttachmentUrlResult {
 
 export function useAttachmentUrl(
   attachment: (AttachmentMeta & Pick<Attachment, 'id'>) | null | undefined,
-  { preferredVariant }: ResolveOptions = {},
+  preferredVariant: BlobVariant,
 ): UseAttachmentUrlResult {
   // Compiler gap: optional chains inside a try/catch (resolved?.url).
   'use no memo';
@@ -44,7 +44,7 @@ export function useAttachmentUrl(
       setResult((prev) => ({ ...prev, isLoading: true, error: null }));
 
       try {
-        const resolved = await resolveAttachmentUrl(attachment.id, attachment, { preferredVariant });
+        const resolved = await resolveAttachmentUrl(attachment.id, attachment, preferredVariant);
 
         if (cancelled) return;
         if (resolved?.isLocal) blobUrlRef.current = resolved.url;

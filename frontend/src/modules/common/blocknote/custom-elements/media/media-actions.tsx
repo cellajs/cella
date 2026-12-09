@@ -98,7 +98,6 @@ export function MediaActions({ block, editor, onEdit, tile }: MediaActionsProps)
       </>,
       {
         id: `file-actions-${block.id}`,
-        triggerId: `file-actions-${block.id}`,
         triggerRef: { current: trigger },
         align: 'end',
         kind: 'menu',

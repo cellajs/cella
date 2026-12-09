@@ -1,6 +1,7 @@
 import { onlineManager } from '@tanstack/react-query';
 import type { Attachment } from 'sdk';
 import { attachmentCreateOptions, attachmentDeleteOptions, prepareAttachmentDelete } from '~/modules/attachment/query';
+import type { AttachmentPlacement } from '~/modules/attachment/types';
 import { queryClient } from '~/query/query-client';
 import { createStxForCreate } from '~/query/writes/stx';
 
@@ -15,8 +16,8 @@ export function persistAttachments(
   }: {
     tenantId: string;
     organizationId: string;
-    /** Only the deepest home channel's id (the server derives ancestors); absent when the organization is home. */
-    placement?: Record<string, string | null | undefined>;
+    /** Absent when the organization is home. */
+    placement?: AttachmentPlacement;
     /** True for uploads into an unpublished document: they stay the uploader's until a host publishes them. */
     draft?: boolean;
   },

@@ -14,6 +14,7 @@ import { FormActions } from '~/modules/common/form-fields/form-actions';
 import { InputFormField } from '~/modules/common/form-fields/input';
 import { SlugFormField } from '~/modules/common/form-fields/slug';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
+import { useOverlayClose } from '~/modules/common/overlay-close';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { UnsavedBadge } from '~/modules/common/unsaved-badge';
 import { prepareRolesText } from '~/modules/entities/draft-roles';
@@ -24,8 +25,6 @@ import { Switch } from '~/modules/ui/switch';
 import { formResolver } from '~/utils/form-resolver';
 
 interface CreateOrganizationFormProps {
-  /** Closes the create dialog once the organization is saved. */
-  dialog?: boolean;
   callback?: (args: CallbackArgs<Organization>) => void;
 }
 
@@ -35,8 +34,9 @@ type FormValues = z.infer<typeof formSchema>;
 
 const formContainerId = 'create-organization';
 
-function CreateOrganizationForm({ dialog: isDialog, callback }: CreateOrganizationFormProps) {
+function CreateOrganizationForm({ callback }: CreateOrganizationFormProps) {
   const { t } = useTranslation();
+  const overlay = useOverlayClose();
 
   const formOptions: UseFormProps<FormValues> = { resolver: formResolver(formSchema), defaultValues: { name: '', slug: '', draft: false } };
 
@@ -50,7 +50,7 @@ function CreateOrganizationForm({ dialog: isDialog, callback }: CreateOrganizati
   const onSuccess = (createdOrganization: Organization) => {
     form.reset();
     toaster.success(t('c:success.create_resource', { resource: t('c:organization') }));
-    if (isDialog) dialoger.getState().remove(formContainerId);
+    overlay?.close();
     callback?.({ data: createdOrganization, status: 'success' });
   };
 
@@ -79,9 +79,6 @@ function CreateOrganizationForm({ dialog: isDialog, callback }: CreateOrganizati
           required
         />
         <SlugFormField
-          control={form.control}
-          entityType="organization"
-          tenantId=""
           label={t('c:resource_handle', { resource: t('c:organization') })}
           description={t('c:resource_handle.text')}
           nameValue={name}
@@ -117,12 +114,11 @@ export function openCreateOrganizationDialog(triggerRef: TriggerRef, onCreated?:
     if (args.status === 'success') onCreated?.(args.data);
   };
 
-  dialoger.getState().create(<CreateOrganizationForm dialog callback={callback} />, {
+  dialoger.getState().create(<CreateOrganizationForm callback={callback} />, {
     id: formContainerId,
     triggerRef,
     className: 'md:max-w-2xl',
-    title,
-    titleContent: <UnsavedBadge title={title} />,
+    title: <UnsavedBadge title={title} />,
     description: i18n.t('c:create_organization.text'),
   });
 }

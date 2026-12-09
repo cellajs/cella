@@ -39,7 +39,6 @@ export interface SsoSignInFacts {
   profile: SsoProfile;
   /** The claims kept on the identity row. */
   snapshot: Record<string, unknown>;
-  subject: string;
   /** Undefined on the subject's first sign-in. */
   identity: IdentityModel | undefined;
 }
@@ -71,7 +70,7 @@ export const completeSsoSignIn = async (ctx: Context<Env>, { federation, claims,
   const profile = transformSsoClaims(claims);
   const snapshot = snapshotOf(federation, claims);
   const identity = await findIdentityBySubject(dbCtx, { kind: 'sso', provider: federation.key, subject: claims.sub });
-  const facts = { federation, connection, claims, profile, snapshot, subject: claims.sub, identity };
+  const facts = { federation, connection, claims, profile, snapshot, identity };
   const mfaAt = assertedMfaAt(federation, claims);
 
   const user =

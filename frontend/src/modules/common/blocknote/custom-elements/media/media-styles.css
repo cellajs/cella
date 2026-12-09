@@ -477,12 +477,12 @@
   line-height: var(--text-sm--line-height);
 }
 
-/* A lone picture or video keeps its own shape, within `ownShapeLimit` (media-blocks.tsx). */
-.bn-file-tile[data-own-shape],
-.bn-file-own-shape {
+/* A lone picture or video keeps its natural shape, within `naturalShapeLimit` (media-blocks.tsx). */
+.bn-file-tile[data-natural-shape],
+.bn-file-natural-shape {
   max-width: 100%;
 }
-.bn-file-own-shape {
+.bn-file-natural-shape {
   display: flex;
   flex-direction: column;
 }

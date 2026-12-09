@@ -19,7 +19,7 @@ describe('activity bus receive span', () => {
 
   it("joins the trace of the CDC span that sent the message, as that span's child", async () => {
     const exported: ReadableSpan[] = [];
-    const otel = createOtelSDK({ serviceName: 'test-api', traceExporter: collectingExporter(exported), autoInstrumentations: false });
+    const otel = createOtelSDK({ service: { name: 'test-api' }, traceExporter: collectingExporter(exported) });
     otel.start();
     const sender = { traceId: '0af7651916cd43dd8448eb211c80319c', spanId: 'b7ad6b7169203331', traceFlags: 1, cdcTimestamp: Date.now() };
 

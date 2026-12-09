@@ -9,9 +9,8 @@ const colorFor = (name: string) => {
   return avatarColors[hash % avatarColors.length];
 };
 
-export const EmailAvatar = ({ name, type = 'user' }: { name?: string | null; type?: 'user' | 'organization' }) => {
-  let initials = getInitials(name).join('') || 'U';
-  if (type === 'organization') initials = 'O';
+export const EmailAvatar = ({ name }: { name?: string | null }) => {
+  const initials = getInitials(name).join('') || 'U';
 
   return (
     <div

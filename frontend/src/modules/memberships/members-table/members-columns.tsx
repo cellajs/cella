@@ -1,7 +1,6 @@
 import { ShieldCheckIcon, ShieldMinusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { appConfig, type ChannelEntityType, hierarchy, isChannel, isSwitchOn } from 'shared';
-import { isEmbedded } from '~/lib/embedded-context';
 import { getMemberStatIcon, isMemberCountHidden } from '~/lib/entity-modules';
 import { enumSelectEditorOptions, RenderEnumSelect } from '~/modules/common/data-grid/cell-renderers';
 import { CheckboxColumn } from '~/modules/common/data-table/checkbox-column';
@@ -11,7 +10,14 @@ import { useColumnVisibility } from '~/modules/common/data-table/use-column-visi
 import type { Member } from '~/modules/memberships/types';
 import { UserCell } from '~/modules/user/user-cell';
 
-export const useColumns = (canUpdate: boolean, canRemove: boolean, isSheet: boolean, entityType: ChannelEntityType) => {
+interface MembersColumnsOptions {
+  canUpdate: boolean;
+  canRemove: boolean;
+  ownsPage: boolean;
+  entityType: ChannelEntityType;
+}
+
+export const useColumns = ({ canUpdate, canRemove, ownsPage, entityType }: MembersColumnsOptions) => {
   const { t } = useTranslation();
 
   const [primaryStatType] = appConfig.memberCountProductTypes;
@@ -25,10 +31,9 @@ export const useColumns = (canUpdate: boolean, canRemove: boolean, isSheet: bool
       minWidth: 200,
       sortable: true,
       resizable: true,
-      // An embedded page mounts no user sheet: a profile leads out of the frame.
-      renderCell: ({ row, tabIndex }) => <UserCell user={row} email={row.email} tabIndex={tabIndex} className="font-medium" readOnly={isEmbedded} />,
+      renderCell: ({ row, tabIndex }) => <UserCell user={row} email={row.email} tabIndex={tabIndex} className="font-medium" />,
     },
-    emailColumn({ name: t('c:email'), minBreakpoint: 'md', resizable: true, cellClass: 'text-muted-foreground' }),
+    emailColumn({ name: t('c:email'), minBreakpoint: 'md', cellClass: 'text-muted-foreground' }),
     {
       key: 'role',
       name: t('c:role'),
@@ -75,7 +80,7 @@ export const useColumns = (canUpdate: boolean, canRemove: boolean, isSheet: bool
           } satisfies ColumnOrColumnGroup<Member>,
         ]
       : []),
-    dateColumn('createdAt', { name: t('c:created_at'), hidden: isSheet }),
+    dateColumn('createdAt', { name: t('c:created_at'), hidden: !ownsPage }),
     dateColumn('lastSeenAt', { name: t('c:last_seen_at') }),
     // From `include=counts`: the member's last post in this channel, authored counts and sub-channel memberships
     ...(statTypes.includes(primaryStatType)

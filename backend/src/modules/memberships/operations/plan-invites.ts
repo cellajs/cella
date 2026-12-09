@@ -1,6 +1,7 @@
 import type { z } from '@hono/zod-openapi';
 import type { ChannelEntityType, EntityRole } from 'shared';
 import type { OrgContext, UserContext } from '#/core/context';
+import { menuParentOf } from '#/modules/memberships/helpers/membership-helpers';
 import { findInvitationsByEmails } from '#/modules/memberships/invitations-queries';
 import { findInviteeAccounts } from '#/modules/memberships/memberships-queries';
 import type { inviteOutcomeSchema, membershipCheckBodySchema } from '#/modules/memberships/memberships-schema';
@@ -21,12 +22,13 @@ export type PlannedAddress =
   | { email: string; outcome: 'add'; userId: string }
   | { email: string; outcome: 'resend'; invitation: StoredInvitation }
   | { email: string; outcome: 'declined'; invitation: StoredInvitation }
-  | { email: string; outcome: 'member'; userId: string; role: EntityRole };
+  | { email: string; outcome: 'member'; userId: string; role: EntityRole }
+  | { email: string; outcome: 'outside_parent' };
 
 interface PlanInvitesInput {
   /** Trimmed and lowercased by the body schema; a repeat is planned once. */
   emails: string[];
-  entity: { id: string };
+  entity: { id: string } & Record<string, unknown>;
   channelType: ChannelEntityType;
   /** Invitations to this draft wait for its publish: nobody joins it at once. */
   held: boolean;
@@ -38,24 +40,28 @@ interface PlanInvitesInput {
  */
 export async function planInvites(ctx: PlanContext, { emails, entity, channelType, held }: PlanInvitesInput): Promise<PlannedAddress[]> {
   const uniqueEmails = [...new Set(emails)];
+  const parent = menuParentOf({ ...entity, entityType: channelType });
 
   const [accounts, invitations] = await Promise.all([
-    findInviteeAccounts(ctx, { emails: uniqueEmails, channelType, channelId: entity.id, access: accessFrom(ctx) }),
+    findInviteeAccounts(ctx, { emails: uniqueEmails, channelType, channelId: entity.id, parentId: parent?.channelId, access: accessFrom(ctx) }),
     findInvitationsByEmails(ctx, { emails: uniqueEmails, channelId: entity.id }),
   ]);
   const accountByEmail = new Map(accounts.map((account) => [account.email, account]));
   const invitationByEmail = new Map(invitations.map((invitation) => [invitation.email, invitation]));
 
   return uniqueEmails.map((email): PlannedAddress => {
+    const account = accountByEmail.get(email);
+    const isListedAddress = account?.primaryEmail === email;
+    // A nested channel takes only people the inviter sees in its menu parent, by their listed address.
+    if (parent && !(isListedAddress && account?.inParent)) return { email, outcome: 'outside_parent' };
+
     // An existing invitation is resent; a declined one stays declined until the sweep removes it.
     const invitation = invitationByEmail.get(email);
     if (invitation?.status === 'declined') return { email, outcome: 'declined', invitation };
     if (invitation) return { email, outcome: 'resend', invitation };
 
-    const account = accountByEmail.get(email);
     if (!account) return { email, outcome: 'invite', userId: null };
 
-    const isListedAddress = account.primaryEmail === email;
     if (account.membershipId && account.membershipRole && isListedAddress)
       return { email, outcome: 'member', userId: account.userId, role: account.membershipRole };
 
@@ -70,7 +76,8 @@ export async function planInvites(ctx: PlanContext, { emails, entity, channelTyp
 /** The wire form of a planned address: what the inviter may know about it. */
 export function toInviteOutcome(planned: PlannedAddress): InviteOutcome {
   if (planned.outcome === 'member') return { email: planned.email, outcome: 'member', role: planned.role };
-  if (planned.outcome === 'invite' || planned.outcome === 'add') return { email: planned.email, outcome: planned.outcome };
+  if (planned.outcome === 'invite' || planned.outcome === 'add' || planned.outcome === 'outside_parent')
+    return { email: planned.email, outcome: planned.outcome };
   const { createdAt, declinedAt } = planned.invitation;
   if (planned.outcome === 'resend') return { email: planned.email, outcome: 'resend', invitedAt: createdAt };
   return { email: planned.email, outcome: 'declined', invitedAt: createdAt, declinedAt: declinedAt ?? undefined };

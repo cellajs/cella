@@ -1,6 +1,4 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { MailIcon, SearchIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { InputFormField } from '~/modules/common/form-fields/input';
 
@@ -13,24 +11,10 @@ type InputStoryProps = {
   required?: boolean;
   type?: 'text' | 'email' | 'textarea';
   disabled?: boolean;
-  readOnly?: boolean;
-  icon?: ReactNode;
-  inputClassName?: string;
   defaultValue?: string;
 };
 
-function InputFormFieldStory({
-  label,
-  description,
-  placeholder,
-  required,
-  type,
-  disabled,
-  readOnly,
-  icon,
-  inputClassName,
-  defaultValue = '',
-}: InputStoryProps) {
+function InputFormFieldStory({ label, description, placeholder, required, type, disabled, defaultValue = '' }: InputStoryProps) {
   const form = useForm<StoryFormValues>({ defaultValues: { title: defaultValue } });
 
   return (
@@ -45,9 +29,6 @@ function InputFormFieldStory({
           required={required}
           type={type}
           disabled={disabled}
-          readOnly={readOnly}
-          icon={icon}
-          inputClassName={inputClassName}
         />
       </div>
     </FormProvider>
@@ -77,10 +58,10 @@ export const WithDescription: Story = {
   },
 };
 
-export const RequiredWithIcon: Story = {
+export const Required: Story = {
   args: { control: undefined as never, name: 'title', label: 'Search', required: true },
   render: function Render() {
-    return <InputFormFieldStory label="Search" placeholder="Search records" required icon={<SearchIcon className="size-3.5" />} />;
+    return <InputFormFieldStory label="Search" placeholder="Search records" required />;
   },
 };
 
@@ -102,13 +83,6 @@ export const Textarea: Story = {
 export const Disabled: Story = {
   args: { control: undefined as never, name: 'title', label: 'Project name', disabled: true },
   render: function Render() {
-    return <InputFormFieldStory label="Project name" disabled defaultValue="Raak" icon={<MailIcon className="size-3.5" />} />;
-  },
-};
-
-export const ReadOnly: Story = {
-  args: { control: undefined as never, name: 'title', label: 'Slug', readOnly: true },
-  render: function Render() {
-    return <InputFormFieldStory label="Slug" readOnly defaultValue="story-input-field" inputClassName="font-mono" />;
+    return <InputFormFieldStory label="Project name" disabled defaultValue="Raak" />;
   },
 };

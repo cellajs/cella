@@ -12,10 +12,8 @@ import { DropdownMenuItem } from '~/modules/ui/dropdown-menu';
 import { cn } from '~/utils/cn';
 
 interface PanelDragHandleButtonProps {
-  /** Announced by screen readers */
+  /** The button's accessible name */
   name: string;
-  /** aria-label when the board is not reorderable */
-  fallbackLabel?: string;
   className?: string;
   icon: ReactNode;
   /** Shown under the pointer while dragging */
@@ -24,7 +22,7 @@ interface PanelDragHandleButtonProps {
 }
 
 /** A panel header button that collapses the panel and, on a reorderable board, is also its reorder handle. */
-export function PanelDragHandleButton({ name, fallbackLabel, className, icon, preview, children }: PanelDragHandleButtonProps) {
+export function PanelDragHandleButton({ name, className, icon, preview, children }: PanelDragHandleButtonProps) {
   const { t } = useTranslation();
   const panelDrag = usePanelDragHandle();
   const panelCollapse = usePanelCollapse();
@@ -58,7 +56,7 @@ export function PanelDragHandleButton({ name, fallbackLabel, className, icon, pr
         variant="ghost"
         // aria-expanded names the panel's state here; ghost's open-menu fill would mark every open panel
         className={cn('aria-expanded:bg-transparent', className)}
-        aria-label={fallbackLabel}
+        aria-label={name}
         aria-expanded={panelCollapse ? !isCollapsed : undefined}
         onClick={panelCollapse?.onToggleCollapsed}
       >

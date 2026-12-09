@@ -13,7 +13,7 @@ import { useOrganizationUnseenCounts } from '~/modules/navigation/menu-sheet/hel
 import { SidebarNavButton } from '~/modules/navigation/nav-buttons';
 import { closeNavSheet } from '~/modules/navigation/nav-sheet';
 import { useNavigationStore } from '~/modules/navigation/navigation-store';
-import type { TriggerNavItemFn, TriggerOrganizationFn } from '~/modules/navigation/types';
+import { openOrganizationMenu, useTriggerNavItem } from '~/modules/navigation/trigger-nav-item';
 import { SidebarMenu } from '~/modules/ui/sidebar';
 import { useUserStore } from '~/modules/user/user-store';
 import { cn } from '~/utils/cn';
@@ -27,10 +27,9 @@ interface SidebarOrganizationButtonProps {
   /** Its pages are open. */
   isCurrent: boolean;
   isCollapsed: boolean;
-  onClick: TriggerOrganizationFn;
 }
 
-function SidebarOrganizationButton({ organization, unseenCount, isActive, isCurrent, isCollapsed, onClick }: SidebarOrganizationButtonProps) {
+function SidebarOrganizationButton({ organization, unseenCount, isActive, isCurrent, isCollapsed }: SidebarOrganizationButtonProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   return (
@@ -38,7 +37,7 @@ function SidebarOrganizationButton({ organization, unseenCount, isActive, isCurr
       ref={buttonRef}
       label={organization.name}
       {...{ isCollapsed, isActive, isCurrent }}
-      onClick={() => onClick(organization, buttonRef)}
+      onClick={() => openOrganizationMenu(organization, buttonRef)}
       className="relative"
       itemClassName="pb-0"
       // The badge grows left from a fixed right edge: the button clips what passes its edge
@@ -64,12 +63,12 @@ interface SidebarOrganizationsButtonProps {
   isCollapsed: boolean;
   /** The organizations page is open. */
   isCurrent: boolean;
-  onClick: TriggerNavItemFn;
 }
 
 /** Opens the page listing all organizations, the rail's only button for a user who has none yet. */
-function SidebarOrganizationsButton({ isCollapsed, isCurrent, onClick }: SidebarOrganizationsButtonProps) {
+function SidebarOrganizationsButton({ isCollapsed, isCurrent }: SidebarOrganizationsButtonProps) {
   const { t } = useTranslation();
+  const triggerNavItem = useTriggerNavItem();
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   return (
@@ -80,7 +79,7 @@ function SidebarOrganizationsButton({ isCollapsed, isCurrent, onClick }: Sidebar
       onClick={() => {
         // A docked menu sheet closes too: the organizations page stands in for an organization's menu sheet
         closeNavSheet();
-        onClick('organizations', buttonRef);
+        triggerNavItem('organizations', buttonRef);
       }}
       itemClassName="pb-0"
     >
@@ -97,13 +96,7 @@ function SidebarOrganizationsButton({ isCollapsed, isCurrent, onClick }: Sidebar
   );
 }
 
-interface SidebarOrganizationButtonsProps {
-  isCollapsed: boolean;
-  onClick: TriggerOrganizationFn;
-  onNavItemClick: TriggerNavItemFn;
-}
-
-export function SidebarOrganizationButtons({ isCollapsed, onClick, onNavItemClick }: SidebarOrganizationButtonsProps) {
+export function SidebarOrganizationButtons({ isCollapsed }: { isCollapsed: boolean }) {
   const user = useUserStore((state) => state.user);
   const navSheetOpen = useNavigationStore((state) => state.navSheetOpen);
   const navSheetOrganizationId = useNavigationStore((state) => state.navSheetOrganizationId);
@@ -124,13 +117,13 @@ export function SidebarOrganizationButtons({ isCollapsed, onClick, onNavItemClic
         return (
           <SidebarOrganizationButton
             key={organization.id}
-            {...{ organization, isActive, isCollapsed, onClick }}
+            {...{ organization, isActive, isCollapsed }}
             unseenCount={listsCounts || isActive ? 0 : (unseenCounts.get(organization.id) ?? 0)}
             isCurrent={organization.id === routeOrganizationId}
           />
         );
       })}
-      <SidebarOrganizationsButton isCollapsed={isCollapsed} isCurrent={isOrganizationsPage} onClick={onNavItemClick} />
+      <SidebarOrganizationsButton isCollapsed={isCollapsed} isCurrent={isOrganizationsPage} />
     </SidebarMenu>
   );
 }

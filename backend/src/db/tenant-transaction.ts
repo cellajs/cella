@@ -106,7 +106,7 @@ export const publicTenantRead = async <T>(tenantId: string, fn: (readCtx: Tenant
 export const tenantWriteById = <T>(tenantId: string, fn: (tx: Tx) => Promise<T>): Promise<T> =>
   tenantTransaction({ tenantId, includeDeleted: false }, false, fn);
 
-type RequestTransactionOptions = {
+type TenantReadOptions = {
   /** Opens this organization's tenant, on a route without `tenantGuard`; default `ctx.var.tenantId`. */
   organizationId?: string;
   /** Sets `app.include_deleted`: reads and UPDATEs reach tombstones, which the tenant policy hides otherwise. */
@@ -117,12 +117,12 @@ type RequestTransactionOptions = {
 export const tenantRead = <T>(
   ctx: ActorContext,
   fn: (readCtx: ActorContext) => Promise<T>,
-  { organizationId, includeDeleted = false }: RequestTransactionOptions = {},
+  { organizationId, includeDeleted = false }: TenantReadOptions = {},
 ): Promise<T> => requestTransaction(ctx, organizationId, includeDeleted, true, fn);
 
 /** Read-write RLS transaction for a request: the tenant policy checks each row read or written. */
 export const tenantWrite = <T>(
   ctx: ActorContext,
   fn: (txCtx: ActorContext) => Promise<T>,
-  { organizationId, includeDeleted = false }: RequestTransactionOptions = {},
-): Promise<T> => requestTransaction(ctx, organizationId, includeDeleted, false, fn);
+  { includeDeleted = false }: Pick<TenantReadOptions, 'includeDeleted'> = {},
+): Promise<T> => requestTransaction(ctx, undefined, includeDeleted, false, fn);

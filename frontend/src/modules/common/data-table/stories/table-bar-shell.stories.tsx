@@ -8,6 +8,8 @@ import { AttachmentsTableBar } from '~/modules/attachment/table/attachments-bar'
 import { Dropdowner } from '~/modules/common/dropdowner/provider';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { meKeys } from '~/modules/me/query';
+// The members bar reads organization query keys, which this module registers.
+import '~/modules/organization/query';
 import { MembersTableBar } from '~/modules/memberships/members-table/members-bar';
 // The members bar's invitation count reads the organization detail key, which this import registers as the app's boot does.
 import '~/modules/organization/query';
@@ -43,7 +45,7 @@ type BarArgs = {
   q?: string;
   role?: string;
   selected?: typeof rows;
-  isSheet?: boolean;
+  ownsPage?: boolean;
   canUpdate?: boolean;
   setSearch: (values: Record<string, unknown>) => void;
   clearSelection: () => void;
@@ -60,12 +62,11 @@ function Bar(args: BarArgs) {
   );
 }
 
-function BarFor({ bar, q, role, selected = [], isSheet, canUpdate = true, setSearch, clearSelection }: BarArgs): ReactNode {
+function BarFor({ bar, q, role, selected = [], ownsPage = true, canUpdate = true, setSearch, clearSelection }: BarArgs): ReactNode {
   // The bars take generated row types; the stand-in rows carry only what the bars read.
   const common = {
     queryKey: listKey,
-    columns: [],
-    setColumns: () => {},
+    columnState: { columns: [], setColumns: () => {} },
     setSearch,
     clearSelection,
     selected: selected as never[],
@@ -76,9 +77,9 @@ function BarFor({ bar, q, role, selected = [], isSheet, canUpdate = true, setSea
   if (bar === 'users') return <UsersTableBar {...common} searchVars={searchVars} />;
   if (bar === 'tenants') return <TenantsTableBar {...common} searchVars={searchVars} />;
   if (bar === 'requests') return <RequestsTableBar {...common} searchVars={searchVars} />;
-  if (bar === 'members') return <MembersTableBar {...common} searchVars={searchVars} channel={channel} isSheet={isSheet} canUpdate={canUpdate} />;
-  if (bar === 'attachments') return <AttachmentsTableBar {...common} searchVars={searchVars} channel={channel} canUpload />;
-  return <PagesTableBar total={2} searchVars={{ q }} setSearch={setSearch} columns={[]} setColumns={() => {}} />;
+  if (bar === 'members') return <MembersTableBar {...common} searchVars={searchVars} channel={channel} ownsPage={ownsPage} canUpdate={canUpdate} />;
+  if (bar === 'attachments') return <AttachmentsTableBar {...common} searchVars={searchVars} channel={channel} />;
+  return <PagesTableBar total={2} searchVars={{ q }} setSearch={setSearch} columnState={{ columns: [], setColumns: () => {} }} />;
 }
 
 /** The bar above each entity table, with its count, search, actions, view menu and selection bar. */
@@ -188,7 +189,7 @@ export const MembersPage: Story = {
 };
 
 export const MembersSheet: Story = {
-  args: { bar: 'members', isSheet: true },
+  args: { bar: 'members', ownsPage: false },
   play: async ({ canvasElement }) => {
     await expect(hasIcon(canvasElement, 'sliders-horizontal')).toBe(false);
     await expect(hasIcon(canvasElement, 'expand')).toBe(false);

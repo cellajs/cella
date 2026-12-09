@@ -7,7 +7,7 @@ const app = new OpenAPIHono<Env>();
 
 app.openapi(oauthServerRoutes.getApiProtectedResourceMetadata, async (ctx) => {
   const { tenantId } = ctx.req.valid('param');
-  return ctx.json(protectedResourceMetadata({ face: 'api', tenantId: tenantId.toLowerCase() }), 200);
+  return ctx.json(protectedResourceMetadata({ type: 'api', tenantId: tenantId.toLowerCase() }), 200);
 });
 
 export const oauthServerHandlers = app;

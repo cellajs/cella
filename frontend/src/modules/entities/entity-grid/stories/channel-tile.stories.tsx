@@ -95,7 +95,7 @@ export const Joined: Story = {
 /** On another user's profile the viewer's own membership stays out of the tile. */
 export const OfAnotherUser: Story = {
   parameters: joined,
-  args: { hideOwnRole: true },
+  args: { membership: null },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).queryByRole('button', { name: /leave/ })).toBeNull();
   },

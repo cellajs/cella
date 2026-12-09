@@ -8,19 +8,17 @@ import { queryClient } from '~/query/query-client';
 import { rewriteUrlToSlug } from '~/utils/rewrite-url-to-slug';
 
 type ResolveChannelBySlugConfig<T extends { id: string; slug: string }, TParams extends Record<string, string>, TQueryKey extends QueryKey> = {
-  idOrSlug: string;
+  params: TParams;
+  /** The param that holds the channel's id or slug, rewritten to the slug once the channel resolves. */
+  slugParam: keyof TParams;
   tenantId: string;
   /** Finds the entity in a list cache. */
   findInCache: (idOrSlug: string, tenantId: string) => T | undefined;
   detailQueryOptions: (id: string) => QueryExecuteOptions<T, DefaultError, T, T, TQueryKey>;
   /** Called only when no list cache holds the entity and the param is not an id. */
   fetchBySlug: () => Promise<T>;
-  /** Default true: offline, takes the cached detail without running its query. */
-  readRequiresOnline?: boolean;
-  /** Refetches a stale cached entry in the background; an entry this call seeded refetches even when false. */
-  revalidateIfStale?: boolean;
-  params: TParams;
-  buildSlugOverrides: (entity: T) => Partial<Record<keyof TParams, string>>;
+  /** The router's: `enter` refetches a stale cached entry in the background, and an entry this call seeded refetches on any cause. */
+  cause: 'preload' | 'enter' | 'stay';
 };
 
 /** Rewrites the URL to the resolved channel's slug, and redirects to /home when the param resolves to nothing. */
@@ -29,18 +27,9 @@ export async function resolveChannelBySlug<
   TParams extends Record<string, string>,
   TQueryKey extends QueryKey,
 >(config: ResolveChannelBySlugConfig<T, TParams, TQueryKey>): Promise<T> {
-  const {
-    idOrSlug,
-    tenantId,
-    findInCache,
-    detailQueryOptions,
-    fetchBySlug,
-    readRequiresOnline = true,
-    revalidateIfStale,
-    params,
-    buildSlugOverrides,
-  } = config;
+  const { params, slugParam, tenantId, findInCache, detailQueryOptions, fetchBySlug, cause } = config;
 
+  const idOrSlug = params[slugParam];
   const isOnline = onlineManager.isOnline();
 
   const cached = findInCache(idOrSlug, tenantId);
@@ -54,16 +43,13 @@ export async function resolveChannelBySlug<
     const seeded = !queryClient.getQueryData<T>(options.queryKey);
     if (seeded) writeKeepingMark<T>(options.queryKey, () => cached, { updatedAt: 0 });
 
+    // Offline too, a static read answers the detail the seed wrote without running its query
+    const read = await queryClient.query({ ...options, staleTime: 'static' });
+    // The list row and the cached detail can name two slugs after a rename: the server's row decides.
+    const slugsDisagree = isOnline && read.slug !== cached.slug;
+    entity = slugsDisagree ? await queryClient.query({ ...options, staleTime: 0 }) : read;
     // The plain `query(options)` refetch runs online only: offline, it would leave the detail query in an error state.
-    if (readRequiresOnline && !isOnline) {
-      entity = queryClient.getQueryData<T>(options.queryKey);
-    } else {
-      const read = await queryClient.query({ ...options, staleTime: 'static' });
-      // The list row and the cached detail can name two slugs after a rename: the server's row decides.
-      const slugsDisagree = isOnline && read.slug !== cached.slug;
-      entity = slugsDisagree ? await queryClient.query({ ...options, staleTime: 0 }) : read;
-      if (!slugsDisagree && (revalidateIfStale || seeded) && isOnline) void queryClient.query(options).catch(() => {});
-    }
+    if (!slugsDisagree && (cause === 'enter' || seeded) && isOnline) void queryClient.query(options).catch(() => {});
   } else if (isOnline && isUuid(idOrSlug)) {
     // A link by id may name a channel no list holds yet
     entity = await queryClient.query(detailQueryOptions(idOrSlug));
@@ -79,7 +65,9 @@ export async function resolveChannelBySlug<
     throw redirect({ to: '/home', replace: true });
   }
 
-  rewriteUrlToSlug(params, buildSlugOverrides(entity));
+  const slugOverrides: Partial<Record<keyof TParams, string>> = {};
+  slugOverrides[slugParam] = entity.slug;
+  rewriteUrlToSlug(params, slugOverrides);
 
   return entity;
 }

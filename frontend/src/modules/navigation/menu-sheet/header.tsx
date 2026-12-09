@@ -7,7 +7,7 @@ import { LogoMark, LogoText } from '~/modules/common/logo-art.gen';
 import { AccountNavIcon } from '~/modules/navigation/account-nav-icon';
 import { AccountSheet } from '~/modules/navigation/account-sheet';
 import { menuColumnsClass } from '~/modules/navigation/menu-sheet/item';
-import { openNavSheet } from '~/modules/navigation/nav-sheet';
+import { openStackedNavSheet } from '~/modules/navigation/nav-sheet';
 import { NavSheetDivider } from '~/modules/navigation/nav-sheet-divider';
 import { NotificationsSheet } from '~/modules/notification/notifications-sheet';
 import { UnreadCountBadge } from '~/modules/notification/unread-nav-badge';
@@ -49,7 +49,7 @@ export function MenuSheetHeader() {
               size="icon"
               variant="ghost"
               aria-label={t('c:notifications')}
-              onClick={() => openNavSheet('notifications', <NotificationsSheet />, notificationsButtonRef, { stacked: true })}
+              onClick={() => openStackedNavSheet('notifications', <NotificationsSheet />, notificationsButtonRef)}
               className="relative"
             >
               <BellIcon className="size-5" />
@@ -60,7 +60,7 @@ export function MenuSheetHeader() {
               size="icon"
               variant="ghost"
               aria-label={t('c:account')}
-              onClick={() => openNavSheet('account', <AccountSheet />, accountButtonRef, { stacked: true })}
+              onClick={() => openStackedNavSheet('account', <AccountSheet />, accountButtonRef)}
               className="group"
             >
               <AccountNavIcon icon={UserIcon} />

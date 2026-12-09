@@ -1,32 +1,21 @@
-import { type StaticDataRouteOption, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
-import { type RefObject, useEffect } from 'react';
+import { type StaticDataRouteOption, useRouterState } from '@tanstack/react-router';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import { useBodyClass } from '~/hooks/use-body-class';
 import { useBreakpointAbove, useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { settledAfterMountMs, useDelayedFlag } from '~/hooks/use-delayed-flag';
-import { navSheetId, useSheeter } from '~/modules/common/sheeter/use-sheeter';
-import type { UserMenuItem } from '~/modules/me/types';
+import { sheeter, useSheeter } from '~/modules/common/sheeter/use-sheeter';
 import { FloatingNav, type FloatingNavItem } from '~/modules/navigation/floating-nav/floating-nav';
-import { buildMenuFromCache } from '~/modules/navigation/menu-sheet/helpers/build-menu-from-cache';
-import { menuOrganizations, openOrganizationLobby, pickMenuOrganization } from '~/modules/navigation/menu-sheet/helpers/menu-organizations';
 import { BottomBarNavItemButton } from '~/modules/navigation/nav-buttons';
 import { barItemIds, barNavItemsFor, navItems } from '~/modules/navigation/nav-items';
-import { closeNavSheet, openNavSheet } from '~/modules/navigation/nav-sheet';
+import { closeNavSheet, navSheetId } from '~/modules/navigation/nav-sheet';
 import { navigationStore, useNavigationStore } from '~/modules/navigation/navigation-store';
 import { SidebarNav } from '~/modules/navigation/sidebar-nav';
-import type { NavItem, NavItemId, TriggerNavItemFn, TriggerOrganizationFn } from '~/modules/navigation/types';
-import { getCurrentUser } from '~/modules/user/user-store';
-import { getRouteOrganizationId } from '~/query/lists/org-tenant-ids';
-import { scrollBehavior } from '~/utils/reduced-motion';
+import { openNavItemSheet, useTriggerNavItem } from '~/modules/navigation/trigger-nav-item';
+import type { NavItem, NavItemId } from '~/modules/navigation/types';
 
-const { navBar, menu } = appConfig.navigation;
-
-function phoneMenuOrganization() {
-  if (menu !== 'perOrganization') return undefined;
-  const organizations = menuOrganizations(buildMenuFromCache(getCurrentUser().id));
-  return pickMenuOrganization(organizations, false, [getRouteOrganizationId(), navigationStore.getState().lastOrganizationId]);
-}
+const { navBar } = appConfig.navigation;
 
 type FloatingNavConfig = { left: NavItemId[]; right: NavItemId[]; ownerPathname?: string };
 
@@ -45,7 +34,7 @@ const serializeFloatingNavConfig = (matches: { pathname: string; staticData: Sta
 // In `barItemIds` order; the template's default leaves out home because the menu header links home
 const barNavItems = barNavItemsFor(barItemIds, true);
 
-function BottomBarNav({ onNavItemClick }: { onNavItemClick: TriggerNavItemFn }) {
+function BottomBarNav() {
   const hasStarted = useDelayedFlag(true, settledAfterMountMs);
   const navSheetOpen = useNavigationStore((state) => state.navSheetOpen);
   const floatingNavActive = useNavigationStore((state) => state.floatingNavActive);
@@ -55,13 +44,14 @@ function BottomBarNav({ onNavItemClick }: { onNavItemClick: TriggerNavItemFn }) 
   return (
     <nav
       id="bottom-bar-nav"
+      data-toggles-sheet={navSheetId}
       data-started={hasStarted}
       className="chrome-hidden:translate-y-full bg-sidebar focus-view:hidden fixed bottom-0 z-100 w-full pb-[env(safe-area-inset-bottom,0px)] shadow-xs transition-transform ease-out select-none [-webkit-touch-callout:none] data-[started=false]:translate-y-full"
     >
       <ul className="flex w-full justify-between px-2 py-1">
         {barNavItems.map((navItem) => (
           <li key={navItem.id}>
-            <BottomBarNavItemButton navItem={navItem} isActive={navSheetOpen === navItem.id} onClick={onNavItemClick} />
+            <BottomBarNavItemButton navItem={navItem} isActive={navSheetOpen === navItem.id} />
           </li>
         ))}
       </ul>
@@ -71,8 +61,7 @@ function BottomBarNav({ onNavItemClick }: { onNavItemClick: TriggerNavItemFn }) 
 
 export function AppNav() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const router = useRouter();
+  const triggerNavItem = useTriggerNavItem();
   const isMobile = useBreakpointBelow('sm');
   const isDesktop = useBreakpointAbove('2xl');
 
@@ -85,42 +74,6 @@ export function AppNav() {
   useBodyClass({ 'keep-nav-open': keepNavOpen });
   useBodyClass({ 'nav-sheet-open': navSheetExists });
 
-  const openItemSheet = (navItem: NavItem, triggerRef: RefObject<HTMLButtonElement | null>, organization?: UserMenuItem) => {
-    if (!navItem.sheet) return;
-    openNavSheet(navItem.id, navItem.sheet(), triggerRef, { organization });
-  };
-
-  const triggerNavItem: TriggerNavItemFn = (id, ref) => {
-    const triggerRef = ref || { current: document.activeElement instanceof HTMLButtonElement ? document.activeElement : null };
-
-    // On desktop the menu button turns a one-organization sheet into the full menu; a phone's menu holds the switcher
-    if (id === navSheetOpen && (isMobile || !navigationStore.getState().navSheetOrganizationId)) return closeNavSheet();
-
-    const navItem: NavItem = navItems.find((item) => item.id === id)!;
-
-    if (navItem.action) return navItem.action(triggerRef);
-
-    if (navItem.href) {
-      if (!navigationStore.getState().keepNavOpen) closeNavSheet();
-      // Already on that page: the press scrolls back to the top
-      if (router.state.location.pathname === navItem.href) return window.scrollTo({ top: 0, behavior: scrollBehavior() });
-      return navigate({ to: navItem.href });
-    }
-
-    // Only a phone's menu opens on an organization: a wider screen keeps the organization beside its rail button
-    openItemSheet(navItem, triggerRef, id === 'menu' && isMobile ? phoneMenuOrganization() : undefined);
-  };
-
-  // Opens the organization's menu sheet, over its lobby when the page is another organization's
-  const triggerOrganization: TriggerOrganizationFn = (organization, triggerRef) => {
-    const { navSheetOpen: openItemId, navSheetOrganizationId } = navigationStore.getState();
-    if (openItemId === 'menu' && navSheetOrganizationId === organization.id) return closeNavSheet();
-
-    const menuItem: NavItem | undefined = navItems.find((item) => item.id === 'menu');
-    if (menuItem) openItemSheet(menuItem, triggerRef, organization);
-    openOrganizationLobby(organization);
-  };
-
   // Without a nav bar, the menu stays beside the page on screens above a phone and ignores `keepOpenPreference`
   const isMenuAlwaysOpen = !navBar && !isMobile;
 
@@ -129,13 +82,13 @@ export function AppNav() {
     if (!(isMenuAlwaysOpen || isDesktop) && navigationStore.getState().keepNavOpen) closeNavSheet();
     const shouldPin = (isMenuAlwaysOpen || (isDesktop && keepOpenPreference)) && !!navSheetOpen;
     if (navigationStore.getState().keepNavOpen !== shouldPin) setKeepNavOpen(shouldPin);
+    if (!!sheeter.getState().get(navSheetId)?.pinned !== shouldPin) sheeter.getState().update(navSheetId, { pinned: shouldPin });
   }, [isMenuAlwaysOpen, isDesktop, keepOpenPreference, navSheetOpen, setKeepNavOpen]);
 
   // Reopens the menu after another nav sheet on top of it closes
   useEffect(() => {
     if (!isMenuAlwaysOpen || navSheetOpen) return;
-    const menuItem: NavItem | undefined = navItems.find((item) => item.id === 'menu');
-    if (menuItem) openItemSheet(menuItem, { current: null });
+    openNavItemSheet('menu', { current: null });
   }, [isMenuAlwaysOpen, navSheetOpen]);
 
   // A string select: selecting `matches`, new objects on every router write, would re-render on each URL change.
@@ -159,8 +112,8 @@ export function AppNav() {
   return (
     <>
       <FloatingNav items={floatingItems} resetTrigger={floatingNavConfig.ownerPathname} />
-      {navBar && isMobile && <BottomBarNav onNavItemClick={triggerNavItem} />}
-      {navBar && !isMobile && <SidebarNav onNavItemClick={triggerNavItem} onOrganizationClick={triggerOrganization} />}
+      {navBar && isMobile && <BottomBarNav />}
+      {navBar && !isMobile && <SidebarNav />}
       {/* Without a nav bar the open menu takes its place: this pushes the page aside by the menu's width */}
       {isMenuAlwaysOpen && <div data-slot="sidebar-spacer" className="focus-view:hidden w-nav-sheet shrink-0" />}
     </>

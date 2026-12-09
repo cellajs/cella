@@ -23,9 +23,7 @@ export interface FloatingNavItem {
   mark?: ReactNode;
 }
 
-interface FloatingNavButtonProps extends Omit<FloatingNavItem, 'visible' | 'ariaLabel'> {
-  /** Required on a nav item; an inert placeholder button may go without. */
-  ariaLabel?: string;
+interface FloatingNavButtonProps extends Omit<FloatingNavItem, 'visible'> {
   variant?: 'default' | 'secondary';
   className?: string;
   /** Hidden by scroll. Focus shows the button again: the keyboard reaches the action only through the button. */

@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next';
 import type { TKey } from '~/lib/i18n-locales';
-import type { CallbackArgs } from '~/modules/common/data-table/types';
 import { DeleteForm } from '~/modules/common/delete-form';
 import { useOverlayClose } from '~/modules/common/overlay-close';
 import { toaster } from '~/modules/common/toaster/toaster';
@@ -10,19 +9,18 @@ export interface DeleteItemsProps<TItem, TVariables> {
   /** Created inside the dropdowner or dialog content that renders this form. */
   mutation: { mutate: (variables: TVariables, options?: { onSuccess: () => void }) => void; isPending: boolean };
   toVariables: (items: TItem[]) => TVariables;
-  callback?: (args: CallbackArgs<TItem[]>) => void;
+  /** After the delete succeeds, or right after `mutate` when `optimistic`. */
+  onDeleted?: () => void;
   /** Names the act and, unless `optimistic`, the success toast. */
   resource?: TKey;
   /** Interpolated with `resource`, e.g. `c:remove_resource`. */
   label?: TKey;
-  /** The default steps back and leaves `callback` unreported, so a selection survives. */
-  onCancel?: () => void;
   /** For a delete that queues offline: finishes right after `mutate` and allows the press offline. */
   optimistic?: boolean;
 }
 
 export function DeleteItems<TItem, TVariables>(props: DeleteItemsProps<TItem, TVariables>) {
-  const { items, callback, mutation, resource, label, onCancel } = props;
+  const { items, onDeleted, mutation, resource, label } = props;
   const { t } = useTranslation();
   const overlay = useOverlayClose();
 
@@ -37,19 +35,13 @@ export function DeleteItems<TItem, TVariables>(props: DeleteItemsProps<TItem, TV
         );
       }
       overlay?.close();
-      callback?.({ data: items, status: 'success' });
+      onDeleted?.();
     };
     mutation.mutate(props.toVariables(items), props.optimistic ? undefined : { onSuccess: succeed });
     if (props.optimistic) succeed();
   };
 
   return (
-    <DeleteForm
-      {...{ resource, label, onCancel }}
-      count={items.length}
-      allowOffline={props.optimistic}
-      onDelete={handleDelete}
-      pending={mutation.isPending}
-    />
+    <DeleteForm {...{ resource, label }} count={items.length} allowOffline={props.optimistic} onDelete={handleDelete} pending={mutation.isPending} />
   );
 }

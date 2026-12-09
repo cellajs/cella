@@ -7,17 +7,16 @@ const slot = 'user.profile';
 interface UserProfileContentProps {
   user: UserBase;
   organizationId?: string;
-  isSheet?: boolean;
 }
 
-export function UserProfileContent({ user, organizationId, isSheet = false }: UserProfileContentProps) {
+export function UserProfileContent({ user, organizationId }: UserProfileContentProps) {
   const tools = resolvePlacementList(slot, getTools(slot));
 
   return (
     <>
       {tools.map((tool) => (
         <Suspense key={tool.id} fallback={null}>
-          {tool.render({ user, organizationId, isSheet })}
+          {tool.render({ user, organizationId })}
         </Suspense>
       ))}
     </>

@@ -35,10 +35,7 @@ vi.mock('shared', async (importOriginal) => {
       channelIds: Object.fromEntries(nested.getOrderedAncestors(entityType).map((ancestor) => [ancestor, entity[idColumns[ancestor]] ?? null])),
     }),
     checkAccess: (access: { bindings: ActorBinding[]; actorId: string }, action: 'read' | 'update', row: RowToCheck) => {
-      const { can, membership } = getAllDecisions(policies, access.bindings, row, {
-        hierarchy: nested,
-        actorId: access.actorId,
-      });
+      const { can, membership } = getAllDecisions(policies, access, row, { hierarchy: nested });
       return { allowed: can[action], membership };
     },
   };

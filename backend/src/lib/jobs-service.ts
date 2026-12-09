@@ -1,19 +1,12 @@
 import '#/lib/tracing';
-import { serve } from '@hono/node-server';
-import { appConfig } from 'shared';
-import { listenHost } from 'shared/service/listen-host';
-import { setupGracefulShutdown } from 'shared/service/service-lifecycle';
-import { waitForApi } from 'shared/service/wait-for-api';
 import { sleep } from 'shared/utils/sleep';
 import { env } from '#/env';
 import { registerAppCountMetrics } from '#/lib/app-count-metrics';
-import { healthApp } from '#/lib/health';
 import { scheduleJobs, validateJobDeclarations, workDeclared } from '#/lib/jobs';
 import { getBackendJobs, getBackendQueues, startDaemons } from '#/lib/module';
-import { getPgBoss, stopPgBoss } from '#/lib/pg-boss';
+import { getPgBoss } from '#/lib/pg-boss';
 import { baseLog } from '#/lib/pino';
 import { registerPostgresMetrics } from '#/lib/postgres-metrics';
-import { otel } from '#/lib/tracing';
 import '#/modules.app'; // composition root: registers every backend module, whose jobs and queues this service runs
 
 /** How long the service waits for the migrate companion to install the job store before giving up. */
@@ -43,25 +36,13 @@ async function startSupervisor() {
   }
 }
 
+let stopDaemons: (() => Promise<void>) | undefined;
+
 /**
- * Starts the one process per deployment that runs pg-boss cron and supervision, the declared jobs and handled queues.
- * Under `singleVM` it runs inside the API (`inProcess`), whose `/health` and shutdown also cover the jobs.
- * @returns The stop of the `jobs` daemons, for the API when it hosts the service; a no-op when jobs are off.
+ * Starts the one service per deployment that runs pg-boss cron and supervision, the declared jobs, the handled queues and
+ * the `jobs` daemons. Under `singleVM` it runs inside the API, whose `/health` also covers the jobs.
  */
-export async function startJobsService(options: { port?: number; inProcess?: boolean } = {}): Promise<() => Promise<void>> {
-  if (!appConfig.services.jobs.enabled) {
-    baseLog.info('Jobs service disabled by appConfig');
-    return async () => {};
-  }
-  const port = options.port ?? appConfig.services.jobs.port;
-
-  if (!options.inProcess) {
-    otel.start();
-    otel.verifyConnection();
-    // The API installs the job store at boot in development; production installs it from the migrate companion.
-    if (env.NODE_ENV === 'development') await waitForApi();
-  }
-
+export async function startJobsService(): Promise<void> {
   const boss = await startSupervisor();
   validateJobDeclarations((cron) => boss.previewSchedule(cron, { count: 1 }));
   await scheduleJobs(boss);
@@ -69,7 +50,7 @@ export async function startJobsService(options: { port?: number; inProcess?: boo
   // The one process per deployment reports the database's statistics and the app's counts.
   registerPostgresMetrics();
   registerAppCountMetrics();
-  const stopDaemons = await startDaemons('jobs');
+  stopDaemons = await startDaemons('jobs');
 
   const nextRuns = getBackendJobs()
     .map((job) => ({ name: job.name, at: boss.previewSchedule(job.cron, { count: 1 })[0] }))
@@ -81,21 +62,9 @@ export async function startJobsService(options: { port?: number; inProcess?: boo
   // `apply_retention()` needs the table owner: without it, no partition is created or dropped and no aged row goes.
   if (!env.DATABASE_ADMIN_URL)
     baseLog.warn('jobs: DATABASE_ADMIN_URL is not set, so the nightly retention job fails and apply_retention() never runs');
+}
 
-  if (!options.inProcess) {
-    const server = serve({ fetch: healthApp.fetch, hostname: listenHost(), port }, () => {
-      baseLog.info(`Jobs service listening on port ${port}`);
-    });
-    setupGracefulShutdown({
-      name: 'jobs',
-      cleanup: async () => {
-        server.close();
-        await Promise.all([stopDaemons(), stopPgBoss()]);
-        await otel.shutdown();
-      },
-      flush: otel.forceFlush,
-      log: (msg) => baseLog.info(msg),
-    });
-  }
-  return stopDaemons;
+/** Stops the `jobs` daemons; pg-boss stops with the process that runs the service. */
+export async function stopJobsService(): Promise<void> {
+  await stopDaemons?.();
 }

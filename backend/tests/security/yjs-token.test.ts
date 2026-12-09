@@ -6,7 +6,7 @@ import { testYjsTokenPublicKey } from 'shared/testing/yjs-token-keys';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getAdminDb } from '#/db/db';
-import { defineBackendModule } from '#/lib/module';
+import { getProductModule } from '#/lib/module';
 import { systemRolesTable } from '#/modules/system/system-roles-db';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { adminRole, defaultHeaders } from '../fixtures';
@@ -50,14 +50,9 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
     membersAttachment = await attachmentIn(owner, member.id);
     otherTenantAttachment = await attachmentIn(other, other.user.id);
 
-    defineBackendModule({
-      name: 'yjs-editable-probe',
-      maintainer: 'app',
-      packages: ['backend'],
-      description: 'Closes one attachment to collaborative editing',
-      productEntity: 'attachment',
-      yjsEditable: (_ctx, entity) => entity.id !== closedId && entity.name !== closedName,
-    });
+    const attachment = getProductModule('attachment');
+    if (!attachment) throw new Error('No module declares the attachment product');
+    attachment.yjsEditable = (_ctx, entity) => entity.id !== closedId && entity.name !== closedName;
   });
 
   afterAll(async () => {

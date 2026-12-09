@@ -40,7 +40,7 @@ function SubmenuGroup({ submenu, itemId, group }: SubmenuGroupProps) {
       isOpen={isOpen}
       onToggle={() => setIsOpen(!isOpen)}
       count={groupItems.length}
-      channelIds={groupItems.flatMap((sub) => menuUnseenChannelIds(sub, false))}
+      mode={{ type: 'view', channelIds: groupItems.flatMap((sub) => menuUnseenChannelIds(sub, false)) }}
     >
       <MenuSheetItemsList entityType={submenu[0].entityType} items={submenu} group={group} isSubmenu />
     </MenuSheetHiddenGroup>

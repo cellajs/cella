@@ -23,7 +23,7 @@ export const actorGuard = xMiddleware(
     // No proof at all: the challenge tells a machine caller where to get a token (RFC 9728 §5.1).
     if (!asksForEmbeddedSession(ctx) && !getAuthCookie(ctx, 'session')) {
       const tenantId = ctx.req.param('tenantId')?.toLowerCase();
-      ctx.header('WWW-Authenticate', bearerChallenge(tenantId ? { face: 'api', tenantId } : null));
+      ctx.header('WWW-Authenticate', bearerChallenge(tenantId ? { type: 'api', tenantId } : null));
     }
     return userGuard(ctx, next);
   },

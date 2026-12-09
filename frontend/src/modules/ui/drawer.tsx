@@ -107,8 +107,8 @@ export function DrawerContent({
   );
 }
 
-/** Pass `closeButton` on a side drawer; a bottom drawer closes by its handle. */
-export function DrawerHeader({ className, sticky, closeButton, children, ...props }: HeaderBarProps) {
+/** A bottom drawer shows no close X: its handle closes it. */
+export function DrawerHeader({ className, sticky, closeButton = true, children, ...props }: HeaderBarProps) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
   useStuck(ref, !!sticky);
@@ -127,7 +127,11 @@ export function DrawerHeader({ className, sticky, closeButton, children, ...prop
     >
       {children}
       {closeButton && (
-        <DrawerPrimitive.Close data-slot="drawer-close" render={<Button variant="ghost" size="icon-xs" />} className="-my-1 ml-auto shrink-0">
+        <DrawerPrimitive.Close
+          data-slot="drawer-close"
+          render={<Button variant="ghost" size="icon-xs" />}
+          className="-my-1 ml-auto shrink-0 group-data-[swipe-direction=down]/drawer-content:hidden"
+        >
           <XIcon className="size-4" />
           <span className="sr-only">{t('c:close')}</span>
         </DrawerPrimitive.Close>

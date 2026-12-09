@@ -3,20 +3,21 @@ import type { ComponentProps } from 'react';
 import { scrollToSectionById } from '~/hooks/scroll-spy-store';
 import { DataTable } from '~/modules/common/data-table/data-table';
 import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
+import { type DocsReference, docsReferences } from '~/modules/docs/helpers/reference-links';
 import { Badge } from '~/modules/ui/badge';
 import { isModifiedClick } from '~/utils/is-modified-click';
 
 interface TagHashLinkProps extends Pick<ComponentProps<'a'>, 'title' | 'dir' | 'children'> {
-  tagParam: 'operationTag' | 'schemaTag';
+  reference: DocsReference;
   tagName: string;
   hash: string;
   tabIndex: number;
 }
 
 /** Queues the scroll before navigating: the scroll store retries until the section is laid out. */
-export function TagHashLink({ tagParam, tagName, hash, tabIndex, title, dir, children }: TagHashLinkProps) {
+export function TagHashLink({ reference, tagName, hash, tabIndex, title, dir, children }: TagHashLinkProps) {
   const navigate = useNavigate();
-  const search = (prev: Record<string, unknown>) => ({ ...prev, [tagParam]: tagName });
+  const search = (prev: Record<string, unknown>) => ({ ...prev, [docsReferences[reference].tagParam]: tagName });
 
   return (
     <Link
@@ -49,24 +50,18 @@ interface TagTableProps<T> {
   columns: ColumnOrColumnGroup<T>[];
   rowKeyGetter: (row: T) => string;
   hideHeader?: boolean;
-  /** On hover or focus, to prerender the tag's details. */
-  onPrerender?: () => void;
 }
 
 /** One tag's operations or schemas: short enough that the header scrolls away with the table. */
-export function TagTable<T>({ rows, columns, rowKeyGetter, hideHeader, onPrerender }: TagTableProps<T>) {
+export function TagTable<T>({ rows, columns, rowKeyGetter, hideHeader }: TagTableProps<T>) {
   return (
-    <div onMouseEnter={onPrerender} onFocus={onPrerender}>
-      <DataTable<T>
-        className="mb-0"
-        {...{ columns, rows, rowKeyGetter, hideHeader }}
-        hasNextPage={false}
-        rowHeight={36}
-        enableVirtualization={false}
-        enableStickyHeader={false}
-        hideEndMarker
-      />
-    </div>
+    <DataTable<T>
+      className="mb-0"
+      {...{ columns, rows, rowKeyGetter, hideHeader }}
+      rowHeight={36}
+      enableVirtualization={false}
+      enableStickyHeader={false}
+    />
   );
 }
 

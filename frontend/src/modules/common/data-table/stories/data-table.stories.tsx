@@ -15,12 +15,9 @@ function Table({ rows, error, isLoading, currentRowKey }: { rows?: Row[]; error?
     <DataTable<Row>
       columns={columns}
       rows={rows}
-      error={error}
-      isLoading={isLoading}
+      paging={{ isLoading, error, hasNextPage: false }}
       rowKeyGetter={(row) => row.id}
       currentRowKey={currentRowKey}
-      hasNextPage={false}
-      hideEndMarker
     />
   );
 }
@@ -92,8 +89,6 @@ function ReorderableTable() {
         ]}
         rows={rows}
         rowKeyGetter={(row) => row.id}
-        hasNextPage={false}
-        hideEndMarker
         enableVirtualization={false}
         onRowReorder={(fromIdx, toIdx, edge) => {
           let insertAt = edge === 'bottom' ? toIdx + 1 : toIdx;

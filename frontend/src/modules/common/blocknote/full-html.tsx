@@ -7,7 +7,7 @@ import { createPortal, flushSync } from 'react-dom';
 import type { MediaRefContext } from 'shared/documents/media-ref';
 import { attachmentIdOf } from 'shared/documents/text-from-block';
 import { childNodes, isDocumentNode, isRefusedMediaBlock } from 'shared/documents/validate-block-media-urls';
-import type { CarouselItemData } from '~/modules/attachment/attachments-carousel';
+import type { CarouselItemData } from '~/modules/attachment/attachment-viewer';
 import { updateAttachmentDialog } from '~/modules/attachment/dialog/open-attachment-dialog';
 import { getBlockPendingUpload, subscribePendingUploads } from '~/modules/attachment/helpers/pending-uploads';
 import { type RefContext, resolveBlockNoteFileRef, resolvePreviewImageUrl } from '~/modules/attachment/helpers/resolve-url';
@@ -68,7 +68,7 @@ const renderableBlocks = (nodes: unknown, ctx: MediaRefContext): CustomBlock[] =
         if (!isDocumentNode(node)) return [];
         const children = renderableBlocks(childNodes(node), ctx);
         if (typeof node.type !== 'string' || !isSchemaBlockType(node.type) || isRefusedMediaBlock(node, ctx)) return children;
-        // A node of a schema type keeps its own shape; BlockNote reads it as the block it names.
+        // A node of a schema type keeps its natural shape; BlockNote reads it as the block it names.
         return [{ ...node, children } as CustomBlock];
       })
     : [];
@@ -127,13 +127,10 @@ const queueFirstPass = (compute: () => (() => void) | undefined) => {
   });
 };
 
-interface BlockNoteFullHtmlProps extends Pick<CommonBlockNoteProps, 'id' | 'className' | 'dense' | 'clickOpensPreview' | 'zipName' | 'documentKey'> {
+interface BlockNoteFullHtmlProps extends Pick<CommonBlockNoteProps, 'id' | 'className' | 'dense' | 'files'> {
   defaultValue: string;
   /** For a one-block summary: what follows it stays on its last line, and the surrounding block sets the line height */
   inline?: boolean;
-  /** Needed to resolve private (id-referenced) inline media via presigned URLs. */
-  tenantId?: string;
-  organizationId?: string;
   /** Fires once per mount, when the document's HTML is first computed: for an empty document too. */
   onReady?: () => void;
 }
@@ -194,19 +191,8 @@ async function resolveMediaBlocks(
   return { resolved, items, dropped };
 }
 
-export function BlockNoteFullHtml({
-  id,
-  defaultValue,
-  className,
-  dense = false,
-  inline = false,
-  clickOpensPreview,
-  tenantId,
-  organizationId,
-  zipName,
-  documentKey,
-  onReady,
-}: BlockNoteFullHtmlProps) {
+export function BlockNoteFullHtml({ id, defaultValue, className, dense = false, inline = false, files, onReady }: BlockNoteFullHtmlProps) {
+  const { organizationId, tenantId, zipName, documentKey, opensPreview } = files ?? {};
   const containerRef = useRef<HTMLDivElement>(null);
 
   // An empty first pass counts as `ready`: an empty document has nothing to wait for.
@@ -346,7 +332,7 @@ export function BlockNoteFullHtml({
 
     const { items } = renderState;
     const resolved = items.filter(({ url }) => url);
-    if (!clickOpensPreview || resolved.length === 0) return;
+    if (!opensPreview || resolved.length === 0) return;
 
     const blockId = findClickedMediaBlockId(event.target);
     if (!blockId) return;
@@ -443,7 +429,7 @@ function usePlayingInPlace(containerRef: RefObject<HTMLDivElement | null>, html:
     for (const [blockId, playing] of playingRef.current) {
       const { video } = playing;
       if (video.isConnected) continue;
-      const tile = containerRef.current?.querySelector(`[data-id="${CSS.escape(blockId)}"] .bn-file-tile[data-own-shape]`);
+      const tile = containerRef.current?.querySelector(`[data-id="${CSS.escape(blockId)}"] .bn-file-tile[data-natural-shape]`);
       if (!tile || video.ended) {
         video.pause();
         playingRef.current.delete(blockId);

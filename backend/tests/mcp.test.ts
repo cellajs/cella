@@ -71,7 +71,7 @@ describe('MCP on the substrate (Phase E)', async () => {
   async function serviceToken(scope: string) {
     const ctx = await orgWithAdmin();
     const client = await serviceAccountWithKey(ctx.org, ctx.user.sessionCookie);
-    const resource = resourceUri({ face: 'mcp', tenantId: ctx.org.tenantId, organizationId: ctx.org.id });
+    const resource = resourceUri({ type: 'mcp', tenantId: ctx.org.tenantId, organizationId: ctx.org.id });
     const { status, body } = await clientCredentialsToken(as.issuer, client, { scope, resource });
     expect(status).toBe(200);
     return { ...ctx, accountId: client.clientId, jwt: String(body.access_token), resource };
@@ -82,7 +82,7 @@ describe('MCP on the substrate (Phase E)', async () => {
     await registerApp({ id: CLIENT_ID, name: 'Portfolio', redirectUris: [REDIRECT_URI] });
     await installApp(owner.org, owner.user.sessionCookie, CLIENT_ID);
 
-    const resource = resourceUri({ face: 'mcp', tenantId: owner.org.tenantId, organizationId: owner.org.id });
+    const resource = resourceUri({ type: 'mcp', tenantId: owner.org.tenantId, organizationId: owner.org.id });
     const result = await authorizationCodeToken(as.issuer, {
       clientId: CLIENT_ID,
       redirectUri: REDIRECT_URI,
@@ -115,7 +115,7 @@ describe('MCP on the substrate (Phase E)', async () => {
       headers: defaultHeaders,
     });
     expect(metadata.response.status).toBe(200);
-    const resource = resourceUri({ face: 'mcp', tenantId: org.tenantId, organizationId: org.id });
+    const resource = resourceUri({ type: 'mcp', tenantId: org.tenantId, organizationId: org.id });
     expect(metadata.data).toMatchObject({
       resource,
       resource_name: expect.any(String),

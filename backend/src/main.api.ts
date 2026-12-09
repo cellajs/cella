@@ -57,39 +57,44 @@ const main = async () => {
     // Each API process warns: each serves the relay's materialize route.
     (await import('#/modules/yjs/yjs-materializers')).warnWhenNoYjsMaterializer();
     if (appConfig.singleVM) {
-      if (appConfig.services.cdc.enabled) {
+      const { services } = appConfig;
+      if (services.cdc.enabled) {
         console.info(`${timestamp()} [boot] singleVM + cdc: this process takes the replication slot once the previous generation releases it`);
         const cdc = await import('cdc');
         stops.push(cdc.stopCdcService);
         // Detached: the replication loop runs until `stopCdcService`.
-        void cdc.runCdcService({ inProcess: true }).catch((error) => {
+        void cdc.startCdcService().catch((error) => {
           console.error(`${timestamp()} [boot] in-process CDC service crashed:`, error);
         });
       }
-      if (appConfig.services.yjs.enabled) {
+      if (services.yjs.enabled) {
         const yjs = await import('yjs-relay');
         stops.push(yjs.stopYjsRelay);
-        await yjs.startYjsRelay({ inProcess: true });
+        await yjs.startYjsRelay();
       }
       // Folded services listen on their own ports (the LB routes each path to the host VM on that port).
-      if (appConfig.services.mcp.enabled) {
+      if (services.mcp.enabled) {
         const mcp = await import('#/modules/mcp/mcp-service');
         stops.push(mcp.stopMcpService);
-        await mcp.startMcpService({ port: appConfig.services.mcp.port, inProcess: true });
+        await mcp.startMcpService();
       }
-      if (appConfig.services.oauth.enabled) {
+      if (services.oauth.enabled) {
         const oauth = await import('#/modules/oauth-server/oauth-service');
         stops.push(oauth.stopOauthService);
-        await oauth.startOauthService({ port: appConfig.services.oauth.port, inProcess: true });
+        await oauth.startOauthService();
       }
       for (const service of getBackendServices()) {
-        const { enabled, port }: AppServiceConfig = appConfig.services[service.name];
+        const { enabled }: AppServiceConfig = services[service.name];
         if (!enabled) continue;
         stops.push(service.stop);
-        await service.start({ port, inProcess: true });
+        await service.start();
       }
       // The folded jobs service needs no port: this process's /health carries the jobs component.
-      if (appConfig.services.jobs.enabled) stops.push(await (await import('#/lib/jobs-service')).startJobsService({ inProcess: true }));
+      if (services.jobs.enabled) {
+        const jobs = await import('#/lib/jobs-service');
+        stops.push(jobs.stopJobsService);
+        await jobs.startJobsService();
+      }
     }
 
     const tunnelUrl = await startTunnel();
@@ -108,14 +113,13 @@ Tunnel: ${pc.bold(pc.magentaBright(tunnelUrl || '-'))}`);
 
 setupGracefulShutdown({
   name: 'api',
+  otel,
   cleanup: async () => {
     // Side by side: a slow drain never takes the job queue's grace period.
     await Promise.all([...stops.map((stop) => stop()), stopPgBoss()]);
     server?.close();
     internalListener?.close();
-    await otel.shutdown();
   },
-  flush: otel.forceFlush,
   log: (msg) => process.stderr.write(`[api] ${msg}\n`),
 });
 

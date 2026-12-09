@@ -5,13 +5,9 @@ import { SearchChipsField } from '~/modules/common/search-chips/search-chips-fie
 import type { SearchChipsFieldProps } from '~/modules/common/search-chips/types';
 import { cn } from '~/utils/cn';
 
-type OwnedProps = 'disabled' | 'hideClear' | 'edgeless' | 'compactOnPhone' | 'isCountInField';
-
-export interface TableBarSearchProps extends Omit<SearchChipsFieldProps, OwnedProps> {
+export interface TableBarSearchProps extends Omit<SearchChipsFieldProps, 'disabled'> {
   isFiltered: boolean;
   allowOfflineSearch?: boolean;
-  /** Fills the bar's row and holds the count at its end. */
-  wide?: boolean;
 }
 
 /** Below `lg` the field takes the row while in use or filtering, and the line under the bar offers the clear. */
@@ -22,16 +18,12 @@ export function TableBarSearch({ isFiltered, allowOfflineSearch, wide, isSearchi
 
   return (
     <SearchChipsField
-      headingsBeside={wide}
       {...props}
+      wide={wide}
       // From `lg` up the count shows beside the action; a wide field holds it at its end.
       resultCount={wide || isCompact ? resultCount : undefined}
-      isCountInField={wide}
       isSearching={isSearching ?? (isFetching && isFiltered)}
       disabled={!isOnline && !allowOfflineSearch}
-      hideClear={!wide && isCompact}
-      compactOnPhone={!wide}
-      edgeless
       className={
         wide
           ? className

@@ -5,7 +5,7 @@ interface GetOrderColumnsOpts<T extends Record<string, AnyColumn | SQLWrapper>, 
   sort: U;
   order: OrderDirection;
   columns: T;
-  tieBreaker?: AnyColumn | SQLWrapper;
+  tieBreaker: AnyColumn | SQLWrapper;
   append?: SQL[];
 }
 
@@ -19,6 +19,6 @@ export const getOrderColumns = <T extends Record<string, AnyColumn | SQLWrapper>
 }: GetOrderColumnsOpts<T, U>): SQL[] => {
   const orderFunc = order === 'asc' ? asc : desc;
   const selected = columns[sort];
-  const stableOrder = tieBreaker && selected !== tieBreaker ? [orderFunc(tieBreaker)] : [];
+  const stableOrder = selected !== tieBreaker ? [orderFunc(tieBreaker)] : [];
   return [orderFunc(selected), ...stableOrder, ...append];
 };

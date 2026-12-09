@@ -52,7 +52,7 @@ describe('ResizableSeparator', () => {
     const group = (order: string[]) => (
       <ResizablePanelGroup id="group" defaultLayout={{ a: 400, b: 300 }}>
         {order.flatMap((id, i) => {
-          const panel = <ResizablePanel key={id} id={id} minWidth={300} collapsedWidth={50} collapsible />;
+          const panel = <ResizablePanel key={id} id={id} minWidth={300} collapsedWidth={50} />;
           if (i === order.length - 1) return [panel];
           // biome-ignore lint/suspicious/noArrayIndexKey: an index key keeps the separator mounted while the panels move past it
           return [panel, <ResizableSeparator key={`separator-${i}`} index={i} />];

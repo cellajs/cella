@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { TKey } from '~/lib/i18n-locales';
-import type { CarouselItemData } from '~/modules/attachment/attachments-carousel';
+import type { CarouselItemData } from '~/modules/attachment/attachment-viewer';
 import { ExternalArrow } from '~/modules/common/external-arrow';
 import { DeviceMockup } from '~/modules/marketing/device-mockup';
 import { showcaseItems } from '~/modules/marketing/marketing-config';

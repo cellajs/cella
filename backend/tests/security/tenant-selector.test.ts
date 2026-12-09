@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ActorContext } from '#/core/context';
 import { baseDb, type DbOrTx } from '#/db/db';
-import { tenantRead, tenantWrite } from '#/db/tenant-transaction';
+import { tenantRead } from '#/db/tenant-transaction';
 import { findMembershipsByUserIds } from '#/modules/memberships/memberships-queries';
 import { membershipActorVars } from '#/permissions/access';
 import { createAppClient } from '../test-client';
@@ -42,10 +42,9 @@ describe('the organization selector of the tenant helpers', async () => {
 
   afterAll(async () => await clearSecurityTestData());
 
-  it("refuses Mallory Acme's organization with 404 before any read or write", async () => {
+  it("refuses Mallory Acme's organization with 404 before any read", async () => {
     const fn = vi.fn(async () => {});
     await expect(tenantRead(mallory, fn, { organizationId: acmeOrganizationId })).rejects.toMatchObject({ status: 404 });
-    await expect(tenantWrite(mallory, fn, { organizationId: acmeOrganizationId })).rejects.toMatchObject({ status: 404 });
     expect(fn).not.toHaveBeenCalled();
   });
 

@@ -1,6 +1,6 @@
 import { EmailMessage } from '../components';
 import { i18n, plainText } from '../i18n';
-import { invitePreviewText, linkExpiresText, senderEndingFor, senderHtml } from '../shared-texts';
+import { endingFor, invitePreviewText, linkExpiresText, replyToSenderText, senderHtml } from '../shared-texts';
 import { defineEmailTemplate, type EmailRecipient } from '../types';
 
 interface SystemInviteStatic {
@@ -21,7 +21,7 @@ export const systemInviteEmail = defineEmailTemplate<SystemInviteStatic, SystemI
       bodyHtml: i18n.t('backend:email.system_invite.text', { lng, sender: senderHtml(lng, senderName, senderEmail) }),
       expiresText: linkExpiresText(lng, 'invitation'),
       buttonText: i18n.t('c:join', { lng }),
-      endingHtml: senderEndingFor(lng, { senderName, senderEmail, ignorable: true }),
+      endingHtml: `${endingFor(lng, 'invitation')} ${replyToSenderText(lng, { senderName, senderEmail })}`,
       supportText: i18n.t('backend:email.support_email', { lng }),
       senderName,
     };

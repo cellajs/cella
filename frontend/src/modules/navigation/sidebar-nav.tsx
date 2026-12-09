@@ -2,13 +2,14 @@ import { type CSSProperties, Suspense } from 'react';
 import { appConfig } from 'shared';
 import { useBreakpointAbove } from '~/hooks/use-breakpoints';
 import { settledAfterMountMs, useDelayedFlag } from '~/hooks/use-delayed-flag';
-import { navSheetId, useSheeter } from '~/modules/common/sheeter/use-sheeter';
+import { useSheeter } from '~/modules/common/sheeter/use-sheeter';
 import { FocusBridge, FocusTarget } from '~/modules/navigation/focus-bridge';
 import { SidebarNavItemButton } from '~/modules/navigation/nav-buttons';
 import { barItemIds, barNavItemsFor, navItems } from '~/modules/navigation/nav-items';
+import { navSheetId } from '~/modules/navigation/nav-sheet';
 import { useNavigationStore } from '~/modules/navigation/navigation-store';
 import { SidebarOrganizationButtons } from '~/modules/navigation/organization-buttons';
-import type { NavItem, NavItemId, TriggerNavItemFn, TriggerOrganizationFn } from '~/modules/navigation/types';
+import type { NavItem, NavItemId } from '~/modules/navigation/types';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarMenu } from '~/modules/ui/sidebar';
 import { lazyNamed } from '~/utils/lazy-named';
 
@@ -33,12 +34,7 @@ const mainNavItems = barNavItemsFor(
 );
 const footerNavItems = barNavItemsFor(barIds.filter(isFooterId), false);
 
-interface SidebarNavProps {
-  onNavItemClick: TriggerNavItemFn;
-  onOrganizationClick: TriggerOrganizationFn;
-}
-
-export function SidebarNav({ onNavItemClick, onOrganizationClick }: SidebarNavProps) {
+export function SidebarNav() {
   const hasStarted = useDelayedFlag(true, settledAfterMountMs);
   const isDesktop = useBreakpointAbove('2xl');
 
@@ -69,7 +65,6 @@ export function SidebarNav({ onNavItemClick, onOrganizationClick }: SidebarNavPr
       isActive={navSheetOpen === navItem.id && !navSheetOrganizationId}
       isCollapsed={!isExpanded}
       itemClassName={itemClassName}
-      onClick={onNavItemClick}
     />
   );
 
@@ -83,6 +78,7 @@ export function SidebarNav({ onNavItemClick, onOrganizationClick }: SidebarNavPr
       />
       <Sidebar
         id="sidebar-nav"
+        data-toggles-sheet={navSheetId}
         data-started={hasStarted}
         className="focus-view:hidden fixed inset-y-0 left-0 z-100 transition-[width] duration-200 ease-linear data-[started=false]:-translate-x-full"
       >
@@ -98,7 +94,7 @@ export function SidebarNav({ onNavItemClick, onOrganizationClick }: SidebarNavPr
                   </SidebarGroup>
                   <div className="bg-sidebar-foreground/15 more-contrast:bg-sidebar-foreground/40 mx-3 h-px shrink-0" />
                   <SidebarGroup className="min-h-0 p-0">
-                    <SidebarOrganizationButtons isCollapsed={!isExpanded} onClick={onOrganizationClick} onNavItemClick={onNavItemClick} />
+                    <SidebarOrganizationButtons isCollapsed={!isExpanded} />
                   </SidebarGroup>
                   <div className="bg-sidebar-foreground/15 more-contrast:bg-sidebar-foreground/40 mx-3 h-px shrink-0" />
                 </>
@@ -117,13 +113,7 @@ export function SidebarNav({ onNavItemClick, onOrganizationClick }: SidebarNavPr
               {footerNavItems.length > 0 && (
                 <SidebarMenu className="gap-1">
                   {footerNavItems.map((navItem) => (
-                    <SidebarNavItemButton
-                      key={navItem.id}
-                      navItem={navItem}
-                      isActive={navSheetOpen === navItem.id}
-                      isCollapsed={!isExpanded}
-                      onClick={onNavItemClick}
-                    />
+                    <SidebarNavItemButton key={navItem.id} navItem={navItem} isActive={navSheetOpen === navItem.id} isCollapsed={!isExpanded} />
                   ))}
                 </SidebarMenu>
               )}

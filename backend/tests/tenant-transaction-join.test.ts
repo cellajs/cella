@@ -22,7 +22,7 @@ const includeDeletedSetting = async (db: DbOrTx) => {
 
 /**
  * A tenant helper inside a tenant transaction runs on the transaction's connection and sees its uncommitted rows.
- * Module hooks such as `onDemoCreated`, in apps too, depend on this.
+ * Demo fillers (`registerDemoFiller`), in apps too, depend on this.
  * An operation on a second connection would survive the outer transaction's rollback.
  */
 describe('joining an open tenant transaction', () => {

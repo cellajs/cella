@@ -16,7 +16,6 @@ import { HighlightText, MatchReason } from '~/modules/common/match-highlight/hig
 import { MiddleCut } from '~/modules/common/middle-cut';
 import { DeleteQuestion } from '~/modules/common/popconfirm';
 import { useCan } from '~/modules/entities/use-can';
-import { getSeenChannelId } from '~/modules/seen/helpers';
 import { SeenMark } from '~/modules/seen/seen-mark';
 import { ShareMark } from '~/modules/share/share-mark';
 import { publicSharingOn } from '~/modules/share/share-status';
@@ -89,15 +88,7 @@ export const useColumns = (): ColumnOrColumnGroup<Attachment>[] => {
       minWidth: 180,
       renderCell: ({ row }) => (
         <>
-          {viewsTracked && (
-            <SeenMark
-              productId={row.id}
-              tenantId={row.tenantId}
-              organizationId={row.organizationId}
-              channelId={getSeenChannelId('attachment', row)}
-              productType="attachment"
-            />
-          )}
+          {viewsTracked && <SeenMark row={row} />}
           <span className="min-w-0">
             <span className="block truncate font-medium">
               <HighlightText text={row.name || '-'} />
@@ -180,7 +171,7 @@ export const useColumns = (): ColumnOrColumnGroup<Attachment>[] => {
       hidden: true,
       minWidth: 160,
       placeholderValue: '-',
-      renderCell: ({ row, tabIndex }) => row.createdBy && <ActorCell compactable actor={row.createdBy} tabIndex={tabIndex} />,
+      renderCell: ({ row, tabIndex }) => row.createdBy && <ActorCell actor={row.createdBy} tabIndex={tabIndex} />,
     },
     dateColumn('updatedAt', { name: t('c:updated'), hidden: true, sortable: false, minBreakpoint: null }),
     {
@@ -189,7 +180,7 @@ export const useColumns = (): ColumnOrColumnGroup<Attachment>[] => {
       hidden: true,
       width: 160,
       placeholderValue: '-',
-      renderCell: ({ row, tabIndex }) => row.updatedBy && <ActorCell compactable actor={row.updatedBy} tabIndex={tabIndex} />,
+      renderCell: ({ row, tabIndex }) => row.updatedBy && <ActorCell actor={row.updatedBy} tabIndex={tabIndex} />,
     },
   ];
 };

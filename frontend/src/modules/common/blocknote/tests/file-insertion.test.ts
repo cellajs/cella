@@ -20,6 +20,14 @@ vi.mock('~/query/query-client', async () => {
 const uploadAttachmentFiles = vi.fn();
 vi.mock('~/modules/attachment/helpers/upload-file', () => ({ uploadAttachmentFiles: (files: File[]) => uploadAttachmentFiles(files) }));
 vi.mock('~/modules/common/toaster/toaster', () => ({ toaster: { error: vi.fn(), warning: vi.fn() } }));
+// The paste limit the editor reads, which a test sets before it renders the editor.
+const pasteLimit = vi.hoisted(() => ({ lines: 2 }));
+vi.mock('~/modules/common/blocknote/helpers/pasted-text', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/common/blocknote/helpers/pasted-text')>()),
+  get pastedTextMaxLines() {
+    return pasteLimit.lines;
+  },
+}));
 
 const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');
 const { insertFiles, settledDocument } = await import('~/modules/common/blocknote/custom-file-panel/file-insertion');
@@ -519,8 +527,9 @@ describe('a paste in the mounted editor', () => {
 
   /** Renders the app's editor, which turns a paste past `maxLines` lines into a file. */
   const renderEditor = async (collaboration?: Parameters<typeof BlockNote>[0]['collaboration'], maxLines = 2, defaultValue?: string) => {
+    pasteLimit.lines = maxLines;
     await act(async () =>
-      root.render(createElement(BlockNote, { id: 'doc', updateData: () => {}, media, pastedTextMaxLines: maxLines, collaboration, defaultValue })),
+      root.render(createElement(BlockNote, { id: 'doc', updateData: () => {}, files: media, upload: media.upload, collaboration, defaultValue })),
     );
     const editor = editorIn(container);
     await act(async () => editor.setTextCursorPosition(editor.document[editor.document.length - 1], 'end'));
@@ -744,6 +753,7 @@ describe("the form's document while a paste waits for its upload", () => {
   const renderFormEditor = async (writes: string[]) => {
     const { blocknoteHasContent } = await import('~/modules/common/blocknote/helpers/blocknote-has-content');
     const form = { value: '', cancel: () => {} };
+    pasteLimit.lines = 2;
     function Field() {
       const [value, setValue] = useState('');
       const [editorKey, setEditorKey] = useState(0);
@@ -766,9 +776,8 @@ describe("the form's document while a paste waits for its upload", () => {
         commitOnEveryChange: true,
         defaultValue: value,
         updateData: write,
-        media,
-        pastedTextMaxLines: 2,
-        trailingBlock: false,
+        files: media,
+        upload: media.upload,
         contentApiRef: contentApi,
       });
     }

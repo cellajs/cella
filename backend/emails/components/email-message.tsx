@@ -21,7 +21,7 @@ export const EmailMessage = ({ greeting, bodyHtml, note, action, ...layout }: Em
     <EmailText>
       <SafeHtml html={bodyHtml} policy="inline" />
     </EmailText>
-    {action && <EmailButton ButtonText={action.label} href={action.href} />}
+    {action && <EmailButton href={action.href}>{action.label}</EmailButton>}
     {note && <EmailText style={noteStyle}>{note}</EmailText>}
   </EmailLayout>
 );

@@ -12,6 +12,7 @@ import { NamedText } from '~/modules/common/named-text';
 import { openConfirm } from '~/modules/common/open-confirm';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import type { EnrichedChannel } from '~/modules/entities/types';
+import { LtiToolOrigin } from '~/modules/lti-platform/lti-tool-origin';
 import { ltiTabsQueryOptions, useCreateLtiResourceLinkMutation, useUpdateLtiResourceLinkMutation } from '~/modules/lti-platform/query';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { Button } from '~/modules/ui/button';
@@ -39,7 +40,7 @@ export function useLtiTabRows(channel: EnrichedChannel) {
 }
 
 /** While its tab is on and opens, the row's LTI tool reads the channel's people, for any audience. */
-export function LtiTabReads({ row, channel }: { row: LtiTabRow; channel: EnrichedChannel }) {
+function LtiTabReads({ row, channel }: { row: LtiTabRow; channel: EnrichedChannel }) {
   if (!row.tab.readsMembers || !row.tab.resourceLink?.enabled || row.tab.refusal) return null;
   return (
     <span className="text-muted-foreground text-xs leading-tight">
@@ -49,7 +50,7 @@ export function LtiTabReads({ row, channel }: { row: LtiTabRow; channel: Enriche
 }
 
 /** Why the row's tab cannot be switched on, or for a placed tab why it does not open. */
-export function LtiTabRefusal({ row, channel }: { row: LtiTabRow; channel: EnrichedChannel }) {
+function LtiTabRefusal({ row, channel }: { row: LtiTabRow; channel: EnrichedChannel }) {
   const { t } = useTranslation();
   const { refusal } = row.tab;
   if (!refusal) return null;
@@ -85,7 +86,7 @@ function LtiAudienceChoice({ current, onChoose }: LtiAudienceChoiceProps) {
   ));
 }
 
-export function LtiTabAudience({ channel, row, tabIndex }: { channel: EnrichedChannel; row: LtiTabRow; tabIndex: number }) {
+function LtiTabAudience({ channel, row, tabIndex }: LtiTabCellProps) {
   const { t } = useTranslation();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const { mutate: update, isPending, variables } = useUpdateLtiResourceLinkMutation();
@@ -99,7 +100,6 @@ export function LtiTabAudience({ channel, row, tabIndex }: { channel: EnrichedCh
   const open = () =>
     dropdowner.getState().create(<LtiAudienceChoice current={audience} onChoose={choose} />, {
       id,
-      triggerId: id,
       triggerRef,
       align: 'start',
       kind: 'menu',
@@ -118,6 +118,27 @@ export function LtiTabAudience({ channel, row, tabIndex }: { channel: EnrichedCh
       {t(`c:lti_audience.${audience}`)}
       <ChevronDownIcon className="size-3" />
     </Button>
+  );
+}
+
+interface LtiTabCellProps {
+  channel: EnrichedChannel;
+  row: LtiTabRow;
+  tabIndex: number;
+}
+
+/** The name cell of an LTI tool's row among a channel's tabs: the tool's origin, its audience, what it reads and why it is off. */
+export function LtiTabNameCell({ channel, row, tabIndex }: LtiTabCellProps) {
+  return (
+    <>
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+        <span className="text-sm leading-tight font-medium">{row.name}</span>
+        <LtiToolOrigin launchOrigins={row.tab.launchOrigins} createdAt={row.tab.createdAt} />
+      </span>
+      <LtiTabAudience channel={channel} row={row} tabIndex={tabIndex} />
+      <LtiTabReads row={row} channel={channel} />
+      <LtiTabRefusal row={row} channel={channel} />
+    </>
   );
 }
 
@@ -160,14 +181,8 @@ export function useLtiTabOn(channel: EnrichedChannel) {
   return { confirmTabOn, pending: placing || switching };
 }
 
-interface LtiTabSwitchProps {
-  channel: EnrichedChannel;
-  row: LtiTabRow;
-  tabIndex: number;
-}
-
 /** Switches an LTI tool's tab on and off, keeping its resource link. */
-export function LtiTabSwitch({ channel, row, tabIndex }: LtiTabSwitchProps) {
+export function LtiTabSwitch({ channel, row, tabIndex }: LtiTabCellProps) {
   const { t } = useTranslation();
   const switchRef = useRef<HTMLElement>(null);
   const { confirmTabOn, pending: switchingOn } = useLtiTabOn(channel);

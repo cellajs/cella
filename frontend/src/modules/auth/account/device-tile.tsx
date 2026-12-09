@@ -1,6 +1,7 @@
 import { MonitorIcon, SmartphoneIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { ExpandableTile, ExpandableTileDetail, type ExpandableTileProps } from '~/modules/common/expandable-tile';
+import { ExpandableTile, ExpandableTileDetail, type ExpandableTileProps, TileIconBadge } from '~/modules/common/expandable-tile';
+import type { IconComponent } from '~/modules/common/icons/types';
 
 /** What a session or a passkey records of the browser it was made in. */
 interface Device {
@@ -10,9 +11,13 @@ interface Device {
   browser: string | null;
 }
 
-type DeviceTileProps = Omit<ExpandableTileProps, 'icon' | 'iconLabel' | 'title'> & { device: Device };
+type DeviceTileProps = Omit<ExpandableTileProps, 'icon' | 'title'> & {
+  device: Device;
+  /** Marks what the device holds, such as a passkey. */
+  iconBadge?: IconComponent;
+};
 
-export function DeviceTile({ device, details, ...props }: DeviceTileProps) {
+export function DeviceTile({ device, iconBadge, details, ...props }: DeviceTileProps) {
   const { t } = useTranslation();
 
   const isDesktop = device.deviceType === 'desktop';
@@ -22,9 +27,19 @@ export function DeviceTile({ device, details, ...props }: DeviceTileProps) {
 
   return (
     <ExpandableTile
-      icon={isDesktop ? <MonitorIcon /> : <SmartphoneIcon />}
-      iconLabel={t(isDesktop ? 'c:desktop' : 'c:mobile')}
-      title={name}
+      icon={
+        <>
+          {isDesktop ? <MonitorIcon /> : <SmartphoneIcon />}
+          {iconBadge && <TileIconBadge icon={iconBadge} />}
+        </>
+      }
+      // The icon is decorative: the device type is read with the name.
+      title={
+        <>
+          <span className="sr-only">{t(isDesktop ? 'c:desktop' : 'c:mobile')} </span>
+          {name}
+        </>
+      }
       details={
         <>
           {details}

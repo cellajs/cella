@@ -73,7 +73,7 @@ export function MenuSheetOrganization({ organization, menu, hasSwitcher }: MenuS
       {!hasSwitcher && <NavSheetDivider />}
       {hasTabsInMenu && <MenuSheetChannelTabs channel={organization} className="px-3 pb-2" />}
       {sections.map((section) => (
-        <MenuSheetSection key={section.options.entityType} {...section} isCollapsible={sections.length > 1} organizationId={organization.id} />
+        <MenuSheetSection key={section.options.entityType} {...section} hasSiblings={sections.length > 1} organizationId={organization.id} />
       ))}
     </>
   );

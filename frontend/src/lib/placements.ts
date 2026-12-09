@@ -47,7 +47,6 @@ type ChannelTabsSlotContexts = { [C in ChannelEntityType as `${C}.tabs`]: Channe
 interface UserProfileContext {
   user: UserBase;
   organizationId?: string;
-  isSheet: boolean;
 }
 
 /** The context `render` receives in each slot. */

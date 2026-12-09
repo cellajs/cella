@@ -9,25 +9,29 @@ export type SheetData = {
   triggerRef: TriggerRef;
   side: 'bottom' | 'top' | 'right' | 'left';
   title?: ReactNode;
-  titleContent?: ReactNode;
+  /** Names the sheet for assistive technology alone: the header and its close X stay out of view. */
+  titleHidden?: boolean;
   /** After the title, outside the sheet's accessible name. */
   titleAside?: ReactNode;
   description?: ReactNode;
   className?: string;
-  headerClassName?: string;
   closeSheetOnEsc?: boolean;
   modal?: boolean | 'trap-focus';
   disablePointerDismissal?: boolean;
-  closeSheetOnRouteChange?: boolean;
+  /** Keeps the page beside the sheet usable: no modal, no outside-press close, and a route change keeps it. */
+  pinned?: boolean;
+  /** A function decides per target pathname; by default a route change closes the sheet. */
+  keepOnRouteChange?: boolean | ((pathname: string) => boolean);
   /** A new key fades the old content out and the new content in. */
   contentKey?: string;
-  autoScrollOnDrag?: boolean | 'vertical' | 'horizontal';
   /** Closing hides the sheet until `unmount`: a later `create` with its id reopens it without a mount. */
   keepMounted?: boolean;
+  /** `false` renders the sheet closed for a later `create` to open; an existing id then stays as it is. */
+  open?: boolean;
   onClose?: (isCleanup?: boolean) => void;
 };
 
-export type InternalSheet = SheetData & { content: ReactNode; open?: boolean };
+export type InternalSheet = SheetData & { content: ReactNode };
 
 type CloseOptions = { isCleanup?: boolean };
 
@@ -42,20 +46,15 @@ function closeAndNotify(set: (state: { sheets: InternalSheet[] }) => void, sheet
   removeAndNotify(() => set({ sheets: remaining }), sheets, closing, opts);
 }
 
-/** The nav bars' sheet; while the nav is pinned, it stays open through outside presses and route changes. */
-export const navSheetId = 'nav-sheet';
-
 interface SheetStoreState {
   sheets: InternalSheet[];
 
   create(content: ReactNode, data: SheetData): string;
-  /** Renders a closed `keepMounted` sheet for a later `create` to open; skips an existing id. */
-  mount(content: ReactNode, data: SheetData): void;
   replace(content: ReactNode, data: SheetData): string;
   update(id: string, updates: Partial<InternalSheet>): void;
   remove(id?: string, opts?: CloseOptions): void;
-  /** Removes every sheet that closes on a route change, except the one with `keepId`. */
-  removeOnRouteChange: (opts?: CloseOptions & { keepId?: string }) => void;
+  /** Removes, as a cleanup, every sheet that neither is pinned nor keeps itself on a route change to `pathname`. */
+  removeOnRouteChange: (pathname: string) => void;
   /** Removes a sheet for good, a closed keepMounted sheet included. */
   unmount(id: string): void;
   get(id: string): InternalSheet | undefined;
@@ -65,22 +64,16 @@ export const useSheeter = create<SheetStoreState>()((set, get) => ({
   sheets: [],
 
   create: (content, data) => {
-    blurAndStashTrigger();
+    // A closed sheet leaves focus where it is, and an existing sheet with its id as it is
+    if (data.open === false && get().get(data.id)) return data.id;
+    if (data.open !== false) blurAndStashTrigger();
 
-    const defaults = { open: true, modal: true, closeSheetOnRouteChange: true };
+    const defaults = { open: true, modal: true };
 
     set((state) => ({
       sheets: [...state.sheets.filter((sheet) => sheet.id !== data.id), { ...withDefaults(defaults, data), content }],
     }));
     return data.id;
-  },
-
-  mount: (content, data) => {
-    if (get().get(data.id)) return;
-
-    const defaults = { modal: true, closeSheetOnRouteChange: true };
-
-    set((state) => ({ sheets: [...state.sheets, { ...withDefaults(defaults, data), keepMounted: true, content, open: false }] }));
   },
 
   replace: (content, data) => {
@@ -99,10 +92,16 @@ export const useSheeter = create<SheetStoreState>()((set, get) => ({
     closeAndNotify(set, sheets, toRemove, opts);
   },
 
-  removeOnRouteChange: (opts) => {
+  removeOnRouteChange: (pathname) => {
     const { sheets } = get();
-    const toRemove = sheets.filter((sheet) => sheet.closeSheetOnRouteChange !== false && sheet.id !== opts?.keepId);
-    closeAndNotify(set, sheets, toRemove, opts);
+    const keeps = ({ pinned, keepOnRouteChange }: InternalSheet) =>
+      pinned || (typeof keepOnRouteChange === 'function' ? keepOnRouteChange(pathname) : !!keepOnRouteChange);
+    closeAndNotify(
+      set,
+      sheets,
+      sheets.filter((sheet) => !keeps(sheet)),
+      { isCleanup: true },
+    );
   },
 
   unmount: (id) => {

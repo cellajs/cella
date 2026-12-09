@@ -331,16 +331,16 @@ export const jsonBody = <S extends z.ZodType>(schema: S, example?: z.input<S>): 
   return { required: true, content: { 'application/json': { schema, example } } };
 };
 
-/** Route options before `createXRoutes` fills in `operationId` (the key) and `tags` (the module's). */
-type DraftOptions = Omit<RouteOptions, 'path' | 'operationId' | 'tags'> & { operationId?: string; tags?: string[] };
+/** Route options before `createXRoutes` adds the module's `tags`; `operationId` defaults to the route's key. */
+type DraftOptions = Omit<RouteOptions, 'path' | 'operationId' | 'tags'> & { operationId?: string };
 
 type Draft = DraftOptions & { path: string };
 
-type XRoutes<T extends Record<string, Draft>> = { [K in keyof T]: XRoute<T[K]> };
+type XRoutes<T extends Record<string, Draft>> = { [K in keyof T]: XRoute<T[K] & { tags: string[] }> };
 
 /** One route of a `createXRoutes` module: keeps its literal types. */
 export const xRoute = <P extends string, R extends DraftOptions & { path: P }>(config: R) => config;
 
-/** Defaults `operationId` to the route's key and `tags` to the module's, both ahead of the draft's own keys. */
+/** Gives every route the module's `tags`, and an `operationId` of its key unless the draft names one. */
 export const createXRoutes = <T extends Record<string, Draft>>(tags: string[], drafts: T): XRoutes<T> =>
   Object.fromEntries(Object.entries(drafts).map(([key, draft]) => [key, createXRoute({ operationId: key, tags, ...draft })])) as XRoutes<T>;

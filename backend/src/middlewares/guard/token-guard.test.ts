@@ -19,8 +19,8 @@ const mockCtx = (authorization?: string) => ({
 
 const runExpectingError = (ctx: ReturnType<typeof mockCtx>) => thrownBy(() => tokenGuard(ctx as never, vi.fn()), 'tokenGuard');
 
-const metadata = resourceMetadataUrl({ face: 'mcp', tenantId: 'tenant1', organizationId: 'org1' });
-const resource = resourceUri({ face: 'mcp', tenantId: 'tenant1', organizationId: 'org1' });
+const metadata = resourceMetadataUrl({ type: 'mcp', tenantId: 'tenant1', organizationId: 'org1' });
+const resource = resourceUri({ type: 'mcp', tenantId: 'tenant1', organizationId: 'org1' });
 
 const claims = { tenant_id: 'tenant1', scope: 'attachment:read', actor_kind: 'user', gid: 'grant1', client_id: 'app' };
 
@@ -93,7 +93,7 @@ describe('tokenGuard', () => {
     ['an expired token', () => signed({ expiresAt: Math.floor(Date.now() / 1000) - 3600 }), 'token_expired'],
     [
       "the server's own token for another organization",
-      () => signed({ audience: resourceUri({ face: 'mcp', tenantId: 'tenant1', organizationId: 'org2' }) }),
+      () => signed({ audience: resourceUri({ type: 'mcp', tenantId: 'tenant1', organizationId: 'org2' }) }),
       'invalid_token',
     ],
     ['an unsigned token (`alg: none`)', unsigned, 'invalid_token'],

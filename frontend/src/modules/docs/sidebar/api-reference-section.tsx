@@ -3,6 +3,7 @@ import { Link, useRouterState } from '@tanstack/react-router';
 import { type ReactNode, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { expandRowLinkClass, handleExpandKeys, RowExpandToggle } from '~/modules/common/row-expand-toggle';
+import { type DocsReference, docsReferences } from '~/modules/docs/helpers/reference-links';
 import { operationsQueryOptions, schemasQueryOptions, tagsQueryOptions } from '~/modules/docs/query';
 import { DocsSidebarSection, sidebarStickyRowClass } from '~/modules/docs/sidebar/docs-sidebar-section';
 import { OperationsSidebar } from '~/modules/docs/sidebar/operations-sidebar';
@@ -28,7 +29,7 @@ export function ApiReferenceSection({ label }: { label: string }) {
   const isOperationsTableRoute = pathname === '/docs/operations/table';
   const isSchemasRoute = pathname === '/docs/schemas';
 
-  const [overrides, setOverrides] = useState<Partial<Record<'operations' | 'schemas', boolean>>>(() => {
+  const [overrides, setOverrides] = useState<Partial<Record<DocsReference, boolean>>>(() => {
     if (isOperationsRoute && !activeOperationTag && !hasQuery) return { operations: false };
     if (isSchemasRoute && !activeSchemaTag) return { schemas: false };
     return {};
@@ -50,24 +51,24 @@ export function ApiReferenceSection({ label }: { label: string }) {
   return (
     <DocsSidebarSection label={label}>
       <ApiReferenceGroup
-        to="/docs/operations"
+        reference="operations"
         label={t('c:operation', { count: 2 })}
         count={tags.reduce((sum, tag) => sum + tag.count, 0)}
         isActive={isOperationsRoute || isOperationsTableRoute}
         isOpen={isOperationsOpen}
-        isRoute={isOperationsRoute}
+        isOnRoute={isOperationsRoute}
         onToggle={() => setOverrides((prev) => ({ ...prev, operations: !isOperationsOpen }))}
         onPrefetch={prefetchOperations}
       >
         <OperationsSidebar activeTag={activeOperationTag} isOnRoute={isOperationsRoute} />
       </ApiReferenceGroup>
       <ApiReferenceGroup
-        to="/docs/schemas"
+        reference="schemas"
         label={t('c:schema', { count: 2 })}
         count={schemas.length}
         isActive={isSchemasRoute}
         isOpen={isSchemasOpen}
-        isRoute={isSchemasRoute}
+        isOnRoute={isSchemasRoute}
         onToggle={() => setOverrides((prev) => ({ ...prev, schemas: !isSchemasOpen }))}
       >
         <SchemasSidebar activeTag={activeSchemaTag} isOnRoute={isSchemasRoute} />
@@ -77,30 +78,30 @@ export function ApiReferenceSection({ label }: { label: string }) {
 }
 
 interface ApiReferenceGroupProps {
-  to: '/docs/operations' | '/docs/schemas';
+  reference: DocsReference;
   label: string;
   count: number;
   isActive: boolean;
   isOpen: boolean;
   /** On the group's own route the label toggles the group; elsewhere the label navigates. */
-  isRoute: boolean;
+  isOnRoute: boolean;
   onToggle: () => void;
   onPrefetch?: () => void;
   children: ReactNode;
 }
 
-function ApiReferenceGroup({ to, label, count, isActive, isOpen, isRoute, onToggle, onPrefetch, children }: ApiReferenceGroupProps) {
+function ApiReferenceGroup({ reference, label, count, isActive, isOpen, isOnRoute, onToggle, onPrefetch, children }: ApiReferenceGroupProps) {
   return (
     <Collapsible open={isOpen}>
       <div className={cn(sidebarStickyRowClass, 'group/expand-row')} onMouseEnter={onPrefetch}>
         <Link
-          to={to}
+          to={docsReferences[reference].route}
           search={(prev) => prev}
           onFocus={onPrefetch}
           draggable={false}
           aria-expanded={isOpen}
           onClick={(event) => {
-            if (!isRoute) return;
+            if (!isOnRoute) return;
             event.preventDefault();
             onToggle();
           }}

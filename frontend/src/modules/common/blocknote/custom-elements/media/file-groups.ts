@@ -21,7 +21,7 @@ export interface FileGroup {
   blockIds: string[];
   /** Bytes of all its files; null when any file has no size. */
   size: number | null;
-  /** Each member's span at each column count; null for a lone picture or video, which keeps its own shape. */
+  /** Each member's span at each column count; null for a lone picture or video, which keeps its natural shape. */
   spans: TileSpans | null;
 }
 
@@ -162,7 +162,7 @@ export const hiddenFileGroupMembers = (groups: readonly FileGroup[]): ReadonlySe
 
 const groupAttributes = (group: FileGroup): Record<string, string>[] => {
   const { blockIds, spans } = group;
-  if (!spans) return blockIds.map(() => ({ 'data-file-group': group.id, 'data-own-shape': '' }));
+  if (!spans) return blockIds.map(() => ({ 'data-file-group': group.id, 'data-natural-shape': '' }));
   const attributes = blockIds.map((): Record<string, string> => ({ 'data-file-group': group.id }));
   for (const columns of tileColumnCounts) {
     const rows = rowsOf(spans[columns], columns);

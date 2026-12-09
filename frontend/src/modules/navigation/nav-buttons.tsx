@@ -1,7 +1,8 @@
 import { type ReactNode, type Ref, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
-import type { NavItem, TriggerNavItemFn } from '~/modules/navigation/types';
+import { useTriggerNavItem } from '~/modules/navigation/trigger-nav-item';
+import type { NavItem } from '~/modules/navigation/types';
 import { SidebarMenuButton, SidebarMenuItem } from '~/modules/ui/sidebar';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
@@ -12,7 +13,6 @@ interface NavItemButtonProps {
   navItem: NavItem;
   isActive: boolean;
   isCollapsed: boolean;
-  onClick: TriggerNavItemFn;
 }
 
 /** The button's 4px inset from the sidebar edge, plus a 4px gap outside it. */
@@ -22,9 +22,9 @@ const tooltipSideOffset = 8;
 const navItemIconClass = tw('size-6 shrink-0 transition-transform group-hover:scale-110 sm:size-5');
 
 function NavItemIcon({ navItem }: { navItem: NavItem }) {
-  if (navItem.iconOverride) {
-    const IconOverride = navItem.iconOverride;
-    return <IconOverride className={navItemIconClass} icon={navItem.icon} />;
+  if (navItem.iconComponent) {
+    const ItemIcon = navItem.iconComponent;
+    return <ItemIcon className={navItemIconClass} icon={navItem.icon} />;
   }
 
   const Icon = navItem.icon;
@@ -99,10 +99,10 @@ export function SidebarNavItemButton({
   navItem,
   isActive,
   isCollapsed,
-  onClick,
   itemClassName,
 }: NavItemButtonProps & Pick<SidebarNavButtonProps, 'itemClassName'>) {
   const { t } = useTranslation();
+  const triggerNavItem = useTriggerNavItem();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const label = t(`c:${navItem.id}`);
 
@@ -110,7 +110,7 @@ export function SidebarNavItemButton({
     <SidebarNavButton
       ref={buttonRef}
       {...{ label, isCollapsed, isActive, itemClassName }}
-      onClick={() => onClick(navItem.id, buttonRef)}
+      onClick={() => triggerNavItem(navItem.id, buttonRef)}
       className="relative"
       badge={
         <>
@@ -124,8 +124,9 @@ export function SidebarNavItemButton({
   );
 }
 
-export function BottomBarNavItemButton({ navItem, isActive, onClick }: Omit<NavItemButtonProps, 'isCollapsed'>) {
+export function BottomBarNavItemButton({ navItem, isActive }: Omit<NavItemButtonProps, 'isCollapsed'>) {
   const { t } = useTranslation();
+  const triggerNavItem = useTriggerNavItem();
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   return (
@@ -134,7 +135,7 @@ export function BottomBarNavItemButton({ navItem, isActive, onClick }: Omit<NavI
       type="button"
       id={`${navItem.id}-nav`}
       data-active={isActive}
-      onClick={() => onClick(navItem.id, buttonRef)}
+      onClick={() => triggerNavItem(navItem.id, buttonRef)}
       className="group active:press text-sidebar-foreground hover:bg-sidebar-accent data-[active=true]:bg-sidebar-accent relative flex size-14 items-center justify-center rounded-md"
     >
       <NavItemIcon navItem={navItem} />

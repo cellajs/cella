@@ -113,7 +113,7 @@ describe('authorization server fetch budget', async () => {
       clientId,
       redirectUri: REDIRECT_URI,
       scope: 'attachment:read',
-      resource: resourceUri({ face: 'mcp', tenantId: org.tenantId, organizationId: org.id }),
+      resource: resourceUri({ type: 'mcp', tenantId: org.tenantId, organizationId: org.id }),
       sessionCookie: member.sessionCookie,
     });
     expect(granted.status).toBe(200);
@@ -158,7 +158,7 @@ describe('authorization server fetch budget', async () => {
   it('must not fetch client metadata documents without limit via the consent page', async () => {
     const org = await createTestOrganization();
     const member = await createFactorOrgUser(call, org.tenantId, org.id, `member-${nanoid(8)}`);
-    const resource = resourceUri({ face: 'mcp', tenantId: org.tenantId, organizationId: org.id });
+    const resource = resourceUri({ type: 'mcp', tenantId: org.tenantId, organizationId: org.id });
     const ip = randomIp();
 
     const browser = new CookieJar([member.sessionCookie]);

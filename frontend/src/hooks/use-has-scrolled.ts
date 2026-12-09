@@ -1,20 +1,15 @@
 import { useEffect, useState } from 'react';
 
-interface UseHasScrolledOptions {
-  /** Delay in ms before listening starts. */
-  delay?: number;
-  immediate?: boolean;
-}
+/** Wait in ms before listening starts. */
+const listenDelay = 2000;
 
 const scrollKeys = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '];
 
-export const useHasScrolled = ({ delay = 2000, immediate }: UseHasScrolledOptions = {}) => {
+export const useHasScrolled = () => {
   const [hasScrolled, setHasScrolled] = useState(false);
 
   useEffect(() => {
     if (hasScrolled) return;
-
-    let timer: ReturnType<typeof setTimeout> | null = null;
 
     const handleScrollIntent = () => {
       setHasScrolled(true);
@@ -37,14 +32,13 @@ export const useHasScrolled = ({ delay = 2000, immediate }: UseHasScrolledOption
       document.addEventListener('keydown', handleKeyDown, { passive: true });
     };
 
-    if (immediate) startListening();
-    else timer = setTimeout(startListening, delay);
+    const timer = setTimeout(startListening, listenDelay);
 
     return () => {
-      if (timer) clearTimeout(timer);
+      clearTimeout(timer);
       cleanup();
     };
-  }, [delay, immediate, hasScrolled]);
+  }, [hasScrolled]);
 
   return hasScrolled;
 };

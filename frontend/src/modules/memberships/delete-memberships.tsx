@@ -4,7 +4,7 @@ import type { EnrichedChannel } from '~/modules/entities/types';
 import { useMembershipsDeleteMutation } from '~/modules/memberships/query-mutations';
 import type { DeleteMembershipsVariables, Member } from '~/modules/memberships/types';
 
-interface DeleteMembershipsProps extends Pick<DeleteItemsProps<Member, DeleteMembershipsVariables>, 'callback'> {
+interface DeleteMembershipsProps extends Pick<DeleteItemsProps<Member, DeleteMembershipsVariables>, 'onDeleted'> {
   channel: EnrichedChannel;
   members: Member[];
 }

@@ -71,7 +71,7 @@ function AddLtiTabButton({ channel }: { channel: EnrichedChannel }) {
     const { pathname } = router.state.location;
     const confirm = (row: LtiTabRow) => confirmTabOn(row, (link) => openTab(link, pathname));
     const menu = <AddLtiTabMenu channel={channel} rows={offered} confirm={confirm} />;
-    dropdowner.getState().create(menu, { id, triggerId: id, triggerRef, align: 'end', kind: 'menu', popupClassName: 'w-80' });
+    dropdowner.getState().create(menu, { id, triggerRef, align: 'end', kind: 'menu', popupClassName: 'w-80' });
   };
 
   return (

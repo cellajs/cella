@@ -1,18 +1,17 @@
 import { appConfig } from 'shared';
 import type { EmailFrame } from '../frame';
-import { avatarRowStyle, smallTextStyle } from '../styles';
+import { avatarRowStyle, headStyles, smallTextStyle } from '../styles';
 import { EmailAvatar } from './email-avatar';
 import { EmailBody } from './email-body';
-import { EmailContainer } from './email-container';
 import { EmailFooter } from './email-footer';
 import { EmailHeader } from './email-header';
 import { EmailLogo } from './email-logo';
 import { EmailRequestDetails } from './email-request-details';
 import { EmailText } from './email-text';
-import { Column, Link, Row } from './primitives';
+import { Body, Column, Container, Head, Html, Link, Preview, Row } from './primitives';
 import { SafeHtml } from './safe-html';
 
-const { muted, border } = appConfig.theme.email;
+const { muted, border, page } = appConfig.theme.email;
 
 export interface EmailLayoutProps {
   previewText: string;
@@ -45,36 +44,47 @@ export const EmailLayout = ({
   frame,
   children,
 }: EmailLayoutProps) => (
-  <EmailContainer lang={frame.lang} previewText={previewText} containerStyle={wide ? { maxWidth: '40rem' } : undefined} headChildren={headChildren}>
-    {avatarName && (
-      <Row style={avatarRowStyle}>
-        <Column align="center">
-          <EmailAvatar name={avatarName} type="user" />
-        </Column>
-      </Row>
-    )}
-    {headerHtml && <EmailHeader headerText={<SafeHtml html={headerHtml} policy="inline" as="div" />} />}
-    <EmailBody>
-      {children}
-      {(frame.requestDetails || endingHtml) && (
-        <div style={{ marginTop: '1.5rem', paddingTop: '1rem', borderTop: `1px solid ${border}` }}>
-          {frame.requestDetails && <EmailRequestDetails rows={frame.requestDetails} />}
-          {endingHtml && (
-            <EmailText className="email-muted" style={{ ...smallTextStyle, color: muted, margin: frame.requestDetails ? '0.5rem 0 0' : 0 }}>
-              <SafeHtml html={endingHtml} policy="inline" />
-            </EmailText>
+  <Html lang={frame.lang}>
+    <Head>
+      <meta name="color-scheme" content="light" />
+      <meta name="supported-color-schemes" content="light" />
+      <style>{headStyles}</style>
+      {headChildren}
+    </Head>
+    <Body style={{ backgroundColor: page, fontFamily: 'sans-serif', margin: 'auto', padding: '0 0.625rem' }}>
+      <Preview>{previewText}</Preview>
+      <Container style={{ maxWidth: wide ? '40rem' : '30rem', width: '100%', margin: '0 auto' }}>
+        {avatarName && (
+          <Row style={avatarRowStyle}>
+            <Column align="center">
+              <EmailAvatar name={avatarName} />
+            </Column>
+          </Row>
+        )}
+        {headerHtml && <EmailHeader headerText={<SafeHtml html={headerHtml} policy="inline" as="div" />} />}
+        <EmailBody>
+          {children}
+          {(frame.requestDetails || endingHtml) && (
+            <div style={{ marginTop: '1.5rem', paddingTop: '1rem', borderTop: `1px solid ${border}` }}>
+              {frame.requestDetails && <EmailRequestDetails rows={frame.requestDetails} />}
+              {endingHtml && (
+                <EmailText className="email-muted" style={{ ...smallTextStyle, color: muted, margin: frame.requestDetails ? '0.5rem 0 0' : 0 }}>
+                  <SafeHtml html={endingHtml} policy="inline" />
+                </EmailText>
+              )}
+            </div>
           )}
-        </div>
-      )}
-      {unsubscribe && (
-        <div style={{ textAlign: 'center', marginTop: '2rem' }}>
-          <Link style={smallTextStyle} href={unsubscribe.href}>
-            {unsubscribe.label}
-          </Link>
-        </div>
-      )}
-    </EmailBody>
-    <EmailLogo />
-    <EmailFooter supportText={supportText} sentTo={frame.sentTo} postalAddress={frame.postalAddress} />
-  </EmailContainer>
+          {unsubscribe && (
+            <div style={{ textAlign: 'center', marginTop: '2rem' }}>
+              <Link style={smallTextStyle} href={unsubscribe.href}>
+                {unsubscribe.label}
+              </Link>
+            </div>
+          )}
+        </EmailBody>
+        <EmailLogo />
+        <EmailFooter supportText={supportText} sentTo={frame.sentTo} postalAddress={frame.postalAddress} />
+      </Container>
+    </Body>
+  </Html>
 );

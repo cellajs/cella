@@ -17,21 +17,18 @@ interface ResolvedUrl {
   variant: BlobVariant | null;
 }
 
-export interface ResolveOptions {
-  preferredVariant?: BlobVariant;
-}
-
 /** Fields that build a URL without a cache lookup. */
 export type AttachmentMeta = Pick<Attachment, 'keys' | 'publicBucket' | 'organizationId' | 'tenantId'> & Partial<Pick<Attachment, 'createdBy'>>;
 
-/** Local blob first, then cloud; throws `PendingUploadError` for a file only on its uploader's device. */
+/**
+ * Local blob first, then cloud; throws `PendingUploadError` for a file only on its uploader's device.
+ * @param preferredVariant Falls back to the original when the file has no such variant.
+ */
 export async function resolveAttachmentUrl(
   attachmentId: string,
   attachment: AttachmentMeta | null,
-  options: ResolveOptions = {},
+  preferredVariant: BlobVariant,
 ): Promise<ResolvedUrl | null> {
-  const { preferredVariant = 'original' } = options;
-
   const localResult = await attachmentStorage.createBlobUrlWithVariant(attachmentId, preferredVariant, true);
   if (localResult) return { url: localResult.url, isLocal: true, variant: localResult.actualVariant };
 
@@ -97,7 +94,7 @@ export async function resolveOriginalFileUrl(props: { url: string; attachmentId?
   // The shared blob URL: a caller saves or reads the file once and has no moment to revoke a URL of its own
   const local = await attachmentStorage.getSharedBlobUrl(attachmentId, 'original', true);
   if (local) return local;
-  const resolved = await resolveAttachmentUrl(attachmentId, null, { preferredVariant: 'original' }).catch(() => null);
+  const resolved = await resolveAttachmentUrl(attachmentId, null, 'original').catch(() => null);
   if (resolved || findAttachmentInCache(attachmentId)) return resolved?.url ?? '';
   const scope = signingScope(undefined, ctx);
   return scope ? getPresignedUrlBatched(attachmentId, 'original', scope.tenantId, scope.organizationId).catch(() => '') : '';

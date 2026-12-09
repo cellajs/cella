@@ -6,7 +6,7 @@ import { usePrerenderTrigger } from '~/hooks/use-prerender';
 import { useCurrentSection } from '~/hooks/use-scroll-spy';
 import { operationLinkOptions } from '~/modules/docs/helpers/reference-links';
 import { MethodLabel } from '~/modules/docs/operations/method-label';
-import { filterOperations } from '~/modules/docs/operations/operations-filter';
+import { clearedOperationSearch, filterOperations } from '~/modules/docs/operations/operations-filter';
 import { isSwitchedOff, StruckText } from '~/modules/docs/operations/switched-off-badge';
 import { nonEmptyTagsQueryOptions, operationsByTagQueryOptions, prefetchTagDetails } from '~/modules/docs/query';
 import { CollapsibleTagItem } from '~/modules/docs/sidebar/collapsible-tag-item';
@@ -62,12 +62,12 @@ export function OperationsSidebar({ activeTag, isOnRoute }: { activeTag?: string
 
         return (
           <CollapsibleTagItem
-            type="operations"
             key={tag.name}
+            reference="operations"
+            clearSearch={filterOperations(allOperations, search).length ? undefined : clearedOperationSearch}
+            label={<StruckText struck={allOperations.length > 0 && allOperations.every((op) => isSwitchedOff(op.enabledBy))}>{tag.name}</StruckText>}
             items={tagOperations}
             {...{ tag, isExpanded, layoutId, isActive, isAtTag, isOnRoute, renderItem, itemKey }}
-            isHidden={!filterOperations(allOperations, search).length}
-            isOff={allOperations.length > 0 && allOperations.every((op) => isSwitchedOff(op.enabledBy))}
             activeItemIndex={activeOperationIndex}
             onPrerender={() => {
               prefetchTagDetails(tag.name);

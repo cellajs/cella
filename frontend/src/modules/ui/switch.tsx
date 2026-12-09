@@ -1,13 +1,11 @@
 import { Switch as SwitchPrimitive } from '@base-ui/react/switch';
-import * as React from 'react';
 import { cn } from '~/utils/cn';
 
 interface SwitchProps extends SwitchPrimitive.Root.Props {
   size?: 'sm' | 'default';
-  thumb?: React.ReactElement<{ className?: string }>;
 }
 
-export function Switch({ className, size = 'default', thumb, ...props }: SwitchProps) {
+export function Switch({ className, size = 'default', ...props }: SwitchProps) {
   return (
     <SwitchPrimitive.Root
       data-slot="switch"
@@ -19,18 +17,10 @@ export function Switch({ className, size = 'default', thumb, ...props }: SwitchP
       )}
       {...props}
     >
-      {thumb ? (
-        <SwitchPrimitive.Thumb
-          render={React.cloneElement(thumb, {
-            className: cn('transition-transform data-checked:translate-x-[calc(100%-2px)] data-unchecked:translate-x-0', thumb.props.className),
-          })}
-        />
-      ) : (
-        <SwitchPrimitive.Thumb
-          data-slot="switch-thumb"
-          className="bg-background dark:data-checked:bg-primary-foreground dark:data-unchecked:bg-foreground pointer-events-none block rounded-full ring-0 transition-transform group-data-[size=default]/switch:size-4 group-data-[size=sm]/switch:size-3.5 data-checked:translate-x-[calc(100%-2px)] data-unchecked:translate-x-0"
-        />
-      )}
+      <SwitchPrimitive.Thumb
+        data-slot="switch-thumb"
+        className="bg-background dark:data-checked:bg-primary-foreground dark:data-unchecked:bg-foreground pointer-events-none block rounded-full ring-0 transition-transform group-data-[size=default]/switch:size-4 group-data-[size=sm]/switch:size-3.5 data-checked:translate-x-[calc(100%-2px)] data-unchecked:translate-x-0"
+      />
     </SwitchPrimitive.Root>
   );
 }

@@ -4,7 +4,7 @@ import { zCreateTotpBody } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
 import type { z } from 'zod';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
-import { Button, type ButtonProps } from '~/modules/ui/button';
+import { Button } from '~/modules/ui/button';
 import { Form, FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/field';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '~/modules/ui/input-otp';
 import { defaultOnInvalid } from '~/utils/form-on-invalid';
@@ -13,17 +13,20 @@ import { formResolver } from '~/utils/form-resolver';
 const formSchema = zCreateTotpBody;
 type FormValues = z.infer<typeof formSchema>;
 
-interface TotpConfirmationFormProps {
+interface OneTimeCodeFormProps {
   onSubmit: (data: FormValues) => void;
   onCancel: () => void;
+  /** Names the code the form asks for: an authenticator's or an emailed one. */
+  label: string;
   loading?: boolean;
-  label?: string;
-  size?: ButtonProps['size'];
-  cancelVariant?: ButtonProps['variant'];
+  /** 'page' draws the auth page's block buttons on glass (default: 'dialog'). */
+  layout?: 'page' | 'dialog';
 }
 
-export function TotpConfirmationForm({ onSubmit, onCancel, loading, label, size, cancelVariant = 'secondary' }: TotpConfirmationFormProps) {
+/** Asks for a code of `appConfig.totp.digits` digits; Cancel clears a typed code first. */
+export function OneTimeCodeForm({ onSubmit, onCancel, label, loading, layout = 'dialog' }: OneTimeCodeFormProps) {
   const { t } = useTranslation();
+  const size = layout === 'page' ? 'block' : undefined;
 
   const form = useForm<FormValues>({ resolver: formResolver(formSchema), defaultValues: { code: '' } });
 
@@ -42,7 +45,7 @@ export function TotpConfirmationForm({ onSubmit, onCancel, loading, label, size,
           name="code"
           render={({ field: { value, onChange, onBlur, name, ref } }) => (
             <FormItem name="code" className="mb-6">
-              <FormLabel className="mb-1 self-center">{label ?? t('c:totp_verify')}</FormLabel>
+              <FormLabel className="mb-1 self-center">{label}</FormLabel>
               {/* OTPField reads the surrounding Field itself and binds to the form value directly. */}
               <InputOTP
                 name={name}
@@ -75,7 +78,7 @@ export function TotpConfirmationForm({ onSubmit, onCancel, loading, label, size,
             {t('c:confirm')}
           </SubmitButton>
 
-          <Button type="reset" variant={cancelVariant} size={size} onClick={clearOrCancel}>
+          <Button type="reset" variant={layout === 'page' ? 'glass' : 'secondary'} size={size} onClick={clearOrCancel}>
             {isDirty ? t('c:clear') : t('c:cancel')}
           </Button>
         </div>

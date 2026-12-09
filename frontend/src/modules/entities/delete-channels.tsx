@@ -1,7 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import type { ChannelEntityType } from 'shared';
 import type { ApiError } from '~/lib/api';
-import type { TKey } from '~/lib/i18n-locales';
 import { DeleteItems, type DeleteItemsProps } from '~/modules/common/delete-items';
 import { cacheRemove, removeDetailQueriesOnceUnobserved } from '~/query/lists/cache-mutations';
 import { createEntityKeys } from '~/query/lists/create-query-keys';
@@ -9,13 +8,11 @@ import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 
 type ChannelRow = { id: string; entityType: ChannelEntityType };
 
-interface DeleteChannelsProps<TRow extends ChannelRow> extends Pick<DeleteItemsProps<TRow, TRow[]>, 'callback'> {
+interface DeleteChannelsProps<TRow extends ChannelRow> extends Pick<DeleteItemsProps<TRow, TRow[]>, 'onDeleted'> {
   /** Channels of one type, at least one. */
   channels: TRow[];
   /** Deletes rows that share one organization, or one tenant when they are organizations. */
   send: (channels: TRow[]) => Promise<unknown>;
-  /** The type's label-form noun. */
-  resource: TKey;
 }
 
 export function DeleteChannels<TRow extends ChannelRow>({ channels, send, ...props }: DeleteChannelsProps<TRow>) {
@@ -34,5 +31,5 @@ export function DeleteChannels<TRow extends ChannelRow>({ channels, send, ...pro
     onSettled: () => invalidateIfLastMutation(keys.all, keys.list.base),
   });
 
-  return <DeleteItems items={channels} mutation={mutation} toVariables={(rows) => rows} {...props} />;
+  return <DeleteItems items={channels} mutation={mutation} toVariables={(rows) => rows} resource={`c:${channels[0].entityType}`} {...props} />;
 }

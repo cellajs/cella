@@ -106,20 +106,16 @@ export function UpdateOrganizationDetailsForm({ organization, callback }: Update
             contentApiRef={editorApiRef}
             baseBlockNoteProps={{
               id: `${appConfig.name}-blocknote-welcome`,
-              trailingBlock: false,
               excludeBlockTypes: ['checklistItem', 'notify'],
               className: 'max-h-[50vh] overflow-auto',
-              media: {
-                tenantId: organization.tenantId,
-                organizationId: organization.id,
-                // A block references the attachment id, which resolves through a permission check and a presigned URL.
-                upload: canUpload
-                  ? {
-                      mediaMode: 'private-attachment',
-                      persist: (attachments) => persistAttachments(attachments, { tenantId: organization.tenantId, organizationId: organization.id }),
-                    }
-                  : undefined,
-              },
+              files: { tenantId: organization.tenantId, organizationId: organization.id },
+              // A block references the attachment id, which resolves through a permission check and a presigned URL.
+              upload: canUpload
+                ? {
+                    mediaMode: 'private-attachment',
+                    persist: (attachments) => persistAttachments(attachments, { tenantId: organization.tenantId, organizationId: organization.id }),
+                  }
+                : undefined,
             }}
           />
         </Suspense>

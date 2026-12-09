@@ -1,7 +1,7 @@
 import { useSearchParams } from '~/hooks/use-search-params';
 import { useInfiniteRows } from '~/modules/common/data-table/use-infinite-rows';
 import { SearchScope } from '~/modules/common/match-highlight/match-scope';
-import { BaseEntityGrid, ChannelTile, EntityGridBar, gridSortDefaults, gridSortOptions } from '~/modules/entities/entity-grid';
+import { BaseEntityGrid, ChannelTile, ChannelTileMembership, EntityGridBar, gridSortDefaults, gridSortOptions } from '~/modules/entities/entity-grid';
 import { organizationsListQueryOptions } from '~/modules/organization/query';
 import { useUserStore } from '~/modules/user/user-store';
 
@@ -10,25 +10,19 @@ type OrgGridSearch = { q?: string; orderBy: NonNullable<OrgSearch['orderBy']> };
 
 const sortOptions = [gridSortOptions.name, gridSortOptions.createdAt] as const;
 
-interface OrganizationsGridProps {
-  fixedQuery?: Partial<OrgSearch>;
-  focusView?: boolean;
-  saveDataInSearch?: boolean;
-}
+/** A user's organizations on their profile, which keeps its search out of the URL. */
+export function OrganizationsGrid({ memberUserId }: { memberUserId: string }) {
+  const ofAnotherUser = useUserStore((state) => memberUserId !== state.user?.id);
 
-export function OrganizationsGrid({ fixedQuery, saveDataInSearch, focusView }: OrganizationsGridProps) {
-  const memberUserId = fixedQuery?.memberUserId;
-  const ofAnotherUser = useUserStore((state) => !!memberUserId && memberUserId !== state.user?.id);
+  const { search: baseSearch, setSearch } = useSearchParams<OrgGridSearch>({ saveDataInSearch: false, defaults: gridSortDefaults(sortOptions) });
 
-  const { search: baseSearch, setSearch } = useSearchParams<OrgGridSearch>({ saveDataInSearch, defaults: gridSortDefaults(sortOptions) });
-
-  const search: OrgSearch = { ...baseSearch, ...fixedQuery };
+  const search: OrgSearch = { ...baseSearch, memberUserId };
 
   const queryOptions = organizationsListQueryOptions({ ...search, include: 'counts,members' });
 
   const isFiltered = !!search.q;
 
-  const { rows: entities, isLoading, isFetching, error, hasNextPage, fetchMore } = useInfiniteRows(queryOptions);
+  const list = useInfiniteRows(queryOptions);
 
   return (
     <div className="flex h-full flex-col gap-2">
@@ -36,19 +30,15 @@ export function OrganizationsGrid({ fixedQuery, saveDataInSearch, focusView }: O
         queryKey={queryOptions.queryKey}
         searchVars={baseSearch}
         label="c:organization"
-        entityType="organization"
-        roleFilter={false}
-        alwaysShow
         setSearch={setSearch}
         sortOptions={sortOptions}
-        focusView={focusView}
       />
 
       <SearchScope q={search.q}>
         <BaseEntityGrid
-          {...{ entities, isLoading, isFetching, error, hasNextPage, fetchMore, isFiltered }}
+          {...{ list, isFiltered }}
           label="c:organization"
-          renderTile={(entity) => <ChannelTile entity={entity} hideOwnRole={ofAnotherUser} />}
+          renderTile={(entity) => <ChannelTile entity={entity} membership={ofAnotherUser ? null : <ChannelTileMembership />} />}
           onResetFilters={() => setSearch({ q: '' })}
           queryKey={queryOptions.queryKey}
         />

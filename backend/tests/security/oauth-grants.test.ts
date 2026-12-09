@@ -116,7 +116,7 @@ describe('OAuth grants', async () => {
     const adminHeaders = { ...defaultHeaders, Cookie: admin.sessionCookie };
     await registerApp({ id: APP_ID, name: 'Portfolio', redirectUris: [REDIRECT_URI], logoUri: APP_LOGO });
     const installationId = installed ? await installApp(org, admin.sessionCookie, APP_ID) : '';
-    const resource = resourceUri({ face: 'mcp', tenantId: org.tenantId, organizationId: org.id });
+    const resource = resourceUri({ type: 'mcp', tenantId: org.tenantId, organizationId: org.id });
     return { org, admin, member, adminHeaders, installationId, resource };
   }
   type Tenant = Awaited<ReturnType<typeof tenantWithApp>>;
@@ -401,7 +401,7 @@ describe('OAuth grants', async () => {
       const headers = { ...defaultHeaders, Cookie: admin.sessionCookie };
       const orgPath = { tenantId: org.tenantId, organizationId: org.id };
       const { clientId: accountId, clientSecret, keyId } = await serviceAccountWithKey(org, admin.sessionCookie);
-      const resource = resourceUri({ face: 'api', tenantId: org.tenantId });
+      const resource = resourceUri({ type: 'api', tenantId: org.tenantId });
       const mint = (clientSecret: string) =>
         clientCredentialsToken(oauth.issuer, { clientId: accountId, clientSecret }, { scope: 'attachment:read', resource });
       const tokenFor = async (clientSecret: string) => {
@@ -791,7 +791,7 @@ describe('OAuth grants', async () => {
       await db
         .insert(oauthClientsTable)
         .values({ id: 'grant-policy-partner', name: 'Partner', redirectUris: [REDIRECT_URI], secretHash: hashToken(secret) });
-      const resource = resourceUri({ face: 'api', tenantId: org.tenantId });
+      const resource = resourceUri({ type: 'api', tenantId: org.tenantId });
 
       const refused = await clientCredentialsToken(
         oauth.issuer,
@@ -816,8 +816,8 @@ describe('OAuth grants', async () => {
       const mint = (resource: string) => clientCredentialsToken(oauth.issuer, client, { scope: 'attachment:read', resource });
 
       for (const resource of [
-        resourceUri({ face: 'api', tenantId: other.tenantId }),
-        resourceUri({ face: 'mcp', tenantId: other.tenantId, organizationId: other.id }),
+        resourceUri({ type: 'api', tenantId: other.tenantId }),
+        resourceUri({ type: 'mcp', tenantId: other.tenantId, organizationId: other.id }),
       ]) {
         const refused = await mint(resource);
         expect(refused.status).toBe(400);
@@ -826,7 +826,7 @@ describe('OAuth grants', async () => {
       }
 
       // Positive control: the account's own tenant.
-      expect((await mint(resourceUri({ face: 'api', tenantId: org.tenantId }))).status).toBe(200);
+      expect((await mint(resourceUri({ type: 'api', tenantId: org.tenantId }))).status).toBe(200);
     });
 
     it('must not mint a service token via the client_credentials grant of a client that describes itself', async () => {
@@ -839,7 +839,7 @@ describe('OAuth grants', async () => {
             grant_type: 'client_credentials',
             client_id: clientId,
             scope: 'organization:write',
-            resource: resourceUri({ face: 'api', tenantId: org.tenantId }),
+            resource: resourceUri({ type: 'api', tenantId: org.tenantId }),
           }),
         });
         return { status: response.status, body: (await response.json()) as Record<string, unknown> };
@@ -921,7 +921,7 @@ describe('OAuth grants', async () => {
       const onMcp = await authorizationCode(oauth.issuer, authorization(ctx));
       expect(onMcp.consent.target).toEqual({ tenant: 'Studio North', organization: ctx.org.name });
 
-      const api = resourceUri({ face: 'api', tenantId: ctx.org.tenantId });
+      const api = resourceUri({ type: 'api', tenantId: ctx.org.tenantId });
       const onApi = await authorizationCode(oauth.issuer, { ...authorization(ctx), resource: api });
       expect(onApi.consent.target).toEqual({ tenant: 'Studio North', organization: null });
     });
@@ -937,7 +937,7 @@ describe('OAuth grants', async () => {
       expect(foreign.consent.target).toEqual({ tenant: null, organization: null });
 
       // A resource pairing this tenant with another tenant's organization names only what the member belongs to.
-      const crossed = resourceUri({ face: 'mcp', tenantId: ctx.org.tenantId, organizationId: outsider.org.id });
+      const crossed = resourceUri({ type: 'mcp', tenantId: ctx.org.tenantId, organizationId: outsider.org.id });
       const mixed = await authorizationCode(oauth.issuer, { ...authorization(ctx), resource: crossed });
       expect(mixed.consent.target).toEqual({ tenant: 'Hidden Tenant', organization: null });
     });
@@ -959,7 +959,7 @@ describe('OAuth grants', async () => {
       const granted = await authorizationCodeToken(oauth.issuer, {
         ...authorization(ctx, APP_ID, admin),
         scope: 'organization:write attachment:read',
-        resource: resourceUri({ face: 'api', tenantId: ctx.org.tenantId }),
+        resource: resourceUri({ type: 'api', tenantId: ctx.org.tenantId }),
       });
       expect(granted.status).toBe(200);
       const token = String(granted.body.access_token);

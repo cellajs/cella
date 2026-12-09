@@ -42,8 +42,8 @@ export const wideHierarchy = makeWideHierarchy();
 
 export const wideEntityTypes: readonly WideEntityType[] = ['user', 'organization', 'workspace', 'project', 'task', 'label', 'attachment'];
 
-/** Actions keep their app defaults, and no product binding applies: the app's bindings name the app's types. */
-export const wideOverrides: PermissionCheckOptions = { hierarchy: wideHierarchy, productBindings: [] };
+/** Actions keep their app defaults. */
+export const wideOverrides: PermissionCheckOptions = { hierarchy: wideHierarchy };
 
 type WidePerms = Partial<Record<EntityActionType, PolicyCellInput>>;
 type WideChannelBuilder = Record<WideRole, (perms: WidePerms) => void>;

@@ -83,13 +83,7 @@ export function UpdateOrganizationForm({ organization, callback }: UpdateOrganiz
   return (
     <Form {...form}>
       <form noValidate onSubmit={form.handleChanges(onSubmit)} className="flex flex-col gap-6">
-        <AvatarFormField
-          form={form}
-          label={t('c:resource_logo', { resource: t('c:organization') })}
-          name="thumbnailUrl"
-          entity={organization}
-          organizationId={organization.id}
-        />
+        <AvatarFormField control={form.control} name="thumbnailUrl" entity={organization} organizationId={organization.id} />
         <InputFormField
           control={form.control}
           name="name"
@@ -104,12 +98,9 @@ export function UpdateOrganizationForm({ organization, callback }: UpdateOrganiz
           placeholder={t('c:placeholder.type_input', { inputLabel: t('c:short_name') })}
         />
         <SlugFormField
-          control={form.control}
-          entityType="organization"
-          tenantId={organization.tenantId}
+          checkIn={{ tenantId: organization.tenantId, entityType: 'organization' }}
           label={t('c:resource_handle', { resource: t('c:organization') })}
           description={t('c:resource_handle.text')}
-          previousSlug={organization.slug}
           prefix={`/${organization.tenantId}/`}
         />
         <InputFormField

@@ -102,7 +102,8 @@ export function ChannelInvitationsList({ channel }: { channel: EnrichedChannel }
     tenantId: channel.tenantId,
     organizationId: channelOrganizationId(channel),
   });
-  const { rows, isLoading, error, hasNextPage, fetchMore, isFetching } = useInfiniteRows(queryOptions);
+  const { rows, paging } = useInfiniteRows(queryOptions);
+  const { isLoading, error, hasNextPage, fetchMore, isFetching } = paging;
   const total = useListQueryTotal(queryOptions.queryKey) ?? rows?.length ?? 0;
 
   if (!rows && error) return <ContentPlaceholder icon={ServerCrashIcon} title="error:request_failed" />;

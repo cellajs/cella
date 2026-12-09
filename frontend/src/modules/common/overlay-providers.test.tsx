@@ -7,8 +7,7 @@ import { type DialogData, dialoger } from '~/modules/common/dialoger/use-dialoge
 import { Dropdowner } from '~/modules/common/dropdowner/provider';
 import { dropdowner } from '~/modules/common/dropdowner/use-dropdowner';
 import { Sheeter } from '~/modules/common/sheeter/provider';
-import { navSheetId, type SheetData, sheeter } from '~/modules/common/sheeter/use-sheeter';
-import { navigationStore } from '~/modules/navigation/navigation-store';
+import { type SheetData, sheeter } from '~/modules/common/sheeter/use-sheeter';
 import { uiStore } from '~/modules/ui/ui-store';
 
 type BeforeLoad = (event: { pathChanged: boolean; toLocation: { pathname: string } }) => void;
@@ -22,8 +21,6 @@ vi.mock('~/routes/-router-instance', () => ({
       router.listeners.add(listener);
       return () => router.listeners.delete(listener);
     },
-    // No target route asks to keep the nav sheet.
-    getMatchedRoutes: () => [[]],
   }),
 }));
 
@@ -54,8 +51,7 @@ let root: Root;
 beforeEach(async () => {
   dialoger.setState({ dialogs: [] });
   sheeter.setState({ sheets: [] });
-  dropdowner.setState({ dropdown: null, lastRemovedTriggerId: null, lastRemovedAt: 0 });
-  navigationStore.setState({ navSheetOpen: null, keepNavOpen: false });
+  dropdowner.setState({ dropdown: null, lastRemovedTrigger: null, lastRemovedAt: 0 });
   uiStore.setState({ uiLocks: [] });
 
   root = createRoot(document.createElement('div'));
@@ -100,31 +96,32 @@ describe('overlay providers on a route change', () => {
     expect(onClose.mock.calls).toEqual([[true], [true]]);
   });
 
-  it('sheeter closes route-bound sheets with isCleanup and keeps the others', async () => {
+  it('sheeter closes route-bound sheets with isCleanup and keeps those that ask to stay on the target path', async () => {
     const onClose = vi.fn();
     await act(() => {
       sheeter.getState().create(null, sheet('route', { onClose }));
-      sheeter.getState().create(null, sheet('pinned', { closeSheetOnRouteChange: false, onClose }));
+      sheeter.getState().create(null, sheet('other-path', { keepOnRouteChange: (pathname) => pathname === '/other', onClose }));
+      sheeter.getState().create(null, sheet('kept', { keepOnRouteChange: true, onClose }));
+      sheeter.getState().create(null, sheet('next-path', { keepOnRouteChange: (pathname) => pathname === '/next', onClose }));
     });
 
     await changeRoute(true);
 
-    expect(sheetIds()).toEqual(['pinned']);
-    expect(onClose.mock.calls).toEqual([[true]]);
+    expect(sheetIds()).toEqual(['kept', 'next-path']);
+    expect(onClose.mock.calls).toEqual([[true], [true]]);
   });
 
-  it('sheeter keeps the nav sheet across a route change only while the nav is kept open', async () => {
+  it('sheeter keeps a pinned sheet across a route change only while it is pinned', async () => {
     const onClose = vi.fn();
     await act(() => {
-      navigationStore.setState({ navSheetOpen: 'menu' as never, keepNavOpen: true });
-      sheeter.getState().create(null, sheet(navSheetId, { onClose }));
+      sheeter.getState().create(null, sheet('pinned', { pinned: true, onClose }));
       sheeter.getState().create(null, sheet('other', { onClose }));
     });
 
     await changeRoute(true);
-    expect(sheetIds()).toEqual(['nav-sheet']);
+    expect(sheetIds()).toEqual(['pinned']);
 
-    await act(() => navigationStore.setState({ keepNavOpen: false }));
+    await act(() => sheeter.getState().update('pinned', { pinned: false }));
     await changeRoute(true);
     expect(sheetIds()).toEqual([]);
     expect(onClose.mock.calls).toEqual([[true], [true]]);
@@ -137,7 +134,7 @@ describe('overlay providers while open', () => {
     await act(() => {
       dialoger.getState().create(null, dialog('d'));
       sheeter.getState().create(null, sheet('s'));
-      dropdowner.getState().create(null, { id: 'dd', triggerId: 'dd', triggerRef });
+      dropdowner.getState().create(null, { id: 'dd', triggerRef });
     });
 
     expect([...locks()].sort()).toEqual(['dialoger', 'dropdowner', 'sheeter']);

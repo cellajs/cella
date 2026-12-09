@@ -122,7 +122,6 @@ export const useCreateTotpMutation = () =>
     mutationKey: accountKeys.register.totp,
     mutationFn: (body) => withStepUp(() => createTotp({ body })),
     onSuccess: () => {
-      queryClient.removeQueries({ queryKey: accountKeys.totpKey });
       queryClient.setQueryData(meAuthQueryOptions().queryKey, (oldData) => {
         if (!oldData) return oldData;
         // The setup confirmed the key with a code, which counts as its first use

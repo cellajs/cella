@@ -41,7 +41,7 @@ const app = new Hono<Env>()
     if (!isAddressedKind(kind)) return ctx.body(null, 404);
     const outcome = await db
       .transaction(async (tx) => {
-        await spendCookieToken(ctx, kind, { deleteCookie: 'after-commit', txCtx: { var: { db: tx } } });
+        await spendCookieToken(ctx, kind, { deleteCookie: 'by-caller', txCtx: { var: { db: tx } } });
         throw new Error('the completion failed after the spend');
       })
       .catch((err: Error) => err.message);

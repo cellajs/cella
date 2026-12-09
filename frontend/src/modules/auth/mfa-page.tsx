@@ -52,7 +52,7 @@ export function MfaPage() {
             <span className="truncate">{t('c:passkey.sign_in')}</span>
           </Button>
           <AuthAlternatives
-            authStep="signIn"
+            verb="sign_in"
             items={[{ id: 'totp', icon: SmartphoneIcon, label: t('c:authenticator_app.sign_in'), onClick: () => setIsTotpActive(true) }]}
           />
         </>

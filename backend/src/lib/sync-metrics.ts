@@ -1,9 +1,9 @@
 import { type Span, trace } from '@opentelemetry/api';
 import type { EntityType } from 'shared';
-import { apiSpanNames, type CleanSpanAttributes, eventAttributes, remoteParentContext, type TraceContext } from 'shared/telemetry/tracing';
+import { apiSpanNames, type CleanSpanAttributes, remoteParentContext, type TraceContext } from 'shared/telemetry/tracing';
 import { otel } from '#/lib/tracing';
 
-export { apiSpanNames as syncSpanNames, eventAttributes };
+export { apiSpanNames as syncSpanNames };
 
 const meter = otel.meterProvider.getMeter('app-sync');
 
@@ -27,6 +27,19 @@ export function startSyncSpan(name: string, attributes?: CleanSpanAttributes, pa
   }
   return span;
 }
+
+interface EventInput {
+  type: string;
+  subjectId?: string | null;
+  entityType?: EntityType | null;
+}
+
+/** The attributes of an event span; an absent subject or entity type reads `null`. */
+export const eventAttributes = (input: EventInput): CleanSpanAttributes => ({
+  'event.type': input.type,
+  'event.subject_id': input.subjectId ?? null,
+  'event.entity_type': input.entityType ?? null,
+});
 
 /** Counts one CDC message the activity bus distributes, by its entity type. */
 export const recordMessageReceived = (entityType: EntityType | 'unknown'): void => cdcMessagesReceived.add(1, { entity_type: entityType });

@@ -62,7 +62,7 @@ export const ltiToolGuard = xMiddleware(
   },
   async (ctx, next) => {
     const target = routeTarget(ctx);
-    const ref: ResourceRef = { face: 'api', tenantId: target.tenantId };
+    const ref: ResourceRef = { type: 'api', tenantId: target.tenantId };
     const jwt = bearerJwtFrom(ctx);
     if (!jwt) {
       ctx.header('WWW-Authenticate', bearerChallenge(ref));

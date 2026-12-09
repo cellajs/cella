@@ -5,7 +5,6 @@ import { baseDb } from '#/db/db';
 import { tenantReadById } from '#/db/tenant-transaction';
 import { homeChannelOf } from '#/db/utils/home-channel';
 import type { ActivityRow, ProductActivityEvent } from '#/lib/activity-bus';
-import type { NotificationSubjectRow } from '#/lib/module';
 import { toUser } from '#/modules/entities/stream/audiences';
 import { sendSignal } from '#/modules/entities/stream/send-signal';
 import type { NotificationKind } from '#/modules/notification/notification-kinds';
@@ -15,7 +14,12 @@ import {
   type NotificationInsert,
   type WrittenNotification,
 } from '#/modules/notification/notification-queries';
-import { findSubjectRows, getNotificationSource, type NotificationSource } from '#/modules/notification/notification-sources';
+import {
+  findSubjectRows,
+  getNotificationSource,
+  type NotificationSource,
+  type NotificationSubjectRow,
+} from '#/modules/notification/notification-sources';
 import { sendInstantEmails } from '#/modules/notification/operations/send-instant-emails';
 import { isPushSendConfigured, sendNotificationPush } from '#/modules/push/push-sender';
 import { findBoundHosts } from '#/permissions/bound-hosts';

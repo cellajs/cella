@@ -15,7 +15,12 @@ import type { UserMenuItem } from '~/modules/me/types';
 import { FoldingChevron } from '~/modules/navigation/menu-sheet/folding-chevron';
 import { menuListMotion } from '~/modules/navigation/menu-sheet/helpers/menu-list-motion';
 import { foldedToggleLabel, menuGroup } from '~/modules/navigation/menu-sheet/helpers/menu-rows';
-import { activeUnseenChannelIds, menuUnseenChannelIds } from '~/modules/navigation/menu-sheet/helpers/use-menu-item-unseen-count';
+import { useMenu } from '~/modules/navigation/menu-sheet/helpers/use-menu';
+import {
+  activeUnseenChannelIds,
+  menuUnseenChannelIds,
+  useOrganizationUnseenCounts,
+} from '~/modules/navigation/menu-sheet/helpers/use-menu-item-unseen-count';
 import { MenuSheetHiddenGroup } from '~/modules/navigation/menu-sheet/hidden-group';
 import { MenuSheetItemsList } from '~/modules/navigation/menu-sheet/items-list';
 import { MenuSheetItemsListEdit } from '~/modules/navigation/menu-sheet/items-list-edit';
@@ -24,6 +29,7 @@ import { closeNavSheet } from '~/modules/navigation/nav-sheet';
 import { useNavigationStore } from '~/modules/navigation/navigation-store';
 import { useUnseenCount } from '~/modules/seen/use-unseen-count';
 import { Button } from '~/modules/ui/button';
+import { useCurrentUser } from '~/modules/user/user-store';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 
@@ -148,17 +154,30 @@ function MenuSheetSectionButton({
 interface MenuSheetSectionProps {
   items: UserMenuItem[];
   options: MenuSectionOptions;
-  /** False for a lone section: collapsing it would hide the whole sheet. */
-  isCollapsible: boolean;
+  /** Only a section beside others collapses: collapsing a lone one would hide the whole sheet. */
+  hasSiblings?: boolean;
   organizationId?: string;
-  /** On a page of its own, the label is the page heading and the header does not stick. */
+  /** On a page of its own, the label is the page heading, the header does not stick and each row counts its organization's total. */
   surface?: 'sheet' | 'page';
   emptyState?: ReactNode;
+}
+
+export function MenuSheetSection(props: MenuSheetSectionProps) {
+  return props.surface === 'page' ? <PageSection {...props} /> : <SectionView {...props} />;
+}
+
+/** On a page, an organization row counts everything its menu sheet lists. */
+function PageSection(props: MenuSheetSectionProps) {
+  const { menu } = useMenu(useCurrentUser().id);
+  return <SectionView {...props} rowCounts={useOrganizationUnseenCounts(menu)} />;
+}
+
+interface SectionViewProps extends MenuSheetSectionProps {
   /** Unseen counts by row id, for rows that count nothing themselves. */
   rowCounts?: Map<string, number>;
 }
 
-export function MenuSheetSection({ items, options, isCollapsible, organizationId, surface = 'sheet', emptyState, rowCounts }: MenuSheetSectionProps) {
+function SectionView({ items, options, hasSiblings = false, organizationId, surface = 'sheet', emptyState, rowCounts }: SectionViewProps) {
   const { t } = useTranslation();
   const isMobile = useBreakpointBelow('sm', false);
   const setSectionOpen = useNavigationStore((state) => state.setSectionOpen);
@@ -172,7 +191,7 @@ export function MenuSheetSection({ items, options, isCollapsible, organizationId
   const isArchivedVisible = useNavigationStore((state) => state.activeSections?.[archivedSectionKey] ?? false);
   // Beside other sections the organization section starts collapsed: users seldom use it to navigate
   const isOpenByDefault = options.entityType !== 'organization';
-  const canCollapse = isCollapsible && options.collapsible !== false;
+  const canCollapse = hasSiblings && options.collapsible !== false;
   const isSectionVisible = useNavigationStore((state) => !canCollapse || (state.activeSections?.[options.entityType] ?? isOpenByDefault));
   const hiddenItems = items.filter((item) => menuGroup(item) === 'hidden');
   const hiddenCount = hiddenItems.length;
@@ -229,7 +248,7 @@ export function MenuSheetSection({ items, options, isCollapsible, organizationId
           ) : (
             <motion.ul key={options.entityType} {...menuListMotion}>
               {isEditing ? (
-                <MenuSheetItemsListEdit items={items} group="active" options={options} prepareHide={prepareHide} />
+                <MenuSheetItemsListEdit entityType={options.entityType} items={items} group="active" prepareHide={prepareHide} />
               ) : (
                 <MenuSheetItemsList entityType={options.entityType} items={items} group="active" rowCounts={rowCounts} />
               )}
@@ -240,11 +259,14 @@ export function MenuSheetSection({ items, options, isCollapsible, organizationId
                     isOpen={isHiddenVisible}
                     onToggle={handleToggleHidden}
                     count={hiddenCount}
-                    channelIds={isEditing ? undefined : hiddenItems.flatMap((item) => menuUnseenChannelIds(item, true))}
-                    dropItems={isEditing ? items : undefined}
+                    mode={
+                      isEditing
+                        ? { type: 'edit', dropItems: items }
+                        : { type: 'view', channelIds: hiddenItems.flatMap((item) => menuUnseenChannelIds(item, true)) }
+                    }
                   >
                     {isEditing ? (
-                      <MenuSheetItemsListEdit items={items} group="hidden" options={options} />
+                      <MenuSheetItemsListEdit entityType={options.entityType} items={items} group="hidden" />
                     ) : (
                       <MenuSheetItemsList entityType={options.entityType} items={items} group="hidden" rowCounts={rowCounts} />
                     )}
@@ -259,10 +281,12 @@ export function MenuSheetSection({ items, options, isCollapsible, organizationId
                     isOpen={isArchivedVisible}
                     onToggle={() => setSectionOpen(archivedSectionKey, !isArchivedVisible)}
                     count={archivedItems.length}
-                    channelIds={isEditing ? undefined : archivedItems.flatMap((item) => menuUnseenChannelIds(item, true))}
+                    mode={
+                      isEditing ? { type: 'edit' } : { type: 'view', channelIds: archivedItems.flatMap((item) => menuUnseenChannelIds(item, true)) }
+                    }
                   >
                     {isEditing ? (
-                      <MenuSheetItemsListEdit items={items} group="archived" options={options} />
+                      <MenuSheetItemsListEdit entityType={options.entityType} items={items} group="archived" />
                     ) : (
                       <MenuSheetItemsList entityType={options.entityType} items={items} group="archived" rowCounts={rowCounts} />
                     )}

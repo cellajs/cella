@@ -37,13 +37,7 @@ export function OpenApiSpecViewer() {
 
   return (
     <>
-      <JsonActions
-        url={openApiUrl}
-        data={data}
-        filename="openapi.json"
-        resourceName={t('c:docs.openapi_json')}
-        className="mb-2 w-full *:flex-1 sm:hidden"
-      />
+      <JsonActions data={data} className="mb-2 w-full *:flex-1 sm:hidden" />
 
       <div className="bg-background sticky top-0 z-10 -mt-2 mb-2 flex items-center gap-2 py-2 max-sm:flex-col">
         <SearchField
@@ -71,15 +65,14 @@ export function OpenApiSpecViewer() {
           <span>{isExpanded ? t('c:reset') : t('c:expand')}</span>
         </Button>
 
-        <JsonActions url={openApiUrl} data={data} filename="openapi.json" resourceName={t('c:docs.openapi_json')} className="max-sm:hidden" />
+        <JsonActions data={data} className="max-sm:hidden" />
       </div>
 
       <div className="bg-muted/30 overflow-x-auto rounded-lg p-4">
         <JsonViewer
           key={resetKey}
           value={data}
-          openapiMode="spec"
-          rootName={false}
+          openapi={{ mode: 'spec' }}
           enableClipboard
           searchText={searchText}
           showKeyQuotes={false}
@@ -92,16 +85,12 @@ export function OpenApiSpecViewer() {
 }
 
 interface JsonActionsProps {
-  url: string;
   /** Copied as JSON. */
   data: unknown;
-  filename: string;
-  /** Named in the copy toast. */
-  resourceName: string;
   className?: string;
 }
 
-function JsonActions({ url, data, filename, resourceName, className }: JsonActionsProps) {
+function JsonActions({ data, className }: JsonActionsProps) {
   const { t } = useTranslation();
 
   const { copyToClipboard, copied } = useCopyToClipboard();
@@ -109,10 +98,10 @@ function JsonActions({ url, data, filename, resourceName, className }: JsonActio
 
   const handleCopy = () => {
     copyToClipboard(JSON.stringify(data, null, 2));
-    toaster.success(t('c:success.copy_resource', { resource: resourceName }));
+    toaster.success(t('c:success.copy_resource', { resource: t('c:docs.openapi_json') }));
   };
 
-  const handleOpen = () => window.open(url, '_blank', 'noopener,noreferrer');
+  const handleOpen = () => window.open(openApiUrl, '_blank', 'noopener,noreferrer');
 
   return (
     <ButtonGroup className={className}>
@@ -134,7 +123,7 @@ function JsonActions({ url, data, filename, resourceName, className }: JsonActio
           className="flex-none"
           aria-label={t('c:docs.download_json')}
           disabled={isInProgress}
-          onClick={() => download(url, filename)}
+          onClick={() => download(openApiUrl, 'openapi.json')}
         >
           {isInProgress ? <Spinner size="sm" noDelay /> : <DownloadIcon />}
           <span className="max-lg:hidden">{t('c:download')}</span>

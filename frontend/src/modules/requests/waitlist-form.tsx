@@ -6,9 +6,9 @@ import { useTranslation } from 'react-i18next';
 import { zCreateRequestBody } from 'sdk/zod.gen';
 import type { z } from 'zod';
 import type { CallbackArgs } from '~/modules/common/data-table/types';
-import { dialoger } from '~/modules/common/dialoger/use-dialoger';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { NamedText } from '~/modules/common/named-text';
+import { useOverlayClose } from '~/modules/common/overlay-close';
 import { SuccessCheckmark } from '~/modules/common/success-checkmark';
 import { toaster, toastOffline } from '~/modules/common/toaster/toaster';
 import { useCreateRequestMutation } from '~/modules/requests/query';
@@ -20,9 +20,6 @@ import { defaultOnInvalid } from '~/utils/form-on-invalid';
 import { formResolver } from '~/utils/form-resolver';
 import { isTouchInteraction } from '~/utils/input-modality';
 
-/** @public Id of the pricing page's waitlist dialog; the pricing page repeats it as a literal. */
-export const waitlistDialogId = 'waitlist-form';
-
 const formSchema = zCreateRequestBody;
 
 type FormValues = z.infer<typeof formSchema>;
@@ -32,13 +29,14 @@ interface WaitlistFormProps {
   inputClassName?: string;
   buttonContent?: ReactNode;
   buttonSize?: ButtonProps['size'];
-  dialog?: boolean;
   className?: string;
   callback?: (args: CallbackArgs) => void;
 }
 
-export function WaitlistForm({ email, inputClassName, buttonContent, buttonSize, dialog: isDialog, callback, className }: WaitlistFormProps) {
+/** In an overlay, a sent request closes it; elsewhere the form shows where the request went. */
+export function WaitlistForm({ email, inputClassName, buttonContent, buttonSize, callback, className }: WaitlistFormProps) {
   const { t } = useTranslation();
+  const overlay = useOverlayClose();
   const [sentTo, setSentTo] = useState<string | null>(null);
 
   const { mutate: createRequest, isPending } = useCreateRequestMutation();
@@ -53,9 +51,9 @@ export function WaitlistForm({ email, inputClassName, buttonContent, buttonSize,
     // Every submission gets the same answer; an address with an account gets an email that points to sign-in.
     createRequest(body, {
       onSuccess: () => {
-        if (isDialog) {
+        if (overlay) {
           toaster.success(t('c:success.waitlist_request'));
-          dialoger.getState().remove(waitlistDialogId);
+          overlay.close();
         } else {
           setSentTo(body.email);
         }

@@ -11,10 +11,9 @@ import { useAuthStore } from '~/modules/auth/auth-store';
 import { LegalNotice } from '~/modules/auth/legal-notice';
 import { type ConditionalMediationResult, isConditionalMediationAvailable, startConditionalMediation } from '~/modules/auth/passkey-credentials';
 import { useNavigateAfterAuth } from '~/modules/auth/post-auth-redirect';
-import { useSendMagicLinkMutation } from '~/modules/auth/query';
+import { useOtherAccountInvitation, useSendMagicLinkMutation } from '~/modules/auth/query';
 import { SignUpDisabled } from '~/modules/auth/sign-up-disabled';
 import { EmailField, type EmailFormValues, emailFormSchema } from '~/modules/auth/steps/email-field';
-import type { TokenInvitation } from '~/modules/auth/types';
 import { useRestrictedMode } from '~/modules/auth/use-restricted-mode';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { toaster } from '~/modules/common/toaster/toaster';
@@ -26,8 +25,9 @@ import { formResolver } from '~/utils/form-resolver';
 const passkeyEnabled = isAuthMethodEnabled('passkey');
 const magicLinkEnabled = isAuthMethodEnabled('magic');
 
-export function SignInStep({ invitation }: { invitation?: TokenInvitation }) {
+export function SignInStep() {
   const { t } = useTranslation();
+  const invitation = useOtherAccountInvitation();
   const { email, resetAuthStore, setStep, inviteOtherAccount } = useAuthStore(
     useShallow((state) => ({
       email: state.email,

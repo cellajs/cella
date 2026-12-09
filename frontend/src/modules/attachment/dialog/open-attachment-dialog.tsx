@@ -1,10 +1,10 @@
 import { type ComponentProps, cloneElement, type ReactElement } from 'react';
-import { AttachmentsCarousel, type CarouselItemData } from '~/modules/attachment/attachments-carousel';
+import { AttachmentViewer, type CarouselItemData } from '~/modules/attachment/attachment-viewer';
 import { attachmentDialogId, attachmentDialogOptions } from '~/modules/attachment/dialog/params';
 import { dialoger, type TriggerRef } from '~/modules/common/dialoger/use-dialoger';
 import { fallbackContentRef } from '~/utils/fallback-content-ref';
 
-type OpenedViewer = ReactElement<ComponentProps<typeof AttachmentsCarousel>>;
+type OpenedViewer = ReactElement<ComponentProps<typeof AttachmentViewer>>;
 
 interface OpenAttachmentDialogParams {
   attachmentIndex: number;
@@ -14,7 +14,7 @@ interface OpenAttachmentDialogParams {
 
 /** Opens resolved attachments without URL state or deep linking; returns the viewer for `updateAttachmentDialog`. */
 export function openAttachmentDialog({ attachmentIndex, attachments, triggerRef }: OpenAttachmentDialogParams): OpenedViewer {
-  const viewer = <AttachmentsCarousel items={attachments} isDialog itemIndex={attachmentIndex} saveInSearchParams={false} />;
+  const viewer = <AttachmentViewer items={attachments} itemIndex={attachmentIndex} />;
   dialoger.getState().create(
     viewer,
     attachmentDialogOptions({

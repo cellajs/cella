@@ -28,8 +28,8 @@ vi.mock('shared', async (importOriginal) => {
     return wideRow({ entityType, id: row.id, fields: row, channelIds });
   };
   const checkAccess = (access: import('shared').Access, action: import('shared').EntityActionType, row: import('shared').RowToCheck) => {
-    const memberships = 'visitor' in access ? [] : access.bindings;
-    const allowed = getAllDecisions(policyMatrix, memberships, row, wideOverrides).can[action] && shared.scopeAllows(access, row.entityType, action);
+    const bindings = 'visitor' in access ? [] : access.bindings;
+    const allowed = getAllDecisions(policyMatrix, { bindings }, row, wideOverrides).can[action] && shared.scopeAllows(access, row.entityType, action);
     return { allowed, membership: null };
   };
   return { ...shared, rowToCheck, checkAccess };

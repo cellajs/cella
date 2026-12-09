@@ -74,7 +74,7 @@ export const upsertLtiContext = async (ctx: DbContext, { values, by }: { values:
 };
 
 /** A membership a launch or an import of an LTI context gave or found. */
-export interface LtiAdmission {
+export interface LtiContextMembership {
   id: string;
   /** True when this context made the membership, or took over a membership that another one brought along. */
   given: boolean;
@@ -86,7 +86,7 @@ const membershipIdsOf = (ctx: DbContext, userId: string) =>
 interface RecordLtiContextMembershipsOpts {
   contextId: string;
   userId: UserId;
-  admissions: LtiAdmission[];
+  memberships: LtiContextMembership[];
   /** True for a member list import: every row of the context for the person becomes `listed`. */
   listed: boolean;
   by: ActorId;
@@ -96,11 +96,14 @@ interface RecordLtiContextMembershipsOpts {
  * Records the memberships this context gives a person it admits; a membership given another way stays unrecorded.
  * Runs under the person's identity lock.
  */
-export const recordLtiContextMemberships = async (ctx: DbContext, { contextId, userId, admissions, listed, by }: RecordLtiContextMembershipsOpts) => {
+export const recordLtiContextMemberships = async (
+  ctx: DbContext,
+  { contextId, userId, memberships, listed, by }: RecordLtiContextMembershipsOpts,
+) => {
   const rows = ltiContextMembershipsTable;
-  const found = admissions.filter(({ given }) => !given).map(({ id }) => id);
+  const found = memberships.filter(({ given }) => !given).map(({ id }) => id);
   const recorded = found.length ? await ctx.var.db.selectDistinct({ id: rows.membershipId }).from(rows).where(inArray(rows.membershipId, found)) : [];
-  const ids = [...admissions.filter(({ given }) => given).map(({ id }) => id), ...recorded.map(({ id }) => id)];
+  const ids = [...memberships.filter(({ given }) => given).map(({ id }) => id), ...recorded.map(({ id }) => id)];
   if (!ids.length) return;
   // The application's clock, which the read that ends a row compares with.
   const at = getIsoDate();
@@ -171,18 +174,25 @@ interface RecordLtiImportOpts {
   id: string;
   readCount: number;
   issue: LtiImportIssue | null;
-  /** True when the platform refused: the membership address goes, until a launch names it again. */
-  forgetAddress?: boolean;
   /** The connection's service account, which the import writes as. */
   by: ActorId;
 }
 
+/** These refusals forget the member list address until a launch names it again. */
+const forgetsAddress = new Set<LtiImportIssue | null>(['scope_not_granted', 'members_refused']);
+
 /** Records a context's member import: when it ran, how many people it read and why it stopped short. */
-export const recordLtiImport = async (ctx: DbContext, { id, readCount, issue, forgetAddress, by }: RecordLtiImportOpts) => {
+export const recordLtiImport = async (ctx: DbContext, { id, readCount, issue, by }: RecordLtiImportOpts) => {
   const at = getIsoDate();
   await ctx.var.db
     .update(ltiContextsTable)
-    .set({ importRanAt: at, importReadCount: readCount, importIssue: issue, ...(forgetAddress && { membershipsUrl: null }), ...updateStamps(by, at) })
+    .set({
+      importRanAt: at,
+      importReadCount: readCount,
+      importIssue: issue,
+      ...(forgetsAddress.has(issue) && { membershipsUrl: null }),
+      ...updateStamps(by, at),
+    })
     .where(eq(ltiContextsTable.id, id));
 };
 

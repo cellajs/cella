@@ -5,13 +5,13 @@ import { type TriggerRef, withDefaults } from '~/modules/common/overlay-store-he
 type DropdownKind = 'menu' | 'panel';
 
 export type DropdownData = {
-  id: number | string;
-  triggerId: string;
+  id: string;
+  /** Pressing this trigger again closes the dropdown. */
   triggerRef: TriggerRef;
   align?: 'start' | 'center' | 'end';
   /** 'menu' is Base UI's Menu with arrow keys and typeahead; 'panel' (default) is a Popover with a focus trap. */
   kind?: DropdownKind;
-  /** Bypass the 300ms "reopen with same triggerId" guard, for openers with no click to debounce. */
+  /** Bypasses the 300ms guard against a reopen from the same trigger, for openers with no click to debounce. */
   programmatic?: boolean;
   /** Merged onto a 'menu' popup only. */
   popupClassName?: string;
@@ -37,12 +37,12 @@ const doneDuration = 1400;
 
 interface DropdownStoreState {
   dropdown: InternalDropdown | null;
-  lastRemovedTriggerId: string | null;
+  lastRemovedTrigger: HTMLElement | null;
   lastRemovedAt: number;
   /** The trigger and confirmation label of a dropdown action that worked, e.g. a copy. */
   done: { trigger: HTMLElement; label: string; open: boolean; key: number } | null;
 
-  create: (content: ReactNode, data: DropdownData) => string | number;
+  create: (content: ReactNode, data: DropdownData) => string;
   update: (updates: Partial<InternalDropdown>) => void;
   /** Shows `content` in the open dropdown; `back` returns to the content it replaced. */
   push: (content: ReactNode) => void;
@@ -73,37 +73,37 @@ function markDone(trigger: HTMLElement, label: string) {
 
 export const useDropdowner = create<DropdownStoreState>((set, get) => ({
   dropdown: null,
-  lastRemovedTriggerId: null,
+  lastRemovedTrigger: null,
   lastRemovedAt: 0,
   done: null,
 
   create: (content, data) => {
     const current = get().dropdown;
+    const trigger = data.triggerRef.current;
 
     endDone();
     current?.triggerRef.current?.removeAttribute('data-dropdowner-active');
 
-    if (current?.triggerId === data.triggerId) {
+    if (trigger && current?.triggerRef.current === trigger) {
       get().remove();
       return data.id;
     }
 
     // Suppress click-trigger reopen races immediately after dismissal
     if (!data.programmatic) {
-      const { lastRemovedTriggerId, lastRemovedAt } = get();
-      if (lastRemovedTriggerId === data.triggerId && Date.now() - lastRemovedAt < 300) {
-        set({ lastRemovedTriggerId: null });
+      const { lastRemovedTrigger, lastRemovedAt } = get();
+      if (trigger && lastRemovedTrigger === trigger && Date.now() - lastRemovedAt < 300) {
+        set({ lastRemovedTrigger: null });
         return data.id;
       }
     }
 
-    data.triggerRef.current?.setAttribute('data-dropdowner-active', '');
+    trigger?.setAttribute('data-dropdowner-active', '');
 
     // Blur active element to prevent aria-hidden conflict when modal sets aria-hidden on ancestors
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 
     const defaults: Pick<InternalDropdown, 'align' | 'kind'> = { align: 'start', kind: 'panel' };
-    const trigger = data.triggerRef.current;
     const triggerLabel = trigger?.getAttribute('aria-label') || trigger?.textContent?.trim() || undefined;
     set({ dropdown: { ...withDefaults(defaults, data), content, history: [], triggerLabel, key: Date.now() } });
     current?.onClose?.();
@@ -135,7 +135,7 @@ export const useDropdowner = create<DropdownStoreState>((set, get) => ({
   remove: () => {
     const current = get().dropdown;
     current?.triggerRef.current?.removeAttribute('data-dropdowner-active');
-    set({ dropdown: null, lastRemovedTriggerId: current?.triggerId ?? null, lastRemovedAt: Date.now() });
+    set({ dropdown: null, lastRemovedTrigger: current?.triggerRef.current ?? null, lastRemovedAt: Date.now() });
     current?.onClose?.();
   },
 

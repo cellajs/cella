@@ -99,11 +99,9 @@ function applyServerRows(entityType: ProductEntityType, rows: RowBase[], organiz
     writeKeepingMark<RowBase>(keys.detail.byId(row.id), (old) => old && { ...old, ...guarded });
   }
 
-  const { seen, spliced, sawFilteredList } = spliceRowsIntoLists(entityType, organizationId, [...tombstones, ...live], {
-    isRemoved: isTombstone,
-    removeOnParentChannelChange: true,
-    rowFor: (entity, cachedItem) => guardYjsOwnedFields(entityType, entity, cachedItem ?? references.get(entity.id)),
-  });
+  const { seen, spliced, sawFilteredList } = spliceRowsIntoLists(entityType, organizationId, [...tombstones, ...live], (entity, cachedItem) =>
+    guardYjsOwnedFields(entityType, entity, cachedItem ?? references.get(entity.id)),
+  );
 
   // A new row that no list takes stays invisible; the cause is a home list cached outside `keys.list.home`.
   if (!sawFilteredList) {

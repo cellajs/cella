@@ -3,7 +3,7 @@ import type { Organization } from 'sdk';
 import { appConfig } from 'shared';
 import type { CallbackArgs } from '~/modules/common/data-table/types';
 import { ToolCard } from '~/modules/common/tool-card';
-import { DeleteToolCard } from '~/modules/entities/channel-settings-tools';
+import { DeleteToolCard, HideForMe } from '~/modules/entities/channel-settings-tools';
 import { DeleteChannels } from '~/modules/entities/delete-channels';
 import { TabsArrangementCard } from '~/modules/entities/tabs-arrangement-card';
 import { deleteOrganizations, useOrganizationUpdateMutation } from '~/modules/organization/query';
@@ -35,7 +35,7 @@ function useSlugChangeCallback(organization: EnrichedOrganization) {
 export function OrganizationGeneralCard({ organization }: OrganizationCardProps) {
   const callback = useSlugChangeCallback(organization);
   return (
-    <ToolCard label="c:general" unsaved id="update-organization">
+    <ToolCard label="c:general" formContainerId="update-organization">
       <UpdateOrganizationForm organization={organization} callback={callback} />
     </ToolCard>
   );
@@ -44,7 +44,7 @@ export function OrganizationGeneralCard({ organization }: OrganizationCardProps)
 export function OrganizationDetailsCard({ organization }: OrganizationCardProps) {
   const callback = useSlugChangeCallback(organization);
   return (
-    <ToolCard label="c:details" unsaved id="update-organization-details">
+    <ToolCard label="c:details" formContainerId="update-organization-details">
       <UpdateOrganizationDetailsForm organization={organization} callback={callback} />
     </ToolCard>
   );
@@ -65,9 +65,6 @@ export function OrganizationDeleteCard({ organization }: OrganizationCardProps) 
 
   return (
     <DeleteToolCard
-      name={organization.name}
-      resource="c:organization"
-      dialogId="delete-organization"
       channel={organization}
       notice="c:delete_organization_notice.text"
       values={{ days: appConfig.retention.deletedTenantDays }}
@@ -75,12 +72,11 @@ export function OrganizationDeleteCard({ organization }: OrganizationCardProps) 
         <DeleteChannels
           channels={[organization]}
           send={deleteOrganizations}
-          resource="c:organization"
-          callback={({ status }) => {
-            if (status === 'success') navigate({ to: appConfig.defaultRedirectPath, replace: true });
-          }}
+          onDeleted={() => navigate({ to: appConfig.defaultRedirectPath, replace: true })}
         />
       )}
-    />
+    >
+      <HideForMe channel={organization} />
+    </DeleteToolCard>
   );
 }

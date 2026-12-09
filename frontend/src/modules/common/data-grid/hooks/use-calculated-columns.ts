@@ -2,17 +2,7 @@ import { useMemo } from 'react';
 import { renderValue } from '../cell-renderers';
 import { selectColumnKey } from '../columns';
 import { renderHeaderCell } from '../render-header-cell';
-import type {
-  ActiveModes,
-  BreakpointKey,
-  CalculatedColumn,
-  Column,
-  ColumnMergeRule,
-  ColumnWidth,
-  DefaultColumnOptions,
-  MergedSlot,
-  TileSide,
-} from '../types';
+import type { ActiveModes, BreakpointKey, CalculatedColumn, Column, ColumnMergeRule, ColumnWidth, MergedSlot, TileSide } from '../types';
 import { breakpointOrder, clampColumnWidth, resolveMergeRule, resolveModeOverrides, warnInvalidMergeRule } from '../utils/grid-utils';
 
 type MutableCalculatedColumn<R, SR> = { -readonly [P in keyof CalculatedColumn<R, SR>]: CalculatedColumn<R, SR>[P] };
@@ -25,7 +15,6 @@ const defaultActiveModes: ActiveModes = { compact: false, mobile: false };
 
 interface CalculatedColumnsArgs<R, SR> {
   rawColumns: readonly Column<R, SR>[];
-  defaultColumnOptions: DefaultColumnOptions<R, SR> | undefined | null;
   getColumnWidth: (column: CalculatedColumn<R, SR>) => ColumnWidth;
   currentBreakpoint?: BreakpointKey;
   activeModes?: ActiveModes;
@@ -33,19 +22,10 @@ interface CalculatedColumnsArgs<R, SR> {
 
 export function useCalculatedColumns<R, SR>({
   rawColumns,
-  defaultColumnOptions,
   getColumnWidth,
   currentBreakpoint = 'lg',
   activeModes = defaultActiveModes,
 }: CalculatedColumnsArgs<R, SR>) {
-  const defaultWidth = defaultColumnOptions?.width ?? defaultColumnWidth;
-  const defaultMinWidth = defaultColumnOptions?.minWidth ?? defaultColumnMinWidth;
-  const defaultMaxWidth = defaultColumnOptions?.maxWidth ?? undefined;
-  const defaultRenderCell = defaultColumnOptions?.renderCell ?? renderValue;
-  const defaultRenderHeaderCell = defaultColumnOptions?.renderHeaderCell ?? renderHeaderCell;
-  const defaultSortable = defaultColumnOptions?.sortable ?? false;
-  const defaultResizable = defaultColumnOptions?.resizable ?? false;
-
   // Resizing is of no use on touch devices.
   const isMobile = currentBreakpoint === 'xs' || currentBreakpoint === 'sm';
 
@@ -85,20 +65,20 @@ export function useCalculatedColumns<R, SR>({
       if (mergeRule == null && !isVisibleAtBreakpoint(rawColumn)) continue;
 
       const overrides = resolveModeOverrides(rawColumn, activeModes);
-      const sortable = rawColumn.sortable ?? defaultSortable;
-      const minWidth = overrides.minWidth ?? rawColumn.minWidth ?? defaultMinWidth;
+      const sortable = rawColumn.sortable ?? false;
+      const minWidth = overrides.minWidth ?? rawColumn.minWidth ?? defaultColumnMinWidth;
 
       const column: MutableCalculatedColumn<R, SR> = {
         ...rawColumn,
         idx: 0,
         focusable: rawColumn.focusable ?? true,
-        width: overrides.width ?? rawColumn.width ?? defaultWidth,
+        width: overrides.width ?? rawColumn.width ?? defaultColumnWidth,
         minWidth: rawColumn.icon && sortable ? Math.max(minWidth, sortableIconMinWidth) : minWidth,
-        maxWidth: overrides.maxWidth ?? rawColumn.maxWidth ?? defaultMaxWidth,
+        maxWidth: overrides.maxWidth ?? rawColumn.maxWidth ?? undefined,
         sortable,
-        resizable: isMobile ? false : (rawColumn.resizable ?? defaultResizable),
-        renderCell: rawColumn.renderCell ?? defaultRenderCell,
-        renderHeaderCell: rawColumn.renderHeaderCell ?? defaultRenderHeaderCell,
+        resizable: isMobile ? false : (rawColumn.resizable ?? false),
+        renderCell: rawColumn.renderCell ?? renderValue,
+        renderHeaderCell: rawColumn.renderHeaderCell ?? renderHeaderCell,
       };
 
       if (mergeRule != null) slotColumns.push({ column, rule: mergeRule });
@@ -141,19 +121,7 @@ export function useCalculatedColumns<R, SR>({
     }
 
     return columns;
-  }, [
-    rawColumns,
-    defaultWidth,
-    defaultMinWidth,
-    defaultMaxWidth,
-    defaultRenderCell,
-    defaultRenderHeaderCell,
-    defaultResizable,
-    defaultSortable,
-    currentBreakpoint,
-    isMobile,
-    activeModes,
-  ]);
+  }, [rawColumns, currentBreakpoint, isMobile, activeModes]);
 
   const templateColumns = useMemo((): readonly string[] => {
     const templateColumns: string[] = [];

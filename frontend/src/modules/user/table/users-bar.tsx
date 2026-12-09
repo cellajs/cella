@@ -17,7 +17,7 @@ import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
 type UsersTableBarProps = BaseTableBarProps<BaseUser, UsersRouteSearchParams>;
 
-export function UsersTableBar({ selected, queryKey, searchVars, setSearch, columns, setColumns, clearSelection }: UsersTableBarProps) {
+export function UsersTableBar({ selected, queryKey, searchVars, setSearch, columnState, clearSelection }: UsersTableBarProps) {
   const { t } = useTranslation();
 
   const total = useListQueryTotal(queryKey);
@@ -49,8 +49,7 @@ export function UsersTableBar({ selected, queryKey, searchVars, setSearch, colum
     chips: [...roleFilters.chips, ...(includesAnonymous ? [{ key: 'anonymous', label: anonymousOption.label, onRemove: toggleAnonymous }] : [])],
   };
 
-  const openInvite = (triggerRef: TriggerRef) =>
-    openInviteDialog({ description: t('c:invite_users.text'), triggerRef, containerRef: inviteContainerRef });
+  const openInvite = (triggerRef: TriggerRef) => openInviteDialog({ triggerRef, containerRef: inviteContainerRef });
 
   const confirmDelete = () =>
     openDeleteDialog({
@@ -58,7 +57,7 @@ export function UsersTableBar({ selected, queryKey, searchVars, setSearch, colum
       triggerRef: deleteButtonRef,
       resource: 'c:user',
       count: selected.length,
-      content: <DeleteUsers users={selected} callback={clearSelection} />,
+      content: <DeleteUsers users={selected} onDeleted={clearSelection} />,
       description: (
         <NamedText
           i18nKey="c:confirm.delete_resource"
@@ -73,7 +72,7 @@ export function UsersTableBar({ selected, queryKey, searchVars, setSearch, colum
   return (
     <TableBarShell
       {...barFilters}
-      {...{ searchVars, total, columns, setColumns }}
+      {...{ searchVars, total, columnState }}
       label="c:user"
       searchName="userSearch"
       action={{ icon: UserRoundPlusIcon, label: t('c:invite'), onClick: openInvite }}

@@ -1,5 +1,4 @@
 import { type Context, ROOT_CONTEXT, TraceFlags, trace } from '@opentelemetry/api';
-import type { EntityType } from '../../../types.ts';
 
 /** No undefined values. */
 export type CleanSpanAttributes = Record<string, string | number | boolean | null>;
@@ -109,44 +108,4 @@ export function computeSpanStats(spans: SpanData[]): SpanStats {
   for (const [prefix, { sum, count }] of Object.entries(durations)) avgDurationMs[prefix] = Math.round(sum / count);
 
   return { total: spans.length, byPrefix, avgDurationMs, errorCount };
-}
-
-export interface CdcInput {
-  lsn: string;
-  tag?: string;
-  table?: string;
-}
-
-/** The attributes of a CDC span; an absent tag or table reads `'unknown'`. */
-export function cdcAttributes(input: CdcInput): CleanSpanAttributes {
-  return { 'cdc.lsn': input.lsn, 'cdc.tag': input.tag ?? 'unknown', 'cdc.table': input.table ?? 'unknown' };
-}
-
-export interface ActivityInput {
-  type: string;
-  /** Null for a security event, which changes no row. */
-  action: string | null;
-  subjectId?: string | null;
-  entityType?: EntityType | null;
-}
-
-/** The attributes of an activity span; an absent subject reads `'unknown'`, an absent entity type `null`. */
-export function activityAttributes(input: ActivityInput): CleanSpanAttributes {
-  return {
-    'activity.type': input.type,
-    'activity.action': input.action,
-    'activity.subject_id': input.subjectId ?? 'unknown',
-    'activity.entity_type': input.entityType ?? null,
-  };
-}
-
-export interface EventInput {
-  type: string;
-  subjectId?: string | null;
-  entityType?: EntityType | null;
-}
-
-/** The attributes of an event span; an absent subject or entity type reads `null`. */
-export function eventAttributes(input: EventInput): CleanSpanAttributes {
-  return { 'event.type': input.type, 'event.subject_id': input.subjectId ?? null, 'event.entity_type': input.entityType ?? null };
 }

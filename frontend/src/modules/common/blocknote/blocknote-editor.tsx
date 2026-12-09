@@ -53,7 +53,7 @@ import { type DocumentFill, documentGuardExtension } from '~/modules/common/bloc
 import { EditorStatus } from '~/modules/common/blocknote/editor-status';
 import { findClickedMediaBlockId, getParsedContent } from '~/modules/common/blocknote/helpers/blocknote-helpers';
 import { openAttachment } from '~/modules/common/blocknote/helpers/open-attachment';
-import { pastedTextMaxLines as defaultPastedTextMaxLines } from '~/modules/common/blocknote/helpers/pasted-text';
+import { pastedTextMaxLines } from '~/modules/common/blocknote/helpers/pasted-text';
 import { shadCNComponents } from '~/modules/common/blocknote/helpers/shad-cn';
 import { isToggleStoredOpen, notifyToggleStates, toggleBlockId, toggleButtonSelector } from '~/modules/common/blocknote/helpers/toggle-state';
 import { useEditorKeyboard } from '~/modules/common/blocknote/hooks/use-editor-keyboard';
@@ -68,7 +68,7 @@ import { undoSelectionExtension } from '~/modules/common/blocknote/undo-selectio
 import type { DocumentHold } from '~/modules/common/yjs/yjs-connections';
 import { useUIStore } from '~/modules/ui/ui-store';
 import { userStore } from '~/modules/user/user-store';
-import { getRouter } from '~/routes/-router-instance';
+import { subscribeBeforeLoad } from '~/routes/-router-instance';
 import { cn } from '~/utils/cn';
 import { onPageHide } from '~/utils/on-page-hide';
 
@@ -156,8 +156,7 @@ export function BlockNote({
   id,
   className,
   defaultValue = '',
-  trailingBlock = true,
-  clickOpensPreview,
+  trailingBlock = false,
   dense = false,
   headingLevels = [1, 2, 3],
   editable = true,
@@ -166,15 +165,12 @@ export function BlockNote({
   slashMenu = true,
   formattingToolbar = true,
   excludeBlockTypes,
-  excludeMediaBlockTypes,
   titlePlaceholder,
   ariaLabel,
   extensions,
   members,
-  media,
-  zipName,
-  documentKey,
-  pastedTextMaxLines = defaultPastedTextMaxLines,
+  files,
+  upload: givenUpload,
   commitOnEveryChange = false,
   collaboration,
   contentApiRef,
@@ -184,7 +180,6 @@ export function BlockNote({
   onEscape,
   onCmdEnter,
   onFocus,
-  onBeforeLoad,
 }: BlockNoteProps) {
   const mode = useUIStore((state) => state.mode);
   const isMobile = useBreakpointBelow('sm');
@@ -193,23 +188,21 @@ export function BlockNote({
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Without an upload, no media block is offered: BlockNote's panel only embeds a URL, which the media grammar refuses.
-  const upload = appConfig.has.uploads ? media?.upload : undefined;
-  const uploadingMedia: UploadingMedia | undefined = media && upload ? { ...media, upload } : undefined;
-  // A boolean, not `upload`: a host builds its media anew per render, and a new object would rebuild the menus' items.
+  const upload = appConfig.has.uploads ? givenUpload : undefined;
+  const uploadingMedia: UploadingMedia | undefined =
+    files && upload ? { organizationId: files.organizationId, tenantId: files.tenantId, upload } : undefined;
+  // A boolean, not `upload`: a host builds its upload anew per render, and a new object would rebuild the menus' items.
   const canUpload = !!upload;
-  const allowedBlockTypes = blockTypes.filter((type) =>
-    isMediaBlockType(type)
-      ? canUpload && !excludeMediaBlockTypes?.includes(type)
-      : (type !== 'linkCard' || appConfig.has.linkCards) && !excludeBlockTypes?.includes(type),
+  const allowedBlockTypes = blockTypes.filter(
+    (type) => !excludeBlockTypes?.includes(type) && (isMediaBlockType(type) ? canUpload : type !== 'linkCard' || appConfig.has.linkCards),
   );
 
   // Pasted or dropped files and long pastes become attachment rows; a mode without rows leaves files to the dialog.
   const getAttachmentMedia = useLatestCallback(() => (isAttachmentMedia(uploadingMedia) ? uploadingMedia : undefined));
-  const getPastedTextMaxLines = useLatestCallback(() => pastedTextMaxLines);
-  const getMediaOrganizationId = useLatestCallback(() => media?.organizationId);
+  const getMediaOrganizationId = useLatestCallback(() => files?.organizationId);
   // The API reads a card in the document's organization, which only a document of a tenant has.
   const getLinkCardScope = useLatestCallback(() =>
-    allowedBlockTypes.includes('linkCard') && media?.tenantId ? { tenantId: media.tenantId, organizationId: media.organizationId } : undefined,
+    allowedBlockTypes.includes('linkCard') && files?.tenantId ? { tenantId: files.tenantId, organizationId: files.organizationId } : undefined,
   );
 
   // Parse initial content once at creation time so the undo history starts clean
@@ -236,12 +229,12 @@ export function BlockNote({
       ...(appConfig.has.linkCards ? [linkCardPasteExtension({ getScope: getLinkCardScope })] : []),
     ],
     // Created once with the editor, but a host's `persist` changes per render: media and the limit are read per paste.
-    pasteHandler: (context: PasteContext) => pasteByKind(context, getAttachmentMedia(), getPastedTextMaxLines()),
+    pasteHandler: (context: PasteContext) => pasteByKind(context, getAttachmentMedia(), pastedTextMaxLines),
     dropCursor: { hooks: { computeDropPosition: fileGroupDropPosition } },
     // Tiptap's mark paste rules are looser than Markdown (`a * b * c` loses its stars); only its link rule stays.
     _tiptapOptions: { enablePasteRules: ['link'] },
     // The org context is the fallback for a reference whose attachment is not cached.
-    resolveFileUrl: (ref: string) => resolveBlockNoteFileRef(ref, { tenantId: media?.tenantId, organizationId: media?.organizationId }),
+    resolveFileUrl: (ref: string) => resolveBlockNoteFileRef(ref, { tenantId: files?.tenantId, organizationId: files?.organizationId }),
     ...(ariaLabel && { domAttributes: { editor: { 'aria-label': ariaLabel } } }),
   };
 
@@ -271,15 +264,15 @@ export function BlockNote({
   useEffect(() => setPresenceLive(editor, presenceLive), [editor, presenceLive]);
 
   // The same context `resolveFileUrl` passes, for signing a file whose row is not cached
-  const mediaTenantId = media?.tenantId;
-  const mediaOrganizationId = media?.organizationId;
+  const mediaTenantId = files?.tenantId;
+  const mediaOrganizationId = files?.organizationId;
   useEffect(() => {
     editor
       .getExtension(fileGroupExtension)
       ?.store.setState((state) => ({ ...state, media: { tenantId: mediaTenantId, organizationId: mediaOrganizationId }, showsAllTiles: editable }));
   }, [editor, mediaTenantId, mediaOrganizationId, editable]);
 
-  const checkUntrustedMedia = useUntrustedMediaWarning({ organizationId: media?.organizationId }, collaborative);
+  const checkUntrustedMedia = useUntrustedMediaWarning({ organizationId: files?.organizationId }, collaborative);
 
   // Escape and blur both commit the same document; the second call is skipped.
   const lastCommittedRef = useRef<string | null>(null);
@@ -355,6 +348,12 @@ export function BlockNote({
     };
   }, [editable, commitOnEveryChange, commit]);
 
+  // Back, forward and a programmatic navigation blur nothing: a changed standalone document commits as the next route loads.
+  useEffect(() => {
+    if (!editable || commitOnEveryChange || collaborative) return;
+    return subscribeBeforeLoad(() => commit());
+  }, [editable, commitOnEveryChange, collaborative, commit]);
+
   // Once the document was focused, its cursor says where new files go.
   const hasFocusedRef = useRef(false);
   const addFiles = useLatestCallback(() => {
@@ -420,11 +419,6 @@ export function BlockNote({
     notifyEditorReady();
   }, [editor]);
 
-  const notifyBeforeLoad = useEffectEvent(() => {
-    if (touchedRef.current) onBeforeLoad?.(editor);
-  });
-  const hasOnBeforeLoad = !!onBeforeLoad;
-
   const handleBlur = useSmartBlur({
     editor,
     containerRef,
@@ -442,7 +436,7 @@ export function BlockNote({
   const handleClick: MouseEventHandler = (event) => {
     // The arrow's own handler stored the toggle's state before this runs; static renders follow that state.
     if (event.target instanceof Element && event.target.closest(toggleButtonSelector)) notifyToggleStates();
-    if (!clickOpensPreview) return;
+    if (!files?.opensPreview) return;
 
     // While editing, only a direct hit on the media opens the carousel; read-only also opens wrapped file blocks.
     const blockId = findClickedMediaBlockId(event.target, { includeWrapped: !editable });
@@ -451,11 +445,6 @@ export function BlockNote({
     event.preventDefault();
     openAttachment(editor, blockId, containerRef);
   };
-
-  useEffect(() => {
-    if (!hasOnBeforeLoad || !editable) return;
-    return getRouter().subscribe('onBeforeLoad', () => notifyBeforeLoad());
-  }, [hasOnBeforeLoad, editable]);
 
   const editorElement = (
     <BlockNoteView
@@ -485,7 +474,7 @@ export function BlockNote({
 
       <MentionMenu members={members} editor={editor} />
 
-      <FileGroupFooters editor={editor} canAdd={editable && !!upload} zipName={zipName} documentKey={documentKey} />
+      <FileGroupFooters editor={editor} canAdd={editable && !!upload} zipName={files?.zipName} documentKey={files?.documentKey} />
 
       <EmojiPickerController triggerCharacter=":" minQueryLength={1} />
 

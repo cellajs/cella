@@ -6,6 +6,7 @@ import { SelectRoleRadio } from '~/modules/common/form-fields/select-role-radio'
 
 /** The organization's default role, `member` in the template; an app may give it another name. */
 const memberRole = hierarchy.getDefaultRole('organization');
+const options = hierarchy.getRoles('organization');
 
 const meta = { title: 'common/SelectRoleRadio', component: SelectRoleRadio, tags: ['autodocs'], parameters: { layout: 'centered' } } satisfies Meta<
   typeof SelectRoleRadio
@@ -18,11 +19,12 @@ export const Empty: Story = {
   args: {
     value: undefined,
     onChange: () => {},
+    options,
   },
   render: function Render() {
     const [value, setValue] = useState<EntityRole | undefined>(undefined);
 
-    return <SelectRoleRadio value={value} onChange={setValue} />;
+    return <SelectRoleRadio value={value} onChange={setValue} options={options} />;
   },
 };
 
@@ -30,11 +32,12 @@ export const Selected: Story = {
   args: {
     value: 'admin',
     onChange: () => {},
+    options,
   },
   render: function Render() {
     const [value, setValue] = useState<EntityRole | undefined>('admin');
 
-    return <SelectRoleRadio value={value} onChange={setValue} />;
+    return <SelectRoleRadio value={value} onChange={setValue} options={options} />;
   },
 };
 
@@ -42,6 +45,7 @@ export const WrappedLayout: Story = {
   args: {
     value: memberRole,
     onChange: () => {},
+    options,
     className: 'flex-wrap items-start gap-3',
   },
   render: function Render() {
@@ -49,7 +53,7 @@ export const WrappedLayout: Story = {
 
     return (
       <div className="w-72 rounded-lg border p-4">
-        <SelectRoleRadio value={value} onChange={setValue} className="flex-wrap items-start gap-3" />
+        <SelectRoleRadio value={value} onChange={setValue} options={options} className="flex-wrap items-start gap-3" />
       </div>
     );
   },
@@ -61,11 +65,12 @@ export const ShouldSelectRole: Story = {
   args: {
     value: undefined,
     onChange: () => {},
+    options,
   },
   render: function Render() {
     const [value, setValue] = useState<EntityRole | undefined>(undefined);
 
-    return <SelectRoleRadio value={value} onChange={setValue} />;
+    return <SelectRoleRadio value={value} onChange={setValue} options={options} />;
   },
   play: async ({ canvas, step }) => {
     const consoleError = spyOn(console, 'error');

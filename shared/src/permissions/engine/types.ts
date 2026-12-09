@@ -1,5 +1,4 @@
 import type { ChannelEntityType, EntityActionType, EntityIdColumns, EntityRole, EntityType } from '../../../types.ts';
-import type { ProductBinding } from '../../config-builder/types.ts';
 import type { VisitorViews } from '../visitor-views.ts';
 import type { HierarchyOverrides } from './resolve-hierarchy.ts';
 
@@ -24,9 +23,16 @@ export type RowToCheck = {
   channelIds: AncestorChannelIds;
   /** This row's fields that row conditions read: row-local rules let the JS check, SQL and stream dispatch agree. */
   fields?: Record<string, unknown>;
-  /** Client-only: a served row without `publishedAt` reads as published; drafts are served only to their readers. */
-  served?: true;
 };
+
+/** One actor's inputs to a decision; a visitor holds no bindings and no `actorId`. */
+export interface EngineAccess<T extends Binding = Binding> {
+  bindings: T[];
+  /** A user or service account id, read by the `own` condition. */
+  actorId?: string;
+  /** The share code a visitor presents, read by the `shared` condition; never set beside `actorId`. */
+  shareCode?: string;
+}
 
 export interface PermissionDecision<T extends Binding = Binding> {
   can: Record<EntityActionType, boolean>;
@@ -35,12 +41,6 @@ export interface PermissionDecision<T extends Binding = Binding> {
 }
 
 export interface PermissionCheckOptions extends HierarchyOverrides {
-  /** Acting actor id (a user or a service account). Required by `own` conditions. */
-  actorId?: string;
   /** Types a visitor reads with a row's share code; the `checkAccess*` wrappers inject the configured ones. */
   visitorViews?: VisitorViews;
-  /** The share code a visitor presents, read by the `shared` condition; never set beside `actorId`. */
-  shareCode?: string;
-  /** Product bindings, the app's own when absent; a bound row is refused here and decided through its host row. */
-  productBindings?: readonly ProductBinding[];
 }

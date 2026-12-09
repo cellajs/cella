@@ -18,6 +18,6 @@ export function SwitchedOffBadge({ enabledBy, className }: { enabledBy?: ConfigS
   );
 }
 
-export function StruckText({ struck, children }: { struck?: boolean; children: ReactNode }) {
+export function StruckText({ struck, children }: { struck: boolean; children: ReactNode }) {
   return <span className={cn(struck && 'text-muted-foreground line-through')}>{children}</span>;
 }

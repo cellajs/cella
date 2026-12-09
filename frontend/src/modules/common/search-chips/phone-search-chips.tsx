@@ -37,8 +37,7 @@ export function PhoneSearchChips({
   onSearchEnd,
   fold,
   syntax,
-  compactOnPhone,
-  edgeless,
+  wide,
   className,
 }: SearchChipsFieldProps) {
   const { t } = useTranslation();
@@ -136,7 +135,7 @@ export function PhoneSearchChips({
 
   return (
     <>
-      {compactOnPhone && !hasChips ? (
+      {!wide && !hasChips ? (
         <Button
           ref={triggerRef}
           variant="outline"
@@ -150,13 +149,7 @@ export function PhoneSearchChips({
           <SearchIcon />
         </Button>
       ) : (
-        <div
-          className={cn(
-            'border-input relative flex h-10 min-w-0 grow items-center gap-2 rounded-md border pl-1.5',
-            edgeless && 'edgeless',
-            className,
-          )}
-        >
+        <div className={cn('border-input edgeless relative flex h-10 min-w-0 grow items-center gap-2 rounded-md border pl-1.5', className)}>
           <button
             ref={triggerRef}
             type="button"
@@ -257,9 +250,8 @@ export function PhoneSearchChips({
                   enterKeyHint="search"
                   value={draft}
                   onKeyDown={handleKeyDown}
-                  className="h-12 text-base"
-                  size="lg"
-                  wrapClassName="h-12 min-w-0 flex-1 border-b-0 pl-(--search-icon-start)"
+                  className="text-base"
+                  wrapClassName="pl-(--search-icon-start)"
                 />
                 {/* The modal dialog hides the bar's own count */}
                 <span role="status" className="sr-only">

@@ -23,12 +23,7 @@ interface ThemeItem {
   separator?: boolean;
 }
 
-interface UserThemeProps {
-  buttonClassName?: string;
-  tooltip?: boolean;
-}
-
-export function UserTheme({ buttonClassName, tooltip }: UserThemeProps) {
+export function UserTheme({ className }: { className?: string }) {
   const { t } = useTranslation();
   const mode = useUIStore((state) => state.mode);
   const setMode = useUIStore((state) => state.setMode);
@@ -101,7 +96,6 @@ export function UserTheme({ buttonClassName, tooltip }: UserThemeProps) {
       </div>,
       {
         id: 'user-theme',
-        triggerId: 'user-theme-trigger',
         triggerRef,
         kind: 'menu',
       },
@@ -109,12 +103,12 @@ export function UserTheme({ buttonClassName, tooltip }: UserThemeProps) {
   };
 
   return (
-    <TooltipButton toolTipContent={label} disabled={!tooltip}>
+    <TooltipButton toolTipContent={label}>
       <Button
         ref={triggerRef}
         variant="ghost"
         size="icon"
-        className={cn('data-dropdowner-active:bg-muted', buttonClassName)}
+        className={cn('data-dropdowner-active:bg-muted', className)}
         aria-label={label}
         onClick={themes.length ? openDropdown : () => setMode(mode === 'light' ? 'dark' : 'light')}
       >

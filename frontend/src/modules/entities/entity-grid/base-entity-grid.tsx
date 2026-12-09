@@ -5,35 +5,30 @@ import { useTranslation } from 'react-i18next';
 import type { TKey } from '~/lib/i18n-locales';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import { InfiniteLoader } from '~/modules/common/data-table/infinite-loader';
+import type { InfiniteRows } from '~/modules/common/data-table/use-infinite-rows';
 import { Button } from '~/modules/ui/button';
 import { Skeleton } from '~/modules/ui/skeleton';
 import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 
-/** Tiles a `limitedView` shows; {@link EntityGridBar} hides itself at or below this count when unfiltered. */
+/** Tiles a `preview` shows; an {@link EntityGridBar} with `hideWhenFew` hides itself at or below this count when unfiltered. */
 export const gridPreviewLimit = 3;
 
 const entityGridClass = tw('grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-6 lg:grid-cols-[repeat(auto-fill,minmax(330px,1fr))]');
 
 interface BaseEntityGridProps<TEntity extends { id: string }> {
   label: TKey;
-  entities?: TEntity[];
+  list: InfiniteRows<TEntity>;
   /** A grid passes its own props through the closure; tiles keep their identity when those props change. */
   renderTile: (entity: TEntity) => ReactNode;
   /** Tile height in px while loading. */
   skeletonHeight?: number;
-  isLoading: boolean;
-  isFetching: boolean;
-  /** The list query's error. */
-  error: unknown;
-  hasNextPage?: boolean;
-  fetchMore: () => Promise<unknown>;
   /** True while a search or filter is active. */
   isFiltered: boolean;
   onResetFilters?: () => void;
-  limitedView?: boolean;
-  onExpand?: () => void;
+  /** Shows the first `gridPreviewLimit` tiles and a button that calls `onExpand` for the rest. */
+  preview?: { onExpand: () => void };
   /** Sources the server total for the "Show N more" button. */
   queryKey?: QueryKey;
 }
@@ -53,13 +48,15 @@ function EntityGridSkeleton({ tileHeight = 215, count = 6 }: { tileHeight?: numb
 }
 
 export function BaseEntityGrid<TEntity extends { id: string }>(props: BaseEntityGridProps<TEntity>) {
-  const { entities, isFetching, error, hasNextPage, onResetFilters } = props;
+  const { list, preview, onResetFilters } = props;
+  const { rows: entities, paging } = list;
+  const { isFetching, error, hasNextPage } = paging;
   const { t } = useTranslation();
   const total = useListQueryTotal(props.queryKey ?? noTotalKey);
 
-  // Matching the limited view's tile count keeps the content below the grid in place when the tiles load.
-  if (props.isLoading || !entities) {
-    return <EntityGridSkeleton tileHeight={props.skeletonHeight} count={props.limitedView ? gridPreviewLimit : undefined} />;
+  // Matching the preview's tile count keeps the content below the grid in place when the tiles load.
+  if (paging.isLoading || !entities) {
+    return <EntityGridSkeleton tileHeight={props.skeletonHeight} count={preview ? gridPreviewLimit : undefined} />;
   }
 
   if (!isFetching && !error && entities.length === 0) {
@@ -77,7 +74,7 @@ export function BaseEntityGrid<TEntity extends { id: string }>(props: BaseEntity
     );
   }
 
-  const isLimited = props.limitedView && entities.length > gridPreviewLimit;
+  const isLimited = !!preview && entities.length > gridPreviewLimit;
   const visibleEntities = isLimited ? entities.slice(0, gridPreviewLimit) : entities;
   // Without a list total, the loaded rows are the total only once every page is in
   const knownTotal = total ?? (hasNextPage ? null : entities.length);
@@ -93,12 +90,12 @@ export function BaseEntityGrid<TEntity extends { id: string }>(props: BaseEntity
 
       {isLimited ? (
         <div className="mt-4 flex justify-center">
-          <Button variant="ghost" onClick={props.onExpand}>
+          <Button variant="ghost" onClick={preview?.onExpand}>
             {expandLabel}
           </Button>
         </div>
       ) : (
-        <InfiniteLoader hasNextPage={!!hasNextPage} isFetching={isFetching} isFetchMoreError={!!error} fetchMore={props.fetchMore} />
+        <InfiniteLoader paging={paging} />
       )}
     </div>
   );

@@ -103,7 +103,8 @@ const enterLtiContext = async (
   { connection, organization, memberQuota, person, signedInAt, membershipsUrl, entry }: EnterLtiContextOpts,
 ) => {
   const { context, plan, role } = entry;
-  const admitted = await admitLtiPerson(txCtx, { connection, organization, memberQuota, person, signedInAt });
+  const admission = { via: 'launch', signedInAt } as const;
+  const admitted = await admitLtiPerson(txCtx, { connection, organization, memberQuota, person, admission });
   if (!admitted) throw new AppError(403, 'lti_member_limit', 'warn', { meta: { connectionId: connection.id } });
   const { userId, seat } = admitted;
   const channel =
@@ -138,7 +139,7 @@ const enterLtiContext = async (
     // A context row another registration of the platform holds still records the memberships this launch gives.
     const heldRow = contextRow ?? (await findLtiContext(txCtx, { tenantId: connection.tenantId, issuer: connection.issuer, contextId }));
     if (!heldRow) throw new AppError(409, 'write_conflict', 'warn', { meta: { contextId } });
-    await applyLtiRole(txCtx, { organization, contextId: heldRow.id, listed: false, channel, userId, seat, role, by: userId });
+    await applyLtiRole(txCtx, { organization, contextId: heldRow.id, channel, userId, seat, role, admission });
   }
   return { userId, channel, contextRow };
 };
@@ -234,7 +235,7 @@ export async function finishLtiLaunchOp(ctx: Context<Env>, form: z.infer<typeof 
 export async function redeemLtiHandoffOp(ctx: Context<Env>, code: string): Promise<string> {
   const browserKey = getAuthCookie(ctx, 'embedded-browser-key');
   if (!browserKey) throw new AppError(401, 'lti-handoff_not_found', 'warn');
-  const handoff = await spendHandoffToken({ kind: 'lti-handoff', rawToken: code, browserKeyHash: hashToken(browserKey) });
+  const handoff = await spendHandoffToken(dbCtx, { kind: 'lti-handoff', rawToken: code, browserKeyHash: hashToken(browserKey) });
   const [connection, user] = await Promise.all([
     handoff.connectionId ? findConnectionById(dbCtx, { id: handoff.connectionId }) : undefined,
     handoff.userId ? findUserById(dbCtx, { id: handoff.userId }) : undefined,

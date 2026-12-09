@@ -1,18 +1,18 @@
 import { useEffect } from 'react';
+import type { ListPaging } from '~/modules/common/data-table/use-infinite-rows';
 
 interface UseFetchMoreOnDemandOptions {
   /** Level-triggered: true for as long as the UI wants more rows. */
   demand: boolean;
-  hasNextPage: boolean;
-  isFetching: boolean;
-  /** Blocks fetching while true: a failing page must not retry in a loop. */
-  hasError: boolean;
-  fetchMore?: () => Promise<unknown>;
+  paging: ListPaging | undefined;
 }
 
-export function useFetchMoreOnDemand({ demand, hasNextPage, isFetching, hasError, fetchMore }: UseFetchMoreOnDemandOptions): void {
+export function useFetchMoreOnDemand({ demand, paging }: UseFetchMoreOnDemandOptions): void {
+  const fetchMore = paging?.fetchMore;
+  // A failing page blocks fetching: it must not retry in a loop.
+  const blocked = !paging?.hasNextPage || !!paging.isFetching || !!paging.error;
   useEffect(() => {
-    if (!demand || !fetchMore || isFetching || !hasNextPage || hasError) return;
+    if (!demand || !fetchMore || blocked) return;
     fetchMore();
-  }, [demand, fetchMore, isFetching, hasNextPage, hasError]);
+  }, [demand, fetchMore, blocked]);
 }

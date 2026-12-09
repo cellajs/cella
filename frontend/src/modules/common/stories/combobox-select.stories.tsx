@@ -112,7 +112,6 @@ export const Disabled: Story = {
 
 const placeholders: ComboboxSelectProps['placeholders'] = {
   trigger: 'c:select_resource' as TKey,
-  search: 'c:search' as TKey,
   notFound: 'c:no_resource_found' as TKey,
 };
 
@@ -147,7 +146,7 @@ export const CustomPlaceholders: Story = {
           options={args.options}
           value={value}
           onChange={setValue}
-          placeholders={{ trigger: 'c:select_resource' as TKey, search: 'c:search' as TKey, notFound: 'c:no_resource_found' as TKey }}
+          placeholders={{ trigger: 'c:select_resource' as TKey, notFound: 'c:no_resource_found' as TKey }}
         />
       </div>
     );

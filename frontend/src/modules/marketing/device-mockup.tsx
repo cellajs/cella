@@ -1,6 +1,7 @@
 import { useInView } from '~/hooks/use-in-view';
-import { AttachmentsCarousel, type CarouselItemData } from '~/modules/attachment/attachments-carousel';
+import type { CarouselItemData } from '~/modules/attachment/attachment-viewer';
 import { DeviceMockupFrame, type DeviceType } from '~/modules/marketing/device-mockup-frame';
+import { MockupCarousel } from '~/modules/marketing/mockup-carousel';
 import { useUIStore } from '~/modules/ui/ui-store';
 import '~/styling/plus-grain.css';
 import { cn } from '~/utils/cn';
@@ -37,7 +38,7 @@ export function DeviceMockup({ lightItems, darkItems, type, className }: DeviceM
       <DeviceMockupFrame
         type={type}
         inView={inView}
-        renderCarousel={(containerClassName) => <AttachmentsCarousel items={items} containerClassName={containerClassName} />}
+        renderCarousel={(containerClassName) => <MockupCarousel items={items} containerClassName={containerClassName} />}
       />
     </div>
   );

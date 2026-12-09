@@ -88,14 +88,16 @@ function InlinePrimitiveValue({ value }: { value: unknown }) {
   return <span>{String(value)}</span>;
 }
 
+/** A longer string shows this many characters until clicked. */
+const collapseStringsAfter = 200;
+
 interface PrimitiveValueProps {
   value: unknown;
   type: string;
-  collapseStringsAfterLength: number;
   openapiMode?: 'spec' | 'schema';
 }
 
-function PrimitiveValue({ value, type, collapseStringsAfterLength, openapiMode }: PrimitiveValueProps) {
+function PrimitiveValue({ value, type, openapiMode }: PrimitiveValueProps) {
   const [isExpanded, setIsExpanded] = useState(false);
 
   switch (type) {
@@ -106,8 +108,8 @@ function PrimitiveValue({ value, type, collapseStringsAfterLength, openapiMode }
         return <span className={jsonViewerTheme.schemaType}>{str}</span>;
       }
 
-      const shouldTruncate = str.length > collapseStringsAfterLength;
-      const displayValue = !isExpanded && shouldTruncate ? str.slice(0, collapseStringsAfterLength) : str;
+      const shouldTruncate = str.length > collapseStringsAfter;
+      const displayValue = !isExpanded && shouldTruncate ? str.slice(0, collapseStringsAfter) : str;
       const text = (
         <>
           {quote}
@@ -240,12 +242,12 @@ function JsonNodeBase({ value, path, keyName, depth, visualDepth }: JsonNodeProp
     ref: keyRef,
   };
 
-  const customType = context.valueTypes.find((dataType) => dataType.is(value, path));
-  if (customType) {
+  const { dataType } = context;
+  if (dataType?.is(value, path)) {
     return (
       <div {...rowProps} className={labelRowClass}>
         <NodeKey {...keyProps} />
-        <customType.Component value={value} path={path} />
+        <dataType.Component value={value} path={path} />
       </div>
     );
   }
@@ -262,7 +264,7 @@ function JsonNodeBase({ value, path, keyName, depth, visualDepth }: JsonNodeProp
     return (
       <div {...rowProps} className="max-w-measure">
         <NodeKey {...keyProps} />
-        <PrimitiveValue value={value} type={valueType} collapseStringsAfterLength={context.collapseStringsAfterLength} openapiMode={openapiMode} />
+        <PrimitiveValue value={value} type={valueType} openapiMode={openapiMode} />
       </div>
     );
   }

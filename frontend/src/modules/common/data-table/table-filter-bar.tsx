@@ -56,7 +56,7 @@ export function TableFilterBar({
   );
 
   const row = (
-    <TableBarContainer searchVars={searchVars} pinned={isPinnedRow} className="group/table-bar">
+    <TableBarContainer searchVars={searchVars} pinned={isPinnedRow}>
       {wideSearch ? (
         <>
           <div className="min-w-0 grow">{search}</div>

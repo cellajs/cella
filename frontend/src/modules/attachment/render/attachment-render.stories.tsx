@@ -16,13 +16,9 @@ const meta = {
   // A busy dev server can take seconds on the lazy viewer chunk; preloading it keeps each first find in its timeout.
   loaders: [() => import('~/modules/attachment/render/image')],
   args: {
-    type: 'image/svg+xml',
-    url: imageUrl,
-    alt: 'attachment',
-    imagePanZoom: true,
-    showButtons: true,
-    itemClassName: 'object-contain',
-    containerClassName: 'stage relative flex h-[500px] w-[900px] items-center justify-center overflow-hidden',
+    item: { id: 'image', url: imageUrl, name: 'attachment', contentType: 'image/svg+xml' },
+    active: true,
+    className: 'stage h-[500px] w-[900px]',
     onBackdropClick,
   },
   beforeEach: () => {

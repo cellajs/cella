@@ -1,31 +1,25 @@
-import type { ComponentProps, ReactNode } from 'react';
 import type { EntityType } from 'shared';
 import { type AvatarEntity, EntityAvatar } from '~/modules/common/entity-avatar';
 import type { IconComponent } from '~/modules/common/icons/types';
-import { Chip, type Removable } from '~/modules/ui/chip';
+import { Chip } from '~/modules/ui/chip';
 import { cn } from '~/utils/cn';
 
-type EntityChipProps = Omit<ComponentProps<'span'>, 'children'> & {
+interface EntityChipProps {
   entity: AvatarEntity & { entityType: EntityType; name: string };
   /** Shown in place of the image or initials. */
   icon?: IconComponent;
-  size?: 'default' | 'lg';
-  children?: ReactNode;
-  end?: ReactNode;
-} & Removable;
+  className?: string;
+}
 
-export function EntityChip({ entity, icon, size, className, children, ...props }: EntityChipProps) {
+export function EntityChip({ entity, icon, className }: EntityChipProps) {
   const isUser = entity.entityType === 'user';
 
   return (
     <Chip
-      start={
-        <EntityAvatar aria-hidden entity={entity} icon={icon} className={cn(size === 'lg' ? 'size-8' : 'size-6', !isUser && 'rounded-r-none')} />
-      }
-      className={cn(size === 'lg' && 'h-8', !isUser && 'rounded-md', className)}
-      {...props}
+      start={<EntityAvatar aria-hidden entity={entity} icon={icon} className={cn('size-6', !isUser && 'rounded-r-none')} />}
+      className={cn(!isUser && 'rounded-md', className)}
     >
-      {children ?? entity.name}
+      {entity.name}
     </Chip>
   );
 }

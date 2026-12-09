@@ -20,7 +20,7 @@ export function TenantsTable() {
 
   const { q, kind, orderBy } = search;
 
-  const [columns, setColumns] = useColumns();
+  const columnState = useColumns();
   const { sortColumns, setSortColumns: onSortColumnsChange } = useSortColumns(orderBy, setSearch);
   const updateTenant = useTenantUpdateMutation();
 
@@ -38,22 +38,21 @@ export function TenantsTable() {
 
   return (
     <>
-      <TenantsTableBar queryKey={queryOptions.queryKey} searchVars={search} {...{ selected, columns, setSearch, setColumns, clearSelection }} />
+      <TenantsTableBar queryKey={queryOptions.queryKey} searchVars={search} {...{ selected, columnState, setSearch, clearSelection }} />
       <SearchScope q={q}>
         <DataTable<Tenant>
           {...{
             ...list,
             rowKeyGetter: rowKeyById,
             onRowsChange,
-            columns,
-            enableVirtualization: true,
+            columns: columnState.columns,
             isFiltered: !!q || kind.length > 0,
             onResetFilters: () => setSearch({ q: '', kind: [] }),
             selectedRows: selectedRowIds,
             onSelectedRowsChange,
             sortColumns,
             onSortColumnsChange,
-            NoRowsComponent: <ContentPlaceholder icon={BuildingIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:tenant_other') }} />,
+            emptyContent: <ContentPlaceholder icon={BuildingIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:tenant_other') }} />,
           }}
         />
       </SearchScope>

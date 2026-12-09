@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { GenOperationSummary, GenTagSummary } from 'sdk/docs-types';
 import { scrollToSectionById } from '~/hooks/scroll-spy-store';
-import { usePrerenderTrigger } from '~/hooks/use-prerender';
 import { useScrollSpy } from '~/hooks/use-scroll-spy';
 import { useSearchParams } from '~/hooks/use-search-params';
 import { NoRows } from '~/modules/common/data-table/no-rows';
@@ -14,13 +13,7 @@ import { DocsPageHeader } from '~/modules/docs/docs-page-header';
 import { TagOperationsList } from '~/modules/docs/operations/operation-detail';
 import { OperationsBar } from '~/modules/docs/operations/operations-bar';
 import { filterOperations } from '~/modules/docs/operations/operations-filter';
-import {
-  nonEmptyTagsQueryOptions,
-  operationsByTagQueryOptions,
-  operationsQueryOptions,
-  prefetchTagDetails,
-  tagDetailsQueryOptions,
-} from '~/modules/docs/query';
+import { nonEmptyTagsQueryOptions, operationsByTagQueryOptions, operationsQueryOptions, tagDetailsQueryOptions } from '~/modules/docs/query';
 import { TagExpandLink } from '~/modules/docs/tag-expand-link';
 import { TagOperationsTable } from '~/modules/docs/tag-operations-table';
 import { TagSectionCard } from '~/modules/docs/tag-section-card';
@@ -30,8 +23,6 @@ export function OperationsPage() {
   const { t } = useTranslation();
   const { search, setSearch } = useSearchParams<OperationsRouteSearchParams>({ from: '/_public/docs/operations' });
   const { q, filter, operationTag: activeTag } = search;
-
-  const { prerender } = usePrerenderTrigger('operations');
 
   const { data: operations } = useSuspenseQuery(operationsQueryOptions);
   const { data: operationsByTag } = useSuspenseQuery(operationsByTagQueryOptions);
@@ -70,16 +61,7 @@ export function OperationsPage() {
               // A section a link scrolls to rests below the page tabs and a phone's filtered bar, which pins under them
               <div className="mt-2 flex flex-col gap-12 lg:gap-20 [&_[id^=spy-]]:scroll-mt-[calc(var(--sticky-stack-nav,0px)+var(--sticky-stack-pin,0px)+1rem)]">
                 {sections.map(({ tag, operations }) => (
-                  <OperationTagSection
-                    key={tag.name}
-                    tag={tag}
-                    operations={operations}
-                    isOpen={activeTag === tag.name}
-                    onPrerender={() => {
-                      prefetchTagDetails(tag.name);
-                      prerender(tag.name);
-                    }}
-                  />
+                  <OperationTagSection key={tag.name} tag={tag} operations={operations} isOpen={activeTag === tag.name} />
                 ))}
               </div>
             ) : (
@@ -96,10 +78,9 @@ interface OperationTagSectionProps {
   tag: GenTagSummary;
   operations: GenOperationSummary[];
   isOpen: boolean;
-  onPrerender: () => void;
 }
 
-function OperationTagSection({ tag, operations, isOpen, onPrerender }: OperationTagSectionProps) {
+function OperationTagSection({ tag, operations, isOpen }: OperationTagSectionProps) {
   // Defer page content mount by one frame so the sidebar can update first
   const [deferredIsOpen, setDeferredIsOpen] = useState(isOpen);
   useEffect(() => {
@@ -116,21 +97,20 @@ function OperationTagSection({ tag, operations, isOpen, onPrerender }: Operation
 
   return (
     <TagSectionCard
-      scope="operations"
+      reference="operations"
       name={tag.name}
       sectionId={`tag/${tag.name}`}
       description={tag.description}
       isOpen={deferredIsOpen}
       details={<TagOperationsList operations={operations} tagName={tag.name} />}
     >
-      <TagOperationsTable operations={operations} tagName={tag.name} onPrerender={onPrerender} />
+      <TagOperationsTable operations={operations} tagName={tag.name} />
       <TagExpandLink
         isOpen={isOpen}
         loading={isOpen && isFetchingDetails}
         to="."
         search={(prev) => ({ ...prev, operationTag: isOpen ? undefined : tag.name })}
         tagName={tag.name}
-        onMouseEnter={onPrerender}
       />
     </TagSectionCard>
   );

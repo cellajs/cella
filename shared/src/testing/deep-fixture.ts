@@ -57,8 +57,7 @@ export const deepDraftHierarchy = makeDeepHierarchy(undefined, { organization: [
 /** `deepHierarchy` with every role elevated: each product grant reaches its channel's whole subtree. */
 export const deepSubtreeHierarchy = makeDeepHierarchy(undefined, deepChannelRoles);
 
-/** No product binding applies to the deep hierarchy: the app's bindings name the app's types. */
-export const deepOverrides: PermissionCheckOptions = { hierarchy: deepHierarchy, productBindings: [] };
+export const deepOverrides: PermissionCheckOptions = { hierarchy: deepHierarchy };
 
 type DeepCells = Partial<Record<EntityActionType, PolicyCellInput>>;
 

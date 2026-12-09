@@ -220,7 +220,7 @@ export async function scheduleApiKeyExpiry(ctx: DbContext, { actorId, id, expire
 interface RevokeApiKeyOpts {
   actorId: string;
   id: string;
-  revokedBy: string;
+  revokedBy: ActorId;
 }
 
 /** Revokes a live key now; a second call finds nothing, so the first `revokedAt` stays as the audit timestamp. */

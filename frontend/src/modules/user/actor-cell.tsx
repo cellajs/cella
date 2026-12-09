@@ -10,18 +10,18 @@ import { cn } from '~/utils/cn';
 interface ActorCellProps {
   actor: ActorRef;
   tabIndex: number;
-  compactable?: boolean;
   className?: string;
 }
 
-export function ActorCell({ actor, tabIndex, compactable, className }: ActorCellProps) {
+/** In a compact table a user writer shows the avatar alone, the name in a tooltip; a service account shows whole. */
+export function ActorCell({ actor, tabIndex, className }: ActorCellProps) {
   const { t } = useTranslation();
 
   if (actor.kind === 'user') {
     // No list searches its writers, so a writer's name never takes the list's marks
     return (
       <MatchScope terms={[]}>
-        <UserCell user={{ ...actor, entityType: 'user' }} tabIndex={tabIndex} compactable={compactable} className={className} />
+        <UserCell user={{ ...actor, entityType: 'user' }} tabIndex={tabIndex} compactable className={className} />
       </MatchScope>
     );
   }

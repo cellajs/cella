@@ -140,24 +140,24 @@ type TileView =
 const shows = (view: TileView) => view.type === 'image' || view.type === 'video' || view.type === 'playing';
 
 // The box a lone picture or video takes unless resized: a phone screenshot stops at 480 high.
-const ownShapeLimit = { width: 640, height: 480 };
+const naturalShapeLimit = { width: 640, height: 480 };
 
 /** With no stored size, a video or a file not yet showing reserves 16:9; a picture keeps its natural size. */
-const ownShapeStyle = (block: MediaBlockShape, view: TileView, resizedWidth?: number): CSSProperties | undefined => {
+const naturalShapeStyle = (block: MediaBlockShape, view: TileView, resizedWidth?: number): CSSProperties | undefined => {
   const { width, height } = block.props;
   const known = width > 0 && height > 0;
   const ratio = known ? width / height : block.type === 'video' || view.type !== 'image' ? 16 / 9 : undefined;
   if (resizedWidth) return { width: `${resizedWidth}px`, aspectRatio: ratio };
   if (!ratio) return undefined;
-  const fitted = Math.min(known ? width : ownShapeLimit.width, ownShapeLimit.width, ownShapeLimit.height * ratio);
+  const fitted = Math.min(known ? width : naturalShapeLimit.width, naturalShapeLimit.width, naturalShapeLimit.height * ratio);
   return { width: `${Math.round(fitted)}px`, aspectRatio: ratio };
 };
 
 interface FileTileProps {
   block: MediaBlockShape;
   view: TileView;
-  /** A lone picture or video, in its own box; any other tile takes its row's height. */
-  ownShape?: boolean;
+  /** A lone picture or video, in its natural shape; any other tile takes its row's height. */
+  naturalShape?: boolean;
   /** In pixels: a lone picture's or video's stored or dragged width. */
   resizedWidth?: number;
   /** Opens the file from the focused tile; only a mounted editor's tile takes focus. */
@@ -169,14 +169,14 @@ interface FileTileProps {
   children?: ReactNode;
 }
 
-function FileTile({ block, view, ownShape = false, resizedWidth, onOpen, play, editingCaption = false, children }: FileTileProps) {
+function FileTile({ block, view, naturalShape = false, resizedWidth, onOpen, play, editingCaption = false, children }: FileTileProps) {
   const { name, caption, size } = block.props;
   const kind = kindOf(block);
   const Icon = fileKindView(kind).icon;
-  const style = ownShape ? ownShapeStyle(block, view, resizedWidth) : undefined;
-  const natural = ownShape && !style?.aspectRatio;
+  const style = naturalShape ? naturalShapeStyle(block, view, resizedWidth) : undefined;
+  const natural = naturalShape && !style?.aspectRatio;
   // A lone picture puts its caption below it; the bar shows the caption, or the name while no picture shows.
-  const captionBelow = ownShape && block.type === 'image';
+  const captionBelow = naturalShape && block.type === 'image';
   const label = (!captionBelow && caption) || (block.type === 'image' && shows(view) ? '' : splitFileName(name).base || name);
   const mark = block.type === 'image' ? undefined : kindMarkOf(name);
   const openOnKey = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -192,7 +192,7 @@ function FileTile({ block, view, ownShape = false, resizedWidth, onOpen, play, e
       data-type={block.type}
       data-view={view.type}
       data-scrim={(block.type === 'video' && shows(view)) || undefined}
-      data-own-shape={ownShape ? '' : undefined}
+      data-natural-shape={naturalShape ? '' : undefined}
       data-natural={natural ? (resizedWidth ? 'resized' : '') : undefined}
     >
       <div className="bn-file-tile-face" title={name} {...(onOpen && { role: 'button', tabIndex: 0, 'aria-label': name, onKeyDown: openOnKey })}>
@@ -244,7 +244,7 @@ function FileTile({ block, view, ownShape = false, resizedWidth, onOpen, play, e
   );
   if (!captionBelow) return tile;
   return (
-    <div className="bn-file-own-shape">
+    <div className="bn-file-natural-shape">
       {tile}
       {caption && !editingCaption && <p className="bn-file-caption">{caption}</p>}
     </div>
@@ -292,12 +292,12 @@ interface StaticTileProps {
 
 function StaticTile({ block, layout, preview, hidden }: StaticTileProps) {
   const pending = getBlockPendingUpload(block.props);
-  const ownShape = layout === 'ownShape';
+  const naturalShape = layout === 'naturalShape';
   // The first pass holds only references, which load nothing: an image or a video shows in the second.
   const src = !hidden && isLoadableUrl(block.props.url) ? block.props.url : undefined;
   const view: TileView = hidden ? { type: 'icon' } : pending ? pendingView(pending, layout !== 'tile') : tileView(block, src, preview);
-  const play = ownShape && block.type === 'video' && src ? <PlayButton src={src} /> : undefined;
-  return <FileTile block={block} view={view} ownShape={ownShape} resizedWidth={block.props.previewWidth} play={play} />;
+  const play = naturalShape && block.type === 'video' && src ? <PlayButton src={src} /> : undefined;
+  return <FileTile block={block} view={view} naturalShape={naturalShape} resizedWidth={block.props.previewWidth} play={play} />;
 }
 
 // Resolves again when the row's preview key arrives, e.g. after a file uploaded elsewhere.
@@ -343,7 +343,7 @@ const updateProps = (editor: AnyBlockNoteEditor, blockId: string, props: Partial
 
 function LiveTile({ block, editor, uploading }: MediaRenderProps & { uploading: LiveTileState['uploading'] }) {
   const layout = useExtensionState(fileGroupExtension, { editor, selector: (state) => state.members.get(block.id) });
-  const ownShape = layout === 'ownShape';
+  const naturalShape = layout === 'naturalShape';
   const hidden = useExtensionState(fileGroupExtension, { editor, selector: (state) => !state.showsAllTiles && state.hidden.has(block.id) });
   const file = useMediaFile(editor, hidden ? '' : block.props.url, block.props.attachmentId);
   const media = useExtensionState(fileGroupExtension, { editor, selector: (state) => state.media });
@@ -357,17 +357,17 @@ function LiveTile({ block, editor, uploading }: MediaRenderProps & { uploading: 
   };
 
   const src = file.status === 'ready' ? file.src : undefined;
-  const plays = ownShape && block.type === 'video' && !uploading && !!src;
+  const plays = naturalShape && block.type === 'video' && !uploading && !!src;
   const view: TileView =
     plays && playing
       ? { type: 'playing', src, onEnded: () => setPlaying(false) }
       : liveTileView(block, { file, uploading, preview, lone: layout !== 'tile' });
-  const resizable = ownShape && editor.isEditable && shows(view);
+  const resizable = naturalShape && editor.isEditable && shows(view);
   return (
     <FileTile
       block={block}
       view={view}
-      ownShape={ownShape}
+      naturalShape={naturalShape}
       resizedWidth={dragWidth ?? block.props.previewWidth}
       onOpen={() => void openAttachment(editor, block.id)}
       play={plays ? <PlayButton onClick={() => setPlaying(true)} /> : undefined}

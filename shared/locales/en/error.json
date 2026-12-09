@@ -291,6 +291,8 @@
   "outbound_request_refused.text": "The address is on a private network, redirects elsewhere or does not use HTTPS, so {{appName}} does not contact it.",
   "page_not_found": "Page not found",
   "page_not_found.text": "This page doesn't exist or has been deleted.",
+  "parent_membership_required": "{{resource}} members only",
+  "parent_membership_required.text": "Only its members join what it holds. Membership of it comes first.",
   "passkey_already_registered": "This device holds a passkey for your account already.",
   "passkey_not_found": "Passkey not recognized",
   "passkey_not_found.text": "We couldn't verify this passkey. It may not belong to your account or has been deleted.",

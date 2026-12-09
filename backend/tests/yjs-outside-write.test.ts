@@ -166,7 +166,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
     const released = Promise.withResolvers<void>();
     const done = baseDb.transaction(async (tx) => {
       await tx.execute(sql`SELECT set_config('app.tenant_id', ${doc.tenantId}, true)`);
-      const result = await appendYjsUpdate({ var: { db: tx } }, { doc, update, userId: tenant.user.id, generation, notify: false });
+      const result = await appendYjsUpdate({ var: { db: tx } }, { doc, update, userId: tenant.user.id, generation });
       appended.resolve();
       await released.promise;
       return result;

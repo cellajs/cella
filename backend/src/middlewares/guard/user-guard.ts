@@ -1,11 +1,20 @@
 import type { Context } from 'hono';
 import type { Env } from '#/core/context';
+import { AppError } from '#/core/error';
 import { xMiddleware } from '#/core/x-middleware';
 import { baseDb } from '#/db/db';
 import { sessionMemberships, setAdmittedUserActor } from '#/middlewares/guard/admitted-bindings';
 import { loadMemberships } from '#/middlewares/guard/membership-cache';
 import { updateLastSeenAt } from '#/middlewares/update-last-seen';
-import { countingFactorMethods, getAuthCookie, readStepUp, resolveSession, type StepUpMethod } from '#/modules/auth/core';
+import {
+  asksForEmbeddedSession,
+  countingFactorMethods,
+  deleteAuthCookie,
+  getAuthCookie,
+  readStepUp,
+  resolveSession,
+  type StepUpMethod,
+} from '#/modules/auth/core';
 import { isSystemAccessAllowed } from '#/utils/system-access';
 
 /**
@@ -30,8 +39,11 @@ export const userGuard = xMiddleware(
     description: 'Only a signed-in session works here, no API key or access token. The request acts as that user.',
   },
   async (ctx, next) => {
-    // A refused cookie is deleted, so the browser stops presenting it.
-    const { session, user, hasSystemRole, bindingsVersion, connectionTenantId } = await resolveSession(ctx, { clearOnError: true });
+    const { session, user, hasSystemRole, bindingsVersion, connectionTenantId } = await resolveSession(ctx).catch((err: unknown) => {
+      // The browser stops presenting a refused session cookie; an embedded session's browser key serves other frames and stays.
+      if (!asksForEmbeddedSession(ctx) && err instanceof AppError && err.status === 401) deleteAuthCookie(ctx, 'session');
+      throw err;
+    });
     // An embedded session reaches only its connection's tenant and never holds the system role.
     const embedded = session.authMethod === 'lti';
 

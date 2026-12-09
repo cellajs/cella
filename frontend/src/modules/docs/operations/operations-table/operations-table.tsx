@@ -56,7 +56,7 @@ export function OperationsTable() {
 
   const tagKinds = collectTagKinds(operations);
 
-  const [columns, setColumns] = useColumns(extensions, tagKinds);
+  const columnState = useColumns(extensions, tagKinds);
 
   const filteredOperations = filterOperations(operations, { q, filter });
   const sortedOperations = sortOperations(filteredOperations, sortColumns);
@@ -70,17 +70,15 @@ export function OperationsTable() {
 
       <ScrollReset>
         <FocusViewContainer>
-          <OperationsBar total={filteredOperations.length} search={{ q, filter }} {...{ operations, setSearch, columns, setColumns }} />
+          <OperationsBar total={filteredOperations.length} search={{ q, filter }} {...{ operations, setSearch, columnState }} />
           <SearchScope q={q}>
             <DataTable<GenOperationSummary>
-              columns={columns}
+              columns={columnState.columns}
               rows={sortedOperations}
-              hasNextPage={false}
               rowKeyGetter={(row) => row.hash}
               isFiltered={!!q || !!filter}
               onResetFilters={() => setSearch({ q: '', filter: undefined })}
               rowHeight={42}
-              enableVirtualization
               resetWidthsKey={focusView ? 'focus' : 'normal'}
               sortColumns={sortColumns}
               onSortColumnsChange={setSortColumns}

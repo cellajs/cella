@@ -19,12 +19,25 @@ const findStoredSecret = async (userId: string) => {
   return decryptTotpSecret(totp.secret);
 };
 
-interface VerifyTotpOpts {
-  user: TotpUser;
-  code: string;
-  /** The Base32 secret a TOTP setup confirms, not stored yet; without it the stored secret is checked. */
-  pendingSecret?: string;
-}
+/** Checks a code under the account's attempt budget; `spend` answers whether the code's step was still unused. */
+const checkTotpCode = async (user: TotpUser, secret: string, code: string, spend: (step: number) => Promise<boolean>) => {
+  const attempt = await takeTotpAttempt(user.id);
+  const step = matchTOTPStep(decodeBase32(secret), intervalInSeconds, digits, code, gracePeriodInSeconds);
+  const spent = step !== null && (await spend(step));
+  await settleTotpAttempt(attempt, user, spent);
+
+  if (step === null) throw new AppError(401, 'invalid_token', 'warn');
+  if (!spent) throw new AppError(401, 'totp_code_used', 'warn');
+  return step;
+};
+
+/**
+ * Checks the code that confirms a TOTP setup against its secret, not stored yet; records nothing.
+ * @returns The time step the code belongs to, which the setup stores with the secret.
+ * @throws AppError 429 `too_many_requests` while the account's budget is spent, 401 `invalid_token` for a wrong code.
+ */
+export const confirmTotpSetup = ({ user, code, secret }: { user: TotpUser; code: string; secret: string }) =>
+  checkTotpCode(user, secret, code, async () => true);
 
 /**
  * A code verifies within ±`gracePeriodInSeconds` and only for a step after the last used one: each code counts once.
@@ -33,15 +46,5 @@ interface VerifyTotpOpts {
  * @throws AppError 429 `too_many_requests` while the account's budget is spent.
  * @throws AppError 401 `invalid_token` for a wrong code, 401 `totp_code_used` for a code whose step was used.
  */
-export const verifyTotp = async ({ user, code, pendingSecret }: VerifyTotpOpts) => {
-  const secret = pendingSecret ?? (await findStoredSecret(user.id));
-
-  const attempt = await takeTotpAttempt(user.id);
-  const step = matchTOTPStep(decodeBase32(secret), intervalInSeconds, digits, code, gracePeriodInSeconds);
-  const spent = step !== null && (pendingSecret !== undefined || !!(await updateTotpLastUsedStep(dbCtx, { userId: user.id, step })));
-  await settleTotpAttempt(attempt, user, spent);
-
-  if (step === null) throw new AppError(401, 'invalid_token', 'warn');
-  if (!spent) throw new AppError(401, 'totp_code_used', 'warn');
-  return step;
-};
+export const verifyTotp = async ({ user, code }: { user: TotpUser; code: string }) =>
+  checkTotpCode(user, await findStoredSecret(user.id), code, async (step) => !!(await updateTotpLastUsedStep(dbCtx, { userId: user.id, step })));

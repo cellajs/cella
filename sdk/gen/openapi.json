@@ -433,11 +433,6 @@
       "x-kind": "entity"
     },
     {
-      "name": "internal",
-      "description": "Operations hidden from the public API reference.",
-      "x-kind": "hidden"
-    },
-    {
       "name": "activities",
       "description": "Audit entries written by CDC: each create, update and delete of a tracked row, with who wrote it, and the security events the API records, such as sign-ins and refused requests. Activities provide an audit trail and can be extended for webhook delivery.",
       "x-parent": "cella",
@@ -3999,8 +3994,8 @@
           },
           "outcome": {
             "type": "string",
-            "enum": ["invite", "resend", "add", "member", "declined"],
-            "description": "`invite`: a new invitation. `resend`: the channel invited it before, and the invitation goes out again unless the tenant emailed the address within the day. `add`: a member of the organization, added to the channel at once. `member`: already a member, left out. `declined`: the invitee declined, and the address cannot be invited again before the sweep removes the invitation, `retention.declinedInvitationHoldDays` after the decline."
+            "enum": ["invite", "resend", "add", "member", "declined", "outside_parent"],
+            "description": "`invite`: a new invitation. `resend`: the channel invited it before, and the invitation goes out again unless the tenant emailed the address within the day. `add`: a member of the organization, added to the channel at once. `member`: already a member, left out. `declined`: the invitee declined, and the address cannot be invited again before the sweep removes the invitation, `retention.declinedInvitationHoldDays` after the decline. `outside_parent`: not the listed address of a member the inviter sees in the channel the menu nests this one under, left out."
           },
           "invitedAt": {
             "type": "string"

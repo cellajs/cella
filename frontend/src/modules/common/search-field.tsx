@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useDebounce } from '~/hooks/use-debounce';
 import { SearchClearButton } from '~/modules/common/search-clear-button';
 import { SearchSpinner } from '~/modules/common/search-spinner';
@@ -16,13 +16,9 @@ interface SearchFieldProps {
   id?: string;
   disabled?: boolean;
   isSearching?: boolean;
-  /** Formatted match count, e.g. "4 tasks". */
-  count?: string;
   children?: ReactNode;
   /** Runs first; `preventDefault` skips the field's own keys. */
   onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
-  hideClear?: boolean;
-  ref?: RefObject<HTMLInputElement | null>;
   className?: string;
 }
 
@@ -30,9 +26,8 @@ interface SearchFieldProps {
 export const typingPause = 250;
 
 /** In-page search with words only; Escape clears the text, and a second Escape leaves the field. */
-export function SearchField({ value, label, isSearching = false, count, ...props }: SearchFieldProps) {
-  const ownRef = useRef<HTMLInputElement>(null);
-  const inputRef = props.ref ?? ownRef;
+export function SearchField({ value, label, isSearching = false, ...props }: SearchFieldProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const [inputValue, setInputValue] = useState(value);
   const typedValue = useDebounce(inputValue, typingPause);
@@ -87,21 +82,14 @@ export function SearchField({ value, label, isSearching = false, count, ...props
       </InputGroupAddon>
 
       <InputGroupAddon className="gap-0.5 pr-1.5 has-[>button]:mr-0" align="inline-end">
-        {count !== undefined && (
-          <span role="status" className="text-muted-foreground mr-1 text-sm font-normal whitespace-nowrap tabular-nums">
-            {inputValue && count}
-          </span>
-        )}
         {inputValue && props.children}
-        {!props.hideClear && (
-          <SearchClearButton
-            className={cn(!inputValue && 'invisible')}
-            onClick={() => {
-              clear();
-              inputRef.current?.focus();
-            }}
-          />
-        )}
+        <SearchClearButton
+          className={cn(!inputValue && 'invisible')}
+          onClick={() => {
+            clear();
+            inputRef.current?.focus();
+          }}
+        />
       </InputGroupAddon>
     </InputGroup>
   );

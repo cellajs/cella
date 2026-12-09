@@ -213,7 +213,8 @@ export const TagItemReclick: Story = {
       {(['me', 'users'] as const).map((name) => (
         <CollapsibleTagItem
           key={name}
-          type="operations"
+          reference="operations"
+          label={name}
           tag={{ name, count: operations.length }}
           items={operations}
           isExpanded

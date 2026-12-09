@@ -29,7 +29,7 @@ describe('sheeter store', () => {
   });
 
   it('replace merges into an open sheet in place and reopens it', () => {
-    sheeter.getState().create('first', sheet('a', { title: 'A', closeSheetOnRouteChange: false }));
+    sheeter.getState().create('first', sheet('a', { title: 'A', keepOnRouteChange: true }));
     sheeter.getState().create(null, sheet('b'));
     sheeter.getState().update('a', { open: false });
 
@@ -37,7 +37,7 @@ describe('sheeter store', () => {
 
     expect(id).toBe('a');
     expect(openIds()).toEqual(['a', 'b']);
-    expect(sheeter.getState().get('a')).toMatchObject({ content: 'second', side: 'left', title: 'A', open: true, closeSheetOnRouteChange: false });
+    expect(sheeter.getState().get('a')).toMatchObject({ content: 'second', side: 'left', title: 'A', open: true, keepOnRouteChange: true });
   });
 
   it('closes a keepMounted sheet in place on remove and runs onClose once', () => {

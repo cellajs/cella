@@ -19,10 +19,9 @@ export const openUpdateUserSheet = (user: BaseUser, triggerRef: TriggerRef) =>
     id: 'update-user',
     resource: 'c:user',
     triggerRef,
-    className: 'container',
     children: (
       <div className="flex flex-col gap-8">
-        <UpdateUserForm user={user} sheet />
+        <UpdateUserForm user={user} />
         <AccountRecovery user={user} />
       </div>
     ),
@@ -57,7 +56,7 @@ export const useColumns = () => {
         confirm: (row) => ({ title: <DeleteQuestion resource="c:user" name={row.name} />, content: <DeleteUsers users={[row]} /> }),
       },
     ]),
-    emailColumn({ name: t('c:email'), minBreakpoint: 'md', resizable: true, cellClass: 'text-muted-foreground' }),
+    emailColumn({ name: t('c:email'), minBreakpoint: 'md', cellClass: 'text-muted-foreground' }),
     {
       key: 'role',
       name: t('c:role'),

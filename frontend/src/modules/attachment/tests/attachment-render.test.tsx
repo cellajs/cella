@@ -30,7 +30,11 @@ describe('AttachmentRender', () => {
     root = createRoot(container);
 
     await act(async () => {
-      root?.render(<AttachmentRender type="application/pdf" url="https://files.example.com/notes.pdf" filename="notes.pdf" />);
+      root?.render(
+        <AttachmentRender
+          item={{ id: 'notes', url: 'https://files.example.com/notes.pdf', filename: 'notes.pdf', contentType: 'application/pdf' }}
+        />,
+      );
     });
     await vi.waitFor(() => expect(container.textContent).toContain('c:download_to_view'));
 

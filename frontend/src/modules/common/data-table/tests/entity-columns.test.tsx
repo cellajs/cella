@@ -20,8 +20,8 @@ const { exportDate, exportToCsv } = await import('~/lib/export');
 
 type Column = { key: string; renderHeaderCell?: () => ReactNode } & Record<string, unknown>;
 
-function columnsOf(useHook: () => unknown): Column[] {
-  let result: unknown;
+function columnsOf(useHook: () => { columns: unknown[] }): Column[] {
+  let result: { columns: unknown[] } = { columns: [] };
   function Probe() {
     result = useHook();
     return null;
@@ -31,8 +31,7 @@ function columnsOf(useHook: () => unknown): Column[] {
       <Probe />
     </QueryClientProvider>,
   );
-  const [first] = result as [unknown];
-  return (Array.isArray(first) ? first : result) as Column[];
+  return result.columns as Column[];
 }
 
 const column = (columns: Column[], key: string) => {
@@ -97,7 +96,7 @@ describe('csv export', () => {
       { id: 'user-12', name: 'Organization 12', email: null, membership: { role: 'admin' }, createdAt: null, lastSeenAt: null },
     ];
 
-    const columns = columnsOf(() => members.useColumns(true, true, false, 'organization'));
+    const columns = columnsOf(() => members.useColumns({ canUpdate: true, canRemove: true, ownsPage: true, entityType: 'organization' }));
     // Channel counts are absent from the row, so their cells are dashes.
     expect(await csvLines(columns, rows)).toEqual([
       `c:name,c:email,c:role,c:mfa_short,c:created_at,c:last_seen_at,c:last_post,${cells(memberCountTypes, (type) => `c:${type}`)}`,
@@ -107,7 +106,7 @@ describe('csv export', () => {
 
     // The MFA column is the admins' alone
     const [memberHeader] = await csvLines(
-      columnsOf(() => members.useColumns(false, false, false, 'organization')),
+      columnsOf(() => members.useColumns({ canUpdate: false, canRemove: false, ownsPage: true, entityType: 'organization' })),
       rows,
     );
     expect(memberHeader).not.toContain('c:mfa_short');

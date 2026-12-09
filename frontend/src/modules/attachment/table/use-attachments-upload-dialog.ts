@@ -3,19 +3,21 @@ import { appConfig } from 'shared';
 import { maxFilesPerUpload as maxNumberOfFiles } from 'shared/upload-visibility';
 import { parseUploadedAttachments } from '~/modules/attachment/helpers/parse-uploaded';
 import { useAttachmentCreateMutation } from '~/modules/attachment/query';
+import type { AttachmentPlacement } from '~/modules/attachment/types';
 import { toaster } from '~/modules/common/toaster/toaster';
 import type { UploadResults } from '~/modules/common/uploader/types';
 import { uploader } from '~/modules/common/uploader/use-uploader';
+import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
+import type { EnrichedChannel } from '~/modules/entities/types';
 
 const maxTotalFileSize = maxNumberOfFiles * appConfig.uppy.defaultRestrictions.maxFileSize;
 
-export const useAttachmentsUploadDialog = (
-  tenantId: string,
-  organizationId: string,
-  /** Home channel id column for uploads into a channel. */
-  placement?: Record<string, string | null>,
-) => {
-  const createAttachments = useAttachmentCreateMutation(tenantId, organizationId);
+/** Uploads into `channel`: a channel below the organization homes the uploads on itself. */
+export const useAttachmentsUploadDialog = (channel: EnrichedChannel) => {
+  const organizationId = channelOrganizationId(channel);
+  const placement: AttachmentPlacement | undefined =
+    channel.entityType === 'organization' ? undefined : { [appConfig.entityIdColumnKeys[channel.entityType]]: channel.id };
+  const createAttachments = useAttachmentCreateMutation(channel.tenantId, organizationId);
 
   const open = () => {
     const onComplete = async (result: UploadResults<'attachment'>) => {
@@ -35,7 +37,6 @@ export const useAttachmentsUploadDialog = (
 
     const resource = i18n.t('c:attachment_other');
     uploader.getState().create({
-      personalUpload: false,
       organizationId,
       templateId: 'attachment',
       restrictions: { maxNumberOfFiles, maxTotalFileSize, allowedFileTypes: ['*/*'] },

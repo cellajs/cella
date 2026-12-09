@@ -7,7 +7,7 @@ import { sendToSystemRoom } from '#/lib/system-room';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { findMemberUserIdsByTenant } from '#/modules/memberships/memberships-queries';
 import { findDueTenants, removeDueTenant } from '#/modules/tenants/tenants-queries';
-import { deleteAccounts } from '#/modules/user/operations/delete-accounts';
+import { deleteOrphanedAccounts } from '#/modules/user/operations/delete-accounts';
 import { findOrphanedAnonymousUserIds } from '#/modules/user/user-queries';
 import { getIsoDate, isoDateAgo } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
@@ -54,7 +54,7 @@ export async function removeDueTenants(): Promise<number> {
       if (!deleted) continue;
       removed += 1;
       const orphaned = await findOrphanedAnonymousUserIds(dbCtx, { ids: memberIds });
-      if (orphaned.length > 0) await deleteAccounts(dbCtx, { userIds: orphaned, by: null, deleteActors: true });
+      if (orphaned.length > 0) await deleteOrphanedAccounts(dbCtx, { userIds: orphaned });
       log.info('Tenant removed', { tenantId: tenant.id, kind: tenant.kind, counts, orphanedAccounts: orphaned.length });
       if (!operatorEmails) continue;
       const deletedAt = tenant.status === 'deleted' ? tenant.statusChangedAt : (tenant.expiresAt ?? due.now);

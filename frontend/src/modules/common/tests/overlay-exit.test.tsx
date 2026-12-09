@@ -75,7 +75,7 @@ async function openSheetWithButton(trigger: HTMLElement) {
 describe('overlay exit', () => {
   it.each([
     ['a store remove', () => sheeter.getState().remove('sheet')],
-    ['a route change', () => sheeter.getState().removeOnRouteChange({ isCleanup: true })],
+    ['a route change', () => sheeter.getState().removeOnRouteChange('/next')],
   ])('keeps a sheet closed by %s rendered until its exit ends, without holding the UI lock', async (_, close) => {
     const onClose = vi.fn();
     await act(async () => {

@@ -1,11 +1,11 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { GenComponentSchema, GenOperationDetail, GenResponseSummary } from 'sdk/docs-types';
-import { type DefinitionIndex, getTypeCodeForResponse, getZodCodeForResponse } from '~/modules/docs/helpers/extract-types';
+import type { GenOperationDetail, GenResponseSummary } from 'sdk/docs-types';
+import { getTypeCodeForResponse, getZodCodeForResponse } from '~/modules/docs/helpers/extract-types';
 import { OperationSection } from '~/modules/docs/operations/operation-section';
 import { schemasQueryOptions, useDefinitionIndexes } from '~/modules/docs/query';
-import { SchemaLink, useSchemaRefLink } from '~/modules/docs/schemas/schema-detail';
+import { SchemaLink } from '~/modules/docs/schemas/schema-detail';
 import { SpecText } from '~/modules/docs/spec-text';
 import { ViewerGroup } from '~/modules/docs/viewer-group';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '~/modules/ui/accordion';
@@ -75,17 +75,10 @@ function ResponseHeaders({ headers, className }: { headers: NonNullable<GenRespo
   ));
 }
 
-interface ErrorsItemProps {
-  responses: GenResponseSummary[];
-  schemas: GenComponentSchema[];
-  operationId: string;
-  zodIndex: DefinitionIndex;
-  typesIndex: DefinitionIndex;
-}
-
-function ErrorsItem({ responses, schemas, operationId, zodIndex, typesIndex }: ErrorsItemProps) {
+function ErrorsItem({ responses, operationId }: { responses: GenResponseSummary[]; operationId: string }) {
   const { t } = useTranslation();
-  const renderRef = useSchemaRefLink();
+  const { data: schemas } = useSuspenseQuery(schemasQueryOptions);
+  const { zodIndex, typesIndex } = useDefinitionIndexes();
 
   const statusClasses = new Set(responses.map((response) => Math.floor(response.status / 100)));
 
@@ -135,7 +128,6 @@ function ErrorsItem({ responses, schemas, operationId, zodIndex, typesIndex }: E
                         zodCode={getZodCodeForResponse(zodIndex, operationId, response.status, response.name)}
                         typeCode={getTypeCodeForResponse(typesIndex, operationId, response.status)}
                         example={response.example}
-                        renderRef={renderRef}
                       />
                     </div>
                   )}
@@ -151,30 +143,23 @@ function ErrorsItem({ responses, schemas, operationId, zodIndex, typesIndex }: E
 
 interface ResponsesAccordionProps {
   responses: GenResponseSummary[];
-  schemas: GenComponentSchema[];
   operationId: string;
-  zodIndex: DefinitionIndex;
-  typesIndex: DefinitionIndex;
-  /** Lists only responses that carry an example, with the first one open in example view. */
-  examplesOnly?: boolean;
+  /** 'example' opens the first row, in example view. */
+  view: 'schema' | 'example';
 }
 
-export function ResponsesAccordion({ responses: allResponses, schemas, operationId, zodIndex, typesIndex, examplesOnly }: ResponsesAccordionProps) {
+export function ResponsesAccordion({ responses, operationId, view }: ResponsesAccordionProps) {
   const { t } = useTranslation();
-  const renderRef = useSchemaRefLink();
+  const { data: schemas } = useSuspenseQuery(schemasQueryOptions);
+  const { zodIndex, typesIndex } = useDefinitionIndexes();
 
-  const responses = examplesOnly ? allResponses.filter((response) => response.example !== undefined) : allResponses;
   const rows = responses.filter((response) => !isError(response));
   const errors = responses.filter(isError);
 
-  if (responses.length === 0) {
-    return (
-      <div className="text-muted-foreground py-2 text-sm">{examplesOnly ? t('c:docs.no_examples_defined') : t('c:docs.no_responses_defined')}</div>
-    );
-  }
+  if (responses.length === 0) return <div className="text-muted-foreground py-2 text-sm">{t('c:docs.no_responses_defined')}</div>;
 
   return (
-    <Accordion defaultValue={examplesOnly && rows.length ? [String(rows[0].status)] : undefined}>
+    <Accordion defaultValue={view === 'example' && rows.length ? [String(rows[0].status)] : undefined}>
       {rows.map((response) => {
         const namedBody = response.name ? schemas.find((entry) => entry.name === response.name) : undefined;
         // A response without an embedded schema takes its named body's schema from schemas.gen.json
@@ -187,7 +172,7 @@ export function ResponsesAccordion({ responses: allResponses, schemas, operation
                 <div
                   className={cn(
                     'link-decoration group-active/accordion-header:link-decoration-strong grow group-hover/accordion-header:underline',
-                    examplesOnly
+                    view === 'example'
                       ? 'text-muted-foreground group-data-open/accordion-header:text-foreground'
                       : 'text-foreground group-data-open/accordion-header:text-primary',
                   )}
@@ -215,8 +200,7 @@ export function ResponsesAccordion({ responses: allResponses, schemas, operation
                   zodCode={getZodCodeForResponse(zodIndex, operationId, response.status, response.name)}
                   typeCode={getTypeCodeForResponse(typesIndex, operationId, response.status)}
                   example={response.example}
-                  defaultViewMode={examplesOnly ? 'example' : undefined}
-                  renderRef={renderRef}
+                  defaultViewMode={view === 'example' ? 'example' : undefined}
                 />
               ) : (
                 <div className="text-muted-foreground p-3">{t('c:docs.no_response_body')}</div>
@@ -225,20 +209,18 @@ export function ResponsesAccordion({ responses: allResponses, schemas, operation
           </AccordionItem>
         );
       })}
-      {errors.length > 0 && <ErrorsItem responses={errors} {...{ schemas, operationId, zodIndex, typesIndex }} />}
+      {errors.length > 0 && <ErrorsItem responses={errors} operationId={operationId} />}
     </Accordion>
   );
 }
 
 export function OperationResponses({ detail }: { detail?: GenOperationDetail }) {
   const { t } = useTranslation();
-  const { data: schemas } = useSuspenseQuery(schemasQueryOptions);
-  const { zodIndex, typesIndex } = useDefinitionIndexes();
 
   return (
     <OperationSection title={t('c:docs.responses')}>
       <div className="mt-2">
-        <ResponsesAccordion responses={detail?.responses ?? []} operationId={detail?.operationId ?? ''} {...{ schemas, zodIndex, typesIndex }} />
+        <ResponsesAccordion responses={detail?.responses ?? []} operationId={detail?.operationId ?? ''} view="schema" />
       </div>
     </OperationSection>
   );

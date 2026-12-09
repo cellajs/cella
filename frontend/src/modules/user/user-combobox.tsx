@@ -73,7 +73,7 @@ export function UserCombobox({ chosen, onPick, onRemove, channel, autoFocus, onT
   const outcomeByEmail = new Map((outcomes ?? []).map((outcome) => [outcome.email, outcome]));
   const isLeftOut = (email: string) => {
     const outcome = outcomeByEmail.get(email);
-    return !!outcome && outcomeView(outcome, t).group === 'out';
+    return !!outcome && outcomeView(outcome, t, { channelType: channel.entityType }).group === 'out';
   };
 
   const afterToggle = (email: string, added: boolean) => {
@@ -167,7 +167,7 @@ export function UserCombobox({ chosen, onPick, onRemove, channel, autoFocus, onT
           </ComboboxEmpty>
           {items.map(({ id, name, email, entityType, thumbnailUrl }) => {
             const outcome = outcomeByEmail.get(email);
-            const view = outcome ? outcomeView(outcome, t) : null;
+            const view = outcome ? outcomeView(outcome, t, { channelType: channel.entityType }) : null;
             const hasState = !!view && view.group !== 'new';
             const isMember = outcome?.outcome === 'member';
             return (

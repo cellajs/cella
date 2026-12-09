@@ -19,7 +19,6 @@ function Row<R, SR>({
   viewportColumns,
   selectedCellEditor,
   onCellClick,
-  rowClass,
   onRowChange,
   selectCell,
   renderCell,
@@ -29,7 +28,7 @@ function Row<R, SR>({
 }: RenderRowProps<R, SR>) {
   const reducedMotion = useReducedMotion();
 
-  className = cn(rowClassname, `rdg-row-${rowIdx % 2 === 0 ? 'even' : 'odd'}`, rowClass?.(row, rowIdx), className);
+  className = cn(rowClassname, `rdg-row-${rowIdx % 2 === 0 ? 'even' : 'odd'}`, className);
 
   const cells: React.ReactNode[] = [];
 
@@ -44,7 +43,6 @@ function Row<R, SR>({
           column,
           row,
           rowIdx,
-          isDraggedOver: false,
           isCellSelected,
           onCellClick,
           onRowChange,

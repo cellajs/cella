@@ -7,16 +7,21 @@ import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 import { placeholderCoverClass } from '~/utils/placeholder-color-class';
 
-export interface PageCoverProps {
-  id: string;
-  canUpdate: boolean;
-  url?: string | null;
+/** What an editable cover does with an upload and a delete. */
+export interface CoverEdit {
+  onUpdate: (bannerUrl: string) => void;
+  onDelete: () => void;
+  /** Storage prefix of the upload; a user's cover has none. */
   organizationId?: string;
-  onCoverUpdate?: (bannerKey: string) => void;
-  onCoverDelete?: () => void;
 }
 
-function PageCoverBase({ id, canUpdate, organizationId, url, onCoverUpdate, onCoverDelete }: PageCoverProps) {
+interface PageCoverProps {
+  id: string;
+  url?: string | null;
+  edit?: CoverEdit;
+}
+
+function PageCoverBase({ id, url, edit }: PageCoverProps) {
   const { t } = useTranslation();
   // A fresh upload shows at once and holds until `url` moves off the value the upload replaced
   const [upload, setUpload] = useState<{ url: string; replaces: PageCoverProps['url'] } | null>(null);
@@ -27,18 +32,18 @@ function PageCoverBase({ id, canUpdate, organizationId, url, onCoverUpdate, onCo
   const openUploadDialog = () => {
     openImageUpload({
       templateId: 'banner',
-      organizationId,
+      organizationId: edit?.organizationId,
       title: uploadLabel,
       onUploaded: (bannerUrl) => {
         setUpload({ url: bannerUrl, replaces: url });
-        onCoverUpdate?.(bannerUrl);
+        edit?.onUpdate(bannerUrl);
       },
       onDelete:
-        coverUrl && onCoverDelete
+        coverUrl && edit
           ? () => {
               // Without this, a cover uploaded over no cover shows again once `url` is back to null
               setUpload(null);
-              onCoverDelete();
+              edit.onDelete();
             }
           : undefined,
     });
@@ -50,7 +55,7 @@ function PageCoverBase({ id, canUpdate, organizationId, url, onCoverUpdate, onCo
       className={cn('relative flex h-32 min-h-40 bg-cover bg-center data-[url=true]:h-[20vw] sm:min-w-52', !coverUrl && placeholderCoverClass(id))}
       style={coverUrl ? { backgroundImage: `url(${coverUrl})` } : {}}
     >
-      {canUpdate && appConfig.has.uploads && (
+      {edit && appConfig.has.uploads && (
         <Button
           variant="glass"
           size="xs"

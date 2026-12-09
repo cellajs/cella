@@ -49,10 +49,10 @@ function grantableScopes(ctx: object, client: object): readonly AccessScope[] {
  * Checks an LTI tool's token request and maps its service scopes to access scopes.
  * Refuses a resource other than its own tenant's API, and a scope an admin did not grant, unknown ones included.
  */
-function readLtiTokenRequest(ctx: KoaContextWithOIDC, client: object, resource: { face: string; tenantId: string }) {
+function readLtiTokenRequest(ctx: KoaContextWithOIDC, client: object, resource: { type: string; tenantId: string }) {
   const installation = ltiInstallationOf(client);
   if (!installation) return;
-  if (resource.face !== 'api' || resource.tenantId !== installation.tenant_id) throw new errors.InvalidTarget();
+  if (resource.type !== 'api' || resource.tenantId !== installation.tenant_id) throw new errors.InvalidTarget();
   if (!ctx.oidc.params) return;
   const asked = String(ctx.oidc.params.scope ?? '')
     .split(' ')
@@ -187,7 +187,7 @@ export async function createProvider(): Promise<Provider> {
         defaultResource: (ctx, client, oneOf) => {
           if (!oneOf && authorizationRoutes.has(ctx.oidc.route)) throw new errors.InvalidTarget('resource indicator is required');
           const installation = ltiInstallationOf(client);
-          return installation ? resourceUri({ face: 'api', tenantId: installation.tenant_id }) : undefined;
+          return installation ? resourceUri({ type: 'api', tenantId: installation.tenant_id }) : undefined;
         },
         useGrantedResource: () => true,
         getResourceServerInfo: (ctx, resourceIndicator, client) => {

@@ -26,7 +26,7 @@ export const describeInviteResult = ({ outcomes, rejected, held }: InviteResultD
   for (const outcome of outcomes) {
     if (outcome.outcome === 'invite') invited++;
     else if (outcome.outcome === 'add') added++;
-    else if (outcomeView(outcome, t, held).group === 'again') resent++;
+    else if (outcomeView(outcome, t, { held }).group === 'again') resent++;
     else if (!shownOut.includes(outcome.email.toLowerCase())) leftOut.push(outcome.email);
   }
 

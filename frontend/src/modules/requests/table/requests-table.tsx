@@ -19,7 +19,7 @@ export function RequestsTable() {
 
   const { q, orderBy } = search;
 
-  const [columns, setColumns] = useColumns();
+  const columnState = useColumns();
   const { sortColumns, setSortColumns: onSortColumnsChange } = useSortColumns(orderBy, setSearch);
 
   const queryOptions = requestsListQueryOptions(search);
@@ -28,21 +28,20 @@ export function RequestsTable() {
 
   return (
     <>
-      <RequestsTableBar queryKey={queryOptions.queryKey} searchVars={search} {...{ selected, columns, setSearch, setColumns, clearSelection }} />
+      <RequestsTableBar queryKey={queryOptions.queryKey} searchVars={search} {...{ selected, columnState, setSearch, clearSelection }} />
       <SearchScope q={q}>
         <DataTable<Request>
           {...{
             ...list,
             rowKeyGetter: rowKeyById,
-            columns,
-            enableVirtualization: true,
+            columns: columnState.columns,
             isFiltered: !!q,
             onResetFilters: () => setSearch({ q: '' }),
             selectedRows: selectedRowIds,
             onSelectedRowsChange,
             sortColumns,
             onSortColumnsChange,
-            NoRowsComponent: <ContentPlaceholder icon={BirdIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:request_other') }} />,
+            emptyContent: <ContentPlaceholder icon={BirdIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:request_other') }} />,
           }}
         />
       </SearchScope>

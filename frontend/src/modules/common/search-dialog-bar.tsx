@@ -24,7 +24,11 @@ export function SearchDialogBar({ children, hasSearch, onClear }: SearchDialogBa
   const { t } = useTranslation();
 
   return (
-    <div data-slot="search-dialog-bar" className="flex shrink-0 items-center border-b">
+    // The bar sets the height and edge of its search field
+    <div
+      data-slot="search-dialog-bar"
+      className="flex shrink-0 items-center border-b **:data-[slot=combobox-search-input]:h-12 *:data-[slot=combobox-search-input-wrapper]:h-12 *:data-[slot=combobox-search-input-wrapper]:min-w-0 *:data-[slot=combobox-search-input-wrapper]:flex-1 *:data-[slot=combobox-search-input-wrapper]:border-b-0"
+    >
       {children}
       <div className="flex h-12 shrink-0 items-center px-1.5">
         <DialogClose

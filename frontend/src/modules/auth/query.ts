@@ -1,4 +1,4 @@
-import { queryOptions, skipToken, useMutation } from '@tanstack/react-query';
+import { queryOptions, skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import {
   type GetRedeemedLinkData,
@@ -51,6 +51,14 @@ export const redeemedLinkQueryOptions = (kind: TokenKind, tokenId?: string) =>
     gcTime: 0,
     meta: { persist: false },
   });
+
+/** The invitation in hand while its invitee signs in with another account. Cache-only: the authenticate page reads the token. */
+export function useOtherAccountInvitation() {
+  const { tokenId } = useSearch({ from: '/_public/auth/authenticate' });
+  const inviteOtherAccount = useAuthStore((state) => state.inviteOtherAccount);
+  const { data } = useQuery({ ...redeemedLinkQueryOptions('invitation', tokenId), enabled: false });
+  return inviteOtherAccount ? data?.invitation : undefined;
+}
 
 /** Never persisted: the held link may sign in to another account than the one signed in here. */
 export const heldMagicLinkQueryOptions = queryOptions({

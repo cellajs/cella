@@ -23,6 +23,10 @@ vi.mock('~/modules/common/toaster/toaster', () => ({
 }));
 const discardAttachments = vi.fn();
 vi.mock('~/modules/attachment/helpers/persist-attachments', () => ({ discardAttachments: (...args: unknown[]) => discardAttachments(...args) }));
+vi.mock('~/modules/common/blocknote/helpers/pasted-text', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/common/blocknote/helpers/pasted-text')>()),
+  pastedTextMaxLines: 2,
+}));
 vi.mock('i18next', () => {
   const t = (key: string, options?: object) => (options ? `${key} ${JSON.stringify(options)}` : key);
   return { default: { t }, t };
@@ -148,7 +152,9 @@ const mount = async (doc: Doc, options: MountOptions = {}) => {
       holdDocument: options.holdDocument,
       presenceLive,
     };
-    return act(async () => root.render(createElement(BlockNote, { id: 'doc', updateData: () => {}, media, pastedTextMaxLines: 2, collaboration })));
+    return act(async () =>
+      root.render(createElement(BlockNote, { id: 'doc', updateData: () => {}, files: media, upload: media.upload, collaboration })),
+    );
   };
   await render(options);
   const editor = editorIn(container);

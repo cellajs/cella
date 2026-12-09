@@ -48,7 +48,7 @@ export async function appendUpdate(
   onLogged?: (id: number) => void,
 ): Promise<AppendResult> {
   const result = await asSystem(doc.tenantId, async (tx) => {
-    const appended = await appendYjsUpdate({ var: { db: tx } }, { doc, update: payload, userId, generation, notify: false });
+    const appended = await appendYjsUpdate({ var: { db: tx } }, { doc, update: payload, userId, generation });
     if (appended.status === 'appended') onLogged?.(appended.id);
     return appended;
   });

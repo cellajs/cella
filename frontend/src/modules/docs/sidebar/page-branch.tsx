@@ -2,7 +2,6 @@ import { Link } from '@tanstack/react-router';
 import { ChevronDownIcon } from 'lucide-react';
 import { useId } from 'react';
 import { getSection, scrollToSectionById } from '~/hooks/scroll-spy-store';
-import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { expandRowLinkClass, handleExpandKeys, RowExpandToggle } from '~/modules/common/row-expand-toggle';
 import { sheeter } from '~/modules/common/sheeter/use-sheeter';
 import { ActiveIndicator } from '~/modules/docs/sidebar/active-indicator';
@@ -34,7 +33,6 @@ export function PageBranch({ node, variant, activePageId, expandedIds, onToggle 
   const isActive = activePageId === page.id;
   const isExpanderOnly = page.renderMode === 'nodeOnly' && hasChildren;
   const isRoot = variant === 'root';
-  const isMobile = useBreakpointBelow('md', false);
   const layoutId = useId();
   const activeChildIndex = isRoot ? -1 : children.findIndex((child) => child.page.id === activePageId);
 
@@ -115,7 +113,7 @@ export function PageBranch({ node, variant, activePageId, expandedIds, onToggle 
             </ul>
           ) : (
             <div className="relative flex flex-col py-1">
-              <ActiveIndicator activeIndex={activeChildIndex} layoutId={layoutId} isMobile={isMobile} />
+              <ActiveIndicator activeIndex={activeChildIndex} layoutId={layoutId} />
               {children.map((child) => (
                 <PageLeaf key={child.page.id} page={child.page} isActive={child.page.id === activePageId} />
               ))}

@@ -38,18 +38,16 @@ interface SpliceResult {
   sawFilteredList: boolean;
 }
 
-/** Rows must have distinct ids; a row no list holds enters only its unfiltered home list. */
+/**
+ * Rows must have distinct ids; a row no list holds enters only its unfiltered home list.
+ * A tombstone, or a row whose channel changed, leaves every list.
+ */
 export function spliceRowsIntoLists(
   entityType: EntityType,
   organizationId: string,
   entities: RowBase[],
-  options: {
-    isRemoved?: (entity: RowBase) => boolean;
-    removeOnParentChannelChange?: boolean;
-    rowFor?: (entity: RowBase, cachedItem: RowBase | undefined) => RowBase;
-  } = {},
+  rowFor: (entity: RowBase, cachedItem: RowBase | undefined) => RowBase = (entity) => entity,
 ): SpliceResult {
-  const { isRemoved, removeOnParentChannelChange = false, rowFor = (entity) => entity } = options;
   const result: SpliceResult = { seen: new Set(), spliced: new Set(), sawFilteredList: false };
   if (entities.length === 0) return result;
 
@@ -65,7 +63,7 @@ export function spliceRowsIntoLists(
 
     for (const { entity, homeChannelId } of homed) {
       const cachedItem = cachedItems.get(entity.id);
-      if (isRemoved?.(entity) || (removeOnParentChannelChange && cachedItem && hasParentChannelChanged(cachedItem, entity))) {
+      if (isTombstone(entity) || (cachedItem && hasParentChannelChanged(cachedItem, entity))) {
         changes.remove.push(entity);
       } else if (cachedItem) {
         result.seen.add(entity.id);

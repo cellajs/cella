@@ -244,7 +244,7 @@ describe('LTI installation API access', async () => {
     const accessToken = String(answer.body.access_token);
     expect(decodeJwt(accessToken)).toMatchObject({
       scope: 'user:read',
-      aud: resourceUri({ face: 'api', tenantId: org.org.tenantId }),
+      aud: resourceUri({ type: 'api', tenantId: org.org.tenantId }),
       actor_kind: 'installation',
       installation_id: ltiTool.installationId,
       client_id: ltiTool.clientId,
@@ -456,9 +456,9 @@ describe('LTI installation API access', async () => {
       const org = await orgWithAdmin();
       const other = await orgWithAdmin();
       const ltiTool = await installLtiTool(org);
-      const elsewhere = resourceUri({ face: 'api', tenantId: other.org.tenantId });
+      const elsewhere = resourceUri({ type: 'api', tenantId: other.org.tenantId });
       expect(await requestToken(ltiTool, { resource: elsewhere })).toMatchObject({ status: 400, body: { error: 'invalid_target' } });
-      expect((await requestToken(ltiTool, { resource: resourceUri({ face: 'api', tenantId: org.org.tenantId }) })).status).toBe(200);
+      expect((await requestToken(ltiTool, { resource: resourceUri({ type: 'api', tenantId: org.org.tenantId }) })).status).toBe(200);
       await expectRefusal(await readMembers(other, await tokenOf(ltiTool)), 401, 'unauthorized');
     });
   });
@@ -489,7 +489,7 @@ describe('LTI installation API access', async () => {
       await installLtiTool(org);
       const key = await serviceAccountWithKey(org.org, org.admin.sessionCookie, { role: memberRole });
       await expectRefusal(await readMembers(org, key.clientSecret), 401, 'unauthorized');
-      const resource = resourceUri({ face: 'api', tenantId: org.org.tenantId });
+      const resource = resourceUri({ type: 'api', tenantId: org.org.tenantId });
       const serviceToken = await clientCredentialsToken(oauth.issuer, key, { scope: 'user:read', resource });
       await expectRefusal(await readMembers(org, String(serviceToken.body.access_token)), 401, 'unauthorized');
 

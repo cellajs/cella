@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import type { Attachment } from 'sdk';
 import { zAttachment } from 'sdk/zod.gen';
 import { useSearchParams } from '~/hooks/use-search-params';
-import { useCanUploadAttachments } from '~/modules/attachment/helpers/use-can-upload-attachments';
 import { attachmentsCanonicalOptions, attachmentsListQueryOptions, useAttachmentUpdateMutation } from '~/modules/attachment/query';
 import { attachmentsSearchDefaults } from '~/modules/attachment/search-params-schemas';
 import { AttachmentsTableBar } from '~/modules/attachment/table/attachments-bar';
@@ -37,7 +36,6 @@ export interface AttachmentsTableProps {
 }
 
 export function AttachmentsTable({ channel }: AttachmentsTableProps) {
-  const canUpload = useCanUploadAttachments(channel);
   const { t } = useTranslation();
   const { search, setSearch } = useSearchParams<AttachmentsRouteSearchParams>({ defaults: attachmentsSearchDefaults });
 
@@ -46,7 +44,7 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
 
   const { q, orderBy } = search;
 
-  const [columns, setColumns] = useColumnVisibility(useColumns());
+  const columnState = useColumnVisibility(useColumns());
   const { sortColumns, setSortColumns: onSortColumnsChange } = useSortColumns(orderBy, setSearch);
 
   // The default view reads the canonical query, which the background fill prefetches.
@@ -58,7 +56,9 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
   const queryOptions = attachmentsListQueryOptions({ tenantId: channel.tenantId, organizationId, q, orderBy });
   const filtered = useInfiniteRows({ ...queryOptions, enabled: !isDefaultView });
 
-  const { isLoading, isFetching, error } = isDefaultView ? canonical : filtered;
+  // The canonical query holds every row: its paging has no next page.
+  const { isLoading, isFetching, error } = canonical;
+  const paging = isDefaultView ? { isLoading, isFetching, error, hasNextPage: false } : filtered.paging;
   const rows = isDefaultView ? canonical.data : filtered.rows;
   const { selected, selectedRowIds, onSelectedRowsChange, clearSelection } = useRowSelection(rows);
 
@@ -71,14 +71,14 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
     }
   };
 
-  const NoRowsComponent = <ContentPlaceholder icon={PaperclipIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:attachment_other') }} />;
+  const emptyContent = <ContentPlaceholder icon={PaperclipIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:attachment_other') }} />;
 
   return (
     <>
       <AttachmentsTableBar
         searchVars={{ q, orderBy }}
         queryKey={isDefaultView ? canonicalOptions.queryKey : queryOptions.queryKey}
-        {...{ channel, selected, setSearch, columns, setColumns, clearSelection, canUpload }}
+        {...{ channel, selected, setSearch, columnState, clearSelection }}
       />
       <SearchScope q={q}>
         <DataTable<Attachment>
@@ -86,20 +86,15 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
             rows,
             onRowsChange,
             rowKeyGetter: rowKeyById,
-            columns,
-            enableVirtualization: true,
-            error,
-            isLoading,
-            isFetching,
+            columns: columnState.columns,
+            paging,
             isFiltered: !!q,
             onResetFilters: () => setSearch({ q: '' }),
-            hasNextPage: !isDefaultView && filtered.hasNextPage,
-            fetchMore: filtered.fetchMore,
             selectedRows: selectedRowIds,
             onSelectedRowsChange,
             sortColumns,
             onSortColumnsChange,
-            NoRowsComponent,
+            emptyContent,
           }}
         />
       </SearchScope>

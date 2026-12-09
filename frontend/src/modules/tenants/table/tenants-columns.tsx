@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import i18n from 'i18next';
 import { Link2OffIcon, UserRoundPlusIcon } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Tenant } from 'sdk';
 import { isAuthMethodEnabled } from 'shared';
+import { CopyChip } from '~/modules/common/copy-chip';
 import { enumSelectEditorOptions, RenderEnumSelect } from '~/modules/common/data-grid/cell-renderers';
 import { CheckboxColumn } from '~/modules/common/data-table/checkbox-column';
 import { CellLabel, dateColumn } from '~/modules/common/data-table/columns';
@@ -13,8 +15,8 @@ import { useColumnVisibility } from '~/modules/common/data-table/use-column-visi
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { NamedText } from '~/modules/common/named-text';
-import { openEditSheet } from '~/modules/common/sheeter/open-edit-sheet';
-import type { TriggerRef } from '~/modules/common/sheeter/use-sheeter';
+import { sheeter, type TriggerRef } from '~/modules/common/sheeter/use-sheeter';
+import { ToolCard } from '~/modules/common/tool-card';
 import { findMembership } from '~/modules/me/memberships-cache';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { ConnectionsCard } from '~/modules/tenants/connections/connections-card';
@@ -30,21 +32,30 @@ const statusTextClasses: Record<Tenant['status'], string> = { active: 'text-succ
 
 const kindVariants: Record<Tenant['kind'], BadgeVariant> = { live: 'success', test: 'secondary', demo: 'warning' };
 
-export const openUpdateTenantSheet = (tenant: Tenant, triggerRef: TriggerRef) =>
-  openEditSheet({
-    id: 'update-tenant',
-    resource: 'c:tenant',
-    description: tenant.organization ? (
-      <NamedText i18nKey="c:update_tenant.text" name={tenant.organization.name} />
-    ) : (
-      <NamedText i18nKey="c:update_tenant_no_organization.text" />
-    ),
-    identifier: tenant.id,
-    triggerRef,
-    section: { label: 'c:general', id: 'update-tenant-general' },
-    children: <UpdateTenantForm tenant={tenant} sheet />,
-    after: isAuthMethodEnabled('sso') ? <ConnectionsCard tenant={tenant} className="mb-20" /> : undefined,
-  });
+export const openUpdateTenantSheet = (tenant: Tenant, triggerRef: TriggerRef) => {
+  const hasConnections = isAuthMethodEnabled('sso');
+
+  sheeter.getState().create(
+    <div className="container w-full">
+      <ToolCard label="c:general" formContainerId="update-tenant-general" className={hasConnections ? 'mb-4' : 'mb-20'}>
+        <UpdateTenantForm tenant={tenant} />
+      </ToolCard>
+      {hasConnections && <ConnectionsCard tenant={tenant} className="mb-20" />}
+    </div>,
+    {
+      id: 'update-tenant',
+      triggerRef,
+      side: 'right',
+      title: i18n.t('c:edit_resource', { resource: i18n.t('c:tenant') }),
+      titleAside: <CopyChip value={tenant.id} />,
+      description: tenant.organization ? (
+        <NamedText i18nKey="c:update_tenant.text" name={tenant.organization.name} />
+      ) : (
+        <NamedText i18nKey="c:update_tenant_no_organization.text" />
+      ),
+    },
+  );
+};
 
 export const useColumns = () => {
   const { t } = useTranslation();
@@ -144,7 +155,15 @@ export const useColumns = () => {
       editable: true,
       editorOptions: enumSelectEditorOptions,
       renderCell: ({ row }) => <span className={cn('font-medium', statusTextClasses[row.status])}>{t(`c:${row.status}`)}</span>,
-      renderEditCell: (props) => <RenderEnumSelect {...props} field="status" options={statusOptions} renderOption={(status) => t(`c:${status}`)} />,
+      renderEditCell: (props) => (
+        <RenderEnumSelect
+          {...props}
+          options={statusOptions}
+          currentValue={props.row.status}
+          setValue={(row, status) => ({ ...row, status })}
+          renderOption={(status) => t(`c:${status}`)}
+        />
+      ),
     },
     {
       key: 'kind',

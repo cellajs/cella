@@ -59,7 +59,7 @@ Four rules keep that safe:
 - **No existence leak.** A refusal tells nobody whether the entity exists.
 - **Tenant from the row.** The document's tenant and organization come from the entity row, never from the token.
 
-Your module can close collaborative editing of a row its user may still update, such as a submission past its deadline, with `yjsEditable`. The token, pull and push routes then refuse that row as they refuse a user without edit rights, and the editor opens read-only.
+Your module can close collaborative editing of a row its user may still update, such as a submission past its deadline, with `yjsEditable` in the `product` block of its `defineBackendModule`. The token, pull and push routes then refuse that row as they refuse a user without edit rights, and the editor opens read-only.
 
 A write of its description through the API, by REST or MCP, is refused too, judged on the stored row, and a batch refuses that row alone. Two writes skip the check: a create with a description, since its author may create the row, and an app writer that calls `recordYjsOutsideWrite` itself. The relay's own save is not refused: what its editors typed before their sockets closed, within 90 seconds, is stored.
 
@@ -93,7 +93,7 @@ Saving writes the live document to the entity row, where the rest of the app rea
 
 The backend hands it to the entity's materializer, which runs the normal update operation and its permission check as the newest of those editors who may still update the entity. From there the saved row reaches everyone else like any other change ([Sync engine](../cella/docs/SYNC_ENGINE.md)).
 
-To make a product's description collaborative, you register a materializer for it through `defineBackendModule({ yjsMaterializer })`. Only a product with a materializer persists collaborative content. The template registers the attachment update operation as its materializer.
+To make a product's description collaborative, you declare a materializer for it as `yjsMaterializer` in the `product` block of its `defineBackendModule`. Only a product with a materializer persists collaborative content. The template declares the attachment update operation as its materializer.
 
 The log holds every edit the entity has not received yet: the relay compacts a save's updates only once the entity row holds them. A sentence removed from a description does not stay in the stored document.
 

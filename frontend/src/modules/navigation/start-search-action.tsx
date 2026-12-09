@@ -4,7 +4,6 @@ import type { RefObject } from 'react';
 import { dialoger } from '~/modules/common/dialoger/use-dialoger';
 import { toastOffline } from '~/modules/common/toaster/toaster';
 import { AppSearch } from '~/modules/navigation/app-search';
-import { tw } from '~/utils/tw';
 
 export function startSearchAction(triggerRef: RefObject<HTMLButtonElement | null>) {
   if (!onlineManager.isOnline()) return toastOffline();
@@ -13,9 +12,7 @@ export function startSearchAction(triggerRef: RefObject<HTMLButtonElement | null
     id: 'search',
     triggerRef,
     title: i18n.t('c:search'),
-    className: tw('shadow-floating border-0 p-0 sm:mb-4 sm:max-w-2xl'),
-    headerClassName: 'hidden',
-    drawerOnMobile: false,
-    searchLayout: true,
+    className: 'sm:max-w-2xl',
+    layout: 'search',
   });
 }

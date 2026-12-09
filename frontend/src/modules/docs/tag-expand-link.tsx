@@ -10,19 +10,18 @@ interface TagExpandLinkProps extends Pick<LinkProps, 'to' | 'search' | 'hash'> {
   /** Joins the accessible name, since every section repeats the same text. */
   tagName: string;
   loading?: boolean;
-  onMouseEnter?: () => void;
   onClick?: () => void;
 }
 
 /** The chevron rotates in place when the section toggles, to animate the turn. */
-export function TagExpandLink({ isOpen, tagName, loading, to, search, hash, onMouseEnter, onClick }: TagExpandLinkProps) {
+export function TagExpandLink({ isOpen, tagName, loading, to, search, hash, onClick }: TagExpandLinkProps) {
   const { t } = useTranslation();
   const text = isOpen ? t('c:hide_details') : t('c:show_details');
 
   return (
     <div className="flex justify-center">
       <Link
-        {...{ to, search, hash, onMouseEnter, onClick }}
+        {...{ to, search, hash, onClick }}
         replace
         draggable={false}
         resetScroll={false}

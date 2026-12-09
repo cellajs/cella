@@ -10,7 +10,7 @@ export type { ResourceRef };
  */
 export function resourceUri(ref: ResourceRef): string {
   const tenantId = encodeURIComponent(ref.tenantId);
-  return ref.face === 'mcp'
+  return ref.type === 'mcp'
     ? `${appConfig.mcpUrl}/tenants/${tenantId}/organizations/${encodeURIComponent(ref.organizationId)}/mcp`
     : `${appConfig.apiUrl}/tenants/${tenantId}`;
 }
@@ -25,9 +25,9 @@ const apiResource = new RegExp(`^${escapeRegExp(withLowercaseOrigin(appConfig.ap
 export function parseResource(uri: string): ResourceRef | null {
   const canonical = withLowercaseOrigin(uri);
   const mcp = mcpResource.exec(canonical);
-  if (mcp) return { face: 'mcp', tenantId: mcp[1].toLowerCase(), organizationId: mcp[2] };
+  if (mcp) return { type: 'mcp', tenantId: mcp[1].toLowerCase(), organizationId: mcp[2] };
   const api = apiResource.exec(canonical);
-  if (api) return { face: 'api', tenantId: api[1].toLowerCase() };
+  if (api) return { type: 'api', tenantId: api[1].toLowerCase() };
   return null;
 }
 
@@ -49,7 +49,7 @@ type ChallengeRefusal = { error: 'invalid_token'; description: string } | { erro
  * @param ref - The addressed resource; null on a route outside every tenant, which leaves out `resource_metadata`.
  */
 export function bearerChallenge(ref: ResourceRef | null, refusal?: ChallengeRefusal): string {
-  const initialScope = ref?.face === 'mcp' ? mcpInitialScope : '';
+  const initialScope = ref?.type === 'mcp' ? mcpInitialScope : '';
   const scope = refusal?.error === 'insufficient_scope' ? refusal.scope : initialScope;
   const params = [
     refusal && `error="${refusal.error}"`,
@@ -64,10 +64,10 @@ export function bearerChallenge(ref: ResourceRef | null, refusal?: ChallengeRefu
 export function protectedResourceMetadata(ref: ResourceRef) {
   return {
     resource: resourceUri(ref),
-    resource_name: `${appConfig.name} ${ref.face === 'mcp' ? 'MCP' : 'API'}`,
+    resource_name: `${appConfig.name} ${ref.type === 'mcp' ? 'MCP' : 'API'}`,
     authorization_servers: [appConfig.oauthUrl],
     // An MCP client asks for these when no challenge names a scope, and steps up from there.
-    scopes_supported: ref.face === 'mcp' ? readScopes : [...accessScopes.offered],
+    scopes_supported: ref.type === 'mcp' ? readScopes : [...accessScopes.offered],
     bearer_methods_supported: ['header'],
     resource_documentation: `${appConfig.frontendUrl}/docs`,
   };

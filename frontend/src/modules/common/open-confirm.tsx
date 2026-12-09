@@ -28,7 +28,7 @@ type ConfirmAct = {
 );
 
 type ConfirmOptions = {
-  /** Names the confirmation; pressing its trigger again closes it. */
+  /** Names the confirmation. */
   id: string;
   title: ReactNode;
   align?: DropdownData['align'];
@@ -69,7 +69,6 @@ export function openConfirm(trigger: HTMLElement, options: ConfirmOptions) {
 
   create(<PopConfirm title={options.title}>{content}</PopConfirm>, {
     id: options.id,
-    triggerId: options.id,
     triggerRef: { current: trigger },
     align: options.align ?? 'end',
     kind: 'menu',
@@ -94,12 +93,12 @@ interface DeleteDialogOptions {
 /** From a selection bar, the dialog docks in the bar's place. */
 export function openDeleteDialog({ id, triggerRef, resource, count, content, title, description }: DeleteDialogOptions) {
   const resourceName = i18n.t(resource, { count });
-  const dock = triggerRef.current?.closest('[data-selection-bar]') ? 'bottom' : undefined;
+  const isDocked = !!triggerRef.current?.closest('[data-selection-bar]');
   dialoger.getState().create(content, {
     id,
     triggerRef,
-    dock,
-    className: dock ? 'max-w-md' : 'max-w-xl',
+    layout: isDocked ? 'dock' : undefined,
+    className: isDocked ? 'max-w-md' : 'max-w-xl',
     title: title ?? i18n.t('c:delete_resource', { resource: resourceName }),
     description: description ?? <NamedText i18nKey="c:confirm.delete_resource_counted" values={{ count, resource: resourceName }} />,
   });

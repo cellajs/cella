@@ -18,7 +18,6 @@ import { OperationResponses } from '~/modules/docs/operations/operation-response
 import { OperationSection } from '~/modules/docs/operations/operation-section';
 import { isSwitchedOff, StruckText, SwitchedOffBadge } from '~/modules/docs/operations/switched-off-badge';
 import { tagDetailsQueryOptions, useDefinitionIndexes } from '~/modules/docs/query';
-import { useSchemaRefLink } from '~/modules/docs/schemas/schema-detail';
 import { SpecText } from '~/modules/docs/spec-text';
 import { ViewerGroup } from '~/modules/docs/viewer-group';
 import { Badge } from '~/modules/ui/badge';
@@ -36,7 +35,6 @@ export const openOperationSheet = (operation: GenOperationSummary, trigger: HTML
 function OperationRequest({ detail }: { detail?: GenOperationDetail }) {
   const { t } = useTranslation();
   const { zodIndex, typesIndex } = useDefinitionIndexes();
-  const renderRef = useSchemaRefLink();
 
   if (!detail?.request) return null;
 
@@ -50,7 +48,6 @@ function OperationRequest({ detail }: { detail?: GenOperationDetail }) {
           zodCode={getZodCodeForRequest(zodIndex, detail.operationId)}
           typeCode={getTypeCodeForRequest(typesIndex, detail.operationId)}
           example={example}
-          renderRef={renderRef}
         />
       </div>
     </OperationSection>
