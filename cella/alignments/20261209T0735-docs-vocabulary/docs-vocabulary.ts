@@ -330,7 +330,6 @@ const IDENTIFIERS: Record<string, string> = {
   serviceGuard: "machineGuard",
   servingTenantRow: "tenantServesWhere",
   sessionSafeColumns: "servedSessionColumns",
-  setSyncWorkerAway: "setSyncCdcAway",
   setUnseenRowHandler: "setCatchUpHandler",
   shutdownCdcWorker: "stopCdcService",
   shutdownMcpWorker: "stopMcpService",
