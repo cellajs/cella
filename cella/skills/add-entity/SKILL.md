@@ -255,7 +255,8 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   (`memberUserId`) keeps to the organizations in which the caller sees them, as `getOrganizationsOp` does.
   The update query adds `preconditionWhere` and its operation `requireNoWriteBetween`. When no sent value differs
   from the locked row (`filterNoOpFields`), the operation calls `requirePreconditionsChecked` and returns that row,
-  as `updateOrganization` does.
+  as `updateOrganization` does. A written update dispatches `<name>.updated` in its transaction, and a delete
+  `<name>.deleted`, as the organization's do.
 - **Create** (`create-organizations.ts`): normalize with `<name>Contract.normalizeBody`; check the
   slugs with `freeSlugs(ctx, slugs, { entityType: '<name>', tenantId })` and reject a taken one as
   `slug_exists` (where the server picks the slug, `generateUniqueSlugs(ctx, names, { entityType: '<name>', tenantId })`);
