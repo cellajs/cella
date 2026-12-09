@@ -3,7 +3,7 @@ import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { findUsersPaginated } from '#/modules/user/user-queries';
 import type { userListQuerySchema } from '#/modules/user/user-schema';
-import { accessFrom } from '#/permissions/access';
+import { peopleVisibleTo } from '#/permissions/visible-people';
 import type { PageWindow } from '#/utils/list-page';
 
 type GetUsersInput = z.infer<typeof userListQuerySchema>;
@@ -24,8 +24,8 @@ export async function getUsersOp(ctx: UserContext, input: GetUsersInput, { offse
     throw new AppError(403, 'forbidden', 'warn', { entityType: 'user', meta: { reason: 'system_role' } });
   }
 
-  const visibleTo = isSystemAdmin ? undefined : { access: accessFrom(ctx), userId: ctx.var.user.id };
   const provenOnly = isSystemAdmin && !includeAnonymous;
+  const visibleTo = peopleVisibleTo(ctx);
   const { items, total } = await findUsersPaginated(ctx, { q, role, visibleTo, provenOnly, sort, order, limit, offset });
   return { items: isSystemAdmin ? items : items.map(({ role: _role, ...user }) => user), total };
 }

@@ -15,8 +15,8 @@ import { dropdowner } from '~/modules/common/dropdowner/use-dropdowner';
 import { HighlightText, MatchReason } from '~/modules/common/match-highlight/highlight-text';
 import { MiddleCut } from '~/modules/common/middle-cut';
 import { DeleteQuestion } from '~/modules/common/popconfirm';
-import type { EnrichedChannel } from '~/modules/entities/types';
 import { useCan } from '~/modules/entities/use-can';
+import { getSeenChannelId } from '~/modules/seen/helpers';
 import { SeenMark } from '~/modules/seen/seen-mark';
 import { ShareMark } from '~/modules/share/share-mark';
 import { publicSharingOn } from '~/modules/share/share-status';
@@ -35,7 +35,7 @@ const isOutsideSeenWindow = (createdAt: string | null | undefined) => {
   return Date.now() - createdTime > seenWindowMs;
 };
 
-export const useColumns = (channel: EnrichedChannel): ColumnOrColumnGroup<Attachment>[] => {
+export const useColumns = (): ColumnOrColumnGroup<Attachment>[] => {
   const { t } = useTranslation();
 
   const can = useCan();
@@ -94,7 +94,7 @@ export const useColumns = (channel: EnrichedChannel): ColumnOrColumnGroup<Attach
               productId={row.id}
               tenantId={row.tenantId}
               organizationId={row.organizationId}
-              channelId={channel.id}
+              channelId={getSeenChannelId('attachment', row)}
               productType="attachment"
             />
           )}

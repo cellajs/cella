@@ -268,25 +268,48 @@ const handedOff = <T extends { id: string; tenantId: string | null }>(row: T) =>
   return { ...row, tenantId: row.tenantId };
 };
 
-type HandoffRef = { kind: HandoffTokenKind; rawToken: string; id?: string; sessionId?: string; browserKeyHash?: string };
+type HandoffRef = { kind: HandoffTokenKind; rawToken: string };
 
-const handoffNamedBy = ({ kind, rawToken, id, sessionId, browserKeyHash }: HandoffRef) =>
-  and(
-    eq(tokensTable.secretHash, hashToken(rawToken)),
-    eq(tokensTable.kind, kind),
-    id === undefined ? undefined : eq(tokensTable.id, id),
-    sessionId === undefined ? undefined : eq(tokensTable.sessionId, sessionId),
-    browserKeyHash === undefined ? undefined : eq(tokensTable.singleUseToken, browserKeyHash),
-  );
+/** What a spend of each handoff kind matches besides its raw value; a new handoff kind names its binding here. */
+interface HandoffBindings {
+  'lti-launch': { id: string; sessionId: string };
+  'lti-handoff': { browserKeyHash: string };
+  'lti-nonce': { id: string };
+  'lti-registration': { id: string };
+  'lti-tool-registration': Record<never, never>;
+}
+
+/** A spend of one handoff kind, with every binding that kind requires. */
+export type HandoffSpend = { [K in HandoffTokenKind]: { kind: K; rawToken: string } & HandoffBindings[K] }[HandoffTokenKind];
+
+const handoffNamedBy = ({ kind, rawToken }: HandoffRef) => and(eq(tokensTable.secretHash, hashToken(rawToken)), eq(tokensTable.kind, kind));
+
+/** The spend's binding as a condition; an `lti-tool-registration` is bound by its raw value alone. */
+const bindingWhere = (spend: HandoffSpend) => {
+  switch (spend.kind) {
+    case 'lti-launch':
+      return and(eq(tokensTable.id, spend.id), eq(tokensTable.sessionId, spend.sessionId));
+    case 'lti-handoff':
+      return eq(tokensTable.singleUseToken, spend.browserKeyHash);
+    case 'lti-nonce':
+    case 'lti-registration':
+      return eq(tokensTable.id, spend.id);
+    case 'lti-tool-registration':
+      return undefined;
+  }
+};
 
 /** Reads the handoff token a raw value names, expired or not, and leaves it in place; undefined when none matches. */
-export const findHandoffToken = async (ctx: DbContext, opts: { kind: HandoffTokenKind; rawToken: string }) => {
+export const findHandoffToken = async (ctx: DbContext, opts: HandoffRef) => {
   const [found] = await ctx.var.db.select(handoffColumns).from(tokensTable).where(handoffNamedBy(opts)).limit(1);
   return found && handedOff(found);
 };
 
-/** Deletes the handoff token a raw value names, expired or not; of two concurrent requests, only one gets the row. */
-export const deleteHandoffToken = async (ctx: DbContext, opts: HandoffRef) => {
-  const [spent] = await ctx.var.db.delete(tokensTable).where(handoffNamedBy(opts)).returning(handoffColumns);
+/** Deletes the handoff token a spend names, expired or not; of two concurrent requests, only one gets the row. */
+export const deleteHandoffToken = async (ctx: DbContext, spend: HandoffSpend) => {
+  const [spent] = await ctx.var.db
+    .delete(tokensTable)
+    .where(and(handoffNamedBy(spend), bindingWhere(spend)))
+    .returning(handoffColumns);
   return spent && handedOff(spent);
 };

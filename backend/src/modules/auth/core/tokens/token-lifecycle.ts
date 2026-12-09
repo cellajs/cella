@@ -28,6 +28,7 @@ import {
   findHandoffToken,
   findLinkToken,
   findTokenBySingleUse,
+  type HandoffSpend,
   insertHandoffToken,
   insertTokens,
   type TokenRecord,
@@ -337,40 +338,27 @@ export const spendCookieToken = async (
   return spent;
 };
 
-/** `createdBy` is the user on whose word a spend acts; an `lti-nonce` has none. */
-interface IssueHandoffTokenOpts {
-  kind: HandoffTokenKind;
-  tenantId: string;
-  createdBy?: string;
-  userId?: string;
-  sessionId?: string;
-  ltiResourceLinkId?: string;
-  connectionId?: string;
-  browserKeyHash?: string;
+/** What a handoff of each kind carries; `createdBy` is the user on whose word a spend acts. */
+interface HandoffIssues {
+  'lti-launch': { createdBy: string; sessionId: string; ltiResourceLinkId: string };
+  'lti-handoff': { userId: string; connectionId: string; browserKeyHash: string };
+  'lti-nonce': { connectionId: string };
+  'lti-registration': { createdBy: string };
+  'lti-tool-registration': { createdBy: string };
 }
+
+type IssueHandoffTokenOpts = { [K in HandoffTokenKind]: { kind: K; tenantId: string } & HandoffIssues[K] }[HandoffTokenKind];
 
 /**
  * Issues a handoff token, replacing none: a tenant may hand links to several platforms at once.
  * @returns The row's id, its expiry and the raw value, which exists only here and in the URL handed over.
  */
-export const issueHandoffToken = async (
-  ctx: DbContext,
-  { kind, tenantId, createdBy, userId, sessionId, ltiResourceLinkId, connectionId, browserKeyHash }: IssueHandoffTokenOpts,
-) => {
+export const issueHandoffToken = async (ctx: DbContext, opts: IssueHandoffTokenOpts) => {
   const { raw, hash } = newHashedToken();
-  const expiresAt = isoDateIn(tokenPolicies[kind].ttl);
-  const values = {
-    kind,
-    tenantId,
-    createdBy,
-    userId,
-    sessionId,
-    ltiResourceLinkId,
-    connectionId,
-    singleUseToken: browserKeyHash,
-    secretHash: hash,
-    expiresAt,
-  };
+  const expiresAt = isoDateIn(tokenPolicies[opts.kind].ttl);
+  // The browser key's hash is stored in `singleUseToken`.
+  const { browserKeyHash, ...columns }: IssueHandoffTokenOpts & { browserKeyHash?: string } = opts;
+  const values = { ...columns, singleUseToken: browserKeyHash, secretHash: hash, expiresAt };
   const { id } = await insertHandoffToken(ctx, { values });
   return { id, rawToken: raw, expiresAt };
 };
@@ -394,12 +382,5 @@ export const readHandoffToken = async ({ kind, rawToken }: HandoffTokenRef) => l
  * @throws AppError 401 `<kind>_not_found` for a value that names no row (never issued, spent, or bound to another
  *   session or browser), 401 `<kind>_expired`.
  */
-export const spendHandoffToken = async ({
-  kind,
-  rawToken,
-  id,
-  sessionId,
-  browserKeyHash,
-  txCtx = dbCtx,
-}: HandoffTokenRef & { id?: string; sessionId?: string; browserKeyHash?: string; txCtx?: DbContext }) =>
-  liveHandoff(kind, await deleteHandoffToken(txCtx, { kind, rawToken, id, sessionId, browserKeyHash }));
+export const spendHandoffToken = async (spend: HandoffSpend & { txCtx?: DbContext }) =>
+  liveHandoff(spend.kind, await deleteHandoffToken(spend.txCtx ?? dbCtx, spend));
