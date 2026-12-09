@@ -69,7 +69,7 @@ describe('email templates escape names interpolated into HTML', () => {
 
 describe('email button', () => {
   it('must not inject markup into the Outlook fallback via the button text or link', async () => {
-    const html = await render(EmailButton({ ButtonText: '<b>Join</b>', href: 'https://app.example.test/?a=1&b="x"' }));
+    const html = await render(EmailButton({ href: 'https://app.example.test/?a=1&b="x"', children: '<b>Join</b>' }));
     const fallback = html.slice(html.indexOf('<!--[if mso]>'), html.indexOf('<![endif]-->'));
 
     expect(fallback).toContain('&lt;b&gt;Join&lt;/b&gt;');

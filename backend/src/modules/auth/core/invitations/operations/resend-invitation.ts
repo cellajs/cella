@@ -1,7 +1,7 @@
 import type { DbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { issueToken } from '#/modules/auth/core/tokens/token-lifecycle';
-import { findInvitationToken, type TokenModel } from '#/modules/auth/core/tokens/tokens-queries';
+import { findInvitationToken, lockInvitationToken, type TokenModel } from '#/modules/auth/core/tokens/tokens-queries';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { findPendingInvitation } from '#/modules/memberships/invitations-queries';
 import { dropLapsedInvitations } from '#/modules/memberships/operations/drop-lapsed-invitations';
@@ -44,9 +44,7 @@ async function resendSystemInvitation(ctx: DbContext, oldToken: TokenModel) {
   const reissued = await ctx.var.db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
 
-    // The token's row lock makes a concurrent resend wait for this transaction.
-    const anchor = await findInvitationToken(txCtx, { id: oldToken.id, forUpdate: true });
-    if (!anchor) return null;
+    if (!(await lockInvitationToken(txCtx, { id: oldToken.id }))) return null;
 
     const issued = await issueToken(txCtx, { kind: 'invitation', email, createdBy });
     await stampWaitlistRequestEmailed(txCtx, { email });

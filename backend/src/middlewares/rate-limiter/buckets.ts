@@ -13,7 +13,7 @@ import { toRateLimitIp } from '#/utils/ip-subnet';
 import { ambientRequest, log } from '#/utils/logger';
 
 type RateLimiterOptions = {
-  keyPrefix?: string;
+  keyPrefix: string;
   points: number;
   duration: number;
   blockDuration?: number;
@@ -27,8 +27,7 @@ const insurances = new WeakMap<RateLimiterDrizzle, RateLimiterMemory>();
 
 /** The database store for a key prefix, created once; an in-memory insurance limiter covers database outages. */
 export const getRateLimiterInstance = (options: RateLimiterOptions): LimiterStore => {
-  const keyPrefix = options.keyPrefix ?? '';
-  const existing = limiterRegistry.get(keyPrefix);
+  const existing = limiterRegistry.get(options.keyPrefix);
   if (existing) return existing;
 
   let instance: LimiterStore;
@@ -49,7 +48,7 @@ export const getRateLimiterInstance = (options: RateLimiterOptions): LimiterStor
     insurances.set(instance, insurance);
   }
 
-  limiterRegistry.set(keyPrefix, instance);
+  limiterRegistry.set(options.keyPrefix, instance);
   return instance;
 };
 

@@ -76,7 +76,7 @@ interface LaunchRecordRef {
 
 /** Spends the launch record only for the session that started it; for another session the record stays unspent. */
 const spendLaunchRecord = async ({ loginHint, messageHint, clientId, sessionId }: LaunchRecordRef) => {
-  const record = await spendHandoffToken({ kind: 'lti-launch', rawToken: messageHint, id: loginHint, sessionId }).catch((err) => {
+  const record = await spendHandoffToken(dbCtx, { kind: 'lti-launch', rawToken: messageHint, id: loginHint, sessionId }).catch((err) => {
     if (err instanceof AppError && err.status === 401) return null;
     throw err;
   });

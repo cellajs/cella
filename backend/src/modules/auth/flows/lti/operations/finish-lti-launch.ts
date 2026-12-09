@@ -235,7 +235,7 @@ export async function finishLtiLaunchOp(ctx: Context<Env>, form: z.infer<typeof 
 export async function redeemLtiHandoffOp(ctx: Context<Env>, code: string): Promise<string> {
   const browserKey = getAuthCookie(ctx, 'embedded-browser-key');
   if (!browserKey) throw new AppError(401, 'lti-handoff_not_found', 'warn');
-  const handoff = await spendHandoffToken({ kind: 'lti-handoff', rawToken: code, browserKeyHash: hashToken(browserKey) });
+  const handoff = await spendHandoffToken(dbCtx, { kind: 'lti-handoff', rawToken: code, browserKeyHash: hashToken(browserKey) });
   const [connection, user] = await Promise.all([
     handoff.connectionId ? findConnectionById(dbCtx, { id: handoff.connectionId }) : undefined,
     handoff.userId ? findUserById(dbCtx, { id: handoff.userId }) : undefined,

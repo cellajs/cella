@@ -313,8 +313,8 @@ interface SpendCodeTokenOpts {
  */
 export const spendCodeToken = async (opts: SpendCodeTokenOpts): Promise<TokenModel | null> => (await deleteSessionCodeToken(dbCtx, opts)) ?? null;
 
-/** With `after-commit` the spend runs in `txCtx` and the handler deletes the cookie once the transaction commits. */
-type SpendCookieTokenOpts = { deleteCookie: 'now' } | { deleteCookie: 'after-commit'; txCtx?: DbContext };
+/** With `by-caller` the caller deletes the cookie, after its transaction commits when the spend runs in `txCtx`. */
+type SpendCookieTokenOpts = { deleteCookie: 'now' } | { deleteCookie: 'by-caller'; txCtx?: DbContext };
 
 /**
  * Spends the token this browser's cookie of `kind` names, after the proof succeeded.
@@ -327,7 +327,7 @@ export const spendCookieToken = async (
   kind: AddressedTokenKind,
   opts: SpendCookieTokenOpts = { deleteCookie: 'now' },
 ): Promise<TokenModel | null> => {
-  const spendCtx = opts.deleteCookie === 'after-commit' ? (opts.txCtx ?? dbCtx) : dbCtx;
+  const spendCtx = opts.deleteCookie === 'by-caller' ? (opts.txCtx ?? dbCtx) : dbCtx;
   const cookie = getAuthCookie(ctx, kind);
   if (opts.deleteCookie === 'now') deleteAuthCookie(ctx, kind);
   if (!cookie) return null;
@@ -382,5 +382,4 @@ export const readHandoffToken = async ({ kind, rawToken }: HandoffTokenRef) => l
  * @throws AppError 401 `<kind>_not_found` for a value that names no row (never issued, spent, or tied to another
  *   session or browser), 401 `<kind>_expired`.
  */
-export const spendHandoffToken = async (spend: HandoffSpend & { txCtx?: DbContext }) =>
-  liveHandoff(spend.kind, await deleteHandoffToken(spend.txCtx ?? dbCtx, spend));
+export const spendHandoffToken = async (ctx: DbContext, spend: HandoffSpend) => liveHandoff(spend.kind, await deleteHandoffToken(ctx, spend));

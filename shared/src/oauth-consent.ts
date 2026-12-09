@@ -1,5 +1,5 @@
 /** The audience a token from this server carries: an organization's MCP server or a tenant's REST API. */
-export type ResourceRef = { face: 'mcp'; tenantId: string; organizationId: string } | { face: 'api'; tenantId: string };
+export type ResourceRef = { type: 'mcp'; tenantId: string; organizationId: string } | { type: 'api'; tenantId: string };
 
 /** Why a person's grant does not hold. */
 export type UserGrantRefusal = 'unknown_user' | 'not_a_member' | 'app_not_installed' | 'unregistered_clients_not_allowed';
@@ -20,7 +20,7 @@ export interface ConsentDetails {
   redirectHost: string;
   scopes: string[];
   resource: ResourceRef;
-  /** Names of the tenant and, on the MCP face, the organization; null where the user is not a member. */
+  /** Names of the tenant and, for an MCP resource, the organization; null where the user is not a member. */
   target: { tenant: string | null; organization: string | null };
   user: { id: string; name: string };
   /** What the provider is asking for (`login`, `consent`) and why; the page shows the reasons when it refuses. */

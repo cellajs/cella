@@ -285,7 +285,7 @@ const completeSignUp = async ({
  * @throws AppError 401 `oauth-verification_expired` when it was spent or expired meanwhile.
  */
 const spendVerification = async (ctx: Context<Env>, txCtx: DbContext, verifyToken: TokenModel) => {
-  const spent = await spendCookieToken(ctx, 'oauth-verification', { deleteCookie: 'after-commit', txCtx });
+  const spent = await spendCookieToken(ctx, 'oauth-verification', { deleteCookie: 'by-caller', txCtx });
   if (spent?.id !== verifyToken.id) throw new AppError(401, 'oauth-verification_expired', 'warn');
 };
 

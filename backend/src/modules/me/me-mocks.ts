@@ -37,7 +37,7 @@ export const mockConnectedApp = () => ({
   clientId: 'https://vscode.dev/oauth/client-metadata.json',
   clientName: 'Visual Studio Code',
   scopes: ['attachment:read'],
-  resources: [resourceUri({ face: 'mcp', tenantId: 'tenant01', organizationId: 'org01' })],
+  resources: [resourceUri({ type: 'mcp', tenantId: 'tenant01', organizationId: 'org01' })],
   createdAt: '2026-09-22T10:00:00.000Z',
   expiresAt: '2026-10-22T10:00:00.000Z',
 });

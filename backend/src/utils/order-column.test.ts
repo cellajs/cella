@@ -15,7 +15,7 @@ describe('getOrderColumns', () => {
   });
 
   it('uses the requested sort and direction', () => {
-    const orderBy = getOrderColumns({ sort: 'name', order: 'asc', columns });
+    const orderBy = getOrderColumns({ sort: 'name', order: 'asc', columns, tieBreaker: id });
 
     expect(dialect.sqlToQuery(orderBy[0]).sql).toBe('"name" asc');
   });

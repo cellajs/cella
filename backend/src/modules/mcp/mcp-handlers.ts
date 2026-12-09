@@ -24,7 +24,7 @@ const insufficientScope = ({ id, scope }: InsufficientScopeError) =>
 /** The scope step-up challenge (RFC 6750 3.1) names the missing scopes: the client re-authorizes with them and retries. */
 const scopeChallenge = ({ tenantId, organizationId }: { tenantId: string; organizationId: string }, scopes: string[]) =>
   bearerChallenge(
-    { face: 'mcp', tenantId: tenantId.toLowerCase(), organizationId },
+    { type: 'mcp', tenantId: tenantId.toLowerCase(), organizationId },
     { error: 'insufficient_scope', scope: [...new Set(scopes)].join(' ') },
   );
 
@@ -44,7 +44,7 @@ const requireAllowedTransport = (ctx: Context<Env>) => {
 
 app.openapi(mcpRoutes.getMcpProtectedResourceMetadata, async (ctx) => {
   const { tenantId, organizationId } = ctx.req.valid('param');
-  return ctx.json(protectedResourceMetadata({ face: 'mcp', tenantId: tenantId.toLowerCase(), organizationId }), 200);
+  return ctx.json(protectedResourceMetadata({ type: 'mcp', tenantId: tenantId.toLowerCase(), organizationId }), 200);
 });
 
 // The endpoint opens no stream (GET) and holds no session to end (DELETE).

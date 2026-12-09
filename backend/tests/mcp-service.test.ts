@@ -35,6 +35,6 @@ describe('MCP service folded into the API process', () => {
       headers: defaultHeaders,
     });
     expect(response.status).toBe(200);
-    expect(data).toMatchObject({ resource: resourceUri({ face: 'mcp', tenantId: org.tenantId, organizationId: org.id }) });
+    expect(data).toMatchObject({ resource: resourceUri({ type: 'mcp', tenantId: org.tenantId, organizationId: org.id }) });
   });
 });

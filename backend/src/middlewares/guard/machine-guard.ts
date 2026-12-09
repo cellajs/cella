@@ -138,7 +138,7 @@ export const machineGuard = xMiddleware(
   },
   async (ctx, next) => {
     const target = routeTarget(ctx);
-    const ref: ResourceRef = { face: 'api', tenantId: target.tenantId };
+    const ref: ResourceRef = { type: 'api', tenantId: target.tenantId };
     const jwt = bearerJwtFrom(ctx);
     if (jwt) {
       await challengeRefusal(ctx, ref, () => setActorFromToken(ctx, jwt, target));

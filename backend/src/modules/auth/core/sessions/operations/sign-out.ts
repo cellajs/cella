@@ -38,7 +38,7 @@ export const signOutOp = async (ctx: Context<Env>) => {
     await dropHeldLink(ctx, 'magic');
 
     if (getAuthCookie(ctx, 'mfa-challenge')) {
-      await spendCookieToken(ctx, 'mfa-challenge', { deleteCookie: 'after-commit' });
+      await spendCookieToken(ctx, 'mfa-challenge', { deleteCookie: 'by-caller' });
       log.info('User mfa canceled');
 
       // A cancel from the MFA page carries no session cookie: ending the challenge is the whole sign-out.

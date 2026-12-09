@@ -37,7 +37,7 @@ export const touchSsoIdentity = async (
  */
 export const connectSsoIdentity = async (
   ctx: Context<Env>,
-  { federation, connection, claims, profile, snapshot, subject, identity }: SsoSignInFacts,
+  { federation, connection, claims, profile, snapshot, identity }: SsoSignInFacts,
 ): Promise<UserWithActorTimes> => {
   const user = await spendConnectToken(ctx);
 
@@ -57,7 +57,7 @@ export const connectSsoIdentity = async (
         userId: user.id,
         kind: 'sso',
         provider: federation.key,
-        subject,
+        subject: claims.sub,
         email: profile.email ?? null,
         connectionId: connection.id,
         data: snapshot,

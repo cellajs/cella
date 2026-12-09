@@ -39,8 +39,8 @@ export function bearerJwtFrom(ctx: Context<Env>): string | null {
  * @throws AppError 401 `unauthorized` with `meta.reason` `token_expired` for an expired token, else `invalid_token`.
  */
 export async function verifyAccessToken(jwt: string, route: { tenantId: string; organizationId?: string }): Promise<VerifiedAccessToken> {
-  const audiences = [resourceUri({ face: 'api', tenantId: route.tenantId })];
-  if (route.organizationId) audiences.push(resourceUri({ face: 'mcp', tenantId: route.tenantId, organizationId: route.organizationId }));
+  const audiences = [resourceUri({ type: 'api', tenantId: route.tenantId })];
+  if (route.organizationId) audiences.push(resourceUri({ type: 'mcp', tenantId: route.tenantId, organizationId: route.organizationId }));
 
   try {
     // `typ` tells an access token from any other JWT this issuer could sign for the same audience (RFC 9068 §4).

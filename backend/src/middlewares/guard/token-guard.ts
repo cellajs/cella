@@ -25,7 +25,7 @@ export const tokenGuard = xMiddleware(
   async (ctx, next) => {
     const target = routeTarget(ctx);
     if (!target.organizationId) throw missingRouteParam('organizationId');
-    const ref: ResourceRef = { face: 'mcp', tenantId: target.tenantId, organizationId: target.organizationId };
+    const ref: ResourceRef = { type: 'mcp', tenantId: target.tenantId, organizationId: target.organizationId };
 
     const jwt = bearerJwtFrom(ctx);
     if (!jwt && !presentsProof(ctx)) {

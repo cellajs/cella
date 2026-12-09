@@ -12,7 +12,7 @@ interface AuthorizationUrlParams {
   scopes: readonly string[];
   state: string;
   /** Sent as its S256 challenge: the code exchange must present the verifier. */
-  codeVerifier?: string;
+  codeVerifier: string;
   /** The value the id_token must echo. */
   nonce?: string;
   loginHint?: string;
@@ -29,10 +29,8 @@ export const authorizationUrl = async (
   url.searchParams.set('response_type', 'code');
   url.searchParams.set('scope', scopes.join(' '));
   url.searchParams.set('state', state);
-  if (codeVerifier) {
-    url.searchParams.set('code_challenge', await oauth.calculatePKCECodeChallenge(codeVerifier));
-    url.searchParams.set('code_challenge_method', 'S256');
-  }
+  url.searchParams.set('code_challenge', await oauth.calculatePKCECodeChallenge(codeVerifier));
+  url.searchParams.set('code_challenge_method', 'S256');
   if (nonce) url.searchParams.set('nonce', nonce);
   if (loginHint) url.searchParams.set('login_hint', loginHint);
   return url;

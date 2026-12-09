@@ -28,7 +28,7 @@ const dbCtx = { var: { db: baseDb } };
  */
 export const createSsoAccount = async (
   ctx: Context<Env>,
-  { federation, connection, claims, profile, snapshot, subject }: SsoSignInFacts,
+  { federation, connection, claims, profile, snapshot }: SsoSignInFacts,
 ): Promise<UserWithActorTimes> => {
   const email = profile.email;
   if (!email) throw new AppError(400, 'sso_email_missing', 'warn', { meta: { authMethod: federation.key } });
@@ -61,7 +61,7 @@ export const createSsoAccount = async (
         userId: user.id,
         kind: 'sso',
         provider: federation.key,
-        subject,
+        subject: claims.sub,
         email,
         connectionId: connection.id,
         data: snapshot,

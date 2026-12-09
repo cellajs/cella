@@ -43,6 +43,6 @@ export const SubjectEmail = ({
       <strong>{subjectName}</strong>
     </EmailText>
     <EmailText>{excerpt}</EmailText>
-    <EmailButton ButtonText={buttonText} href={link} />
+    <EmailButton href={link}>{buttonText}</EmailButton>
   </EmailLayout>
 );

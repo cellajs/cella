@@ -37,16 +37,16 @@ const linkStyle = {
 } as const;
 
 /** The email's one action; Outlook for Windows draws its VML button from the theme's colors, never from `style`. */
-export const EmailButton = ({ ButtonText, href }: { ButtonText: string; href: string }) => (
+export const EmailButton = ({ href, children }: { href: string; children: string }) => (
   <Section style={{ textAlign: 'center', marginBottom: '2rem', marginTop: '2rem' }}>
     <table width="100%" border={0} cellPadding={0} cellSpacing={0} style={{ borderCollapse: 'collapse' }} role="presentation">
       <tbody>
         <tr>
           <td align="center">
             {/* biome-ignore lint/security/noDangerouslySetInnerHtml: vmlButton escapes the link and the label */}
-            <span dangerouslySetInnerHTML={{ __html: vmlButton(href, ButtonText) }} />
+            <span dangerouslySetInnerHTML={{ __html: vmlButton(href, children) }} />
             <a href={href} style={linkStyle}>
-              {ButtonText}
+              {children}
             </a>
           </td>
         </tr>

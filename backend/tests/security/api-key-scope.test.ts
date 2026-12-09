@@ -39,7 +39,7 @@ describe('API key scopes at the token endpoint', async () => {
   }
 
   async function tokenFor(account: Awaited<ReturnType<typeof adminAccountWithKey>>, scope: string) {
-    const resource = resourceUri({ face: 'api', tenantId: account.org.tenantId });
+    const resource = resourceUri({ type: 'api', tenantId: account.org.tenantId });
     const { status, body } = await clientCredentialsToken(oauth.issuer, account.client, { scope, resource });
     expect(status).toBe(200);
     return String(body.access_token);

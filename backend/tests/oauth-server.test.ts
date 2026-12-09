@@ -65,7 +65,7 @@ describe('OAuth authorization server', async () => {
 
   it('issues a client_credentials token to a service account, bound to a tenant resource', async () => {
     const client = await serviceAccountClient();
-    const resource = resourceUri({ face: 'api', tenantId: client.org.tenantId });
+    const resource = resourceUri({ type: 'api', tenantId: client.org.tenantId });
     const { status, body } = await clientCredentials(client, { scope: 'attachment:read', resource });
     expect(status).toBe(200);
     expect(body.token_type).toBe('Bearer');
@@ -84,7 +84,7 @@ describe('OAuth authorization server', async () => {
 
   it('refuses a wrong client secret and a resource outside this deployment', async () => {
     const client = await serviceAccountClient();
-    const resource = resourceUri({ face: 'api', tenantId: client.org.tenantId });
+    const resource = resourceUri({ type: 'api', tenantId: client.org.tenantId });
 
     const wrongSecret = await clientCredentials({ ...client, clientSecret: `${client.clientSecret}x` }, { resource });
     expect(wrongSecret.status).toBe(401);
@@ -97,7 +97,7 @@ describe('OAuth authorization server', async () => {
 
   it('authenticates the token at the API as the service account, masked by the token scopes', async () => {
     const client = await serviceAccountClient();
-    const resource = resourceUri({ face: 'api', tenantId: client.org.tenantId });
+    const resource = resourceUri({ type: 'api', tenantId: client.org.tenantId });
     const { body } = await clientCredentials(client, { scope: 'attachment:read', resource });
     const jwt = String(body.access_token);
 
@@ -120,14 +120,14 @@ describe('OAuth authorization server', async () => {
     const client = await serviceAccountClient();
     const { body } = await clientCredentials(client, {
       scope: 'attachment:read',
-      resource: resourceUri({ face: 'api', tenantId: client.org.tenantId }),
+      resource: resourceUri({ type: 'api', tenantId: client.org.tenantId }),
     });
     const challenge = async (tenantId: string, headers: Record<string, string>) => {
       const { response } = await call(listAttachments, { path: { tenantId, organizationId: client.org.id }, headers });
       expect(response.status).toBe(401);
       return response.headers.get('www-authenticate');
     };
-    const metadata = (tenantId: string) => resourceMetadataUrl({ face: 'api', tenantId });
+    const metadata = (tenantId: string) => resourceMetadataUrl({ type: 'api', tenantId });
 
     // No proof: where to get a token, with no error, since nothing was refused.
     const tenantId = client.org.tenantId;
@@ -159,7 +159,7 @@ describe('OAuth authorization server', async () => {
     });
     try {
       const { org, user } = await orgWithAdmin();
-      const resource = resourceUri({ face: 'mcp', tenantId: org.tenantId, organizationId: org.id });
+      const resource = resourceUri({ type: 'mcp', tenantId: org.tenantId, organizationId: org.id });
       const result = await authorizationCodeToken(oauth.issuer, {
         clientId,
         redirectUri,
@@ -195,7 +195,7 @@ describe('OAuth authorization server', async () => {
 
   it('lists a consent as a connected app and revokes it with its tokens', async () => {
     const { org, user, headers } = await orgWithAdmin();
-    const resource = resourceUri({ face: 'mcp', tenantId: org.tenantId, organizationId: org.id });
+    const resource = resourceUri({ type: 'mcp', tenantId: org.tenantId, organizationId: org.id });
     const grant = new oauth.provider.Grant({ accountId: user.id, clientId: 'https://client.example/metadata.json' });
     grant.addResourceScope(resource, 'attachment:read attachment:write');
     const grantId = await grant.save();
