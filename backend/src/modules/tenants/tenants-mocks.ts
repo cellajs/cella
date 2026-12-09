@@ -1,6 +1,6 @@
 import { faker } from '@faker-js/faker';
 import { config } from 'shared/config/config.default';
-import { mockPaginated, mockTenantId, mockTimestamps, mockUuid, withFakerSeed } from '#/mocks';
+import { mockListPage, mockTenantId, mockTimestamps, mockUuid, withFakerSeed } from '#/mocks';
 import { mockActorRef } from '#/schemas/entity-base-mocks';
 
 export const mockTenantResponse = (key = 'tenant:default') =>
@@ -30,4 +30,4 @@ export const mockTenantResponse = (key = 'tenant:default') =>
     };
   });
 
-export const mockPaginatedTenantsResponse = (count = 2) => mockPaginated(mockTenantResponse, count);
+export const mockTenantsPageResponse = (count = 2) => mockListPage(mockTenantResponse, count);

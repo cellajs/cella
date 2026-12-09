@@ -10,7 +10,7 @@ const AccountDeleteCard = lazyNamed(accountTools, 'AccountDeleteCard');
 defineFrontendModule({
   name: 'me',
   owner: 'cella',
-  scope: ['frontend', 'backend'],
+  packages: ['frontend', 'backend'],
   description: 'UI for current user profile, settings, and account management.',
   tools: [
     { slot: 'account.settings', id: 'general', label: 'c:general', order: 10, locked: true, render: () => <AccountGeneralCard /> },

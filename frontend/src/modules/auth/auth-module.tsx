@@ -9,7 +9,7 @@ const AccountAuthenticationCard = lazyNamed(securityCards, 'AccountAuthenticatio
 defineFrontendModule({
   name: 'auth',
   owner: 'cella',
-  scope: ['frontend', 'backend'],
+  packages: ['frontend', 'backend'],
   description:
     'Authentication UI supporting multiple sign-in methods, including OAuth and passkeys, with the sessions and sign-in methods of the account page.',
   tools: [

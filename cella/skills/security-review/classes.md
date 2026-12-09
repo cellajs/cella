@@ -175,7 +175,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `cross-org`: org B ids in a body, a query or a membership or invitation path on tenant A's path (404), a batch delete naming a foreign id, `getUser`/`listUsers` outside a shared org, a cache warmed on org A's path served on org B's.
   - `defense-in-depth`: `listOrganizations` leaking another tenant's organization. `product-existence`: 403 only for a readable row.
   - `backend/src/permissions/{get-valid-product,get-valid-channel,split-by-permission,read-scope,view-read-status}.test.ts`: foreign-tenant and foreign-organization rows read 404; a draft channel for a non-member; a bulk call acting on another author's draft; engine, SQL and dispatch agreeing on every row across random policies; a grant below the organization or a row condition proving no catchup frontier.
-  - `entities/stream/send-mirror.test.ts`, `entities/helpers/dispatch-eligibility.test.ts`: a stale topic registration after membership removal, a reader of only a non-first row, a malformed membership poisoning a batch, batch against single decisions.
+  - `entities/stream/send-mirror.test.ts`, `entities/helpers/send-eligibility.test.ts`: a stale topic registration after membership removal, a reader of only a non-first row, a malformed membership poisoning a batch, batch against single decisions.
   - `tests/catchup-baseline`, `tests/catchup-propagation`: a view outside memberships leaking numbers, a hint naming an unreadable row.
   - `notification-access`: inbox, instant mail and digest naming a left organization's items. `mark-seen`: confirming a deleted or hidden attachment.
   - `member-visibility`, `user-organizations`, `user-list-system-role`, `member-personal-view`, `deleted-tenant`, `tenant-access`.
@@ -261,7 +261,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `outside-writes`: a removed member keeps reading through a cached session after a CDC membership event; the bindings version moves at every membership write.
   - `entities/stream/send-mirror.test.ts`: a removed member still receives, draft rows reach anyone, a several-row event misses its second-row reader.
   - `entities/stream/send-signal.test.ts`: a signal reaching another user, a stream whose membership is gone, another organization or an undeclared type.
-  - `entities/stream/move-out.test.ts`: a reparented row stays visible to who lost it. `entities/helpers/dispatch-eligibility.test.ts`: a malformed membership poisons the batch.
+  - `entities/stream/move-out.test.ts`: a reparented row stays visible to who lost it. `entities/helpers/send-eligibility.test.ts`: a malformed membership poisons the batch.
   - `tests/catchup-baseline`: numbers for a foreign org or a mismatched path. `tests/catchup-propagation`: a hint names an unreadable row. `tests/sync-generation`: generation read as the API role.
   - `tests/attachment-notifications`: a mention reaches an account without read access. `tests/integration/cdc-event-bus`: two memberships removed in one transaction arrive as one event.
   - `entities/stream/frames.test.ts`: the heartbeat is a named event and stops with the stream.

@@ -17,8 +17,8 @@ interface CreateInvitationOpts {
   /** The sender, whose role an accept checks again; defaults to a new admin of the organization. */
   createdBy?: string;
   role?: EntityRole;
-  /** The user the invitation and its token are bound to; null for an address without an account. */
-  boundTo?: string | null;
+  /** The user the invitation and its token are for; null for an address without an account. */
+  userId?: string | null;
   /** `fresh` = the emailed link is unopened; `invoked` = it was opened and the browser holds the single-use cookie. */
   token?: 'fresh' | 'invoked';
 }
@@ -29,7 +29,7 @@ export async function createInvitation({
   email,
   createdBy,
   role = memberRole,
-  boundTo = null,
+  userId = null,
   token: tokenState = 'fresh',
 }: CreateInvitationOpts) {
   const invitationId = generateId();
@@ -44,7 +44,7 @@ export async function createInvitation({
     .values({
       id: invitationId,
       email,
-      userId: boundTo,
+      userId,
       channelId: organization.id,
       organizationId: organization.id,
       tenantId: organization.tenantId,
@@ -57,7 +57,7 @@ export async function createInvitation({
 
   const { raw: rawToken, row: token } = await insertTestToken(
     'invitation',
-    { id: boundTo, email },
+    { id: userId, email },
     {
       id: tokenId,
       createdBy: sender,

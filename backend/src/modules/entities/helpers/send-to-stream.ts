@@ -42,7 +42,7 @@ export type SubscriberAccess = Pick<StreamSubscriber, 'userId' | 'isSystemAdmin'
 const channelColumns = appConfig.channelEntityTypes.map((channelType) => appConfig.entityIdColumnKeys[channelType]);
 
 /** The event with every channel id column taken from the row: a moved row is judged where it is now. */
-function rowScopedEvent(event: StreamProductEvent, rowData: PermissionRowData): StreamProductEvent {
+function eventAtRowHome(event: StreamProductEvent, rowData: PermissionRowData): StreamProductEvent {
   const overrides: Partial<ChannelIdColumns> = {};
   for (const columnKey of channelColumns) {
     if (columnKey in rowData) overrides[columnKey] = rowData[columnKey];
@@ -62,7 +62,7 @@ function decisionKey(entityType: string, rowData: PermissionRowData): string {
 function rowToCheckOf(event: StreamProductEvent, row: PermissionRowData): RowToCheck | null {
   if (isUnpublishedDraft(row)) return null;
 
-  const scoped = rowScopedEvent(event, row);
+  const scoped = eventAtRowHome(event, row);
   try {
     return rowToCheckFrom(scoped.entityType, scoped, { id: row.id, createdBy: row.createdBy ?? undefined, fields: row });
   } catch {

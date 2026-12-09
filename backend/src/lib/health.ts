@@ -32,7 +32,7 @@ function checkDatabase(): Promise<{ connected: boolean; latencyMs: number | null
 function gradeCdcSocket(): HealthComponent {
   const received = cdcSocket.getHealthReport();
   const report = received && { health: received.health, ageMs: Date.now() - received.receivedAt.getTime() };
-  return gradeCdc(cdcSocket.getHealthStatus(), report);
+  return gradeCdc(cdcSocket.getSnapshot(), report);
 }
 
 /** One jobs read per 10 s, shared by concurrent requests: a read scans the whole job table and the route is public. */

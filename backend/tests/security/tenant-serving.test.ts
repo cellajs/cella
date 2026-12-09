@@ -48,7 +48,7 @@ describe('A tenant that no longer serves its members', async () => {
     const ben = await createOrganizationAdminUser(`ben-${label}@acme.example`, organization.id, adminRole, tenantId);
     const colleague = await createOrganizationAdminUser(`colleague-${label}@acme.example`, organization.id, memberRole, tenantId);
     const cas = await createTestUser(`cas-${label}@elsewhere.example`);
-    await createInvitation({ organization, email: cas.email, createdBy: ben.id, boundTo: cas.id });
+    await createInvitation({ organization, email: cas.email, createdBy: ben.id, userId: cas.id });
     return { organization, ben, colleague, cas };
   };
 

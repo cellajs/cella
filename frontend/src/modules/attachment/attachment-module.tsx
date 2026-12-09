@@ -14,7 +14,7 @@ const AttachmentVisitorView = lazyNamed(() => import('~/modules/attachment/attac
 defineFrontendModule({
   name: 'attachments',
   owner: 'cella',
-  scope: ['frontend', 'backend'],
+  packages: ['frontend', 'backend'],
   description: 'UI for managing file attachments, images, PDFs, and documents linked to entities.',
   // `appConfig.memberCountProductTypes` decides which products get a per-member stat column; this sets its icon.
   // A notification opens the dialog through `deepLinkParam`, the param `attachmentsRouteSearchParamsSchema` declares.

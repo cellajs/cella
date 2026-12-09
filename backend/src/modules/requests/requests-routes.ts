@@ -2,9 +2,9 @@ import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { publicGuard, sysAdminGuard, userGuard } from '#/middlewares/guard';
 import { bulkPointsLimiter, spamLimiter } from '#/middlewares/rate-limiter/limiters';
 import { requireNoBot } from '#/middlewares/require-no-bot';
-import { mockPaginatedRequestsResponse } from '#/modules/requests/requests-mocks';
+import { mockRequestsPageResponse } from '#/modules/requests/requests-mocks';
 import { requestCreateBodySchema, requestListQuerySchema, requestSchema } from '#/modules/requests/requests-schema';
-import { batchResponseSchema, idsBodySchema, paginationSchema } from '#/schemas';
+import { batchResponseSchema, idsBodySchema, listPageSchema } from '#/schemas';
 
 export const requestRoutes = createXRoutes(['requests', 'cella'], {
   createRequest: xRoute({
@@ -26,7 +26,7 @@ export const requestRoutes = createXRoutes(['requests', 'cella'], {
     summary: 'Get list of requests',
     description: 'Returns a list of submitted requests of every kind: contact form, info request and waitlist.',
     request: { query: requestListQuerySchema },
-    responses: { 200: json('Requests', paginationSchema(requestSchema), mockPaginatedRequestsResponse()) },
+    responses: { 200: json('Requests', listPageSchema(requestSchema), mockRequestsPageResponse()) },
   }),
   batchDeleteRequests: xRoute({
     method: 'post',

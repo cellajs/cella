@@ -8,7 +8,7 @@ describe('entity module declarations', () => {
     defineFrontendModule({
       name: 'attachments',
       owner: 'cella',
-      scope: ['frontend'],
+      packages: ['frontend'],
       description: 'test',
       product: { entityType: 'attachment', deepLinkParam: 'attachmentDialogId', deepLinkHost: 'attachment' },
     });

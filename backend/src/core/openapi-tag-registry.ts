@@ -56,8 +56,8 @@ registerTag({ tag: 'internal', kind: 'hidden', description: 'Operations hidden f
 
 // Last in the file: `onModuleRegister` replays modules registered earlier, whose tags need `registerTag` initialized.
 // A module description wraps across source lines; the spec gets it as one line.
-onModuleRegister(({ name, owner, description, scope, hidden }) => {
-  if (scope.includes('backend')) {
+onModuleRegister(({ name, owner, description, packages, hidden }) => {
+  if (packages.includes('backend')) {
     registerTag({ tag: name, kind: hidden ? 'hidden' : 'module', parent: owner, description: description.replace(/\s+/g, ' ') });
   }
 });

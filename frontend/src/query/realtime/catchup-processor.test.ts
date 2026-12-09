@@ -82,7 +82,7 @@ const channelDeleted = vi.fn();
 defineFrontendModule({
   name: 'catchup-test',
   owner: 'cella',
-  scope: ['frontend'],
+  packages: ['frontend'],
   description: 'Hears channel.deleted',
   signals: { 'channel.deleted': channelDeleted },
 });

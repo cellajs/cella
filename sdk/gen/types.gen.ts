@@ -520,7 +520,7 @@ export type StreamChange = {
    */
   path: string;
   /**
-   * The rows the receiver may read, in commit order; their sequence positions need not be contiguous, since rows of other paths interleave
+   * The rows the subscriber may read, in commit order; their sequence positions need not be contiguous, since rows of other paths interleave
    */
   rows: Array<{
     subjectId: string;

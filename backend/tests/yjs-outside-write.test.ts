@@ -55,7 +55,7 @@ const blockGroups = (state: Uint8Array) => {
 };
 
 /**
- * An outside write appends a server-origin update in the writing transaction; only a deletion retires the document.
+ * An outside write appends its update in the writing transaction; only a deletion retires the document.
  * The Yjs tables sit under RLS: rows are arranged and read on the admin connection.
  */
 describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', async () => {
@@ -184,7 +184,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
     expect(await stored(attachment.id)).toEqual({ generation: null, rows: [], state: null });
   });
 
-  it('turns a write into one server-origin update of the live document, announced at commit, under the same generation (2, 8)', async () => {
+  it('turns a write into one update of the live document, announced at commit, under the same generation (2, 8)', async () => {
     const { attachment, generation } = await arrange(description(block('a', 'original'), block('b', 'kept')));
     const written = description(block('a', 'rewritten elsewhere'), block('b', 'kept'));
     const { response } = await put(attachment.id, written);

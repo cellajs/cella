@@ -37,7 +37,7 @@ afterEach(async () => await clearDatabase());
 describe('Accept an invitation token as the signed-in user', async () => {
   const call = await createAppClient();
 
-  const setup = async (opts: { boundTo?: string | null } = {}) => {
+  const setup = async (opts: { userId?: string | null } = {}) => {
     const organization = await createTestOrganization();
     const inviter = await createOrganizationAdminUser('inviter@example.com', organization.id, adminRole, organization.tenantId);
     const invitation = await createInvitation({ token: 'invoked', email: invitedEmail, organization, createdBy: inviter.id, ...opts });
@@ -150,7 +150,7 @@ describe('Accept an invitation token as the signed-in user', async () => {
 
   it('refuses a token already linked to another user', async () => {
     const owner = await createTestUser('owner@example.com');
-    const { invitationCookie } = await setup({ boundTo: owner.id });
+    const { invitationCookie } = await setup({ userId: owner.id });
 
     const attacker = await createTestUser('attacker@example.com');
     const { response } = await accept([await createTestSession(attacker), invitationCookie]);
@@ -161,7 +161,7 @@ describe('Accept an invitation token as the signed-in user', async () => {
 
   it('accepts without a notice when the invitation is bound to the accepting user', async () => {
     const me = await createTestUser(invitedEmail);
-    const { invitationCookie } = await setup({ boundTo: me.id });
+    const { invitationCookie } = await setup({ userId: me.id });
 
     const { response } = await accept([await createTestSession(me), invitationCookie]);
 
@@ -223,7 +223,7 @@ describe('Accept an invitation token as the signed-in user', async () => {
 describe('Opening a token link while signed in', async () => {
   const call = await createAppClient();
 
-  const freshInvitation = async (opts: { email: string; boundTo?: string | null }) => {
+  const freshInvitation = async (opts: { email: string; userId?: string | null }) => {
     const organization = await createTestOrganization();
     const inviter = await createTestUser('inviter@example.com');
     return createInvitation({ organization, createdBy: inviter.id, ...opts });
@@ -269,7 +269,7 @@ describe('Opening a token link while signed in', async () => {
   it('still refuses an invitation linked to another user', async () => {
     const owner = await createTestUser('owner@example.com');
     const me = await createTestUser('my-account@example.com');
-    const { rawToken: raw } = await freshInvitation({ email: owner.email, boundTo: owner.id });
+    const { rawToken: raw } = await freshInvitation({ email: owner.email, userId: owner.id });
 
     const { response } = await call(openLinkToken, {
       path: { kind: 'invitation', token: raw },

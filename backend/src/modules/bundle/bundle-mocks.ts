@@ -1,7 +1,7 @@
 import { faker } from '@faker-js/faker';
 import { appConfig } from 'shared';
 import { servedRow } from '#/db/utils/served-columns';
-import { generateMockEntityChannelIdColumns, mockPaginated, mockProductColumns, mockStx, mockUuid, withFakerSeed } from '#/mocks';
+import { generateMockEntityChannelIdColumns, mockListPage, mockProductColumns, mockStx, mockUuid, withFakerSeed } from '#/mocks';
 import { type BundleModel, bundlesTable } from '#/modules/bundle/bundle-db';
 import { bundleVolumeKey } from '#/modules/bundle/helpers/bundle-storage';
 import { mockActorRefs } from '#/schemas/entity-base-mocks';
@@ -50,7 +50,7 @@ export const mockBundleResponse = (key = 'bundle:default') => {
   return { ...bundle, ...mockActorRefs(bundle, key), deletedBy: null };
 };
 
-export const mockPaginatedBundlesResponse = (count = 2) => mockPaginated(mockBundleResponse, count);
+export const mockBundlesPageResponse = (count = 2) => mockListPage(mockBundleResponse, count);
 
 export const mockCreateBundleBody = () =>
   withFakerSeed('bundle:create-body', () => {

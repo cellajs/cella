@@ -10,7 +10,7 @@ import {
 defineBackendModule({
   name: 'lti-platform',
   owner: 'cella',
-  scope: ['frontend', 'backend'],
+  packages: ['frontend', 'backend'],
   description: `The app as an LTI 1.3 platform. An organization admin starts an LTI tool's Dynamic Registration; the
     LTI tool reads the platform's configuration and registers at the issuer, the authorization server. Its registration
     is private to the tenant, and its installation, a service account whose id is the LTI deployment id, waits for the

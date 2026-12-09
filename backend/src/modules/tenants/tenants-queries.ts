@@ -63,7 +63,7 @@ export const tenantKindWhere = (tenantId: AnyPgColumn, kinds: TenantKind[]): SQL
     ? sql`false`
     : sql`EXISTS (SELECT 1 FROM ${tenantsTable} WHERE ${tenantsTable.id} = ${tenantId} AND ${inArray(tenantsTable.kind, kinds)})`;
 
-interface FindTenantsPaginatedOpts extends Pick<z.infer<typeof tenantListQuerySchema>['orderBy'], 'sort' | 'order'> {
+interface FindTenantsPageOpts extends Pick<z.infer<typeof tenantListQuerySchema>['orderBy'], 'sort' | 'order'> {
   /** Searches the name. */
   q?: string;
   status?: TenantModel['status'];
@@ -73,7 +73,7 @@ interface FindTenantsPaginatedOpts extends Pick<z.infer<typeof tenantListQuerySc
 }
 
 /** A page of tenants of `kinds`, each with its organization, and the total. */
-export const findTenantsPaginated = async (ctx: DbContext, { q, status, kinds, sort, order, limit, offset }: FindTenantsPaginatedOpts) => {
+export const findTenantsPage = async (ctx: DbContext, { q, status, kinds, sort, order, limit, offset }: FindTenantsPageOpts) => {
   const filter = and(searchFilter([tenantsTable.name], q), status ? eq(tenantsTable.status, status) : undefined, inArray(tenantsTable.kind, kinds));
 
   const orderBy = getOrderColumns({ sort, order, columns: tenantOrderColumns, tieBreaker: tenantsTable.id });

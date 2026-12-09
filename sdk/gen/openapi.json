@@ -3072,7 +3072,7 @@
               },
               "required": ["subjectId", "seq", "stx", "actorId"]
             },
-            "description": "The rows the receiver may read, in commit order; their sequence positions need not be contiguous, since rows of other paths interleave"
+            "description": "The rows the subscriber may read, in commit order; their sequence positions need not be contiguous, since rows of other paths interleave"
           },
           "overflow": {
             "type": ["object", "null"],

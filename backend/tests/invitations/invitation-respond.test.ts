@@ -40,7 +40,7 @@ describe('Invitation response', async () => {
     const { inactiveMembership } = await createInvitation({
       organization,
       email: invitedUser.email,
-      boundTo: invitedUser.id,
+      userId: invitedUser.id,
       role: memberRole,
     });
     const sessionCookie = await createTestSession(invitedUser);
@@ -64,7 +64,7 @@ describe('Invitation response', async () => {
     const { inactiveMembership } = await createInvitation({
       organization,
       email: invitedUser.email,
-      boundTo: invitedUser.id,
+      userId: invitedUser.id,
       role: memberRole,
     });
     const sessionCookie = await createTestSession(invitedUser);
@@ -84,7 +84,7 @@ describe('Invitation response', async () => {
     const { inactiveMembership } = await createInvitation({
       organization,
       email: invitedUser.email,
-      boundTo: invitedUser.id,
+      userId: invitedUser.id,
       role: adminRole,
     });
     const sessionCookie = await createTestSession(invitedUser);
@@ -105,7 +105,7 @@ describe('Invitation response', async () => {
     const { inactiveMembership } = await createInvitation({
       organization,
       email: invitedUser.email,
-      boundTo: invitedUser.id,
+      userId: invitedUser.id,
       role: memberRole,
     });
     const sessionCookie = await createTestSession(invitedUser);
@@ -128,7 +128,7 @@ describe('Invitation response', async () => {
     const { inactiveMembership } = await createInvitation({
       organization,
       email: invitedUser.email,
-      boundTo: invitedUser.id,
+      userId: invitedUser.id,
     });
 
     const path = `/me/invitations/${inactiveMembership.id}:decline`;
@@ -144,7 +144,7 @@ describe('Invitation response', async () => {
     const { inactiveMembership, rawToken } = await createInvitation({
       organization,
       email: invitedUser.email,
-      boundTo: invitedUser.id,
+      userId: invitedUser.id,
       role: memberRole,
     });
 
@@ -180,7 +180,7 @@ describe('Invitation response', async () => {
     const bound = await createInvitation({
       organization,
       email: invitedUser.email,
-      boundTo: invitedUser.id,
+      userId: invitedUser.id,
       role: memberRole,
     });
     const unbound = await createInvitation({ organization, email: 'nobody@example.com', role: memberRole });
@@ -205,7 +205,7 @@ describe('Invitation response', async () => {
     const { inactiveMembership } = await createInvitation({
       organization,
       email: invitedUser.email,
-      boundTo: invitedUser.id,
+      userId: invitedUser.id,
       role: memberRole,
     });
     const sessionCookie = await createTestSession(invitedUser);

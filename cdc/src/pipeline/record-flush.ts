@@ -110,7 +110,7 @@ export async function recordAndHandOver(transactions: PendingEntry[][]): Promise
     if (productTypeOf(change)) continue;
     const { rowData, movedFrom } = change.result;
     await withSpan(
-      cdcSpanNames.processWal,
+      cdcSpanNames.sendMessage,
       cdcAttributes({ lsn: change.lsn, tag: activity.action, table: activity.tableName }),
       async (traceContext) => sendMessageToApi(activity, rowData, traceContext, { movedFrom, signalVersions: signalVersions.get(change) }),
     );
@@ -126,7 +126,7 @@ export async function recordAndHandOver(transactions: PendingEntry[][]): Promise
     const { productType, activity } = group[0];
     const { action } = activity;
 
-    await withSpan(cdcSpanNames.processWal, cdcAttributes({ lsn: changes[0].lsn, tag: action, table: activity.tableName }), async (traceContext) => {
+    await withSpan(cdcSpanNames.sendMessage, cdcAttributes({ lsn: changes[0].lsn, tag: action, table: activity.tableName }), async (traceContext) => {
       // Read after recording: a row's seq is its stamp, or the one it already held when the change is delivered again.
       const rows = group.map((item) => ({
         activity: item.activity,

@@ -92,7 +92,7 @@ describe('Product batch parts', async () => {
     defineBackendModule({
       name: 'product-batch-parts-probe',
       owner: 'app',
-      scope: ['backend'],
+      packages: ['backend'],
       description: 'Records what the batch parts dispatch, and closes the description of a row named closed',
       productEntity: 'attachment',
       yjsEditable: (_ctx, entity) => entity.name !== closedName,

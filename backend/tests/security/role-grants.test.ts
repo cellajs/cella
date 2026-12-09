@@ -296,7 +296,7 @@ describe('Role grants above the actor', async () => {
         email: invitee.email,
         createdBy: shared.admin.id,
         role: adminRole,
-        boundTo: invitee.id,
+        userId: invitee.id,
       });
       expect((await setRole(shared, shared.otherAdmin, shared.admin, memberRole)).response.status).toBe(200);
       const commit = await inFlight((tx) =>
@@ -327,7 +327,7 @@ describe('Role grants above the actor', async () => {
           email: invitee.email,
           createdBy: sender.id,
           role: adminRole,
-          boundTo: invitee.id,
+          userId: invitee.id,
         });
         const accept = async () =>
           call(acceptInvitation, {
@@ -357,7 +357,7 @@ describe('Role grants above the actor', async () => {
         email: invitee.email,
         createdBy: shared.admin.id,
         role: adminRole,
-        boundTo: invitee.id,
+        userId: invitee.id,
       });
       expect((await setRole(shared, shared.otherAdmin, shared.admin, memberRole)).response.status).toBe(200);
 
@@ -398,7 +398,7 @@ describe('Role grants above the actor', async () => {
         organization: org,
         email: invitee.email,
         createdBy: admin.id,
-        boundTo: invitee.id,
+        userId: invitee.id,
       });
       await db.update(invitationsTable).set({ role: retired }).where(eq(invitationsTable.id, invitation.id));
       const accepted = await call(acceptInvitation, {

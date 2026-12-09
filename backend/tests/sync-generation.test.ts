@@ -14,13 +14,13 @@ describe('catchup: the generation of the sync books', () => {
     await seedDb.execute(sql`DELETE FROM sync_state`);
   });
 
-  it('answers 1 on a database whose books the worker never had to rebuild', async () => {
+  it('answers 1 on a database whose books CDC never had to rebuild', async () => {
     await seedDb.execute(sql`DELETE FROM sync_state`);
 
     expect(await streamCatchupOp(ctx, {})).toMatchObject({ organizations: {}, generation: 1 });
   });
 
-  it('answers the generation the worker wrote, read with the API role', async () => {
+  it('answers the generation CDC wrote, read with the API role', async () => {
     // CDC writes the row; the API role only reads it.
     await seedDb.execute(sql`INSERT INTO sync_state (id, generation) VALUES ('sync', 7) ON CONFLICT (id) DO UPDATE SET generation = 7`);
 

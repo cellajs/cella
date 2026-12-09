@@ -5,7 +5,7 @@ import { demoHandlers, tenantHandlers } from '#/modules/tenants/tenants-handlers
 defineBackendModule({
   name: 'tenants',
   owner: 'cella',
-  scope: ['frontend', 'backend'],
+  packages: ['frontend', 'backend'],
   description: `Tenants: the top-level isolation boundaries Row-Level Security (RLS) partitions data by. A tenant holds
     one organization and carries its quotas, rate limits and sign-in policy. Its kind says what it is for: live for
     customers, test for staff and automated runs, demo for a visitor's throwaway. System admins list and update tenants,

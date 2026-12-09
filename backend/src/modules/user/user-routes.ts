@@ -2,9 +2,9 @@ import { z } from '@hono/zod-openapi';
 import { createXRoutes, errors, json, xRoute } from '#/core/x-routes';
 import { userGuard } from '#/middlewares/guard';
 import { systemRoleBaseSchema } from '#/modules/system/system-schema';
-import { mockMemberUserResponse, mockPaginatedUsersResponse } from '#/modules/user/user-mocks';
+import { mockMemberUserResponse, mockUsersPageResponse } from '#/modules/user/user-mocks';
 import { memberUserSchema, userListQuerySchema } from '#/modules/user/user-schema';
-import { paginationSchema, slugIncludeQuerySchema, validIdOrSlugSchema } from '#/schemas';
+import { listPageSchema, slugIncludeQuerySchema, validIdOrSlugSchema } from '#/schemas';
 
 export const userRoutes = createXRoutes(['users', 'cella'], {
   listUsers: xRoute({
@@ -18,13 +18,13 @@ export const userRoutes = createXRoutes(['users', 'cella'], {
     responses: {
       200: json(
         'Users',
-        paginationSchema(
+        listPageSchema(
           memberUserSchema.extend({
             // Absent for other callers: the field would list the system admins.
             role: systemRoleBaseSchema.shape.role.nullable().optional(),
           }),
         ),
-        mockPaginatedUsersResponse(),
+        mockUsersPageResponse(),
       ),
       ...errors(403),
     },

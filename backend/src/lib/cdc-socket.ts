@@ -126,7 +126,7 @@ class CdcSocket {
     ws.on('message', (data) => {
       if (ws !== this.currentConnection) return;
       this.resetIdleTimer();
-      this.handleMessage(data.toString());
+      this.receiveMessage(data.toString());
     });
 
     ws.on('close', (code, reason) => {
@@ -141,12 +141,12 @@ class CdcSocket {
     });
   }
 
-  private handleMessage(data: string): void {
+  private receiveMessage(data: string): void {
     try {
       const parsed = JSON.parse(data);
 
       if (parsed?._control) {
-        this.handleControlMessage(parsed);
+        this.receiveControlMessage(parsed);
         return;
       }
 
@@ -183,7 +183,7 @@ class CdcSocket {
   }
 
   /** A report of another release's shape is held as unreadable, and its generation still counts. */
-  private handleControlMessage(message: { _control: string; payload?: unknown }): void {
+  private receiveControlMessage(message: { _control: string; payload?: unknown }): void {
     if (message._control !== 'health') {
       log.debug('Unknown CDC control message ignored', { control: message._control });
       return;
@@ -229,7 +229,7 @@ class CdcSocket {
     return this.cdcHealth;
   }
 
-  getHealthStatus(): CdcSocketSnapshot {
+  getSnapshot(): CdcSocketSnapshot {
     return {
       cdcConnected: this.currentConnection !== null,
       lastMessageAt: this.lastMessageAt?.toISOString() ?? null,

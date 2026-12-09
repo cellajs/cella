@@ -23,7 +23,7 @@ assumeNoArrangements();
 defineFrontendModule({
   name: 'test-tabs',
   owner: 'app',
-  scope: ['frontend'],
+  packages: ['frontend'],
   description: 'Registry tab test module.',
   tools: [{ slot: 'organization.tabs', id: 'reports', label: key('c:reports'), order: 15, render: () => null }],
 });

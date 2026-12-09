@@ -5,7 +5,7 @@ import { handleChannelUpdated } from '~/query/realtime/channel-updated';
 defineFrontendModule({
   name: 'entities',
   owner: 'cella',
-  scope: ['frontend', 'backend'],
+  packages: ['frontend', 'backend'],
   description: 'UI shared across channel types, such as entity grids, tiles and settings pages.',
   signals: { 'channel.deleted': handleChannelDeleted, 'channel.updated': handleChannelUpdated },
 });

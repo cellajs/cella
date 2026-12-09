@@ -1,7 +1,7 @@
 import { faker } from '@faker-js/faker';
 import { appConfig, type UserFlags } from 'shared';
 import slugify from 'slugify';
-import { mockPaginated, mockPastIsoDate, mockUniqueEnforcer, mockUuid, withFakerSeed } from '#/mocks';
+import { mockListPage, mockPastIsoDate, mockUniqueEnforcer, mockUuid, withFakerSeed } from '#/mocks';
 import type { InsertEmailModel } from '#/modules/user/emails-db';
 import type { ServedUser } from '#/modules/user/helpers/select';
 import type { InsertUserModel, UserModel } from '#/modules/user/user-db';
@@ -57,7 +57,7 @@ export const mockMemberUserResponse = (key = 'member-user:default') => {
   return { ...user, lastSeenAt: user.updatedAt };
 };
 
-export const mockPaginatedUsersResponse = (count = 2) => mockPaginated(mockMemberUserResponse, count);
+export const mockUsersPageResponse = (count = 2) => mockListPage(mockMemberUserResponse, count);
 
 /** Fixed "Admin" user for default admin seeding. */
 export const mockAdmin = (id: string | undefined, email: string): InsertUserModel => ({

@@ -1,5 +1,5 @@
 import { faker } from '@faker-js/faker';
-import { mockPaginated, mockPastIsoDate, mockUuid, withFakerSeed } from '#/mocks';
+import { mockListPage, mockPastIsoDate, mockUuid, withFakerSeed } from '#/mocks';
 import type { RequestModel } from '#/modules/requests/requests-db';
 
 const mockRequest = (key = 'request:default'): RequestModel =>
@@ -17,4 +17,4 @@ export const mockRequestResponse = (key = 'request:default') => {
   return { ...request, invited: false };
 };
 
-export const mockPaginatedRequestsResponse = (count = 2) => mockPaginated(mockRequestResponse, count);
+export const mockRequestsPageResponse = (count = 2) => mockListPage(mockRequestResponse, count);

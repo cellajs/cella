@@ -4,12 +4,12 @@ import { actorGuard, orgGuard, tenantGuard } from '#/middlewares/guard';
 import { sharedRangeAnswers } from '#/middlewares/range-answers';
 import { bulkPointsLimiter, presignedUrlLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
 import {
+  mockAttachmentsPageResponse,
   mockBatchAttachmentsResponse,
   mockBatchUpdateAttachmentsBody,
   mockCreateAttachmentsBody,
   mockDeleteAttachmentsBody,
   mockLinkAttachmentKeysBody,
-  mockPaginatedAttachmentsResponse,
   mockPresignedUrlsBody,
   mockPresignedUrlsResponse,
   mockUpdateAttachmentBody,
@@ -46,7 +46,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     summary: 'Get attachments',
     description: 'Returns a paginated list of attachments for the organization.',
     request: { params: tenantOrgParamSchema, query: attachmentListQuerySchema },
-    responses: { 200: json('Attachments', productListResponseSchema('attachment', attachmentSchema), mockPaginatedAttachmentsResponse()) },
+    responses: { 200: json('Attachments', productListResponseSchema('attachment', attachmentSchema), mockAttachmentsPageResponse()) },
   }),
   batchCreateAttachments: xRoute({
     method: 'post',

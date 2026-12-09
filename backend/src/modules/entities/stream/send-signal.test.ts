@@ -20,7 +20,7 @@ defineBackendModule({
   name: 'send-signal-test',
   owner: 'cella',
   description: 'Declares the signal type the tests send',
-  scope: ['backend'],
+  packages: ['backend'],
   signals: [{ type: testSignalType, audiences: ['user', 'readers'] }],
 });
 

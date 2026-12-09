@@ -46,9 +46,9 @@ export const apiKeysTable = snakeCase.table(
 );
 
 // `revokedBy` stays in the table for the audit trail: a response names no writer by its raw id.
-const { revokedBy: _revokedBy, ...servedApiKeyColumns } = servedColumns(apiKeysTable);
+const { revokedBy: _revokedBy, ...responseColumns } = servedColumns(apiKeysTable);
 /** Every column but the hash and `revokedBy`: what any response may carry. */
-export const apiKeySafeColumns = servedApiKeyColumns;
+export const servedApiKeyColumns = responseColumns;
 
 /** Includes the hash; use only in the guard. */
 type UnsafeApiKeyModel = typeof apiKeysTable.$inferSelect;

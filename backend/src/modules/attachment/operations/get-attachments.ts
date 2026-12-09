@@ -6,7 +6,7 @@ import { tenantRead } from '#/db/tenant-transaction';
 import { rowsBelowWhere } from '#/db/utils/rows-below';
 import { withActorRefs } from '#/modules/actors/actor-refs';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
-import { findAttachmentsPaginated } from '#/modules/attachment/attachment-queries';
+import { findAttachmentsPage } from '#/modules/attachment/attachment-queries';
 import type { attachmentListQuerySchema } from '#/modules/attachment/attachment-schema';
 import { accessFrom } from '#/permissions/access';
 import { listedProductsWhere } from '#/permissions/readable-rows';
@@ -34,7 +34,7 @@ export async function getAttachmentsOp(ctx: OrgContext, input: GetAttachmentsInp
   const { items: rawItems, total } = await tenantRead(
     ctx,
     (readCtx) =>
-      findAttachmentsPaginated(readCtx, {
+      findAttachmentsPage(readCtx, {
         organizationId,
         filters,
         wholeOrganization: readsWhole && !narrowed && shared === undefined,

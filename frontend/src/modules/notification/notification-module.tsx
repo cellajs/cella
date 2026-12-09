@@ -7,7 +7,7 @@ const AccountNotificationsCard = lazyNamed(() => import('~/modules/notification/
 defineFrontendModule({
   name: 'notifications',
   owner: 'cella',
-  scope: ['frontend', 'backend'],
+  packages: ['frontend', 'backend'],
   description: 'Inbox for mentions and addressed activity, plus email and digest preferences.',
   signals: {
     'notification.created': () => invalidateNotifications(),

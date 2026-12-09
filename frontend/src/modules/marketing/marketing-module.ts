@@ -3,6 +3,6 @@ import { defineFrontendModule } from '~/lib/module';
 defineFrontendModule({
   name: 'marketing',
   owner: 'app',
-  scope: ['frontend'],
+  packages: ['frontend'],
   description: 'Public about page.',
 });

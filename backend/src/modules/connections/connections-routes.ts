@@ -11,7 +11,7 @@ import {
   organizationConnectionParamSchema,
   updateConnectionBodySchema,
 } from '#/modules/connections/connections-schema';
-import { pageQuerySchema, paginationSchema, tenantOnlyParamSchema, tenantOrgParamSchema } from '#/schemas';
+import { listPageSchema, pageQuerySchema, tenantOnlyParamSchema, tenantOrgParamSchema } from '#/schemas';
 
 export const connectionRoutes = createXRoutes(['connections', 'cella'], {
   listConnections: xRoute({
@@ -23,7 +23,7 @@ export const connectionRoutes = createXRoutes(['connections', 'cella'], {
     description:
       "The tenant's connections: the institutions whose members sign in to its organization through an SSO federation. System admin access required.",
     request: { params: tenantOnlyParamSchema, query: pageQuerySchema },
-    responses: { 200: json('Connections', paginationSchema(connectionSchema), { results: [mockConnectionResponse()], totalSize: 1 }) },
+    responses: { 200: json('Connections', listPageSchema(connectionSchema), { results: [mockConnectionResponse()], totalSize: 1 }) },
   }),
   createConnection: xRoute({
     method: 'post',
@@ -72,7 +72,7 @@ export const organizationConnectionRoutes = createXRoutes(['connections', 'cella
     summary: 'Get LTI connections',
     description: "The LTI platforms the app is registered at for the organization's tenant. Requires permission to update the organization.",
     request: { params: tenantOrgParamSchema, query: pageQuerySchema },
-    responses: { 200: json('LTI connections', paginationSchema(connectionSchema), { results: [mockLtiConnectionResponse()], totalSize: 1 }) },
+    responses: { 200: json('LTI connections', listPageSchema(connectionSchema), { results: [mockLtiConnectionResponse()], totalSize: 1 }) },
   }),
   createLtiRegistrationLink: xRoute({
     method: 'post',

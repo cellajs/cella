@@ -1,14 +1,14 @@
 import { nanoid } from 'shared/utils/nanoid';
 import type { DbContext } from '#/core/context';
 import type { SlugLookup } from '#/modules/entities/entities-queries';
-import { checkSlugAvailable } from '#/modules/entities/operations/check-slug';
+import { slugIsFree } from '#/modules/entities/operations/check-slug';
 import { slugFromName } from '#/utils/slug';
 
 /** The shortest slug `validSlugSchema` accepts. */
 const minSlugLength = 2;
 
 const pickUniqueSlug = async (ctx: DbContext, baseSlug: string, lookup: SlugLookup, taken: Set<string>): Promise<string> => {
-  const isFree = async (slug: string) => !taken.has(slug) && (await checkSlugAvailable(ctx, slug, lookup));
+  const isFree = async (slug: string) => !taken.has(slug) && (await slugIsFree(ctx, slug, lookup));
 
   if (baseSlug.length >= minSlugLength && (await isFree(baseSlug))) return baseSlug;
 

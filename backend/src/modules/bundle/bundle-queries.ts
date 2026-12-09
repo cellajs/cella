@@ -68,7 +68,7 @@ export const updateBundle = async (
 
 const bundleOrderColumns = pick(bundlesTable, ['name', 'createdAt']);
 
-interface FindBundlesPaginatedOpts extends Pick<z.infer<typeof bundleListQuerySchema>['orderBy'], 'sort' | 'order'> {
+interface FindBundlesPageOpts extends Pick<z.infer<typeof bundleListQuerySchema>['orderBy'], 'sort' | 'order'> {
   /** The request's organization and the caller's read grants (`listedProductsWhere`), with the list's own filters. */
   filters: SQL[];
   q?: string;
@@ -78,7 +78,7 @@ interface FindBundlesPaginatedOpts extends Pick<z.infer<typeof bundleListQuerySc
 }
 
 /** A page of bundles as served. */
-export const findBundlesPaginated = async (ctx: ActorContext, opts: FindBundlesPaginatedOpts) => {
+export const findBundlesPage = async (ctx: ActorContext, opts: FindBundlesPageOpts) => {
   const { db } = ctx.var;
   const { q, sort, order, limit, offset, range } = opts;
   const rangeRead = seqRangeRead(bundlesTable, range);

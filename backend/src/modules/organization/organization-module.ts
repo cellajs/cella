@@ -4,7 +4,7 @@ import { organizationHandlers, organizationListHandlers } from '#/modules/organi
 defineBackendModule({
   name: 'organizations',
   owner: 'cella',
-  scope: ['frontend', 'backend'],
+  packages: ['frontend', 'backend'],
   description: `Endpoints for managing organizations, which are core channel entities and the highest ancestor
     in the entity hierarchy. Organizations define access boundaries and are typically the primary unit of
     permissions and resource management.`,

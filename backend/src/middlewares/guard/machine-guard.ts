@@ -112,7 +112,7 @@ const resolveApiKey = (hash: string) => loadCachedApiKey(hash, () => findApiKeyW
 
 const setActorFromApiKey = async (ctx: Context<Env>, raw: string): Promise<void> => {
   const parsed = parseApiKey(raw);
-  if (parsed?.type !== 'secret') throw unauthorized('invalid_api_key');
+  if (parsed?.kind !== 'secret') throw unauthorized('invalid_api_key');
 
   const resolved = await resolveApiKey(parsed.hash);
   if (!resolved) throw unauthorized('invalid_api_key');

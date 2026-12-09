@@ -8,7 +8,7 @@ import { updateStamps } from '#/db/utils/stamps';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { deleteReplacedImages } from '#/modules/attachment/operations/delete-replaced-images';
-import { checkSlugAvailable } from '#/modules/entities/operations/check-slug';
+import { slugIsFree } from '#/modules/entities/operations/check-slug';
 import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
 import { toOrganizationResponse } from '#/modules/organization/operations/to-organization-response';
 import { updateOrganization } from '#/modules/organization/organization-queries';
@@ -36,7 +36,7 @@ export async function updateOrganizationOp(ctx: ActorContext, id: string, rawInp
 
       const { slug } = input;
       if (slug && slug !== organization.slug) {
-        const isFree = await checkSlugAvailable(txCtx, slug, { entityType: 'organization', tenantId: organization.tenantId });
+        const isFree = await slugIsFree(txCtx, slug, { entityType: 'organization', tenantId: organization.tenantId });
         if (!isFree) throw new AppError(409, 'slug_exists', 'warn', { entityType: 'organization', meta: { slug } });
       }
 

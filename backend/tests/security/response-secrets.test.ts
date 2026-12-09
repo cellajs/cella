@@ -85,7 +85,7 @@ describe('Secret columns in responses', async () => {
       organization,
       email: inviteeUser.email,
       createdBy: admin.id,
-      boundTo: inviteeUser.id,
+      userId: inviteeUser.id,
       token: 'invoked',
     });
     invitee = {

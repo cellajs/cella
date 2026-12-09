@@ -147,7 +147,7 @@ Rate limits slow down heavy use and guessing. Every read runs through a default 
 The OpenAPI docs show each limiter with its budget. A refusal is a 429 with `Retry-After`. The default read limiter also reports what is left of its budget in `RateLimit` header fields.
 
 - **Keyed pseudonyms.** An IP or email address enters a key as a keyed pseudonym, never in the clear.
-- **Shared counts.** Processes share counts. While the database is unreachable, each process counts on its own. A worker in a process of its own can decide when that is, and how long a count may wait.
+- **Shared counts.** Processes share counts. While the database is unreachable, each process counts on its own. A service in a process of its own can decide when that is, and how long a count may wait.
 - **Lost on a crash.** A database crash or failover clears every count.
 
 Mail and failed proofs carry limits of their own:

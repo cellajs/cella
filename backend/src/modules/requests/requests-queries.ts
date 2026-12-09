@@ -29,7 +29,7 @@ export const insertRequest = async (ctx: DbContext, { email, kind, message }: In
   return created;
 };
 
-interface FindRequestsPaginatedOpts extends Pick<z.infer<typeof requestListQuerySchema>['orderBy'], 'sort' | 'order'> {
+interface FindRequestsPageOpts extends Pick<z.infer<typeof requestListQuerySchema>['orderBy'], 'sort' | 'order'> {
   /** Searches the address. */
   q?: string;
   limit: number;
@@ -37,7 +37,7 @@ interface FindRequestsPaginatedOpts extends Pick<z.infer<typeof requestListQuery
 }
 
 /** A page of requests with `invited`, and the total. */
-export const findRequestsPaginated = async (ctx: DbContext, { q, sort, order, limit, offset }: FindRequestsPaginatedOpts) => {
+export const findRequestsPage = async (ctx: DbContext, { q, sort, order, limit, offset }: FindRequestsPageOpts) => {
   const { db } = ctx.var;
 
   const filter = searchFilter([requestsTable.email], q);

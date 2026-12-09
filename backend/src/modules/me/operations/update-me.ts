@@ -3,7 +3,7 @@ import { AppError } from '#/core/error';
 import { updateStamps } from '#/db/utils/stamps';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { deleteReplacedImages } from '#/modules/attachment/operations/delete-replaced-images';
-import { checkSlugAvailable } from '#/modules/entities/operations/check-slug';
+import { slugIsFree } from '#/modules/entities/operations/check-slug';
 import type { UpdateMeInput } from '#/modules/me/me-schema';
 import { nameAfterUpdate } from '#/modules/user/helpers/name-after-update';
 import { findServedUserById, updateUser } from '#/modules/user/user-queries';
@@ -18,7 +18,7 @@ export async function updateMeOp(ctx: UserContext, input: UpdateMeInput) {
   const { slug, givenName, familyName } = input;
 
   if (slug && slug !== user.slug) {
-    const isFree = await checkSlugAvailable(ctx, slug, { entityType: 'user' });
+    const isFree = await slugIsFree(ctx, slug, { entityType: 'user' });
     if (!isFree) throw new AppError(409, 'slug_exists', 'warn', { entityType: 'user', meta: { slug } });
   }
 

@@ -3,7 +3,7 @@ import type { UserContext } from '#/core/context';
 import { tenantRead } from '#/db/tenant-transaction';
 import { memberCountReads } from '#/modules/memberships/helpers/member-counts';
 import { membershipShownTo } from '#/modules/memberships/helpers/select';
-import { findMembersPaginated } from '#/modules/memberships/memberships-queries';
+import { findMembersPage } from '#/modules/memberships/memberships-queries';
 import type { memberListQuerySchema } from '#/modules/memberships/memberships-schema';
 import { accessFrom } from '#/permissions/access';
 import { administeredOrganizationIds } from '#/permissions/administered-organizations';
@@ -44,8 +44,8 @@ export async function getMembersOp(ctx: UserContext, input: GetMembersInput, { o
   // Counts and the `lastPostedAt` sort read RLS-guarded product tables: on the bare `baseDb` they read empty.
   const { items, total } =
     includeCounts || orderBy.sort === 'lastPostedAt'
-      ? await tenantRead(ctx, (readCtx) => findMembersPaginated(readCtx, listOpts))
-      : await findMembersPaginated(ctx, listOpts);
+      ? await tenantRead(ctx, (readCtx) => findMembersPage(readCtx, listOpts))
+      : await findMembersPage(ctx, listOpts);
 
   const membersShown = items.map((item) => ({ ...item, membership: membershipShownTo(item.membership, ctx.var.user.id) }));
   return { items: membersShown, total };

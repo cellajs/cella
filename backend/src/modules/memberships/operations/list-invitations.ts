@@ -2,7 +2,7 @@ import type { z } from '@hono/zod-openapi';
 import type { UserContext } from '#/core/context';
 import { withCreatorRefs } from '#/modules/actors/actor-refs';
 import { tokenPolicies } from '#/modules/auth/core';
-import { findInvitationsPaginated } from '#/modules/memberships/invitations-queries';
+import { findInvitationsPage } from '#/modules/memberships/invitations-queries';
 import type { invitationListQuerySchema } from '#/modules/memberships/memberships-schema';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { requirePeopleRead } from '#/permissions/visible-people';
@@ -21,7 +21,7 @@ export async function listInvitationsOp(ctx: UserContext, input: ListInvitations
   const { entity } = await getValidChannel(ctx, channelId, channelType, 'update', { ignoreArchive: true });
   requirePeopleRead(ctx, channelType, entity);
 
-  const { items: rawItems, total } = await findInvitationsPaginated(ctx, {
+  const { items: rawItems, total } = await findInvitationsPage(ctx, {
     organizationId: ctx.var.organization.id,
     channelId: entity.id,
     ...orderBy,

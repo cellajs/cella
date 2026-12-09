@@ -4,7 +4,7 @@ import type { OrgContext } from '#/core/context';
 import { tenantRead } from '#/db/tenant-transaction';
 import { withActorRefs } from '#/modules/actors/actor-refs';
 import { bundlesTable } from '#/modules/bundle/bundle-db';
-import { findBundlesPaginated } from '#/modules/bundle/bundle-queries';
+import { findBundlesPage } from '#/modules/bundle/bundle-queries';
 import type { bundleListQuerySchema } from '#/modules/bundle/bundle-schema';
 import { listedProductsWhere } from '#/permissions/readable-rows';
 import type { PageWindow } from '#/utils/list-page';
@@ -19,7 +19,7 @@ export async function getBundlesOp(ctx: OrgContext, input: GetBundlesInput, { of
 
   const filters: SQL[] = [listedProductsWhere(ctx, bundlesTable), eq(bundlesTable.createdBy, ctx.var.actor.id)];
 
-  const { items, total } = await tenantRead(ctx, (readCtx) => findBundlesPaginated(readCtx, { filters, q, ...orderBy, limit, offset, range }), {
+  const { items, total } = await tenantRead(ctx, (readCtx) => findBundlesPage(readCtx, { filters, q, ...orderBy, limit, offset, range }), {
     includeDeleted: !!range,
   });
 

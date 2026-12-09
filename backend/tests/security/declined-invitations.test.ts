@@ -48,7 +48,7 @@ describe('Rejected invitations', async () => {
     const organization = await createTestOrganization();
     const invitee = await createTestUser('declined-invitee@security-test.com');
     const sessionCookie = await createTestSession(invitee);
-    const { inactiveMembership } = await createInvitation({ organization, email: invitee.email, createdBy: invitee.id, boundTo: invitee.id });
+    const { inactiveMembership } = await createInvitation({ organization, email: invitee.email, createdBy: invitee.id, userId: invitee.id });
 
     expect((await respond(inactiveMembership.id, 'decline', sessionCookie)).response.status).toBe(200);
 
@@ -81,7 +81,7 @@ describe('Rejected invitations', async () => {
   it('accepts a pending invitation by id and by token (positive control)', async () => {
     const organization = await createTestOrganization();
     const byId = await createTestUser('pending-by-id@security-test.com');
-    const byIdInvitation = await createInvitation({ organization, email: byId.email, boundTo: byId.id });
+    const byIdInvitation = await createInvitation({ organization, email: byId.email, userId: byId.id });
     const accepted = await respond(byIdInvitation.inactiveMembership.id, 'accept', await createTestSession(byId));
     expect(accepted.response.status).toBe(200);
     expect(await membershipsIn(byId.id, organization.id)).toHaveLength(1);

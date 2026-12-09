@@ -40,7 +40,7 @@ export const isProvenAccount = async (ctx: DbContext, { userId }: { userId: stri
   return row?.proven === true;
 };
 
-interface FindUsersPaginatedOpts extends Pick<z.infer<typeof userListQuerySchema>['orderBy'], 'sort' | 'order'> {
+interface FindUsersPageOpts extends Pick<z.infer<typeof userListQuerySchema>['orderBy'], 'sort' | 'order'> {
   /** Searches name and email. */
   q?: string;
   role?: SystemRoleModel['role'];
@@ -52,7 +52,7 @@ interface FindUsersPaginatedOpts extends Pick<z.infer<typeof userListQuerySchema
 }
 
 /** A page of users as members see them, each with its system role (null without one), and the total. */
-export const findUsersPaginated = async (ctx: DbContext, opts: FindUsersPaginatedOpts) => {
+export const findUsersPage = async (ctx: DbContext, opts: FindUsersPageOpts) => {
   const { db } = ctx.var;
   const { q, role, visibleTo, provenOnly = false, sort, order, limit, offset } = opts;
 

@@ -1,7 +1,7 @@
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { stepUpGuard, userGuard } from '#/middlewares/guard';
 import { singlePointsLimiter, uploadTokenLimiter } from '#/middlewares/rate-limiter/limiters';
-import { mockConnectedApp, mockPaginatedInvitationsResponse } from '#/modules/me/me-mocks';
+import { mockConnectedApp, mockInvitationsPageResponse } from '#/modules/me/me-mocks';
 import {
   connectedAppParamSchema,
   connectedAppSchema,
@@ -14,7 +14,7 @@ import {
 } from '#/modules/me/me-schema';
 import { membershipBaseSchema } from '#/modules/memberships/memberships-schema';
 import { userSchema } from '#/modules/user/user-schema';
-import { channelRefSchema, pageQuerySchema, paginationSchema } from '#/schemas';
+import { channelRefSchema, listPageSchema, pageQuerySchema } from '#/schemas';
 import { channelBaseSchema } from '#/schemas/entity-base';
 
 export const meRoutes = createXRoutes(['me', 'cella'], {
@@ -36,7 +36,7 @@ export const meRoutes = createXRoutes(['me', 'cella'], {
     description:
       'Returns the pending invitations of the signed-in user, each with its channel. One whose sender may no longer send it is deleted and left out.',
     request: { query: pageQuerySchema },
-    responses: { 200: json('Invitations pending', paginationSchema(mePendingInvitationSchema), mockPaginatedInvitationsResponse()) },
+    responses: { 200: json('Invitations pending', listPageSchema(mePendingInvitationSchema), mockInvitationsPageResponse()) },
   }),
   acceptInvitation: xRoute({
     method: 'post',
@@ -117,7 +117,7 @@ export const meRoutes = createXRoutes(['me', 'cella'], {
     summary: 'Get my memberships',
     description: 'Returns the memberships of the current user across all channel entities, in the tenants that serve this sign-in now.',
     request: { query: pageQuerySchema },
-    responses: { 200: json('User memberships', paginationSchema(membershipBaseSchema)) },
+    responses: { 200: json('User memberships', listPageSchema(membershipBaseSchema)) },
   }),
   listConnectedApps: xRoute({
     method: 'get',
@@ -127,7 +127,7 @@ export const meRoutes = createXRoutes(['me', 'cella'], {
     summary: 'Get connected apps',
     description: 'Lists the OAuth clients the user consented to (MCP clients, registered apps) with their scopes.',
     request: { query: pageQuerySchema },
-    responses: { 200: json('Connected apps', paginationSchema(connectedAppSchema), { results: [mockConnectedApp()], totalSize: 1 }) },
+    responses: { 200: json('Connected apps', listPageSchema(connectedAppSchema), { results: [mockConnectedApp()], totalSize: 1 }) },
   }),
   deleteConnectedApp: xRoute({
     method: 'delete',

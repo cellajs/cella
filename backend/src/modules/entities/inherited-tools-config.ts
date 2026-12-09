@@ -83,7 +83,7 @@ export async function getInheritedToolsConfigs(
 }
 
 /**
- * The row's own arrangement of `slot` stacked over its ancestors' layer; the app's `surfaces` are not applied.
+ * The row's own arrangement of `slot` stacked over its ancestors' layer; the app's `arrangements` are not applied.
  * @public
  */
 export async function getStackedSlotConfig(

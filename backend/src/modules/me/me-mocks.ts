@@ -1,5 +1,5 @@
 import { faker } from '@faker-js/faker';
-import { mockNanoid, mockPaginated, mockRefDate, mockUuid, withFakerSeed } from '#/mocks';
+import { mockListPage, mockNanoid, mockRefDate, mockUuid, withFakerSeed } from '#/mocks';
 import { mockInviteeInvitationResponse } from '#/modules/memberships/memberships-mocks';
 import { resourceUri } from '#/modules/oauth-server/resources';
 import { mockUserResponse } from '#/modules/user/user-mocks';
@@ -30,7 +30,7 @@ const mockPendingInvitationResponse = (key = 'pending-invitation:default') => ({
   organizationName: null,
 });
 
-export const mockPaginatedInvitationsResponse = (count = 2) => mockPaginated(mockPendingInvitationResponse, count);
+export const mockInvitationsPageResponse = (count = 2) => mockListPage(mockPendingInvitationResponse, count);
 
 export const mockConnectedApp = () => ({
   id: '01J9Z2Q0X7ZQ4S5M8NX3F2ABCD',

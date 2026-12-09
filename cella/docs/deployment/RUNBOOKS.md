@@ -84,7 +84,7 @@ The apex answers the service worker script itself: that script replaces the kept
 
 ## GeoIP data
 
-The sessions list and the new sign-in notice show where a sign-in came from: the country and network of its client IP, resolved with DB-IP Lite data under CC BY 4.0. The image ships no data, and a refresh needs no release.
+The sessions list and the new sign-in mail show where a sign-in came from: the country and network of its client IP, resolved with DB-IP Lite data under CC BY 4.0. The image ships no data, and a refresh needs no release.
 
 Every deploy refreshes stale data, and so does `pnpm cella infra deploy-now` of the live target. A failed download or a bucket problem costs only the country line. Sign-ins never depend on it. `GEOIP_SOURCE_URL=off` disables the refresh, and a prefix or bucket as its value overrides the source.
 

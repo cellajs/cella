@@ -17,7 +17,7 @@ describe('Yjs materializers', () => {
       name: 'yjs-materializer-test',
       owner: 'cella',
       description: 'Registration round-trip stub',
-      scope: ['backend'],
+      packages: ['backend'],
       productEntity: productType,
       yjsMaterializer: materializer,
     });

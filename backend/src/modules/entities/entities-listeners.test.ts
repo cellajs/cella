@@ -19,7 +19,7 @@ defineBackendModule({
   name: 'entities-listeners-test',
   owner: 'cella',
   description: 'Declares the membership signal the listeners send',
-  scope: ['backend'],
+  packages: ['backend'],
   signals: [{ type: 'membership.changed', audiences: ['user', 'readers'] }],
 });
 

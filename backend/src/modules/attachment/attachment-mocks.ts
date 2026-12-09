@@ -5,8 +5,8 @@ import { servedRow } from '#/db/utils/served-columns';
 import {
   generateMockEntityChannelIdColumns,
   mockBatchResponse,
+  mockListPage,
   mockNanoid,
-  mockPaginated,
   mockProductColumns,
   mockShareColumns,
   mockStx,
@@ -49,7 +49,7 @@ export const mockAttachmentResponse = (key = 'attachment:default') => {
   };
 };
 
-export const mockPaginatedAttachmentsResponse = (count = 2) => mockPaginated(mockAttachmentResponse, count);
+export const mockAttachmentsPageResponse = (count = 2) => mockListPage(mockAttachmentResponse, count);
 
 export const mockBatchAttachmentsResponse = (count = 2) => mockBatchResponse(mockAttachmentResponse, count);
 

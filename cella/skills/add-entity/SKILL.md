@@ -136,7 +136,7 @@ and the renderers.
   `responses` for the statuses its handler throws beyond its guards and limiters, as attachment's
   routes list them. A route agents may call takes `xMcpTool`, which implies its scope; any other route
   takes `xScope: '<name>:read'` or `'<name>:write'`.
-- `<name>-module.ts`: `defineBackendModule({ name: '<name>s', owner: 'app', scope: ['frontend', 'backend'],
+- `<name>-module.ts`: `defineBackendModule({ name: '<name>s', owner: 'app', packages: ['frontend', 'backend'],
   description, productEntity: '<name>', routes: [{ path: '/tenants/:tenantId/organizations/:organizationId/<name>s', app }] })`,
   imported in `backend/src/modules.app.ts`.
 - The insert mock in `backend/src/mocks/product-mocks.app.ts`: the RLS, CDC and sequence suites seed
@@ -190,7 +190,7 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
   each mutation's `mutationFn`, the request a live edit and its replay both send. `query.ts` imports them for its hooks
   and its mutation defaults, and a test reads a replay's request from this file without the defaults `query.ts` sets
   when it loads. A product with one mutation, as bundle's delete, keeps it in `query.ts`.
-- `<name>-module.ts`: `defineFrontendModule({ name: '<name>s', owner: 'app', scope: ['frontend', 'backend'],
+- `<name>-module.ts`: `defineFrontendModule({ name: '<name>s', owner: 'app', packages: ['frontend', 'backend'],
   description, product: { entityType: '<name>' } })`, with `import '~/modules/<name>/query'` at the top,
   so the mutation defaults exist before the cache restore.
 - `types.ts`, `search-params-schemas.ts` and the UI. A reorderable list moves its rows through

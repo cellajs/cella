@@ -51,15 +51,15 @@ export async function takeInvitationMails(
   const reservations = await Promise.all(
     mailNow.map(async (email) => ({ email, reservation: await reserveAttempt(addressMails, addressKey(tenantId, email), addressLimits) })),
   );
-  const mailedInLastDay = new Set(reservations.flatMap(({ email, reservation }) => (reservation.granted ? [] : [email])));
-  const addresses = new Map(reservations.flatMap(({ email, reservation }) => (reservation.granted ? [[email, reservation.store] as const] : [])));
+  const mailedInLastDay = new Set(reservations.flatMap(({ email, reservation }) => (reservation.allowed ? [] : [email])));
+  const addresses = new Map(reservations.flatMap(({ email, reservation }) => (reservation.allowed ? [[email, reservation.store] as const] : [])));
 
   const count = mailNow.length - mailedInLastDay.size + mailAtPublish;
   const budget = tenant.restrictions.rateLimits.invitationEmailsPerDay;
   if (!count || budget === 'unlimited') return { emails: mailNow, mailedInLastDay, reserved: { addresses } };
 
   const total = await reserveAttempt(tenantMails, tenantId, { points: budget, duration: day }, count);
-  if (total.granted) return { emails: mailNow, mailedInLastDay, reserved: { addresses, tenant: { store: total.store, points: count } } };
+  if (total.allowed) return { emails: mailNow, mailedInLastDay, reserved: { addresses, tenant: { store: total.store, points: count } } };
 
   for (const [email, store] of addresses) await refundAttempt(store, addressKey(tenantId, email));
   throw new AppError(429, 'invitation_limit_reached', 'warn', { meta: { retryAfter: getRetryAfter(total.state.msBeforeNext) } });

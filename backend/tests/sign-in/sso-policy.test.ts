@@ -239,7 +239,7 @@ describe("the tenant's sign-in policy", async () => {
     const email = `invitee-${suffix()}@hu.nl`;
     const invitee = await createTestUser(email);
     await linkIdentity(invitee, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
-    const { inactiveMembership } = await createInvitation({ organization, email, boundTo: invitee.id });
+    const { inactiveMembership } = await createInvitation({ organization, email, userId: invitee.id });
 
     const accept = async (session: Parameters<typeof createTestSession>[1]) =>
       call(acceptInvitation, {

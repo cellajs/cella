@@ -91,7 +91,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
     return live;
   };
 
-  /** Writes the description through the REST API, which appends a server-origin row to the log. */
+  /** Writes the description through the REST API, which appends an outside write to the log. */
   const writeOutside = (entityId: string, text: string) =>
     call(updateAttachment, {
       path: { organizationId: owner.organization.id, tenantId: owner.tenantId, attachmentId: entityId },
@@ -210,7 +210,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
     expect((await live.read())?.description).toContain('written outside');
   });
 
-  it('writes a merge whose window holds every server row of the document (13, positive control)', async () => {
+  it('writes a merge whose window holds every outside write of the document (13, positive control)', async () => {
     const live = await withDocument();
     expect((await writeOutside(live.id, 'written outside')).response.status).toBe(200);
     const outsideWriteIds = await serverRowsOf(live.id);
@@ -228,7 +228,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
   it('must not let a merge in flight overwrite an outside write that commits first: the row ends as the write, in both orders (14, X4)', async () => {
     const staleMerge = (entityId: string) => materialize({ ...bodyFor(ownScope(), 'stale merge', [owner.user.id], entityId), outsideWriteIds: [] });
 
-    // The write takes the row first and commits its server row; the merge lacks that row and is refused.
+    // The write takes the row first and commits its outside write; the merge lacks that row and is refused.
     const first = await withDocument();
     const heldFirst = await holdAttachmentRow(first.id);
     const write = writeOutside(first.id, 'written outside');
@@ -241,7 +241,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
     await expectRefusal(await merge, 409, 'field_conflict');
     expect((await first.read())?.description).toContain('written outside');
 
-    // The merge takes the row first, with no server row to miss; the write then writes over the merge.
+    // The merge takes the row first, with no outside write to miss; the write then writes over the merge.
     const second = await withDocument();
     const heldSecond = await holdAttachmentRow(second.id);
     const laterMerge = staleMerge(second.id);

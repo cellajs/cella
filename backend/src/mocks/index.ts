@@ -8,8 +8,8 @@ export {
 } from '#/mocks/mock-channel-id-columns';
 export { mockChannelColumns, mockProductColumns, mockShareColumns } from '#/mocks/mock-entity-columns';
 export { mockNanoid, mockTenantId, mockUuid, scriptIdPrefix, scriptUuidPrefix, setMockContext, withMockContext } from '#/mocks/mock-ids';
+export { mockListPage } from '#/mocks/mock-list-page';
 export { mockMany } from '#/mocks/mock-many';
-export { mockPaginated } from '#/mocks/mock-paginated';
 export { mockPastIsoDate } from '#/mocks/mock-past-iso-date';
 export { mockStx } from '#/mocks/mock-stx';
 export { mockRefDate, mockTimestamps } from '#/mocks/mock-timestamps';

@@ -330,7 +330,7 @@ export const updateMembership = async (
   return updated ?? null;
 };
 
-interface FindMembersPaginatedOpts extends Pick<z.infer<typeof memberListQuerySchema>['orderBy'], 'sort' | 'order'> {
+interface FindMembersPageOpts extends Pick<z.infer<typeof memberListQuerySchema>['orderBy'], 'sort' | 'order'> {
   organizationId: string;
   channel: ChannelRow;
   channelType: ChannelEntityType;
@@ -350,7 +350,7 @@ interface FindMembersPaginatedOpts extends Pick<z.infer<typeof memberListQuerySc
 }
 
 /** A page of a channel's members, each user with its membership, and the total. */
-export const findMembersPaginated = async (ctx: DbContext, opts: FindMembersPaginatedOpts) => {
+export const findMembersPage = async (ctx: DbContext, opts: FindMembersPageOpts) => {
   const { db } = ctx.var;
   const { organizationId, channel, channelType, access, countReads, q, sort, order, offset, limit, role, userIds, includeCounts, includeMfa } = opts;
 

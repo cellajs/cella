@@ -63,7 +63,7 @@ export const streamChangeSchema = z
     rows: z
       .array(streamChangeRowSchema)
       .describe(
-        'The rows the receiver may read, in commit order; their sequence positions need not be contiguous, since rows of other paths interleave',
+        'The rows the subscriber may read, in commit order; their sequence positions need not be contiguous, since rows of other paths interleave',
       ),
     overflow: z
       .object({

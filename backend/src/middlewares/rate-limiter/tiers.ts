@@ -38,7 +38,7 @@ export const reserveTiers = async (tiers: Tier[], key: string, refusalType?: Err
       log.warn('Rate limit attempt not counted', { key, err });
       continue;
     }
-    if (!taken.granted) {
+    if (!taken.allowed) {
       await settleTiers(reservation, 'other');
       return refuseRateLimited(taken.state, refusalType);
     }

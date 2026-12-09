@@ -133,7 +133,7 @@ export const rateLimiter = <M extends RateLimitMode>(
         const debt = fastPath ? takeDebt(fastKey) : 0;
         const taken = await reserveAttempt(store, rateLimitKey, { points: effectiveBudget, duration }, consumePoints, debt);
         if (fastPath) adoptDbCount(fastKey, taken.state.consumedPoints, taken.state.msBeforeNext, windowMs);
-        if (!taken.granted) {
+        if (!taken.allowed) {
           // Every refusal names its limiter: a client books the wait to that budget alone.
           reportBudget(ctx, key, effectiveBudget, config.duration, 0, taken.state.msBeforeNext);
           return refuseRateLimited(taken.state, refusalType);

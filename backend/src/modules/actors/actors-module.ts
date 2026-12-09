@@ -3,6 +3,6 @@ import { defineBackendModule } from '#/lib/module';
 defineBackendModule({
   name: 'actors',
   owner: 'cella',
-  scope: ['backend'],
+  packages: ['backend'],
   description: 'Who writes rows: users and service accounts.',
 });

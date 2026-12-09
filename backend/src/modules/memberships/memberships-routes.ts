@@ -2,11 +2,11 @@ import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { orgGuard, tenantGuard, userGuard } from '#/middlewares/guard';
 import { bulkPointsLimiter, singlePointsLimiter, spamLimiter } from '#/middlewares/rate-limiter/limiters';
 import {
+  mockChannelInvitationsPageResponse,
   mockMembershipCheckResponse,
   mockMembershipInviteResponse,
   mockMembershipResponse,
-  mockPaginatedChannelInvitationsResponse,
-  mockPaginatedMembersResponse,
+  mockMembersPageResponse,
 } from '#/modules/memberships/memberships-mocks';
 import {
   invitationListQuerySchema,
@@ -22,7 +22,7 @@ import {
   updatedMembershipSchema,
 } from '#/modules/memberships/memberships-schema';
 import { memberSchema } from '#/modules/user/user-schema';
-import { batchResponseSchema, channelRefSchema, idsBodySchema, paginationSchema, tenantOrgParamSchema } from '#/schemas';
+import { batchResponseSchema, channelRefSchema, idsBodySchema, listPageSchema, tenantOrgParamSchema } from '#/schemas';
 
 export const membershipRoutes = createXRoutes(['memberships', 'cella'], {
   inviteMembers: xRoute({
@@ -83,7 +83,7 @@ export const membershipRoutes = createXRoutes(['memberships', 'cella'], {
     description:
       "Retrieves members (users) of a channel entity by ID, including their associated membership data, for a caller whose roles read the channel's people. Pass ?include=counts for per-member counts, and ?include=mfa for `mfaRequired`, which only admins of the organization receive.",
     request: { params: tenantOrgParamSchema, query: memberListQuerySchema },
-    responses: { 200: json('Members', paginationSchema(memberSchema), mockPaginatedMembersResponse()) },
+    responses: { 200: json('Members', listPageSchema(memberSchema), mockMembersPageResponse()) },
   }),
   listInvitations: xRoute({
     method: 'get',
@@ -93,7 +93,7 @@ export const membershipRoutes = createXRoutes(['memberships', 'cella'], {
     description:
       'Returns the held and pending invitations of a channel entity, identified by ID, to a user who may update it and whose roles read its people, as inviting requires; an archived channel still lists them. Each row names the address it went to, its role and its inviter, and looks the same whether an account holds the address or not.',
     request: { params: tenantOrgParamSchema, query: invitationListQuerySchema },
-    responses: { 200: json('Invitations', paginationSchema(invitationSchema), mockPaginatedChannelInvitationsResponse()) },
+    responses: { 200: json('Invitations', listPageSchema(invitationSchema), mockChannelInvitationsPageResponse()) },
   }),
   resendInvitation: xRoute({
     method: 'post',

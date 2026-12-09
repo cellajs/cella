@@ -5,7 +5,7 @@ export interface ModuleConfig {
   name: string;
   owner: 'cella' | 'app';
   description: string;
-  scope: ModulePackage[];
+  packages: ModulePackage[];
   /** The module's operations drop from the generated docs and search, but stay in openapi.json and the SDK. */
   hidden?: boolean;
 }

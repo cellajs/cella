@@ -538,7 +538,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
       expect(textsOf(first.update)).toEqual(['old']);
       expect((await writing).response.status).toBe(200);
 
-      // The write is a server-origin row in the seeded document; the client's next pull brings that row.
+      // The write is an outside write in the seeded document; the client's next pull brings that row.
       const after = await stored(attachment.id);
       expect(after.generation).toBe(first.generation);
       expect(after.rows.map((row) => row.userId)).toEqual([null]);

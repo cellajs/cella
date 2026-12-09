@@ -218,7 +218,7 @@ export const bindInvitationsByEmail = async (ctx: DbContext, { email, userId }: 
   return bound.map((row) => row.id);
 };
 
-interface FindInvitationsPaginatedOpts extends Pick<z.infer<typeof invitationListQuerySchema>['orderBy'], 'sort' | 'order'> {
+interface FindInvitationsPageOpts extends Pick<z.infer<typeof invitationListQuerySchema>['orderBy'], 'sort' | 'order'> {
   organizationId: string;
   channelId: string;
   offset: number;
@@ -226,7 +226,7 @@ interface FindInvitationsPaginatedOpts extends Pick<z.infer<typeof invitationLis
 }
 
 /** A channel's held and pending invitations; a row names the invited address, never an account that may hold it. */
-export const findInvitationsPaginated = async (ctx: DbContext, opts: FindInvitationsPaginatedOpts) => {
+export const findInvitationsPage = async (ctx: DbContext, opts: FindInvitationsPageOpts) => {
   const { db } = ctx.var;
   const { organizationId, channelId, sort, order, offset, limit } = opts;
 

@@ -7,7 +7,7 @@ import {
   bundleRefreshLimiter,
   presignedUrlLimiter,
 } from '#/middlewares/rate-limiter/limiters';
-import { mockCreateBundleBody, mockDeleteBundlesBody, mockPaginatedBundlesResponse, mockStartBundleVolumeBody } from '#/modules/bundle/bundle-mocks';
+import { mockBundlesPageResponse, mockCreateBundleBody, mockDeleteBundlesBody, mockStartBundleVolumeBody } from '#/modules/bundle/bundle-mocks';
 import {
   bundleCreateBodyStxSchema,
   bundleDownloadBodySchema,
@@ -32,7 +32,7 @@ export const bundleRoutes = createXRoutes(['bundles', 'cella', 'product'], {
     summary: 'Get bundles',
     description: "Returns a paginated list of the caller's own bundles in the organization: nobody else reads them.",
     request: { params: tenantOrgParamSchema, query: bundleListQuerySchema },
-    responses: { 200: json('Bundles', productListResponseSchema('bundle', bundleSchema), mockPaginatedBundlesResponse()) },
+    responses: { 200: json('Bundles', productListResponseSchema('bundle', bundleSchema), mockBundlesPageResponse()) },
   }),
   createBundle: xRoute({
     method: 'post',

@@ -3,7 +3,7 @@ import type { DbContext } from '#/core/context';
 import { slugFromName } from '#/utils/slug';
 
 const stored = new Set<string>();
-vi.mock('#/modules/entities/operations/check-slug', () => ({ checkSlugAvailable: async (_ctx: unknown, slug: string) => !stored.has(slug) }));
+vi.mock('#/modules/entities/operations/check-slug', () => ({ slugIsFree: async (_ctx: unknown, slug: string) => !stored.has(slug) }));
 
 const { generateUniqueSlugs } = await import('#/modules/entities/operations/generate-unique-slugs');
 

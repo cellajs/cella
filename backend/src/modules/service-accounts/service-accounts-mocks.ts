@@ -1,6 +1,6 @@
 import { faker } from '@faker-js/faker';
 import { appConfig, hierarchy, type OrganizationRole } from 'shared';
-import { mockPaginated, mockPastIsoDate, mockTenantId, mockUuid, withFakerSeed } from '#/mocks';
+import { mockListPage, mockPastIsoDate, mockTenantId, mockUuid, withFakerSeed } from '#/mocks';
 import type { WithActorRefs } from '#/modules/actors/actor-refs';
 import type { ApiKeyModel } from '#/modules/service-accounts/api-keys-db';
 import { checksumOf } from '#/modules/service-accounts/helpers/api-key';
@@ -54,4 +54,4 @@ export const mockApiKeyResponse = (key = 'apiKey:default'): Omit<WithActorRefs<A
 
 export const mockCreatedApiKeyResponse = (key = 'createdApiKey:default') => ({ ...mockApiKeyResponse(key), secret: exampleSecret });
 
-export const mockPaginatedServiceAccountsResponse = (count = 2) => mockPaginated(mockServiceAccountResponse, count);
+export const mockServiceAccountsPageResponse = (count = 2) => mockListPage(mockServiceAccountResponse, count);

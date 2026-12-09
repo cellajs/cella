@@ -56,7 +56,7 @@ describe('Product shares', async () => {
     defineBackendModule({
       name: 'product-shares-probe',
       owner: 'app',
-      scope: ['backend'],
+      packages: ['backend'],
       description: 'Records what a write of a shared row hands its handlers',
       onMutation: { 'attachment.updated': async (_ctx, payload) => void handled.push(payload) },
     });

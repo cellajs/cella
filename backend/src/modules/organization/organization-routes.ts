@@ -5,7 +5,7 @@ import { bulkPointsLimiter, singlePointsLimiter } from '#/middlewares/rate-limit
 import {
   mockBatchOrganizationsResponse,
   mockOrganizationPublishResponse,
-  mockPaginatedOrganizationsResponse,
+  mockOrganizationsPageResponse,
   mockUpdateOrganizationBody,
 } from '#/modules/organization/organization-mocks';
 import {
@@ -19,7 +19,7 @@ import {
 import {
   batchResponseSchema,
   idsBodySchema,
-  paginationSchema,
+  listPageSchema,
   slugIncludeQuerySchema,
   tenantOnlyParamSchema,
   tenantOrgParamSchema,
@@ -46,7 +46,7 @@ export const organizationRoutes = createXRoutes(['organizations', 'cella', 'chan
     description:
       "Returns a list of organizations across tenants: the `-` tenant reads every tenant. With `memberUserId` it lists that user's organizations where the caller sees them.",
     request: { query: organizationListQuerySchema },
-    responses: { 200: json('Organizations', paginationSchema(organizationSchema), mockPaginatedOrganizationsResponse()), ...errors(403) },
+    responses: { 200: json('Organizations', listPageSchema(organizationSchema), mockOrganizationsPageResponse()), ...errors(403) },
   }),
   getOrganization: xRoute({
     method: 'get',

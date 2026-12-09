@@ -31,7 +31,7 @@ const inboxMailsPerType = getRateLimiterInstance({ keyPrefix: 'securityInboxMail
 const inboxHasRoom = async (type: AccountSecurityType, raisedBy: string) => {
   try {
     const perUser = await reserveAttempt(inboxMailsPerUser, `${type}:${keyPartOf('actorId', raisedBy)}`, perUserLimits);
-    return perUser.granted && (await reserveAttempt(inboxMailsPerType, type, perTypeLimits)).granted;
+    return perUser.allowed && (await reserveAttempt(inboxMailsPerType, type, perTypeLimits)).allowed;
   } catch (err) {
     log.error('Security inbox throttle failed', { type, err });
     return true;

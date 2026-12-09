@@ -101,17 +101,17 @@ describe('createSpanStore', () => {
 describe('computeSpanStats', () => {
   it('computes stats from spans', () => {
     const spans = [
-      makeSpan({ name: 'cdc.wal.process', duration: 10, status: 'ok' }),
-      makeSpan({ name: 'cdc.wal.send', duration: 20, status: 'ok' }),
+      makeSpan({ name: 'cdc.message.send', duration: 10, status: 'ok' }),
+      makeSpan({ name: 'cdc.message.ack', duration: 20, status: 'ok' }),
       makeSpan({ name: 'sync.sse.connect', duration: 30, status: 'error' }),
     ];
 
     const stats = computeSpanStats(spans);
     expect(stats.total).toBe(3);
     expect(stats.errorCount).toBe(1);
-    expect(stats.byPrefix['cdc.wal']).toBe(2);
+    expect(stats.byPrefix['cdc.message']).toBe(2);
     expect(stats.byPrefix['sync.sse']).toBe(1);
-    expect(stats.avgDurationMs['cdc.wal']).toBe(15);
+    expect(stats.avgDurationMs['cdc.message']).toBe(15);
     expect(stats.avgDurationMs['sync.sse']).toBe(30);
   });
 

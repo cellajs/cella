@@ -57,7 +57,7 @@ describe('Pending invitations are claimed by an inbox proof', async () => {
   it('keeps the link of an invitation already bound to the user: the flow that bound it still holds its cookie', async () => {
     const organization = await createTestOrganization();
     const user = await createAccount({ var: { db } }, { newUser: newcomer, via: 'magic' });
-    await createInvitation({ organization, email: invitedEmail, createdBy: user.id, boundTo: user.id, token: 'invoked' });
+    await createInvitation({ organization, email: invitedEmail, createdBy: user.id, userId: user.id, token: 'invoked' });
 
     await markEmailVerified({ var: { db } }, { userId: user.id, email: invitedEmail, via: 'magic' });
 

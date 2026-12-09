@@ -3,6 +3,6 @@ import { defineFrontendModule } from '~/lib/module';
 defineFrontendModule({
   name: 'legal',
   owner: 'cella',
-  scope: ['frontend'],
+  packages: ['frontend'],
   description: 'Public legal texts: privacy, terms and accessibility, with the tables and contact block they share.',
 });

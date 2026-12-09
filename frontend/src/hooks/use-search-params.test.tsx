@@ -12,7 +12,7 @@ import { defineFrontendModule } from '~/lib/module';
 defineFrontendModule({
   name: 'attachments',
   owner: 'cella',
-  scope: ['frontend'],
+  packages: ['frontend'],
   description: 'test',
   product: { entityType: 'attachment', deepLinkParam: 'attachmentDialogId' },
 });

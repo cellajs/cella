@@ -134,7 +134,7 @@ export const reserveAttempt = async (
   limits: { points: number; duration: number },
   cost = 1,
   debt = 0,
-): Promise<{ granted: true; store: LimiterStore; state: RateLimiterRes } | { granted: false; state: RateLimiterRes }> => {
+): Promise<{ allowed: true; store: LimiterStore; state: RateLimiterRes } | { allowed: false; state: RateLimiterRes }> => {
   let holder = databaseGate.away() ? (insuranceOf(store) ?? store) : store;
   let taken: RateLimiterRes | null;
   try {
@@ -147,11 +147,11 @@ export const reserveAttempt = async (
     holder = insurance;
     taken = await takeAttempt(holder, rateLimitKey, limits, cost, debt);
   }
-  if (taken) return { granted: true, store: holder, state: taken };
+  if (taken) return { allowed: true, store: holder, state: taken };
   // Read for Retry-After; a bucket reset, expired or given back since the refusal lets the client retry at once.
   const state = await holder.get(rateLimitKey);
   const spent = state !== null && state.consumedPoints + cost > limits.points;
-  return { granted: false, state: spent ? state : new RateLimiterRes(0, 1000, limits.points) };
+  return { allowed: false, state: spent ? state : new RateLimiterRes(0, 1000, limits.points) };
 };
 
 /**
