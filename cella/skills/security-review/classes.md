@@ -614,7 +614,7 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Merges:** an exception that ends a service, fail-open when a dependency is down (the limiter store, a cache, Brevo, S3, Transloadit, the OAuth service, the relay, CDC lag), a database failure during a second-factor check (holds), `onError` output, health endpoint exposure, migrations swallowing errors, alerts on lockouts and admin sign-ins, OTel export failure.
 - **Advisories:** 2 (yaml uncaught exception, node-server unparsable Host).
 - **Files:**
-  - `shared/src/service/service-lifecycle.ts` (`setupGracefulShutdown`), used by `backend/src/main.api.ts`, `cdc/src/index.ts`, `yjs/src/index.ts`, `backend/src/lib/jobs-service.ts`, the mcp and oauth worker entries; not installed when `inProcess`.
+  - `shared/src/service/service-lifecycle.ts` (`setupGracefulShutdown`), used by `backend/src/main.api.ts`, `cdc/src/index.ts`, `yjs/src/index.ts`, `backend/src/lib/jobs-service.ts`, `backend/src/modules/mcp/mcp-service.ts` and `backend/src/modules/oauth-server/oauth-service.ts`; not installed when `inProcess`.
   - Entries: `backend/src/main.ts` (modes, `exitOnStartFailure`), `backend/src/main.api.ts`, `cdc/src/main.ts`, `yjs/src/main.ts`, `backend/src/main.migrate.ts`.
   - `backend/src/lib/error.ts` (`toClientError`, `appErrorHandler`, pool timeout to 503).
   - Health: `backend/src/lib/{health,health-grades,health-probe,jobs-health}.ts`, `shared/src/service/health-app.ts`, `shared/src/health-status.ts`, `cdc/src/network/health.ts`, `yjs/src/server/ws-server.ts`, `backend/src/modules/oauth-server/server.ts`; tests `backend/tests/health.test.ts`, `backend/tests/health-grades.test.ts`, `backend/tests/integration/jobs-store.test.ts`.
