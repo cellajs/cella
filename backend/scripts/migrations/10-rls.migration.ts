@@ -169,7 +169,6 @@ DECLARE
 BEGIN
   -- A provider's permission level or a restore can leave a login CREATE. Where the owner granted it, it ends here.
   EXECUTE format('REVOKE CREATE ON DATABASE %I FROM runtime_role, yjs_role', current_database());
-  EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM yjs_role', current_database());
   FOR schema_name IN
     SELECT nspname FROM pg_namespace
     WHERE (has_schema_privilege('runtime_role', oid, 'CREATE') OR has_schema_privilege('yjs_role', oid, 'CREATE'))
