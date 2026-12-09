@@ -16,7 +16,7 @@ export interface ValidProductResult<K extends ProductEntityType> {
 }
 
 /**
- * Checks `action` on a product; no caller, a system admin included, reaches a row outside the request's organization.
+ * Checks `action` on a product; no caller reaches a row outside the request's organization.
  * The tenant and organization checks repeat RLS: the answer is the same with RLS bypassed.
  * A merging update passes `forUpdate`: unlocked, the later of two overlapping writes drops what the earlier merged.
  * `ignoreArchive` skips the archive check, only for ending a share: an archive must not keep a share open.

@@ -34,7 +34,7 @@ export const resolveChannelInTenant = async <T extends ChannelEntityType>(
 };
 
 /**
- * Checks `action` on a channel entity; `membership` may be null while allowed, for a system admin or an admin above it.
+ * Checks `action` on a channel entity; `membership` may be null while allowed, for an admin above it.
  * A merging update reads the row `forUpdate` in its write's transaction, or two overlapping merges lose a change.
  * `ignoreArchive` skips the archive check: only the archive route, a member's removal, an invitation's withdrawal and
  * the invitation list pass it.

@@ -22,14 +22,13 @@ const membership = (channelType: DeepChannelType, channelId: string, role: strin
 interface StatusOpts {
   read?: (channelType: DeepChannelType, role: string) => PolicyCellInput;
   memberships?: MembershipBaseModel[];
-  isSystemAdmin?: boolean;
   hierarchy?: EntityHierarchy;
 }
 
 /** Every role is elevated unless a case passes the hierarchy it needs. */
 const statusFor = (opts: StatusOpts) => {
   const hierarchy = opts.hierarchy ?? deepSubtreeHierarchy;
-  const actor = { bindings: opts.memberships ?? [], isSystemAdmin: opts.isSystemAdmin ?? false };
+  const actor = { bindings: opts.memberships ?? [] };
   return viewReadStatus(readGrantsOf(policies(opts.read ?? (() => 0), { hierarchy }), actor, item, rootId, { hierarchy }), rootId);
 };
 
@@ -48,7 +47,6 @@ const everyRoleOf =
 describe('viewReadStatus', () => {
   it.each<[string, string, StatusOpts]>([
     ['an org-wide unconditional read', 'ok', { read: only('organization', 'admin'), memberships: [membership('organization', rootId, 'admin')] }],
-    ['a system admin without a membership', 'ok', { isSystemAdmin: true }],
     [
       'an elevated grant on a course',
       'opaque',

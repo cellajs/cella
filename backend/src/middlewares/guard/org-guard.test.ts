@@ -95,12 +95,12 @@ describe('orgGuard: organization access', () => {
     expect(error).toMatchObject({ status: 404, type: 'not_found', entityType: 'organization' });
   });
 
-  it('admits a system admin holding no membership in the organization', async () => {
+  it('must not confirm the organization to a system admin holding no membership in it', async () => {
     const ctx = mockCtx({ memberships: [], isSystemAdmin: true });
 
-    const next = await run(ctx);
+    const error = await runExpectingError(ctx);
 
-    expect(next).toHaveBeenCalled();
+    expect(error).toMatchObject({ status: 404, type: 'not_found', entityType: 'organization' });
   });
 });
 

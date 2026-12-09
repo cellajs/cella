@@ -47,7 +47,6 @@ describe('Product batch parts', async () => {
     return {
       var: {
         actor: { kind: 'user', id: tenant.user.id, bindings, scopes: null },
-        isSystemAdmin: false,
         db: baseDb,
         tenantId: tenant.tenantId,
         organization: tenant.organization,

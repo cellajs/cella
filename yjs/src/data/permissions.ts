@@ -97,8 +97,7 @@ export async function authorizeDocument(userId: string, requested: YjsDocRef): P
       // The row itself goes in as `fields`: without it, every row-derived grant ('own') fails closed.
       const row = rowToCheck(entityType, entity);
 
-      // Collaborative editing confers no system-admin bypass, matching the backend's materialize route.
-      const { allowed } = checkAccess({ actorId: userId, isSystemAdmin: false, bindings: memberships, scopes: null }, 'update', row);
+      const { allowed } = checkAccess({ actorId: userId, bindings: memberships, scopes: null }, 'update', row);
       if (!allowed) return 'denied';
       if (entity.deletedAt) return 'deleted';
 

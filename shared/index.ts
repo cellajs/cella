@@ -52,7 +52,6 @@ export {
   type AccessScope,
   type AccessScopedEntityType,
   accessScopes,
-  allActionsAllowed,
   archiveCloses,
   boundHostIdOf,
   buildPolicyIndex,

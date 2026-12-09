@@ -3422,7 +3422,6 @@ export const zListOrganizationsQuery = z.object({
     .optional()
     .default('false'),
   include: z.string().max(2048).optional(),
-  kind: z.string().max(2048).optional(),
 });
 
 /**
@@ -4033,6 +4032,15 @@ export const zSendNewsletterQuery = z.object({
  * Newsletter sent
  */
 export const zSendNewsletterResponse = z.void();
+
+export const zJoinOrganizationBody = z.object({
+  organizationId: z.string().max(50),
+});
+
+/**
+ * Membership
+ */
+export const zJoinOrganizationResponse = zMembershipBase;
 
 export const zListTenantsQuery = z.object({
   pageToken: z.string().max(2048).optional(),

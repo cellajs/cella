@@ -3,7 +3,7 @@ import type { ActorBinding } from '#/core/context';
 import type { LtiAudience } from '#/modules/lti-platform/lti-resource-links-db';
 import { accessFrom, membershipActorVars } from '#/permissions/access';
 
-/** A person as a tab's audience judges them: their own memberships, no system admin power and no token mask. */
+/** A person as a tab's audience judges them: their own memberships and no token mask. */
 interface TabOpener {
   personId: string;
   memberships: ActorBinding[];

@@ -55,7 +55,7 @@ interface Row {
 }
 
 /**
- * Only a system admin assigns a role above their own. The suite gives `memberRole` `update` and `delete` on the
+ * An actor assigns no role above their own. The suite gives `memberRole` `update` and `delete` on the
  * organization: the role rank, not the action check before it, then answers each attempt.
  */
 describe('Role grants above the actor', async () => {
@@ -180,7 +180,7 @@ describe('Role grants above the actor', async () => {
       await unchanged(shared);
     });
 
-    it('lets the top role do each, the lower role hand out its own, and a system admin hand out any (rightful controls)', async () => {
+    it('lets the top role do each and the lower role hand out its own (rightful controls), and a system admin who is no member none', async () => {
       for (const { act, attempt, okStatus } of rows) {
         const own = await fixture('grant-control');
         expect((await attempt(own, own.admin)).response.status, act).toBe(okStatus);
@@ -190,9 +190,11 @@ describe('Role grants above the actor', async () => {
       expect((await invite(own, own.member, 'floor@security-test.com', memberRole)).response.status).toBe(200);
       expect((await invitationsTo('floor@security-test.com')).map(({ role }) => role)).toEqual([memberRole]);
 
+      // The tenant refuses the system role alone: the admin joins the organization to hand out its roles.
       const sysAdmin = await createSystemAdminUser('grant-sysadmin@security-test.com');
       const asSysAdmin = { ...sysAdmin, sessionCookie: await createTestSession(sysAdmin) };
-      expect((await invite(own, asSysAdmin, 'by-sysadmin@security-test.com', adminRole)).response.status).toBe(200);
+      await expectRefusal(await invite(own, asSysAdmin, 'by-sysadmin@security-test.com', adminRole), 403, 'forbidden');
+      expect(await invitationsTo('by-sysadmin@security-test.com')).toEqual([]);
     });
 
     it('must not email an invitation at the top role again by inviting its address at their own role', async () => {

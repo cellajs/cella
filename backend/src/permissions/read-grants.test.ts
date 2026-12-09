@@ -136,7 +136,6 @@ interface Scenario {
   policies: PolicyMatrix;
   memberships: MembershipBaseModel[];
   userId: string | undefined;
-  isSystemAdmin: boolean;
 }
 
 const membership = (channelType: ChannelEntityType, channelId: string, role: EntityRole): MembershipBaseModel =>
@@ -155,8 +154,6 @@ const randomScenario = (random: () => number): Scenario => {
       policies: randomPolicies(random),
       memberships: [],
       userId: undefined,
-      // The actor union makes an anonymous system administrator unrepresentable.
-      isSystemAdmin: false,
     };
   }
 
@@ -171,8 +168,6 @@ const randomScenario = (random: () => number): Scenario => {
     policies: randomPolicies(random),
     memberships,
     userId: pick(random, users),
-    // System administrators may have no membership; collection access must still match row access.
-    isSystemAdmin: random() < 0.15,
   };
 };
 
@@ -188,10 +183,7 @@ const rowToCheckOf = (row: ParityRow): RowToCheck => ({
 const engineReadableIds = (scenario: Scenario): Set<string> => {
   const readable = new Set<string>();
   for (const row of parityRows) {
-    const { can } = getAllDecisions(scenario.policies, scenario.memberships, rowToCheckOf(row), {
-      actorId: scenario.userId,
-      isSystemAdmin: scenario.isSystemAdmin,
-    });
+    const { can } = getAllDecisions(scenario.policies, scenario.memberships, rowToCheckOf(row), { actorId: scenario.userId });
     if (can.read) readable.add(row.id);
   }
   return readable;
@@ -204,7 +196,7 @@ const engineRowsWhere = (grants: Grant[], actorId: string | undefined) => {
 
 /** The same grants as SQL against Postgres; a visitor holds no binding. */
 const sqlReadableIds = async (scenario: Scenario): Promise<Set<string>> => {
-  const actor = { bindings: scenario.memberships, isSystemAdmin: scenario.isSystemAdmin };
+  const actor = { bindings: scenario.memberships };
   const where = engineRowsWhere(readGrantsOf(scenario.policies, actor, 'attachment', rootId), scenario.userId);
   const rows = await seedDb.select({ id: parityTable.id }).from(parityTable).where(where);
   return new Set(rows.map((r) => r.id));
@@ -248,7 +240,7 @@ describe('row-condition parity: engine check ⊆⊇ the scope as SQL', () => {
       const scenario = randomScenario(random);
       const label = `seed 0xa11ce scenario ${i} (memberships: ${scenario.memberships
         .map((m) => `${m.channelType}:${m.channelId}:${m.role}`)
-        .join(', ')}; user: ${scenario.userId ?? 'anonymous'}; sysadmin: ${scenario.isSystemAdmin})`;
+        .join(', ')}; user: ${scenario.userId ?? 'anonymous'})`;
 
       const fromEngine = engineReadableIds(scenario);
       const fromSql = await sqlReadableIds(scenario);
@@ -364,7 +356,6 @@ const deepEngineReadableIds = (scenario: DeepScenario, deepHierarchy: EntityHier
   return readable;
 };
 
-/** Deep chains exercise the grants, not the admin bypass. */
 const deepSqlReadableIds = async (scenario: DeepScenario, deepHierarchy: EntityHierarchy): Promise<Set<string>> => {
   const entityType = scenario.entityType ?? deepItem;
   const grants = readGrantsOf(scenario.policies, { bindings: scenario.memberships }, entityType, rootId, { hierarchy: deepHierarchy });
@@ -404,18 +395,10 @@ describe('the bounds of a collection read', () => {
     return new Set((await seedDb.select({ id: deepParityTable.id }).from(deepParityTable).where(where)).map((r) => r.id));
   };
 
-  it("reads no row without a grant, and only the organization's rows as a system admin", async () => {
-    const systemAdmin = readGrantsOf(
-      deepPolicies(() => 0),
-      { bindings: [], isSystemAdmin: true },
-      deepItem,
-      rootId,
-      {
-        hierarchy: deepSubtreeHierarchy,
-      },
-    );
+  it("reads no row without a grant, and only the organization's rows with a grant on it", async () => {
+    const wholeOrganization: Grant[] = [{ channelType: 'organization', channelIds: new Set([rootId]), notIn: [] }];
     expect(await idsFor([])).toEqual(new Set());
-    expect(await idsFor(systemAdmin)).toEqual(new Set(deepRows.map((r) => r.id)));
+    expect(await idsFor(wholeOrganization)).toEqual(new Set(deepRows.map((r) => r.id)));
   });
 });
 
@@ -493,7 +476,7 @@ describe('elevated-role parity: home-scoped grants agree between engine and SQL'
 const realMembership = (channelType: ChannelEntityType, channelId: string, role: string, organizationId: string) =>
   actorMembership(channelType, channelId, role, organizationId);
 
-const randomRealScenario = (random: () => number): { memberships: MembershipBaseModel[]; userId: string; isSystemAdmin: boolean } => {
+const randomRealScenario = (random: () => number): { memberships: MembershipBaseModel[]; userId: string } => {
   const memberships: MembershipBaseModel[] = [];
   if (random() < 0.5) memberships.push(realMembership(root, rootId, pick(random, hierarchy.getRoles(root)), rootId));
   // A grant in a DIFFERENT org must contribute nothing to this org's collection
@@ -504,7 +487,7 @@ const randomRealScenario = (random: () => number): { memberships: MembershipBase
     }
   }
   // SSE subscribers are always authenticated; 'outsider' stands in for a user with no rows
-  return { memberships, userId: random() < 0.85 ? pick(random, users) : 'outsider', isSystemAdmin: random() < 0.15 };
+  return { memberships, userId: random() < 0.85 ? pick(random, users) : 'outsider' };
 };
 
 // Intermediate ancestors ride as null, like a real row's: `validateAncestorIds` refuses an absent ancestor key.
@@ -535,12 +518,12 @@ describe('three-way mirror parity: SQL ≍ engine ≍ dispatch under the real ap
     const random = mulberry32(0x3a11);
 
     for (let i = 0; i < 100; i++) {
-      const { memberships, userId, isSystemAdmin } = randomRealScenario(random);
+      const { memberships, userId } = randomRealScenario(random);
       const label = `seed 0x3a11 scenario ${i} (memberships: ${memberships
         .map((m) => `${m.channelType}:${m.channelId}:${m.role}`)
-        .join(', ')}; user: ${userId}; sysadmin: ${isSystemAdmin})`;
+        .join(', ')}; user: ${userId})`;
 
-      const access: Access<MembershipBaseModel> = { actorId: userId, isSystemAdmin, bindings: memberships, scopes: null };
+      const access: Access<MembershipBaseModel> = { actorId: userId, bindings: memberships, scopes: null };
 
       const where = engineRowsWhere(readGrants(access, 'attachment', rootId), userId);
       const fromSql = new Set((await seedDb.select({ id: parityTable.id }).from(parityTable).where(where)).map((r) => r.id));
@@ -548,7 +531,7 @@ describe('three-way mirror parity: SQL ≍ engine ≍ dispatch under the real ap
       for (const row of parityRows) {
         const toCheck = rowToCheckOf(row);
         const engineAllowed = checkAccess(access, 'read', toCheck).allowed;
-        const dispatchAllowed = canReceiveProductEvent({ userId, isSystemAdmin, memberships }, dispatchEvent(row), dispatchRow(row));
+        const dispatchAllowed = canReceiveProductEvent({ userId, memberships }, dispatchEvent(row), dispatchRow(row));
 
         // A draft stays out of sync: the stream sends it to no one, its author included.
         expect(dispatchAllowed, `${label} → row ${row.id} dispatch-vs-engine`).toBe(engineAllowed && row.publishedAt !== null);
@@ -561,18 +544,18 @@ describe('three-way mirror parity: SQL ≍ engine ≍ dispatch under the real ap
     const random = mulberry32(0xd2af);
 
     for (let i = 0; i < 50; i++) {
-      const { memberships, userId, isSystemAdmin } = randomRealScenario(random);
-      const subscriber = { userId, isSystemAdmin, memberships };
+      const { memberships, userId } = randomRealScenario(random);
+      const subscriber = { userId, memberships };
       const label = `seed 0xd2af scenario ${i} (memberships: ${memberships
         .map((m) => `${m.channelType}:${m.channelId}:${m.role}`)
-        .join(', ')}; user: ${userId}; sysadmin: ${isSystemAdmin})`;
+        .join(', ')}; user: ${userId})`;
 
       for (const row of parityRows.filter((candidate) => candidate.publishedAt !== null)) {
         const event = dispatchEvent(row);
         const draft = { ...dispatchRow(row), publishedAt: null };
         const published = { ...draft, publishedAt: '2026-07-06T12:00:00Z' };
 
-        const engineAllowed = checkAccess({ actorId: userId, isSystemAdmin, bindings: memberships, scopes: null }, 'read', rowToCheckOf(row)).allowed;
+        const engineAllowed = checkAccess({ actorId: userId, bindings: memberships, scopes: null }, 'read', rowToCheckOf(row)).allowed;
         expect(canReceiveProductEvent(subscriber, event, published), `${label} → row ${row.id} published`).toBe(engineAllowed);
         expect(canReceiveProductEvent(subscriber, event, draft), `${label} → row ${row.id} draft`).toBe(false);
       }

@@ -25,7 +25,7 @@ export const archiveClosesFor = (ctx: ArchiveContext, action: EntityActionType, 
   archiveCloses(action, row, ctx.var.archivedChannelIds ?? unguardedArchive);
 
 /**
- * Refuses a write in or below an archived channel, ahead of the engine and to system admins too.
+ * Refuses a write in or below an archived channel, ahead of the engine.
  * @throws AppError 403 `channel_archived` when a channel `row` lies in or below is archived (`archiveCloses`).
  * @throws AppError 500 for a write with an ancestor below the organization on a context without `orgGuard`.
  */

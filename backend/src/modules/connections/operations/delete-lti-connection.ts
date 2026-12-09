@@ -8,5 +8,5 @@ import { getValidChannel } from '#/permissions/get-valid-channel';
  */
 export async function deleteLtiConnectionOp(ctx: UserContext, id: string) {
   await getValidChannel(ctx, ctx.var.organizationId, 'organization', 'update');
-  await deleteConnectionOp(ctx, { id, kind: 'lti' });
+  await deleteConnectionOp(ctx, { id, tenantId: ctx.var.tenantId, kind: 'lti' });
 }

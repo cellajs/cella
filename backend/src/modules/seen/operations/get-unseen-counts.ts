@@ -9,7 +9,7 @@ import { getEntityTable } from '#/tables';
 export async function getUnseenCountsOp(ctx: UserContext) {
   const { user, memberships } = ctx.var;
 
-  // Without memberships there is nothing to badge, also for a system admin: the bypass adds no organization.
+  // Without memberships there is nothing to badge.
   if (memberships.length === 0) return {};
 
   // Read grants hold inside one organization: counts run per organization.

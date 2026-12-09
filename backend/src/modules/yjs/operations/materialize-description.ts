@@ -70,7 +70,7 @@ export async function materializeDescriptionOp(input: YjsMaterializeBody): Promi
     const bindings = memberships.filter((membership) => membership.userId === editorId);
     const membership = bindings.find((binding) => binding.organizationId === organization.id && binding.channelType === 'organization') ?? null;
 
-    // The editor's organization context with no system-admin bypass, matching the relay's authorization.
+    // The editor's organization context, matching the relay's authorization.
     const ctx: YjsMaterializerContext = {
       var: {
         user,

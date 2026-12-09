@@ -23,7 +23,7 @@ export const notificationSchema = notificationRowSchema.extend({
   actor: nullableActorSchema,
   /** The subject's home channel; null when the subject is gone or the user may not read it. */
   channel: channelMinimalBaseSchema.nullable(),
-  /** The row's organization; null once deleted: a system admin still sees rows of a deleted organization. */
+  /** The row's organization; null once deleted. */
   organization: minimalBaseSchema('organization').nullable(),
   /** The context's name, as the digest names it: the thread for a comment or reply, else the subject's own. */
   subjectName: z.string(),

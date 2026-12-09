@@ -18,7 +18,6 @@ import { SelectLanguage } from '~/modules/common/form-fields/select-language';
 import { SelectLanguages } from '~/modules/common/form-fields/select-languages';
 import { SlugFormField } from '~/modules/common/form-fields/slug';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
-import { sheeter } from '~/modules/common/sheeter/use-sheeter';
 import { Spinner } from '~/modules/common/spinner';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { useOrganizationUpdateMutation } from '~/modules/organization/query';
@@ -47,11 +46,10 @@ type FormValues = z.infer<typeof formSchema>;
 
 interface UpdateOrganizationFormProps {
   organization: Organization;
-  sheet?: boolean;
   callback?: (args: CallbackArgs<Organization>) => void;
 }
 
-export function UpdateOrganizationForm({ organization, callback, sheet: isSheet }: UpdateOrganizationFormProps) {
+export function UpdateOrganizationForm({ organization, callback }: UpdateOrganizationFormProps) {
   const { t, i18n } = useTranslation();
   const { mutate, isPending } = useOrganizationUpdateMutation();
   const languagesId = useId();
@@ -75,7 +73,6 @@ export function UpdateOrganizationForm({ organization, callback, sheet: isSheet 
       { path: { tenantId: organization.tenantId, organizationId: organization.id }, body: changes },
       {
         onSuccess: (updatedOrganization) => {
-          if (isSheet) sheeter.getState().remove(formContainerId);
           form.reset(formValuesOf(formSchema, updatedOrganization));
           toaster.success(t('c:success.update_resource', { resource: t('c:organization') }));
           callback?.({ data: updatedOrganization, status: 'success' });

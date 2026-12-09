@@ -31,8 +31,7 @@ function AttachmentDescriptionForm({ attachment: openedRow }: { attachment: Atta
   const homeType = deepest?.type ?? 'organization';
 
   const can = useCan();
-  const canAsMember = useCan({ asMember: true });
-  const canEdit = canAsMember('update', 'attachment', attachment);
+  const canEdit = can('update', 'attachment', attachment);
   // The home channel's ancestor ids are the attachment's own
   const readsPeople = can('read', 'user', { ...attachment, id: homeId, entityType: homeType });
 

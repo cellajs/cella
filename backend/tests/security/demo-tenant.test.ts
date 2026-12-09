@@ -242,8 +242,8 @@ describe('Demo tenants', async () => {
 
     expect(idsOf(await call(listTenants, { headers }))).toEqual([live.tenantId]);
     expect(idsOf(await call(listTenants, { query: { kind: 'test,demo' }, headers })).sort()).toEqual([test.tenantId, demo.tenant.id].sort());
-    expect(idsOf(await call(listOrganizations, { headers }))).toEqual([live.organization.id]);
-    expect(idsOf(await call(listOrganizations, { query: { kind: 'demo' }, headers }))).toEqual([demo.tenant.organization.id]);
+    // The system role lists no organization the admin is no member of: the tenants list is the system's.
+    expect(idsOf(await call(listOrganizations, { headers }))).toEqual([]);
     expect(idsOf(await call(listUsers, { headers }))).not.toContain(demo.user.id);
     expect(idsOf(await call(listUsers, { query: { includeAnonymous: true }, headers }))).toContain(demo.user.id);
     // A member asking for anonymous accounts is refused: the switch belongs to the system table.

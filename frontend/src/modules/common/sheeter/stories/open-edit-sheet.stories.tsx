@@ -1,11 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import i18n from 'i18next';
 import { type RefObject, useRef } from 'react';
-import type { Organization, Tenant } from 'sdk';
+import type { Tenant } from 'sdk';
 import { appConfig } from 'shared';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { Sheeter } from '~/modules/common/sheeter/provider';
-import { openUpdateOrganizationSheet } from '~/modules/organization/table/organizations-columns';
 import { openUpdateTenantSheet } from '~/modules/tenants/table/tenants-columns';
 import { openUpdateUserSheet } from '~/modules/user/table/users-columns';
 import type { BaseUser } from '~/modules/user/types';
@@ -16,20 +15,11 @@ type Opener = (triggerRef: RefObject<HTMLButtonElement | null>) => void;
 
 // Fixtures carry the fields the edit forms read; the rest of the generated types stays unset.
 const user = { id: 'user-1', name: 'Ada Lovelace', email: 'ada@example.com', slug: 'ada' } as BaseUser;
-const organization = {
-  id: 'org-1',
-  entityType: 'organization',
-  name: 'Analytical Engines',
-  slug: 'engines',
-  languageCodes: ['en'],
-  defaultLanguageCode: 'en',
-} as Organization;
 const tenant = { id: 'tenant-1', name: 'Babbage', status: 'active' } as Tenant;
 
 const translations = {
   edit_resource: 'Edit {{resource, lowercase}}',
   user: 'User',
-  organization: 'Organization',
   tenant: 'Tenant',
   connection_other: 'Connections',
   general: 'General',
@@ -112,17 +102,6 @@ export const DismissAnimatesOut: Story = {
       expect(sheet).toHaveAttribute('data-closed');
     });
     await waitFor(() => expect(sheet.isConnected).toBe(false));
-  },
-};
-
-export const OrganizationSheet: Story = {
-  name: 'Organization',
-  args: { open: (triggerRef) => openUpdateOrganizationSheet(organization, triggerRef) },
-  play: async ({ canvasElement }) => {
-    const sheet = await openAndClose(canvasElement, { id: 'update-organization', title: 'Edit organization', container: 'container w-full' });
-    const cards = sheet.querySelectorAll('[data-slot="card"]');
-    await expect(cards).toHaveLength(1);
-    await expect(cards[0]).toHaveClass('mb-20');
   },
 };
 

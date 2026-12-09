@@ -36,20 +36,20 @@ export const listedTenantKinds = (): TenantKind[] => tenantKindValues.filter((ki
 export const countedTenantKinds = (): TenantKind[] => tenantKindValues.filter((kind) => appConfig.tenantKinds[kind].counted);
 
 /**
- * Refuses a write past the tenant's quota on `key`, unless the actor is a system admin.
- * Organizations keep a check of their own: their one-per-tenant limit holds for system admins too.
+ * Refuses a write past the tenant's quota on `key`.
+ * Organizations keep a check of their own, beside their one-per-tenant limit.
  * @throws AppError 403 `restrict_by_app` with the key in `meta.resource` and the cap in `meta.quota`; an entity key
  * also sets `entityType`.
  */
 export const requireTenantQuota = (ctx: ActorContext, key: QuotaKey, existing: number, adding = 1): void => {
   const quota = ctx.var.tenant.restrictions.quotas[key];
-  if (ctx.var.isSystemAdmin || withinCap(quota, existing + adding)) return;
+  if (withinCap(quota, existing + adding)) return;
   const entityType = appConfig.entityTypes.find((type) => type === key);
   throw new AppError(403, 'restrict_by_app', 'warn', { ...(entityType && { entityType }), meta: { resource: key, quota } });
 };
 
 /**
- * Refuses an invitation in a tenant whose kind invites no one, system admins included: a demo emails no third party.
+ * Refuses an invitation in a tenant whose kind invites no one: a demo emails no third party.
  * @throws AppError 403 `restrict_by_tenant_kind` with the kind in `meta.kind`.
  */
 export const requireTenantInvites = ({ kind }: { kind: TenantKind }): void => {
@@ -58,7 +58,7 @@ export const requireTenantInvites = ({ kind }: { kind: TenantKind }): void => {
 };
 
 /**
- * Refuses public sharing in a tenant whose kind shares nothing, system admins included: a demo hosts no public page.
+ * Refuses public sharing in a tenant whose kind shares nothing: a demo hosts no public page.
  * A visitor's read gets the same rule from `publicTenantRead`.
  * @throws AppError 403 `restrict_by_tenant_kind` with the kind in `meta.kind`.
  */

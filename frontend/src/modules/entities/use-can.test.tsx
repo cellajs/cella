@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { hierarchy, isProduct } from 'shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const session = vi.hoisted(() => ({ user: { id: 'user-1' } as { id: string } | null, isSystemAdmin: false }));
+const session = vi.hoisted(() => ({ user: { id: 'user-1' } as { id: string } | null }));
 vi.mock('~/modules/user/user-store', () => ({ useUserStore: (select: (state: typeof session) => unknown) => select(session) }));
 // Never answers: a test that seeds no memberships sees them loading.
 vi.mock('sdk', async (importOriginal) => ({ ...(await importOriginal<typeof import('sdk')>()), listMyMemberships: () => new Promise(() => {}) }));
@@ -22,11 +22,11 @@ const { useCan } = await import('~/modules/entities/use-can');
 type Can = ReturnType<typeof useCan>;
 
 /** The `can` from `useCan` with these memberships cached; with `null`, none are cached. */
-function canWith(memberships: { channelType: string; channelId: string; role: string }[] | null, options?: Parameters<typeof useCan>[0]): Can {
+function canWith(memberships: { channelType: string; channelId: string; role: string }[] | null): Can {
   if (memberships) queryClient.setQueryData(meKeys.memberships, { results: memberships });
   let can: Can | undefined;
   function Probe() {
-    can = useCan(options);
+    can = useCan();
     return null;
   }
   renderToStaticMarkup(
@@ -45,7 +45,6 @@ const product = hierarchy.getOrderedDescendants('organization').find(isProduct);
 afterEach(() => {
   queryClient.clear();
   session.user = { id: 'user-1' };
-  session.isSystemAdmin = false;
   checkAccess.mockClear();
 });
 
@@ -63,14 +62,7 @@ describe('useCan', () => {
     expect(can('create', product, { ...organization, id: 'org-2' })).toBe(false);
   });
 
-  it('answers as a member only without the system-admin bypass', () => {
-    session.isSystemAdmin = true;
-    expect(canWith([])('delete', 'organization', organization)).toBe(true);
-    expect(canWith([], { asMember: true })('delete', 'organization', organization)).toBe(false);
-  });
-
   it('denies a signed-in user until the memberships load, without asking the engine', () => {
-    session.isSystemAdmin = true;
     expect(canWith(null)('delete', 'organization', organization)).toBe(false);
     expect(checkAccess).not.toHaveBeenCalled();
   });

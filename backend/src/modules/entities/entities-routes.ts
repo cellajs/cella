@@ -32,7 +32,7 @@ export const entityRoutes = createXRoutes(['entities', 'cella'], {
     xRateLimiter: [bulkPointsLimiter],
     summary: 'Archive channel',
     description:
-      'Archives a channel below the organization, which closes it: nobody changes it, creates anything in it or changes a product homed in it, system admins included, until it is unarchived. It still reads and streams, a list shows it when asked to, and a member can still be removed or leave. The channels inside it close with it and keep their own flag, which lists read, unless `includeDescendants` sets theirs too. Requires update permission on the channel. The organization is never archived; its tenant is.',
+      'Archives a channel below the organization, which closes it: nobody changes it, creates anything in it or changes a product homed in it, until it is unarchived. It still reads and streams, a list shows it when asked to, and a member can still be removed or leave. The channels inside it close with it and keep their own flag, which lists read, unless `includeDescendants` sets theirs too. Requires update permission on the channel. The organization is never archived; its tenant is.',
     request: { params: tenantOrgParamSchema, body: jsonBody(channelArchiveBodySchema) },
     responses: {
       200: json(

@@ -9,7 +9,6 @@ import { Dropdowner } from '~/modules/common/dropdowner/provider';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { meKeys } from '~/modules/me/query';
 import { MembersTableBar } from '~/modules/memberships/members-table/members-bar';
-import { OrganizationsTableBar } from '~/modules/organization/table/organizations-bar';
 import { PagesTableBar } from '~/modules/page/table/pages-table';
 import { RequestsTableBar } from '~/modules/requests/table/requests-bar';
 import { TenantsTableBar } from '~/modules/tenants/table/tenants-bar';
@@ -46,7 +45,7 @@ type BarArgs = {
   canUpdate?: boolean;
   setSearch: (values: Record<string, unknown>) => void;
   clearSelection: () => void;
-  bar: 'users' | 'organizations' | 'tenants' | 'requests' | 'members' | 'attachments' | 'pages';
+  bar: 'users' | 'tenants' | 'requests' | 'members' | 'attachments' | 'pages';
 };
 
 // The view menu opens through the dropdowner, which the story mounts beside the bar
@@ -73,7 +72,6 @@ function BarFor({ bar, q, role, selected = [], isSheet, canUpdate = true, setSea
   const searchVars = { q, role, kind: [], accounts: [], limit: 20 } as never;
 
   if (bar === 'users') return <UsersTableBar {...common} searchVars={searchVars} />;
-  if (bar === 'organizations') return <OrganizationsTableBar {...common} searchVars={searchVars} />;
   if (bar === 'tenants') return <TenantsTableBar {...common} searchVars={searchVars} />;
   if (bar === 'requests') return <RequestsTableBar {...common} searchVars={searchVars} />;
   if (bar === 'members') return <MembersTableBar {...common} searchVars={searchVars} channel={channel} isSheet={isSheet} canUpdate={canUpdate} />;
@@ -158,35 +156,6 @@ export const UsersSearch: Story = {
   },
 };
 
-export const OrganizationsExport: Story = {
-  args: { bar: 'organizations', selected: rows },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(searchInput(canvasElement, 'organizationSearch')).not.toBeNull();
-    await expect(canvas.getByRole('button', { name: 'create' })).toBeInTheDocument();
-    await expect(await body().findByRole('button', { name: 'newsletter' })).toBeInTheDocument();
-    // No word typed and no kind picked: the count is the list's own, not what a search found.
-    await expect(canvas.getByText('2 organization')).toBeVisible();
-
-    await userEvent.click(canvasElement.querySelector('.lucide-sliders-horizontal')?.closest('button') as HTMLElement);
-    const menu = await body().findByRole('menu');
-    // A CSV of every row and one of the selection; a bar without named columns has no columns section.
-    await expect(within(menu).getAllByRole('menuitem')).toHaveLength(2);
-    await expect(within(menu).getAllByText('CSV')).toHaveLength(2);
-    await expect(within(menu).getAllByText('2 selected')).toHaveLength(1);
-    await userEvent.keyboard('{Escape}');
-  },
-};
-
-export const OrganizationsFiltered: Story = {
-  args: { bar: 'organizations', q: 'x' },
-  play: async ({ canvasElement, args }) => {
-    await expect(within(canvasElement).getByRole('button', { name: 'create' })).toBeInTheDocument();
-    await expectReset(canvasElement, args, { q: '', kind: [] });
-    await expect(args.clearSelection).toHaveBeenCalled();
-  },
-};
-
 export const RequestsExport: Story = {
   args: { bar: 'requests', selected: rows },
   play: async ({ canvasElement }) => {
@@ -260,7 +229,7 @@ export const Tenants: Story = {
   play: async ({ canvasElement, args }) => {
     await expect(searchInput(canvasElement, 'tenantSearch')).not.toBeNull();
     await expectReset(canvasElement, args, { q: '', kind: [] });
-    await expect(args.clearSelection).not.toHaveBeenCalled();
+    await expect(args.clearSelection).toHaveBeenCalled();
   },
 };
 

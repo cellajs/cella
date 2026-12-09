@@ -10,7 +10,7 @@ A product module opts in by declaring a notification source on its own module. M
 - **The fan-out emails what it wrote.** Once every row of a change is written, the rows of an email category go out to recipients with a verified address who keep that category on. A row is stamped right after its email went out, and the digest skips it; a failed send leaves the row to the digest, when the recipient has one.
 - **A digest has one window.** A recipient's window ends when the run starts and is settled right after their email went out. A failed send leaves it open for the next hourly run. A row whose write commits while a run reads can fall in neither window.
 
-A recipient must belong to the row's organization, or be a system admin, and may read the row when it is written. The instant email goes on the decision made at the write.
+A recipient must belong to the row's organization and may read the row when it is written. The instant email goes on the decision made at the write.
 
 The inbox and the digest ask again. They list only rows of organizations the recipient still belongs to, in a tenant that serves and, for the inbox, admits the session. The inbox shows a subject the recipient may no longer read with empty names, keeping only the organization's, and the digest leaves it out.
 
@@ -23,7 +23,7 @@ Each row names its answers per level ([Sync engine](../../../../cella/docs/sync-
 | A change arrives again, an edit or a republish names a recipient again, or two deliveries of one subject overlap | The insert skips a recipient who holds a row for the subject, under a lock per subject (`insertNotificationsIgnoringDuplicates`) | | |
 | One change carries rows of several writers or subjects | Each row is told under its own activity and writer (`fanOutNotifications`) | | |
 | A mentioned or resolved user names no user, may not read the row, or is outside its organization | Left out before the insert (`filterByReadAccess`) | | |
-| The recipient leaves the organization afterwards | Every inbox, count and digest read requires the membership, or the system role on an account with a second factor (`recipientStillBelongs`) | | |
+| The recipient leaves the organization afterwards | Every inbox, count and digest read requires the membership (`recipientStillBelongs`) | | |
 | The recipient's tenant is deleted, suspended or past its end | The inbox, its count and the digest leave its rows out (`inboxRows`, `undigestedRows`) | | |
 | The tenant's sign-in policy refuses the session | The inbox and its count leave its rows out (`inboxRows`) | | None for the digest, which reads no session: it names the tenant's rows (`undigestedRows`) |
 | The subject is deleted or unpublished, or the recipient may no longer read it | The inbox blanks its names and the digest leaves it out (`findReadableSubjectIds`) | | |

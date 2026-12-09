@@ -15,7 +15,7 @@ export async function streamCatchupOp(ctx: UserContext, { views = [] }: z.infer<
   // A tenant that refuses the session now gets no organization entry.
   const organizationIds = [...new Set(ctx.var.actor.bindings.map((binding) => binding.organizationId))];
 
-  // One read of the counter rows: a system admin may declare views on organizations it holds no membership in.
+  // One read of the counter rows: a client may declare views on organizations the session no longer acts in.
   const keys = [...new Set([...organizationIds, ...views.map((view) => view.organizationId)])];
   const counterRows = keys.length > 0 ? await findChannelCountersByKeys(ctx, { keys }) : [];
   const counters = new Map(counterRows.map((row) => [row.channelKey, parseCounterCounts(row.counts)]));
