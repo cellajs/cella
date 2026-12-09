@@ -13,18 +13,22 @@ import { readListPage, windowOf } from '#/utils/list-page';
 const app = new OpenAPIHono<Env>();
 
 app.openapi(connectionRoutes.listConnections, async (ctx) => {
-  const connections = await getConnectionsOp(ctx);
+  const connections = await getConnectionsOp(ctx, ctx.req.valid('param').tenantId);
   return ctx.json(await readListPage(ctx, ctx.req.valid('query'), async (page) => windowOf(connections, page)), 200);
 });
 
-app.openapi(connectionRoutes.createConnection, async (ctx) => ctx.json(await createConnectionOp(ctx, ctx.req.valid('json')), 201));
+app.openapi(connectionRoutes.createConnection, async (ctx) =>
+  ctx.json(await createConnectionOp(ctx, ctx.req.valid('param').tenantId, ctx.req.valid('json')), 201),
+);
 
 app.openapi(connectionRoutes.updateConnection, async (ctx) => {
-  return ctx.json(await updateConnectionOp(ctx, ctx.req.valid('param').connectionId, ctx.req.valid('json')), 200);
+  const { tenantId, connectionId } = ctx.req.valid('param');
+  return ctx.json(await updateConnectionOp(ctx, { id: connectionId, tenantId }, ctx.req.valid('json')), 200);
 });
 
 app.openapi(connectionRoutes.deleteConnection, async (ctx) => {
-  await deleteConnectionOp(ctx, { id: ctx.req.valid('param').connectionId });
+  const { tenantId, connectionId } = ctx.req.valid('param');
+  await deleteConnectionOp(ctx, { id: connectionId, tenantId });
   return ctx.body(null, 204);
 });
 

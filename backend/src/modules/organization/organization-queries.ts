@@ -28,6 +28,12 @@ export const findOrganizationByTenant = async (ctx: DbContext, { tenantId }: { t
   return organization;
 };
 
+/** An organization by id in whichever tenant holds it, for a system route; undefined when none does. */
+export const findOrganizationById = async (ctx: DbContext, { id }: { id: string }) => {
+  const [organization] = await ctx.var.db.select().from(organizationsTable).where(eq(organizationsTable.id, id)).limit(1);
+  return organization;
+};
+
 /** How many organizations a tenant holds: 0 or 1, since `organizations.tenant_id` is unique. */
 export const countOrganizationsByTenant = async (ctx: DbContext, { tenantId }: { tenantId: string }) => {
   const [result] = await ctx.var.db.select({ count: count() }).from(organizationsTable).where(eq(organizationsTable.tenantId, tenantId));

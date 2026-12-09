@@ -4033,6 +4033,15 @@ export const zSendNewsletterQuery = z.object({
  */
 export const zSendNewsletterResponse = z.void();
 
+export const zJoinOrganizationBody = z.object({
+  organizationId: z.string().max(50),
+});
+
+/**
+ * Membership
+ */
+export const zJoinOrganizationResponse = zMembershipBase;
+
 export const zListTenantsQuery = z.object({
   pageToken: z.string().max(2048).optional(),
   maxPageSize: z.int().gte(0).optional(),

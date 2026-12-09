@@ -6,18 +6,20 @@ import {
   deletePasskey,
   generateTotpKey,
   getMe,
+  joinOrganization,
   listTenants,
   sendStepUpCode,
   toggleMfa,
   updateOrganization,
 } from 'sdk';
+import { generateId } from 'shared/utils/entity-id';
 import { afterEach, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { passkeysTable } from '#/modules/auth/flows/passkeys/passkeys-db';
 import { totpsTable } from '#/modules/auth/flows/totps/totps-db';
 import { usersTable } from '#/modules/user/user-db';
 import { encodeBase32 } from '#/utils/base32';
-import { defaultHeaders } from '../fixtures';
+import { adminRole, defaultHeaders, memberRole } from '../fixtures';
 import {
   authCookie,
   createSystemAdminUser,
@@ -27,13 +29,14 @@ import {
   enableMFAForUser,
   expectRefusal,
   getUserByEmail,
+  insertOrgMembership,
   insertTestSession,
   totpCode,
 } from '../helpers';
 import { softwarePasskey } from '../software-passkey';
 import { createAppClient } from '../test-client';
 import { clearDatabase } from '../test-utils';
-import { passkeyChallenge, passkeysOf } from './helpers';
+import { orgMembershipOf, passkeyChallenge, passkeysOf } from './helpers';
 import { asSession, keepCookiesOf, stampSteppedUp, stepUpByEmail, type TestSession } from './session-helpers';
 
 afterEach(async () => await clearDatabase());
@@ -90,6 +93,44 @@ describe('System admin writes', async () => {
     const read = await call(listTenants, { headers });
     await expectRefusal(read, 403, 'step_up_required');
     expect(read.error).toMatchObject({ methods: ['enroll'] });
+  });
+});
+
+/** A system admin works in an organization only as its member, through a join that is a system write. */
+describe('System admin joins', async () => {
+  const call = await createAppClient();
+
+  const join = async (organizationId: string, cookie: string) =>
+    call(joinOrganization, { body: { organizationId }, headers: { ...defaultHeaders, Cookie: cookie } });
+
+  it('must not join an organization without the system role or a recent second factor', async () => {
+    const organization = await createTestOrganization();
+    const user = await createTestUser('join-plain-user@security-test.com');
+    const admin = await createSystemAdminUser('join-stale-admin@security-test.com');
+
+    await expectRefusal(await join(organization.id, await createTestSession(user)), 403, 'no_sysadmin');
+    await expectRefusal(await join(organization.id, await createTestSession(admin, { ageMs: staleMs })), 403, 'step_up_required');
+    expect(await orgMembershipOf(user.id, organization.id)).toBeUndefined();
+    expect(await orgMembershipOf(admin.id, organization.id)).toBeUndefined();
+  });
+
+  it('joins at the most privileged role once, and raises a lower role the admin holds', async () => {
+    const admin = await createSystemAdminUser('join-admin@security-test.com');
+    const cookie = await createTestSession(admin);
+    const organization = await createTestOrganization();
+
+    const first = await join(organization.id, cookie);
+    const membership = await orgMembershipOf(admin.id, organization.id);
+    expect(membership).toMatchObject({ role: adminRole, createdBy: admin.id });
+    expect(first.data).toMatchObject({ id: membership.id, role: adminRole });
+    expect((await join(organization.id, cookie)).data).toMatchObject({ id: membership.id, role: adminRole });
+
+    const held = await createTestOrganization();
+    await insertOrgMembership(admin.id, held, { role: memberRole, displayOrder: 1 });
+    expect((await join(held.id, cookie)).data).toMatchObject({ role: adminRole, broughtAlong: false });
+    expect(await orgMembershipOf(admin.id, held.id)).toMatchObject({ role: adminRole, updatedBy: admin.id });
+
+    await expectRefusal(await join(generateId(), cookie), 404, 'not_found');
   });
 });
 

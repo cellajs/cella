@@ -11,8 +11,10 @@ import { log } from '#/utils/logger';
  * Identities and memberships stay, and an LTI connection's service account stays disabled.
  * @throws AppError 404 `not_found`, also for a connection of another kind than `kind`.
  */
-export async function deleteConnectionOp(ctx: UserContext, { id, kind }: { id: string; kind?: ConnectionKind }) {
-  const { tenantId } = ctx.var;
+export async function deleteConnectionOp(
+  ctx: { var: Pick<UserContext['var'], 'db' | 'user'> },
+  { id, tenantId, kind }: { id: string; tenantId: string; kind?: ConnectionKind },
+) {
   await ctx.var.db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
     // Lock before any revoke: earlier writes that reference the connection have committed, and later ones wait.

@@ -10249,6 +10249,57 @@ export type SendNewsletterResponses = {
 
 export type SendNewsletterResponse = SendNewsletterResponses[keyof SendNewsletterResponses];
 
+export type JoinOrganizationData = {
+  body: {
+    organizationId: string;
+  };
+  path?: never;
+  query?: never;
+  url: '/system:join-organization';
+};
+
+export type JoinOrganizationErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type JoinOrganizationError = JoinOrganizationErrors[keyof JoinOrganizationErrors];
+
+export type JoinOrganizationResponses = {
+  /**
+   * Membership
+   */
+  200: MembershipBase;
+};
+
+export type JoinOrganizationResponse = JoinOrganizationResponses[keyof JoinOrganizationResponses];
+
 export type ListTenantsData = {
   body?: never;
   path?: never;
@@ -10543,6 +10594,10 @@ export type ListConnectionsErrors = {
    */
   403: ForbiddenError;
   /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
    * Too many requests
    */
   429: TooManyRequestsError;
@@ -10618,6 +10673,10 @@ export type CreateConnectionErrors = {
    * Forbidden
    */
   403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
   /**
    * Conflict
    */

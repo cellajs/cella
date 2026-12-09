@@ -2,10 +2,11 @@ import { z } from '@hono/zod-openapi';
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { sysAdminGuard, userGuard } from '#/middlewares/guard';
 import { bulkPointsLimiter, singlePointsLimiter, spamLimiter } from '#/middlewares/rate-limiter/limiters';
+import { membershipBaseSchema } from '#/modules/memberships/memberships-schema';
 import { mockPendingSystemInvitesResponse, mockSystemInviteResponse } from '#/modules/system/system-mocks';
 import { inviteBodySchema, sendNewsletterBodySchema, systemInviteResponseSchema, systemUserUpdateBodySchema } from '#/modules/system/system-schema';
 import { userSchema } from '#/modules/user/user-schema';
-import { batchResponseSchema, booleanTransformSchema, idsBodySchema, userIdParamSchema } from '#/schemas';
+import { batchResponseSchema, booleanTransformSchema, idsBodySchema, userIdParamSchema, validIdSchema } from '#/schemas';
 
 export const systemRoutes = createXRoutes(['system', 'cella'], {
   inviteUsers: xRoute({
@@ -56,5 +57,16 @@ export const systemRoutes = createXRoutes(['system', 'cella'], {
     description: 'Sends a newsletter to members of one or more specified organizations.',
     request: { query: z.object({ toSelf: booleanTransformSchema }), body: jsonBody(sendNewsletterBodySchema) },
     responses: { 204: { description: 'Newsletter sent' } },
+  }),
+  joinOrganization: xRoute({
+    method: 'post',
+    path: '/system/~join-organization',
+    xGuard: [userGuard, sysAdminGuard],
+    xRateLimiter: [singlePointsLimiter],
+    summary: 'Join organization',
+    description:
+      "Makes the caller a member of the organization at its most privileged role. A system admin then works in it as any member does, until they leave. A membership the caller holds at a lower role, or one a channel below brought along, is raised to that role; one that holds it already is answered unchanged. A new membership takes a seat of the tenant's member limit: a tenant without a free seat answers 403.",
+    request: { body: jsonBody(z.object({ organizationId: validIdSchema })) },
+    responses: { 200: json('Membership', membershipBaseSchema), ...errors(404) },
   }),
 });

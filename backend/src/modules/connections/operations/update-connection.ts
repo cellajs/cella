@@ -13,8 +13,12 @@ type UpdateConnectionInput = z.infer<typeof updateConnectionBodySchema>;
  * Changes a tenant's SSO connection; its federation never changes.
  * @throws AppError 404 `not_found`, 409 `resource_already_exists` when a new domain is accepted by another connection.
  */
-export async function updateConnectionOp(ctx: UserContext, id: string, input: UpdateConnectionInput) {
-  const existing = await findConnectionById(ctx, { id, tenantId: ctx.var.tenantId });
+export async function updateConnectionOp(
+  ctx: { var: Pick<UserContext['var'], 'db' | 'user'> },
+  { id, tenantId }: { id: string; tenantId: string },
+  input: UpdateConnectionInput,
+) {
+  const existing = await findConnectionById(ctx, { id, tenantId });
   // These routes manage SSO connections; an LTI connection is its organization admins' to manage.
   if (existing?.kind !== 'sso' || !existing.federation) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'connection' } });
 
@@ -27,12 +31,12 @@ export async function updateConnectionOp(ctx: UserContext, id: string, input: Up
 
   const updated = await updateConnection(ctx, {
     id: existing.id,
-    tenantId: ctx.var.tenantId,
+    tenantId,
     values: { name, claimValues, status, jitProvisioning, config },
-    by: ctx.var.actor.id,
+    by: ctx.var.user.id,
   });
 
-  log.info('Connection updated', { connectionId: id, tenantId: ctx.var.tenantId, status });
+  log.info('Connection updated', { connectionId: id, tenantId, status });
 
   return withActorRef(ctx, updated);
 }
