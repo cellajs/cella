@@ -26,14 +26,12 @@ export const registerOpenApiDocs = (app: OpenAPIHono<Env>) => {
     servers: [{ url: appConfig.apiUrl }],
     info: { title: `${appConfig.name} API`, version: appConfig.apiVersion, description: appConfig.apiDescription, 'x-extensions': extensions },
     openapi: '3.1.0',
-    // Summary, parent and kind are OpenAPI 3.2 tag fields: this 3.1 document carries them as `x-` extensions.
+    // Parent and kind are OpenAPI 3.2 tag fields: this 3.1 document carries them as `x-` extensions.
     tags: getRegisteredTags().map((t) => ({
       name: t.tag,
       description: t.description,
-      ...(t.summary && { 'x-summary': t.summary }),
       ...(t.parent && { 'x-parent': t.parent }),
-      ...(t.kind && { 'x-kind': t.kind }),
-      ...(t.externalDocs && { externalDocs: t.externalDocs }),
+      'x-kind': t.kind,
       ...(t.default && { 'x-default': true }),
     })),
     'x-retention': describeRetention(),

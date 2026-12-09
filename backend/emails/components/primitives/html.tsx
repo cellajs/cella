@@ -3,16 +3,12 @@ import type { BaseProps, JsxEmailComponent } from '../../renderer/types.js';
 export interface HtmlProps extends BaseProps<'html'> {
   /** The email's language, e.g. `nl`. */
   lang: string;
-  enableVML?: boolean;
 }
 
-export const Html: JsxEmailComponent<HtmlProps> = ({ children, lang, dir = 'ltr', enableVML = true, ...props }) => (
-  <html
-    {...props}
-    lang={lang}
-    dir={dir}
-    {...(enableVML ? { 'xmlns:o': 'urn:schemas-microsoft-com:office:office', 'xmlns:v': 'urn:schemas-microsoft-com:vml' } : {})}
-  >
+const vmlNamespaces = { 'xmlns:o': 'urn:schemas-microsoft-com:office:office', 'xmlns:v': 'urn:schemas-microsoft-com:vml' };
+
+export const Html: JsxEmailComponent<HtmlProps> = ({ children, lang, dir = 'ltr', ...props }) => (
+  <html {...props} lang={lang} dir={dir} {...vmlNamespaces}>
     {children}
   </html>
 );

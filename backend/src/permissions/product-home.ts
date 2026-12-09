@@ -67,7 +67,7 @@ export const homeFieldsSchema = (entityType: ProductEntityType, { hierarchy = ap
 export const validateHomeIds = (
   entityType: ProductEntityType,
   item: Record<string, unknown>,
-  { hierarchy = appHierarchy, requireChannel = false }: HierarchyOverrides & { requireChannel?: boolean } = {},
+  { hierarchy = appHierarchy }: HierarchyOverrides = {},
 ): HomeIssue | null => {
   const { levels, organizationIsHome } = homeLevels(entityType, hierarchy);
   const provided = levels.filter((type) => hasId(item, type));
@@ -75,7 +75,7 @@ export const validateHomeIds = (
   if (provided.length > 1) {
     return { path: [entityIdColumnKey(provided[0])], type: 'ambiguous_home', message: t('error:ambiguous_home.text') };
   }
-  if (provided.length === 0 && levels.length > 0 && (requireChannel || !organizationIsHome)) {
+  if (provided.length === 0 && levels.length > 0 && !organizationIsHome) {
     return { path: [entityIdColumnKey(levels[0])], type: 'home_required', message: t('error:home_required.text') };
   }
   return null;
@@ -85,8 +85,6 @@ export const validateHomeIds = (
 export type RowWithHome = { id: string; organizationId: string; createdBy?: string | null } & Record<string, unknown>;
 
 interface ResolveRowHomeOptions extends HierarchyOverrides {
-  /** Refuses a row without a home id where the hierarchy would let it live in the organization. */
-  requireChannel?: boolean;
   /** For a bound row, its host row as the calling code loaded it: the create check decides through the host. */
   host?: RowToCheck | null;
   /** Looks the home up; by default a home the actor cannot read answers the same 404 as a missing one. */
@@ -114,9 +112,9 @@ export const resolveRowHome = async <T extends ProductEntityType>(
   entityType: T,
   input: Record<string, unknown>,
   row: RowWithHome,
-  { hierarchy = appHierarchy, requireChannel, host, readHome = resolveReadableHome }: ResolveRowHomeOptions = {},
+  { hierarchy = appHierarchy, host, readHome = resolveReadableHome }: ResolveRowHomeOptions = {},
 ): Promise<{ columns: ResolvedHome<T>; home: HomeChannel | null }> => {
-  const issue = validateHomeIds(entityType, input, { hierarchy, requireChannel });
+  const issue = validateHomeIds(entityType, input, { hierarchy });
   if (issue) throw new AppError(400, issue.type, 'warn', { entityType, meta: { field: String(issue.path[0]) } });
 
   const ancestors = hierarchy.getOrderedAncestors(entityType).filter((type) => type !== 'organization');

@@ -43,9 +43,8 @@ describe('homeFieldsSchema', () => {
 });
 
 describe('validateHomeIds', () => {
-  it('lets a row without an id live in the organization, unless the product asks for a channel', () => {
+  it('lets a row without an id live in the organization', () => {
     expect(validateHomeIds(item, {}, { hierarchy: anyDepth })).toBeNull();
-    expect(validateHomeIds(item, {}, { hierarchy: anyDepth, requireChannel: true })?.path).toEqual(['projectId']);
   });
 
   it('asks for an id where the organization is no place for the row', () => {
@@ -100,9 +99,6 @@ describe('resolveRowHome', () => {
     await expect(resolveRowHome(ctx, item, {}, row, { hierarchy: strict, readHome })).rejects.toMatchObject({
       status: 400,
       type: 'home_required',
-    });
-    await expect(resolveRowHome(ctx, item, {}, row, { hierarchy: anyDepth, requireChannel: true, readHome })).rejects.toMatchObject({
-      status: 400,
     });
     const twoIds = { courseId: uuid(1), courseSectionId: uuid(2) };
     await expect(resolveRowHome(ctx, item, twoIds, row, { hierarchy: anyDepth, readHome })).rejects.toMatchObject({

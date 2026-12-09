@@ -2,7 +2,7 @@ import { performance } from 'node:perf_hooks';
 import type { SseEvent, Vu } from '@cellajs/cli/bench';
 import { hashSpread } from 'shared/sync/spread-hash';
 import { uuidv7 } from 'uuidv7';
-import type { StreamCatchupResponse, StreamChange, StreamErrorPayload, StreamSignal } from '#/schemas/stream-schemas';
+import type { StreamCatchupResponse, StreamChange, StreamSignal } from '#/schemas/stream-schemas';
 import { ORG_PATH } from '../bench-user';
 import { ORG_ID } from '../seeds/ids';
 import type { BenchProduct } from './product';
@@ -35,14 +35,10 @@ export interface SyncClientOptions {
   /** The organization the client tracks; the bench organization when unset. */
   organizationId?: string;
   organizationPath?: string;
-  /** Stamps the client's own edits: a frame whose rows are all its own leads to no read. */
-  sourceId?: string;
   onChange?(change: StreamChange, at: number): void;
   /** A row the client read: `value` is its field, null when the row is deleted. */
   onRead?(id: string, value: string | null, at: number): void;
   onSignal?(signal: StreamSignal, at: number): void;
-  /** The server ends the stream with a code of `streamErrorSchema`. */
-  onStreamError?(error: StreamErrorPayload, at: number): void;
 }
 
 /** One catchup's answer for the client's view. */
@@ -71,7 +67,8 @@ export function createSyncClient(options: SyncClientOptions) {
   const organizationId = options.organizationId ?? ORG_ID;
   const listPath = product.listPath(options.organizationPath ?? ORG_PATH);
   const listName = `GET ${product.listPath('')}`;
-  const sourceId = options.sourceId ?? uuidv7();
+  // Stamps the client's own edits: a frame whose rows are all its own leads to no read.
+  const sourceId = uuidv7();
   const headers = { cookie };
 
   const rows = new Map<string, string>();
@@ -181,7 +178,6 @@ export function createSyncClient(options: SyncClientOptions) {
       if (event === 'offset' || event === 'ping') opened();
       else if (event === 'change') onChange(JSON.parse(data) as StreamChange, at);
       else if (event === 'signal') options.onSignal?.(JSON.parse(data) as StreamSignal, at);
-      else if (event === 'error') options.onStreamError?.(JSON.parse(data) as StreamErrorPayload, at);
     } catch {
       metrics.counter('sse.errors');
     }

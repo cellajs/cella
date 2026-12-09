@@ -1,8 +1,7 @@
 import type { JSX } from 'react';
-import { Heading } from './primitives';
 
-export const EmailHeader = ({ headerText }: { headerText: string | React.ReactNode }): JSX.Element => (
-  <Heading
+export const EmailHeader = ({ headerText }: { headerText: React.ReactNode }): JSX.Element => (
+  <h1
     style={{
       margin: '1.875rem 0',
       padding: '0',
@@ -12,6 +11,6 @@ export const EmailHeader = ({ headerText }: { headerText: string | React.ReactNo
       color: '#000000',
     }}
   >
-    {typeof headerText === 'string' ? <div>{headerText}</div> : headerText}
-  </Heading>
+    {headerText}
+  </h1>
 );

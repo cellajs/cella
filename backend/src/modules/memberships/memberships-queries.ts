@@ -477,18 +477,12 @@ export const insertMissingMembershipRows = async (ctx: DbContext, { values }: In
 export const undeletedTenantWhere = (tenantId: AnyPgColumn) =>
   sql`NOT EXISTS (SELECT 1 FROM ${tenantsTable} WHERE ${tenantsTable.id} = ${tenantId} AND ${tenantsTable.status} = 'deleted')`;
 
-/** These users' memberships that count for a session (`loadMemberships`); in `organizationId` alone when given. */
-export const findMembershipsByUserIds = async (ctx: DbContext, { userIds, organizationId }: { userIds: string[]; organizationId?: string }) =>
+/** These users' memberships that count for a session (`loadMemberships`). */
+export const findMembershipsByUserIds = async (ctx: DbContext, { userIds }: { userIds: string[] }) =>
   ctx.var.db
     .select()
     .from(membershipsTable)
-    .where(
-      and(
-        inArray(membershipsTable.userId, userIds),
-        organizationId === undefined ? undefined : eq(membershipsTable.organizationId, organizationId),
-        undeletedTenantWhere(membershipsTable.tenantId),
-      ),
-    );
+    .where(and(inArray(membershipsTable.userId, userIds), undeletedTenantWhere(membershipsTable.tenantId)));
 
 interface TenantMembersOpts {
   tenantId: string;
