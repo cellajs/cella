@@ -37,11 +37,13 @@ export const notificationListQuerySchema = pageQuerySchema.extend({
 
 export const notificationListResponseSchema = paginationSchema(notificationSchema).extend({ unreadCount: z.int().min(0) });
 
-/** Omitting both marks every unread notification read. */
-export const markReadBodySchema = z.object({
-  ids: validIdSchema.array().max(200).optional(),
-  contextId: validIdSchema.optional().describe('Mark everything sharing one context read'),
-});
+/** Omitting both marks every unread notification read; an empty `ids` marks none. */
+export const markReadBodySchema = z
+  .object({
+    ids: validIdSchema.array().max(200).optional(),
+    contextId: validIdSchema.optional().describe('Mark everything sharing one context read'),
+  })
+  .refine((body) => body.ids === undefined || body.contextId === undefined, 'Send ids or contextId, not both');
 
 export const markReadResponseSchema = z.object({ updated: z.number().int().min(0) });
 

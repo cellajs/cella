@@ -89,19 +89,15 @@ export async function countUnreadByUser(ctx: DbContext, reader: InboxReader): Pr
   return row?.count ?? 0;
 }
 
-interface MarkNotificationsReadOpts {
-  userId: string;
-  /** The rows to mark; every unread row of the user when omitted or empty. */
-  ids?: string[];
-  /** Marks the user's unread rows of this context; takes precedence over `ids`. */
-  contextId?: string;
-}
+/** Which of the user's unread rows to mark: all of them, the given ids (none for an empty list), or one context's. */
+export type MarkReadScope = { all: true } | { ids: string[] } | { contextId: string };
 
-/** Marks the user's unread rows of one context, the given rows, or all of them read. Idempotent. */
-export async function markNotificationsRead(ctx: DbContext, { userId, ids, contextId }: MarkNotificationsReadOpts): Promise<number> {
+/** Marks the user's unread rows in `scope` read. Idempotent. */
+export async function markNotificationsRead(ctx: DbContext, { userId, scope }: { userId: string; scope: MarkReadScope }): Promise<number> {
+  if ('ids' in scope && scope.ids.length === 0) return 0;
   const filters = [eq(notificationsTable.userId, userId), isNull(notificationsTable.readAt)];
-  if (contextId) filters.push(eq(notificationsTable.contextId, contextId));
-  else if (ids?.length) filters.push(inArray(notificationsTable.id, ids));
+  if ('ids' in scope) filters.push(inArray(notificationsTable.id, scope.ids));
+  if ('contextId' in scope) filters.push(eq(notificationsTable.contextId, scope.contextId));
 
   const updated = await ctx.var.db
     .update(notificationsTable)

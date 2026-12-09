@@ -3542,7 +3542,7 @@ export const listNotifications = <ThrowOnError extends boolean = true>(
 /**
  * Mark notifications as read
  *
- * Marks specific notifications read by id, everything sharing one context, or all unread notifications when the body is empty. Idempotent.
+ * Marks specific notifications read by id, everything sharing one context, or all unread notifications when the body is empty. An empty `ids` marks none, and `ids` with `contextId` is refused. Idempotent.
  *
  * **POST /notifications:mark-read** ·· [markNotificationsRead](https://www.cellajs.com/docs/operations?operationTag=notifications#tag/notifications/POST/notifications:mark-read) ·· _notifications · cella_
  *
