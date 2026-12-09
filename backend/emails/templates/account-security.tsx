@@ -1,5 +1,5 @@
 import { EmailMessage } from '../components';
-import { formatMailTime } from '../frame';
+import { formatEmailTime } from '../frame';
 import { i18n, plainText } from '../i18n';
 import { durationText, endingFor } from '../shared-texts';
 import { defineEmailTemplate } from '../types';
@@ -24,7 +24,7 @@ type AccountSecurityType =
   | 'system-role-revoked'
   | 'new-sign-in';
 
-/** Types the security inbox gets: operator mail, with no greeting and no advice for an account holder. */
+/** Types the security inbox gets: operator email, with no greeting and no advice for an account holder. */
 const inboxTypes: AccountSecurityType[] = [
   'sysadmin-fail',
   'sysadmin-signin',
@@ -46,7 +46,7 @@ export const accountSecurityEmail = defineEmailTemplate<AccountSecurityStatic>()
     const baseProps = { lng };
     const values = {
       ...details,
-      ...(typeof details.timestamp === 'string' && { timestamp: formatMailTime(details.timestamp, lng) }),
+      ...(typeof details.timestamp === 'string' && { timestamp: formatEmailTime(details.timestamp, lng) }),
       ...(typeof details.duration === 'number' && { duration: durationText(lng, details.duration) }),
     };
     const forAccountHolder = !inboxTypes.includes(type);
@@ -80,7 +80,7 @@ export const accountSecurityEmail = defineEmailTemplate<AccountSecurityStatic>()
     statics: {
       name: 'Emily',
       type: 'new-sign-in',
-      details: { strategy: 'Passkey' },
+      details: { authMethod: 'Passkey' },
     },
     recipient: {},
   },

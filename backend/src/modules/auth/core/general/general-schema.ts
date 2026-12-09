@@ -12,14 +12,14 @@ export const authHealthSchema = z.object({
   emailEnabled: z.boolean().describe('Whether the server has an email key: without one no email goes out'),
 });
 
-export const tokenWithDataSchema = z.object({
+export const redeemedLinkSchema = z.object({
   email: z.email(),
   userId: z.string().optional(),
   invitationId: z.string().optional(),
   /** The invited organization's active SSO connection, so the invitee is offered their institution first. */
   ssoConnectionId: z.string().optional(),
   inviterName: z.string().optional().describe('Name of the user who sent an invitation, for a system invitation too'),
-  /** What the invitation assigns, for a signed-in visitor to confirm before accepting with their own account. */
+  /** What the invitation assigns, for the signed-in user to confirm before accepting with their own account. */
   invitation: z
     .object({
       channelType: z.enum(appConfig.channelEntityTypes),

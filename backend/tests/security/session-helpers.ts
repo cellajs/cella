@@ -3,13 +3,13 @@ import { getMe, sendStepUpCode, stepUp } from 'sdk';
 import type { SessionLostType } from 'shared/session-lost';
 import { expect, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
+import type { StepUpProof } from '#/modules/auth/core/auth-methods';
 import { type SessionKind, sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
 import { updateSessionSteppedUp } from '#/modules/auth/core/sessions/sessions-queries';
-import type { StepUpProof } from '#/modules/auth/core/strategies';
 import { streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
 import { hashToken, newHashedToken } from '#/utils/hash-token';
 import { defaultHeaders } from '../fixtures';
-import { authCookie, CookieJar, cookiesAfter, expectRefusal, insertTestSession, sentMails, setCookiePair } from '../helpers';
+import { authCookie, CookieJar, cookiesAfter, expectRefusal, insertTestSession, sentEmails, setCookiePair } from '../helpers';
 import { createAppClient } from '../test-client';
 
 export interface TestSession {
@@ -43,12 +43,12 @@ export async function stampSteppedUp(user: { id: string }, session: TestSession,
 export const insertSteppedUpSession = async (user: { id: string }, via: StepUpProof = 'totp') =>
   stampSteppedUp(user, await insertStaleSession(user), via);
 
-/** Asks for the emailed step-up code from a session; returns the code the mail carries. */
+/** Asks for the emailed step-up code from a session; returns the code the email carries. */
 export async function askStepUpCode(session: TestSession) {
   const call = await createAppClient();
   expect((await call(sendStepUpCode, { headers: session.headers })).response.status).toBe(204);
-  const code = sentMails().at(-1)?.statics.code;
-  if (typeof code !== 'string') throw new Error('The last mail carries no step-up code');
+  const code = sentEmails().at(-1)?.statics.code;
+  if (typeof code !== 'string') throw new Error('The last email carries no step-up code');
   return code;
 }
 

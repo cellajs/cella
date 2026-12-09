@@ -3,7 +3,7 @@ export type HealthStatus = 'healthy' | 'degraded' | 'unhealthy';
 /** One service or dependency in the health envelope; `details` holds free-form diagnostics. */
 export interface HealthComponent {
   status: HealthStatus;
-  /** How the status was obtained: `local` self-check, worker `push`, or active `probe`. */
+  /** How the status was obtained: `local` self-check, service `push`, or active `probe`. */
   checkedVia?: 'local' | 'push' | 'probe';
   /** Age of the underlying data (ms), set for pushed/cached reports. */
   ageMs?: number | null;

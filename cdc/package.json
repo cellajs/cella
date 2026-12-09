@@ -1,7 +1,7 @@
 {
-  "name": "cdc-worker",
+  "name": "cdc",
   "version": "0.0.1",
-  "description": "PostgreSQL logical-replication worker for activity and sync events",
+  "description": "PostgreSQL logical replication into activities and sync changes",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
@@ -10,7 +10,7 @@
     "node": "26.x"
   },
   "scripts": {
-    "dev": "cross-env NODE_ENV=development tsx --watch src/cdc-worker.ts",
+    "dev": "cross-env NODE_ENV=development tsx --watch src/main.ts",
     "offline": "pnpm dev",
     "sync": "tsx src/sync-request.ts",
     "build": "cross-env NODE_ENV=production rolldown -c",

@@ -10,7 +10,7 @@ import { insertActors } from '#/modules/actors/actors-queries';
 import { membershipBaseSelect } from '#/modules/memberships/helpers/select';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
-import { type ApiKeyModel, apiKeySafeColumns, apiKeysTable, type InsertApiKeyModel } from '#/modules/service-accounts/api-keys-db';
+import { type ApiKeyModel, apiKeysTable, type InsertApiKeyModel, servedApiKeyColumns } from '#/modules/service-accounts/api-keys-db';
 import { type InsertServiceAccountModel, type ServiceAccountModel, serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
 import { getIsoDate } from '#/utils/iso-date';
 import { searchFilter } from '#/utils/sql';
@@ -19,8 +19,8 @@ interface InTenantOpts {
   tenantId: string;
 }
 
-/** A service account with the activity time its `actors` row holds. */
-export type ServiceAccountWithActivity = ServiceAccountModel & { lastSeenAt: string | null };
+/** A service account with the last-seen time its `actors` row holds. */
+export type ServiceAccountWithLastSeen = ServiceAccountModel & { lastSeenAt: string | null };
 
 /** `lastSeenAt` comes from the `actors` row, outside CDC. */
 const serviceAccountSelect = { ...getColumns(serviceAccountsTable), lastSeenAt: actorsTable.lastSeenAt };
@@ -42,14 +42,14 @@ export async function findServiceAccountInTenant(ctx: DbContext, { id, tenantId 
   return account;
 }
 
-interface FindServiceAccountsPaginatedOpts extends InTenantOpts {
+interface FindServiceAccountsPageOpts extends InTenantOpts {
   q?: string;
   offset: number;
   limit: number;
 }
 
 /** A page of the accounts a tenant's admins manage, filtered by tenant only: a tenant holds one organization. */
-export async function findServiceAccountsPaginated(ctx: DbContext, { tenantId, q, offset, limit }: FindServiceAccountsPaginatedOpts) {
+export async function findServiceAccountsPage(ctx: DbContext, { tenantId, q, offset, limit }: FindServiceAccountsPageOpts) {
   const where: (SQL | undefined)[] = [managedInTenant(tenantId)];
   const search = searchFilter([serviceAccountsTable.name], q);
   if (search) where.push(search);
@@ -73,7 +73,7 @@ export async function findServiceAccountsPaginated(ctx: DbContext, { tenantId, q
 export async function insertServiceAccount(ctx: DbContext, { values }: { values: InsertServiceAccountModel }): Promise<ServiceAccountModel> {
   const id = values.id ?? generateId();
   return writeTransaction(ctx, async (txCtx) => {
-    await insertActors(txCtx, { ids: [id], kind: 'service' });
+    await insertActors(txCtx, { ids: [id], kind: 'service_account' });
     const [account] = await txCtx.var.db
       .insert(serviceAccountsTable)
       .values({ ...values, id })
@@ -142,7 +142,7 @@ interface FindApiKeyWithAccountOpts {
 
 /**
  * A key with its service account, the account's organizations and the issuer's memberships in them.
- * The row includes the hash: for the machine guard and the token endpoint only.
+ * The row includes the hash: for `machineGuard` and the token endpoint only.
  * @returns Undefined when no such key exists; no memberships once the issuer is gone.
  */
 export async function findApiKeyWithAccount(ctx: DbContext, { key, actorId }: FindApiKeyWithAccountOpts) {
@@ -177,17 +177,17 @@ export async function findApiKeyWithAccount(ctx: DbContext, { key, actorId }: Fi
 
 /** The actor's keys without the hash, revoked and expired ones included. */
 export async function findApiKeysByActor(ctx: DbContext, { actorId }: { actorId: string }) {
-  return ctx.var.db.select(apiKeySafeColumns).from(apiKeysTable).where(eq(apiKeysTable.actorId, actorId)).orderBy(desc(apiKeysTable.createdAt));
+  return ctx.var.db.select(servedApiKeyColumns).from(apiKeysTable).where(eq(apiKeysTable.actorId, actorId)).orderBy(desc(apiKeysTable.createdAt));
 }
 
 interface InsertApiKeyOpts {
-  /** Prefix, last four and hash of a generated key (`generateApiKey`); the plaintext is never stored. */
+  /** Prefix, last four and hash of a generated key (`mintApiKey`); the plaintext is never stored. */
   values: InsertApiKeyModel;
 }
 
 /** Stores a generated key; returns its row without the hash. */
 export async function insertApiKey(ctx: DbContext, { values }: InsertApiKeyOpts): Promise<ApiKeyModel> {
-  const [apiKey] = await writeTransaction(ctx, (txCtx) => txCtx.var.db.insert(apiKeysTable).values(values).returning(apiKeySafeColumns));
+  const [apiKey] = await writeTransaction(ctx, (txCtx) => txCtx.var.db.insert(apiKeysTable).values(values).returning(servedApiKeyColumns));
   return apiKey;
 }
 
@@ -230,7 +230,7 @@ export async function revokeApiKey(ctx: DbContext, { actorId, id, revokedBy }: R
       .update(apiKeysTable)
       .set({ revokedAt: getIsoDate(), revokedBy })
       .where(and(eq(apiKeysTable.id, id), eq(apiKeysTable.actorId, actorId), isNull(apiKeysTable.revokedAt)))
-      .returning(apiKeySafeColumns),
+      .returning(servedApiKeyColumns),
   );
   return row ?? null;
 }

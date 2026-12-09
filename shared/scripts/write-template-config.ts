@@ -34,15 +34,15 @@ const templateLeaves: readonly TemplateLeaf[] = [
   { path: 'cookieVersion', value: "'v1'" },
   { path: 'clientCacheVersion', value: '1' },
   {
-    path: 'enabledAuthStrategies',
-    value: "['passkey', 'oauth', 'totp', 'magic'] as readonly BaseAuthStrategies[]",
+    path: 'enabledAuthMethods',
+    value: "['passkey', 'oauth', 'totp', 'magic'] as readonly BaseAuthMethods[]",
     comment: 'No `sso` until the app declares a federation.',
   },
   {
     path: 'federations',
     value: '{} as Record<string, FederationConfig>',
     comment:
-      "Identity federations institutions sign in through (`sso`). The key is the session strategy, the identities provider slug and the env prefix of the client secret (`SSO_<KEY>_CLIENT_ID` / `SSO_<KEY>_CLIENT_SECRET`); a federation is live when those are set. Every mode but production signs in through its `sandbox`. A tenant's connection names one entry and the institution behind it. A new app starts with none; the template's own config declares `surfconext` as a worked example.",
+      "Identity federations institutions sign in through (`sso`). The key is the session's sign-in method, the identities provider slug and the env prefix of the client secret (`SSO_<KEY>_CLIENT_ID` / `SSO_<KEY>_CLIENT_SECRET`); a federation is live when those are set. Every mode but production signs in through its `sandbox`. A tenant's connection names one entry and the institution behind it. A new app starts with none; the template's own config declares `surfconext` as a worked example.",
   },
   { path: 's3', value: "{ region: '', host: '' } as S3ConfigInput" },
   { path: 'gleapToken', value: "''" },
@@ -137,14 +137,14 @@ export function applyLeaves(source: string, leaves: readonly TemplateLeaf[], fil
 /** Edits that give `config.default.ts` an app's shape for `check-config-shape.ts`. */
 export const appShapeLeaves: readonly TemplateLeaf[] = [
   {
-    path: 'surfaces',
+    path: 'arrangements',
     replace: [
-      'surfaces: {} as',
-      "surfaces: { 'organization.tabs': { order: ['members', 'settings'], hidden: ['attachments'] }, 'user.profile': { order: ['organizations'] } } as",
+      'arrangements: {} as',
+      "arrangements: { 'organization.tabs': { order: ['members', 'settings'], hidden: ['attachments'] }, 'user.profile': { order: ['organizations'] } } as",
     ],
   },
   { path: 'has.commentEmails', replace: ['commentEmails: false', 'commentEmails: true'] },
-  { path: 'enabledAuthStrategies', replace: [", 'sso'", ''] },
+  { path: 'enabledAuthMethods', replace: [", 'sso'", ''] },
 ];
 
 /** The one app-shape edit outside the config literal: a stricter member policy. */

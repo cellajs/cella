@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
-import { appConfig, type YjsDocScope } from 'shared';
+import { appConfig, type YjsDocRef } from 'shared';
 import { testDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { decodeLogNotice, type LogNotice, yjsLogChannel } from '#/modules/yjs/helpers/yjs-log';
@@ -20,14 +20,14 @@ const tenantId = 'yjs-notices-tenant';
 const organizationId = '00000000-0000-4000-a000-0000000000c1';
 const userId = '00000000-0000-4000-a000-0000000000c2';
 
-const scopeOf = (): YjsDocScope => ({ entityType: appConfig.productEntityTypes[0], entityId: randomUUID(), tenantId, organizationId });
+const docOf = (): YjsDocRef => ({ entityType: appConfig.productEntityTypes[0], entityId: randomUUID(), tenantId, organizationId });
 
 let admin: pg.Client;
 let listener: pg.Client;
 /** Payloads heard on the log channel, in commit order. */
 const heard: string[] = [];
 
-const heardFor = ({ entityId }: YjsDocScope) =>
+const heardFor = ({ entityId }: YjsDocRef) =>
   heard.map(decodeLogNotice).filter((notice): notice is LogNotice => notice !== null && notice.entityId === entityId);
 
 /** Returns once a notice sent now is heard: notices arrive in commit order, and every earlier one has arrived too. */
@@ -37,8 +37,8 @@ async function barrier(): Promise<void> {
   await until(() => heard.includes(token), 5000);
 }
 
-async function appended(scope: YjsDocScope, generation: string, key: string): Promise<number> {
-  const result = await appendUpdate(scope, userId, mapUpdate(key, 1), generation);
+async function appended(doc: YjsDocRef, generation: string, key: string): Promise<number> {
+  const result = await appendUpdate(doc, userId, mapUpdate(key, 1), generation);
   if (result.status !== 'appended') throw new Error(`append ${result.status}`);
   return result.id;
 }
@@ -64,8 +64,8 @@ afterAll(async () => {
 
 describe("a relay's appends announce themselves after commit, batched", () => {
   it('notifies nothing in the append transaction, then one notice per document with every row of the batch', async () => {
-    const one = scopeOf();
-    const two = scopeOf();
+    const one = docOf();
+    const two = docOf();
     const oneGeneration = await insertDocument(admin, one, mapUpdate('seed', true));
     const twoGeneration = await insertDocument(admin, two, mapUpdate('seed', true));
 
@@ -84,12 +84,12 @@ describe("a relay's appends announce themselves after commit, batched", () => {
   });
 
   it('announces nothing for an append that rolled back', async () => {
-    const scope = scopeOf();
-    const generation = await insertDocument(admin, scope, mapUpdate('seed', true));
+    const doc = docOf();
+    const generation = await insertDocument(admin, doc, mapUpdate('seed', true));
     let logged: number | undefined;
 
     await expect(
-      appendUpdate(scope, userId, mapUpdate('lost', 1), generation, (id) => {
+      appendUpdate(doc, userId, mapUpdate('lost', 1), generation, (id) => {
         logged = id;
         throw new Error('the transaction fails after the insert');
       }),
@@ -98,7 +98,7 @@ describe("a relay's appends announce themselves after commit, batched", () => {
     expect(logged).toBeDefined();
     await new Promise((resolve) => setTimeout(resolve, delayMs * 2));
     await barrier();
-    expect(heardFor(scope)).toEqual([]);
-    expect((await findDocument(scope))!.rows).toEqual([]);
+    expect(heardFor(doc)).toEqual([]);
+    expect((await findDocument(doc))!.rows).toEqual([]);
   });
 });

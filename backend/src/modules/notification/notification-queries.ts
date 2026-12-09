@@ -4,7 +4,7 @@ import { generateId } from 'shared/utils/entity-id';
 import type { DbContext } from '#/core/context';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';
-import { findSystemPowerHolders, systemPowerSql } from '#/modules/auth/core';
+import { findSystemPowerHolders, systemPowerWhere } from '#/modules/auth/core';
 import { type MembershipBaseModel, toMembershipBase } from '#/modules/memberships/helpers/select';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { findMembershipsByUserIds } from '#/modules/memberships/memberships-queries';
@@ -27,8 +27,8 @@ import { getIsoDate } from '#/utils/iso-date';
 import { pick } from '#/utils/pick';
 
 /**
- * A recipient who left the organization, unless they hold system power, sees no inbox row, digest line or mail from it.
- * Callers check per row what a member may read inside the organization.
+ * A recipient who left the organization, unless they hold system power, sees no inbox row, digest line or email from it.
+ * Each read checks per row what a member may read inside the organization.
  */
 const recipientStillBelongs = () => sql`(
   exists (
@@ -36,7 +36,7 @@ const recipientStillBelongs = () => sql`(
     where ${membershipsTable.userId} = ${notificationsTable.userId}
       and ${membershipsTable.organizationId} = ${notificationsTable.organizationId}
   )
-  or ${systemPowerSql(notificationsTable.userId)}
+  or ${systemPowerWhere(notificationsTable.userId)}
 )`;
 
 /** Whose inbox a request reads, and the tenants whose rows it shows. */
@@ -258,7 +258,7 @@ interface UserIdsOpts {
   userIds: string[];
 }
 
-/** Recipients with a verified address and their instant mail settings; others get the in-app notification only. */
+/** Recipients with a verified address and their instant email settings; others get the in-app notification only. */
 export async function findVerifiedRecipients(ctx: DbContext, { userIds }: UserIdsOpts) {
   if (userIds.length === 0) return [];
 
@@ -290,10 +290,10 @@ export async function findUsersMinimal(ctx: DbContext, { userIds }: UserIdsOpts)
   return new Map(rows.map((row) => [row.id, { ...toMinimalBase('user', row), givenName: row.givenName }]));
 }
 
-/** Stamps the rows whose instant mail went out, so the digest does not repeat them. */
-export async function stampNotificationsMailed(ctx: DbContext, { ids }: { ids: string[] }): Promise<void> {
+/** Stamps the rows whose instant email went out, so the digest does not repeat them. */
+export async function stampNotificationsEmailed(ctx: DbContext, { ids }: { ids: string[] }): Promise<void> {
   if (ids.length === 0) return;
-  await ctx.var.db.update(notificationsTable).set({ mailedAt: getIsoDate() }).where(inArray(notificationsTable.id, ids));
+  await ctx.var.db.update(notificationsTable).set({ emailedAt: getIsoDate() }).where(inArray(notificationsTable.id, ids));
 }
 
 /**
@@ -301,7 +301,7 @@ export async function stampNotificationsMailed(ctx: DbContext, { ids }: { ids: s
  * A row whose transaction began before the run and committed after this read falls in no window: no digest carries it.
  */
 const undigestedRows = (since: SQL | string, before: string) => sql`${notificationsTable.readAt} is null
-  and ${notificationsTable.mailedAt} is null
+  and ${notificationsTable.emailedAt} is null
   and ${notificationsTable.createdAt} >= ${since}
   and ${notificationsTable.createdAt} < ${before}
   and ${recipientStillBelongs()}
@@ -378,14 +378,14 @@ export async function findUndigestedNotifications(ctx: DbContext, { userId, sinc
     .limit(limit);
 }
 
-interface StampDigestRunOpts {
+interface SettleDigestWindowOpts {
   userId: string;
   /** The run's start, where the user's next window starts. */
   ranAt: string;
 }
 
 /** Settles a recipient's window once their digest went out or had nothing to say. */
-export async function stampDigestRun(ctx: DbContext, { userId, ranAt }: StampDigestRunOpts): Promise<void> {
+export async function settleDigestWindow(ctx: DbContext, { userId, ranAt }: SettleDigestWindowOpts): Promise<void> {
   await ctx.var.db
     .insert(notificationPreferencesTable)
     .values({ userId, lastDigestAt: ranAt })

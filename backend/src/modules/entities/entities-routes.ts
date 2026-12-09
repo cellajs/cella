@@ -17,11 +17,11 @@ export const entityRoutes = createXRoutes(['entities', 'cella'], {
     path: '/tenants/{tenantId}/~check-slug',
     xGuard: [userGuard, tenantGuard],
     xRateLimiter: [singlePointsLimiter],
-    summary: 'Check slug availability',
+    summary: 'Check slug',
     description:
-      'Checks whether a given slug is available for the specified entity type in this tenant. A channel slug is unique inside its tenant, and another tenant may hold the same one. Primarily used to prevent slug collisions before creating or updating an entity.',
+      'Checks whether a given slug is free for the specified entity type in this tenant. A channel slug is unique inside its tenant, and another tenant may hold the same one. Primarily used to prevent slug collisions before creating or updating an entity.',
     request: { params: tenantOnlyParamSchema, body: jsonBody(checkSlugBodySchema) },
-    responses: { 204: { description: 'Slug is available' }, 409: { description: 'Slug is taken' } },
+    responses: { 204: { description: 'Slug is free' }, 409: { description: 'Slug is taken' } },
   }),
 
   archiveChannel: xRoute({
@@ -36,7 +36,7 @@ export const entityRoutes = createXRoutes(['entities', 'cella'], {
     request: { params: tenantOrgParamSchema, body: jsonBody(channelArchiveBodySchema) },
     responses: {
       200: json(
-        'Channel archived\n\n`rejectedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.',
+        'Channel archived\n\n`refusedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.',
         batchResponseSchema(),
       ),
     },
@@ -54,7 +54,7 @@ export const entityRoutes = createXRoutes(['entities', 'cella'], {
     request: { params: tenantOrgParamSchema, body: jsonBody(channelArchiveBodySchema) },
     responses: {
       200: json(
-        'Channel unarchived\n\n`rejectedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.',
+        'Channel unarchived\n\n`refusedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.',
         batchResponseSchema(),
       ),
     },
@@ -85,7 +85,7 @@ export const entityRoutes = createXRoutes(['entities', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Stream catchup',
     description:
-      'Fetch what a client missed since its last sync: a frontier per declared view (an organization, a product type and its org-sequence cursor in the body), and per organization the versions of its versioned signals.',
+      'Fetch what a client missed since its last sync: a frontier per declared view (an organization, a product type and its cursor in the body), and per organization the versions of its versioned signals.',
     request: { body: jsonBody(streamCatchupBodySchema) },
     responses: { 200: json('Catchup summary', streamCatchupResponseSchema, mockCatchupResponse()) },
   }),

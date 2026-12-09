@@ -1,18 +1,18 @@
 import { and, eq } from 'drizzle-orm';
 import { activityContextPrefix, securityEventPrefix } from 'shared/sync/replication';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { securityEventMessageSchema, type WriteContext, writeContextSchema } from '#/modules/activities/activity-messages';
 import { entityTables } from '#/tables';
+import { metrics } from '../lib/cdc-metrics';
+import { nullChannelIds } from '../lib/create-activity';
 import { cdcDb } from '../lib/db';
 import { log } from '../lib/pino';
-import { metrics } from '../services/cdc-metrics';
-import { nullChannelIds } from '../services/create-activity';
 import type { SecurityActivity } from '../types';
 
-/** Drops, counts and logs a message CDC cannot record: a throw would end the subscription and replay the message. */
-export function refuseMessage(prefix: string, reason: string): void {
-  metrics.refusedMessages += 1;
-  log.warn('A logical message was refused', { prefix, reason });
+/** Drops, counts and logs a message CDC cannot record: a throw would end the subscription and read the message again. */
+export function dropMessage(prefix: string, reason: string): void {
+  metrics.droppedMessages += 1;
+  log.warn('A logical message was dropped', { prefix, reason });
 }
 
 function parseBody<T>(prefix: string, content: Uint8Array, schema: z.ZodType<T>): T | null {
@@ -20,14 +20,20 @@ function parseBody<T>(prefix: string, content: Uint8Array, schema: z.ZodType<T>)
   try {
     body = JSON.parse(new TextDecoder().decode(content));
   } catch {
-    refuseMessage(prefix, 'not JSON');
+    dropMessage(prefix, 'not JSON');
     return null;
   }
   const parsed = schema.safeParse(body);
   if (parsed.success) return parsed.data;
-  refuseMessage(prefix, parsed.error.issues.map(({ path, message }) => `${path.join('.')}: ${message}`).join('; '));
+  dropMessage(prefix, parsed.error.issues.map(({ path, message }) => `${path.join('.')}: ${message}`).join('; '));
   return null;
 }
+
+// An API one release older names the kind `category`: drop this once every running API sends `kind`.
+const securityEventBodySchema = z.preprocess(
+  (body) => (body && typeof body === 'object' && 'category' in body && !('kind' in body) ? { ...body, kind: body.category } : body),
+  securityEventMessageSchema,
+);
 
 /** The context of a write from its `activityContextPrefix` message; null for a body that does not parse. */
 export const parseWriteContext = (content: Uint8Array): WriteContext | null => parseBody(activityContextPrefix, content, writeContextSchema);
@@ -49,10 +55,10 @@ async function isOrganizationOfTenant(organizationId: string, tenantId: string):
  * @throws When the organization cannot be read: the subscription reads the message again.
  */
 export async function parseSecurityEvent(content: Uint8Array): Promise<SecurityActivity | null> {
-  const event = parseBody(securityEventPrefix, content, securityEventMessageSchema);
+  const event = parseBody(securityEventPrefix, content, securityEventBodySchema);
   if (!event) return null;
   if (event.organizationId && !(event.tenantId && (await isOrganizationOfTenant(event.organizationId, event.tenantId)))) {
-    refuseMessage(securityEventPrefix, 'an organization outside its tenant');
+    dropMessage(securityEventPrefix, 'an organization outside its tenant');
     return null;
   }
   const { at, ...recorded } = event;

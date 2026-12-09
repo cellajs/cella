@@ -8,11 +8,11 @@ import { type UserModel, usersTable } from '#/modules/user/user-db';
 import { userBaseSchema } from '#/schemas/user-schema-base';
 import { pick } from '#/utils/pick';
 
-/** User with the activity times its `actors` row holds and its userFlags merged with the defaults. */
-export type UserWithActivity = UserModel & { userFlags: UserFlags; lastSeenAt: string | null; lastSignInAt: string | null };
+/** User with the actor times its `actors` row holds and its userFlags merged with the defaults. */
+export type UserWithActorTimes = UserModel & { userFlags: UserFlags; lastSeenAt: string | null; lastSignInAt: string | null };
 
 /** User as the API serves it: the proven address or null, `isAnonymous`, and no `updatedBy`. */
-export type ServedUser = Omit<UserWithActivity, 'email' | 'updatedBy'> & { email: string | null; isAnonymous: boolean };
+export type ServedUser = Omit<UserWithActorTimes, 'email' | 'updatedBy'> & { email: string | null; isAnonymous: boolean };
 
 /** Joins the user's `actors` row; every query that selects `userSelect` or `memberSelect` needs it. */
 export const userActorJoin = eq(actorsTable.id, usersTable.id);
@@ -28,7 +28,7 @@ const isAnonymous = sql<boolean>`NOT ${hasProvenEmail(usersTable.id)}`;
 
 const { userFlags: _userFlags, ...userColumns } = getColumns(usersTable);
 
-/** The user row for the server's own flows (a sign-in, a mail), with the address as stored. */
+/** The user row for the server's own flows (a sign-in, an email), with the address as stored. */
 export const userSelect = {
   ...userColumns,
   userFlags: sql<UserFlags>`${JSON.stringify(appConfig.defaultUserFlags)}::jsonb || ${usersTable.userFlags}`,

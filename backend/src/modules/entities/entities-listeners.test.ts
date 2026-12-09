@@ -3,7 +3,7 @@ import { appConfig, type EntityRole } from 'shared';
 import { liveRowColumns } from 'shared/testing/unbound-columns';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type ActivityEvent, type ActivityRow, activityBus } from '#/lib/activity-bus';
-import { cdcWebSocketServer } from '#/lib/cdc-websocket';
+import { cdcSocket } from '#/lib/cdc-socket';
 import { defineBackendModule } from '#/lib/module';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import { memberRole } from '../../../tests/fixtures';
@@ -17,9 +17,9 @@ const org = 'org-listeners';
 // The memberships module declares the signal; this file loads the listeners alone.
 defineBackendModule({
   name: 'entities-listeners-test',
-  owner: 'cella',
+  maintainer: 'cella',
   description: 'Declares the membership signal the listeners send',
-  scope: ['backend'],
+  packages: ['backend'],
   signals: [{ type: 'membership.changed', audiences: ['user', 'readers'] }],
 });
 
@@ -62,9 +62,9 @@ const membershipEvent = (action: 'create' | 'delete', userId: string): ActivityE
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
-/** Sends a status payload the way the worker's socket delivers one. */
-const workerReports = (generation: number) =>
-  (cdcWebSocketServer as unknown as { handleMessage: (data: string) => void }).handleMessage(
+/** Sends a status payload the way CDC's socket delivers one. */
+const cdcReports = (generation: number) =>
+  (cdcSocket as unknown as { handleMessage: (data: string) => void }).handleMessage(
     JSON.stringify({ _control: 'health', payload: { status: 'healthy', reasons: [], details: { replication: 'active' }, generation } }),
   );
 
@@ -170,18 +170,18 @@ describe('entities listeners: a product change on open streams', () => {
   });
 });
 
-describe('entities listeners: the worker rebuilt its books', () => {
+describe('entities listeners: CDC rebuilt its books', () => {
   it('ends every stream with resync when the generation moves, and leaves them alone while it stays', async () => {
-    workerReports(4);
+    cdcReports(4);
     const first = fakeSubscriber('first-user');
     const second = fakeSubscriber('second-user');
 
     // The same generation again: nothing happened.
-    workerReports(4);
+    cdcReports(4);
     await settle();
     expect(first.isEnded()).toBe(false);
 
-    workerReports(5);
+    cdcReports(5);
     await settle();
 
     for (const { sent, isEnded } of [first, second]) {
@@ -283,7 +283,7 @@ describe('entities listeners: an audience under sustained change', () => {
     const reader = adminReader('reader-user');
 
     await spendBurst();
-    // Three rows a message, as the worker sends them under load: 60 held rows become 63, past what one frame names.
+    // Three rows a message, as CDC sends them under load: 60 held rows become 63, past what one frame names.
     for (let seq = 1; seq <= 63; seq += 3) {
       await change(updateEvent([2, 1, 0].map((i) => ({ seq: seq + i, rowData: row(`att-${seq + i}`) }))));
     }

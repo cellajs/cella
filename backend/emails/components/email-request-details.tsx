@@ -6,7 +6,7 @@ const { muted } = appConfig.theme.email;
 const labelStyle: React.CSSProperties = { ...smallTextStyle, color: muted, fontWeight: 600, padding: '0 0.75rem 0 0', verticalAlign: 'top' };
 const valueStyle: React.CSSProperties = { ...smallTextStyle, color: muted, padding: 0 };
 
-/** Country, browser and time of the request that caused the mail, as label and value rows. */
+/** Country, browser and time of the request that caused the email, as label and value rows. */
 export const EmailRequestDetails = ({ rows }: { rows: RequestDetailRow[] }) => (
   <table role="presentation" cellPadding="0" cellSpacing="0" border={0} className="request-details">
     <tbody>

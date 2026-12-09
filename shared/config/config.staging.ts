@@ -6,7 +6,7 @@ export const staging = {
   slug: `${config.slug}-staging`,
 
   origin: `https://staging.${config.domain}`,
-  // Off while the in-process authorization server does not answer on the single-machine host: its health check fails.
+  // Off while the folded authorization server does not answer on the single-machine host: its health check fails.
   services: { oauth: { enabled: false } },
 
   singleVM: true,

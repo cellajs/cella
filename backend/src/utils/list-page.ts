@@ -2,8 +2,9 @@ import { createHash } from 'node:crypto';
 import { z } from '@hono/zod-openapi';
 import { isRecord } from 'shared/utils/as-record';
 import { AppError } from '#/core/error';
-import { requireReadBuilder } from '#/core/list-read-check';
+import { requireReadThroughView } from '#/core/list-read-check';
 import { checksAuthoringRules } from '#/core/openapi-validation';
+import type { WindowRows } from '#/db/utils/list-total';
 import { decryptData, encryptData } from '#/utils/data-encryption';
 import { seqRangeOf } from '#/utils/seq-range';
 
@@ -24,12 +25,6 @@ interface PageQuery {
   untilSeq?: number;
 }
 
-/** A window's rows, and the total of the whole list. */
-interface WindowRows<T> {
-  items: T[];
-  total: number;
-}
-
 /** Rows before a token's position a page rereads, to find the previous page's last rows after earlier rows left. */
 const anchorReach = 10;
 
@@ -37,9 +32,9 @@ const anchorReach = 10;
 const anchorCount = 2;
 
 /** What a page token seals: the offset of the next page, and the ids of the last rows of the page that issued it. */
-const tokenPayloadSchema = z.object({ offset: z.int().min(0), anchors: z.array(z.string()).max(anchorCount) });
+const pagePositionSchema = z.object({ offset: z.int().min(0), anchors: z.array(z.string()).max(anchorCount) });
 
-type PagePosition = z.infer<typeof tokenPayloadSchema>;
+type PagePosition = z.infer<typeof pagePositionSchema>;
 
 const idOf = (row: unknown) => (isRecord(row) && typeof row.id === 'string' ? row.id : undefined);
 
@@ -69,7 +64,7 @@ const sealPageToken = (position: PagePosition, purpose: string) => encryptData(J
 /** @throws AppError 400 `invalid_page_token` for a token altered or issued for another list or other params. */
 const openPageToken = (token: string, purpose: string): PagePosition => {
   try {
-    return tokenPayloadSchema.parse(JSON.parse(decryptData(token, purpose)));
+    return pagePositionSchema.parse(JSON.parse(decryptData(token, purpose)));
   } catch {
     throw new AppError(400, 'invalid_page_token', 'warn');
   }
@@ -81,7 +76,7 @@ const openPageToken = (token: string, purpose: string): PagePosition => {
  * live rows may have been skipped.
  * @param ctx the request, whose path a token is bound to
  * @throws AppError 400 `invalid_page_token`
- * @throws AppError 500 in development and tests for entity rows read through no read builder (`requireReadBuilder`)
+ * @throws AppError 500 in development and tests for entity rows read through no view (`requireReadThroughView`)
  */
 export async function readListPage<T, E extends object = object>(
   ctx: { req: { path: string } },
@@ -92,7 +87,7 @@ export async function readListPage<T, E extends object = object>(
 
   if (seqRangeOf(query)) {
     const { items, total, ...rest } = await read({ offset: 0, limit: maxPageSize });
-    if (checksAuthoringRules) requireReadBuilder(items);
+    if (checksAuthoringRules) requireReadThroughView(items);
     return { ...rest, results: items, totalSize: total };
   }
 
@@ -101,7 +96,7 @@ export async function readListPage<T, E extends object = object>(
   const reach = skip || !position.anchors.length ? 0 : Math.min(anchorReach, position.offset);
   const start = position.offset + skip - reach;
   const { items, total, ...rest } = await read({ offset: start, limit: reach + maxPageSize + 1 });
-  if (checksAuthoringRules) requireReadBuilder(items);
+  if (checksAuthoringRules) requireReadThroughView(items);
 
   const isAnchor = (row: unknown) => {
     const id = idOf(row);

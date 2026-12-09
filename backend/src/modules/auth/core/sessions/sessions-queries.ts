@@ -2,16 +2,16 @@ import { type AnyColumn, and, desc, eq, gt, inArray, isNotNull, isNull, or, sql 
 import type { DbContext } from '#/core/context';
 import type { ActorId } from '#/db/utils/ids';
 import { actorsTable } from '#/modules/actors/actors-db';
+import type { StepUpProof } from '#/modules/auth/core/auth-methods';
 import {
   type InsertSessionModel,
   type SessionKind,
   type SessionRevocationReason,
+  servedSessionColumns,
   sessionFactColumns,
-  sessionSafeColumns,
   sessionsTable,
 } from '#/modules/auth/core/sessions/sessions-db';
 import { countingFactorMethods } from '#/modules/auth/core/step-up/helpers/step-up';
-import type { StepUpProof } from '#/modules/auth/core/strategies';
 import { heldFactorsSql } from '#/modules/auth/flows/mfa/mfa-queries';
 import { connectionsTable } from '#/modules/connections/connections-db';
 import { systemRolesTable } from '#/modules/system/system-roles-db';
@@ -22,7 +22,7 @@ import { getIsoDate } from '#/utils/iso-date';
 import { pick } from '#/utils/pick';
 
 /** A session neither revoked nor expired at `now`, an ISO timestamp. */
-export const liveSession = (now: string) => and(isNull(sessionsTable.revokedAt), gt(sessionsTable.expiresAt, now));
+export const liveSessionWhere = (now: string) => and(isNull(sessionsTable.revokedAt), gt(sessionsTable.expiresAt, now));
 
 interface FindLiveSessionsHeldByUserOpts {
   userId: string;
@@ -42,7 +42,7 @@ export const findLiveSessionsHeldByUser = async (ctx: DbContext, { userId, embed
     .where(
       and(
         eq(sessionsTable.userId, userId),
-        liveSession(getIsoDate()),
+        liveSessionWhere(getIsoDate()),
         embedded ? isNotNull(sessionsTable.browserKeyHash) : isNull(sessionsTable.browserKeyHash),
         deviceIdHash ? eq(sessionsTable.deviceIdHash, deviceIdHash) : undefined,
       ),
@@ -52,7 +52,7 @@ export const findLiveSessionsHeldByUser = async (ctx: DbContext, { userId, embed
 
 /** The user's sessions newest first, secret stripped, expired and revoked ones included. */
 export const findUserSessions = async (ctx: DbContext, { userId }: { userId: string }) =>
-  ctx.var.db.select(sessionSafeColumns).from(sessionsTable).where(eq(sessionsTable.userId, userId)).orderBy(desc(sessionsTable.createdAt));
+  ctx.var.db.select(servedSessionColumns).from(sessionsTable).where(eq(sessionsTable.userId, userId)).orderBy(desc(sessionsTable.createdAt));
 
 interface FindSessionBySecretOpts {
   /** The hash of the session token, the only form the database stores. */
@@ -86,7 +86,7 @@ export const findSessionBySecret = async (ctx: DbContext, { secretHash }: FindSe
 export const findSessionStates = async (ctx: DbContext, { ids }: { ids: string[] }) =>
   ctx.var.db
     .select({
-      ...pick(sessionsTable, ['id', 'userId', 'revokedAt', 'revocationReason', 'expiresAt', 'authStrategy', 'connectionId']),
+      ...pick(sessionsTable, ['id', 'userId', 'revokedAt', 'revocationReason', 'expiresAt', 'authMethod', 'connectionId']),
       connectionTenantId: connectionsTable.tenantId,
       connectionStatus: connectionsTable.status,
     })
@@ -99,7 +99,7 @@ export const findLiveSession = async (ctx: DbContext, { id }: { id: string }) =>
   const [live] = await ctx.var.db
     .select({ id: sessionsTable.id })
     .from(sessionsTable)
-    .where(and(eq(sessionsTable.id, id), liveSession(getIsoDate())))
+    .where(and(eq(sessionsTable.id, id), liveSessionWhere(getIsoDate())))
     .limit(1);
   return live;
 };
@@ -133,8 +133,8 @@ export const updateSessionsRevoked = async (ctx: DbContext, { match, revokedBy, 
   return ctx.var.db
     .update(sessionsTable)
     .set({ revokedAt: now, revokedBy, revocationReason })
-    .where(and(liveSession(now), matched))
-    .returning(sessionSafeColumns);
+    .where(and(liveSessionWhere(now), matched))
+    .returning(servedSessionColumns);
 };
 
 interface GetStepUpFactsOpts {
@@ -150,7 +150,7 @@ interface GetStepUpFactsOpts {
  * What a session's step-up state is decided from; undefined when the session row is gone.
  * A stamp counts only with its step-up cookie: a session cookie copied before the proof stays unproven.
  */
-export const getStepUpFacts = async (ctx: DbContext, { sessionId, userId, since, presentedSecret }: GetStepUpFactsOpts) => {
+export const findStepUpFacts = async (ctx: DbContext, { sessionId, userId, since, presentedSecret }: GetStepUpFactsOpts) => {
   // A select field renders a column without its table: `sessions.user_id` here would read the subquery's `user_id`.
   const held = heldFactorsSql(userId);
   const stampHeld = presentedSecret ? eq(sessionsTable.steppedUpSecretHash, presentedSecret) : sql`false`;
@@ -185,7 +185,7 @@ export const updateSessionSteppedUp = async (ctx: DbContext, { id, userId, via, 
   const [stamped] = await ctx.var.db
     .update(sessionsTable)
     .set({ steppedUpAt: now, steppedUpVia: via, steppedUpSecretHash: secretHash })
-    .where(and(eq(sessionsTable.id, id), eq(sessionsTable.userId, userId), liveSession(now)))
+    .where(and(eq(sessionsTable.id, id), eq(sessionsTable.userId, userId), liveSessionWhere(now)))
     .returning({ id: sessionsTable.id });
   return stamped;
 };
@@ -195,7 +195,7 @@ export const updateSessionSteppedUp = async (ctx: DbContext, { id, userId, via, 
  * `userGuard` reads the same through `readStepUp` and adds the request-level half: an allowed address and, on a write,
  * a factor step-up.
  */
-export const systemPowerSql = (userId: string | AnyColumn) => {
+export const systemPowerWhere = (userId: string | AnyColumn) => {
   const held = heldFactorsSql(userId);
   const factorHeld = or(...countingFactorMethods().map((method) => held[method])) ?? sql`false`;
   return sql`(exists (select 1 from ${systemRolesTable} where ${systemRolesTable.userId} = ${userId} and ${systemRolesTable.role} = 'admin') and ${factorHeld})`;
@@ -206,4 +206,4 @@ export const findSystemPowerHolders = (ctx: DbContext, { userIds }: { userIds: s
   ctx.var.db
     .select({ userId: usersTable.id })
     .from(usersTable)
-    .where(and(inArray(usersTable.id, userIds), systemPowerSql(usersTable.id)));
+    .where(and(inArray(usersTable.id, userIds), systemPowerWhere(usersTable.id)));

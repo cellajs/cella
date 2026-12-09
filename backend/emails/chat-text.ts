@@ -13,7 +13,7 @@ export interface ChatText {
   note?: string;
 }
 
-/** Statics of a template with a chat text: the mail that replaces a room message says why. */
+/** Statics of a template with a chat text: the email that replaces a room message says why. */
 export interface DeliveryNoteStatic {
   /** Translated HTML, set by `sendToSystemRoom` alone, when the room could not be reached. */
   deliveryNote?: string;

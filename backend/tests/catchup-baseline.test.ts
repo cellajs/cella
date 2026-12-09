@@ -9,7 +9,7 @@ import { clearSecurityTestData, createTestTenant, type TestTenant } from './secu
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 describe('Catchup (view-driven, sequence)', async () => {
   const call = await createAppClient();
@@ -52,7 +52,7 @@ describe('Catchup (view-driven, sequence)', async () => {
     expect(summary).toBeDefined();
     // Keyed by signal type, so the client's catchup and an app's handler read the same key.
     expect(summary.signals).toEqual({ 'membership.changed': 3, 'channel.deleted': 2 });
-    // The org sequence value itself is not exposed on the wire (clients never read it).
+    // The sequence value itself is not exposed on the wire (clients never read it).
     expect(summary).not.toHaveProperty('entitySeqs');
   });
 

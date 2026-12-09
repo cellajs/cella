@@ -3,8 +3,8 @@ import { membershipHandlers } from '#/modules/memberships/memberships-handlers';
 
 defineBackendModule({
   name: 'memberships',
-  owner: 'cella',
-  scope: ['frontend', 'backend'],
+  maintainer: 'cella',
+  packages: ['frontend', 'backend'],
   description: `Endpoints for managing memberships, which represent one-to-one relationships between a
     user and a channel entity such as an organization. Each membership includes role information and
     status flags such as hidden or muted. Memberships can also reference parent entities to easily have a

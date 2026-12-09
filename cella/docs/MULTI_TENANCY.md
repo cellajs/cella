@@ -16,11 +16,11 @@ Channel, membership and account tables rely on the application alone. On product
 
 | What fails | What happens |
 | --- | --- |
-| RLS is absent, application authorization is correct | Guards, permissions, and query scope still deny |
-| An application read has the wrong tenant scope, RLS is active | RLS hides every tenant but the one the transaction opened for. A transaction opened for the wrong tenant reads past it |
+| RLS is absent, application authorization is correct | Guards, permissions, and query filters still deny |
+| An application read names the wrong tenant, RLS is active | RLS hides every tenant but the one the transaction opened for. A transaction opened for the wrong tenant reads past it |
 | An application write names another tenant or none, RLS is active | RLS refuses the row, or the statement touches no row |
 | A permission bug exposes data within the active tenant | RLS cannot help because the row still matches the tenant |
-| Application scope and RLS both fail | Cross-tenant isolation can fail |
+| Application filters and RLS both fail | Cross-tenant isolation can fail |
 
 ## What RLS covers
 
@@ -28,7 +28,7 @@ RLS guards the tables that hold a tenant's content. The RLS migration enables it
 
 | Tables | RLS | What decides access |
 | --- | --- | --- |
-| Product entities | Tenant-scoped reads and writes | Guards, scoped queries, and permissions |
+| Product entities | Reads and writes inside one tenant | Guards, tenant filters, and permissions |
 | Channel entities | No RLS | Channel and organization guards plus permissions |
 | Memberships | No RLS | Membership operations and permissions |
 | Resources | RLS only when they hold tenant data and the migration lists them | Their module and guards |
@@ -37,16 +37,16 @@ Any other table with a `tenant_id` column stays outside RLS by name, on a list t
 
 A table with an `organization_id`, or a foreign key to a table with a `tenant_id`, carries a `tenant_id` of its own. Migration `99-verify` refuses one without it, unless a list names it with its reason, such as a user's sign-in that spans tenants. Your app names each of its own with its reason in `appTablesWithoutTenant`.
 
-Every product row has a tenant and a channel it sits directly in: the hierarchy rejects a product without a channel parent.
+Every product row has a tenant and a channel it sits directly in: the hierarchy refuses a product without a channel parent.
 
 ## Tenant helpers
 
-Product reads and writes run inside a tenant helper from `backend/src/db/tenant-context.ts`. The helper opens a transaction that names the tenant to the RLS policies. A protected read without one returns nothing, and a write without one is refused or touches no row. You pick a helper by what the work does:
+Product reads and writes run inside a tenant helper from `backend/src/db/tenant-transaction.ts`. The helper opens a transaction that names the tenant to the RLS policies. A protected read without one returns nothing, and a write without one is refused or touches no row. You pick a helper by what the work does:
 
 - `tenantRead` for a request's product reads.
-- `tenantContext` for a request's creates and updates.
+- `tenantWrite` for a request's creates and updates.
 - `tenantReadById` for work whose tenant no request input names: a job, a webhook, or a tenant read from a stored row, as notification fan-out does. A module imports it only from a file `biome.jsonc` lists.
-- `tenantContextById`, its read-write sibling, for a scheduled job that works one tenant's rows.
+- `tenantWriteById`, its read-write sibling, for a scheduled job that works one tenant's rows.
 - `tenantRead` with an `organizationId` for a route without `tenantGuard`. It opens that organization's tenant only for an actor bound there or a system admin, and answers 404 otherwise.
 
 Pass `includeDeleted` to reach tombstones too. Keep all database work inside the callback. A helper called inside a tenant transaction for the same tenant joins it as a savepoint. One for another tenant is refused, and so is one inside a transaction no tenant helper opened, such as a `writeTransaction`.
@@ -63,7 +63,7 @@ The policy works beside guards, foreign keys and triggers:
 | --- | --- | --- |
 | Actor may perform the action | Guards and the permission engine | Every mutation path must call them |
 | Initial tenant and organization | The server derives them from the guarded context, and the policy refuses a row of another tenant | The policy trusts the tenant the transaction names |
-| Update or delete targets | The operation's query uses guarded ids and channel scope, and the policy keeps the statement inside its tenant | Channel scope inside a tenant is the application's |
+| Update or delete targets | The operation's query uses guarded ids and channel filters, and the policy keeps the statement inside its tenant | Which channels inside a tenant it reaches is the application's to decide |
 | Tenant and organization agree | A composite `(tenant_id, organization_id)` foreign key on product and membership tables. A tenant holds one organization, for good: RLS keeps organizations apart only through it, and `99-verify` refuses a database without the unique key on `organizations.tenant_id`. | Does not authorize the actor |
 | A channel reference stays in its tenant | A composite `(tenant_id, <channel>_id)` foreign key on every column that names a channel below the organization: product ancestors, a channel's own ancestors, and the membership, invitation and LTI channel columns. On those four tables a check ties `channel_id` to the id column of its `channel_type`. | Host id arrays and other polymorphic ids (`entity_id`, the `channel_id` of a notification) are not covered. A null id is not checked. |
 | Product identity cannot move | A trigger makes `tenant_id` and `organization_id` immutable after insert, keeps a tombstone once it is written, and keeps the bucket and every stored file key of a row that stores files | Does not validate the insert. An ancestor below the organization may change, inside the tenant. |
@@ -80,7 +80,7 @@ Requests run as a role that RLS binds. Work that must see every tenant, such as 
 | `yjs_role` | Enforced on product and collaborative-document tables | The Yjs relay: it writes only its documents, their update log and its rate limits, and reads the rows that authorize an editor |
 | `admin_role` | Bypassed as table owner | Migrations, seeds, the nightly retention job, the removal of a due tenant, and CDC replication or stamping |
 
-A system admin of the app is not `admin_role`: their requests use the runtime connection and normal request scope.
+A system admin of the app is not `admin_role`: their requests use the runtime connection like any other request.
 
 The admin connection serves no request: `getAdminDb()` throws inside one, and Biome refuses its import in `backend/src` outside the files `biome.jsonc` lists. A public read runs under `publicTenantRead` on the runtime connection. You can leave the admin connection out of an API that runs no migrations, seeds or retention.
 
@@ -94,7 +94,7 @@ A tenant's `kind` says what it is for, and you set in `appConfig.tenantKinds` wh
 
 A tenant keeps the kind it was created with: the database refuses a change. Self-serve creation makes a `live` tenant, and a seed or a test run inserts a `test` one.
 
-A demo holds one [anonymous account](./ANONYMOUS_SESSIONS.md), admin of the tenant's organization. Your app fills it with content through its `onDemoCreated` hooks. It expires after `retention.demoTenantDays`. A demo invites no one: an invitation would mail third parties.
+A demo holds one [anonymous account](./ANONYMOUS_SESSIONS.md), admin of the tenant's organization. Your app fills it with content through its `onDemoCreated` hooks. It expires after `retention.demoTenantDays`. A demo invites no one: an invitation would email third parties.
 
 ## Tenant lifecycle
 

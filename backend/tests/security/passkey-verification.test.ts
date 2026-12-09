@@ -5,7 +5,7 @@ import { type PasskeyAssertion, type SoftwarePasskey, softwarePasskey } from '..
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, passkeyChallenge, passkeySignIn, passkeysOf } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 /** A passkey response that fails verification answers 401: the sign-in limiter counts only 401, 403 and 404. */
 describe('Passkey verification', () => {

@@ -19,7 +19,7 @@ type MemberItem = { id: string; counts?: Counts };
 /** Under the runtime role (`pnpm test:core:runtime`) a count read without the request's tenant sees no rows. */
 describe('member counts (include=counts)', async () => {
   const call = await createAppClient();
-  const statType = appConfig.memberStatProductTypes[0];
+  const statType = appConfig.memberCountProductTypes[0];
   const authored = 3;
   let tenant: TestTenant;
   let memberId: string;

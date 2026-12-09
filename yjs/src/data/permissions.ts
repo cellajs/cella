@@ -10,7 +10,7 @@ import {
   rowToCheck,
   toColumnName,
   toTableName,
-  type YjsDocScope,
+  type YjsDocRef,
 } from 'shared';
 import { channelTables } from '#/db/channel-tables.app';
 import type { Tx } from '#/db/create-connection';
@@ -26,7 +26,7 @@ async function findMemberships(tx: Tx, { userId, tenantId }: { userId: string; t
     .where(and(eq(membershipsTable.userId, userId), eq(membershipsTable.tenantId, tenantId)));
 }
 
-type EntityScopeRow = Partial<ChannelIdColumns> & {
+type EntityRow = Partial<ChannelIdColumns> & {
   id: string;
   tenantId: string;
   organizationId: string;
@@ -34,8 +34,8 @@ type EntityScopeRow = Partial<ChannelIdColumns> & {
   deletedAt?: Date | null;
 };
 
-/** The row's scope and ownership columns; null when the table has no `id` column or no such row exists. */
-async function findEntityScope(tx: Tx, entityType: ProductEntityType, entityId: string): Promise<EntityScopeRow | null> {
+/** The row's tenant, channel and ownership columns; null when the table has no `id` column or no such row exists. */
+async function findEntityRow(tx: Tx, entityType: ProductEntityType, entityId: string): Promise<EntityRow | null> {
   const table = toTableName(entityType);
   const existing = await getTableColumnNames({ var: { db: tx } }, { table });
   if (!existing.has('id')) return null;
@@ -51,14 +51,12 @@ async function findEntityScope(tx: Tx, entityType: ProductEntityType, entityId: 
   const selectKeys = [...new Set(['id', 'tenantId', 'organizationId', ...candidateKeys.filter((key) => existing.has(toColumnName(key)))])];
 
   const projection = selectKeys.map((key) => `"${toColumnName(key)}" AS "${key}"`).join(', ');
-  const { rows } = await tx.execute<EntityScopeRow>(
-    sql`SELECT ${sql.raw(projection)} FROM ${sql.raw(`"${table}"`)} WHERE "id" = ${entityId} LIMIT 1`,
-  );
+  const { rows } = await tx.execute<EntityRow>(sql`SELECT ${sql.raw(projection)} FROM ${sql.raw(`"${table}"`)} WHERE "id" = ${entityId} LIMIT 1`);
   return rows[0] ?? null;
 }
 
 /** Whether a channel the row is homed in or below is archived. The organization never is. */
-async function isUnderArchive(tx: Tx, entityType: ProductEntityType, entity: EntityScopeRow): Promise<boolean> {
+async function isUnderArchive(tx: Tx, entityType: ProductEntityType, entity: EntityRow): Promise<boolean> {
   for (const ancestor of hierarchy.resolveNonNullAncestors(entityType, entity)) {
     if (ancestor.id === entity.organizationId) continue;
     const { rows } = await tx.execute<{ archived: boolean }>(
@@ -69,22 +67,22 @@ async function isUnderArchive(tx: Tx, entityType: ProductEntityType, entity: Ent
   return false;
 }
 
-/** A socket's verdict: the document's scope read from its entity row, `denied` (close 4003) or `deleted` (4410). */
-export type DocumentAuthorization = { scope: YjsDocScope } | 'denied' | 'deleted';
+/** A socket's verdict: the document read from its entity row, `denied` (close 4003) or `deleted` (4410). */
+export type DocumentAuthorization = { doc: YjsDocRef } | 'denied' | 'deleted';
 
 /**
- * Authorizes an edit like `getValidProduct(update)` does; the document's scope comes from the row, never the token.
+ * Authorizes an edit like `getValidProduct(update)` does; the document's tenant and organization come from the row, never the token.
  * A user who may not update the row gets `denied`, also for a soft-deleted row.
  * A row missing in the token's tenant gets `deleted`: the token proves the user could update it within its lifetime.
  * @throws MissingAncestorError if the resolved entity is missing a required ancestor id.
  */
-export async function authorizeDocument(userId: string, requested: YjsDocScope): Promise<DocumentAuthorization> {
+export async function authorizeDocument(userId: string, requested: YjsDocRef): Promise<DocumentAuthorization> {
   const { entityType } = requested;
   return withRlsTx(
     requested.tenantId,
     async (tx): Promise<DocumentAuthorization> => {
       const [entity, memberships] = await Promise.all([
-        findEntityScope(tx, entityType, requested.entityId),
+        findEntityRow(tx, entityType, requested.entityId),
         findMemberships(tx, { userId, tenantId: requested.tenantId }),
       ]);
 
@@ -99,12 +97,12 @@ export async function authorizeDocument(userId: string, requested: YjsDocScope):
       // The row itself goes in as `fields`: without it, every row-derived grant ('own') fails closed.
       const row = rowToCheck(entityType, entity);
 
-      // Collaborative editing confers no system-admin bypass, matching the backend materialize endpoint.
+      // Collaborative editing confers no system-admin bypass, matching the backend's materialize route.
       const { allowed } = checkAccess({ actorId: userId, isSystemAdmin: false, bindings: memberships, scopes: null }, 'update', row);
       if (!allowed) return 'denied';
       if (entity.deletedAt) return 'deleted';
 
-      return { scope: { entityType, entityId: entity.id, tenantId: entity.tenantId, organizationId: entity.organizationId } };
+      return { doc: { entityType, entityId: entity.id, tenantId: entity.tenantId, organizationId: entity.organizationId } };
     },
     { includeDeleted: true },
   );

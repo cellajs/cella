@@ -1,7 +1,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
 import { getSsoEntryOp } from '#/modules/auth/flows/sso/operations/get-sso-entry';
-import { handleSsoCallback } from '#/modules/auth/flows/sso/operations/sso-callback';
+import { finishSso } from '#/modules/auth/flows/sso/operations/sso-callback';
 import { sendSsoRecoveryLinkOp } from '#/modules/auth/flows/sso/operations/sso-recovery';
 import { startSso } from '#/modules/auth/flows/sso/operations/start-sso';
 import { authSsoRoutes } from '#/modules/auth/flows/sso/sso-routes';
@@ -14,7 +14,7 @@ app.openapi(authSsoRoutes.startSso, (ctx) => startSso(ctx, { connectionId: ctx.r
 
 app.openapi(authSsoRoutes.startSsoFederation, (ctx) => startSso(ctx, { federation: ctx.req.valid('param').federation }));
 
-app.openapi(authSsoRoutes.ssoCallback, (ctx) => handleSsoCallback(ctx));
+app.openapi(authSsoRoutes.ssoCallback, (ctx) => finishSso(ctx));
 
 app.openapi(authSsoRoutes.sendSsoRecoveryLink, async (ctx) => ctx.json(await sendSsoRecoveryLinkOp(ctx), 200));
 

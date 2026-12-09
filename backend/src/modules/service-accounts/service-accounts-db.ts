@@ -13,7 +13,7 @@ export const serviceAccountStatuses = ['pending', 'active', 'disabled'] as const
 
 /**
  * The actor an API key runs as; disabled, never deleted, except an installed LTI tool's, deleted with its registration.
- * Outside RLS: the machine guard resolves an account before any tenant context exists.
+ * Outside RLS: `machineGuard` resolves an account before any tenant context exists.
  */
 export const serviceAccountsTable = snakeCase.table(
   'service_accounts',

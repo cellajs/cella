@@ -2,8 +2,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { isSpanContextValid, trace } from '@opentelemetry/api';
 import type { Context } from 'hono';
 import type { Env } from '#/core/context';
-import { deviceInfo } from '#/lib/device-info';
 import { lookupIp } from '#/lib/geoip';
+import { requestDevice } from '#/lib/request-device';
 import type { ActivityContext, WriteContext } from '#/modules/activities/activity-messages';
 import { getIp } from '#/utils/get-ip';
 import { hashIpForUser, hashSubnet } from '#/utils/hash-pii';
@@ -35,7 +35,7 @@ const requestOrigin = async (ctx: Context<Env>, actorId: string | null): Promise
   ipLookups.set(ctx, lookup);
   const { regionCode, asn } = await lookup;
   const subnet = rawIp ? toSubnet(rawIp) : null;
-  const { browser, os } = deviceInfo(ctx);
+  const { browser, os } = requestDevice(ctx);
   return {
     ipHash: rawIp && actorId ? hashIpForUser(rawIp, actorId) : undefined,
     ipSubnetHash: subnet ? hashSubnet(subnet) : undefined,

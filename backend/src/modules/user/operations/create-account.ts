@@ -21,7 +21,7 @@ interface CreateAccountOpts {
 }
 
 /**
- * Creates an account with its email row for a proven inbox, in the caller's transaction.
+ * Creates an account with its email row for a proven inbox, in the enclosing transaction.
  * No path creates an account without a proof: an unproven account would hold its address hostage for good.
  * @throws AppError 409 `email_exists` when the address is taken.
  */

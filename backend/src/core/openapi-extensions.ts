@@ -40,7 +40,7 @@ const extensionMap = {
     kind: 'middleware',
   },
   'x-rate-limiter': { id: 'xRateLimiter', description: 'Rate limiting rules applied to the endpoint', required: false, kind: 'middleware' },
-  'x-tool': { id: 'xTool', description: 'MCP tool registration metadata', required: false, kind: 'metadata' },
+  'x-mcp-tool': { id: 'xMcpTool', description: 'MCP tool registration metadata', required: false, kind: 'metadata' },
 } as const satisfies Record<string, ExtensionMetadata>;
 
 export type ExtensionType = keyof typeof extensionMap;
@@ -73,7 +73,7 @@ export type ExtensionValueMetadata = { name?: string; description: string; polic
 type ExtensionEntry = { key: string; id: string; description: string; values?: Record<string, ExtensionValueMetadata> };
 
 /** A route opts in as an MCP tool by carrying this; the input schema derives from the route's `request`. */
-export type XTool = {
+export type XMcpTool = {
   /** What the tool does, written for a model */
   description: string;
   /** A hint in `_meta`; the standard annotations follow from the method. */
@@ -89,7 +89,7 @@ export const toolAction = (method: string): EntityActionType => (method.toUpperC
 export type XRouteProps = {
   /**
    * The scope an API key or access token needs, or any one of a list; `scopeGuard` refuses a key or token without one.
-   * A route a key or token reaches fails at load without `xScope`, except an MCP tool route, scoped by `xTool`.
+   * A route a key or token reaches fails at load without `xScope`, except an MCP tool route, scoped by `xMcpTool`.
    */
   xScope?: AccessScope | readonly AccessScope[];
   /** The config switch the route belongs to; `createXRoute` refuses the route while it is off, before its guards. */
@@ -100,7 +100,7 @@ export type XRouteProps = {
   /** Runs after the guards and may answer ahead of the limiter. */
   xCache?: MiddlewareArray;
   xRateLimiter?: MiddlewareArray;
-  xTool?: XTool;
+  xMcpTool?: XMcpTool;
 };
 
 export type ExtensionPropId = keyof XRouteProps;
@@ -111,7 +111,7 @@ export const collectExtensionMiddleware = (config: XRouteProps): XMiddlewareHand
     .filter((extension) => extension.kind === 'middleware')
     .flatMap(({ id }) => config[id] ?? []);
 
-/** The metadata extensions a route declares, under their spec keys (`xTool` as `x-tool`). */
+/** The metadata extensions a route declares, under their spec keys (`xMcpTool` as `x-mcp-tool`). */
 export const createMetadataExtensions = (config: XRouteProps): Record<string, unknown> =>
   Object.fromEntries(
     Object.entries(extensionMap)

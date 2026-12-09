@@ -26,13 +26,13 @@ describe('appConfig service endpoints', () => {
     const appConfig = await loadAppConfig({ APP_MODE: 'production' });
     const { origin } = appConfig;
     expect(appConfig.frontendUrl).toBe(origin);
-    expect(appConfig.backendUrl).toBe(`${origin}/api`);
-    expect(appConfig.backendAuthUrl).toBe(`${origin}/api/auth`);
+    expect(appConfig.apiUrl).toBe(`${origin}/api`);
+    expect(appConfig.apiAuthUrl).toBe(`${origin}/api/auth`);
     expect(appConfig.yjsUrl).toBe(`${origin.replace('https', 'wss')}/yjs`);
     expect(appConfig.mcpUrl).toBe(`${origin}/mcp`);
     expect(appConfig.oauthUrl).toBe(`${origin}/oauth`);
     expect(appConfig.services.frontend.publicUrl).toBe(appConfig.frontendUrl);
-    expect(appConfig.services.backend.publicUrl).toBe(appConfig.backendUrl);
+    expect(appConfig.services.backend.publicUrl).toBe(appConfig.apiUrl);
     expect(appConfig.services.yjs.publicUrl).toBe(appConfig.yjsUrl);
     expect(appConfig.services.mcp.publicUrl).toBe(appConfig.mcpUrl);
     expect('publicUrl' in appConfig.services.cdc).toBe(false);
@@ -137,7 +137,7 @@ describe('appConfig dev port offset', () => {
     expect(shifted.services.backend.port).toBe(base.services.backend.port + 100);
     expect(shifted.services.backend.internalPort).toBe(base.services.backend.internalPort + 100);
     expect(port(shifted.frontendUrl)).toBe(port(base.frontendUrl) + 100);
-    expect(port(shifted.backendUrl)).toBe(port(base.backendUrl) + 100);
+    expect(port(shifted.apiUrl)).toBe(port(base.apiUrl) + 100);
     expect(port(shifted.yjsUrl)).toBe(port(base.yjsUrl) + 100);
     expect(shifted.services.frontend.publicUrl).toBe(shifted.frontendUrl);
   });
@@ -147,8 +147,8 @@ describe('appConfig dev port offset', () => {
     process.env = { ...originalEnv, APP_ORIGIN: '', APP_MODE: 'development', DEV_PORT_OFFSET: '100' };
     vi.resetModules();
     const { appConfig, withConfiguredDevPorts } = await import('./app-config.ts');
-    expect(appConfig.backendUrl).not.toBe(base.backendUrl);
-    expect(withConfiguredDevPorts(`{"url":"${appConfig.backendUrl}"}`)).toBe(`{"url":"${base.backendUrl}"}`);
+    expect(appConfig.apiUrl).not.toBe(base.apiUrl);
+    expect(withConfiguredDevPorts(`{"url":"${appConfig.apiUrl}"}`)).toBe(`{"url":"${base.apiUrl}"}`);
   });
 
   it('leaves an env origin override and the other modes unshifted', async () => {

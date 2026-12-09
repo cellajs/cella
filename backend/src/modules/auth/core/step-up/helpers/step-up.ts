@@ -1,5 +1,5 @@
-import { isStrategyEnabled } from 'shared';
-import type { StepUpProof } from '#/modules/auth/core/strategies';
+import { isAuthMethodEnabled } from 'shared';
+import type { StepUpProof } from '#/modules/auth/core/auth-methods';
 import { TimeSpan } from '#/utils/time-span';
 
 /** What a user can offer to step up; `enroll` sets up a new factor and steps the session up with it. */
@@ -21,7 +21,7 @@ export const stepUpWindow = new TimeSpan(10, 'm');
 type Factor = Extract<StepUpMethod, 'passkey' | 'totp'>;
 
 /** The second-factor methods the app has on: a factor of another method counts for nothing. */
-export const countingFactorMethods = (): Factor[] => (['passkey', 'totp'] as const).filter((method) => isStrategyEnabled(method));
+export const countingFactorMethods = (): Factor[] => (['passkey', 'totp'] as const).filter((method) => isAuthMethodEnabled(method));
 
 export interface StepUpState {
   /** The session proved its user's presence within the window, well enough for the tier. */

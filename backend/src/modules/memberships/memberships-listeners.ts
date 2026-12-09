@@ -1,5 +1,5 @@
 import { appConfig, hierarchy } from 'shared';
-import { activityBus, getEventData } from '#/lib/activity-bus';
+import { activityBus, getEventRow } from '#/lib/activity-bus';
 import { endBroughtAlongMemberships } from '#/modules/memberships/operations/end-brought-along-memberships';
 import { log } from '#/utils/logger';
 
@@ -13,7 +13,7 @@ const endBroughtAlong = async (organizationId: string, userIds?: string[]) => {
 };
 
 activityBus.on('membership.deleted', async (event) => {
-  const membership = getEventData(event, 'membership');
+  const membership = getEventRow(event, 'membership');
   if (!membership || membership.channelType === 'organization') return;
   await endBroughtAlong(membership.organizationId, [membership.userId]);
 });

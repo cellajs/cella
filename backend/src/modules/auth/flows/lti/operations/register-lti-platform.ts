@@ -5,11 +5,11 @@ import type { DbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { constraintErrorType } from '#/lib/error';
-import { guardedFetch, parseJson, vetAddress } from '#/lib/guarded-fetch';
+import { guardedFetch, parseJson, requirePublicHost } from '#/lib/guarded-fetch';
 import { canvasMembers, ltiPlatformConfigurationMember } from '#/lib/lti-vocabulary';
 import { readHandoffToken, spendHandoffToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { mintConnectionKey } from '#/modules/auth/flows/lti/helpers/connection-key';
-import type { PlatformFetchOptions } from '#/modules/auth/flows/lti/helpers/platform-fetch';
+import type { PlatformFetchOpts } from '#/modules/auth/flows/lti/helpers/platform-fetch';
 import { ltiRegistrationRequest } from '#/modules/auth/flows/lti/helpers/registration-request';
 import {
   type LtiPlatformConfiguration,
@@ -19,7 +19,7 @@ import {
 } from '#/modules/auth/flows/lti/lti-schema';
 import { deleteConnection, findLtiConnectionByClient, insertConnection, updateConnection } from '#/modules/connections/connections-queries';
 import type { LtiConnectionConfig } from '#/modules/connections/connections-schema';
-import { requireLtiConnectionRoom } from '#/modules/connections/operations/require-lti-connection-room';
+import { requireLtiConnectionQuota } from '#/modules/connections/operations/require-lti-connection-quota';
 import { lockTenantQuota } from '#/modules/tenants/quota-lock';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { findTenant } from '#/modules/tenants/tenants-queries';
@@ -46,11 +46,11 @@ const isUnder = (url: URL, base: URL) => {
  * Refuses a configuration address the app would not contact, before any request to the platform.
  * @throws AppError 400 `lti_configuration_address_refused` naming the reason.
  */
-const vetConfigurationAddress = async (address: string, options: PlatformFetchOptions) => {
+const vetConfigurationAddress = async (address: string, options: PlatformFetchOpts) => {
   const refused = (reason: unknown) => new AppError(400, 'lti_configuration_address_refused', 'warn', { meta: { reason: String(reason) } });
   const configurationUrl = URL.canParse(address) ? new URL(address) : null;
   if (!configurationUrl || configurationUrl.hash) throw refused('address');
-  await vetAddress(address, options.resolve).catch((err) => {
+  await requirePublicHost(address, options.resolve).catch((err) => {
     throw err instanceof AppError ? refused(err.meta?.reason) : err;
   });
   return configurationUrl;
@@ -63,7 +63,7 @@ const platformUnreachable = (err: unknown) => {
   return new AppError(400, type, 'warn', { meta: { reason } });
 };
 
-const fetchPlatformConfiguration = async (configurationUrl: URL, options: PlatformFetchOptions) => {
+const fetchPlatformConfiguration = async (configurationUrl: URL, options: PlatformFetchOpts) => {
   const response = await guardedFetch(configurationUrl.href, { ...options, headers: { Accept: 'application/json' } });
   if (response.status !== 200) throw invalidConfiguration('status');
 
@@ -81,7 +81,7 @@ interface RegistrationCall {
   registrationToken: string | undefined;
 }
 
-const registerAtPlatform = async ({ configuration, connectionId, registrationToken }: RegistrationCall, options: PlatformFetchOptions) => {
+const registerAtPlatform = async ({ configuration, connectionId, registrationToken }: RegistrationCall, options: PlatformFetchOpts) => {
   const response = await guardedFetch(configuration.registration_endpoint, {
     ...options,
     method: 'POST',
@@ -109,7 +109,7 @@ const registerAtPlatform = async ({ configuration, connectionId, registrationTok
 const requireTenantRoom = async (ctx: DbContext, tenantId: string) => {
   const tenant = await findTenant(ctx, { where: eq(tenantsTable.id, tenantId) });
   if (!tenant) throw new AppError(401, 'lti-registration_not_found', 'warn');
-  await requireLtiConnectionRoom(ctx, tenant);
+  await requireLtiConnectionQuota(ctx, tenant);
 };
 
 /** The refusal of a client id already taken, else `err`; another tenant's connection that holds it stays unnamed. */
@@ -130,7 +130,7 @@ const takenClientIdRefusal = async (err: unknown, { tenantId, issuer, clientId }
  *   before the spend and `lti_connection_limit_link_used` after it; 409 `lti_platform_already_connected` or
  *   `lti_client_id_taken` (`takenClientIdRefusal`).
  */
-export const registerLtiPlatformOp = async (query: z.infer<typeof ltiRegisterQuerySchema>, options: PlatformFetchOptions = {}) => {
+export const registerLtiPlatformOp = async (query: z.infer<typeof ltiRegisterQuerySchema>, options: PlatformFetchOpts = {}) => {
   const kind = 'lti-registration';
   const link = await readHandoffToken({ kind, rawToken: query.link });
   // Without the quota lock, this check only spares the link; the check under the insert's lock decides.

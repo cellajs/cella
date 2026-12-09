@@ -5,7 +5,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 // Organizations sit outside RLS: the list a user gets is scoped by their memberships in the handler alone.
 describe('Defense-in-depth data isolation', async () => {

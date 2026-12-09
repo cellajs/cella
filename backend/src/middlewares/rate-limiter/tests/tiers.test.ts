@@ -9,11 +9,11 @@ import { memoryStores } from './memory-stores';
 
 // Undo the setup.ts mock: these tests drive the real middleware against in-memory stores.
 vi.unmock('#/middlewares/rate-limiter/core');
-vi.mock('#/middlewares/rate-limiter/helpers', async (importOriginal) => (await import('./memory-stores')).memoryStoresMock(importOriginal));
+vi.mock('#/middlewares/rate-limiter/buckets', async (importOriginal) => (await import('./memory-stores')).memoryStoresMock(importOriginal));
 vi.mock('#/modules/activities/record-security-event', () => ({ recordSecurityEvent: vi.fn(async () => {}), recordDenial: vi.fn() }));
 
 const { rateLimiter } = await import('#/middlewares/rate-limiter/core');
-const { checkRateLimitStatus, subjectSegment } = await import('#/middlewares/rate-limiter/helpers');
+const { checkRateLimitStatus, keyPartOf } = await import('#/middlewares/rate-limiter/buckets');
 const { appErrorHandler } = await import('#/lib/error');
 const { recordSecurityEvent } = await import('#/modules/activities/record-security-event');
 
@@ -40,12 +40,12 @@ describe('the buckets a failure budget counts in', () => {
       const route = guardedRoute(mode, json(401));
 
       await route.attempt('1.2.3.4');
-      expect(await counts(route.limiter, subjectSegment('ip', '1.2.3.4')), mode).toEqual([1, 1]);
+      expect(await counts(route.limiter, keyPartOf('ip', '1.2.3.4')), mode).toEqual([1, 1]);
       expect(memoryStores.has(`${route.limiter.keyPrefix}:slow`), mode).toBe(true);
 
       // Two addresses inside one /64 share both buckets.
       for (const ip of ['2001:db8:aaaa:bbbb::1', '2001:db8:aaaa:bbbb:ffff:0:0:2']) await route.attempt(ip);
-      expect(await counts(route.limiter, subjectSegment('ip', '2001:db8:aaaa:bbbb::1')), mode).toEqual([2, 2]);
+      expect(await counts(route.limiter, keyPartOf('ip', '2001:db8:aaaa:bbbb::1')), mode).toEqual([2, 2]);
     }
   });
 
@@ -72,7 +72,7 @@ describe('the buckets a failure budget counts in', () => {
       status = 200;
       expect((await route.attempt(ip)).status, mode).toBe(200);
 
-      expect(await counts(route.limiter, subjectSegment('ip', ip)), mode).toEqual([kept, 3]);
+      expect(await counts(route.limiter, keyPartOf('ip', ip)), mode).toEqual([kept, 3]);
     }
   });
 
@@ -95,7 +95,7 @@ describe('the buckets a failure budget counts in', () => {
     expect(refused.status).toBe(429);
     // Blocked for the 24-hour bucket's three hours; the hourly bucket, with room left, gave the attempt back.
     expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(3 * 60 * 60 - 60);
-    expect(await counts(route.limiter, subjectSegment('ip', ip))).toEqual([4, 100]);
+    expect(await counts(route.limiter, keyPartOf('ip', ip))).toEqual([4, 100]);
   });
 
   it('must not answer 500 via a bucket whose store fails; the attempt goes uncounted there', async () => {
@@ -105,7 +105,7 @@ describe('the buckets a failure budget counts in', () => {
     vi.spyOn(hourly.store, 'penalty').mockRejectedValueOnce(new Error('store unavailable'));
 
     expect((await route.attempt(ip)).status).toBe(401);
-    expect(await counts(route.limiter, subjectSegment('ip', ip))).toEqual([0, 1]);
+    expect(await counts(route.limiter, keyPartOf('ip', ip))).toEqual([0, 1]);
   });
 });
 
@@ -120,7 +120,7 @@ describe('rate limiter outcome behind a redirecting error', () => {
     const res = await route.attempt(ip);
     expect(res.status).toBe(302);
     expect(res.headers.get('location')).toContain('/error?error=invalid_token');
-    expect(await counts(route.limiter, subjectSegment('ip', ip))).toEqual([1, 1]);
+    expect(await counts(route.limiter, keyPartOf('ip', ip))).toEqual([1, 1]);
   });
 
   it('counts a failure answered as JSON the same way (positive control)', async () => {
@@ -130,7 +130,7 @@ describe('rate limiter outcome behind a redirecting error', () => {
     const ip = randomIp();
 
     expect((await route.attempt(ip)).status).toBe(404);
-    expect(await counts(route.limiter, subjectSegment('ip', ip))).toEqual([1, 1]);
+    expect(await counts(route.limiter, keyPartOf('ip', ip))).toEqual([1, 1]);
   });
 
   it('leaves a successful redirect uncounted', async () => {
@@ -138,7 +138,7 @@ describe('rate limiter outcome behind a redirecting error', () => {
     const ip = randomIp();
 
     expect((await route.attempt(ip)).status).toBe(302);
-    expect(await counts(route.limiter, subjectSegment('ip', ip))).toEqual([0, 0]);
+    expect(await counts(route.limiter, keyPartOf('ip', ip))).toEqual([0, 0]);
   });
 });
 
@@ -149,7 +149,7 @@ describe('rate limit status', () => {
     for (let attempt = 0; attempt <= budget.points; attempt++) await route.attempt(ip);
     expect((await route.attempt(ip)).status).toBe(429);
 
-    const status = await checkRateLimitStatus(route.limiter, subjectSegment('ip', ip));
+    const status = await checkRateLimitStatus(route.limiter, keyPartOf('ip', ip));
     expect(status.isLimited).toBe(true);
     expect(status.retryAfter).toBeGreaterThan(0);
     expect(status.retryAfter).toBeLessThanOrEqual(budget.blockDuration);
@@ -160,7 +160,7 @@ describe('rate limit status', () => {
     const ip = randomIp();
     for (let attempt = 0; attempt < 3; attempt++) expect((await route.attempt(ip)).status).toBe(200);
 
-    expect((await checkRateLimitStatus(route.limiter, subjectSegment('ip', ip))).isLimited).toBe(true);
+    expect((await checkRateLimitStatus(route.limiter, keyPartOf('ip', ip))).isLimited).toBe(true);
     expect(memoryStores.has(`${route.limiter.keyPrefix}:slow`)).toBe(false);
     expect((await route.attempt(ip)).status).toBe(429);
   });

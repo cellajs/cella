@@ -62,8 +62,8 @@ describe('System admin writes', async () => {
     const { data, response } = await call(batchDeleteUsers, { body: { ids: [otherAdmin.id, admin.id, user.id] }, headers });
 
     expect(response.status).toBe(200);
-    const { rejectedIds } = data as { rejectedIds: string[] };
-    expect(new Set(rejectedIds)).toEqual(new Set([otherAdmin.id, admin.id]));
+    const { refusedIds } = data as { refusedIds: string[] };
+    expect(new Set(refusedIds)).toEqual(new Set([otherAdmin.id, admin.id]));
     expect(await getUserByEmail(otherAdmin.email)).toHaveLength(1);
     expect(await getUserByEmail(admin.email)).toHaveLength(1);
     expect(await getUserByEmail(user.email)).toHaveLength(0);
@@ -84,7 +84,7 @@ describe('System admin writes', async () => {
   it('must not act as system admin for an account without a second factor, and asks it to enroll one', async () => {
     const admin = await createSystemAdminUser('no-factor-admin@security-test.com');
     await db.delete(passkeysTable).where(eq(passkeysTable.userId, admin.id));
-    const headers = { ...defaultHeaders, Cookie: await createTestSession(admin, { authStrategy: 'magic' }) };
+    const headers = { ...defaultHeaders, Cookie: await createTestSession(admin, { authMethod: 'magic' }) };
 
     expect((await call(getMe, { headers })).data).toMatchObject({ isSystemAdmin: false });
     const read = await call(listTenants, { headers });
@@ -99,7 +99,7 @@ describe('System admin factors', async () => {
 
   /** A thief's fresh session of `admin`, from a magic link or an SSO sign-in whose institution asserted MFA. */
   const liftedSession = async (admin: { id: string }, signIn: 'magic' | 'sso') => {
-    const { id, cookie } = await insertTestSession(admin, { authStrategy: 'magic', steppedUpVia: signIn === 'sso' ? 'sso' : undefined });
+    const { id, cookie } = await insertTestSession(admin, { authMethod: 'magic', steppedUpVia: signIn === 'sso' ? 'sso' : undefined });
     return asSession(id, cookie);
   };
 

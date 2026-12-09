@@ -1,7 +1,7 @@
 import { context, propagation, trace } from '@opentelemetry/api';
 import type { ReadableSpan } from '@opentelemetry/sdk-trace';
 import { createOtelSDK } from 'shared/telemetry/otel';
-import { backendSpanNames } from 'shared/telemetry/tracing';
+import { apiSpanNames } from 'shared/telemetry/tracing';
 import { collectingExporter } from 'shared/testing/telemetry';
 import { afterAll, describe, expect, it } from 'vitest';
 import { type ActivityEvent, activityBus } from '#/lib/activity-bus';
@@ -27,7 +27,7 @@ describe('activity bus receive span', () => {
     activityBus.emit(eventWith(null));
     await otel.shutdown();
 
-    const [joined, alone] = exported.filter((span) => span.name === backendSpanNames.activityBusReceive);
+    const [joined, alone] = exported.filter((span) => span.name === apiSpanNames.activityBusReceive);
     expect(joined?.spanContext().traceId).toBe(sender.traceId);
     expect(joined?.parentSpanContext?.spanId).toBe(sender.spanId);
     // Positive control: a message without a context starts a trace of its own.

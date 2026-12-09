@@ -57,7 +57,7 @@ export function validateJobDeclarations(
  * Creates missing queues and updates existing ones, dead-letter targets first: pg-boss requires a target to exist.
  * Runs as the table owner: a partitioned queue creates a table, which the runtime role may not.
  */
-export async function ensureQueues(boss: PgBoss): Promise<void> {
+export async function createQueues(boss: PgBoss): Promise<void> {
   const queues = declaredQueues();
   const existing = new Map((await boss.getQueues()).map((queue) => [queue.name, queue]));
   const ordered = [...queues.filter((queue) => !queue.options.deadLetter), ...queues.filter((queue) => queue.options.deadLetter)];

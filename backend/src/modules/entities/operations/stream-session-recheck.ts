@@ -1,7 +1,7 @@
 import { baseDb } from '#/db/db';
 import { admitUserMemberships, sessionMemberships } from '#/middlewares/guard/admitted-bindings';
 import { findSessionStates, findSystemPowerHolders, sessionRefusal } from '#/modules/auth/core';
-import type { StreamSubscriber } from '#/modules/entities/helpers/dispatch-to-stream';
+import type { StreamSubscriber } from '#/modules/entities/helpers/send-to-stream';
 import { closeStreams, type EndingReason } from '#/modules/entities/helpers/session-streams';
 import { streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
@@ -34,7 +34,7 @@ function staleSessionReason(subscriber: StreamSubscriber, session: SessionState 
 
 /** The memberships the stream's session acts with now, admitted as `userGuard` admits a request's. */
 async function admittedMemberships(subscriber: StreamSubscriber, session: SessionState, held: HeldMembership[]) {
-  const person = { id: subscriber.userId, authStrategy: session.authStrategy, connectionId: session.connectionId };
+  const person = { id: subscriber.userId, authMethod: session.authMethod, connectionId: session.connectionId };
   return admitUserMemberships(dbCtx, { person, isSystemAdmin: subscriber.isSystemAdmin }, sessionMemberships(held, session));
 }
 
@@ -110,7 +110,7 @@ export async function recheckStreamSessions(): Promise<void> {
 }
 
 /** Starts the recheck with the first open stream; it stops once no stream is open. Idempotent. */
-export function ensureStreamSessionRecheck(): void {
+export function startStreamSessionRecheck(): void {
   if (recheckTimer) return;
   recheckTimer = setInterval(() => {
     if (streamSubscriberManager.size === 0) {

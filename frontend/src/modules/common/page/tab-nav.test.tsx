@@ -8,22 +8,22 @@ const fakeRoute = (over: Record<string, unknown>) => ({ children: [], options: {
 const routesById: Record<string, unknown> = {};
 vi.mock('~/routes/-router-instance', () => ({ getRouter: () => ({ routesById }) }));
 
-import { assumeNoSurfaces } from 'shared/testing/surfaces';
+import { assumeNoArrangements } from 'shared/testing/arrangements';
 import type { TKey } from '~/lib/i18n-locales';
 import { defineFrontendModule } from '~/lib/module';
-import type { ResolvePlacementOptions } from '~/lib/placements';
+import type { ResolveRowHomeOptions } from '~/lib/placements';
 import { guardNavTabs, navTabRedirectTarget, resolveChannelTabs } from '~/modules/common/page/tab-nav';
 
 // Fixtures use synthetic labels that are not real translation keys.
 const key = (s: string) => s as TKey;
 
-assumeNoSurfaces();
+assumeNoArrangements();
 
 // Tools register once (the registry is process-global); tests re-seed only the routes.
 defineFrontendModule({
   name: 'test-tabs',
-  owner: 'app',
-  scope: ['frontend'],
+  maintainer: 'app',
+  packages: ['frontend'],
   description: 'Registry tab test module.',
   tools: [{ slot: 'organization.tabs', id: 'reports', label: key('c:reports'), order: 15, render: () => null }],
 });
@@ -52,7 +52,7 @@ describe('guardNavTabs forwards bare-parent and disabled-tab navigations in befo
   type Match = { routeId: string; fullPath: string; params: unknown };
 
   /** The thrown redirect's options; undefined when the guard passes. */
-  function runGuard(matches: Match[], options?: Pick<ResolvePlacementOptions, 'slotConfig' | 'grants'>) {
+  function runGuard(matches: Match[], options?: Pick<ResolveRowHomeOptions, 'slotConfig' | 'grants'>) {
     try {
       guardNavTabs(matches, '/org', options);
     } catch (thrown) {

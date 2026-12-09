@@ -54,8 +54,8 @@ const sendInvite = () =>
     { email: 'emily@example.test', lng: 'en', name: 'Emily', memberInviteLink: 'https://app.example.test/acme' },
   ]);
 
-describe('request details in mail', () => {
-  it('show where a request came from only in mail about something done as the recipient', async () => {
+describe('request details in email', () => {
+  it('show where a request came from only in email about something done as the recipient', async () => {
     const bodies = captureSends();
 
     await inRequest(async () => {

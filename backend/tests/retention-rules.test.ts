@@ -141,8 +141,8 @@ describe('apply_retention() row rules', () => {
       removed: [requests.oldContact, requests.oldWaitlist, requests.oldInfo],
     });
 
-    type InvitationAt = { at?: Date; mailedAt?: Date; updatedAt?: Date };
-    const invitation = async (status: 'held' | 'pending' | 'declined', { at, mailedAt, updatedAt }: InvitationAt = {}) => {
+    type InvitationAt = { at?: Date; emailedAt?: Date; updatedAt?: Date };
+    const invitation = async (status: 'held' | 'pending' | 'declined', { at, emailedAt, updatedAt }: InvitationAt = {}) => {
       const id = generateId();
       await db.insert(invitationsTable).values({
         id,
@@ -157,7 +157,7 @@ describe('apply_retention() row rules', () => {
         declinedAt: status === 'declined' ? (at?.toISOString() ?? null) : null,
         createdBy: user.id,
         createdAt: ago(1000).toISOString(),
-        mailedAt: mailedAt?.toISOString() ?? null,
+        emailedAt: emailedAt?.toISOString() ?? null,
         ...(updatedAt && { updatedAt: updatedAt.toISOString(), updatedBy: user.id }),
       });
       return id;
@@ -166,15 +166,15 @@ describe('apply_retention() row rules', () => {
       declinedPastHold: await invitation('declined', { at: outside(retention.declinedInvitationHoldDays) }),
       declinedInHold: await invitation('declined', { at: inside(retention.declinedInvitationHoldDays) }),
       // A manager's resend stamps `updatedAt` and extends the invitation; an invitee's resend extends nothing.
-      resentFromLink: await invitation('pending', { at: outside(retention.invitationDays), mailedAt: inside(retention.invitationDays) }),
+      resentFromLink: await invitation('pending', { at: outside(retention.invitationDays), emailedAt: inside(retention.invitationDays) }),
       resentByManager: await invitation('pending', {
         at: outside(retention.invitationDays),
-        mailedAt: inside(retention.invitationDays),
+        emailedAt: inside(retention.invitationDays),
         updatedAt: inside(retention.invitationDays),
       }),
       // Created long ago in a draft and released by a recent publish.
       releasedRecently: await invitation('pending', { at: inside(retention.invitationDays) }),
-      neverMailed: await invitation('pending'),
+      neverEmailed: await invitation('pending'),
       held: await invitation('held'),
     };
     cases.push({
@@ -184,7 +184,7 @@ describe('apply_retention() row rules', () => {
           (row) => row.id,
         ),
       kept: [invitations.declinedInHold, invitations.releasedRecently, invitations.resentByManager, invitations.held],
-      removed: [invitations.declinedPastHold, invitations.resentFromLink, invitations.neverMailed],
+      removed: [invitations.declinedPastHold, invitations.resentFromLink, invitations.neverEmailed],
     });
 
     // `newest` holds the latest seq and still goes: a rebuild that regresses the counter moves the generation.

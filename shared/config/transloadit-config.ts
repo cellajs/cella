@@ -136,7 +136,7 @@ const attachment = {
 };
 
 /**
- * Newsletter images: email clients load them from the public bucket. JPEG for mail clients, never enlarged, and only a
+ * Newsletter images: email clients load them from the public bucket. JPEG for email clients, never enlarged, and only a
  * system admin gets a token for them.
  */
 const newsletter = {
@@ -149,7 +149,7 @@ const newsletter = {
 };
 
 /**
- * Transloadit pipelines per upload template. `publicBucket` decides where the backend lets a template store: `true`
+ * Transloadit pipelines per upload template. `publicBucket` decides where the API lets a template store: `true`
  * writes public-read objects to the public bucket, for what the app shows publicly by design (avatars, logos,
  * banners, newsletter images); anything else stays private. A public template exports only images it re-encoded,
  * never `:original`. `systemAdminOnly` templates store under the system prefix, outside every organization.

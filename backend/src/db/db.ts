@@ -31,7 +31,7 @@ const createNoDbStub = (): DB =>
     },
   });
 
-/** The runtime pool (RLS-subject `runtime_role`): every request handler and worker query goes through this. */
+/** The runtime pool (RLS-subject `runtime_role`): every request handler and service query goes through this. */
 export const baseDb: DB = env.NODB ? createNoDbStub() : connect(env.DATABASE_URL, env.DATABASE_POOL_MAX, { clientDeadlineMs });
 
 /** Waiting clients relative to pool size (0 = idle, 1 or more = queueing). */
@@ -60,7 +60,7 @@ let adminConnection: DB | undefined;
  * The table owner's pool, which bypasses RLS; a public read in a request goes through `publicTenantRead`.
  * Call it at the point of use, never at module scope: an API without in-process jobs may lack `DATABASE_ADMIN_URL`.
  * Biome refuses its import in `backend/src` outside the files of the owner override in `biome.jsonc`.
- * @param purpose - Names the caller in the error thrown.
+ * @param purpose - Names the calling code in the error thrown.
  * @throws Inside a request (`ambientRequest`), with NODB set, or without `DATABASE_ADMIN_URL`.
  */
 export const getAdminDb = (purpose: string): DB => {

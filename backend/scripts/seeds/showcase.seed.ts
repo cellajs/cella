@@ -12,7 +12,7 @@ import { env } from '#/env';
 import { mockUuid, setMockContext, withFakerSeed } from '#/mocks';
 import { actorsTable } from '#/modules/actors/actors-db';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
-import { type AttachmentSeedPlacement, seedAttachmentPlacements } from '#/modules/attachment/attachment-placement.app';
+import { type AttachmentSeedHome, seedAttachmentHomes } from '#/modules/attachment/attachment-seed-homes.app';
 import { passkeysTable } from '#/modules/auth/flows/passkeys/passkeys-db';
 import { insertTotp } from '#/modules/auth/flows/totps/totps-queries';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
@@ -184,7 +184,7 @@ const planOrganization = (org: ShowcaseOrganization, adminOrder: number) =>
     return { org, organization, channel, createdAt, adminMembership, members: [...people, ...generated] };
   });
 
-const planAttachments = (org: ShowcaseOrganization, homes: AttachmentSeedPlacement[], creatorIds: string[], createdAt: string) =>
+const planAttachments = (org: ShowcaseOrganization, homes: AttachmentSeedHome[], creatorIds: string[], createdAt: string) =>
   withFakerSeed(`showcase:${org.name}:attachments`, () =>
     Array.from({ length: org.attachments }, (_, i) =>
       seedAttachmentRecord(
@@ -268,7 +268,7 @@ export const showcaseSeed = async () => {
   await seedAppShowcase({ adminId, organizations: seeded });
 
   for (const { org, channel, createdAt, adminMembership, members } of seeded) {
-    const homes = await seedAttachmentPlacements(db, [channel]);
+    const homes = await seedAttachmentHomes(db, [channel]);
     if (!homes.length) continue;
     const records = planAttachments(
       org,

@@ -246,7 +246,7 @@ The link unfurls in a chat with the title, description and image of the row's vi
 
 That page takes the code from its address's fragment, which no server receives, and shows the view the type's frontend module registers. It reads the row's visitor view with the code, and signs the row's own files: the row itself when it is an attachment, and the attachments that are part of it. A row id without its code opens nothing, and a session adds nothing to what a visitor reads.
 
-A file link signed under a share lives 15 minutes at most, and never past the share's end date. One signed just before `~unshare` or a delete opens its file until it expires.
+A file URL signed under a share lives 15 minutes at most, and never past the share's end date. One signed just before `~unshare` or a delete opens its file until it expires.
 
 ### Drafts
 
@@ -313,9 +313,9 @@ A channel's tabs ask the same question before a tab loads: `guardNavTabs` sends 
 | --- | --- | --- | --- |
 | Guard chain | [Guards](#guards) | Who acts, and whether they are in the tenant and the organization. Never consults the policy matrix. | 4xx before the handler ([Refusals](#refusals)) |
 | Single row | `getValidProduct`, `getValidChannel` | Loads the row, checks it is in the request's tenant and organization, runs the permission engine | 404 for a row the caller may not read, 403 for a denied action on one it reads |
-| Create and move | `resolvePlacement` | No row exists in the home yet. The home channel is read as the caller's actor, past a key's access scopes, and the create check runs on the row as placed there | 404 for a home the caller may not read, 403 for a denied create in one it reads |
-| Bulk | `splitByPermission` | The single-row checks for every id | Rejected ids listed, a row a batch update's write refuses with 403 among them. 403 only when nothing is allowed |
-| Product list | `listedProductsWhere`, `ownDraftsWhere` | The engine's read grants as SQL, inside the request's tenant and organization and bound to no host ([The grants a list reads](#the-grants-a-list-reads)). Never loads rows to reject them | An empty list |
+| Create and move | `resolveRowHome` | No row exists in the home yet. The home channel is read as the caller's actor, past a key's access scopes, and the create check runs on the row as placed there | 404 for a home the caller may not read, 403 for a denied create in one it reads |
+| Bulk | `splitByPermission` | The single-row checks for every id | Refused ids listed, a row a batch update's write refuses with 403 among them. 403 only when nothing is allowed |
+| Product list | `listedProductsWhere`, `ownDraftsWhere` | The engine's read grants as SQL, inside the request's tenant and organization and bound to no host ([The grants a list reads](#the-grants-a-list-reads)). Never loads rows to filter them | An empty list |
 | Channel list | `readableChannelsWhere` | The engine's read grants as SQL, inside the request's tenant where it has one, published or a draft the caller reads | An empty list |
 | Rows of one host | `boundRowsWhere` | The host's single-row read, then the published rows bound to it | 404 for a host the caller may not read |
 | SSE dispatch | `accessDecisions` | One `checkAccessPerActor` per change or signal over the organization's subscribers | No frame. A change sent too wide leaks data because announced rows are fetchable |
@@ -341,7 +341,7 @@ Organization content runs behind `[userGuard, tenantGuard, orgGuard]`. Where an 
 | --- | --- | --- |
 | `publicGuard` | Anyone, with no actor | Nothing |
 | `userGuard` | A session cookie: the signed-in user. The actor's bindings leave out a tenant whose sign-in policy refuses the session | 401 |
-| `serviceGuard` | An API key or an access token other than an installed LTI tool's, masked by its scopes, never a system admin | 401; 403 from a browser origin |
+| `machineGuard` | An API key or an access token other than an installed LTI tool's, masked by its scopes, never a system admin | 401; 403 from a browser origin |
 | `tokenGuard` | An access token other than an installed LTI tool's, for the MCP face | 401 |
 | `ltiToolGuard` | An installed LTI tool's access token alone, with the binding its tab that opens implies in exactly the channel in the path ([LTI](./LTI.md#serving-members)) | 401 |
 | `actorGuard` | Any of the three proofs | 401, 403 |
@@ -362,7 +362,7 @@ The members an answer names beside its type, such as `resource`, are top-level m
 | --- | --- | --- |
 | The tenant: missing, inactive, none of the actor's, or not an API key's tenant | 403 `forbidden`, `resource: 'tenant'` | A tenant id is no secret: every member knows it, and the one answer only says "not yours" |
 | Anything under a tenant the caller may not read, missing and unreadable alike: an organization the tenant does not hold, a channel or product, a home channel named in a list query or a create, an invitation | 404 `not_found` with `entityType` | A 403 would confirm the id. A key or token without the scope of a type the route reaches beyond its own reads it as missing too, except the home a create names |
-| An action denied on a row the caller reads, a create the placement denies, or a bulk call where nothing is allowed | 403 `forbidden`, `entityType` | The caller already knows the row |
+| An action denied on a row the caller reads, a create its home denies, or a bulk call where nothing is allowed | 403 `forbidden`, `entityType` | The caller already knows the row |
 | A key or token whose scopes cover none of those the route declares | 403 `forbidden`, `reason: 'insufficient_scope'`, `scope` | The answer confirms no id: the refusal comes before any row is read |
 | A channel's members or invitations, or an invite, for a caller whose roles do not read that channel's people | 403 `forbidden`, `entityType: 'user'` | The caller reads the channel: the answer names what it may not read |
 | A write in an archived channel, or into one | 403 `channel_archived` with `entityType` | The caller reads the channel, so the answer names the state that refuses, not the id |
@@ -376,7 +376,7 @@ The members an answer names beside its type, such as `resource`, are top-level m
 | An address the provider verified, or a provider account, that another account holds | 409 `oauth_email_exists`, `oauth_conflict` or `oauth_wrong_email` | The caller's state, not a fault of the app. An unverified address answers as a free one, so the answer tells nobody whether an account holds it |
 | Not signed in, or a session that ended | 401 `unauthorized`, `no_session`, `session_expired` or `session_revoked` | The frontend sends a person to sign-in on these four alone |
 | A tenant quota that is full | 403 `restrict_by_app`, or `restrict_by_org` for member seats | The tenant's policy, not a rate. Waiting does not lift it, so never a 429 |
-| A tenant's invitation mails for the day spent | 429 `invitation_limit_reached` with `retryAfter` | A rate: the next day lifts it, and a system admin raises the tenant's `invitationEmailsPerDay` |
+| A tenant's invitation emails for the day spent | 429 `invitation_limit_reached` with `retryAfter` | A rate: the next day lifts it, and a system admin raises the tenant's `invitationEmailsPerDay` |
 | An account-security route without the recent proof it asks | 403 `step_up_required` naming the methods | `withStepUp` opens the proof dialog on it and runs the action again |
 | A sign-in method the tenant does not allow for this person | 403 `sso_required` with the connection | The tenant decides how the people it knows through a connection sign in |
 
@@ -407,7 +407,7 @@ A system admin holds the `admin` system role, which counts only on a request fro
 
 A system admin opens any organization from the system panel and sees the pages a member sees, with every control. Nobody acts as another user. A support change runs as the admin and shows under the admin's name in the organization's activities.
 
-A system admin never reaches a user's inbox, menu, preferences or exports. Every write of theirs needs a second factor proven on the session within the step-up window. Of a user's account security they reach only recovery: signing the person out everywhere or removing a lost factor, each mailed to the person. Recovery and deletion never reach their own account or another system admin's. They join a collaborative description with only their account's access.
+A system admin never reaches a user's inbox, menu, preferences or exports. Every write of theirs needs a second factor proven on the session within the step-up window. Of a user's account security they reach only recovery: signing the person out everywhere or removing a lost factor, each emailed to the person. Recovery and deletion never reach their own account or another system admin's. They join a collaborative description with only their account's access.
 
 Support reads before it writes, in the users table and the organization's members page. To see a page as a given role sees it, invite an account with no system role at that role, and remove it after the case. The organization's admins can read both moves as activities.
 

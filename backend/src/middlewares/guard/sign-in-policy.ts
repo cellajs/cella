@@ -11,13 +11,13 @@ type UserActor = Extract<Actor, { kind: 'user' }>;
  */
 export const refusingConnection = async (
   ctx: DbContext,
-  actor: Pick<UserActor, 'id' | 'authStrategy' | 'connectionId'>,
+  actor: Pick<UserActor, 'id' | 'authMethod' | 'connectionId'>,
   tenant: TenantModel,
 ): Promise<{ id: string } | undefined> => {
-  if (tenant.authStrategies.length === 0) return undefined;
-  const strategy = actor.authStrategy ?? null;
-  const allowed = !!strategy && tenant.authStrategies.includes(strategy);
-  if (allowed && !isFederationKey(strategy)) return undefined;
+  if (tenant.authMethods.length === 0) return undefined;
+  const method = actor.authMethod ?? null;
+  const allowed = !!method && tenant.authMethods.includes(method);
+  if (allowed && !isFederationKey(method)) return undefined;
   const connection = await findUserSsoConnection(ctx, { userId: actor.id, tenantId: tenant.id });
   return connection && (!allowed || actor.connectionId !== connection.id) ? connection : undefined;
 };

@@ -7,9 +7,9 @@ import { signOut } from 'sdk';
 import { AuthAlternatives } from '~/modules/auth/auth-alternatives';
 import { AuthEmailButton, AuthHeader } from '~/modules/auth/auth-header';
 import { useAuthStore } from '~/modules/auth/auth-store';
-import { usePasskeySignIn } from '~/modules/auth/passkey-strategy';
-import { pendingMfaQueryOptions } from '~/modules/auth/query';
-import { TotpSignInForm } from '~/modules/auth/totp-strategy';
+import { usePasskeySignIn } from '~/modules/auth/passkey-method';
+import { mfaChallengeQueryOptions } from '~/modules/auth/query';
+import { TotpSignInForm } from '~/modules/auth/totp-method';
 import { Spinner } from '~/modules/common/spinner';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { Button } from '~/modules/ui/button';
@@ -19,7 +19,7 @@ export function MfaPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
 
-  const { data: challenge } = useSuspenseQuery(pendingMfaQueryOptions);
+  const { data: challenge } = useSuspenseQuery(mfaChallengeQueryOptions);
   const clearUserStore = useUserStore((state) => state.reset);
   const signedIn = useAuthStore((state) => state.signedIn);
 

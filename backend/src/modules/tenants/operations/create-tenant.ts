@@ -13,10 +13,10 @@ export async function createTenant(
 ): Promise<TenantModel> {
   const tenant = await insertTenant(ctx, { values: { name, createdBy, kind: 'live', restrictions: kindRestrictionsPatch('live') } });
 
-  log.info('Tenant auto-created', { tenantId: tenant.id, name, createdBy });
+  log.info('Tenant created', { tenantId: tenant.id, name, createdBy });
 
-  // Any signed-in user creates tenants, so the notice is throttled per creator.
-  if (appConfig.tenantKinds[tenant.kind].operatorNotices) await sendSecurityInboxEmail('tenant-created', { tenantName: name, userEmail }, createdBy);
+  // Any signed-in user creates tenants, so the operator email is throttled per creator.
+  if (appConfig.tenantKinds[tenant.kind].operatorEmails) await sendSecurityInboxEmail('tenant-created', { tenantName: name, userEmail }, createdBy);
 
   return tenant;
 }

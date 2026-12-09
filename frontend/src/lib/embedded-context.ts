@@ -7,7 +7,7 @@ export const isEmbedded = typeof location !== 'undefined' && location.pathname.s
 /** Keeps an embedded frame's user, cache, leader tab and messages apart from another session's tab on its origin. */
 export const sharedNamePrefix = isEmbedded ? `embedded-${appConfig.slug}` : appConfig.slug;
 
-/** Keeps the code out of history and reloads; `scrubUrl` redacts the first address that navigation timing keeps. */
+/** Keeps the code out of history and reloads; `redactUrl` redacts the first address that navigation timing keeps. */
 const takeHandoffCode = () => {
   const code = new URLSearchParams(location.hash.slice(1)).get(embeddedHandoffKey);
   if (code) history.replaceState(history.state, '', `${location.pathname}${location.search}`);

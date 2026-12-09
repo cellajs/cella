@@ -35,7 +35,7 @@ export function loadtestSession(index: number, hashedToken: string, expiresAt: s
     deviceName: null,
     deviceOs: null,
     browser: null,
-    authStrategy: 'magic',
+    authMethod: 'magic',
     expiresAt,
   };
 }

@@ -2,7 +2,7 @@ import type { z } from '@hono/zod-openapi';
 import type { DbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { updateStamps } from '#/db/utils/stamps';
-import { type UnsubscribeCategory, verifyCategoryToken } from '#/modules/notification/helpers/category-token';
+import { isCategoryToken, type UnsubscribeCategory } from '#/modules/notification/helpers/category-token';
 import { defaultPreferences } from '#/modules/notification/notification-db';
 import { updatePreferences } from '#/modules/notification/notification-queries';
 import type { updatePreferencesBodySchema } from '#/modules/notification/notification-schema';
@@ -31,7 +31,7 @@ interface EmailCategoryInput {
  * @throws AppError 404 `not_found` for a deleted user.
  */
 export async function setEmailCategoryOp(ctx: DbContext, { userId, category, token, enabled }: EmailCategoryInput) {
-  if (!verifyCategoryToken(userId, category, token)) throw new AppError(403, 'unsubscribe_failed', 'warn', { entityType: 'user' });
+  if (!isCategoryToken(userId, category, token)) throw new AppError(403, 'unsubscribe_failed', 'warn', { entityType: 'user' });
 
   const user = await findUserById(ctx, { id: userId });
   if (!user) throw new AppError(404, 'not_found', 'warn', { entityType: 'user' });

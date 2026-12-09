@@ -3,11 +3,11 @@ import { mailer } from '#/lib/mailer';
 import { digestEmail } from '#/modules/notification/emails/digest-email';
 import { buildUnsubscribeLink } from '#/modules/notification/helpers/category-token';
 import { renderSectionsHtml } from '#/modules/notification/helpers/render-digest-html';
-import { findDueDigestRecipients, stampDigestRun } from '#/modules/notification/notification-queries';
+import { findDueDigestRecipients, settleDigestWindow } from '#/modules/notification/notification-queries';
 import { buildDigestForUser } from '#/modules/notification/operations/build-digest';
 import { log } from '#/utils/logger';
 
-/** Recipients handled per run; a backlog simply continues on the next hourly tick. */
+/** Recipients one run takes; a backlog simply continues on the next hourly run. */
 const maxRecipientsPerRun = 500;
 
 /** No recipient starts past the budget: one recipient's Brevo retries can take 5 min, and the job expires at 15. */
@@ -23,8 +23,8 @@ const weeklyIsoWeekday = 5;
 const dbCtx = { var: { db: baseDb } };
 
 /**
- * One hourly digest pass; a missed hour or a failed send is picked up by the next tick.
- * Only a crash between a send and its `lastDigestAt` stamp mails one window twice.
+ * One hourly digest run; a missed hour or a failed send is picked up by the next run.
+ * Only a crash between a send and its `lastDigestAt` stamp emails one window twice.
  */
 export async function runDigest(now: Date = new Date()): Promise<{ sent: number; skipped: number }> {
   // The wall clock, since a test passes a `now` of its own.
@@ -48,7 +48,7 @@ export async function runDigest(now: Date = new Date()): Promise<{ sent: number;
 
   for (const [index, recipient] of due.entries()) {
     if (Date.now() > deadline) {
-      log.warn('Digest run out of time, the rest wait for the next tick', { left: due.length - index });
+      log.warn('Digest run out of time, the rest wait for the next run', { left: due.length - index });
       break;
     }
     try {
@@ -71,9 +71,9 @@ export async function runDigest(now: Date = new Date()): Promise<{ sent: number;
         sent++;
       }
 
-      await stampDigestRun(dbCtx, { userId, ranAt: runAt });
+      await settleDigestWindow(dbCtx, { userId, ranAt: runAt });
     } catch (error) {
-      // One bad recipient must not stop the run; the window stays open and retries next tick.
+      // One bad recipient must not stop the run; the window stays open and retries next run.
       log.error('Digest failed for recipient', { error, userId: recipient.userId });
     }
   }

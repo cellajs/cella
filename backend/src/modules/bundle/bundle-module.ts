@@ -10,10 +10,10 @@ type BundleSubjectRow = NotificationSubjectRow & Pick<BundleModel, 'status'>;
 
 defineBackendModule({
   name: 'bundles',
-  owner: 'cella',
-  scope: ['frontend', 'backend'],
+  maintainer: 'cella',
+  packages: ['frontend', 'backend'],
   description: `Endpoints for exports: zips of what a member exported, which only they read and download for a few
-    days. The browser composes the entries; Transloadit fetches the files by signed links, takes the text entries by
+    days. The browser composes the entries; Transloadit fetches the files by signed URLs, takes the text entries by
     upload and stores each zip in the private bucket: no file passes through the API.`,
   productEntity: 'bundle',
   // The creator hears once a bundle settles: the settle names no actor, and the fan-out skips nobody as its writer.
@@ -26,9 +26,9 @@ defineBackendModule({
     },
   },
   securityEvents: [
-    { type: 'bundle.requested', category: 'access', details: ['scopeType', 'scopeId', 'volumeCount', 'fileCount', 'totalBytes'] },
-    { type: 'bundle.downloaded', category: 'access', details: ['volume'] },
-    { type: 'bundle.deleted', category: 'access', details: ['status'] },
+    { type: 'bundle.requested', kind: 'access', details: ['channelType', 'channelId', 'volumeCount', 'fileCount', 'totalBytes'] },
+    { type: 'bundle.downloaded', kind: 'access', details: ['volume'] },
+    { type: 'bundle.deleted', kind: 'access', details: ['status'] },
   ],
   routes: [{ path: '/tenants/:tenantId/organizations/:organizationId/bundles', app: bundleHandlers }],
   crossSiteRequests: [{ matches: (ctx) => ctx.req.method === 'POST' && notifyPath.test(ctx.req.path) }],

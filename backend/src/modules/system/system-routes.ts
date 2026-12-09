@@ -2,8 +2,13 @@ import { z } from '@hono/zod-openapi';
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { sysAdminGuard, userGuard } from '#/middlewares/guard';
 import { bulkPointsLimiter, singlePointsLimiter, spamLimiter } from '#/middlewares/rate-limiter/limiters';
-import { mockPendingSystemInvitesResponse, mockSystemInviteResponse } from '#/modules/system/system-mocks';
-import { inviteBodySchema, sendNewsletterBodySchema, systemInviteResponseSchema, systemUserUpdateBodySchema } from '#/modules/system/system-schema';
+import { mockInviteUsersResponse, mockSystemInvitationCountResponse } from '#/modules/system/system-mocks';
+import {
+  inviteUsersBodySchema,
+  inviteUsersResponseSchema,
+  sendNewsletterBodySchema,
+  systemUserUpdateBodySchema,
+} from '#/modules/system/system-schema';
 import { userSchema } from '#/modules/user/user-schema';
 import { batchResponseSchema, booleanTransformSchema, idsBodySchema, userIdParamSchema } from '#/schemas';
 
@@ -15,8 +20,8 @@ export const systemRoutes = createXRoutes(['system', 'cella'], {
     xRateLimiter: [spamLimiter, bulkPointsLimiter],
     summary: 'Invite to system',
     description: 'Invites one or more users to the system via email. Can be used to onboard system level users or admins.',
-    request: { body: jsonBody(inviteBodySchema) },
-    responses: { 200: json('Invitations are sent', systemInviteResponseSchema, mockSystemInviteResponse()) },
+    request: { body: jsonBody(inviteUsersBodySchema) },
+    responses: { 200: json('Invitations are sent', inviteUsersResponseSchema, mockInviteUsersResponse()) },
   }),
   countSystemInvitations: xRoute({
     method: 'get',
@@ -24,7 +29,7 @@ export const systemRoutes = createXRoutes(['system', 'cella'], {
     xGuard: [userGuard, sysAdminGuard],
     summary: 'Count pending system invitations',
     description: 'Returns how many addresses hold an unexpired system invitation, one sent outside any organization.',
-    responses: { 200: json('Pending invitations', z.object({ count: z.number().int() }), mockPendingSystemInvitesResponse()) },
+    responses: { 200: json('Pending invitations', z.object({ count: z.number().int() }), mockSystemInvitationCountResponse()) },
   }),
   batchDeleteUsers: xRoute({
     method: 'post',
@@ -33,7 +38,7 @@ export const systemRoutes = createXRoutes(['system', 'cella'], {
     xRateLimiter: [bulkPointsLimiter],
     summary: 'Delete users',
     description:
-      "Deletes one or more users from the system based on a list of IDs. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. An ID that names no user, the caller's own account or another system admin's comes back in `rejectedIds`, and that account stays.",
+      "Deletes one or more users from the system based on a list of IDs. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. An ID that names no user, the acting admin's own account or another system admin's comes back in `refusedIds`, and that account stays.",
     request: { body: jsonBody(idsBodySchema()) },
     responses: { 200: json('Success', batchResponseSchema()), ...errors(409) },
   }),

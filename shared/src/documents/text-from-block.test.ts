@@ -1,10 +1,10 @@
 import type { Block } from '@blocknote/core';
 import { describe, expect, it } from 'vitest';
-import { getSearchableTextFromBlock, getSearchableTextFromUrl, getTextFromBlock, textFromDocument, titleFromDocument } from './text-from-block.ts';
+import { searchableTextFromBlock, searchableTextFromUrl, textFromBlock, textFromDocument, titleFromDocument } from './text-from-block.ts';
 
-describe('getSearchableTextFromUrl', () => {
+describe('searchableTextFromUrl', () => {
   it('extracts host and path tokens but skips query strings and fragments', () => {
-    const text = getSearchableTextFromUrl('https://linear.app/acme/issue/SSD-123/haptic-feedback?token=secret&utm_source=test#details');
+    const text = searchableTextFromUrl('https://linear.app/acme/issue/SSD-123/haptic-feedback?token=secret&utm_source=test#details');
 
     expect(text).toContain('linear.app');
     expect(text).toContain('linear');
@@ -16,11 +16,11 @@ describe('getSearchableTextFromUrl', () => {
   });
 
   it('ignores non-url storage keys', () => {
-    expect(getSearchableTextFromUrl('attachments/private/abc-123-image.png')).toBe('');
+    expect(searchableTextFromUrl('attachments/private/abc-123-image.png')).toBe('');
   });
 });
 
-describe('getSearchableTextFromBlock', () => {
+describe('searchableTextFromBlock', () => {
   it('includes inline link href metadata and visible text', () => {
     const block = {
       type: 'paragraph',
@@ -36,7 +36,7 @@ describe('getSearchableTextFromBlock', () => {
       children: [],
     } as unknown as Block;
 
-    const text = getSearchableTextFromBlock(block);
+    const text = searchableTextFromBlock(block);
 
     expect(text).toContain('Spec');
     expect(text).toContain('reference');
@@ -52,7 +52,7 @@ describe('getSearchableTextFromBlock', () => {
       children: [],
     } as unknown as Block;
 
-    const text = getSearchableTextFromBlock(block);
+    const text = searchableTextFromBlock(block);
 
     expect(text).toContain('SSD haptic diagram.pdf');
     expect(text).not.toContain('attachments/private');
@@ -71,13 +71,13 @@ const mentionParagraph = {
   children: [],
 } as unknown as Block;
 
-describe('getTextFromBlock', () => {
+describe('textFromBlock', () => {
   it('renders mentions as @name and keeps link text', () => {
-    expect(getTextFromBlock(mentionParagraph)).toBe('Ask @Ada Lovelace about the spec');
+    expect(textFromBlock(mentionParagraph)).toBe('Ask @Ada Lovelace about the spec');
   });
 
   it('indexes the mention name for search too', () => {
-    const text = getSearchableTextFromBlock(mentionParagraph);
+    const text = searchableTextFromBlock(mentionParagraph);
 
     expect(text).toContain('@Ada Lovelace');
     expect(text).toContain('spec');

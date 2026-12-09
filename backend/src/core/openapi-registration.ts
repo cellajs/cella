@@ -23,7 +23,7 @@ export const registerOpenApiDocs = (app: OpenAPIHono<Env>) => {
   const extensions = buildExtensionEntries(getExtensionValueMetadata());
 
   const openApiConfig = {
-    servers: [{ url: appConfig.backendUrl }],
+    servers: [{ url: appConfig.apiUrl }],
     info: { title: `${appConfig.name} API`, version: appConfig.apiVersion, description: appConfig.apiDescription, 'x-extensions': extensions },
     openapi: '3.1.0',
     // Summary, parent and kind are OpenAPI 3.2 tag fields: this 3.1 document carries them as `x-` extensions.

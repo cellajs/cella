@@ -69,10 +69,10 @@ export const timeZoneSchema = z
 
 export const tenantOnlyParamSchema = z.object({ tenantId: validIdSchema });
 
-/** Tenant- and organization-scoped params, for RLS-enabled routes. */
+/** Tenant and organization params, for RLS-enabled routes. */
 export const tenantOrgParamSchema = z.object({ tenantId: validIdSchema, organizationId: validIdSchema });
 
-/** The path of one user, across tenants: a relatability check or system admin access decides. */
+/** The path of one user, across tenants: a check that the caller sees the user or system admin access decides. */
 export const userIdParamSchema = z.object({ userId: validIdSchema });
 
 /** A channel entity by type and id. */
@@ -139,8 +139,8 @@ export const orderByQuerySchema = <const F extends readonly string[]>(fields: F,
 };
 
 const seqRangeShape = {
-  afterSeq: integerQuerySchema().optional().describe('Range read for sync: return the rows stamped after this sequence position. Requires untilSeq.'),
-  untilSeq: integerQuerySchema().optional().describe('Range read for sync: the last sequence position to return. Requires afterSeq.'),
+  afterSeq: integerQuerySchema().optional().describe('Range read for sync: return the rows stamped after this sequence value. Requires untilSeq.'),
+  untilSeq: integerQuerySchema().optional().describe('Range read for sync: the last sequence value to return. Requires afterSeq.'),
   afterId: validUuidSchema
     .optional()
     .describe(

@@ -5,6 +5,7 @@ import { production } from '../../config/config.production.ts';
 import { staging } from '../../config/config.staging.ts';
 import { test } from '../../config/config.test.ts';
 import { tunnel } from '../../config/config.tunnel.ts';
+import { appBackendServices } from './backend-services.app.ts';
 import { resolveDevPortOffset, shiftLocalPort } from './dev-port-offset.ts';
 import { authPath, servicePaths } from './service-paths.ts';
 import type {
@@ -20,7 +21,6 @@ import type {
   WidenScalars,
 } from './types.ts';
 import { mergeDeep, recordFromKeys, typedEntries } from './utils.ts';
-import { appWorkers } from './workers.app.ts';
 
 type BaseConfig = WidenScalars<typeof defaultConfig>;
 /** Services whose public URL the builder derives from the origin. */
@@ -45,8 +45,8 @@ type Config = Omit<BaseConfig, 's3' | 'services' | 'company' | 'repositoryUrl' |
   appSlug: string;
   devPortOffset: number;
   frontendUrl: string;
-  backendUrl: string;
-  backendAuthUrl: string;
+  apiUrl: string;
+  apiAuthUrl: string;
   yjsUrl: string;
   mcpUrl: string;
   oauthUrl: string;
@@ -86,9 +86,11 @@ for (const [name, overrides] of typedEntries(configModes)) {
   }
 }
 
-for (const name of Object.keys(appWorkers)) {
+for (const name of Object.keys(appBackendServices)) {
   if (!Object.hasOwn(defaultConfig.services, name)) {
-    throw new Error(`Invalid config: appWorkers names "${name}", which has no services.${name} entry: give it its enabled flag and port there.`);
+    throw new Error(
+      `Invalid config: appBackendServices names "${name}", which has no services.${name} entry: give it its enabled flag and port there.`,
+    );
   }
 }
 
@@ -162,7 +164,7 @@ if (process.env[originEnvName]) merged.origin = process.env[originEnvName];
 const { origin } = merged;
 const publicUrl = (slug: UrlBearingService) =>
   slug === 'frontend' ? origin : `${slug === 'yjs' ? origin.replace(/^http/, 'ws') : origin}${servicePaths[slug]}`;
-const backendAuthUrl = `${origin}${authPath}`;
+const apiAuthUrl = `${origin}${authPath}`;
 
 // `services.<slug>.publicUrl` is derived, never authored: infra reads one map of flags, ports and URLs.
 const urlBearingServices: UrlBearingService[] = ['frontend', ...typedEntries(servicePaths).map(([slug]) => slug)];
@@ -190,12 +192,12 @@ if (merged.retention.deletedItemsDays <= syncAwayMarginDays) {
   throw new Error(`[Config] retention.deletedItemsDays must be more than ${syncAwayMarginDays}.`);
 }
 
-// A row is created before the host write that names it, and the nightly run must not fall between the two.
+// A row is created before the host write that names it, and the nightly retention job must not fall between the two.
 if (merged.retention.unreferencedItemsDays < 1) {
   throw new Error('[Config] retention.unreferencedItemsDays must be at least 1.');
 }
 
-// The nightly run would delete every row of a self-embedded owned type that no row of that type names.
+// The nightly retention job would delete every row of a self-embedded owned type that no row of that type names.
 if (merged.productEmbeddings.some((embedding) => embedding.lifecycle === 'owned' && embedding.hostProductType === embedding.embeddedProductType)) {
   throw new Error('[Config] productEmbeddings: an owned embedding cannot embed a product type in itself.');
 }
@@ -238,8 +240,8 @@ export const appConfig = {
   isDeployed,
   appSlug: defaultConfig.slug,
   frontendUrl: services.frontend.publicUrl,
-  backendUrl: services.backend.publicUrl,
-  backendAuthUrl,
+  apiUrl: services.backend.publicUrl,
+  apiAuthUrl,
   yjsUrl: services.yjs.publicUrl,
   mcpUrl: services.mcp.publicUrl,
   oauthUrl: services.oauth.publicUrl,

@@ -10,11 +10,11 @@ import type { TableMeta } from './types';
  * Varchar length from which the parser strips a column from row data, after change detection.
  * The publication carries every column: a column list is incompatible with REPLICA IDENTITY FULL.
  */
-const cdcExcludeColumnLengthThreshold = 10_000;
+const stripColumnLength = 10_000;
 
 /**
  * The audited columns of a tracked table.
- * @throws For an entry on a product table, a column the table lacks, or a secret column: the worker does not start.
+ * @throws For an entry on a product table, a column the table lacks, or a secret column: CDC does not start.
  */
 function auditedColumnsOf(type: string, tableName: string, columnKeys: string[]): readonly string[] {
   const declared: readonly string[] = (auditedColumns as Record<string, readonly string[]>)[tableName] ?? [];
@@ -39,12 +39,12 @@ function buildTableRegistry(): Map<string, TableMeta> {
     const tableName = getTableName(meta.table);
     const columns = Object.entries(getColumns(meta.table));
     const columnNameMap = new Map(columns.map(([key, column]) => [column.name, key]));
-    const longKeys = columns.filter(([, column]) => column.length !== undefined && column.length >= cdcExcludeColumnLengthThreshold);
+    const longKeys = columns.filter(([, column]) => column.length !== undefined && column.length >= stripColumnLength);
     const strippedKeys = new Set([...longKeys.map(([key]) => key), ...unservedColumnsOf(meta.table)]);
     const audited = auditedColumnsOf(meta.type, tableName, [...columnNameMap.values()]);
     registry.set(tableName, { ...meta, columnNameMap, strippedKeys, auditedColumns: audited });
   }
-  // An entry naming no tracked table would record nothing: the worker does not start either.
+  // An entry naming no tracked table would record nothing: CDC does not start either.
   for (const tableName of Object.keys(auditedColumns)) {
     if (!registry.has(tableName)) throw new Error(`auditedColumns: ${tableName} is no tracked table`);
   }

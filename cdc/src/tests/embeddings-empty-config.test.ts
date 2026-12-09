@@ -1,6 +1,6 @@
 import type { ProductEntityType } from 'shared';
 import { beforeEach, expect, it, vi } from 'vitest';
-import type { PendingEvent } from '../types';
+import type { PendingChange } from '../types';
 
 /** Members of the mocked database that were read: every query starts by reading one. */
 const touched: string[] = [];
@@ -41,7 +41,7 @@ const events = [
       oldRowData: { id: 'r2', deletedAt: null },
     },
   },
-] as unknown as PendingEvent[];
+] as unknown as PendingChange[];
 
 beforeEach(() => {
   touched.length = 0;

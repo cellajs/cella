@@ -12,7 +12,7 @@ import { clearSecurityTestData, createTestTenant, type TestTenant } from './secu
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 const attachmentIds = { seq10: generateId(), seq20: generateId(), seq30Deleted: generateId(), seq40: generateId(), seq50: generateId() };
 

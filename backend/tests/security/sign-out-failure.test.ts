@@ -28,7 +28,7 @@ vi.mock('#/modules/auth/core/sessions/operations/revoke-sessions', async (import
   };
 });
 
-setTestConfig({ enabledAuthStrategies: ['magic', 'passkey'] });
+setTestConfig({ enabledAuthMethods: ['magic', 'passkey'] });
 
 afterEach(async () => {
   nextFailure.write = null;

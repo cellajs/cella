@@ -1,7 +1,7 @@
 import { inArray, sql } from 'drizzle-orm';
 import { hierarchy as appHierarchy, type ChannelEntityType, type EntityHierarchy, resolveHierarchy, toColumnName } from 'shared';
 import { type ChannelSlot, storableSlots } from 'shared/placements';
-import { type SlotToolsConfig, stackSlotConfigs, type ToolsConfig } from 'shared/tools-config';
+import { mergeSlotArrangements, type SlotToolsConfig, type ToolsConfig } from 'shared/tools-config';
 import type { ActorContext, DbContext } from '#/core/context';
 import { channelTables } from '#/db/channel-tables.app';
 
@@ -49,7 +49,7 @@ export function inheritedLayer(
 
   const layer: ToolsConfig = {};
   for (const slot of storableSlots(entityType, entityHierarchy)) {
-    const stacked = stackSlotConfigs(...ancestorConfigs.map((config) => config?.[slot]));
+    const stacked = mergeSlotArrangements(...ancestorConfigs.map((config) => config?.[slot]));
     if (stacked) layer[slot] = stacked;
   }
   return layer;
@@ -83,7 +83,7 @@ export async function getInheritedToolsConfigs(
 }
 
 /**
- * The row's own arrangement of `slot` stacked over its ancestors' layer; the app's `surfaces` are not applied.
+ * The row's own arrangement of `slot` stacked over its ancestors' layer; the app's `arrangements` are not applied.
  * @public
  */
 export async function getStackedSlotConfig(
@@ -93,5 +93,5 @@ export async function getStackedSlotConfig(
   slot: ChannelSlot,
 ): Promise<SlotToolsConfig | undefined> {
   const inherited = (await getInheritedToolsConfigs(ctx, entityType, [row])).get(row.id);
-  return stackSlotConfigs(inherited?.[slot], row.toolsConfig?.[slot]);
+  return mergeSlotArrangements(inherited?.[slot], row.toolsConfig?.[slot]);
 }

@@ -7,7 +7,7 @@ import { TooltipButton } from '~/modules/common/tooltip-button';
 import { Button, type ButtonProps } from '~/modules/ui/button';
 
 interface ResendInvitationButtonProps extends ButtonProps {
-  /** The sdk call that resends; the token resend answers alike whether or not a mail went out. */
+  /** The sdk call that resends; the token resend answers alike whether or not an email went out. */
   send: () => Promise<unknown>;
 }
 

@@ -6,14 +6,14 @@ import type { ConnectionModel } from '#/modules/connections/connections-db';
 export interface SsoRoleFacts {
   /** The federation's config key, which is also the identity's provider. */
   federation: string;
-  /** The connection the sign-in came through: its tenant owns the organization the membership is in. */
+  /** The connection the sign-in came through: its tenant holds the organization the membership is in. */
   connection: ConnectionModel;
   /** Every verified claim of the sign-in, not only the snapshot kept on the identity row. */
   claims: SsoClaims;
 }
 
 /**
- * The role of the membership an institution sign-in grants in the connection's organization. The app fills this
+ * The role of the membership an institution sign-in creates in the connection's organization. The app fills this
  * pinned file: it maps what the institution asserts, such as `eduperson_affiliation`, to its own organization roles.
  * The default is the organization's least privileged role, and a role that administers anything gives the highest below
  * it that administers nothing (`capFederationRole`): an institution names no inviter whose rank could allow more. The

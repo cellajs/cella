@@ -9,7 +9,7 @@ export const actorRefSchema = z
   .discriminatedUnion('kind', [
     z.object({ ...actorRefShape, kind: z.literal('user'), slug: z.string() }),
     /** A service account, which has no profile. */
-    z.object({ ...actorRefShape, kind: z.literal('service'), slug: z.null() }),
+    z.object({ ...actorRefShape, kind: z.literal('service_account'), slug: z.null() }),
   ])
   .openapi('ActorRef', {
     description:

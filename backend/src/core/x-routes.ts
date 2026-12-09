@@ -37,7 +37,7 @@ const errorPageMiddleware: MiddlewareHandler<Env> = async (ctx, next) => {
   await next();
 };
 
-/** Runs first: the error handler reads `operationId` to check the documented statuses and to key denials. */
+/** Runs first: the error handler reads `operationId` to check the documented statuses and to key refusals. */
 const operationMiddleware =
   (operationId: string): MiddlewareHandler<Env> =>
   async (ctx, next) => {
@@ -231,12 +231,14 @@ export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'pat
   // Security follows the first guard: it authenticates or admits anyone.
   const guardSecurity = authGuard.__security;
   if (!guardSecurity) throw new Error(`[routes] ${route}: ${authGuard.name} declares no schemes it accepts. Give its xMiddleware a security.`);
-  const declared = config.xScope ?? (config.xTool && accessScopes.required(config.xTool.entity, toolAction(config.method)));
+  const declared = config.xScope ?? (config.xMcpTool && accessScopes.required(config.xMcpTool.entity, toolAction(config.method)));
   const scopes = declared ? [declared].flat() : [];
   // The first guard's security decides who reaches the route; the route's own `security` does not.
   const keyReachable = guardSecurity.some(takesKeyOrToken);
   if (keyReachable && !scopes.length) {
-    throw new Error(`[routes] ${route}: an API key or access token reaches it, but it declares no scope. Give it xScope, or xTool for an MCP tool.`);
+    throw new Error(
+      `[routes] ${route}: an API key or access token reaches it, but it declares no scope. Give it xScope, or xMcpTool for an MCP tool.`,
+    );
   }
 
   // Ahead of the listed guards: an anonymous session, or a key or token outside the scopes, is refused for that reason.
@@ -280,11 +282,11 @@ export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'pat
 
   // An MCP call carries only the caller's access token: a tool route whose guards take none can never run.
   const accepted = config.security ?? security;
-  if (config.xTool && accepted.length && !accepted.some((requirement) => 'oauth2' in requirement)) {
+  if (config.xMcpTool && accepted.length && !accepted.some((requirement) => 'oauth2' in requirement)) {
     const schemes = accepted.flatMap((requirement) => Object.keys(requirement)).join(', ');
     throw new Error(
       `[MCP] The tool route ${route} takes no access token: its guards accept ${schemes} only. ` +
-        'Guard it with actorGuard or serviceGuard, or remove xTool.',
+        'Guard it with actorGuard or machineGuard, or remove xMcpTool.',
     );
   }
 
@@ -294,7 +296,7 @@ export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'pat
     xGuard: _guard,
     xAnonymous: _anonymous,
     xRateLimiter: _rateLimiter,
-    xTool: _tool,
+    xMcpTool: _tool,
     xEnabledBy: _enabledBy,
     xScope: _scope,
     ...routeConfig

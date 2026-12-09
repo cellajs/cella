@@ -5,7 +5,7 @@ import enCommon from '../../../shared/locales/en/common.json';
 import enErrorApp from '../../../shared/locales/en/error.app.json';
 import enError from '../../../shared/locales/en/error.json';
 
-/** Every language the backend serves, loaded at start; a language or a locale file an app adds goes here. */
+/** Every language the backend serves, loaded at boot; a language or a locale file an app adds goes here. */
 export const locales = {
   en: toRuntimeNamespaces({
     backend: enBackend,

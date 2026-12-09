@@ -27,11 +27,11 @@ At the callback, the institution's assertion becomes a session of the app's own:
 
 The institution proves an address only on one of the connection's domains. A subdomain proves addresses only once it is listed as a domain of its own. It does so only where the federation vouches for its institutions' mailboxes, since the federation passes any address an identity provider releases. An eduID account, whose address can have any domain, proves none this way.
 
-With `jitProvisioning` the account becomes a member of the tenant's organization, while the tenant's member limit leaves a seat. A connect links the institution account to a signed-in user, as a provider connect does. With `jitProvisioning` it grants that membership too. A changed address the institution proves joins the account's addresses, on a connect or a later sign-in.
+With `jitProvisioning` the account becomes a member of the tenant's organization, while the tenant's member limit leaves a seat. A connect links the institution account to a signed-in user, as a provider connect does. With `jitProvisioning` it creates that membership too. A changed address the institution proves joins the account's addresses, on a connect or a later sign-in.
 
 ## The membership role
 
-You decide the role of a membership an institution sign-in grants, in `backend/src/modules/auth/flows/sso/role-from-claims.app.ts`. This pinned file maps institution claims, such as `eduperson_affiliation`, to your app's organization roles. A role that administers anything gives the highest below it that administers nothing ([Federations](../PERMISSIONS.md#the-policy-consulted)). As shipped, it gives the organization's least privileged role; the organization's `defaultRole` only preselects a form. It is asked once, when the membership is created. Later sign-ins never change a role.
+You decide the role of a membership an institution sign-in creates, in `backend/src/modules/auth/flows/sso/role-from-claims.app.ts`. This pinned file maps institution claims, such as `eduperson_affiliation`, to your app's organization roles. A role that administers anything gives the highest below it that administers nothing ([Federations](../PERMISSIONS.md#the-policy-consulted)). As shipped, it gives the organization's least privileged role; the organization's `defaultRole` only preselects a form. It is asked once, when the membership is created. Later sign-ins never change a role.
 
 ## An existing account
 
@@ -41,7 +41,7 @@ The institution's sign-in is refused for:
 - a person whose identifier at the institution changed
 - a first sign-in with an address the institution does not prove
 
-The error page then offers a recovery link: a magic link mailed to the asserted address. The link lands on the account page, which offers to connect the institution account. The address never travels in a URL. No one can ask for the link without first signing in at the institution.
+The error page then offers a recovery link: a magic link emailed to the asserted address. The link lands on the account page, which offers to connect the institution account. The address never travels in a URL. No one can ask for the link without first signing in at the institution.
 
 ## Where SSO shows
 
@@ -49,7 +49,7 @@ SSO shows on the entry page, the authenticate page and the account page. System 
 
 ## Tenant sign-in policy
 
-`tenantGuard` enforces a tenant's allowed sign-in methods, `tenants.authStrategies`, where an empty list allows every enabled method. For a person with an identity through the tenant's connection:
+`tenantGuard` enforces a tenant's allowed sign-in methods, `tenants.authMethods`, where an empty list allows every enabled method. For a person with an identity through the tenant's connection:
 
 - **Allowed method.** The person must act with an allowed method.
 - **Own connection.** The session records the federation and the connection. A federation counts only through the tenant's own connection.
@@ -63,7 +63,7 @@ On a user-level route the tenant's memberships lend a refused session nothing. T
 
 An address proven through a federation inherits the policy for magic links. While the tenant serves and excludes `magic`:
 
-- No magic link is sent for that address. The account gets a mail pointing to its institution's sign-in.
+- No magic link is sent for that address. The account gets an email pointing to its institution's sign-in.
 - The request answers 204 as for any address. Only a browser that signed in to that account before gets `sso_required`.
 - The user keeps every other method and address.
 - The recovery link above is the one exception.

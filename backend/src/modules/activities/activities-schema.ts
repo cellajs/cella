@@ -13,7 +13,7 @@ const activityEventTypeSchema = z.enum(trackedEventTypes);
 
 /** Columns CDC never sends the API: one activity it sends can cover transactions with different contexts. */
 export const auditOnlyColumns = {
-  category: true,
+  kind: true,
   outcome: true,
   source: true,
   proofType: true,
@@ -25,7 +25,7 @@ export const auditOnlyColumns = {
   details: true,
 } as const;
 
-/** An activity row as the CDC worker sends it to the API: a row change, never a security event. */
+/** An activity row as CDC sends it to the API: a row change, never a security event. */
 export const activitySchema = z.object({
   ...createSelectSchema(activitiesTable).omit(auditOnlyColumns).shape,
   // Explicit enum and jsonb schemas type the parse of messages from CDC.

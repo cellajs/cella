@@ -16,7 +16,7 @@ backend/src/core/x-routes.ts
 
 # The database backstop: connections, tenant scope, policies, immutable columns, secrets and the table registrations
 backend/src/db/db.ts
-backend/src/db/tenant-context.ts
+backend/src/db/tenant-transaction.ts
 backend/src/db/rls-helpers.ts
 backend/src/db/immutability-triggers.ts
 backend/src/db/secret-columns.ts

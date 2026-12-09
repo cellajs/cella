@@ -11,7 +11,7 @@ import type { Env } from '#/core/context';
 import { baseDb } from '#/db/db';
 import { env } from '#/env';
 import { appErrorHandler } from '#/lib/error';
-import { type HealthComponent, mapDatabaseComponent, rollupStatus } from '#/lib/health-helpers';
+import { gradeDatabase, type HealthComponent, rollupStatus } from '#/lib/health-grades';
 import { createLtiIssuerApp } from '#/modules/lti-platform/issuer-routes';
 import { createInteractionsApp } from '#/modules/oauth-server/interactions';
 import { currentSigningKeyId } from '#/modules/oauth-server/keystore';
@@ -26,11 +26,11 @@ async function probeHealth(): Promise<FullHealth> {
   let signingKey = false;
   try {
     await baseDb.execute(sql`select 1`);
-    components.database = mapDatabaseComponent(true, Date.now() - startedAt);
+    components.database = gradeDatabase(true, Date.now() - startedAt);
     signingKey = (await currentSigningKeyId()) !== undefined;
   } catch {
     // A failed store or key query shows as an unhealthy component below.
-    components.database ??= mapDatabaseComponent(false, null);
+    components.database ??= gradeDatabase(false, null);
   }
   components.signingKey = signingKey
     ? { status: 'healthy', checkedVia: 'local' }
@@ -57,7 +57,7 @@ function withAmbientRequest(handle: (req: IncomingMessage, res: ServerResponse) 
   return (req, res) => void listener(req, res);
 }
 
-/** One Node request listener for the whole authorization server process. */
+/** One Node request listener for the whole OAuth service. */
 export function createOauthListener(provider: Provider): Listener {
   const oidc = withAmbientRequest(provider.callback());
   const interactions = getRequestListener(createInteractionsApp(provider).fetch);

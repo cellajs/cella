@@ -3,14 +3,14 @@ import type { ActorBinding } from '#/core/context';
 import type { zeroChannelCounts } from '#/modules/entities/helpers/build-zero-counts';
 import { type ChannelRow, channelIdsAt } from '#/permissions/read-grants';
 
-/** A channel's counts as its counter row holds them, before {@link countsAsSeenBy}. */
+/** A channel's counts as its counter row holds them, before {@link countsReadableBy}. */
 export type ChannelCounts = ReturnType<typeof zeroChannelCounts>;
 
 /**
  * A channel's counts as the caller may read them: a type's counts need a read of every row of it under the channel.
  * Members per role need a read of the channel's people; `pending` also needs an update, like the invitation list.
  */
-export const countsAsSeenBy = (access: Access<ActorBinding>, channelType: ChannelEntityType, channel: ChannelRow, counts: ChannelCounts) => {
+export const countsReadableBy = (access: Access<ActorBinding>, channelType: ChannelEntityType, channel: ChannelRow, counts: ChannelCounts) => {
   const idAt = channelIdsAt(channelType, channel);
   const readable = new Set<string>(
     hierarchy.getOrderedDescendants(channelType).filter((type) => readsWholeChannel(readGrants(access, type, idAt.organization), idAt)),

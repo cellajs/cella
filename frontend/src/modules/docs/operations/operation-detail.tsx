@@ -68,8 +68,8 @@ function OperationDetail({ operation, detail: detailProp, className }: Operation
   const { data: tagDetails } = useSuspenseQuery(tagDetailsQueryOptions(operation.tags[0] ?? ''));
   const detail = detailProp ?? tagDetails.find((entry) => entry.operationId === operation.id);
   const { href } = useRouter().buildLocation(operationLinkOptions(operation));
-  // The owner kind sorts last: most operations share it
-  const kinds = Object.entries(operation.tagsByKind).toSorted(([a], [b]) => Number(a === 'owner') - Number(b === 'owner'));
+  // The maintainer kind sorts last: most operations share it
+  const kinds = Object.entries(operation.tagsByKind).toSorted(([a], [b]) => Number(a === 'maintainer') - Number(b === 'maintainer'));
 
   return (
     <Card id={`spy-${operation.hash}`} className={cn('border-0 sm:py-5', className)}>

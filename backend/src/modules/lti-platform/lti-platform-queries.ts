@@ -111,7 +111,7 @@ export async function insertLtiToolRegistration(ctx: DbContext, { client, organi
 }
 
 /**
- * Approves an installation inside the caller's transaction; its grants stay empty until `updateLtiInstallationGrant`.
+ * Approves an installation inside the caller's transaction; its grants stay empty until `updateLtiInstallation`.
  * @returns What the two rows were set to.
  */
 export async function approveLtiInstallation(ctx: DbContext, { id, tenantId, by }: { id: string; tenantId: string; by: ActorId }) {
@@ -123,7 +123,7 @@ export async function approveLtiInstallation(ctx: DbContext, { id, tenantId, by 
 }
 
 /** The grants of an approved installation an update replaces; one left out stays as stored. */
-export interface LtiInstallationGrants {
+export interface UpdateLtiInstallationInput {
   releasedFields?: LtiReleasableField[];
   grantedScopes?: AccessScope[];
   channelTypes?: ChannelEntityType[];
@@ -133,9 +133,9 @@ export interface LtiInstallationGrants {
  * Replaces the given grants of an installation; its tabs in a channel type taken away stay but stop opening.
  * @returns What the side row was set to.
  */
-export async function updateLtiInstallationGrant(
+export async function updateLtiInstallation(
   ctx: DbContext,
-  { id, releasedFields, grantedScopes, channelTypes, by }: LtiInstallationGrants & { id: string; by: ActorId },
+  { id, releasedFields, grantedScopes, channelTypes, by }: UpdateLtiInstallationInput & { id: string; by: ActorId },
 ) {
   const values = {
     ...(releasedFields && { releasedFields: [...new Set(releasedFields)] }),
@@ -178,7 +178,7 @@ export async function findLtiResourceLinks(ctx: DbContext, { tenantId, order, ..
     .orderBy(...orderBy);
 }
 
-/** A channel's resource links, each with the facts `ltiTabClosure` reads and its LTI tool's name. */
+/** A channel's resource links, each with the facts `ltiTabRefusal` reads and its LTI tool's name. */
 export async function findLtiChannelTabs(
   ctx: DbContext,
   { tenantId, channelId, order }: { tenantId: string; channelId: string; order: OrderDirection },

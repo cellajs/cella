@@ -10,12 +10,12 @@ export function mergeState(base: Uint8Array | null, payloads: Uint8Array[]): Uin
 
 /** Drops the content of deleted items, which `Y.mergeUpdates` keeps; structs waiting on a missing dependency stay. */
 export function collectGarbage(state: Uint8Array): Uint8Array {
-  const doc = new Y.Doc({ gc: true });
+  const yDoc = new Y.Doc({ gc: true });
   try {
-    Y.applyUpdate(doc, state);
-    return Y.encodeStateAsUpdate(doc);
+    Y.applyUpdate(yDoc, state);
+    return Y.encodeStateAsUpdate(yDoc);
   } finally {
-    doc.destroy();
+    yDoc.destroy();
   }
 }
 
@@ -26,25 +26,25 @@ export function collectGarbage(state: Uint8Array): Uint8Array {
 export function mergeLog<Row extends { payload: Uint8Array }>(
   base: Uint8Array | null,
   rows: readonly Row[],
-): { state: Uint8Array | null; accepted: readonly Row[]; rejected: Row[] } {
+): { state: Uint8Array | null; merged: readonly Row[]; unmergeable: Row[] } {
   const payloads = rows.map((row) => row.payload);
   try {
-    return { state: mergeState(base, payloads), accepted: rows, rejected: [] };
+    return { state: mergeState(base, payloads), merged: rows, unmergeable: [] };
   } catch {
     // Merge one at a time to find the row that throws.
   }
   let state = base && base.length > 0 ? base : null;
-  const accepted: Row[] = [];
-  const rejected: Row[] = [];
+  const merged: Row[] = [];
+  const unmergeable: Row[] = [];
   for (const row of rows) {
     try {
       state = state ? Y.mergeUpdates([state, row.payload]) : row.payload;
-      accepted.push(row);
+      merged.push(row);
     } catch {
-      rejected.push(row);
+      unmergeable.push(row);
     }
   }
-  return { state, accepted, rejected };
+  return { state, merged, unmergeable };
 }
 
 /** Classifies an inbound update; a client's Step2 reply that holds nothing the server lacks is `empty`. */

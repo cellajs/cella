@@ -3,7 +3,7 @@ import type { Env } from '#/core/context';
 import { registerHeldLink } from '#/modules/auth/core/tokens/operations/open-link-token';
 import { issueCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { authOAuthRoutes } from '#/modules/auth/flows/oauth/oauth-routes';
-import { oauthVerificationUrl } from '#/modules/auth/flows/oauth/operations/handle-oauth-verification';
+import { oauthVerificationUrl } from '#/modules/auth/flows/oauth/operations/oauth-verification-url';
 import { finishOAuth, startOAuth } from '#/modules/auth/flows/oauth/operations/provider-round-trip';
 
 // A verification link is held for its confirm page; once redeemed, the browser goes on to the provider.

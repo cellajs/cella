@@ -9,11 +9,11 @@ import type { StxBase } from '#/schemas/sync-transaction-schemas';
 import { log } from '#/utils/logger';
 
 /** Cancels a deleted bundle's uploading volumes and removes its zips, best effort: the delete has committed. */
-async function releaseBundles(removed: BundleModel[]) {
+async function clearBundleStorage(removed: BundleModel[]) {
   for (const bundle of removed) {
-    const running = bundle.volumes.flatMap(({ state }, index) => {
+    const running = bundle.volumes.flatMap(({ status }, index) => {
       const assembly = bundle.assemblies[String(index + 1)];
-      return state === 'uploading' && assembly?.statusUrl ? [assembly.statusUrl] : [];
+      return status === 'uploading' && assembly?.statusUrl ? [assembly.statusUrl] : [];
     });
     await Promise.all(running.map(cancelAssembly));
 
@@ -27,15 +27,15 @@ async function releaseBundles(removed: BundleModel[]) {
   }
 }
 
-/** Soft-deletes the bundles the caller may delete, which only their creator may, then releases them. */
+/** Soft-deletes the bundles the caller may delete, which only their creator may, then clears their storage. */
 export async function deleteBundlesOp(ctx: ActorContext, ids: string[], stx?: Pick<StxBase, 'mutationId' | 'sourceId'>) {
   const {
     results,
-    rejectedIds,
+    refusedIds,
     onDeleteResult: removed = [],
   } = await deleteProductsOp(ctx, { entityType: 'bundle', table: bundlesTable, ids, stx, onDelete: async (_txCtx, deleted) => deleted });
 
-  await releaseBundles(removed);
+  await clearBundleStorage(removed);
   for (const { id, status, tenantId, organizationId } of removed) {
     await recordSecurityEvent('bundle.deleted', {
       outcome: 'success',
@@ -45,5 +45,5 @@ export async function deleteBundlesOp(ctx: ActorContext, ids: string[], stx?: Pi
       details: { status },
     });
   }
-  return { results, rejectedIds };
+  return { results, refusedIds };
 }

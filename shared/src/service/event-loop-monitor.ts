@@ -3,8 +3,8 @@ import { type ELDHistogram, monitorEventLoopDelay } from 'node:perf_hooks';
 /** A burst leaves the reading within two windows. */
 export const eventLoopWindowMs = 30_000;
 
-/** Lag from which a service's own health reads degraded or unhealthy. */
-export const eventLoopLagLimitsMs = { degraded: 100, unhealthy: 1_000 } as const;
+/** Delay from which a service's own health reads degraded or unhealthy. */
+export const eventLoopDelayLimitsMs = { degraded: 100, unhealthy: 1_000 } as const;
 
 /** The sampling timer's interval, which every sample includes even when the loop has no delay. */
 const resolutionMs = 20;
@@ -14,7 +14,7 @@ let histogram: ELDHistogram | null = null;
 /** Mean of the last ended window; null until the first window ends. */
 let lastWindowMeanNs: number | null = null;
 
-function ensureStarted(): ELDHistogram {
+function startedHistogram(): ELDHistogram {
   if (histogram) return histogram;
   const started = monitorEventLoopDelay({ resolution: resolutionMs });
   started.enable();
@@ -33,7 +33,7 @@ function toDelayMs(meanNs: number | null): number {
 }
 
 /** Mean event-loop delay: the worse of the last ended window and the running one; the first call starts sampling. */
-export function getEventLoopLagMs(): number {
-  const running = ensureStarted().mean;
+export function getEventLoopDelayMs(): number {
+  const running = startedHistogram().mean;
   return Math.max(toDelayMs(lastWindowMeanNs), toDelayMs(running));
 }

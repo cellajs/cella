@@ -38,7 +38,7 @@ describe('cross-site form posts', async () => {
   const examined: Record<string, { proof: string; admits: string[]; refuses: string[] }[]> = {
     notifications: [
       {
-        proof: "a mail provider's one-click unsubscribe (RFC 8058) carries no Origin; the HMAC token in its URL names the user",
+        proof: "an email provider's one-click unsubscribe (RFC 8058) carries no Origin; the HMAC token in its URL names the user",
         admits: ['/notifications/unsubscribe'],
         refuses: ['/notifications:resubscribe'],
       },
@@ -62,7 +62,7 @@ describe('cross-site form posts', async () => {
   it("examines every cross-site request the template's modules declare: a new one is examined here before it ships", () => {
     const declared: Record<string, number> = {};
     onBackendModuleRegister((module) => {
-      if (module.owner === 'cella' && module.crossSiteRequests?.length) declared[module.name] = module.crossSiteRequests.length;
+      if (module.maintainer === 'cella' && module.crossSiteRequests?.length) declared[module.name] = module.crossSiteRequests.length;
     });
     expect(declared).toEqual(Object.fromEntries(Object.entries(examined).map(([name, entries]) => [name, entries.length])));
   });

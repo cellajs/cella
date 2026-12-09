@@ -1,6 +1,6 @@
 import * as decoding from 'lib0/decoding';
 import pg from 'pg';
-import { appConfig, type YjsDocScope } from 'shared';
+import { appConfig, type YjsDocRef } from 'shared';
 import { testDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket as WsWebSocket } from 'ws';
@@ -15,15 +15,15 @@ vi.mock('../../constants', async (importOriginal) => ({
   yjsLiveStampMs: 100,
   yjsFinishDelayMs: 500,
 }));
-vi.mock('../../data/permissions', () => ({ authorizeDocument: vi.fn(async (_userId: string, requested: YjsDocScope) => ({ scope: requested })) }));
+vi.mock('../../data/permissions', () => ({ authorizeDocument: vi.fn(async (_userId: string, requested: YjsDocRef) => ({ doc: requested })) }));
 vi.mock('../../server/rate-limiter', () => ({ checkConnectionRate: vi.fn(async () => true) }));
 const materialized: { entityId: string; editedBy: string; description: string }[] = [];
-vi.mock('../../sync/materialize', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../sync/materialize')>();
+vi.mock('../../collab/materialize', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../collab/materialize')>();
   return {
     ...actual,
-    postMaterialize: vi.fn(async (scope: YjsDocScope, editors: string[], description: string) => {
-      materialized.push({ entityId: scope.entityId, editedBy: editors[0], description });
+    postMaterialize: vi.fn(async (doc: YjsDocRef, editors: string[], description: string) => {
+      materialized.push({ entityId: doc.entityId, editedBy: editors[0], description });
       return 'ok';
     }),
   };
@@ -46,17 +46,17 @@ vi.mock('#/modules/yjs/yjs-queries', async (importOriginal) => ({
   findEntityDescription: vi.fn(async () => ({ description })),
 }));
 
-const { runCompaction } = await import('../../sync/relay');
-const { startPeriodicSweep } = await import('../../sync/sweep');
-const { getCollab } = await import('../../sync/session-manager');
+const { runCompaction } = await import('../../collab/relay');
+const { startPeriodicSweep } = await import('../../collab/sweep');
+const { getCollab } = await import('../../collab/sessions');
 const { findDocument } = await import('../../data/storage');
 const { stateToBlocksJson } = await import('#/modules/yjs/helpers/description-update');
 const { buildYjsSeed } = await import('shared/documents/yjs-seed');
 const seedState = (description: string | null) =>
   buildYjsSeed({ entityType: 'attachment', entityId: '00000000-0000-7000-8000-000000005eed' }, description).state;
 
-const baseOf = async (doc: YjsDocScope) => (await findDocument(doc))!.base;
-const readLog = async (doc: YjsDocScope) => (await findDocument(doc))?.rows ?? [];
+const baseOf = async (doc: YjsDocRef) => (await findDocument(doc))!.base;
+const readLog = async (doc: YjsDocRef) => (await findDocument(doc))?.rows ?? [];
 
 const tenantId = 'yjs-e2e-tenant';
 const organizationId = '00000000-0000-4000-a000-000000000031';
@@ -77,7 +77,7 @@ const ids = {
 /** Another user's client, which reaches the API but not the relay. */
 const pusherId = '00000000-0000-4000-a000-0000000000e3';
 
-function ctx(entityId: string): YjsDocScope {
+function ctx(entityId: string): YjsDocRef {
   return { entityType, entityId, tenantId, organizationId };
 }
 
@@ -147,15 +147,15 @@ function firstText(doc: Y.Doc): Y.XmlText {
   return text;
 }
 
-/** A second relay generation, like a start-first rollout's: its own sessions and pool on the same database. */
+/** A second relay, like a start-first rollout's: its own sessions and pool on the same database. */
 async function startNextGeneration() {
   vi.resetModules();
-  const { materializeOrphanedLogs } = await import('../../sync/sweep');
+  const { materializeOrphanedLogs } = await import('../../collab/sweep');
   const { closeDb } = await import('../../data/db');
   return { materializeOrphanedLogs, closeDb };
 }
 
-/** A session a crashed relay left behind: a seeded base and one unwritten edit, both a day old. */
+/** A session a crashed relay left behind: a seeded base and one unsaved edit, both a day old. */
 async function seedOrphan(entityId: string, edit: string) {
   const base = seedState(seedDescription);
   const doc = new Y.Doc();
@@ -211,7 +211,7 @@ describe('relay end to end', () => {
     expect(materialized.at(-1)?.description).toContain('abc could you have a look?');
   });
 
-  it("must not write an idle live session's log via the startup sweep of another relay generation", async () => {
+  it("must not save an idle live session's log via the startup sweep of another relay", async () => {
     const { doc, provider } = await connectClient(ids.idle);
     const text = firstText(doc);
     text.insert(text.length, '!');
@@ -250,7 +250,7 @@ describe('relay end to end', () => {
     provider.destroy();
     doc.destroy();
 
-    // Positive control: the orphan next to it, which no relay holds, is written; its log goes and its row stays.
+    // Positive control: the orphan next to it, which no relay holds, is saved; its log goes and its row stays.
     expect(materialized.find((entry) => entry.entityId === ids.orphan)?.description).toContain('orphaned could you have a look?');
     expect(await readLog(ctx(ids.orphan))).toEqual([]);
     expect(await sessionRows(ids.orphan)).toBe(1);
@@ -281,7 +281,7 @@ describe('relay end to end', () => {
     doc.destroy();
   });
 
-  it('an outside write logged without a notification reaches a live client at the live stamp, in the same session and generation', async () => {
+  it('an outside write logged without a notice reaches a live client at the live stamp, in the same session and generation', async () => {
     const { doc, provider, generations, closes } = await connectClient(ids.outside);
     const text = firstText(doc);
     // Read before the client's edit is logged, like a write whose handler runs while someone types.

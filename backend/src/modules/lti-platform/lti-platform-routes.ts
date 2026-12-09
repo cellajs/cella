@@ -30,7 +30,7 @@ import {
   updateLtiInstallationBodySchema,
   updateLtiResourceLinkBodySchema,
 } from '#/modules/lti-platform/lti-platform-schema';
-import { paginationSchema, tenantOrgParamSchema } from '#/schemas';
+import { listPageSchema, tenantOrgParamSchema } from '#/schemas';
 
 /** An organization's LTI tools, for a user who may update the organization; each decision asks a recent step-up. */
 export const ltiPlatformRoutes = createXRoutes(['lti-platform', 'cella'], {
@@ -61,7 +61,7 @@ export const ltiPlatformRoutes = createXRoutes(['lti-platform', 'cella'], {
       "The LTI tools installed in the organization's tenant, pending, approved or disabled, each with its registration. Requires permission to update the organization.",
     request: { params: tenantOrgParamSchema, query: listLtiInstallationsQuerySchema },
     responses: {
-      200: json('LTI installations', paginationSchema(ltiInstallationSchema), { results: [mockLtiInstallationResponse()], totalSize: 1 }),
+      200: json('LTI installations', listPageSchema(ltiInstallationSchema), { results: [mockLtiInstallationResponse()], totalSize: 1 }),
     },
   }),
   listLtiInstallationTabs: xRoute({
@@ -74,7 +74,7 @@ export const ltiPlatformRoutes = createXRoutes(['lti-platform', 'cella'], {
       'Every tab of an LTI tool in the organization, on or off: the channel it sits in, by name, why it does not open, and whether the caller may remove it. The LTI tool reads the people of the channels of its tabs that open. Requires permission to update the organization.',
     request: { params: ltiInstallationParamSchema, query: listLtiInstallationTabsQuerySchema },
     responses: {
-      200: json('Tabs of the installation', paginationSchema(ltiInstallationTabSchema), {
+      200: json('Tabs of the installation', listPageSchema(ltiInstallationTabSchema), {
         results: [
           {
             id: mockLtiResourceLinkResponse().id,
@@ -83,7 +83,7 @@ export const ltiPlatformRoutes = createXRoutes(['lti-platform', 'cella'], {
             channelName: 'Biology department',
             enabled: true,
             audience: 'members',
-            closure: null,
+            refusal: null,
             archived: false,
             isLtiContext: true,
             deletable: true,
@@ -151,7 +151,7 @@ export const ltiTabRoutes = createXRoutes(['lti-platform', 'cella'], {
       "A channel's tabs of LTI tools: each approved LTI tool of the organization's tenant, a disabled one or one not allowed in the channel's type only where it has a tab there, whether its tab there lets it read who is in the channel, why the caller may not place it or switch it on, which is also why its tab there does not open, and its resource link once placed, on or off. None in a channel type that holds no tabs: one the app makes no LTI context, other than the organization. Requires permission to update the channel, which an archived channel refuses.",
     request: { params: tenantOrgParamSchema, query: listLtiChannelTabsQuerySchema },
     responses: {
-      200: json('LTI tabs', paginationSchema(ltiTabSchema), {
+      200: json('LTI tabs', listPageSchema(ltiTabSchema), {
         results: [
           {
             id: mockLtiInstallationResponse().id,
@@ -183,7 +183,7 @@ export const ltiResourceLinkRoutes = createXRoutes(['lti-platform', 'cella'], {
       "The tabs of LTI tools switched on in a channel that open for the caller, by default in the order they follow until the channel's own tab order names them. A tab for its members opens for whoever holds a membership in the channel, and one for its editors for whoever may update it; a launch decides alike. Tabs switched off are listed for whoever may switch them, in the channel's LTI tabs. Requires permission to read the channel.",
     request: { params: tenantOrgParamSchema, query: listLtiChannelTabsQuerySchema },
     responses: {
-      200: json('LTI resource links', paginationSchema(ltiResourceLinkSchema), { results: [mockLtiResourceLinkResponse()], totalSize: 1 }),
+      200: json('LTI resource links', listPageSchema(ltiResourceLinkSchema), { results: [mockLtiResourceLinkResponse()], totalSize: 1 }),
     },
   }),
   createLtiResourceLink: xRoute({
@@ -262,7 +262,7 @@ export const ltiLaunchRoutes = createXRoutes(['lti-platform', 'cella'], {
 });
 
 /** Routes an installed LTI tool calls with its own token; each keeps the shape of the LTI service it serves. */
-const ltiToolRouteDrafts = {
+const ltiMemberRouteConfigs = {
   listLtiMembers: xRoute({
     method: 'get',
     path: '/{channelType}/{channelId}',
@@ -285,4 +285,4 @@ const ltiToolRouteDrafts = {
   }),
 };
 
-export const ltiMemberRoutes = createXRoutes(['lti-platform', 'cella'], ltiToolRouteDrafts);
+export const ltiMemberRoutes = createXRoutes(['lti-platform', 'cella'], ltiMemberRouteConfigs);

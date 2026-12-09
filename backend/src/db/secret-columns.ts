@@ -4,7 +4,7 @@ import type { shareColumns } from '#/db/utils/share-columns';
 
 /**
  * Secret columns by table name: never in a response, a log, the CDC row image or the rows `dispatchMutation` hands out.
- * This module imports only the app's leaf at runtime: every consumer reads it without an import cycle.
+ * This module imports only the app's leaf at runtime: every importer reads it without an import cycle.
  */
 export const secretColumns = {
   api_keys: ['hash'],

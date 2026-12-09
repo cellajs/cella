@@ -10,29 +10,29 @@ import {
   wideRow,
 } from 'shared/testing/wide-fixture';
 import { describe, expect, it } from 'vitest';
-import { membershipsBroughtAlong, resolveAssociatedMembershipRole, resolveOrganizationMembershipRole } from './membership-helpers';
+import { membershipsBroughtAlong, resolveMenuParentRole, resolveOrganizationMembershipRole } from './membership-helpers';
 
 // Derived from the hierarchy so the test holds for any app role registry.
 const leastPrivileged = hierarchy.getLeastPrivilegedRole('organization');
 const mostPrivileged = hierarchy.getMostPrivilegedRole('organization');
 
-describe('resolveAssociatedMembershipRole', () => {
+describe('resolveMenuParentRole', () => {
   it("defaults to the vocabulary's least-privileged role", () => {
-    expect(resolveAssociatedMembershipRole('organization', mostPrivileged)).toBe(leastPrivileged);
+    expect(resolveMenuParentRole('organization', mostPrivileged)).toBe(leastPrivileged);
   });
 
   it('carries the invited role over when carryRole is set and valid', () => {
-    expect(resolveAssociatedMembershipRole('organization', mostPrivileged, true)).toBe(mostPrivileged);
+    expect(resolveMenuParentRole('organization', mostPrivileged, true)).toBe(mostPrivileged);
   });
 
   it('falls back to the least-privileged role for an invited role outside the vocabulary, even with carryRole', () => {
-    expect(resolveAssociatedMembershipRole('organization', 'not-a-role' as any, true)).toBe(leastPrivileged);
+    expect(resolveMenuParentRole('organization', 'not-a-role' as any, true)).toBe(leastPrivileged);
   });
 });
 
 describe('resolveOrganizationMembershipRole', () => {
   // The organization cannot declare `organizationRoles`: entity-hierarchy.test.ts covers a declared map.
-  it('throws for a channel without an organizationRoles map: explicit escalation is required', () => {
+  it('throws for a channel without an organizationRoles map: every role must name the organization role it brings along', () => {
     expect(() => resolveOrganizationMembershipRole('organization', mostPrivileged)).toThrow(/organizationRoles/);
   });
 });

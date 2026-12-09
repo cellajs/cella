@@ -9,7 +9,7 @@ import { cn } from '~/utils/cn';
 
 const route = getRouteApi('/_public/auth/unsubscribe');
 
-/** Changes nothing until the reader confirms: mail scanners open links. Names the category, never an address. */
+/** Changes nothing until the reader confirms: email scanners open links. Names the category, never an address. */
 export function UnsubscribePage() {
   const { t } = useTranslation();
   const query = route.useSearch();

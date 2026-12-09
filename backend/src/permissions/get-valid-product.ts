@@ -1,9 +1,9 @@
 import { boundHostIdOf, checkAccess, type EntityActionType, type ProductEntityType, rowToCheck } from 'shared';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { checkPreconditions } from '#/core/preconditions';
+import { requirePreconditions } from '#/core/preconditions';
 import { baseDb } from '#/db/db';
-import { tenantRead } from '#/db/tenant-context';
+import { tenantRead } from '#/db/tenant-transaction';
 import { requestOrganization } from '#/db/utils/request-organization';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { accessFrom } from '#/permissions/access';
@@ -60,7 +60,7 @@ export const getValidProduct = async <K extends ProductEntityType>(
   if (action !== 'read' && !allows(action)) {
     throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { action } });
   }
-  checkPreconditions(ctx, entityType, entity);
+  requirePreconditions(ctx, entityType, entity);
 
   return { entity };
 };

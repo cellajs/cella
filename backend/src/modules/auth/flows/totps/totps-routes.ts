@@ -10,7 +10,7 @@ export const authTotpsRoutes = createXRoutes(['auth', 'cella'], {
   generateTotpKey: xRoute({
     method: 'post',
     path: '/generate-totp-key',
-    xEnabledBy: { strategy: 'totp' },
+    xEnabledBy: { authMethod: 'totp' },
     xGuard: [userGuard, stepUpEnrollGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Generate TOTP key',
@@ -20,7 +20,7 @@ export const authTotpsRoutes = createXRoutes(['auth', 'cella'], {
   createTotp: xRoute({
     method: 'post',
     path: '/totp',
-    xEnabledBy: { strategy: 'totp' },
+    xEnabledBy: { authMethod: 'totp' },
     xGuard: [userGuard, stepUpEnrollGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Set TOTP',
@@ -41,7 +41,7 @@ export const authTotpsRoutes = createXRoutes(['auth', 'cella'], {
   signInWithTotp: xRoute({
     method: 'post',
     path: '/sign-in-with-totp',
-    xEnabledBy: { strategy: 'totp' },
+    xEnabledBy: { authMethod: 'totp' },
     xGuard: [publicGuard],
     xRateLimiter: [totpVerificationLimiter],
     summary: 'Verify TOTP',

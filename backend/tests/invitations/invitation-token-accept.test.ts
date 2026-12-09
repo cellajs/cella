@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { acceptInvitationToken, confirmInvitationAddress, invokeToken } from 'sdk';
+import { acceptInvitationToken, confirmInvitationAddress, openLinkToken } from 'sdk';
 import { appConfig } from 'shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
@@ -16,10 +16,10 @@ import {
   createTestOrganization,
   createTestSession,
   createTestUser,
+  emailedLink,
   insertTestToken,
-  mailedLink,
   openHeldLink,
-  sentMails,
+  sentEmails,
 } from '../helpers';
 import { assumeMembersReadPeople } from '../members-read-people';
 import { createAppClient } from '../test-client';
@@ -28,7 +28,7 @@ import { createInvitation, readMembersAs } from './helpers';
 
 const invitedEmail = 'invited-address@example.com';
 
-setTestConfig({ enabledAuthStrategies: ['passkey', 'magic'], selfRegistration: true });
+setTestConfig({ enabledAuthMethods: ['passkey', 'magic'], selfRegistration: true });
 
 assumeMembersReadPeople();
 
@@ -37,7 +37,7 @@ afterEach(async () => await clearDatabase());
 describe('Accept an invitation token as the signed-in user', async () => {
   const call = await createAppClient();
 
-  const setup = async (opts: { boundTo?: string | null } = {}) => {
+  const setup = async (opts: { userId?: string | null } = {}) => {
     const organization = await createTestOrganization();
     const inviter = await createOrganizationAdminUser('inviter@example.com', organization.id, adminRole, organization.tenantId);
     const invitation = await createInvitation({ token: 'invoked', email: invitedEmail, organization, createdBy: inviter.id, ...opts });
@@ -78,7 +78,7 @@ describe('Accept an invitation token as the signed-in user', async () => {
 
     const confirm = await call(confirmInvitationAddress, { headers: { ...defaultHeaders, Cookie: cookies.join('; ') } });
     expect(confirm.response.status).toBe(204);
-    expect(sentMails().map(({ recipient }) => recipient.email)).toEqual([invitedEmail]);
+    expect(sentEmails().map(({ recipient }) => recipient.email)).toEqual([invitedEmail]);
     // The new link replaces the forwarded one, which can no longer be used by anyone.
     expect(await db.select().from(tokensTable).where(eq(tokensTable.id, token.id))).toHaveLength(0);
     expect(await membershipsOf(other.id)).toHaveLength(0);
@@ -91,7 +91,7 @@ describe('Accept an invitation token as the signed-in user', async () => {
     await call(confirmInvitationAddress, { headers: { ...defaultHeaders, Cookie: [sessionCookie, invitationCookie].join('; ') } });
 
     const browser = new CookieJar([sessionCookie]);
-    const opened = await openHeldLink('invitation', mailedLink('confirmUrl').token, browser);
+    const opened = await openHeldLink('invitation', emailedLink('confirmUrl').token, browser);
     expect(opened.response.status).toBe(200);
 
     const { response } = await accept([browser.header()]);
@@ -150,7 +150,7 @@ describe('Accept an invitation token as the signed-in user', async () => {
 
   it('refuses a token already linked to another user', async () => {
     const owner = await createTestUser('owner@example.com');
-    const { invitationCookie } = await setup({ boundTo: owner.id });
+    const { invitationCookie } = await setup({ userId: owner.id });
 
     const attacker = await createTestUser('attacker@example.com');
     const { response } = await accept([await createTestSession(attacker), invitationCookie]);
@@ -161,7 +161,7 @@ describe('Accept an invitation token as the signed-in user', async () => {
 
   it('accepts without a notice when the invitation is bound to the accepting user', async () => {
     const me = await createTestUser(invitedEmail);
-    const { invitationCookie } = await setup({ boundTo: me.id });
+    const { invitationCookie } = await setup({ userId: me.id });
 
     const { response } = await accept([await createTestSession(me), invitationCookie]);
 
@@ -223,7 +223,7 @@ describe('Accept an invitation token as the signed-in user', async () => {
 describe('Opening a token link while signed in', async () => {
   const call = await createAppClient();
 
-  const freshInvitation = async (opts: { email: string; boundTo?: string | null }) => {
+  const freshInvitation = async (opts: { email: string; userId?: string | null }) => {
     const organization = await createTestOrganization();
     const inviter = await createTestUser('inviter@example.com');
     return createInvitation({ organization, createdBy: inviter.id, ...opts });
@@ -256,7 +256,10 @@ describe('Opening a token link while signed in', async () => {
     const { raw, row: link } = await insertTestToken('magic', owner);
 
     // Opened in the browser that asked for it: the link is redeemed directly.
-    await call(invokeToken, { path: { kind: 'magic', token: raw }, headers: { ...defaultHeaders, Cookie: authCookie('magic-requested', link.id) } });
+    await call(openLinkToken, {
+      path: { kind: 'magic', token: raw },
+      headers: { ...defaultHeaders, Cookie: authCookie('magic-requested', link.id) },
+    });
 
     const [opened] = await db.select().from(tokensTable).where(eq(tokensTable.email, owner.email));
     const minutesLeft = (new Date(opened.expiresAt).getTime() - Date.now()) / 60_000;
@@ -266,9 +269,9 @@ describe('Opening a token link while signed in', async () => {
   it('still refuses an invitation linked to another user', async () => {
     const owner = await createTestUser('owner@example.com');
     const me = await createTestUser('my-account@example.com');
-    const { rawToken: raw } = await freshInvitation({ email: owner.email, boundTo: owner.id });
+    const { rawToken: raw } = await freshInvitation({ email: owner.email, userId: owner.id });
 
-    const { response } = await call(invokeToken, {
+    const { response } = await call(openLinkToken, {
       path: { kind: 'invitation', token: raw },
       headers: { ...defaultHeaders, Cookie: await createTestSession(me) },
     });
@@ -282,7 +285,7 @@ describe('Opening a token link while signed in', async () => {
     const { raw, row: link } = await insertTestToken('magic', owner);
 
     const cookies = [await createTestSession(me), authCookie('magic-requested', link.id)].join('; ');
-    const { response } = await call(invokeToken, { path: { kind: 'magic', token: raw }, headers: { ...defaultHeaders, Cookie: cookies } });
+    const { response } = await call(openLinkToken, { path: { kind: 'magic', token: raw }, headers: { ...defaultHeaders, Cookie: cookies } });
 
     expect(response.status).toBe(409);
   });

@@ -1,4 +1,4 @@
-import { getTextFromBlock, parseBlocks } from 'shared/documents/text-from-block';
+import { parseBlocks, textFromBlock } from 'shared/documents/text-from-block';
 import { maxLength } from '#/db/utils/constraints';
 
 /** Lowercased, deduplicated words with hyphen and apostrophe forms, cut at a word to fit the `keywords` column. */
@@ -38,5 +38,5 @@ export const extractKeywords = (...inputs: (string | null | undefined)[]): strin
 
 /** The keywords of a stored BlockNote JSON document and of `extras`; a body that is no block document adds none. */
 export const extractKeywordsFromBlocks = (blocksJson: string, ...extras: (string | null | undefined)[]): string => {
-  return extractKeywords((parseBlocks(blocksJson) ?? []).map(getTextFromBlock).join(' ').trim(), ...extras);
+  return extractKeywords((parseBlocks(blocksJson) ?? []).map(textFromBlock).join(' ').trim(), ...extras);
 };

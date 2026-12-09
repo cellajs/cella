@@ -7,11 +7,11 @@ import { createInvitation } from '../invitations/helpers';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['magic', 'oauth'], enabledOAuthProviders: ['github'] });
+setTestConfig({ enabledAuthMethods: ['magic', 'oauth'], enabledOAuthProviders: ['github'] });
 
 afterEach(async () => await clearSecurityTestData());
 
-/** A link-rewriting mail gateway fetches every link in a mail first, with a desktop browser's User-Agent. */
+/** A link-rewriting email gateway fetches every link in an email first, with a desktop browser's User-Agent. */
 const scannerHeaders = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36',
   'x-forwarded-for': '203.0.113.7',
@@ -48,7 +48,7 @@ describe('invitation and verification links fetched by a scanner', () => {
 
   it('must not let a scanner use up an address verification link', async () => {
     const user = await createTestUser(address('connecting'));
-    const identity = await linkIdentity(user, { verifiedAt: null });
+    const identity = await linkIdentity(user, { provenAt: null });
     const { raw, row } = await insertTestToken('oauth-verification', user, { identityId: identity.id, expiresInMs: 2 * 60 * 60 * 1000 });
 
     await scan('oauth-verification', raw);
@@ -57,7 +57,7 @@ describe('invitation and verification links fetched by a scanner', () => {
     // Positive control: the owner's confirmation redeems the link and goes on to the provider.
     const opened = await openHeldLink('oauth-verification', raw);
     expect(opened.response.status).toBe(200);
-    expect(new URL(opened.redirectUrl ?? '').pathname).toBe(new URL(`${appConfig.backendAuthUrl}/github`).pathname);
+    expect(new URL(opened.redirectUrl ?? '').pathname).toBe(new URL(`${appConfig.apiAuthUrl}/github`).pathname);
     expect(cookieChange(opened.response, 'oauth-verification')).toBe('set');
   });
 });

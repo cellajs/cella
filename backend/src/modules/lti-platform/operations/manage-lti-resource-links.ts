@@ -5,7 +5,7 @@ import { AppError } from '#/core/error';
 import { ltiNrps } from '#/lib/lti-vocabulary';
 import { withActorRef, withActorRefs } from '#/modules/actors/actor-refs';
 import { resolveEntities } from '#/modules/entities/entities-queries';
-import { holdsLtiTabs, linkContext, ltiTabClosure, requireLtiTabOpens } from '#/modules/lti-platform/helpers/context-channel';
+import { holdsLtiTabs, linkContext, ltiTabRefusal, requireLtiTabOpens } from '#/modules/lti-platform/helpers/context-channel';
 import { launchOrigins } from '#/modules/lti-platform/helpers/launch-message';
 import { opensFor } from '#/modules/lti-platform/helpers/tab-audience';
 import {
@@ -58,7 +58,7 @@ export async function getLtiResourceLinksOp(ctx: UserContext, { channelType, cha
   const archivedChannelIds = ctx.var.archivedChannelIds ?? new Set<string>();
   const tabs = await findLtiChannelTabs(ctx, { tenantId: ctx.var.tenantId, channelId, order: orderBy.order });
   const opened = tabs.flatMap(({ resourceLink, account, installation, client }) =>
-    !ltiTabClosure({ link: resourceLink, account, installation, archivedChannelIds }) && opensFor(resourceLink.audience, opener, channelType, entity)
+    !ltiTabRefusal({ link: resourceLink, account, installation, archivedChannelIds }) && opensFor(resourceLink.audience, opener, channelType, entity)
       ? [toLtiResourceLink(resourceLink, client.name)]
       : [],
   );
@@ -76,7 +76,7 @@ export async function getLtiTabsOp(ctx: UserContext, { channelType, channelId, o
   const links = await findLtiResourceLinks(ctx, { tenantId, channelId, order: 'asc' });
   return records.flatMap(({ account, installation, client }) => {
     const link = links.find(({ installationId }) => installationId === account.id);
-    const refusal = ltiTabClosure({ link: { enabled: true, channelType, channelId }, account, installation, archivedChannelIds });
+    const refusal = ltiTabRefusal({ link: { enabled: true, channelType, channelId }, account, installation, archivedChannelIds });
     if (account.status === 'pending' || (refusal && !link)) return [];
     const readsMembers = isContext && !refusal && installation.grantedScopes.includes(ltiNrps.accessScope);
     return [
@@ -124,10 +124,10 @@ export async function getLtiInstallationTabsOp(
     const { id, channelType, channelId, enabled, audience } = link;
     const channelName = names.get(channelId);
     if (channelName === undefined) return [];
-    const closure = ltiTabClosure({ link, account: found.account, installation: found.installation, archivedChannelIds });
+    const refusal = ltiTabRefusal({ link, account: found.account, installation: found.installation, archivedChannelIds });
     const archived = archivedChannelIds.has(channelId);
     const isLtiContext = !!linkContext(link);
-    return [{ id, channelType, channelId, channelName, enabled, audience, closure, archived, isLtiContext, deletable: deletable.has(channelId) }];
+    return [{ id, channelType, channelId, channelName, enabled, audience, refusal, archived, isLtiContext, deletable: deletable.has(channelId) }];
   });
 }
 
@@ -140,7 +140,7 @@ interface CreateLtiResourceLinkInput {
 
 /**
  * Places an installation in a channel as a tab that is on; in an LTI context its token then reads the channel's people.
- * @throws AppError 404 `not_found` for no LTI installation of the tenant, the closure the tab would have
+ * @throws AppError 404 `not_found` for no LTI installation of the tenant, the refusal the tab would have
  *   (`requireLtiTabOpens`), 409 `resource_already_exists` for one placed in the channel before, and what
  *   `getValidChannel` throws.
  */
@@ -172,7 +172,7 @@ export async function createLtiResourceLinkOp(
 
 /**
  * Changes whom a resource link's tab opens for, or switches the tab on or off.
- * @throws AppError 404 `not_found` once its installation is gone, the closure for switching on, and what
+ * @throws AppError 404 `not_found` once its installation is gone, the refusal for switching on, and what
  *   `getUpdatableLtiResourceLink` throws.
  */
 export async function updateLtiResourceLinkOp(ctx: UserContext, id: string, changes: { enabled?: boolean; audience?: LtiAudience }) {

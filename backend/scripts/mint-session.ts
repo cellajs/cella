@@ -4,7 +4,7 @@ import { generateId } from 'shared/utils/entity-id';
 import { baseDb as db } from '#/db/db';
 import { authCookieName, sealAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
-import { liveSession } from '#/modules/auth/core/sessions/sessions-queries';
+import { liveSessionWhere } from '#/modules/auth/core/sessions/sessions-queries';
 import { countingFactorMethods } from '#/modules/auth/core/step-up/helpers/step-up';
 import { findHeldFactors } from '#/modules/auth/flows/mfa/mfa-queries';
 import { emailsTable } from '#/modules/user/emails-db';
@@ -37,7 +37,9 @@ const deviceName = 'session:mint';
 const now = getIsoDate();
 
 // Ended mints of earlier runs would otherwise fill the user's sessions list for the retention period
-await db.delete(sessionsTable).where(and(eq(sessionsTable.userId, owner.userId), eq(sessionsTable.deviceName, deviceName), not(liveSession(now))));
+await db
+  .delete(sessionsTable)
+  .where(and(eq(sessionsTable.userId, owner.userId), eq(sessionsTable.deviceName, deviceName), not(liveSessionWhere(now))));
 
 const hours = Number(hoursArg ?? 24);
 const { raw: sessionToken, hash: secretHash } = newHashedToken();
@@ -49,12 +51,12 @@ await db.insert(sessionsTable).values({
   userId: owner.userId,
   deviceName,
   kind: 'regular',
-  authStrategy: countingFactorMethods().find((method) => held?.[method]) ?? 'magic',
+  authMethod: countingFactorMethods().find((method) => held?.[method]) ?? 'magic',
   createdAt: now,
   expiresAt: new Date(Date.now() + hours * 60 * 60 * 1000).toISOString(),
 });
 
 const value = encodeURIComponent(sealAuthCookie('session', sessionToken, hours * 60 * 60));
 console.info(`${authCookieName('session')}=${value}`);
-console.info(`\ncurl ${appConfig.backendUrl}/me -H 'cookie: ${authCookieName('session')}=${value}'`);
+console.info(`\ncurl ${appConfig.apiUrl}/me -H 'cookie: ${authCookieName('session')}=${value}'`);
 process.exit(0);

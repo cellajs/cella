@@ -1,4 +1,4 @@
-import { appConfig, type EnabledOAuthProvider, isStrategyEnabled } from 'shared';
+import { appConfig, type EnabledOAuthProvider, isAuthMethodEnabled } from 'shared';
 import type { UserContext } from '#/core/context';
 import { findNewDevices } from '#/modules/auth/core/devices/devices-queries';
 import { isFederationConfigured, isFederationKey } from '#/modules/auth/core/federations/federations';
@@ -58,7 +58,7 @@ export async function getMyAuthOp(ctx: UserContext) {
     const identity = ssoIdentities.find((sso) => sso.connectionId === connectionId);
     return identity ? { email: identity.email, createdAt: identity.createdAt, lastUsedAt: identity.lastSignInAt } : null;
   };
-  const connections = isStrategyEnabled('sso') ? await findInstitutionConnections(ctx, { tenantIds, connectionIds }) : [];
+  const connections = isAuthMethodEnabled('sso') ? await findInstitutionConnections(ctx, { tenantIds, connectionIds }) : [];
   const institutions = connections.flatMap(({ id, name, federation }) =>
     isFederationKey(federation) && isFederationConfigured(federation)
       ? [{ connectionId: id, name, federation: { key: federation, name: appConfig.federations[federation].name }, identity: identityAt(id) }]

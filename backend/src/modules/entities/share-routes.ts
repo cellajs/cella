@@ -76,7 +76,7 @@ export const visitorRoutes = <S extends z.ZodType>(entityType: ProductEntityType
       method: 'post',
       path: '/~presign-share-urls',
       summary: `Get presigned URLs of a shared ${entityType}`,
-      description: `Signs download URLs for up to 50 files of the ${entityType} a share code opens: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in rejectedIds. ${refusals}`,
+      description: `Signs download URLs for up to 50 files of the ${entityType} a share code opens: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in refusedIds. ${refusals}`,
       request: { params, body: jsonBody(presignShareUrlsBodySchema) },
       responses: { 200: json('Presigned URLs', batchResponseSchema(attachmentPresignedUrlSchema)) },
     }),

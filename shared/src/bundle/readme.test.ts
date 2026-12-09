@@ -4,7 +4,7 @@ import { bundleReadme } from './readme.ts';
 
 const manifest = (changes: Partial<BundleManifest> = {}): BundleManifest => ({
   format: 'bundle-manifest',
-  version: 1,
+  version: 2,
   app: { slug: 'acme', name: 'Acme' },
   createdAt: '2026-12-01T09:41:07.000+01:00',
   scope: { entityType: 'project', id: 'p1', name: 'Website' },
@@ -15,7 +15,7 @@ const manifest = (changes: Partial<BundleManifest> = {}): BundleManifest => ({
     { entityType: 'label', version: 1, count: 1, data: ['data/label.jsonl'] },
     { entityType: 'attachment', version: 1, count: 0, data: [] },
   ],
-  skipped: [],
+  typesLeftOut: [],
   fileList: 'data/files.jsonl',
   fileCount: 0,
   volumeCount: 1,

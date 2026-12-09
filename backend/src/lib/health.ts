@@ -1,24 +1,16 @@
 import process from 'node:process';
 import { appConfig } from 'shared';
-import { getEventLoopLagMs } from 'shared/service/event-loop-monitor';
+import { getEventLoopDelayMs } from 'shared/service/event-loop-monitor';
 import { createHealthApp, type FullHealth } from 'shared/service/health-app';
 import { isPool } from '#/db/create-connection';
 import { baseDb } from '#/db/db';
 import { databaseAnswers } from '#/db/driver-client';
 import { env } from '#/env';
-import { cdcWebSocketServer } from '#/lib/cdc-websocket';
+import { cdcSocket } from '#/lib/cdc-socket';
 import { appHealthComponents } from '#/lib/health.app';
-import {
-  type HealthComponent,
-  type HealthResponse,
-  mapApiComponent,
-  mapCdcComponent,
-  mapDatabaseComponent,
-  mapProbeComponent,
-  rollupStatus,
-} from '#/lib/health-helpers';
-import { probedWorkers, probeWorker } from '#/lib/health-probe';
-import { mapJobsComponent, readJobsHealth } from '#/lib/jobs-health';
+import { gradeApi, gradeCdc, gradeDatabase, gradeProbe, type HealthComponent, type HealthResponse, rollupStatus } from '#/lib/health-grades';
+import { probedServices, probeService } from '#/lib/health-probe';
+import { gradeJobs, readJobsHealth } from '#/lib/jobs-health';
 import { getBackendJobs } from '#/lib/module';
 import { TTLCache } from '#/lib/ttl-cache';
 import { log } from '#/utils/logger';
@@ -37,10 +29,10 @@ function checkDatabase(): Promise<{ connected: boolean; latencyMs: number | null
   });
 }
 
-function buildCdcComponent(): HealthComponent {
-  const report = cdcWebSocketServer.getWorkerHealth();
-  const worker = report && { health: report.health, ageMs: Date.now() - report.receivedAt.getTime() };
-  return mapCdcComponent(cdcWebSocketServer.getHealthStatus(), worker);
+function gradeCdcSocket(): HealthComponent {
+  const received = cdcSocket.getHealthReport();
+  const report = received && { health: received.health, ageMs: Date.now() - received.receivedAt.getTime() };
+  return gradeCdc(cdcSocket.getSnapshot(), report);
 }
 
 /** One jobs read per 10 s, shared by concurrent requests: a read scans the whole job table and the route is public. */
@@ -49,13 +41,13 @@ const jobsCache = new TTLCache<HealthComponent>({ maxSize: 1, defaultTtl: 10_000
 /** Forgets the cached jobs component. */
 export const clearJobsHealthCache = () => jobsCache.clear();
 
-const buildJobsComponent = () => jobsCache.load('jobs', readJobsComponent);
+const cachedJobsGrade = () => jobsCache.load('jobs', gradeJobStore);
 
 const jobsUnreadable: HealthComponent = { status: 'degraded', checkedVia: 'local', reason: 'jobs_unreadable' };
 
-async function readJobsComponent(): Promise<HealthComponent> {
+async function gradeJobStore(): Promise<HealthComponent> {
   try {
-    return mapJobsComponent(await readJobsHealth(), getBackendJobs().length > 0);
+    return gradeJobs(await readJobsHealth(), getBackendJobs().length > 0);
   } catch (err) {
     // The diagnostics are public, and a failed query's message can carry its SQL: the log keeps it, redacted.
     log.error('Reading the job store for health failed', { err });
@@ -63,27 +55,27 @@ async function readJobsComponent(): Promise<HealthComponent> {
   }
 }
 
-/** Grades every dependency and sibling worker this service checks, one component per name, and adds the app's. */
+/** Grades every dependency and sibling service this service checks, one component per name, and adds the app's. */
 async function getHealthResponse(): Promise<{ response: HealthResponse; httpStatus: FullHealth['httpStatus'] }> {
   const components: Record<string, HealthComponent> = {};
 
   const dbCheck = await checkDatabase();
-  components.api = mapApiComponent(getEventLoopLagMs(), process.memoryUsage());
-  components.database = mapDatabaseComponent(dbCheck.connected, dbCheck.latencyMs);
+  components.api = gradeApi(getEventLoopDelayMs(), process.memoryUsage());
+  components.database = gradeDatabase(dbCheck.connected, dbCheck.latencyMs);
   // The job store lives in the database: a read while the database does not answer would wait out the pool.
-  const readJobs = () => (dbCheck.connected ? buildJobsComponent() : jobsUnreadable);
+  const readJobs = () => (dbCheck.connected ? cachedJobsGrade() : jobsUnreadable);
 
   if (env.SERVICE === 'jobs') {
     components.jobs = await readJobs();
   } else if (env.SERVICE === 'api') {
-    if (appConfig.services.cdc.enabled) components.cdc = buildCdcComponent();
+    if (appConfig.services.cdc.enabled) components.cdc = gradeCdcSocket();
 
     // Folded under singleVM, the mcp listener answers with this health app: probing it would run this aggregate again.
-    const enabledWorkers = probedWorkers.filter(({ name }) => appConfig.services[name].enabled && !(name === 'mcp' && appConfig.singleVM));
-    const workerChecks = await Promise.all(
-      enabledWorkers.map(async ({ name, url, details }) => [name, mapProbeComponent(await probeWorker(url), details)] as const),
+    const enabledServices = probedServices.filter(({ name }) => appConfig.services[name].enabled && !(name === 'mcp' && appConfig.singleVM));
+    const serviceProbes = await Promise.all(
+      enabledServices.map(async ({ name, url, details }) => [name, gradeProbe(await probeService(url), details)] as const),
     );
-    for (const [name, component] of workerChecks) components[name] = component;
+    for (const [name, component] of serviceProbes) components[name] = component;
 
     if (appConfig.services.jobs.enabled) components.jobs = await readJobs();
   }

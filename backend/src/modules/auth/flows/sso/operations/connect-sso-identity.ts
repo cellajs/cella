@@ -4,13 +4,13 @@ import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { sendAccountSecurityEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';
-import { spendConnectPin } from '#/modules/auth/flows/oauth/operations/spend-connect-pin';
+import { spendConnectToken } from '#/modules/auth/flows/oauth/operations/spend-connect-token';
 import { provesAddress } from '#/modules/auth/flows/sso/helpers/address-authority';
 import type { SsoSignInFacts } from '#/modules/auth/flows/sso/operations/complete-sso-sign-in';
 import { insertSsoMembership } from '#/modules/auth/flows/sso/operations/insert-sso-membership';
 import { findMembershipsByUserIdsAndChannel } from '#/modules/memberships/memberships-queries';
 import { findOrganizationByTenant } from '#/modules/organization/organization-queries';
-import type { UserWithActivity } from '#/modules/user/helpers/select';
+import type { UserWithActorTimes } from '#/modules/user/helpers/select';
 import type { IdentityModel } from '#/modules/user/identities-db';
 import { insertIdentity, updateIdentity } from '#/modules/user/identities-queries';
 import { addProvenEmail } from '#/modules/user/operations/email-proof';
@@ -31,15 +31,15 @@ export const touchSsoIdentity = async (
 };
 
 /**
- * Connects an institution account to the user the `oauth-connect` pin names; the new identity is verified at once.
- * @throws AppError 401 `oauth-connect_not_found` without a live pin, 409 `oauth_conflict` when the institution account
+ * Connects an institution account to the user the `oauth-connect` token names; the new identity is verified at once.
+ * @throws AppError 401 `oauth-connect_not_found` without a live connect token, 409 `oauth_conflict` when the institution account
  *   belongs to another user, and `addProvenEmail`'s 409 when another account holds the asserted address.
  */
 export const connectSsoIdentity = async (
   ctx: Context<Env>,
   { federation, connection, claims, profile, snapshot, subject, identity }: SsoSignInFacts,
-): Promise<UserWithActivity> => {
-  const user = await spendConnectPin(ctx);
+): Promise<UserWithActorTimes> => {
+  const user = await spendConnectToken(ctx);
 
   if (identity) {
     if (identity.userId !== user.id) throw new AppError(409, 'oauth_conflict', 'warn');
@@ -76,7 +76,7 @@ export const connectSsoIdentity = async (
 
   invalidateCache.user(user.id);
   sendAccountSecurityEmail(user, 'provider-connected', { provider: federation.name });
-  log.info('SSO identity connected', { userId: user.id, strategy: federation.key, connectionId: connection.id });
+  log.info('SSO identity connected', { userId: user.id, authMethod: federation.key, connectionId: connection.id });
 
   return user;
 };

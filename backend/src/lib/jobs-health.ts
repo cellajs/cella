@@ -1,9 +1,9 @@
 import { sql } from 'drizzle-orm';
 import { baseDb } from '#/db/db';
-import type { HealthComponent } from '#/lib/health-helpers';
+import type { HealthComponent } from '#/lib/health-grades';
 import { jobsSchema } from '#/lib/pg-boss';
 
-/** The maintainer stamps `cron_on` every half minute; older than this and no process is scheduling. */
+/** The supervisor stamps `cron_on` every half minute; older than this and no process is scheduling. */
 const cronStaleMs = 5 * 60 * 1000;
 
 interface JobsQueueHealth {
@@ -15,7 +15,7 @@ interface JobsQueueHealth {
   failedLastHour: number;
   /** Age in ms of the oldest job still waiting, null when nothing waits. */
   oldestQueuedAgeMs: number | null;
-  /** Queued jobs the maintainer warns above; 0 when the queue sets none and pg-boss's default applies. */
+  /** Queued jobs the supervisor warns above; 0 when the queue sets none and pg-boss's default applies. */
   warningQueueSize: number | null;
   /** Depth of this queue's dead-letter queue, null when it has none. */
   deadLetterDepth: number | null;
@@ -40,7 +40,7 @@ interface QueueRow extends Record<string, unknown> {
   oldest_queued_on: Date | null;
 }
 
-/** Reads the job store without the jobs worker; a schema absent before the first migrate reads as not installed. */
+/** Reads the job store without the jobs service; a schema absent before the first migrate reads as not installed. */
 export async function readJobsHealth(): Promise<JobsHealthSnapshot> {
   const schema = sql.raw(jobsSchema);
   const empty: JobsHealthSnapshot = { installed: false, schema: jobsSchema, cronOn: null, cronAgeMs: null, queues: [] };
@@ -96,7 +96,7 @@ export async function readJobsHealth(): Promise<JobsHealthSnapshot> {
  * Grades the store, never unhealthy: jobs tolerate minutes of delay, and a cutover must not wait on them.
  * @param expectsCron - Whether any cron job is declared: without one, a stale scheduler does not degrade the store.
  */
-export function mapJobsComponent(snapshot: JobsHealthSnapshot, expectsCron: boolean): HealthComponent {
+export function gradeJobs(snapshot: JobsHealthSnapshot, expectsCron: boolean): HealthComponent {
   if (!snapshot.installed) {
     return {
       status: 'degraded',

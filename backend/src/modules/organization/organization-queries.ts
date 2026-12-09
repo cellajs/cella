@@ -9,12 +9,12 @@ import { servedColumns } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
-import { inUndeletedTenant } from '#/modules/memberships/memberships-queries';
+import { undeletedTenantWhere } from '#/modules/memberships/memberships-queries';
 import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
 import { type InsertOrganizationModel, organizationsTable } from '#/modules/organization/organization-db';
 import type { organizationListQuerySchema } from '#/modules/organization/organization-schema';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
-import { tenantOfKind } from '#/modules/tenants/tenants-queries';
+import { tenantKindWhere } from '#/modules/tenants/tenants-queries';
 import { hasProvenEmail } from '#/modules/user/helpers/select';
 import { readableChannelsWhere } from '#/permissions/readable-rows';
 import { getIsoDate } from '#/utils/iso-date';
@@ -136,11 +136,11 @@ export const findListedOrganizations = async (ctx: UserContext, opts: FindListed
   const where = and(
     readableChannelsWhere(ctx, organizationsTable),
     eq(organizationsTable.archived, false),
-    acrossTenants ? undefined : inUndeletedTenant(organizationsTable.tenantId),
+    acrossTenants ? undefined : undeletedTenantWhere(organizationsTable.tenantId),
     searchFilter([organizationsTable.name], q),
     organizationIds ? inArray(organizationsTable.id, organizationIds) : undefined,
     memberUserId ? exists(db.select({ id: membershipsTable.id }).from(membershipsTable).where(membershipOf(memberUserId))) : undefined,
-    tenantKinds ? tenantOfKind(organizationsTable.tenantId, tenantKinds) : undefined,
+    tenantKinds ? tenantKindWhere(organizationsTable.tenantId, tenantKinds) : undefined,
   );
 
   const menuOrder = db.select({ displayOrder: membershipsTable.displayOrder }).from(membershipsTable).where(membershipOf(menuUserId));

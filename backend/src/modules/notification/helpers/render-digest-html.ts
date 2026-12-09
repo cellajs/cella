@@ -33,7 +33,7 @@ export function htmlToExcerpt(html: string, maxLength: number): string {
 
 /**
  * One digest line as HTML from `c:email.digest_line.<kind>`, which an app extends in `common.app.json`.
- * @param contextTitle - Title of the item the notification is about; empty renders as `-`.
+ * @param contextTitle - Title of the row the notification is about; empty renders as `-`.
  * @returns The line, safe to place in the digest's HTML list.
  */
 export function describeDigestRow(kind: string, contextTitle: string, lng: string): string {
@@ -42,7 +42,7 @@ export function describeDigestRow(kind: string, contextTitle: string, lng: strin
 }
 
 /**
- * Digest sections as HTML, the digest mail's declared HTML param.
+ * Digest sections as HTML, the digest email's declared HTML param.
  * Only the channel names are escaped here: each line goes in as given and must come from `describeDigestRow`.
  */
 export function renderSectionsHtml(sections: DigestSection[], lng: string): string {

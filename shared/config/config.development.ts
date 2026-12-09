@@ -10,7 +10,7 @@ export const development = {
   has: { selfRegistration: true, waitlist: true, chatSupport: false, ltiPlatform: true },
   // The app is both LTI roles here: `pnpm seed` connects one seeded tenant as an LTI tool to another's platform, and a
   // launch frames the app's own embedded pages.
-  enabledAuthStrategies: [...config.enabledAuthStrategies, 'lti'],
+  enabledAuthMethods: [...config.enabledAuthMethods, 'lti'],
   ltiFrameAncestors: [origin],
 
   domain: '',

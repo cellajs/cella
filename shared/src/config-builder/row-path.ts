@@ -4,5 +4,5 @@ export const pathStartsWith = (path: string, prefix: string): boolean => path ==
 /** Path segments root-first. */
 export const pathSegments = (path: string): string[] => path.split('/');
 
-/** The deepest (last) segment of a path: equals the row's effective home channel id. */
+/** The deepest (last) segment of a path: equals the row's home channel id. */
 export const pathHomeId = (path: string): string => pathSegments(path).at(-1) ?? path;

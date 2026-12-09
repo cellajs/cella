@@ -4,7 +4,7 @@ export const yjsMessageTypes = {
   Awareness: 1,
   Generation: 4,
   /**
-   * Empty body to the sender alone, after each of its Step2 or Update frames the relay logs, finds empty or drops
+   * Empty body to the sender alone, after each of its Step2 or Update messages the relay logs, finds empty or drops
    * as covered by a pending reply.
    */
   Saved: 5,
@@ -26,7 +26,7 @@ export const yjsTokenTtlMs = 90 * 1000;
 /** Age at which a client renews its token: a hidden tab, whose timers wake once a minute, still renews in time. */
 export const yjsTokenRenewMs = 40 * 1000;
 
-/** Why the entity refuses the document as it stands; `None` once a later window was written. */
+/** Why the entity refuses the document as it stands; `None` once a later window was saved. */
 export const yjsRefusals = { None: 0, TooLarge: 1, TooDeep: 2 } as const;
 
 /** A refusal by name: past the size the entity takes, or nested past its depth bound. */

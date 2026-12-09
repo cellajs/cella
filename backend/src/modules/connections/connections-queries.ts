@@ -11,7 +11,7 @@ import {
   type ServedConnection,
 } from '#/modules/connections/connections-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
-import { servingTenantRow, servingTenantWhere } from '#/modules/tenants/tenant-serving';
+import { servingTenantWhere, tenantServesWhere } from '#/modules/tenants/tenant-serving';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { emailsTable } from '#/modules/user/emails-db';
 import { identitiesTable } from '#/modules/user/identities-db';
@@ -67,7 +67,7 @@ export const isActiveConnection = async (ctx: DbContext, { id }: { id: string })
 };
 
 /** A connection with its tenant's organization, null before the organization exists. */
-export const findConnectionEntry = async (ctx: DbContext, { id }: { id: string }) => {
+export const findConnectionWithOrganization = async (ctx: DbContext, { id }: { id: string }) => {
   const [row] = await ctx.var.db
     .select({ connection: connectionsTable, organization: pick(organizationsTable, ['id', 'name', 'slug', 'thumbnailUrl']) })
     .from(connectionsTable)
@@ -258,15 +258,15 @@ export const findUserSsoConnection = async (ctx: DbContext, { userId, tenantId }
  */
 export const findAddressGovernance = async (ctx: DbContext, { email }: { email: string }) => {
   const [row] = await ctx.var.db
-    .select({ connectionId: connectionsTable.id, name: connectionsTable.name, authStrategies: tenantsTable.authStrategies })
+    .select({ connectionId: connectionsTable.id, name: connectionsTable.name, authMethods: tenantsTable.authMethods })
     .from(emailsTable)
     .innerJoin(
       identitiesTable,
-      and(eq(identitiesTable.userId, emailsTable.userId), eq(identitiesTable.kind, 'sso'), eq(identitiesTable.provider, emailsTable.lastVerifiedVia)),
+      and(eq(identitiesTable.userId, emailsTable.userId), eq(identitiesTable.kind, 'sso'), eq(identitiesTable.provider, emailsTable.lastProvenVia)),
     )
     .innerJoin(connectionsTable, eq(connectionsTable.id, identitiesTable.connectionId))
     .innerJoin(tenantsTable, eq(tenantsTable.id, connectionsTable.tenantId))
-    .where(and(eq(emailsTable.email, email), eq(connectionsTable.status, 'active'), servingTenantRow()))
+    .where(and(eq(emailsTable.email, email), eq(connectionsTable.status, 'active'), tenantServesWhere()))
     .limit(1);
   return row;
 };

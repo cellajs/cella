@@ -1,12 +1,12 @@
 import { queryOptions, skipToken, useMutation } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import {
-  type GetTokenDataData,
+  type GetRedeemedLinkData,
   getAuthHealth,
-  getPendingMagicLink,
-  getPendingMfa,
+  getHeldMagicLink,
+  getMfaChallenge,
+  getRedeemedLink,
   getSsoEntry,
-  getTokenData,
   type RedeemLinkTokenData,
   redeemLinkToken,
   sendMagicLink,
@@ -17,13 +17,13 @@ import { type MagicLinkMode, useAuthStore } from '~/modules/auth/auth-store';
 import { invitationResumePath } from '~/modules/auth/post-auth-redirect';
 import { withStepUp } from '~/modules/auth/step-up';
 
-type TokenKind = GetTokenDataData['path']['kind'];
+type TokenKind = GetRedeemedLinkData['path']['kind'];
 
 const authKeys = {
   health: ['auth', 'health'] as const,
   token: (kind: TokenKind, tokenId?: string) => ['auth', 'token', kind, tokenId] as const,
-  pendingMagicLink: ['auth', 'magic', 'pending'] as const,
-  pendingMfa: ['auth', 'mfa', 'pending'] as const,
+  heldMagicLink: ['auth', 'magic', 'held'] as const,
+  mfaChallenge: ['auth', 'mfa', 'challenge'] as const,
   ssoEntry: (connectionId?: string) => ['auth', 'sso-entry', connectionId] as const,
   consent: { details: (uid: string) => ['auth', 'consent', uid] as const, decide: ['auth', 'consent', 'decide'] as const },
   redeemLink: ['auth', 'redeem-link'] as const,
@@ -44,25 +44,25 @@ export const authHealthQueryOptions = queryOptions({
 });
 
 /** Never persisted: the token may name another address than the one signed in here. */
-export const tokenDataQueryOptions = (kind: TokenKind, tokenId?: string) =>
+export const redeemedLinkQueryOptions = (kind: TokenKind, tokenId?: string) =>
   queryOptions({
     queryKey: authKeys.token(kind, tokenId),
-    queryFn: tokenId ? ({ signal }) => getTokenData({ path: { kind, id: tokenId }, signal }) : skipToken,
+    queryFn: tokenId ? ({ signal }) => getRedeemedLink({ path: { kind, id: tokenId }, signal }) : skipToken,
     gcTime: 0,
     meta: { persist: false },
   });
 
-/** Never persisted: the pending link may sign in to another account than the one signed in here. */
-export const pendingMagicLinkQueryOptions = queryOptions({
-  queryKey: authKeys.pendingMagicLink,
-  queryFn: ({ signal }) => getPendingMagicLink({ signal }),
+/** Never persisted: the held link may sign in to another account than the one signed in here. */
+export const heldMagicLinkQueryOptions = queryOptions({
+  queryKey: authKeys.heldMagicLink,
+  queryFn: ({ signal }) => getHeldMagicLink({ signal }),
   meta: { persist: false, suppressGlobalErrorToast: isNotRateLimit },
 });
 
 /** The MFA route refetches this per visit and redirects when no challenge is pending, hence no toast. */
-export const pendingMfaQueryOptions = queryOptions({
-  queryKey: authKeys.pendingMfa,
-  queryFn: ({ signal }) => getPendingMfa({ signal }),
+export const mfaChallengeQueryOptions = queryOptions({
+  queryKey: authKeys.mfaChallenge,
+  queryFn: ({ signal }) => getMfaChallenge({ signal }),
   staleTime: Number.POSITIVE_INFINITY,
   meta: { persist: false, suppressGlobalErrorToast: true },
 });
@@ -90,7 +90,7 @@ export const useDecideConsentMutation = (uid: string) =>
     onSuccess: ({ redirectUrl }) => window.location.assign(redirectUrl),
   });
 
-/** Mails a magic link; the server decides whether the link signs in or signs up. */
+/** Emails a magic link; the server decides whether the link signs in or signs up. */
 export const useSendMagicLinkMutation = () => {
   const navigate = useNavigate();
   const { tokenId, redirect } = useSearch({ from: '/_public/auth/authenticate' });

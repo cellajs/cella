@@ -1,0 +1,16 @@
+[
+  { "type": "rename", "kind": "column", "from": ["public", "emails", "verified_at"], "to": ["public", "emails", "proven_at"] },
+  { "type": "rename", "kind": "column", "from": ["public", "emails", "last_verified_via"], "to": ["public", "emails", "last_proven_via"] },
+  { "type": "rename", "kind": "column", "from": ["public", "emails", "last_verified_at"], "to": ["public", "emails", "last_proven_at"] },
+  { "type": "rename", "kind": "column", "from": ["public", "identities", "verified_at"], "to": ["public", "identities", "proven_at"] },
+  { "type": "rename", "kind": "column", "from": ["public", "activities", "category"], "to": ["public", "activities", "kind"] },
+  { "type": "rename", "kind": "column", "from": ["public", "bundles", "scope"], "to": ["public", "bundles", "channel"] },
+  { "type": "rename", "kind": "column", "from": ["public", "sessions", "auth_strategy"], "to": ["public", "sessions", "auth_method"] },
+  { "type": "rename", "kind": "column", "from": ["public", "tokens", "auth_strategy"], "to": ["public", "tokens", "auth_method"] },
+  { "type": "rename", "kind": "column", "from": ["public", "tenants", "auth_strategies"], "to": ["public", "tenants", "auth_methods"] },
+  { "type": "rename", "kind": "column", "from": ["public", "devices", "mailed_at"], "to": ["public", "devices", "emailed_at"] },
+  { "type": "rename", "kind": "index", "from": ["public", "devices", "devices_user_id_mailed_at_idx"], "to": ["public", "devices", "devices_user_id_emailed_at_idx"] },
+  { "type": "rename", "kind": "column", "from": ["public", "invitations", "mailed_at"], "to": ["public", "invitations", "emailed_at"] },
+  { "type": "rename", "kind": "column", "from": ["public", "notifications", "mailed_at"], "to": ["public", "notifications", "emailed_at"] },
+  { "type": "rename", "kind": "column", "from": ["public", "requests", "mailed_at"], "to": ["public", "requests", "emailed_at"] }
+]

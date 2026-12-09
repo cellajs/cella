@@ -11,7 +11,7 @@ import { organizationsTable } from '#/modules/organization/organization-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 
 /**
- * Names a consent page shows: the tenant's, and on the MCP face the organization's when the user is a member of it.
+ * Names a consent page shows: the tenant's, and for an MCP endpoint the organization's when the user is a member of it.
  * The caller has checked that the user is a member of the tenant.
  */
 export async function findConsentTargetNames(
@@ -64,7 +64,7 @@ export async function findLiveGrantBindings(ctx: DbContext, { grantId, userId }:
   return live;
 }
 
-/** Deletes a user's authorization server sessions in every browser; their grants and refresh tokens stay. */
+/** Deletes a user's provider sessions in every browser; their grants and refresh tokens stay. */
 export async function deleteProviderSessionsByUser(ctx: DbContext, { userId }: { userId: string }): Promise<void> {
   await ctx.var.db.delete(oidcPayloadsTable).where(and(eq(oidcPayloadsTable.type, 'Session'), eq(oidcPayloadsTable.accountId, userId)));
 }
@@ -74,12 +74,12 @@ interface DeleteProviderSessionOpts {
   id: string;
 }
 
-/** One authorization server session. */
+/** One provider session. */
 export async function deleteProviderSession(ctx: DbContext, { id }: DeleteProviderSessionOpts): Promise<void> {
   await ctx.var.db.delete(oidcPayloadsTable).where(and(eq(oidcPayloadsTable.type, 'Session'), eq(oidcPayloadsTable.id, id)));
 }
 
-/** Deletes everything the authorization server holds for these users. */
+/** Deletes everything the provider holds for these users. */
 export async function deleteProviderRowsByUsers(ctx: DbContext, { userIds }: { userIds: string[] }): Promise<void> {
   if (userIds.length) await ctx.var.db.delete(oidcPayloadsTable).where(inArray(oidcPayloadsTable.accountId, userIds));
 }
@@ -92,7 +92,7 @@ export async function deleteGrantWithTokens(ctx: DbContext, { grantId }: { grant
 
 /**
  * The Grant row alone, for when the provider deletes the grant's tokens itself.
- * @returns The account the grant belonged to, or null when there was no such grant.
+ * @returns The user the grant belonged to, or null when there was no such grant.
  */
 export async function deleteGrant(ctx: DbContext, { grantId }: { grantId: string }): Promise<string | null> {
   const [grant] = await ctx.var.db
@@ -105,7 +105,7 @@ export async function deleteGrant(ctx: DbContext, { grantId }: { grantId: string
 interface StampGrantSignInOpts {
   grantId: string;
   /** How the person signed in to the session that consented, and through which SSO connection. */
-  authStrategy: string;
+  authMethod: string;
   connectionId: string | null;
   /** The session's step-up proof at consent, and when that proof was made (an ISO timestamp). */
   proof: StepUpProof | null;
@@ -113,11 +113,8 @@ interface StampGrantSignInOpts {
 }
 
 /** Stamps the grant with how its consenting session signed in and was proven; a later consent replaces the stamp. */
-export async function stampGrantSignIn(
-  ctx: DbContext,
-  { grantId, authStrategy, connectionId, proof, authTime }: StampGrantSignInOpts,
-): Promise<void> {
-  const stamp = { authStrategy, connectionId, proof, authTime };
+export async function stampGrantSignIn(ctx: DbContext, { grantId, authMethod, connectionId, proof, authTime }: StampGrantSignInOpts): Promise<void> {
+  const stamp = { authMethod, connectionId, proof, authTime };
   await ctx.var.db
     .update(oidcPayloadsTable)
     .set({ payload: sql`${oidcPayloadsTable.payload} || ${JSON.stringify(stamp)}::jsonb` })
@@ -128,7 +125,7 @@ export async function stampGrantSignIn(
 export async function findGrantSignIn(ctx: DbContext, { grantId }: { grantId: string }) {
   const [row] = await ctx.var.db
     .select({
-      authStrategy: sql<string | null>`${oidcPayloadsTable.payload} ->> 'authStrategy'`,
+      authMethod: sql<string | null>`${oidcPayloadsTable.payload} ->> 'authMethod'`,
       connectionId: sql<string | null>`${oidcPayloadsTable.payload} ->> 'connectionId'`,
       proof: sql<string | null>`${oidcPayloadsTable.payload} ->> 'proof'`,
       authTime: sql<string | null>`${oidcPayloadsTable.payload} ->> 'authTime'`,
@@ -136,5 +133,5 @@ export async function findGrantSignIn(ctx: DbContext, { grantId }: { grantId: st
     .from(oidcPayloadsTable)
     .where(and(eq(oidcPayloadsTable.type, 'Grant'), eq(oidcPayloadsTable.id, grantId)))
     .limit(1);
-  return row ?? { authStrategy: null, connectionId: null, proof: null, authTime: null };
+  return row ?? { authMethod: null, connectionId: null, proof: null, authTime: null };
 }

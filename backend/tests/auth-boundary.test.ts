@@ -23,7 +23,7 @@ const authImportsOf = (file: string) =>
     .map(([, specifier]) => (specifier.startsWith('.') ? `#/${relative(join(backendRoot, 'src'), resolve(dirname(file), specifier))}` : specifier))
     .filter((path) => path.startsWith('#/modules/auth/'));
 
-/** The one allowed core-to-flow import: `getStepUpFacts` reads which factors the user holds. */
+/** The one allowed core-to-flow import: `findStepUpFacts` reads which factors the user holds. */
 const heldFactorsRead = 'src/modules/auth/core/sessions/sessions-queries.ts: #/modules/auth/flows/mfa/mfa-queries';
 
 /** `main.api.ts` imports this one flow to refuse at boot an `lti` role map opening more than the launched channel. */

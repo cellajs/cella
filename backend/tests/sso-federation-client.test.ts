@@ -171,7 +171,7 @@ describe('federation client', () => {
     const refusal = async (server: ReturnType<typeof federationServer>, nonce = roundTrip.nonce) => {
       const attempt = exchangeFederationCode(federation, { ...roundTrip, nonce, code: 'the-code' }, server);
       await expect(attempt).rejects.toBeInstanceOf(AppError);
-      await expect(attempt).rejects.toMatchObject({ status: 401, type: 'invalid_credentials' });
+      await expect(attempt).rejects.toMatchObject({ status: 401, type: 'invalid_proof' });
     };
 
     await refusal(federationServer({ nonce: 'another-nonce' }));
@@ -186,8 +186,8 @@ describe('federation client', () => {
     const server = federationServer({ nonce: roundTrip.nonce, issParameter: true });
     const exchange = (iss?: string) => exchangeFederationCode(federation, { ...roundTrip, code: 'the-code', iss }, server);
 
-    await expect(exchange('https://proxy.other-federation.example')).rejects.toMatchObject({ status: 401, type: 'invalid_credentials' });
-    await expect(exchange()).rejects.toMatchObject({ status: 401, type: 'invalid_credentials' });
+    await expect(exchange('https://proxy.other-federation.example')).rejects.toMatchObject({ status: 401, type: 'invalid_proof' });
+    await expect(exchange()).rejects.toMatchObject({ status: 401, type: 'invalid_proof' });
     expect(server.calls['/oidc/token']).toBeUndefined();
 
     // Positive control: a federation that announces the parameter signs in with its own issuer in the response.
@@ -204,7 +204,7 @@ describe('federation client', () => {
       forgetFederation(federation.key);
       const refused = await exchangeFederationCode(federation, { ...roundTrip, code: 'the-code' }, server).catch((error: unknown) => error);
       // The callback hands the refusal to the error handler, which logs it.
-      expect(toClientError(refused)).toMatchObject({ status: 401, type: 'invalid_credentials' });
+      expect(toClientError(refused)).toMatchObject({ status: 401, type: 'invalid_proof' });
     }
 
     const written = logged.lines.join('\n');
@@ -214,7 +214,7 @@ describe('federation client', () => {
     // Positive control: each refusal logged its type, with the library's error heading the stack.
     const refusals = logged.lines
       .map((line) => JSON.parse(line) as { type?: string; err?: { stack?: string } })
-      .filter((line) => line.type === 'invalid_credentials');
+      .filter((line) => line.type === 'invalid_proof');
     expect(refusals).toHaveLength(2);
     for (const line of refusals) expect(line.err?.stack).toMatch(/^OperationProcessingError: /);
   });
@@ -222,7 +222,7 @@ describe('federation client', () => {
   it('refuses a code the federation rejects, and forgets the discovery so the next sign-in rediscovers', async () => {
     const server = federationServer({ nonce: roundTrip.nonce });
     const attempt = exchangeFederationCode(federation, { ...roundTrip, code: 'a-replayed-code' }, server);
-    await expect(attempt).rejects.toMatchObject({ status: 401, type: 'invalid_credentials' });
+    await expect(attempt).rejects.toMatchObject({ status: 401, type: 'invalid_proof' });
 
     await exchangeFederationCode(federation, { ...roundTrip, code: 'the-code' }, server);
     expect(server.calls['/.well-known/openid-configuration']).toBe(2);

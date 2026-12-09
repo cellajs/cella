@@ -12,14 +12,14 @@ import { getEntityTable } from '#/tables';
 
 const tableNameOf = (entityType: EntityType) => getTableName(getEntityTable(entityType));
 
-/** CDC decrements e:c: counters on soft-delete, so recalculation must exclude tombstones to agree. */
+/** CDC decrements e:c: counters on soft-delete, so the recount must exclude tombstones to agree. */
 const andLive = (entityType: EntityType, alias: string) => (hasDeletedAt(getEntityTable(entityType)) ? ` AND ${alias}.deleted_at IS NULL` : '');
 
-/** CDC never counts drafts, so recalculation must exclude them from the table to agree. */
+/** CDC never counts drafts, so the recount must exclude them from the table to agree. */
 const andPublished = (entityType: EntityType, alias: string) =>
   hasPublishedAt(getEntityTable(entityType)) ? ` AND ${alias}.published_at IS NOT NULL` : '';
 
-/** CDC never counts or stamps a bound row: recalculation must exclude bound rows to agree. */
+/** CDC never counts or stamps a bound row: the recount must exclude bound rows to agree. */
 const andUnbound = (entityType: EntityType, alias: string) => {
   const hostColumn = hostColumnOf(getEntityTable(entityType));
   return hostColumn ? ` AND ${alias}.${hostColumn.name} IS NULL` : '';
@@ -88,7 +88,7 @@ const channelCounterSelects = (): string[] => {
 
   for (const entityType of appConfig.productEntityTypes) {
     const tableName = tableNameOf(entityType);
-    // The organization's frontier, as in CDC: drafts are not delta-fetchable and stay out; tombstones stay in.
+    // The organization's frontier, as in CDC: drafts are not range-fetchable and stay out; tombstones stay in.
     selects.push(`
       SELECT t.organization_id, jsonb_build_object('e:f:${entityType}', COALESCE(MAX(t.seq), 0)), NOW()
       FROM ${tableName} t
@@ -96,7 +96,7 @@ const channelCounterSelects = (): string[] => {
       GROUP BY t.organization_id
     `);
 
-    const homeExpr = hierarchy.deepestAncestorSql(entityType, 't');
+    const homeExpr = hierarchy.homeIdSql(entityType, 't');
     if (!homeExpr) continue;
     // Home node only, with no fan-out to ancestors.
     selects.push(`
@@ -121,7 +121,7 @@ const channelCounterSelects = (): string[] => {
 
   // A channel below the organization counts at its deepest ancestor too, like a product row in CDC.
   for (const channelType of hierarchy.channelTypes.filter((type) => type !== 'organization')) {
-    const homeExpr = hierarchy.deepestAncestorSql(channelType, 't');
+    const homeExpr = hierarchy.homeIdSql(channelType, 't');
     if (!homeExpr) continue;
     selects.push(`
       SELECT ${homeExpr}, jsonb_build_object('e:c:h:${channelType}', COUNT(*)::int), NOW()
@@ -157,7 +157,7 @@ export const computeChannelCounters = async (ctx: DbContext): Promise<Map<string
  * Run it in one transaction: no reader outside it sees the counts at zero.
  * @returns How many channels have a counter row afterwards.
  */
-export const recalculateCounters = async (ctx: DbContext) => {
+export const recountChannelCounters = async (ctx: DbContext) => {
   const { db } = ctx.var;
   // Zero every plain count first: the selects below write only the counts the tables give a row for.
   await db.execute(
@@ -177,7 +177,7 @@ export const recalculateCounters = async (ctx: DbContext) => {
  * Recounts each product's view count from `seen_by`: its unique users within `appConfig.retention.activityDays`.
  * @returns How many products have a view count afterwards.
  */
-export const recalculateViewCounts = async (ctx: DbContext) => {
+export const recountViewCounts = async (ctx: DbContext) => {
   const { db } = ctx.var;
   await db.delete(productCountersTable);
   await db.execute(

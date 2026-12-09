@@ -10,7 +10,7 @@ Someone can use the app before they have an identity, as in a demo. A server flo
 
 | Word | What it names |
 | --- | --- |
-| **Anonymous account** | An account without an identity: no proven address, no sign-in method, nothing that binds it to a person |
+| **Anonymous account** | An account without an identity: no proven address, no sign-in method, nothing that ties it to a person |
 | **Anonymous session** | The one thing that signs an anonymous account in, minted by the server flow that created the account and expiring with whatever that flow set |
 | **Visitor** | A request with no actor at all (`{ visitor: true }` in the permission engine) |
 | **Demo** | The tenant kind and the feature |
@@ -22,8 +22,8 @@ The template ships one flow that mints an anonymous account, the demo ([Multi-te
 
 `backend/src/modules/auth/core/anonymous/anonymous-account.ts`:
 
-- `insertAnonymousUser(ctx, { id, name, slug })` inserts the `users` row under a placeholder address no mail reaches, `<id>@anonymous.invalid`, and no `emails` row.
-- `startAnonymousSession(ctx, user, { expiresAt })` signs the browser in with the strategy `anonymous` until `expiresAt`, a week at most. An anonymous session always has an expiry: a demo's is its tenant's.
+- `insertAnonymousUser(ctx, { id, name, slug })` inserts the `users` row under a placeholder address no email reaches, `<id>@anonymous.invalid`, and no `emails` row.
+- `startAnonymousSession(ctx, user, { expiresAt })` signs the browser in with the method `anonymous` until `expiresAt`, a week at most. An anonymous session always has an expiry: a demo's is its tenant's.
 
 Only a server flow calls these. Your flow decides the name, the expiry and what the account is a member of. `createDemo` (`tenants/operations/create-demo.ts`) is the worked example: one transaction builds the account, a tenant of kind `demo`, its organization and the membership, then the app's `onDemoCreated` hooks run.
 
@@ -37,16 +37,16 @@ The client keys on `isAnonymous`, never on the address, and treats a `null` addr
 
 ## What a session reaches
 
-An anonymous account is a member of what its flow made it a member of, and of nothing else. Its session's memberships bind it to those tenants, and `tenantGuard` keeps it there.
+An anonymous account is a member of what its flow made it a member of, and of nothing else. Its session's memberships tie it to those tenants, and `tenantGuard` keeps it there.
 
 Every other route that authenticates a session, one with `userGuard` and no tenant guard, refuses an anonymous one with 403 `anonymous_session_restricted` unless the route carries `xAnonymous: true`, documented as `x-anonymous`. Whatever guards follow, the refusal is the same.
 
 A route you add is refused until it says otherwise. You admit a route by this rule:
 
 - A read about the account itself is admitted, since it answers nothing for an anonymous account (`getMe`, `listMyMemberships`, the stream, notifications).
-- An action that binds, mails, connects or pushes is refused (invitations, `createTenant`, push, `deleteMe`).
+- An action that claims, emails, connects or pushes is refused (invitations, `createTenant`, push, `deleteMe`).
 
-Lasting access never depends on the route layer: whatever the routes say, an account without a proven address binds no invitation and accepts none (`isProvenAccount`, 403 `anonymous_account`).
+Lasting access never depends on the route layer: whatever the routes say, an account without a proven address claims no invitation and accepts none (`isProvenAccount`, 403 `anonymous_account`).
 
 ## Lifecycle and limits
 

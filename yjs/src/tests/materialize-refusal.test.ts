@@ -8,7 +8,7 @@ import {
   frameTypes,
   type MockWebSocket,
   mapUpdate,
-  mockScope,
+  mockDocRef,
   mockSocketContext,
   mockWebSocket,
   readMap,
@@ -19,16 +19,16 @@ import {
 const storage = fakeStorage();
 vi.mock('../data/storage', () => storage);
 
-const { getCollab, joinCollab, leaveCollab } = await import('../sync/session-manager');
-const { handleMessage, runCompaction } = await import('../sync/relay');
-const { materializeOrphanedLogs } = await import('../sync/sweep');
+const { getCollab, joinCollab, leaveCollab } = await import('../collab/sessions');
+const { applyFrame, runCompaction } = await import('../collab/relay');
+const { materializeOrphanedLogs } = await import('../collab/sweep');
 
 const grace = 5 * 60 * 1000;
 const fetchMock = vi.fn();
 
 let counter = 0;
 async function sessionWithEdits() {
-  const ctx = mockScope({ entityId: `refusal-${++counter}` });
+  const ctx = mockDocRef({ entityId: `refusal-${++counter}` });
   const key = storageKey(ctx);
   storage.bases.set(key, mapUpdate('seed', true));
   await storage.appendUpdate(ctx, 'user-1', mapUpdate('a', 1));
@@ -73,7 +73,7 @@ describe('a refused materialize keeps the edits', () => {
 
     // Positive control: once the backend accepts, the sweep writes the edits and the row stays.
     fetchMock.mockResolvedValue({ ok: true, status: 200 });
-    storage.findStaleDocuments.mockResolvedValueOnce([ctx]);
+    storage.findOrphanedLogs.mockResolvedValueOnce([ctx]);
     await materializeOrphanedLogs();
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(storage.retireDocument).not.toHaveBeenCalled();
@@ -87,7 +87,7 @@ describe('a refused materialize keeps the edits', () => {
     leaveCollab(ctx, ws as never);
     // The relay crashed before cleanup: only the rows remain.
     if (collab?.finishTimer) clearTimeout(collab.finishTimer);
-    storage.findStaleDocuments.mockResolvedValueOnce([
+    storage.findOrphanedLogs.mockResolvedValueOnce([
       { entityType: ctx.entityType, entityId: `${ctx.entityId}-orphan`, tenantId: ctx.tenantId, organizationId: ctx.organizationId },
     ]);
     const orphanKey = `${key}-orphan`;
@@ -107,10 +107,10 @@ const answer = (status: number, type?: string) => ({ ok: status === 200, status,
 
 const refusalsSent = (ws: MockWebSocket) => ws.sent.map(decodeRefusal).filter((code) => code !== null);
 
-async function joinWithHandshake(ctx: ReturnType<typeof mockScope>) {
+async function joinWithHandshake(ctx: ReturnType<typeof mockDocRef>) {
   const ws = mockWebSocket();
   joinCollab(ctx, ws as never);
-  await handleMessage(mockSocketContext({ requested: ctx }), ctx, ws as never, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
+  await applyFrame(mockSocketContext({ requested: ctx }), ctx, ws as never, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
   return ws;
 }
 
@@ -127,13 +127,13 @@ describe('a document the entity refuses as it stands', () => {
     expect(readMap(storage.bases.get(key)!)).toEqual({ seed: true });
     expect(storage.logs.get(key)).toHaveLength(2);
 
-    // A repeated verdict and a transient refusal send the sockets nothing new.
+    // A repeated refusal and a transient one send the sockets nothing new.
     expect(await runCompaction(collab)).toBe('too-large');
     fetchMock.mockResolvedValue(answer(503));
     expect(await runCompaction(collab)).toBe('retry');
     expect(refusalsSent(ws)).toEqual([yjsRefusals.TooLarge]);
 
-    // A socket that joins while the verdict holds is told right after the generation, before the handshake's answer.
+    // A socket that joins while the refusal holds is told right after the generation, before the handshake's answer.
     const joiner = await joinWithHandshake(ctx);
     expect(frameTypes(joiner.sent)).toEqual([yjsMessageTypes.Generation, yjsMessageTypes.Refusal, yjsMessageTypes.Sync, yjsMessageTypes.Sync]);
     expect(refusalsSent(joiner)).toEqual([yjsRefusals.TooLarge]);
@@ -170,8 +170,8 @@ describe('a document the entity refuses as it stands', () => {
     expect(refusalsSent(await joinWithHandshake(ctx))).toEqual([yjsRefusals.None]);
   });
 
-  it('must not leave a session that opens on an unwritten log without the verdict: it is posted without an edit, and every socket is told', async () => {
-    const ctx = mockScope({ entityId: `refusal-${++counter}` });
+  it('must not leave a session that opens on an unsaved log without the refusal: it is posted without an edit, and every socket is told', async () => {
+    const ctx = mockDocRef({ entityId: `refusal-${++counter}` });
     storage.bases.set(storageKey(ctx), mapUpdate('seed', true));
     // A session that ended on a refused window left its rows.
     await storage.appendUpdate(ctx, 'user-1', mapUpdate('a', 1));
@@ -249,10 +249,10 @@ describe("a deleted entity's rows go", () => {
   });
 
   it('deletes an orphaned session of an entity that no longer exists in the startup sweep', async () => {
-    const orphan = mockScope({ entityId: `gone-${++counter}` });
+    const orphan = mockDocRef({ entityId: `gone-${++counter}` });
     storage.bases.set(storageKey(orphan), mapUpdate('seed', true));
     await storage.appendUpdate(orphan, 'user-1', mapUpdate('a', 1));
-    storage.findStaleDocuments.mockResolvedValueOnce([orphan]);
+    storage.findOrphanedLogs.mockResolvedValueOnce([orphan]);
     fetchMock.mockResolvedValue({ ok: false, status: 410 });
 
     await materializeOrphanedLogs();

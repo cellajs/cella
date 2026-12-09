@@ -5,17 +5,17 @@ import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { channelIdColumnsOf, isHeldInvitation } from '#/modules/memberships/helpers/membership-helpers';
-import { membershipAsSeenBy } from '#/modules/memberships/helpers/select';
+import { membershipShownTo } from '#/modules/memberships/helpers/select';
 import type { invitationsTable } from '#/modules/memberships/invitations-db';
 import { insertInvitations, reissueInvitations } from '#/modules/memberships/invitations-queries';
 import { clearBroughtAlong } from '#/modules/memberships/memberships-queries';
 import type { membershipCreateBodySchema } from '#/modules/memberships/memberships-schema';
+import { emailWithinCaps } from '#/modules/memberships/operations/email-invitations';
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
-import { mailWithinCaps } from '#/modules/memberships/operations/mail-invitations';
 import { hasFreeSeats } from '#/modules/memberships/operations/organization-seats';
 import { type PlannedAddress, planInvites, toInviteOutcome } from '#/modules/memberships/operations/plan-invites';
-import { sendInvitationMails } from '#/modules/memberships/operations/send-invitation-mails';
-import { refundInvitationMails, takeInvitationMails } from '#/modules/memberships/operations/take-invitation-mails';
+import { sendInvitationEmails } from '#/modules/memberships/operations/send-invitation-emails';
+import { refundInvitationEmails, takeInvitationEmails } from '#/modules/memberships/operations/take-invitation-emails';
 import { requireTenantInvites } from '#/modules/tenants/tenant-restrictions';
 import { accessFrom } from '#/permissions/access';
 import { type ManageMembersContext, mayInvite, requireMemberManagement } from '#/permissions/role-assignment';
@@ -36,8 +36,8 @@ const requireInviteAllowed = async (ctx: ManageMembersContext, channel: z.infer<
 
 /**
  * Invites each address as its plan says, for an inviter who may update the channel and read its people.
- * An earlier invitation at a role the inviter may not hand out is left out as rejected.
- * An address the tenant mailed in the last day gets no mail; past the tenant's daily mails nothing is done.
+ * An earlier invitation at a role the inviter may not hand out is left out as refused.
+ * An address the tenant emailed in the last day gets no email; past the tenant's daily emails nothing is done.
  */
 export async function createMembershipsOp(ctx: UserContext, { emails, role, channelId, channelType }: CreateMembershipsInput) {
   const { db, user, organization, tenantId } = ctx.var;
@@ -57,16 +57,16 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
   const mayResend = ({ invitation }: Planned<'resend'>) =>
     checkRoleAssignment(accessFrom(stored), { channel: row, role: invitation.role, action: 'update' });
   const resends = planned('resend').filter(mayResend);
-  const rejectedEmails = planned('resend')
+  const refusedEmails = planned('resend')
     .filter((item) => !mayResend(item))
     .map(({ email }) => email);
   const seatTakers = [...invites, ...(channelType === 'organization' ? adds : [])];
 
-  // A held invitation is mailed once at its channel's publish, so it counts toward the tenant's day now.
-  const mailNow = held ? [] : [...invites, ...resends].map(({ email }) => email);
+  // A held invitation counts toward the tenant's day now: it is emailed once, at its channel's publish.
+  const sendNow = held ? [] : [...invites, ...resends].map(({ email }) => email);
 
   // Outside the transaction: the caps' store waits for a pool connection, which must not happen under the quota lock.
-  const taken = await takeInvitationMails(ctx, { mailNow, mailAtPublish: held ? invites.length : 0 });
+  const taken = await takeInvitationEmails(ctx, { sendNow, sendAtPublish: held ? invites.length : 0 });
 
   // Seats count under the lock a launch and an import take; `membershipColumns` writes commit in this transaction.
   const writing = db.transaction(async (tx) => {
@@ -107,9 +107,9 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
     await reissueInvitations(txCtx, { invitations: resends.map(({ invitation }) => invitation), role, status, by: user.id });
     return { createdMemberships, inserted };
   });
-  // Refused seats or a failed write send no mail: what the take reserved goes back.
+  // Refused seats or a failed write send no email: what the take reserved goes back.
   const { createdMemberships, inserted } = await writing.catch(async (error: unknown) => {
-    await refundInvitationMails(ctx, taken);
+    await refundInvitationEmails(ctx, taken);
     throw error;
   });
   for (const { userId } of adds) invalidateCache.user(userId);
@@ -117,11 +117,11 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
   if (!held) {
     // New invitations and resends go out alike: a resend names the role its invitation holds now, and its inviter.
     const invitations = [...inserted, ...resends.map(({ invitation }) => invitation)];
-    await mailWithinCaps(ctx, { invitations, organization, by: user.id, taken });
+    await emailWithinCaps(ctx, { invitations, organization, by: user.id, taken });
 
     if (adds.length) {
       const channel = { channelType, channelId: entity.id, tenantId, organizationId: organization.id, name: entity.name, role };
-      await sendInvitationMails(ctx, { sender: user, channel, organization, invited: [], added: adds });
+      await sendInvitationEmails(ctx, { sender: user, channel, organization, invited: [], added: adds });
     }
   }
 
@@ -133,6 +133,6 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
     channelId,
   });
 
-  const outcomes = plan.filter(({ email }) => !rejectedEmails.includes(email)).map(toInviteOutcome);
-  return { results: createdMemberships.map((membership) => membershipAsSeenBy(membership, user.id)), outcomes, rejectedEmails, held };
+  const outcomes = plan.filter(({ email }) => !refusedEmails.includes(email)).map(toInviteOutcome);
+  return { results: createdMemberships.map((membership) => membershipShownTo(membership, user.id)), outcomes, refusedEmails, held };
 }

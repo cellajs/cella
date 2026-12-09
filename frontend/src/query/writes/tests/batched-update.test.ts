@@ -31,7 +31,7 @@ describe('sendQueuedUpdates', () => {
         .filter(({ id }) => !refused.has(id))
         .map(({ id, ops }) => ({ id, name: String(ops.name) }))
         .reverse(),
-      rejectedIds: items.filter(({ id }) => refused.has(id)).map(({ id }) => id),
+      refusedIds: items.filter(({ id }) => refused.has(id)).map(({ id }) => id),
     }));
 
     const settled: { name: string; data?: Row; status?: number }[] = [];
@@ -87,7 +87,7 @@ const replay = (id: string, ops: FoldOps, millis: number): UpdateVariables<FoldO
 /** Queues `updates` behind a first update held in flight, then lets the queue run; answers what each settled with. */
 async function runQueue(
   updates: UpdateVariables<FoldOps>[],
-  many: (run: { items: QueuedUpdateItem[] }) => Promise<{ results: FoldRow[]; rejectedIds: string[] }>,
+  many: (run: { items: QueuedUpdateItem[] }) => Promise<{ results: FoldRow[]; refusedIds: string[] }>,
   singleAnswer: (variables: UpdateVariables<FoldOps>) => FoldRow = ({ id, ops }) => ({ id, ...ops }),
 ) {
   const client = new QueryClient();
@@ -123,7 +123,7 @@ describe('sendQueuedUpdates, a row edited more than once while offline', () => {
   it('folds the edits of each row into one item, every field under the stamp of the edit that wrote it last', async () => {
     const many = vi.fn(async ({ items }: { items: QueuedUpdateItem[] }) => ({
       results: items.map(({ id, ops }) => ({ id, ...ops })),
-      rejectedIds: [],
+      refusedIds: [],
     }));
     const { sent, settled } = await runQueue(
       [
@@ -155,7 +155,7 @@ describe('sendQueuedUpdates, a row edited more than once while offline', () => {
   });
 
   it('sends the folded edits of one row as a single update, a field no batch takes included', async () => {
-    const many = vi.fn(async () => ({ results: [], rejectedIds: [] }));
+    const many = vi.fn(async () => ({ results: [], refusedIds: [] }));
     const { sent, settled } = await runQueue(
       [replay('row-a', { note: 'N1' }, 10), replay('row-a', { name: 'A2' }, 11), replay('row-b', { name: 'B1' }, 12)],
       many,
@@ -174,7 +174,7 @@ describe('sendQueuedUpdates, a row edited more than once while offline', () => {
   });
 
   it('sends each edit on its own after the server refuses the folded request, so one invalid edit fails alone', async () => {
-    const many = vi.fn(async () => ({ results: [], rejectedIds: [] }));
+    const many = vi.fn(async () => ({ results: [], refusedIds: [] }));
     const invalid = new ApiError({ status: 422, type: 'invalid_request' });
     const { sent, settled } = await runQueue([replay('row-a', { name: 'A1' }, 10), replay('row-a', { name: '' }, 11)], many, (variables) => {
       if (variables.ops.name !== 'A1') throw invalid;
@@ -189,7 +189,7 @@ describe('sendQueuedUpdates, a row edited more than once while offline', () => {
   });
 
   it('retries a folded request the rate limiter refused as one request', async () => {
-    const many = vi.fn(async () => ({ results: [], rejectedIds: [] }));
+    const many = vi.fn(async () => ({ results: [], refusedIds: [] }));
     let refusals = 1;
     const client = new QueryClient({ defaultOptions: { mutations: { retry: 1, retryDelay: 0 } } });
     const single = vi.fn(async ({ id, ops }: UpdateVariables<FoldOps>): Promise<FoldRow> => {

@@ -15,11 +15,11 @@ const contrast = (a: string, b: string) => {
   return (light + 0.05) / (dark + 0.05);
 };
 
-/** Dark backgrounds a mail client puts behind a mail it recolors. */
+/** Dark backgrounds an email client puts behind an email it recolors. */
 const darkPanels = ['#121212', '#1e1e1e', '#2d2d2d'];
 
-/** An app's `brand/` mail colors must meet WCAG contrast; a black button fails 1.4.11 on a recolored dark panel. */
-describe('mail colors', () => {
+/** An app's `brand/` email colors must meet WCAG contrast; a black button fails 1.4.11 on a recolored dark panel. */
+describe('email colors', () => {
   const { page, panel, text, muted, button, buttonEdge, buttonLabel } = appConfig.theme.email;
 
   it('keep text readable on the panel and the page', () => {

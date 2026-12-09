@@ -1,5 +1,5 @@
 import type { DbContext } from '#/core/context';
-import type { MembershipEntity } from '#/lib/module';
+import type { MembershipChannel } from '#/lib/module';
 import { findSystemPowerHolders } from '#/modules/auth/core';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import type { InvitationModel } from '#/modules/memberships/invitations-db';
@@ -8,7 +8,7 @@ import { findMembershipsByUserIds } from '#/modules/memberships/memberships-quer
 import { accessFrom } from '#/permissions/access';
 import { mayInvite } from '#/permissions/role-assignment';
 
-type Judged = { invitation: InvitationModel; channel: MembershipEntity };
+type Judged = { invitation: InvitationModel; channel: MembershipChannel };
 
 /** The sender an accept rechecks: the last manager who vouched for the invitation (`updatedBy`), else its inviter. */
 export const invitationSenderId = (invitation: Pick<InvitationModel, 'createdBy' | 'updatedAt' | 'updatedBy'>) =>

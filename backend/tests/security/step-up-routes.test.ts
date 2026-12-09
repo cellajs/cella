@@ -16,8 +16,8 @@ import {
 } from 'sdk';
 import { afterEach, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
+import type { AuthMethod } from '#/modules/auth/core/auth-methods';
 import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
-import type { AuthStrategy } from '#/modules/auth/core/strategies';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { totpsTable } from '#/modules/auth/flows/totps/totps-db';
 import { apiKeysTable } from '#/modules/service-accounts/api-keys-db';
@@ -51,7 +51,7 @@ import {
   type TestSession,
 } from './session-helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey', 'totp', 'oauth', 'magic'], enabledOAuthProviders: ['github'] });
+setTestConfig({ enabledAuthMethods: ['passkey', 'totp', 'oauth', 'magic'], enabledOAuthProviders: ['github'] });
 
 afterEach(async () => await clearSecurityTestData());
 
@@ -280,7 +280,7 @@ describe('account-security routes need a step-up', async () => {
   it('must not mint an API key via an SSO sign-in whose institution asserted no MFA', async () => {
     const minting = await keyMinting('sso-key-minter');
     const signedIn = async (steppedUpVia?: 'sso') => {
-      const { id, cookie } = await insertTestSession(minting.admin, { authStrategy: 'surfconext', ageMs: 60 * 1000, steppedUpVia });
+      const { id, cookie } = await insertTestSession(minting.admin, { authMethod: 'surfconext', ageMs: 60 * 1000, steppedUpVia });
       return asSession(id, cookie);
     };
 
@@ -332,8 +332,8 @@ describe('account-security routes need a step-up', async () => {
   it('must not pass the guard via a recent sign-in that proved no factor the user holds', async () => {
     const user = await totpHolder('recent-magic-sign-in');
     const totpsOf = () => db.select().from(totpsTable).where(eq(totpsTable.userId, user.id));
-    const signedIn = async (authStrategy: AuthStrategy) => {
-      const { id, cookie } = await insertTestSession(user, { authStrategy, ageMs: 60 * 1000 });
+    const signedIn = async (authMethod: AuthMethod) => {
+      const { id, cookie } = await insertTestSession(user, { authMethod, ageMs: 60 * 1000 });
       return asSession(id, cookie);
     };
 
@@ -342,7 +342,7 @@ describe('account-security routes need a step-up', async () => {
     expect(await totpsOf()).toHaveLength(1);
 
     // Positive control: an mfa session carries its second factor as its step-up, never as its sign-in method.
-    const mfa = await insertTestSession(user, { authStrategy: 'magic', kind: 'mfa', steppedUpVia: 'totp', ageMs: 60 * 1000 });
+    const mfa = await insertTestSession(user, { authMethod: 'magic', kind: 'mfa', steppedUpVia: 'totp', ageMs: 60 * 1000 });
     expect((await call(deleteTotp, { headers: asSession(mfa.id, mfa.cookie).headers })).response.status).toBe(204);
     expect(await totpsOf()).toHaveLength(0);
   });

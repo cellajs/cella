@@ -3,8 +3,8 @@ import { createClient, createConfig } from '../sdk/gen/client/index.ts';
 import { getMe, listMyMemberships, listOrganizations, updateMe } from '../sdk/gen/index.ts';
 
 /** An SDK client for the signed-in user that checks responses against the spec; an error names its request. */
-export const apiClient = ({ backendUrl, header }: Session) => {
-  const client = createClient(createConfig({ baseUrl: backendUrl, headers: { cookie: header }, throwOnError: true }));
+export const apiClient = ({ apiUrl, header }: Session) => {
+  const client = createClient(createConfig({ baseUrl: apiUrl, headers: { cookie: header }, throwOnError: true }));
   client.interceptors.error.use((error, response, _request, options) =>
     response && !response.ok ? new Error(`${options.method} ${options.url} answered ${response.status}`) : error,
   );

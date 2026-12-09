@@ -4,14 +4,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { requestsTable } from '#/modules/requests/requests-db';
-import { stampWaitlistRequestMailed } from '#/modules/requests/requests-queries';
+import { stampWaitlistRequestEmailed } from '#/modules/requests/requests-queries';
 import { hashToken } from '#/utils/hash-token';
 import { defaultHeaders } from '../fixtures';
-import { createSystemAdminUser, createTestSession, createTestUser, mailedLink } from '../helpers';
+import { createSystemAdminUser, createTestSession, createTestUser, emailedLink } from '../helpers';
 import { createAppClient } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'], selfRegistration: true });
+setTestConfig({ enabledAuthMethods: ['passkey'], selfRegistration: true });
 
 afterEach(async () => await clearDatabase());
 
@@ -33,14 +33,14 @@ describe('System Invitation', async () => {
       const { response: res, data } = await makeInviteRequest(['user1@example.com', 'user2@example.com'], sessionCookie);
 
       expect(res.status).toBe(200);
-      const response = data as { results: any[]; rejectedIds: string[]; invitationCount: number };
+      const response = data as { results: any[]; refusedIds: string[]; invitationCount: number };
       expect(response.invitationCount).toBe(2);
-      expect(response.rejectedIds).toHaveLength(0);
+      expect(response.refusedIds).toHaveLength(0);
 
       const tokens = await db.select().from(tokensTable).where(eq(tokensTable.kind, 'invitation'));
       expect(tokens).toHaveLength(2);
-      // The last mail carries the link of one of the minted tokens.
-      expect(tokens.map(({ secretHash }) => secretHash)).toContain(hashToken(mailedLink('inviteLink').token));
+      // The last email carries the link of one of the minted tokens.
+      expect(tokens.map(({ secretHash }) => secretHash)).toContain(hashToken(emailedLink('inviteLink').token));
     });
 
     it('should filter out existing users', async () => {
@@ -49,9 +49,9 @@ describe('System Invitation', async () => {
       const { response: res, data } = await makeInviteRequest(['existing@example.com', 'newuser@example.com'], sessionCookie);
 
       expect(res.status).toBe(200);
-      const response = data as { results: any[]; rejectedIds: string[]; invitationCount: number };
+      const response = data as { results: any[]; refusedIds: string[]; invitationCount: number };
       expect(response.invitationCount).toBe(1);
-      expect(response.rejectedIds).toContain('existing@example.com');
+      expect(response.refusedIds).toContain('existing@example.com');
     });
 
     it('should handle duplicate emails in single request', async () => {
@@ -59,9 +59,9 @@ describe('System Invitation', async () => {
       const { response: res, data } = await makeInviteRequest(['user@example.com', 'user@example.com'], sessionCookie);
 
       expect(res.status).toBe(200);
-      const response = data as { results: any[]; rejectedIds: string[]; invitationCount: number };
+      const response = data as { results: any[]; refusedIds: string[]; invitationCount: number };
       expect(response.invitationCount).toBe(1);
-      expect(response.rejectedIds).toHaveLength(0);
+      expect(response.refusedIds).toHaveLength(0);
     });
   });
 
@@ -83,9 +83,9 @@ describe('System Invitation', async () => {
       ]);
 
       // A later invitation to the address leaves the first time standing.
-      const invitedAtOf = async () => (await db.select().from(requestsTable).where(eq(requestsTable.kind, 'waitlist'))).map((r) => r.mailedAt);
+      const invitedAtOf = async () => (await db.select().from(requestsTable).where(eq(requestsTable.kind, 'waitlist'))).map((r) => r.emailedAt);
       const first = await invitedAtOf();
-      await stampWaitlistRequestMailed({ var: { db } }, { email: 'waiting@example.com' });
+      await stampWaitlistRequestEmailed({ var: { db } }, { email: 'waiting@example.com' });
       expect(await invitedAtOf()).toEqual(first);
     });
   });
@@ -100,9 +100,9 @@ describe('System Invitation', async () => {
       const { response: secondRes, data } = await makeInviteRequest(['user@example.com'], sessionCookie);
       expect(secondRes.status).toBe(200);
 
-      const response = data as { results: any[]; rejectedIds: string[]; invitationCount: number };
+      const response = data as { results: any[]; refusedIds: string[]; invitationCount: number };
       expect(response.invitationCount).toBe(0);
-      expect(response.rejectedIds).toContain('user@example.com');
+      expect(response.refusedIds).toContain('user@example.com');
     });
   });
 });

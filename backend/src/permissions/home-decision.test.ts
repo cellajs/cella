@@ -1,0 +1,87 @@
+import type { EntityHierarchy, ProductEntityType } from 'shared';
+import { wideBinding, wideHierarchy } from 'shared/testing/wide-fixture';
+import { describe, expect, it, vi } from 'vitest';
+import type { OrgContext } from '#/core/context';
+import { resolveEntity } from '#/modules/entities/entities-queries';
+import { resolveRowHome } from '#/permissions/product-home';
+
+// Tasks live in projects, which the template's hierarchy lacks: the engine decides on the wide fixture's grants.
+vi.mock('shared', async (importOriginal) => {
+  const shared = await importOriginal<typeof import('shared')>();
+  const { getAllDecisions } = await import('shared/testing/policies');
+  const { configureWidePermissions, wideOverrides, wideRow } = await import('shared/testing/wide-fixture');
+  const { policyMatrix } = configureWidePermissions(({ entityType, channels }) => {
+    if (entityType === 'project') {
+      channels.project.admin({ read: 1, update: 1 });
+      channels.project.member({ read: 1 });
+      channels.project.guest({ read: 1 });
+    }
+    if (entityType === 'task') {
+      channels.project.admin({ create: 1, read: 1, update: 1 });
+      channels.project.member({ create: 1, read: 1, update: 1 });
+      channels.project.guest({ read: 1 });
+    }
+  });
+  const rowToCheck = (entityType: 'project' | 'task', row: Record<string, unknown> & { id: string }) => {
+    const ancestors = wideOverrides.hierarchy?.getOrderedAncestors(entityType) ?? [];
+    const channelIds = Object.fromEntries(ancestors.map((type) => [type, row[shared.entityIdColumnKey(type)] ?? null]));
+    return wideRow({ entityType, id: row.id, fields: row, channelIds });
+  };
+  const checkAccess = (access: import('shared').Access, action: import('shared').EntityActionType, row: import('shared').RowToCheck) => {
+    const memberships = 'visitor' in access ? [] : access.bindings;
+    const allowed = getAllDecisions(policyMatrix, memberships, row, wideOverrides).can[action] && shared.scopeAllows(access, row.entityType, action);
+    return { allowed, membership: null };
+  };
+  return { ...shared, rowToCheck, checkAccess };
+});
+vi.mock('#/modules/entities/entities-queries', () => ({ resolveEntity: vi.fn() }));
+
+// The wide fixture's types are typed apart from the app's config.
+const task = 'task' as unknown as ProductEntityType;
+const hierarchy = wideHierarchy as unknown as EntityHierarchy;
+
+const org = 'org-1';
+const [p1, p2, p3] = ['project-1', 'project-2', 'project-3'];
+const projects = new Map([p1, p2, p3].map((id) => [id, { id, entityType: 'project', tenantId: 'tenant-1', organizationId: org }]));
+vi.mocked(resolveEntity).mockImplementation(async (_ctx, { identifier }) => projects.get(identifier) as never);
+
+const cleo = {
+  var: {
+    db: {},
+    tenantId: 'tenant-1',
+    organization: { id: org },
+    organizationId: org,
+    actor: { id: 'cleo', bindings: [wideBinding('project', p1, 'member'), wideBinding('project', p2, 'guest')], scopes: null },
+    isSystemAdmin: false,
+    archivedChannelIds: new Set<string>(),
+  },
+} as unknown as OrgContext;
+
+const cleoKey = (scopes: string[]) => ({ ...cleo, var: { ...cleo.var, actor: { ...cleo.var.actor, scopes } } }) as OrgContext;
+
+/** Her task in P1, which she may update there. */
+const stored = { id: 'task-1', organizationId: org, projectId: p1, createdBy: 'cleo' };
+
+/** A move places the row as a create would: what decides is the destination, never the home the row leaves. */
+describe('the home a create and a move take', () => {
+  it('refuses a move into a project the caller reads without a create grant', async () => {
+    await expect(resolveRowHome(cleo, task, { projectId: p2 }, stored, { hierarchy })).rejects.toMatchObject({ status: 403, type: 'forbidden' });
+  });
+
+  it('answers a project the caller cannot read as a home that does not exist', async () => {
+    await expect(resolveRowHome(cleo, task, { projectId: p3 }, stored, { hierarchy })).rejects.toMatchObject({ status: 404, type: 'not_found' });
+  });
+
+  it('places the row in a project the caller may create in', async () => {
+    const { columns } = await resolveRowHome(cleo, task, { projectId: p1 }, { ...stored, id: 'task-2' }, { hierarchy });
+    expect(columns).toEqual({ projectId: p1 });
+  });
+
+  // The key names the home; the scope mask decides what it may do with the product type.
+  it('places a key scoped to the write of the product alone in a project its actor reads, and nowhere its actor does not', async () => {
+    const { columns } = await resolveRowHome(cleoKey(['task:write']), task, { projectId: p1 }, { ...stored, id: 'task-3' }, { hierarchy });
+    expect(columns).toEqual({ projectId: p1 });
+    await expect(resolveRowHome(cleoKey(['task:write']), task, { projectId: p3 }, stored, { hierarchy })).rejects.toMatchObject({ status: 404 });
+    await expect(resolveRowHome(cleoKey(['project:read']), task, { projectId: p1 }, stored, { hierarchy })).rejects.toMatchObject({ status: 403 });
+  });
+});

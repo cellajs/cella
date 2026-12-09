@@ -15,7 +15,7 @@ export interface SyncCorrection {
   counted: number;
 }
 
-/** A rebuild the stream has not passed yet; a worker that finds one at its start was interrupted and rebuilds again. */
+/** A rebuild the stream has not passed yet; when CDC finds one at its start, it was interrupted and rebuilds again. */
 export interface SyncFence {
   /** Content of the logical message written after the snapshot; when it arrives, the stream has passed the rebuild. */
   marker: string;
@@ -29,7 +29,7 @@ export const syncStateTable = snakeCase.table('sync_state', {
   id: varchar({ length: maxLength.field }).primaryKey().default(syncStateId),
   generation: integer().notNull().default(1),
   requested: varchar({ enum: ['verify', 'rebuild'] }),
-  /** When the worker last answered a request; a rebuild's own moment is on its incident. */
+  /** When CDC last answered a request; a rebuild's own moment is on its incident. */
   answeredAt: isoTimestamp(),
   fence: jsonb().$type<SyncFence>(),
 });
@@ -40,7 +40,7 @@ export const syncIncidentsTable = snakeCase.table('sync_incidents', {
   createdAt: isoTimestamp().notNull().defaultNow(),
   /** For a `bulk_write`, `error` holds the marker's label, or `oversized:<count>` past the size limit. */
   reason: varchar({ enum: ['requested', 'lost_slot', 'lost_counters', 'wrong_books', 'interrupted', 'bulk_write'] }).notNull(),
-  /** For a lost slot: the position the worker read again from, null when the subscription failed, and the error. */
+  /** For a lost slot: the position CDC read again from, null when the subscription failed, and the error. */
   positionFrom: varchar({ length: maxLength.field }),
   error: text(),
   /** For a discarded transaction: its id, and how many tracked changes it had per table. */
@@ -54,7 +54,7 @@ export const syncIncidentsTable = snakeCase.table('sync_incidents', {
 });
 
 /**
- * A bulk transaction's first change: the CDC worker records none of its changes and rebuilds the books at the commit.
+ * A bulk transaction's first change: CDC records none of its changes and rebuilds the books at the commit.
  * Only the database owner writes it: no other login can hide its writes from the history.
  */
 export const syncBulkMarkersTable = snakeCase.table('sync_bulk_markers', {

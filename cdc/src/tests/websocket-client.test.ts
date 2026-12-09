@@ -52,7 +52,7 @@ vi.mock('../lib/db', () => ({ cdcDb: { execute: vi.fn(async () => ({ rows: [] })
 // The real monitor measures this test process, which is busy at times.
 vi.mock('shared/service/event-loop-monitor', async (importOriginal) => ({
   ...(await importOriginal<typeof import('shared/service/event-loop-monitor')>()),
-  getEventLoopLagMs: () => 0,
+  getEventLoopDelayMs: () => 0,
 }));
 
 const latest = () => sockets.at(-1) as FakeSocket;
@@ -132,7 +132,7 @@ describe('wsClient: since when the API is away', () => {
     expect(lines('info', 'API reachable').length - before.reachable).toBe(2);
   });
 
-  it('sends no ping of its own: the health push is its traffic', async () => {
+  it('sends no ping of its own: the health report is its traffic', async () => {
     const wsClient = await freshClient();
     wsClient.connect();
     latest().open();
@@ -165,10 +165,10 @@ describe('wsClient.send', () => {
 
   it('fails the flush of a row that cannot be serialized: nothing is acknowledged and nothing is sent', async () => {
     const wsClient = await freshClient();
-    const { sendMessageToApi } = await import('../services/api-messages');
-    const { FlushBuffer } = await import('../services/flush-buffer');
-    const { replicationState } = await import('../services/replication-state');
-    const { mockCdcActivity, mockPendingEvent } = await import('./factories');
+    const { sendMessageToApi } = await import('../lib/api-messages');
+    const { FlushBuffer } = await import('../lib/flush-buffer');
+    const { replicationState } = await import('../lib/replication-state');
+    const { mockCdcActivity, mockPendingChange } = await import('./factories');
     wsClient.connect();
     latest().open();
 
@@ -182,7 +182,7 @@ describe('wsClient.send', () => {
     );
     buffer.onFailed = (error, position) => replicationState.recordFailure(position, error);
 
-    await buffer.enqueue([mockPendingEvent({ lsn: '0/50' })]);
+    await buffer.enqueue([mockPendingChange({ lsn: '0/50' })]);
 
     expect(replicationState.failure).toMatchObject({ position: '0/50', error: expect.stringContaining('BigInt') });
     expect(acknowledge).not.toHaveBeenCalled();
@@ -206,7 +206,7 @@ describe('wsClient: waiting for the API', () => {
     expect(connected).toBe(true);
   });
 
-  it('rejects the wait when the worker closes the client for good, and connects no more', async () => {
+  it('rejects the wait when CDC closes the client for good, and connects no more', async () => {
     const wsClient = await freshClient();
     wsClient.connect();
     const waiting = wsClient.whenConnected();
@@ -219,8 +219,8 @@ describe('wsClient: waiting for the API', () => {
   });
 });
 
-describe('the health push at connect', () => {
-  it('pushes health as soon as a connection opens, so the API shows no stale report of a worker that just connected', async () => {
+describe('the health report at connect', () => {
+  it('sends a health report as soon as a connection opens, so the API shows no stale report of a CDC process that just connected', async () => {
     const wsClient = await freshClient();
     const { startHealthReporter, stopHealthReporter } = await import('../network/health-reporter');
     startHealthReporter();

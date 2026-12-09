@@ -13,9 +13,7 @@ async function main(): Promise<void> {
   const { answered, differences, generation } = await awaitBooksAnswer(cdcDb, request, since, waitSeconds);
 
   if (!answered) {
-    console.error(
-      `No answer from the CDC worker in ${waitSeconds} s. It answers while it reads the stream: is it running, and is the API reachable?`,
-    );
+    console.error(`No answer from CDC in ${waitSeconds} s. It answers while it reads the stream: is it running, and is the API reachable?`);
     process.exitCode = 1;
   } else if (request === 'rebuild') {
     console.info(`Books rebuilt from the tables. Generation ${generation}: clients refetch.`);
@@ -25,7 +23,7 @@ async function main(): Promise<void> {
     console.error(`Books were wrong: ${differences.length} counter(s) differed from the tables.`);
     for (const { channelKey, key, stored, counted } of differences.slice(0, 50))
       console.error(`  ${channelKey} ${key}: held ${stored}, counted ${counted}`);
-    console.error(`The worker rebuilt the books from the tables. Generation ${generation}: clients refetch.`);
+    console.error(`CDC rebuilt the books from the tables. Generation ${generation}: clients refetch.`);
     process.exitCode = 1;
   }
 }

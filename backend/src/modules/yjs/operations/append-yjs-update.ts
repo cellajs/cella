@@ -1,4 +1,4 @@
-import type { YjsDocScope } from 'shared';
+import type { YjsDocRef } from 'shared';
 import type { DbContext } from '#/core/context';
 import type { UserId } from '#/db/utils/ids';
 import { yjsMaxDocumentBytes, yjsMaxUpdateBytes } from '#/modules/yjs/helpers/yjs-log';
@@ -11,16 +11,16 @@ export type AppendResult =
   | { status: 'appended'; id: number }
   | { status: 'empty' }
   | { status: 'malformed' | 'too-large' | 'no-document' }
-  | { status: 'stale-generation'; generation: string };
+  | { status: 'reseeded'; generation: string };
 
 export interface AppendYjsUpdateOpts {
-  doc: YjsDocScope;
+  doc: YjsDocRef;
   update: Uint8Array;
-  /** The update's sender, whom a materialization may credit; null for a server-origin row. */
+  /** The update's sender, whom a materialization may credit; null for an outside write. */
   userId: UserId | null;
   /** The generation the update extends: a client's own, or the one an outside write just read. */
   generation: string;
-  /** False skips the `pg_notify`, for a caller that announces the append after its commit. */
+  /** False skips the `pg_notify`, for a caller that notifies after its commit. */
   notify?: boolean;
 }
 
@@ -39,7 +39,7 @@ export async function appendYjsUpdate(
 
   const document = await findYjsDocumentGeneration(ctx, { doc });
   if (!document) return { status: 'no-document' };
-  if (document.generation !== generation) return { status: 'stale-generation', generation: document.generation };
+  if (document.generation !== generation) return { status: 'reseeded', generation: document.generation };
   if (document.bytes + update.length > yjsMaxDocumentBytes) return { status: 'too-large' };
 
   const row = await insertYjsUpdate(ctx, { doc, userId, payload: update });

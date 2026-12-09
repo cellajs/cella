@@ -14,7 +14,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser, createTestTenant } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 /** Tenant ids are six characters: refusing a missing, inactive or foreign tenant alike prevents enumeration. */
 describe('Tenant access', async () => {
@@ -114,7 +114,7 @@ describe('Tenant access', async () => {
       headers: { ...defaultHeaders, Cookie: sessionCookie },
     });
     expect(response.status).toBe(201);
-    expect(data).toMatchObject({ results: [{ slug: acme.slug, tenantId: globex.id }], rejectedIds: [] });
+    expect(data).toMatchObject({ results: [{ slug: acme.slug, tenantId: globex.id }], refusedIds: [] });
   });
 
   it("must not leave the tenant's one organization without its creator when the create fails halfway", async () => {

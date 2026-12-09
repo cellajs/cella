@@ -15,7 +15,7 @@ export const hashDeviceIdForUser = (deviceId: string, userId: string): string =>
 export const hashSubnet = (subnet: string): string => (subnet ? pseudonym(`blocklist:subnet:${subnet}`) : '');
 
 /** One IP or email address counts in one bucket in every process; `rate_limits` holds the pseudonym alone. */
-export const hashRateLimitSubject = (kind: 'ip' | 'email', value: string): string => {
+export const hashRateLimitIdentifier = (kind: 'ip' | 'email', value: string): string => {
   const normalized = value.trim().toLowerCase();
   if (!normalized) return '';
   return pseudonym(`ratelimit:${kind}:${normalized}`);

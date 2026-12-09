@@ -12,7 +12,7 @@ import { newsletterEmail } from '../../../../emails';
 type SendNewsletterInput = z.infer<typeof sendNewsletterBodySchema> & { toSelf: boolean };
 
 /**
- * Mails subscribed members of `organizationIds` who hold one of `roles`, or only the sender for a preview (`toSelf`).
+ * Emails subscribed members of `organizationIds` who hold one of `roles`, or only the sender for a preview (`toSelf`).
  * @throws AppError 400 `no_recipients` when no member qualifies.
  */
 export async function sendNewsletterOp(ctx: UserContext, input: SendNewsletterInput) {
@@ -20,13 +20,13 @@ export async function sendNewsletterOp(ctx: UserContext, input: SendNewsletterIn
   const { organizationIds, subject, content, roles, toSelf } = input;
 
   // A preview goes only to the sender and ignores `organizationIds`.
-  const recipientsRecords = toSelf
+  const recipientRows = toSelf
     ? [{ userId: user.id, email: user.email, name: user.name }]
     : await findNewsletterRecipients(ctx, { organizationIds, roles });
 
-  if (!recipientsRecords.length) throw new AppError(400, 'no_recipients', 'warn');
+  if (!recipientRows.length) throw new AppError(400, 'no_recipients', 'warn');
 
-  const recipients = recipientsRecords.map(({ userId, ...recipient }) => ({
+  const recipients = recipientRows.map(({ userId, ...recipient }) => ({
     ...recipient,
     lng: user.languageCode,
     unsubscribeLink: buildUnsubscribeLink(userId, 'newsletter'),

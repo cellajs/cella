@@ -36,7 +36,7 @@ import { connectionsTable, isLtiConnection } from '#/modules/connections/connect
 import { holdConnection } from '#/modules/connections/connections-queries';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { countTakenSeats } from '#/modules/memberships/operations/organization-seats';
-import { ensureSigningKeys } from '#/modules/oauth-server/keystore';
+import { mintMissingSigningKeys } from '#/modules/oauth-server/keystore';
 import { oauthClientsTable } from '#/modules/oauth-server/oauth-clients-db';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
@@ -82,7 +82,7 @@ vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) =>
 );
 
 // The app is both LTI platform and LTI tool: the round trip imports the people of one tenant into another.
-setTestConfig({ enabledAuthStrategies: ['passkey', 'lti'] });
+setTestConfig({ enabledAuthMethods: ['passkey', 'lti'] });
 overrideConfig(appConfig.has, { ltiPlatform: true });
 
 assumeMembersReadPeople();
@@ -123,7 +123,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
   const { baseApp } = await import('#/routes');
   const send = vi.mocked((await getPgBoss('producer')).send);
 
-  beforeAll(async () => await ensureSigningKeys());
+  beforeAll(async () => await mintMissingSigningKeys());
   afterEach(async () => await clearSecurityTestData());
 
   interface FakeConnection {
@@ -953,7 +953,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
       secretHash: nanoid(),
       userId: side.admin.id,
       deviceType: 'desktop' as const,
-      authStrategy: 'lti' as const,
+      authMethod: 'lti' as const,
       connectionId: side.connection.id,
       expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
     };

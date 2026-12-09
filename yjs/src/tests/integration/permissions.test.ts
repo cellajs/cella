@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import pg from 'pg';
-import { hierarchy, type YjsDocScope } from 'shared';
+import { hierarchy, type YjsDocRef } from 'shared';
 import { buildTestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/entity-hierarchy';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { testDatabaseUrl } from 'shared/testing/test-db';
@@ -32,7 +32,7 @@ const hierarchyC = toStrictHomePlan(
   buildTestEntityHierarchyPlan({ entityType: 'attachment', organizationId: orgC, makeChannelId: () => randomUUID() }),
 );
 
-function requested(overrides: Partial<YjsDocScope>): YjsDocScope {
+function requested(overrides: Partial<YjsDocRef>): YjsDocRef {
   return { entityType: 'attachment', entityId: attachmentA, tenantId: tenantA, organizationId: orgA, ...overrides };
 }
 
@@ -73,9 +73,9 @@ describe('Local entity authorization (authorizeDocument)', () => {
     await admin.end();
   });
 
-  it("returns the entity row's scope to an org admin editing in their organization (positive control)", async () => {
+  it("returns the entity row's tenant and organization to an org admin editing in their organization (positive control)", async () => {
     await expect(authorizeDocument(userA, requested({ entityId: attachmentA }))).resolves.toEqual({
-      scope: { entityType: 'attachment', entityId: attachmentA, tenantId: tenantA, organizationId: orgA },
+      doc: { entityType: 'attachment', entityId: attachmentA, tenantId: tenantA, organizationId: orgA },
     });
   });
 
@@ -99,7 +99,7 @@ describe('Local entity authorization (authorizeDocument)', () => {
       const { authorizeDocument: authorizeUnbound } = await import('../../data/permissions');
       await expect(authorizeUnbound(userA, requested({ tenantId: tenantB, organizationId: orgA }))).resolves.toBe('denied');
       // Positive control on the same pool: the token naming the row's own tenant is authorized.
-      await expect(authorizeUnbound(userA, requested({}))).resolves.toMatchObject({ scope: { tenantId: tenantA, organizationId: orgA } });
+      await expect(authorizeUnbound(userA, requested({}))).resolves.toMatchObject({ doc: { tenantId: tenantA, organizationId: orgA } });
     } finally {
       vi.doUnmock('../../data/db');
       vi.resetModules();
@@ -115,7 +115,7 @@ describe('Local entity authorization (authorizeDocument)', () => {
     await expect(authorizeDocument(memberA, requested({ entityId: attachmentA }))).resolves.toBe('denied');
     // Positive control: the member's own attachment.
     await expect(authorizeDocument(memberA, requested({ entityId: attachmentM }))).resolves.toEqual({
-      scope: { entityType: 'attachment', entityId: attachmentM, tenantId: tenantA, organizationId: orgA },
+      doc: { entityType: 'attachment', entityId: attachmentM, tenantId: tenantA, organizationId: orgA },
     });
   });
 

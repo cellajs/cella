@@ -30,7 +30,7 @@ export async function upsertPushSubscription(ctx: DbContext, { values }: { value
   return row ?? null;
 }
 
-/** Scoped to the caller: an endpoint another user registered deletes nothing. */
+/** Limited to the caller: an endpoint another user registered deletes nothing. */
 export async function deletePushSubscription(ctx: DbContext, { userId, endpoint }: { userId: string; endpoint: string }): Promise<void> {
   await ctx.var.db
     .delete(pushSubscriptionsTable)

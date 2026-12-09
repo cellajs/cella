@@ -1,14 +1,14 @@
 import { type Span, trace } from '@opentelemetry/api';
 import type { EntityType } from 'shared';
-import { backendSpanNames, type CleanSpanAttributes, eventAttrs, remoteParentContext, type TraceContext } from 'shared/telemetry/tracing';
+import { apiSpanNames, type CleanSpanAttributes, eventAttributes, remoteParentContext, type TraceContext } from 'shared/telemetry/tracing';
 import { otel } from '#/lib/tracing';
 
-export { backendSpanNames as syncSpanNames, eventAttrs };
+export { apiSpanNames as syncSpanNames, eventAttributes };
 
 const meter = otel.meterProvider.getMeter('app-sync');
 
 const cdcMessagesReceived = meter.createCounter('sync.cdc.messages_received', {
-  description: 'Messages received from CDC Worker via WebSocket',
+  description: 'Messages received from CDC over its socket',
   unit: '{message}',
 });
 

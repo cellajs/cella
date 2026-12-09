@@ -1,4 +1,4 @@
-import type { HealthComponent } from '#/lib/health-helpers';
+import type { HealthComponent } from '#/lib/health-grades';
 
 /**
  * The app's components of the full health answer for the service that runs (pinned; apps list theirs), which `health.ts`

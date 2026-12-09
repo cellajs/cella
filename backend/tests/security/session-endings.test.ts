@@ -38,7 +38,7 @@ import {
   warmSession,
 } from './session-helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey', 'totp'] });
+setTestConfig({ enabledAuthMethods: ['passkey', 'totp'] });
 
 afterEach(async () => {
   await cancelOpenStreams();

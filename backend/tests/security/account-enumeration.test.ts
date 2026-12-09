@@ -3,9 +3,9 @@ import { nanoid } from 'nanoid';
 import { appConfig } from 'shared';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
-import { enrollDevice } from '#/modules/auth/core/devices/operations/enroll-device';
+import { recordDevice } from '#/modules/auth/core/devices/operations/record-device';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
-import { transformGithubUserData } from '#/modules/auth/flows/oauth/helpers/transform-user-data';
+import { transformGithubProfile } from '#/modules/auth/flows/oauth/helpers/provider-profile';
 import { requestsTable } from '#/modules/requests/requests-db';
 import { accountExistsEmail, magicLinkEmail, requestResponseEmail } from '../../emails';
 import { defaultHeaders } from '../fixtures';
@@ -14,25 +14,25 @@ import {
   authCookie,
   createTestOrganization,
   createTestUser,
+  emailsTo,
   insertPasskey,
   insertTestSession,
   insertTestToken,
-  mailsTo,
-  waitForMail,
+  waitForEmail,
 } from '../helpers';
 import { createInvitation } from '../invitations/helpers';
 import { softwarePasskey } from '../software-passkey';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, passkeyChallenge } from './helpers';
 
-// GitHub's code exchange succeeds, and its profile is the one each test hands `transformGithubUserData`.
+// GitHub's code exchange succeeds, and its profile is the one each test hands `transformGithubProfile`.
 vi.mock('#/modules/auth/flows/oauth/helpers/providers', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#/modules/auth/flows/oauth/helpers/providers')>()),
   githubAuth: { validateAuthorizationCode: vi.fn(async () => ({ accessToken: 'provider-access-token' })) },
 }));
-vi.mock('#/modules/auth/flows/oauth/helpers/transform-user-data', () => ({ transformGithubUserData: vi.fn(), transformSocialUserData: vi.fn() }));
+vi.mock('#/modules/auth/flows/oauth/helpers/provider-profile', () => ({ transformGithubProfile: vi.fn(), transformOidcClaims: vi.fn() }));
 
-setTestConfig({ enabledAuthStrategies: ['passkey', 'totp', 'magic', 'oauth'], enabledOAuthProviders: ['github'] });
+setTestConfig({ enabledAuthMethods: ['passkey', 'totp', 'magic', 'oauth'], enabledOAuthProviders: ['github'] });
 
 const setSelfRegistration = (open: boolean) => {
   setTestConfig({ selfRegistration: open });
@@ -111,8 +111,8 @@ describe('Account enumeration', async () => {
   it('must not learn whether an address has an account via the passkey challenge', async () => {
     const { account, stranger } = await accountAndStranger();
 
-    const forAccount = await challengeShape(await post('/auth/generate-passkey-challenge', { kind: 'authentication', email: account.email }));
-    const forStranger = await challengeShape(await post('/auth/generate-passkey-challenge', { kind: 'authentication', email: stranger }));
+    const forAccount = await challengeShape(await post('/auth/generate-passkey-challenge', { purpose: 'authentication', email: account.email }));
+    const forStranger = await challengeShape(await post('/auth/generate-passkey-challenge', { purpose: 'authentication', email: stranger }));
 
     expect(forAccount).toEqual(forStranger);
     expect(forAccount).toEqual({ status: 200, credentials: [] });
@@ -124,7 +124,11 @@ describe('Account enumeration', async () => {
     /** Answers a fresh challenge with a passkey no account holds, naming `email`. */
     const signInAs = async (email: string) => {
       const { challenge, cookie } = await passkeyChallenge('authentication');
-      const res = await post('/auth/sign-in-with-passkey', { kind: 'authentication', email, assertion: softwarePasskey().assert(challenge) }, cookie);
+      const res = await post(
+        '/auth/sign-in-with-passkey',
+        { purpose: 'authentication', email, assertion: softwarePasskey().assert(challenge) },
+        cookie,
+      );
       const { type } = (await res.json()) as { type?: string };
       return { status: res.status, type };
     };
@@ -142,7 +146,7 @@ describe('Account enumeration', async () => {
 
   const browserOf = async (...accounts: { id: string }[]) => {
     const deviceId = nanoid(24);
-    for (const account of accounts) await enrollDevice(account.id, deviceId);
+    for (const account of accounts) await recordDevice(account.id, deviceId);
     return authCookie('device-id', deviceId, 400 * 24 * 60 * 60);
   };
 
@@ -183,8 +187,8 @@ describe('Account enumeration', async () => {
     expect(forStranger).toEqual({ status: 204, body: '' });
 
     // The difference reaches only the inboxes, after the answer.
-    await waitForMail(() => expect(mailsTo(stranger).map(({ template }) => template)).toEqual([requestResponseEmail]));
-    await waitForMail(() => expect(mailsTo(account.email).map(({ template }) => template)).toEqual([accountExistsEmail]));
+    await waitForEmail(() => expect(emailsTo(stranger).map(({ template }) => template)).toEqual([requestResponseEmail]));
+    await waitForEmail(() => expect(emailsTo(account.email).map(({ template }) => template)).toEqual([accountExistsEmail]));
     const waitlisted = await db
       .select({ email: requestsTable.email })
       .from(requestsTable)
@@ -200,7 +204,7 @@ describe('Account enumeration', async () => {
     expect(answered).toBe(204);
 
     // Stored once the write gets through (positive control).
-    await waitForMail(() => expect(mailsTo(stranger).map(({ template }) => template)).toEqual([requestResponseEmail]));
+    await waitForEmail(() => expect(emailsTo(stranger).map(({ template }) => template)).toEqual([requestResponseEmail]));
     expect(await db.select({ email: requestsTable.email }).from(requestsTable).where(eq(requestsTable.email, stranger))).toEqual([
       { email: stranger },
     ]);
@@ -215,7 +219,7 @@ describe('Account enumeration', async () => {
     expect(answered).toBe(204);
 
     // The link goes out once the write gets through (positive control).
-    await waitForMail(() => expect(mailsTo(account.email).map(({ template }) => template)).toEqual([magicLinkEmail]));
+    await waitForEmail(() => expect(emailsTo(account.email).map(({ template }) => template)).toEqual([magicLinkEmail]));
     expect(await db.select({ userId: tokensTable.userId }).from(tokensTable).where(eq(tokensTable.email, account.email))).toEqual([
       { userId: account.id },
     ]);
@@ -223,7 +227,7 @@ describe('Account enumeration', async () => {
 
   /** A GitHub callback for an unlinked provider account asserting `email`, verified by GitHub or only typed in. */
   const providerCallback = async (email: string, { kind = 'auth', verified = false, cookie = '' } = {}) => {
-    vi.mocked(transformGithubUserData).mockReturnValueOnce({
+    vi.mocked(transformGithubProfile).mockReturnValueOnce({
       id: nanoid(),
       slug: 'prober',
       email,
@@ -253,13 +257,13 @@ describe('Account enumeration', async () => {
     expect(await providerCallback(invited)).toEqual(closed);
     expect(closed).toEqual({ status: 403, location: null, type: 'sign_up_restricted' });
 
-    // Open registration: a sign-up waiting on the mail to the address, held or free.
+    // Open registration: a sign-up waiting on the email to the address, held or free.
     setSelfRegistration(true);
     const open = await providerCallback(account.email);
     expect(await providerCallback(stranger)).toEqual(open);
     expect(open).toEqual({ status: 302, location: `${appConfig.frontendUrl}/auth/email-verification/signup?provider=github`, type: undefined });
 
-    // Signed in to an own account, connecting the provider account: held or free, the connect waits on the mail.
+    // Signed in to an own account, connecting the provider account: held or free, the connect waits on the email.
     const prober = await createTestUser(`prober-${nanoid(8)}@security-test.com`.toLowerCase());
     const connectPin = async () => {
       const { id: sessionId } = await insertTestSession(prober);

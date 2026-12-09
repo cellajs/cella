@@ -2,7 +2,7 @@ import { defineFrontendModule } from '~/lib/module';
 
 defineFrontendModule({
   name: 'common',
-  owner: 'cella',
-  scope: ['frontend'],
+  maintainer: 'cella',
+  packages: ['frontend'],
   description: 'Common UI components and utilities shared across the application.',
 });

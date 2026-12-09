@@ -6,9 +6,9 @@ import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { createServerStx } from '#/core/stx/create-server-stx';
 import { baseDb } from '#/db/db';
-import { tenantContext } from '#/db/tenant-context';
+import { tenantWrite } from '#/db/tenant-transaction';
 import { defineBackendModule } from '#/lib/module';
-import type { MutationPayload } from '#/lib/mutation-bus';
+import type { MutationRows } from '#/lib/mutation-bus';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { deleteProductsOp, tombstoneProducts } from '#/modules/entities/operations/delete-products';
 import { type RowWriter, updateProductsOp } from '#/modules/entities/operations/update-products';
@@ -20,14 +20,14 @@ import { clearSecurityTestData, createTestTenant, type TestTenant } from './secu
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 type RenameItem = { id: string; name: string };
 type DescribeItem = { id: string; description: string };
 
 const closedName = 'Closed';
 
-const dispatched: { updated: MutationPayload<'attachment.updated'>[]; deleted: MutationPayload<'attachment.deleted'>[] } = {
+const dispatched: { updated: MutationRows<'attachment.updated'>[]; deleted: MutationRows<'attachment.deleted'>[] } = {
   updated: [],
   deleted: [],
 };
@@ -91,8 +91,8 @@ describe('Product batch parts', async () => {
 
     defineBackendModule({
       name: 'product-batch-parts-probe',
-      owner: 'app',
-      scope: ['backend'],
+      maintainer: 'app',
+      packages: ['backend'],
       description: 'Records what the batch parts dispatch, and closes the description of a row named closed',
       productEntity: 'attachment',
       yjsEditable: (_ctx, entity) => entity.name !== closedName,
@@ -114,9 +114,9 @@ describe('Product batch parts', async () => {
     const unknown = generateId();
     dispatched.updated.length = 0;
 
-    const { results, rejectedIds } = await renameAll([first, unknown, refused, last], renameRefusing([refused]));
+    const { results, refusedIds } = await renameAll([first, unknown, refused, last], renameRefusing([refused]));
 
-    expect(rejectedIds).toEqual([unknown, refused]);
+    expect(refusedIds).toEqual([unknown, refused]);
     expect(results.map(({ id, name }) => ({ id, name }))).toEqual([
       { id: first, name: 'After' },
       { id: last, name: 'After' },
@@ -142,13 +142,13 @@ describe('Product batch parts', async () => {
     await adminDb.update(attachmentsTable).set({ name: closedName }).where(eq(attachmentsTable.id, closed));
     const { [closed]: closedBefore } = await stored([closed]);
 
-    const { results, rejectedIds } = await updateProductsOp(await actorContext(), {
+    const { results, refusedIds } = await updateProductsOp(await actorContext(), {
       entityType: 'attachment',
       items: [open, closed].map((id) => ({ id, description: 'After' })),
       writeRow: writeDescription,
     });
 
-    expect(rejectedIds).toEqual([closed]);
+    expect(refusedIds).toEqual([closed]);
     expect(results.map(({ id }) => id)).toEqual([open]);
     expect(await stored([open, closed])).toMatchObject({ [open]: { description: 'After' }, [closed]: closedBefore });
   });
@@ -179,7 +179,7 @@ describe('Product batch parts', async () => {
       onDelete: async (_txCtx, deleted) => deleted.map(({ id }) => id).sort(),
     });
 
-    expect(answer).toMatchObject({ results: [], rejectedIds: [], onDeleteResult: [...ids].sort() });
+    expect(answer).toMatchObject({ results: [], refusedIds: [], onDeleteResult: [...ids].sort() });
   });
 
   it('tombstones and dispatches the ids an app narrows to inside its own transaction', async () => {
@@ -190,7 +190,7 @@ describe('Product batch parts', async () => {
 
     const { allowedIds } = await splitDeleteByPermission(ctx, attachmentsTable, 'attachment', [deleted, kept], stx);
     // Opened without `includeDeleted`: the tombstone must not depend on how its caller opened the transaction.
-    const tombstoned = await tenantContext(ctx, (txCtx) =>
+    const tombstoned = await tenantWrite(ctx, (txCtx) =>
       tombstoneProducts(txCtx, { entityType: 'attachment', table: attachmentsTable, ids: allowedIds.filter((id) => id !== kept), stx }),
     );
 

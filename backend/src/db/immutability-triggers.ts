@@ -128,7 +128,7 @@ const columnRulesByTable: Record<string, ColumnRules> = {
   tenants: { fixed: ['kind'] },
   actors: { fixed: ['kind'] },
   sessions: {
-    fixed: ['user_id', 'kind', 'secret_hash', 'auth_strategy', 'browser_key_hash', 'created_at'],
+    fixed: ['user_id', 'kind', 'secret_hash', 'auth_method', 'browser_key_hash', 'created_at'],
     writeOnce: ['revoked_at', 'revocation_reason'],
     onlyEarlier: ['expires_at'],
   },

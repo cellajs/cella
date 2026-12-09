@@ -35,7 +35,7 @@ const streamName = 'Stream';
  * The URL stays out of history and logs, and the token counts only beside the browser key cookie.
  */
 const streamUrl = () =>
-  `${appConfig.backendUrl}/me/stream${isEmbedded ? `?${new URLSearchParams({ [embeddedSessionParam]: embeddedSessionToken() })}` : ''}`;
+  `${appConfig.apiUrl}/me/stream${isEmbedded ? `?${new URLSearchParams({ [embeddedSessionParam]: embeddedSessionToken() })}` : ''}`;
 const initialBackoffMs = 5_000;
 const maxBackoffMs = 60_000;
 const backoffFactor = 2;

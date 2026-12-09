@@ -15,12 +15,12 @@ type LtiToolContext = { var: OrgContext['var'] & Pick<Env['Variables'], 'ltiInst
 
 type LtiMember = z.infer<typeof ltiMembershipContainerSchema>['members'][number];
 
-/** How many batches of `limit` people one page reads at most, to fill a page a role filter thins. */
-const maxBatches = 10;
+/** How many reads of `limit` people one page makes at most, to fill a page a role filter thins. */
+const maxReads = 10;
 
 /**
  * A page of the channel's members the tab's binding reads, masked by the token, as an NRPS membership container.
- * With `role`, a page reads at most `maxBatches` batches and may hold fewer than `limit` while more members follow.
+ * With `role`, a page makes at most `maxReads` reads and may hold fewer than `limit` while more members follow.
  * @param search The query the page was read with, kept in the container's `id`.
  * @returns The container, and the address of the next page while the channel lists more.
  * @throws AppError 404 `not_found` with the channel's `entityType` for a channel that is gone; 403 `forbidden`
@@ -47,7 +47,7 @@ export async function getLtiMembersOp(
   const members: LtiMember[] = [];
   let cursor = after;
   let listed = false;
-  for (let batch = 0; batch < maxBatches && !listed && members.length < limit; batch++) {
+  for (let reads = 0; reads < maxReads && !listed && members.length < limit; reads++) {
     const people = await findLtiMembers(ctx, { organizationId, channelType, channelId: channel.id, access, after: cursor, limit: limit + 1 });
     const read = people.slice(0, limit);
     let taken = 0;

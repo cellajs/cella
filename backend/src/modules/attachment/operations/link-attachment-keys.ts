@@ -3,7 +3,7 @@ import { hasCloudFile } from 'shared/storage-key';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { requireNoWriteBetween } from '#/core/preconditions';
-import { tenantContext } from '#/db/tenant-context';
+import { tenantWrite } from '#/db/tenant-transaction';
 import { servedRow } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import { dispatchMutation } from '#/lib/mutation-bus';
@@ -25,7 +25,7 @@ const sameKeys = (a: AttachmentKeys, b: AttachmentKeys) =>
 export async function linkAttachmentKeysOp(ctx: ActorContext, id: string, { keys, convertedContentType }: LinkAttachmentKeysInput) {
   const actorId = ctx.var.actor.id;
 
-  const linkedRecord = await tenantContext(ctx, async (txCtx) => {
+  const linkedRecord = await tenantWrite(ctx, async (txCtx) => {
     const { entity } = await getValidProduct(txCtx, id, 'attachment', 'read', { forUpdate: true });
 
     // The bytes and the upload token are the uploader's, so no one else can name where they are stored.

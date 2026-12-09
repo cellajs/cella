@@ -2,7 +2,7 @@ import type { z } from '@hono/zod-openapi';
 import type { UserContext } from '#/core/context';
 import { withCreatorRefs } from '#/modules/actors/actor-refs';
 import { tokenPolicies } from '#/modules/auth/core';
-import { findInvitationsPaginated } from '#/modules/memberships/invitations-queries';
+import { findInvitationsPage } from '#/modules/memberships/invitations-queries';
 import type { invitationListQuerySchema } from '#/modules/memberships/memberships-schema';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { requirePeopleRead } from '#/permissions/visible-people';
@@ -21,7 +21,7 @@ export async function listInvitationsOp(ctx: UserContext, input: ListInvitations
   const { entity } = await getValidChannel(ctx, channelId, channelType, 'update', { ignoreArchive: true });
   requirePeopleRead(ctx, channelType, entity);
 
-  const { items: rawItems, total } = await findInvitationsPaginated(ctx, {
+  const { items: rawItems, total } = await findInvitationsPage(ctx, {
     organizationId: ctx.var.organization.id,
     channelId: entity.id,
     ...orderBy,
@@ -29,11 +29,11 @@ export async function listInvitationsOp(ctx: UserContext, input: ListInvitations
     limit,
   });
 
-  // From `mailedAt`, never the token: only an address without an account has a token, and a row must not show which.
+  // From `emailedAt`, never the token: only an address without an account has a token, and a row must not show which.
   const linkMs = tokenPolicies.invitation.ttl.milliseconds();
   const withExpiry = rawItems.map((item) => ({
     ...item,
-    linkExpiresAt: item.mailedAt ? new Date(Date.parse(item.mailedAt) + linkMs).toISOString() : null,
+    linkExpiresAt: item.emailedAt ? new Date(Date.parse(item.emailedAt) + linkMs).toISOString() : null,
   }));
 
   return { items: await withCreatorRefs(ctx, withExpiry), total };

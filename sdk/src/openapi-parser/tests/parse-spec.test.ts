@@ -336,7 +336,11 @@ describe('parseOpenApiSpec, golden fixture', () => {
         '/plain': { get: { operationId: 'plainOp', responses: { '200': { description: 'OK' } } } },
         '/service': { get: { operationId: 'serviceOp', 'x-enabled-by': { service: 'yjs' }, responses: { '200': { description: 'OK' } } } },
         '/provider': {
-          get: { operationId: 'providerOp', 'x-enabled-by': { strategy: 'oauth', provider: 'google' }, responses: { '200': { description: 'OK' } } },
+          get: {
+            operationId: 'providerOp',
+            'x-enabled-by': { authMethod: 'oauth', provider: 'google' },
+            responses: { '200': { description: 'OK' } },
+          },
         },
       },
     } as OpenApiSpec;
@@ -345,7 +349,7 @@ describe('parseOpenApiSpec, golden fixture', () => {
     expect([...byId.keys()]).toEqual(['plainOp', 'serviceOp', 'providerOp']);
     expect(byId.get('plainOp')).not.toHaveProperty('enabledBy');
     expect(byId.get('serviceOp')?.enabledBy).toEqual({ service: 'yjs' });
-    expect(byId.get('providerOp')?.enabledBy).toEqual({ strategy: 'oauth', provider: 'google' });
+    expect(byId.get('providerOp')?.enabledBy).toEqual({ authMethod: 'oauth', provider: 'google' });
   });
 
   it('carries the MCP tool an operation is exposed as', () => {
@@ -355,7 +359,7 @@ describe('parseOpenApiSpec, golden fixture', () => {
       info: { title: 'Tool API', version: '1.0.0' },
       paths: {
         '/plain': { get: { operationId: 'plainOp', responses: { '200': { description: 'OK' } } } },
-        '/tool': { get: { operationId: 'toolOp', 'x-tool': tool, responses: { '200': { description: 'OK' } } } },
+        '/tool': { get: { operationId: 'toolOp', 'x-mcp-tool': tool, responses: { '200': { description: 'OK' } } } },
       },
     } as OpenApiSpec;
 

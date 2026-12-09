@@ -4,7 +4,7 @@ import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { withActorRefs } from '#/modules/actors/actor-refs';
 import { readChannelCounts } from '#/modules/entities/entities-queries';
-import type { countsAsSeenBy } from '#/modules/entities/helpers/channel-counts';
+import type { countsReadableBy } from '#/modules/entities/helpers/channel-counts';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import { toMembershipBase } from '#/modules/memberships/helpers/select';
 import { findMemberPreviewsByChannels, findOrganizationIdsWhereSeen } from '#/modules/memberships/memberships-queries';
@@ -82,7 +82,7 @@ export async function getOrganizationsOp(ctx: UserContext, input: z.infer<typeof
     : null;
 
   const items = organizations.map((org) => {
-    const included: { membership?: MembershipBaseModel; counts?: ReturnType<typeof countsAsSeenBy>; members?: UserMinimalBase[] } = {};
+    const included: { membership?: MembershipBaseModel; counts?: ReturnType<typeof countsReadableBy>; members?: UserMinimalBase[] } = {};
 
     if (includeMembership) {
       const membership = memberships.find((candidate) => candidate.channelType === entityType && candidate.organizationId === org.id);

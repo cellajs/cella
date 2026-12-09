@@ -16,7 +16,7 @@ export const yjsCompactRetryMaxMs = 5 * 60 * 1000;
 export const yjsLogNoticeDelayMs = 50;
 /** The editor's client expects a frame this often; a socket whose ping is unanswered at the next ping is ended. */
 export const yjsPingIntervalMs = 30_000;
-/** Sync messages a socket may queue while its entity access is still being verified. */
+/** Sync messages a socket may queue while it is still being authorized. */
 export const yjsPendingQueueCap = 100;
 /** Awareness frames a socket relays per second; between them the relay holds each client's latest state. */
 export const yjsAwarenessRateLimit = 2;

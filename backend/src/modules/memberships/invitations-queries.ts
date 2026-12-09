@@ -77,21 +77,21 @@ export const releaseHeldInvitations = async (ctx: DbContext, { channelIds }: { c
   );
 };
 
-/** Stamps `mailedAt` on invitations just mailed; `by` becomes their sender, and without `by` the sender stays. */
-export const stampInvitationsMailed = async (ctx: DbContext, { ids, by }: { ids: string[]; by?: UserId }) => {
+/** Stamps `emailedAt` on invitations just emailed; `by` becomes their sender, and without `by` the sender stays. */
+export const stampInvitationsEmailed = async (ctx: DbContext, { ids, by }: { ids: string[]; by?: UserId }) => {
   if (!ids.length) return;
   const at = getIsoDate();
   await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
       .update(invitationsTable)
-      .set({ mailedAt: at, ...(by && updateStamps(by, at)) })
+      .set({ emailedAt: at, ...(by && updateStamps(by, at)) })
       .where(inArray(invitationsTable.id, ids)),
   );
 };
 
 interface FindPendingInvitationOpts {
   id: string;
-  /** Locks the row until the caller's transaction ends: a concurrent answer, decline or resend waits. */
+  /** Locks the row until the enclosing transaction ends: a concurrent answer, decline or resend waits. */
   forUpdate?: boolean;
 }
 
@@ -218,7 +218,7 @@ export const bindInvitationsByEmail = async (ctx: DbContext, { email, userId }: 
   return bound.map((row) => row.id);
 };
 
-interface FindInvitationsPaginatedOpts extends Pick<z.infer<typeof invitationListQuerySchema>['orderBy'], 'sort' | 'order'> {
+interface FindInvitationsPageOpts extends Pick<z.infer<typeof invitationListQuerySchema>['orderBy'], 'sort' | 'order'> {
   organizationId: string;
   channelId: string;
   offset: number;
@@ -226,7 +226,7 @@ interface FindInvitationsPaginatedOpts extends Pick<z.infer<typeof invitationLis
 }
 
 /** A channel's held and pending invitations; a row names the invited address, never an account that may hold it. */
-export const findInvitationsPaginated = async (ctx: DbContext, opts: FindInvitationsPaginatedOpts) => {
+export const findInvitationsPage = async (ctx: DbContext, opts: FindInvitationsPageOpts) => {
   const { db } = ctx.var;
   const { organizationId, channelId, sort, order, offset, limit } = opts;
 
@@ -236,7 +236,7 @@ export const findInvitationsPaginated = async (ctx: DbContext, opts: FindInvitat
   const where = and(eq(table.channelId, channelId), eq(table.organizationId, organizationId), ne(table.status, 'declined'));
 
   const itemsQuery = db
-    .select(pick(table, ['id', 'role', 'email', 'status', 'createdAt', 'mailedAt', 'createdBy']))
+    .select(pick(table, ['id', 'role', 'email', 'status', 'createdAt', 'emailedAt', 'createdBy']))
     .from(table)
     .where(where)
     .orderBy(...orderBy)
@@ -274,17 +274,17 @@ export const reissueInvitations = async (ctx: DbContext, { invitations, role, st
 };
 
 /**
- * Deletes invitations by id, their tokens with them; given `heldRole`, only while each still holds it.
- * @throws AppError 409 `write_conflict` when, given `heldRole`, one went or holds another: nothing is deleted.
+ * Deletes invitations by id, their tokens with them; given `checkedRole`, only while each still holds it.
+ * @throws AppError 409 `write_conflict` when, given `checkedRole`, one went or holds another: nothing is deleted.
  */
-export const deleteInvitations = async (ctx: DbContext, { ids, heldRole }: { ids: string[]; heldRole?: EntityRole }) => {
+export const deleteInvitations = async (ctx: DbContext, { ids, checkedRole }: { ids: string[]; checkedRole?: EntityRole }) => {
   if (!ids.length) return;
   await writeTransaction(ctx, async (txCtx) => {
     const deleted = await txCtx.var.db
       .delete(invitationsTable)
-      .where(and(inArray(invitationsTable.id, ids), heldRole === undefined ? undefined : eq(invitationsTable.role, heldRole)))
+      .where(and(inArray(invitationsTable.id, ids), checkedRole === undefined ? undefined : eq(invitationsTable.role, checkedRole)))
       .returning({ id: invitationsTable.id });
-    if (heldRole !== undefined && deleted.length < ids.length)
+    if (checkedRole !== undefined && deleted.length < ids.length)
       throw new AppError(409, 'write_conflict', 'warn', { meta: { resource: 'invitation' } });
   });
 };

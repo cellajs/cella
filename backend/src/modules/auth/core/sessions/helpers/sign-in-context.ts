@@ -1,8 +1,8 @@
 import type { Context } from 'hono';
 import { nanoid } from 'shared/utils/nanoid';
 import type { Env } from '#/core/context';
-import { type DeviceInfo, deviceInfo } from '#/lib/device-info';
 import { lookupIp } from '#/lib/geoip';
+import { type RequestDevice, requestDevice } from '#/lib/request-device';
 import { getAuthCookie, setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { getIp } from '#/utils/get-ip';
 import { TimeSpan } from '#/utils/time-span';
@@ -11,7 +11,7 @@ import { TimeSpan } from '#/utils/time-span';
 const deviceIdLifetime = new TimeSpan(400, 'd');
 
 /** Reads or mints the opaque per-browser device id; it is set only on a successful sign-in. */
-const ensureDeviceId = (ctx: Context<Env>): string => {
+const readOrMintDeviceId = (ctx: Context<Env>): string => {
   const existing = getAuthCookie(ctx, 'device-id');
   const deviceId = existing || nanoid(24);
   setAuthCookie(ctx, 'device-id', deviceId, deviceIdLifetime);
@@ -23,7 +23,7 @@ export type SignInContext = {
   rawIp: string | null;
   regionCode: string | null;
   asn: number | null;
-  device: DeviceInfo;
+  device: RequestDevice;
   /** Null for an embedded session, which records no device. */
   deviceId: string | null;
 };
@@ -33,5 +33,5 @@ export const collectSignInContext = async (ctx: Context<Env>, { embedded = false
   const rawIp = getIp(ctx);
   const { regionCode, asn } = await lookupIp(rawIp);
 
-  return { rawIp, regionCode, asn, device: deviceInfo(ctx), deviceId: embedded ? null : ensureDeviceId(ctx) };
+  return { rawIp, regionCode, asn, device: requestDevice(ctx), deviceId: embedded ? null : readOrMintDeviceId(ctx) };
 };

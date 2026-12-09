@@ -7,13 +7,13 @@ import { passkeysTable } from '#/modules/auth/flows/passkeys/passkeys-db';
 import { passkeySchema } from '#/modules/auth/flows/passkeys/passkeys-schema';
 import { usersTable } from '#/modules/user/user-db';
 import { defaultHeaders, signUpUser } from '../fixtures';
-import { authCookie, createMfaToken, createTestSession, createTestUser, expectRefusal, insertPasskey, mailsTo, rawJsonRequest } from '../helpers';
+import { authCookie, createMfaToken, createTestSession, createTestUser, emailsTo, expectRefusal, insertPasskey, rawJsonRequest } from '../helpers';
 import { passkeyChallenge, passkeySignIn } from '../security/helpers';
 import { softwarePasskey } from '../software-passkey';
 import { createAppClient } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 afterEach(async () => {
   await clearDatabase();
@@ -39,7 +39,7 @@ describe('Passkey Authentication', async () => {
     it("should list the account's passkeys for an MFA challenge", async () => {
       const { user } = await userWithPasskey();
       const second = await insertPasskey(user);
-      const mfaCookie = authCookie('confirm-mfa', await createMfaToken(user));
+      const mfaCookie = authCookie('mfa-challenge', await createMfaToken(user));
 
       const { credentialIds } = await passkeyChallenge('mfa', mfaCookie);
       expect(credentialIds).toHaveLength(2);
@@ -50,8 +50,8 @@ describe('Passkey Authentication', async () => {
       const user = await createTestUser(signUpUser.email);
       await db.update(usersTable).set({ mfaRequired: true }).where(eq(usersTable.id, user.id));
 
-      const { response: res, error } = await call(generatePasskeyChallenge, { body: { kind: 'mfa' }, headers: defaultHeaders });
-      await expectRefusal({ response: res, error }, 401, 'confirm-mfa_not_found');
+      const { response: res, error } = await call(generatePasskeyChallenge, { body: { purpose: 'mfa' }, headers: defaultHeaders });
+      await expectRefusal({ response: res, error }, 401, 'mfa-challenge_not_found');
     });
   });
 
@@ -108,14 +108,14 @@ describe('Passkey Authentication', async () => {
   });
 
   describe('Passkey Deletion Notice', () => {
-    it('should mail a passkey deletion once, for the delete that removed it', async () => {
+    it('should email a passkey deletion once, for the delete that removed it', async () => {
       const { user, passkey } = await userWithPasskey();
       const headers = { ...defaultHeaders, Cookie: await createTestSession(user) };
-      const deletionMails = () => mailsTo(user.email).filter(({ statics }) => statics.type === 'passkey-deleted');
+      const deletionEmails = () => emailsTo(user.email).filter(({ statics }) => statics.type === 'passkey-deleted');
 
       expect((await call(deletePasskey, { path: { passkeyId: passkey.id }, headers })).response.status).toBe(204);
       expect((await call(deletePasskey, { path: { passkeyId: passkey.id }, headers })).response.status).toBe(204);
-      expect(deletionMails()).toHaveLength(1);
+      expect(deletionEmails()).toHaveLength(1);
     });
   });
 

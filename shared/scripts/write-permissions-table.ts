@@ -50,7 +50,7 @@ function renderPermissionsTable(): string {
       channels.flatMap((channelType) =>
         hierarchy
           .getRoles(channelType)
-          .filter((role) => hierarchy.elevatedGrants.has(`${channelType}:${role}`))
+          .filter((role) => hierarchy.elevatedRoles.has(`${channelType}:${role}`))
           .map((role) => [channelType, role]),
       ),
     ),

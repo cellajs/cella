@@ -15,7 +15,7 @@ import { searchFilter } from '#/utils/sql';
 export const insertBundle = async (ctx: DbContext, bundle: InsertBundleModel) =>
   ctx.var.db.insert(bundlesTable).values(bundle).onConflictDoNothing().returning();
 
-/** The live bundle with its secret column, locked until the caller's transaction ends; access is not checked. */
+/** The live bundle with its secret column, locked until the enclosing transaction ends; access is not checked. */
 export const lockBundle = async (ctx: DbContext, { id, tenantId, organizationId }: { id: string; tenantId: string; organizationId: string }) => {
   const rows = await ctx.var.db
     .select()
@@ -51,7 +51,7 @@ export const countLiveBundlesOf = async (ctx: ActorContext, createdBy: string) =
 };
 
 /**
- * Writes `values` to the bundle the caller holds locked; undefined when `where` holds for no row.
+ * Writes `values` to the bundle the enclosing transaction holds locked; undefined when `where` holds for no row.
  * The row comes back whole, secret column included: pass it through `servedRow` before it answers.
  */
 export const updateBundle = async (
@@ -68,7 +68,7 @@ export const updateBundle = async (
 
 const bundleOrderColumns = pick(bundlesTable, ['name', 'createdAt']);
 
-interface FindBundlesPaginatedOpts extends Pick<z.infer<typeof bundleListQuerySchema>['orderBy'], 'sort' | 'order'> {
+interface FindBundlesPageOpts extends Pick<z.infer<typeof bundleListQuerySchema>['orderBy'], 'sort' | 'order'> {
   /** The request's organization and the caller's read grants (`listedProductsWhere`), with the list's own filters. */
   filters: SQL[];
   q?: string;
@@ -78,7 +78,7 @@ interface FindBundlesPaginatedOpts extends Pick<z.infer<typeof bundleListQuerySc
 }
 
 /** A page of bundles as served. */
-export const findBundlesPaginated = async (ctx: ActorContext, opts: FindBundlesPaginatedOpts) => {
+export const findBundlesPage = async (ctx: ActorContext, opts: FindBundlesPageOpts) => {
   const { db } = ctx.var;
   const { q, sort, order, limit, offset, range } = opts;
   const rangeRead = seqRangeRead(bundlesTable, range);

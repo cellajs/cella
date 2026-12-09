@@ -24,7 +24,7 @@ async function findActorRefsByIds(ctx: DbContext, ids: string[]): Promise<ActorR
     .leftJoin(serviceAccountsTable, eq(serviceAccountsTable.id, actorsTable.id))
     .where(and(inArray(actorsTable.id, ids), or(isNotNull(usersTable.id), isNotNull(serviceAccountsTable.id))));
   return rows.map(({ kind, slug, ...ref }) => {
-    if (kind === 'service') return { ...ref, kind, slug: null };
+    if (kind === 'service_account') return { ...ref, kind, slug: null };
     // The where clause keeps a user actor only with its users row, whose slug is NOT NULL.
     if (slug === null) throw new AppError(500, 'server_error', 'error', { meta: { reason: 'user_actor_without_slug' } });
     return { ...ref, kind, slug };

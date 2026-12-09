@@ -26,7 +26,7 @@ import { createAppClient, type TestResult } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 type User = { id: string; email: string; sessionCookie: string };
 
@@ -174,7 +174,7 @@ describe('Member escalation over HTTP', async () => {
       headers: headers(own.member),
     });
     expect(response.status).toBe(200);
-    expect((data as { rejectedIds: string[] }).rejectedIds).toEqual([]);
+    expect((data as { refusedIds: string[] }).refusedIds).toEqual([]);
     expect((await attachmentRow(mine)).deletedAt).not.toBeNull();
 
     // The last row deletes the organization, which marks its tenant deleted.

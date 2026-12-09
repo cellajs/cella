@@ -18,12 +18,12 @@ export const devicesTable = snakeCase.table(
     /** The first sign-in from this browser. */
     createdAt: timestampColumns.createdAt,
     lastSignInAt: isoTimestamp().notNull(),
-    /** When the last new sign-in mail for this row went out; the per-user daily budget counts these. */
-    mailedAt: isoTimestamp(),
+    /** When the last new sign-in email for this row went out; the per-user daily budget counts these. */
+    emailedAt: isoTimestamp(),
   },
   (table) => [
     primaryKey({ columns: [table.userId, table.deviceIdHash] }),
-    index('devices_user_id_mailed_at_idx').on(table.userId, table.mailedAt),
+    index('devices_user_id_emailed_at_idx').on(table.userId, table.emailedAt),
     index('devices_last_sign_in_at_idx').on(table.lastSignInAt),
   ],
 );

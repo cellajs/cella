@@ -21,7 +21,7 @@ advances one stage (steps 6 and 7).
 - **protected by name**: three kinds of path need no entry. A file with `.app.` in its name
   (`env.app.ts`, each file of `brand/`) is pinned: the template ships a stub and the app fills it, and a
   stub the app never changed still follows upstream. Generated output (a `gen` folder, a `.gen.` name,
-  the images `pnpm cella brand` writes) and the folder of a module with `owner: 'app'` are ignored. That
+  the images `pnpm cella brand` writes) and the folder of a module with `maintainer: 'app'` are ignored. That
   leaves `ignored` for content, config and deploy files, and `pinned` for a template file the app
   overrides whole, each entry with its reason.
 - **fork marker**: `// fork: <why>` (css `/* fork: ... */`, md `<!-- fork: ... -->`, a ` * fork: ...` line in JSDoc, YAML `# fork: ...`) on every
@@ -84,7 +84,7 @@ Ignored and pinned paths never merge, so upstream changes there arrive only by h
 upstream changed since the last upgrade, as a range: `git diff <last upgrade commit>..<upstream> -- shared/config`
 (`MERGE_HEAD` or `$upstream`, as above; the run prints this command for some paths). The form
 `git diff HEAD <upstream>` shows the app's whole copy against the template's, which hides the change.
-Do the same for every pinned path and every app-owned module folder (`owner: 'app'`) that started as
+Do the same for every pinned path and every app-owned module folder (`maintainer: 'app'`) that started as
 an upstream module. A changed export there shows up as type errors in template files.
 
 An app with `cella/infra/description.app.yml` whose upgrade changed `cella/infra/description.yml`: run

@@ -14,8 +14,8 @@ import { UserCell } from '~/modules/user/user-cell';
 export const useColumns = (canUpdate: boolean, canRemove: boolean, isSheet: boolean, entityType: ChannelEntityType) => {
   const { t } = useTranslation();
 
-  const [primaryStatType] = appConfig.memberStatProductTypes;
-  const statTypes = appConfig.memberStatProductTypes.filter((type) => isSwitchOn({ product: type }));
+  const [primaryStatType] = appConfig.memberCountProductTypes;
+  const statTypes = appConfig.memberCountProductTypes.filter((type) => isSwitchOn({ product: type }));
 
   const columns: ColumnOrColumnGroup<Member>[] = [
     ...(canRemove ? [CheckboxColumn] : []),

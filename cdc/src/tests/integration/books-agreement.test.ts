@@ -3,7 +3,7 @@ import type { AnyPgColumn, AnyPgTable } from 'drizzle-orm/pg-core';
 import type { ProductEntityType } from 'shared';
 import { describe, expect, it, vi } from 'vitest';
 import type { DmlMessage } from '../../pipeline/parse-message';
-import type { PendingEvent } from '../../types';
+import type { PendingChange } from '../../types';
 
 // organization > course > courseSection > project, with `item` at any depth and `task` in a project.
 vi.mock('shared', async (importOriginal) => {
@@ -110,9 +110,9 @@ const { cdcDb } = await import('../../lib/db');
 const { stripEmbeddingReferences } = await import('../../embeddings/embedding-strip');
 const { parseMessage } = await import('../../pipeline/parse-message');
 const { compareBooks } = await import('../../pipeline/verify');
-const { TransactionBuffer } = await import('../../services/transaction-buffer');
-const { applyBatchUnifiedDeltas } = await import('../../utils/apply-unified-deltas');
-const { computeBatchUnifiedDeltas } = await import('../../utils/compute-unified-deltas');
+const { TransactionBuffer } = await import('../../lib/transaction-buffer');
+const { applyFlushDeltas } = await import('../../utils/apply-flush-deltas');
+const { planFlushDeltas } = await import('../../utils/plan-flush-deltas');
 const { computeChannelCounters } = await import('#/modules/entities/counters-queries');
 
 type Tx = Parameters<Parameters<typeof cdcDb.transaction>[0]>[0];
@@ -123,7 +123,7 @@ const productColumns = `id uuid PRIMARY KEY, ${ancestorColumns}, name text, seq 
 const membershipColumns = `id uuid PRIMARY KEY, ${ancestorColumns}, channel_type text NOT NULL, channel_id uuid NOT NULL, role text NOT NULL`;
 const ddl = [
   `CREATE SCHEMA ${schema}`,
-  // Unqualified names resolve here first: the recount and the worker's statements name their tables without a schema.
+  // Unqualified names resolve here first: the recount and CDC's statements name their tables without a schema.
   `SET LOCAL search_path = ${schema}, public`,
   'CREATE TABLE organizations (id uuid PRIMARY KEY, archived boolean NOT NULL DEFAULT false)',
   'CREATE TABLE courses (id uuid PRIMARY KEY, organization_id uuid NOT NULL, archived boolean NOT NULL DEFAULT false)',
@@ -208,10 +208,10 @@ function workloadOn(tx: Tx, seed: number) {
   });
 
   /** Runs a source transaction through CDC, whose cleanup writes come back as changes, like they do from the slot. */
-  const deliver = async (changes: Change[]): Promise<PendingEvent[]> => {
-    const survivors: PendingEvent[] = [];
-    const buffer = new TransactionBuffer(async (events) => {
-      survivors.push(...events);
+  const deliver = async (changes: Change[]): Promise<PendingChange[]> => {
+    const kept: PendingChange[] = [];
+    const buffer = new TransactionBuffer(async (keptChanges) => {
+      kept.push(...keptChanges);
     });
     const xid = ++transactions;
     buffer.onBegin({
@@ -223,15 +223,15 @@ function workloadOn(tx: Tx, seed: number) {
     for (const [index, change] of changes.entries()) {
       const message = { tag: change.tag, relation: { name: change.table }, old: change.old, new: change.new } as unknown as DmlMessage;
       const result = parseMessage(message);
-      if (result) await buffer.onEvent(`0/${xid.toString(16)}`, result, index);
+      if (result) await buffer.onChange(`0/${xid.toString(16)}`, result, index);
     }
     await buffer.onCommit(`0/${xid.toString(16).toUpperCase()}`);
-    if (survivors.length === 0) return survivors;
+    if (kept.length === 0) return kept;
 
-    await applyBatchUnifiedDeltas(computeBatchUnifiedDeltas(survivors), tx);
+    await applyFlushDeltas(planFlushDeltas(kept), tx);
 
     // The name is compared as a string: the synthetic types are no type of the app.
-    const deletes = survivors.filter(({ result: { activity } }) => (activity.entityType as string | null) === 'item' && activity.action === 'delete');
+    const deletes = kept.filter(({ result: { activity } }) => (activity.entityType as string | null) === 'item' && activity.action === 'delete');
     for (const events of deletes.length > 0 ? [deletes] : []) {
       const before = await all('task');
       await stripEmbeddingReferences('item' as ProductEntityType, events, tx as unknown as typeof cdcDb);
@@ -245,7 +245,7 @@ function workloadOn(tx: Tx, seed: number) {
       // The strip is no activity: nothing of it may survive the parser.
       if (stripped.length > 0) expect(await deliver(stripped)).toEqual([]);
     }
-    return survivors;
+    return kept;
   };
 
   const run = async (name: string, changes: Change[]) => {
@@ -321,7 +321,7 @@ function workloadOn(tx: Tx, seed: number) {
       const item = random.pick(deleted(await all('item')));
       if (item) await run('restore item', [await update('item', item.id, edit({ deletedAt: null }))]);
     },
-    // A live row moves inside its organization. The API edits no tombstone, and the worker takes no change of one.
+    // A live row moves inside its organization. The API edits no tombstone, and CDC takes no change of one.
     async () => {
       const item = random.pick(live(await all('item')));
       if (item) await run('move item', [await update('item', item.id, edit(await anywhere(item.organizationId as string)))]);

@@ -11,7 +11,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createFactorOrgUser } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 /** A 403 refuses an action on a readable product; an unreadable product answers as missing (read-sweep.test.ts). */
 describe('Product existence (getValidProduct)', async () => {

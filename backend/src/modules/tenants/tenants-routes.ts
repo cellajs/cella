@@ -1,10 +1,10 @@
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { publicGuard, sysAdminGuard, userGuard } from '#/middlewares/guard';
-import { isNoBot } from '#/middlewares/is-no-bot';
 import { demoLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
-import { mockPaginatedTenantsResponse, mockTenantResponse } from '#/modules/tenants/tenants-mocks';
+import { requireNoBot } from '#/middlewares/require-no-bot';
+import { mockTenantResponse, mockTenantsPageResponse } from '#/modules/tenants/tenants-mocks';
 import { selfCreateTenantBodySchema, tenantListQuerySchema, tenantSchema, updateTenantBodySchema } from '#/modules/tenants/tenants-schema';
-import { paginationSchema, tenantOnlyParamSchema } from '#/schemas';
+import { listPageSchema, tenantOnlyParamSchema } from '#/schemas';
 
 const tenantRoutes = createXRoutes(['tenants', 'cella'], {
   listTenants: xRoute({
@@ -14,7 +14,7 @@ const tenantRoutes = createXRoutes(['tenants', 'cella'], {
     summary: 'Get list of tenants',
     description: 'Returns a paginated list of tenants of the listed kinds, or of the kinds named. System admin access required.',
     request: { query: tenantListQuerySchema },
-    responses: { 200: json('Tenants list', paginationSchema(tenantSchema), mockPaginatedTenantsResponse()) },
+    responses: { 200: json('Tenants list', listPageSchema(tenantSchema), mockTenantsPageResponse()) },
   }),
 
   createTenant: xRoute({
@@ -49,7 +49,7 @@ const demoRoutes = createXRoutes(['tenants', 'cella'], {
     xGuard: [publicGuard],
     xRateLimiter: [demoLimiter],
     xEnabledBy: { feature: 'demos' },
-    middleware: isNoBot,
+    middleware: requireNoBot,
     summary: 'Take a demo',
     description:
       'Gives this browser a demo: a throwaway account signed in by a demo session, with a tenant of kind `demo` and the organization it administers, ' +

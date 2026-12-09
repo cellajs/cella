@@ -4,7 +4,7 @@ import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { liveRowColumns } from 'shared/testing/unbound-columns';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ActivityRow } from '#/lib/activity-bus';
-import { dispatchMoveOuts } from '#/modules/entities/helpers/dispatch-to-stream';
+import { sendMoveOuts } from '#/modules/entities/helpers/send-to-stream';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import type { StreamChange } from '#/schemas';
 import { memberRole } from '../../../../tests/fixtures';
@@ -78,7 +78,7 @@ afterEach(() => {
   }
 });
 
-describe('dispatchMoveOuts', () => {
+describe('sendMoveOuts', () => {
   assumeMemberAttachmentPolicy({ read: 'own' });
 
   it('sends moveOut to subscribers who lost readability', async () => {
@@ -86,7 +86,7 @@ describe('dispatchMoveOuts', () => {
     streamSubscriberManager.register(member.subscriber);
 
     // The row moves from published and authored by the reader to an unpublished draft that nobody reads.
-    await dispatchMoveOuts(
+    await sendMoveOuts(
       updateEvent([
         {
           seq: 7,
@@ -102,7 +102,7 @@ describe('dispatchMoveOuts', () => {
       productType: 'attachment',
       // Computed from movedFrom's ancestor ids; org-homed attachments resolve to the org id.
       channelId: org,
-      // The removal is the payload: no stx or writer although the row has them, so no tab takes it for its echo.
+      // No tab takes the frame for its echo: it carries no stx or writer, although the row has them.
       rows: [{ subjectId: 'att-1', seq: 7, stx: null, actorId: null }],
     });
   });
@@ -112,7 +112,7 @@ describe('dispatchMoveOuts', () => {
     streamSubscriberManager.register(member.subscriber);
 
     // Positive control: the reader authored both rows, which keeps both locations readable under read:'own'.
-    await dispatchMoveOuts(
+    await sendMoveOuts(
       updateEvent([{ seq: 7, rowData: row('att-1', { createdBy: 'member-user' }), movedFrom: row('att-1', { createdBy: 'member-user' }) }]),
     );
 
@@ -123,7 +123,7 @@ describe('dispatchMoveOuts', () => {
     const member = fakeSubscriber([membership(org, memberRole, 'member-user')], 'member-user');
     streamSubscriberManager.register(member.subscriber);
 
-    await dispatchMoveOuts(updateEvent([{ seq: 7, rowData: row('att-1') }]));
+    await sendMoveOuts(updateEvent([{ seq: 7, rowData: row('att-1') }]));
 
     expect(member.received).toHaveLength(0);
   });
@@ -133,7 +133,7 @@ describe('dispatchMoveOuts', () => {
     streamSubscriberManager.register(member.subscriber);
 
     // Rows meant for member-user are authored by them: they stay readable under read:'own' too.
-    await dispatchMoveOuts(
+    await sendMoveOuts(
       updateEvent([
         { seq: 7, rowData: row('att-1') },
         // Moved and unpublished: moveOut for the org member.
@@ -163,7 +163,7 @@ describe('dispatchMoveOuts', () => {
       rowData: row(id, { publishedAt: null }),
       movedFrom: row(id, { publishedAt: '2026-07-01T00:00:00Z', createdBy: index < 40 ? 'member-user' : 'author-user' }),
     }));
-    await dispatchMoveOuts(updateEvent(rows));
+    await sendMoveOuts(updateEvent(rows));
 
     for (const { received } of admins) {
       expect(received).toEqual([

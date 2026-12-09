@@ -127,7 +127,7 @@ export const useAcceptInvitationTokenMutation = () =>
     meta: { suppressGlobalErrorToast: (error: ApiError) => error.type === 'invitation_address_unproven' },
   });
 
-/** Mails the invited address a link that adds the address to the signed-in account and lets the account join. */
+/** Emails the invited address a link that adds the address to the signed-in account and lets the account join. */
 export const useConfirmInvitationAddressMutation = () =>
   useMutation<void, ApiError, void>({
     mutationKey: meKeys.confirmInvitationAddress,

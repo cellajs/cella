@@ -17,7 +17,7 @@ export const filterExistingProductIds = async (
   const kept = new Set(held.map((id) => id.toLowerCase()));
   const unheld = stored.filter((id) => !kept.has(id));
   if (unheld.length) {
-    // The request's organization scopes the read: a host names only rows its organization holds.
+    // The request's organization limits the read: a host names only rows its organization holds.
     requestOrganization(ctx, entityType);
     for (const id of (await partitionByPermission(ctx, 'read', entityType, unheld)).allowedIds) kept.add(id);
   }

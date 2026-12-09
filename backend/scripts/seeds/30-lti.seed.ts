@@ -1,6 +1,6 @@
 import { and, asc, eq, isNotNull } from 'drizzle-orm';
 import pc from 'picocolors';
-import { appConfig, hierarchy, isStrategyEnabled } from 'shared';
+import { appConfig, hierarchy, isAuthMethodEnabled } from 'shared';
 import { getSeedDb } from '#/db/db';
 import type { GuardedTransport } from '#/lib/guarded-fetch';
 import { ltiNrps } from '#/lib/lti-vocabulary';
@@ -12,7 +12,7 @@ import {
   approveLtiInstallation,
   findLtiInstallationByClient,
   insertLtiResourceLink,
-  updateLtiInstallationGrant,
+  updateLtiInstallation,
 } from '#/modules/lti-platform/lti-platform-queries';
 import { registerLtiToolOp } from '#/modules/lti-platform/operations/register-lti-tool';
 import { channelIdColumnsOf } from '#/modules/memberships/helpers/membership-helpers';
@@ -40,7 +40,7 @@ const inProcessPlatform: GuardedTransport = async ({ url, method, headers, body 
 /** Connects two organizations the seed admin administers: the second registers as an LTI tool at the first. */
 export const ltiSeed = async () => {
   const startedAt = performance.now();
-  if (!appConfig.has.ltiPlatform || !isStrategyEnabled('lti')) return console.info('LTI is off in this mode → skip seeding an LTI connection');
+  if (!appConfig.has.ltiPlatform || !isAuthMethodEnabled('lti')) return console.info('LTI is off in this mode → skip seeding an LTI connection');
 
   const [seeded] = await db.select({ id: connectionsTable.id }).from(connectionsTable).where(eq(connectionsTable.kind, 'lti')).limit(1);
   if (seeded) return console.warn('An LTI connection exists → skip seeding one');
@@ -79,7 +79,7 @@ export const ltiSeed = async () => {
   await db.transaction(async (tx) => {
     await approveLtiInstallation({ var: { db: tx } }, { id: installationId, tenantId, by: createdBy });
     const grants = { releasedFields: ['name' as const], grantedScopes: [ltiNrps.accessScope], channelTypes: ['organization' as const] };
-    await updateLtiInstallationGrant({ var: { db: tx } }, { id: installationId, ...grants, by: createdBy });
+    await updateLtiInstallation({ var: { db: tx } }, { id: installationId, ...grants, by: createdBy });
   });
 
   await insertLtiResourceLink(dbCtx, {

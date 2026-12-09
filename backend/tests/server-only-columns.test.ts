@@ -15,7 +15,7 @@ import { clearSecurityTestData, createTestTenant, type TestTenant } from './secu
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 type SchemaNode = { $ref?: string; anyOf?: SchemaNode[]; items?: SchemaNode; properties?: Record<string, SchemaNode>; enum?: unknown[] };
 
@@ -200,7 +200,7 @@ describe('Server-only columns in responses', async () => {
           body: {
             id: created.bundleId,
             name: 'Export',
-            scope: { entityType: 'organization', id: tenant.organization.id, name: 'Organization' },
+            channel: { entityType: 'organization', id: tenant.organization.id, name: 'Organization' },
             volumeCount: 1,
             fileCount: 1,
             totalBytes: 1000,

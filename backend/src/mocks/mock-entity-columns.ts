@@ -20,7 +20,7 @@ type MockTenantEntityColumns<T extends TenantEntityType> = {
 
 type MockTenantEntityColumnOptions = Partial<Omit<MockTenantEntityColumns<TenantEntityType>, 'entityType'>>;
 
-/** Mirrors `tenantEntityColumns`, drawing from the caller's faker seed. */
+/** Mirrors `tenantEntityColumns`, drawing from the calling code's faker seed. */
 const mockTenantEntityColumns = <T extends TenantEntityType>(
   entityType: T,
   options: MockTenantEntityColumnOptions = {},

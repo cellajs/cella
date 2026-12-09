@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { authEvents } from '#/modules/auth/core/auth-events';
 import '#/modules/entities/entities-listeners';
-import type { StreamSubscriber } from '#/modules/entities/helpers/dispatch-to-stream';
+import type { StreamSubscriber } from '#/modules/entities/helpers/send-to-stream';
 import { streamSubscriberManager } from './subscriber-manager';
 
 const user = 'user-revoke';

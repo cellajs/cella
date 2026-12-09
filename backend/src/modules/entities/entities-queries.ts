@@ -2,13 +2,13 @@ import { type AnyColumn, and, count, eq, inArray, isNull, type SQL, sql } from '
 import type { AnyPgTable, PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { type ChannelEntityType, type EntityType, hierarchy, isProduct, type ProductEntityType, roles } from 'shared';
 import type { ActorContext, DbContext } from '#/core/context';
-import { tenantRead } from '#/db/tenant-context';
+import { tenantRead } from '#/db/tenant-transaction';
 import { hasDeletedAt } from '#/db/utils/audit-columns';
 import { jsonbIntRaw } from '#/db/utils/jsonb-counters';
 import { servedColumns } from '#/db/utils/served-columns';
 import { channelCountersTable } from '#/modules/entities/channel-counters-db';
 import { zeroChannelCounts } from '#/modules/entities/helpers/build-zero-counts';
-import { type ChannelCounts, countsAsSeenBy } from '#/modules/entities/helpers/channel-counts';
+import { type ChannelCounts, countsReadableBy } from '#/modules/entities/helpers/channel-counts';
 import { productCountersTable } from '#/modules/entities/product-counters-db';
 import { syncStateTable } from '#/modules/entities/sync-state-db';
 import { accessFrom } from '#/permissions/access';
@@ -77,7 +77,7 @@ export const readChannelCounts = async (ctx: ActorContext, channelType: ChannelE
   const stored = new Map(rows.map(({ channelKey, ...counts }) => [channelKey, counts]));
   const access = accessFrom(ctx);
   return new Map(
-    channels.map((channel) => [channel.id, countsAsSeenBy(access, channelType, channel, stored.get(channel.id) ?? zeroChannelCounts(channelType))]),
+    channels.map((channel) => [channel.id, countsReadableBy(access, channelType, channel, stored.get(channel.id) ?? zeroChannelCounts(channelType))]),
   );
 };
 
@@ -228,7 +228,7 @@ export const slugTaken = async (ctx: DbContext, { slug, ...lookup }: SlugLookup 
   return !!row;
 };
 
-interface FindChangedEntityDeltaIdsOpts {
+interface FindRangeIdsOpts {
   entityType: ProductEntityType;
   afterSeq: number;
   /** The rows the caller may read, in the organization it names (`listedProductsWhere`). */
@@ -241,7 +241,7 @@ interface FindChangedEntityDeltaIdsOpts {
  * Rows stamped after `afterSeq`; a tombstone shows only in a transaction that includes deleted rows.
  * @returns Live and tombstone ids, and the highest seq among them, null when none.
  */
-export const findChangedEntityDeltaIds = async (ctx: DbContext, { entityType, afterSeq, readWhere, limit }: FindChangedEntityDeltaIdsOpts) => {
+export const findRangeIds = async (ctx: DbContext, { entityType, afterSeq, readWhere, limit }: FindRangeIdsOpts) => {
   const table = getEntityTable(entityType);
   const deletedAtSelect = hasDeletedAt(table) ? sql.raw('deleted_at') : sql.raw('NULL');
 

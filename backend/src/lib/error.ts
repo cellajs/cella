@@ -3,7 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { appConfig, MissingAncestorError, type Severity } from 'shared';
 import { withoutFailedQuery } from 'shared/telemetry/failed-query';
-import { scrubUrl } from 'shared/telemetry/scrub-url';
+import { redactUrl } from 'shared/telemetry/redact-url';
 import type { Env } from '#/core/context';
 import { AppError, type AppErrorStatus, type ErrorKey, errorTitle } from '#/core/error';
 import { checksAuthoringRules, clientPath, undocumentedErrorStatus } from '#/core/openapi-validation';
@@ -182,7 +182,7 @@ export function toClientError(
 /** Global error handler for Hono API routes. */
 export const appErrorHandler: ErrorHandler<Env> = (err, ctx) => {
   // Redact secret path segments before logging or answering: Pino's key-based redaction cannot reach inside `path`.
-  const safePath = scrubUrl(clientPath(ctx.req.path));
+  const safePath = redactUrl(clientPath(ctx.req.path));
   const answered = toClientError(err, {
     path: safePath,
     method: ctx.req.method,

@@ -69,7 +69,7 @@ Give a new service the parts below. CDC is the reference:
 - [index.ts](../../cdc/src/index.ts) starts telemetry, then a graceful shutdown that flushes it when the process is told to stop.
 - A service that serves HTTP mounts the shared health app ([health-app.ts](../../shared/src/service/health-app.ts)).
 - A service that runs as a `SERVICE` of the backend image starts the backend's SDK from [tracing.ts](../../backend/src/lib/tracing.ts) and imports it on its entry's first line, as a bare import. A `pg` loaded before it makes no query span.
-- A service built on `createBaseApp` declares `baseApp` in `appWorkers`. [tracing.ts](../../backend/src/lib/tracing.ts) then lists its port, and each request makes one server span, the tracing middleware's. Any other listener keeps the HTTP instrumentation's span. CDC and Yjs in their own processes run no HTTP instrumentation: their requests make no span.
+- A service built on `createBaseApp` declares `baseApp` in `appBackendServices`. [tracing.ts](../../backend/src/lib/tracing.ts) then lists its port, and each request makes one server span, the tracing middleware's. Any other listener keeps the HTTP instrumentation's span. CDC and Yjs in their own processes run no HTTP instrumentation: their requests make no span.
 
 ### Metrics
 
@@ -128,9 +128,9 @@ A line that holds a dotted name itself, such as `user.id`, keeps it, and its cam
 
 ## Redaction
 
-Redaction keeps tokens out of telemetry. They travel in request URLs, such as magic-link paths and OAuth callbacks. One function, `scrubUrl` in [scrub-url.ts](../../shared/src/telemetry/scrub-url.ts), removes them from spans, logs and the browser's reports alike. The span processor in [redacting-span-processor.ts](../../shared/src/telemetry/tracing/redacting-span-processor.ts) runs before every exporter and also drops the caller's IP address.
+Redaction keeps tokens out of telemetry. They travel in request URLs, such as magic-link paths and OAuth callbacks. One function, `redactUrl` in [redact-url.ts](../../shared/src/telemetry/redact-url.ts), removes them from spans, logs and the browser's reports alike. The span processor in [redacting-span-processor.ts](../../shared/src/telemetry/tracing/redacting-span-processor.ts) runs before every exporter and also drops the caller's IP address.
 
-When you add a token route, add its template to `secretPathTemplates` in scrub-url.ts, and a new token query key to `sensitiveQueryKeys`.
+When you add a token route, add its template to `secretPathTemplates` in redact-url.ts, and a new token query key to `sensitiveQueryKeys`.
 
 ## Trace correlation
 

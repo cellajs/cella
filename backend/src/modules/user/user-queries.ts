@@ -7,7 +7,7 @@ import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
 import { actorsTable } from '#/modules/actors/actors-db';
-import { deleteDanglingActors, insertActors } from '#/modules/actors/actors-queries';
+import { deleteActorsByIds, insertActors } from '#/modules/actors/actors-queries';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { type SystemRoleModel, systemRolesTable } from '#/modules/system/system-roles-db';
 import { type EmailProof, emailsTable } from '#/modules/user/emails-db';
@@ -37,7 +37,7 @@ export const isProvenAccount = async (ctx: DbContext, { userId }: { userId: stri
   return row?.proven === true;
 };
 
-interface FindUsersPaginatedOpts extends Pick<z.infer<typeof userListQuerySchema>['orderBy'], 'sort' | 'order'> {
+interface FindUsersPageOpts extends Pick<z.infer<typeof userListQuerySchema>['orderBy'], 'sort' | 'order'> {
   /** Searches name and email. */
   q?: string;
   role?: SystemRoleModel['role'];
@@ -48,7 +48,7 @@ interface FindUsersPaginatedOpts extends Pick<z.infer<typeof userListQuerySchema
 }
 
 /** A page of users as members see them, each with its system role (null without one), and the total. */
-export const findUsersPaginated = async (ctx: DbContext, opts: FindUsersPaginatedOpts) => {
+export const findUsersPage = async (ctx: DbContext, opts: FindUsersPageOpts) => {
   const { db } = ctx.var;
   const { q, role, visibleTo, provenOnly = false, sort, order, limit, offset } = opts;
 
@@ -106,7 +106,7 @@ export const findUserByEmail = async (ctx: DbContext, { email }: { email: string
   return user;
 };
 
-/** The user with the activity times of its `actors` row; undefined when no user has `id`. */
+/** The user with the actor times of its `actors` row; undefined when no user has `id`. */
 export const findUserById = async (ctx: DbContext, { id }: { id: string }) => {
   const [user] = await ctx.var.db.select(userSelect).from(usersTable).innerJoin(actorsTable, userActorJoin).where(eq(usersTable.id, id)).limit(1);
   return user;
@@ -183,7 +183,7 @@ export const insertUsers = async (ctx: DbContext, { users, onConflictDoNothing =
     // Only actors this call created and whose user row was skipped; an id that already existed keeps its user.
     if (onConflictDoNothing && inserted.length < withIds.length) {
       const insertedIds = new Set(inserted.map((user) => user.id));
-      await deleteDanglingActors(txCtx, { ids: actorIds.filter((id) => !insertedIds.has(id)) });
+      await deleteActorsByIds(txCtx, { ids: actorIds.filter((id) => !insertedIds.has(id)) });
     }
     return inserted;
   });
@@ -204,15 +204,15 @@ export interface EmailProofOpts {
 const provenEmailRow = ({ userId, email, via }: EmailProofOpts, now: string) => ({
   email,
   userId,
-  verifiedAt: now,
-  lastVerifiedVia: via,
-  lastVerifiedAt: now,
+  provenAt: now,
+  lastProvenVia: via,
+  lastProvenAt: now,
 });
 
 const proofStamps = (via: EmailProof, now: string) => ({
-  verifiedAt: sql<string>`coalesce(${emailsTable.verifiedAt}, ${now})`,
-  lastVerifiedVia: via,
-  lastVerifiedAt: now,
+  provenAt: sql<string>`coalesce(${emailsTable.provenAt}, ${now})`,
+  lastProvenVia: via,
+  lastProvenAt: now,
 });
 
 /** Stores an address as proven now; fails on the unique constraint when any account holds the address. */

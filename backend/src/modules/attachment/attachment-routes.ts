@@ -4,12 +4,12 @@ import { actorGuard, orgGuard, tenantGuard } from '#/middlewares/guard';
 import { sharedRangeAnswers } from '#/middlewares/range-answers';
 import { bulkPointsLimiter, presignedUrlLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
 import {
+  mockAttachmentsPageResponse,
   mockBatchAttachmentsResponse,
   mockBatchUpdateAttachmentsBody,
   mockCreateAttachmentsBody,
   mockDeleteAttachmentsBody,
   mockLinkAttachmentKeysBody,
-  mockPaginatedAttachmentsResponse,
   mockPresignedUrlsBody,
   mockPresignedUrlsResponse,
   mockUpdateAttachmentBody,
@@ -38,7 +38,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xEnabledBy: { product: 'attachment' },
     xCache: [sharedRangeAnswers('attachment')],
     xGuard: [actorGuard, tenantGuard, orgGuard],
-    xTool: {
+    xMcpTool: {
       description: 'List attachments of the organization with optional search, sorting and paging. Returns metadata and the description as text.',
       approvalRequired: false,
       entity: 'attachment',
@@ -46,7 +46,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     summary: 'Get attachments',
     description: 'Returns a paginated list of attachments for the organization.',
     request: { params: tenantOrgParamSchema, query: attachmentListQuerySchema },
-    responses: { 200: json('Attachments', productListResponseSchema('attachment', attachmentSchema), mockPaginatedAttachmentsResponse()) },
+    responses: { 200: json('Attachments', productListResponseSchema('attachment', attachmentSchema), mockAttachmentsPageResponse()) },
   }),
   batchCreateAttachments: xRoute({
     method: 'post',
@@ -61,7 +61,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     request: { params: tenantOrgParamSchema, body: jsonBody(attachmentCreateManyStxBodySchema, mockCreateAttachmentsBody()) },
     responses: {
       200: json(
-        'Nothing created\n\nThis request inserted no row. The body returns the rows an earlier attempt created (an idempotent replay) and lists the ids it rejected.',
+        'Nothing created\n\nThis request inserted no row. The body returns the rows an earlier attempt created (an idempotent replay) and lists the ids it refused.',
         attachmentBatchResponseSchema,
         mockBatchAttachmentsResponse(),
       ),
@@ -74,13 +74,13 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xEnabledBy: { product: 'attachment' },
     xGuard: [actorGuard, tenantGuard, orgGuard],
     xRateLimiter: [bulkPointsLimiter],
-    xTool: {
+    xMcpTool: {
       description: 'Rename several attachments in one call, each with its own ops.',
       approvalRequired: true,
       entity: 'attachment',
     },
     summary: 'Update attachments',
-    description: `Updates up to ${batchUpdateMax} attachments in one transaction. A row the caller may not update is listed in \`rejectedIds\`, and a row whose ops change nothing is answered as stored. Takes no \`If-Match\`: send a conditional update to the single route.`,
+    description: `Updates up to ${batchUpdateMax} attachments in one transaction. A row the caller may not update is listed in \`refusedIds\`, and a row whose ops change nothing is answered as stored. Takes no \`If-Match\`: send a conditional update to the single route.`,
     request: { params: tenantOrgParamSchema, body: jsonBody(attachmentBatchUpdateBodySchema, mockBatchUpdateAttachmentsBody()) },
     responses: { 200: json('Attachments', attachmentBatchResponseSchema, mockBatchAttachmentsResponse()) },
   }),
@@ -89,7 +89,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     path: '/{attachmentId}',
     xEnabledBy: { product: 'attachment' },
     xGuard: [actorGuard, tenantGuard, orgGuard],
-    xTool: {
+    xMcpTool: {
       description: 'Read one attachment: its metadata and the description as text.',
       approvalRequired: false,
       entity: 'attachment',
@@ -105,7 +105,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xEnabledBy: { product: 'attachment' },
     xGuard: [actorGuard, tenantGuard, orgGuard],
     xRateLimiter: [singlePointsLimiter],
-    xTool: {
+    xMcpTool: {
       description: 'Rename an attachment or replace its description.',
       approvalRequired: true,
       entity: 'attachment',
@@ -135,7 +135,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xEnabledBy: { product: 'attachment' },
     xGuard: [actorGuard, tenantGuard, orgGuard],
     xRateLimiter: [bulkPointsLimiter],
-    xTool: {
+    xMcpTool: {
       description: 'Delete attachments by id. Their stored files are kept for the deleted-items period, then deleted with the rows.',
       approvalRequired: true,
       entity: 'attachment',
@@ -156,7 +156,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xRateLimiter: [presignedUrlLimiter],
     summary: 'Get presigned URLs',
     description:
-      'Signs download URLs for up to 50 private attachment files in one call, referenced by id + variant. Missing and denied ids come back in a uniform rejectedIds list (no 403/404 split), and the call succeeds even when every item is rejected. Public files should use the public CDN URL directly. Requires organization context.',
+      'Signs download URLs for up to 50 private attachment files in one call, referenced by id + variant. Missing and denied ids come back in a uniform refusedIds list (no 403/404 split), and the call succeeds even when every item is refused. Public files should use the public CDN URL directly. Requires organization context.',
     request: { params: tenantOrgParamSchema, body: jsonBody(attachmentPresignedUrlsBodySchema, mockPresignedUrlsBody()) },
     responses: { 200: json('Presigned URLs', batchResponseSchema(attachmentPresignedUrlSchema), mockPresignedUrlsResponse()) },
   }),

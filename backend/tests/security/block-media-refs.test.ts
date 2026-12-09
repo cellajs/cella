@@ -16,7 +16,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 const imageBlock = (url: string) => ({ id: generateId(), type: 'image', props: { url, name: 'image.png', caption: '' }, content: [], children: [] });
 
@@ -194,7 +194,7 @@ describe('Block media references', async () => {
         tenantId: owner.tenantId,
         organizationId: owner.organization.id,
         editors: [owner.user.id],
-        serverRowIds: [],
+        outsideWriteIds: [],
         description: documentOf(...refused, ...valid),
       });
 
@@ -211,7 +211,7 @@ describe('Block media references', async () => {
         tenantId: owner.tenantId,
         organizationId: owner.organization.id,
         editors: [owner.user.id],
-        serverRowIds: [],
+        outsideWriteIds: [],
         description: JSON.stringify([
           linkCardBlock({ image: 'https://evil.example/pixel.png', icon: asset }),
           linkCardBlock({ url: 'javascript:alert(1)', image: asset }),

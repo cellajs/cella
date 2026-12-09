@@ -65,7 +65,7 @@ export const findLiveAttachmentsIn = async (
 
 const attachmentOrderColumns = pick(attachmentsTable, ['name', 'createdAt', 'contentType']);
 
-interface FindAttachmentsPaginatedOpts extends Pick<z.infer<typeof attachmentListQuerySchema>['orderBy'], 'sort' | 'order'> {
+interface FindAttachmentsPageOpts extends Pick<z.infer<typeof attachmentListQuerySchema>['orderBy'], 'sort' | 'order'> {
   organizationId: string;
   /** The request's organization and the caller's read grants (`listedProductsWhere`), with the list's own filters. */
   filters: SQL[];
@@ -78,7 +78,7 @@ interface FindAttachmentsPaginatedOpts extends Pick<z.infer<typeof attachmentLis
 }
 
 /** A page of the rows `filters` admit, with view counts; a range read also returns deleted rows, for caches to drop. */
-export const findAttachmentsPaginated = async (ctx: ActorContext, opts: FindAttachmentsPaginatedOpts) => {
+export const findAttachmentsPage = async (ctx: ActorContext, opts: FindAttachmentsPageOpts) => {
   const { db } = ctx.var;
   const { organizationId, wholeOrganization, q, sort, order, limit, offset, range } = opts;
   const rangeRead = seqRangeRead(attachmentsTable, range);

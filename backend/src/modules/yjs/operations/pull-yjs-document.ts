@@ -2,7 +2,7 @@ import type { ProductEntityType } from 'shared';
 import * as Y from 'yjs';
 import type { OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { tenantContext } from '#/db/tenant-context';
+import { tenantWrite } from '#/db/tenant-transaction';
 import { mergeLog } from '#/modules/yjs/helpers/yjs-state';
 import { authorizeYjsEditor } from '#/modules/yjs/operations/authorize-yjs-editor';
 import { seedYjsDocument } from '#/modules/yjs/operations/seed-yjs-document';
@@ -36,7 +36,7 @@ interface PulledYjsDocument {
 
 /**
  * Answers a client that cannot reach the relay with what its document lacks; a document never opened is seeded first.
- * Appends and stamps nothing: the relay's sweep still sees a document edited over HTTP alone as one no session holds.
+ * Appends and stamps nothing: the relay's sweep still sees a document edited over HTTP alone as one no collab session holds.
  * @throws AppError 403 or 404 from `authorizeYjsEditor`, or 404 when the entity was deleted before the seed.
  * @throws AppError 400 for a state vector Yjs cannot decode.
  */
@@ -46,7 +46,7 @@ export async function pullYjsDocumentOp(ctx: OrgContext, { entityType, entityId,
     throw new AppError(400, 'invalid_request', 'warn', { entityType, meta: { reason: 'The state vector does not decode' } });
   }
 
-  const document = await tenantContext(ctx, async (txCtx) => {
+  const document = await tenantWrite(ctx, async (txCtx) => {
     const found = await findYjsDocument(txCtx, { doc });
     if (found) return found;
     // BlockNote loads on the first seed only.

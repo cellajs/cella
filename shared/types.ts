@@ -22,20 +22,20 @@ export interface YjsDocKey {
 }
 
 /** A document key plus its organization, which its rows carry and its token and HTTP routes check. */
-export interface YjsDocScope extends YjsDocKey {
+export interface YjsDocRef extends YjsDocKey {
   organizationId: string;
 }
 
 type MenuStructureEntry = (typeof appConfig.menuStructure)[number];
 
 /** A section of the app's menu structure, typed by the channel types its config names at each level. */
-export type MenuSection = MenuStructureItem<MenuStructureEntry['entityType'], NonNullable<MenuStructureEntry['subentityType']>>;
+export type MenuSection = MenuStructureItem<MenuStructureEntry['entityType'], NonNullable<MenuStructureEntry['nestedType']>>;
 
 /** `appConfig.menuStructure` typed as `MenuSection`s, whose optional fields a config literal may leave out. */
 export const menuSections: readonly MenuSection[] = appConfig.menuStructure;
 
 export type EnabledOAuthProvider = (typeof appConfig.enabledOAuthProviders)[number];
-/** A federation in `appConfig.federations`: a session strategy, an identities provider slug and an env prefix. */
+/** A federation in `appConfig.federations`: a session's sign-in method, an identities provider slug and an env prefix. */
 export type FederationKey = keyof typeof appConfig.federations & string;
 
 export type UploadTemplateId = (typeof appConfig.uploadTemplateIds)[number];
@@ -122,7 +122,7 @@ export type NullableAncestorType<E extends string> = E extends keyof HierarchyNu
 
 export type EntityActionType = (typeof appConfig.entityActions)[number];
 
-/** A range read for sync: the rows stamped with a sequence position in (afterSeq, untilSeq]. */
+/** A range read for sync: the rows stamped with a sequence value in (afterSeq, untilSeq]. */
 export interface SeqRange {
   afterSeq: number;
   untilSeq: number;

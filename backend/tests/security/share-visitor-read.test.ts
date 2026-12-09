@@ -7,7 +7,7 @@ import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
-import { dispatchChange } from '#/modules/entities/helpers/dispatch-to-stream';
+import { sendChange } from '#/modules/entities/helpers/send-to-stream';
 import { streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
 import { streamSubscriber } from '#/modules/entities/stream/tests/stream-subscriber';
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
@@ -20,7 +20,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 const uuidPattern = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 
@@ -154,7 +154,7 @@ describe('Share visitor read', async () => {
   it("must not sign a file of the share's organization beyond the shared row", async () => {
     const signed: PresignAttachmentShareUrlsResponse = await (await presign(live.tenantId, code, [sharedId, siblingId])).json();
     expect(signed.results.map(({ attachmentId }) => attachmentId)).toEqual([sharedId]);
-    expect(signed.rejectedIds).toEqual([siblingId]);
+    expect(signed.refusedIds).toEqual([siblingId]);
   });
 
   it("must not sign a file under a share for more than 15 minutes, nor past the share's end", async () => {
@@ -235,7 +235,7 @@ describe('Share visitor read', async () => {
         ],
         trace: null,
       } as unknown as StreamProductEvent;
-      await dispatchChange(event);
+      await sendChange(event);
 
       expect(received.length).toBeGreaterThan(0);
       for (const frame of received) expect(frame).not.toContain(code);

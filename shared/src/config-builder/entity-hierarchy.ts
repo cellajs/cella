@@ -344,7 +344,7 @@ export class EntityHierarchy<
   readonly allTypes: readonly ('user' | TChannels | TProducts)[];
   readonly idColumnKeys: { readonly [K in 'user' | TChannels | TProducts]: `${K}Id` };
   /** `${channelType}:${role}` of each elevated role; empty means every product grant is home-scoped. */
-  readonly elevatedGrants: ReadonlySet<string>;
+  readonly elevatedRoles: ReadonlySet<string>;
 
   constructor(roles: TRoles, entities: Map<string, EntityEntry>) {
     this.roles = roles;
@@ -353,19 +353,19 @@ export class EntityHierarchy<
     const channels: TChannels[] = [];
     const products: TProducts[] = [];
     const all: ('user' | TChannels | TProducts)[] = [];
-    const elevatedGrants = new Set<string>();
+    const elevatedRoles = new Set<string>();
 
     for (const [name, entry] of entities) {
       all.push(name as 'user' | TChannels | TProducts);
 
       if (entry.kind === 'channel') {
         channels.push(name as TChannels);
-        for (const role of entry.elevated ?? []) elevatedGrants.add(`${name}:${role}`);
+        for (const role of entry.elevated ?? []) elevatedRoles.add(`${name}:${role}`);
       } else if (entry.kind === 'product') {
         products.push(name as TProducts);
       }
     }
-    this.elevatedGrants = Object.freeze(elevatedGrants);
+    this.elevatedRoles = Object.freeze(elevatedRoles);
 
     this.channelTypes = Object.freeze(channels);
     this.productTypes = Object.freeze(products);
@@ -521,7 +521,7 @@ export class EntityHierarchy<
     row.id === channelId || this.getOrderedAncestors(entityType).some((type) => row[entityIdColumnKey(type)] === channelId);
 
   /** The row's home channel id: its deepest non-null ancestor id, or null when every ancestor id is null. */
-  readonly resolveDeepestAncestorId = (entityType: string, row: Record<string, unknown>): string | null =>
+  readonly resolveHomeId = (entityType: string, row: Record<string, unknown>): string | null =>
     this.resolveNonNullAncestors(entityType, row)[0]?.id ?? null;
 
   /** Channels a row can be homed at: its ancestors from the parent up to the first non-nullable ancestor, inclusive. */
@@ -582,8 +582,8 @@ export class EntityHierarchy<
     return parts.join(' || ');
   };
 
-  /** SQL twin of {@link resolveDeepestAncestorId}. Null when the entity has no ancestors. */
-  readonly deepestAncestorSql = (entityType: string, alias: string): string | null => {
+  /** SQL twin of {@link resolveHomeId}. Null when the entity has no ancestors. */
+  readonly homeIdSql = (entityType: string, alias: string): string | null => {
     const ancestors = this.getOrderedAncestors(entityType);
     if (!ancestors.length) return null;
     return `COALESCE(${ancestors.map((ancestor) => `${alias}.${entityIdColumnName(ancestor)}`).join(', ')})`;

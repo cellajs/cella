@@ -2,19 +2,19 @@ import type { ChannelEntityType, EntityActionType } from 'shared';
 import { checkAccess, rowToCheck } from 'shared';
 import type { ActorBinding, TenantDbContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { checkPreconditions, type PreconditionContext } from '#/core/preconditions';
+import { type PreconditionContext, requirePreconditions } from '#/core/preconditions';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { type AccessContext, accessFrom } from '#/permissions/access';
 import { type ArchiveContext, requireUnarchived } from '#/permissions/archive';
 import type { EntityModel } from '#/tables';
 
-/** `membership` is the grant that allowed the action: a membership row for a user, a stored binding for a service. */
+/** `membership` is the binding that allowed the action: a membership row for a user, a stored binding for a service. */
 export interface ValidChannelResult<T extends ChannelEntityType, G extends ActorBinding = ActorBinding> {
   entity: EntityModel<T>;
   membership: G | null;
 }
 
-/** `forUpdate` locks the row until the caller's transaction ends. */
+/** `forUpdate` locks the row until the enclosing transaction ends. */
 type ChannelLookup = { bySlug?: boolean; forUpdate?: boolean };
 
 /**
@@ -55,13 +55,13 @@ export const getValidChannel = async <T extends ChannelEntityType>(
   const row = rowToCheck(entityType, entity);
   const access = accessFrom(ctx);
   const read = checkAccess(access, 'read', row);
-  // Without an actor (a public route) `accessFrom` makes a visitor, who holds no grant.
+  // Without an actor (a public route) `accessFrom` makes a visitor, who holds no binding.
   if (!read.allowed) throw new AppError(404, 'not_found', 'warn', { entityType });
   if (!ignoreArchive) requireUnarchived(ctx, action, row);
 
   const { allowed, membership } = action === 'read' ? read : checkAccess(access, action, row);
   if (!allowed) throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { action } });
-  checkPreconditions(ctx, entityType, entity);
+  requirePreconditions(ctx, entityType, entity);
 
   return { entity, membership };
 };

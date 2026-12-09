@@ -18,7 +18,7 @@ type CreateConnectionInput = z.infer<typeof createConnectionBodySchema>;
 export async function createConnectionOp(ctx: UserContext, input: CreateConnectionInput) {
   const { federation, name, claimValues, idpEntityIds, status, jitProvisioning, logoUrl } = input;
 
-  if (!isFederationConfigured(federation)) throw new AppError(400, 'sso_not_configured', 'error', { meta: { strategy: federation } });
+  if (!isFederationConfigured(federation)) throw new AppError(400, 'sso_not_configured', 'error', { meta: { authMethod: federation } });
   await requireClaimValuesFree(ctx, { federation, claimValues });
 
   const connection = await insertConnection(ctx, {

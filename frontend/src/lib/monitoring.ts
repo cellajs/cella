@@ -15,7 +15,7 @@ import { type AnyRouter, isNotFound, isRedirect } from '@tanstack/react-router';
 import { client } from 'sdk/client.gen';
 import { appConfig } from 'shared';
 import { monitoringDsn } from 'shared/monitoring-dsn';
-import { scrubUrl } from 'shared/telemetry/scrub-url';
+import { redactUrl } from 'shared/telemetry/redact-url';
 import type { CleanSpanAttributes } from 'shared/telemetry/tracing';
 import { escapeRegExp } from 'shared/utils/escape-regexp';
 import { env } from '~/env';
@@ -49,7 +49,7 @@ const scrubStrings = <T extends object>(target: T, seen = new WeakSet<object>())
   if (seen.has(target)) return target;
   seen.add(target);
   for (const [key, value] of Object.entries(target)) {
-    if (typeof value === 'string') Reflect.set(target, key, scrubUrl(value));
+    if (typeof value === 'string') Reflect.set(target, key, redactUrl(value));
     else if (isPlainContainer(value)) scrubStrings(value, seen);
   }
   return target;
@@ -136,7 +136,7 @@ if (monitoringEnabled) {
       fetchTracingIntegration(),
     ],
     // The authorization server too: the consent page's requests go there.
-    tracePropagationTargets: [appConfig.backendUrl, appConfig.oauthUrl].map((url) => new RegExp(`^${escapeRegExp(url)}(/|$)`)),
+    tracePropagationTargets: [appConfig.apiUrl, appConfig.oauthUrl].map((url) => new RegExp(`^${escapeRegExp(url)}(/|$)`)),
     propagateTraceparent: true,
     // No address is inferred and no cookie read; the user is the id `identify` sets.
     dataCollection: { userInfo: false, cookies: false },

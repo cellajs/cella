@@ -86,12 +86,12 @@ describe('Bundles', async () => {
   const rowOf = async (id: string) => (await adminDb.select().from(bundlesTable).where(eq(bundlesTable.id, id)))[0];
   const keyOf = (id: string, volume = 1) => `${organization.id}/${creator.id}/bundles/${id}/volume-${volume}.zip`;
 
-  const create = async (user = creator, volumeCount = 1, scope?: CreateBundleData['body']['scope']) => {
+  const create = async (user = creator, volumeCount = 1, channel?: CreateBundleData['body']['channel']) => {
     const id = generateId();
     const body = {
       id,
       name: 'Acme export',
-      scope: scope ?? { entityType: 'organization' as const, id: organization.id, name: 'Acme' },
+      channel: channel ?? { entityType: 'organization' as const, id: organization.id, name: 'Acme' },
       volumeCount,
       fileCount: 1,
       totalBytes: 1000,
@@ -232,7 +232,7 @@ describe('Bundles', async () => {
       expect(JSON.stringify(answer.error)).not.toContain(attachmentId);
     }
     expect(sentAssemblies()).toEqual([]);
-    expect((await rowOf(id))?.volumes[0]?.state).toBe('pending');
+    expect((await rowOf(id))?.volumes[0]?.status).toBe('pending');
   });
 
   it('must not start a volume that names a file the caller may not read, though another of its files is only unsignable', async () => {
@@ -275,7 +275,7 @@ describe('Bundles', async () => {
     const answer = await start(id, { volume: 1, files: [fileOf(readableId)], textCount: 1, textBytes: 10 });
     await expectRefusal(answer, 503, 'bundle_unavailable');
     expect(answer.error).toMatchObject({ reason: 'packer_refused' });
-    expect((await rowOf(id))?.volumes[0]).toMatchObject({ state: 'pending', startedAt: null });
+    expect((await rowOf(id))?.volumes[0]).toMatchObject({ status: 'pending', startedAt: null });
   });
 
   it('must not start a volume with a path that leaves the zip, repeats another, takes a written file or names a template variable', async () => {
@@ -335,7 +335,7 @@ describe('Bundles', async () => {
     const answer = first.data as StartBundleVolumeResponse;
     expect(answer.assemblyUrl).toContain(assemblyId);
     expect(answer.bundle).toMatchObject({ id, status: 'building', keys: { '1': keyOf(id) } });
-    expect(answer.bundle.volumes[0]).toMatchObject({ state: 'uploading', fileCount: 1, textCount: 2, bytes: 1300, failure: null });
+    expect(answer.bundle.volumes[0]).toMatchObject({ status: 'uploading', fileCount: 1, textCount: 2, bytes: 1300, failure: null });
     expect(answer.bundle.volumes[0]?.startedAt).toEqual(expect.any(String));
     expect(again.data).toMatchObject({ tusUrl: answer.tusUrl, assemblyUrl: answer.assemblyUrl });
     expect(sentAssemblies()).toHaveLength(1);
@@ -346,10 +346,10 @@ describe('Bundles', async () => {
   it('refuses a start while another start of the volume holds it', async () => {
     const { id } = await create();
     const row = await rowOf(id);
-    const volumes = (row?.volumes ?? []).map((volume) => ({ ...volume, state: 'starting' as const, startedAt: new Date().toISOString() }));
+    const volumes = (row?.volumes ?? []).map((volume) => ({ ...volume, status: 'starting' as const, startedAt: new Date().toISOString() }));
     await adminDb.update(bundlesTable).set({ status: 'building', volumes }).where(eq(bundlesTable.id, id));
 
-    await expectRefusal(await start(id, { volume: 1, files: [fileOf(readableId)], textCount: 0, textBytes: 0 }), 409, 'bundle_state');
+    await expectRefusal(await start(id, { volume: 1, files: [fileOf(readableId)], textCount: 0, textBytes: 0 }), 409, 'bundle_status');
     expect(sentAssemblies()).toEqual([]);
   });
 
@@ -359,7 +359,7 @@ describe('Bundles', async () => {
     await adminDb.execute(
       sql.raw(`CREATE OR REPLACE FUNCTION bundle_test_refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused by the test'; END $$;
         CREATE TRIGGER bundle_test_refuse BEFORE UPDATE ON bundles FOR EACH ROW
-        WHEN (NEW.id = '${id}' AND NEW.volumes->0->>'state' = 'uploading') EXECUTE FUNCTION bundle_test_refuse();`),
+        WHEN (NEW.id = '${id}' AND NEW.volumes->0->>'status' = 'uploading') EXECUTE FUNCTION bundle_test_refuse();`),
     );
     try {
       const answer = await start(id, { volume: 1, files: [fileOf(readableId)], textCount: 0, textBytes: 0 });
@@ -379,12 +379,12 @@ describe('Bundles', async () => {
     await expectRefusal(await notify(x.id, 1, y.volume.token, completed(x.volume.assemblyId)), 401, 'unauthorized', 'wrong token');
     await expectRefusal(await notify(y.id, 1, x.volume.token, completed(x.volume.assemblyId)), 401, 'unauthorized', "x's post at y");
     await expectRefusal(await notify(y.id, 1, y.volume.token, completed(x.volume.assemblyId)), 401, 'unauthorized', "x's Assembly for y");
-    expect((await rowOf(x.id))?.volumes[0]?.state).toBe('uploading');
-    expect((await rowOf(y.id))?.volumes[0]?.state).toBe('uploading');
+    expect((await rowOf(x.id))?.volumes[0]?.status).toBe('uploading');
+    expect((await rowOf(y.id))?.volumes[0]?.status).toBe('uploading');
 
     // Positive control: the volume's own callback settles it.
     expect((await notify(x.id, 1, x.volume.token, completed(x.volume.assemblyId))).status).toBe(204);
-    expect((await rowOf(x.id))?.volumes[0]?.state).toBe('stored');
+    expect((await rowOf(x.id))?.volumes[0]?.status).toBe('stored');
   });
 
   it('settles a volume once, and is ready only when every volume is stored, with the stored sizes and no writer', async () => {
@@ -395,7 +395,7 @@ describe('Bundles', async () => {
     expect((await notify(id, 1, first.token, completed(first.assemblyId, ['f0001']))).status).toBe(204);
     const afterFirst = await rowOf(id);
     expect(afterFirst).toMatchObject({ status: 'building', readyAt: null });
-    expect(afterFirst?.volumes[0]).toMatchObject({ state: 'stored', filesMissing: 1, bytes: 1 });
+    expect(afterFirst?.volumes[0]).toMatchObject({ status: 'stored', filesMissing: 1, bytes: 1 });
 
     expect((await notify(id, 1, first.token, { ok: 'REQUEST_ABORTED', assembly_id: first.assemblyId })).status).toBe(204);
     expect((await rowOf(id))?.updatedAt).toBe(afterFirst?.updatedAt);
@@ -450,7 +450,7 @@ describe('Bundles', async () => {
     const { id, volume } = await started();
     const download = () => call(downloadBundle, { path: { ...path(), bundleId: id }, body: { volume: 1 }, headers: as(creator) });
 
-    await expectRefusal(await download(), 409, 'bundle_state');
+    await expectRefusal(await download(), 409, 'bundle_status');
     await notify(id, 1, volume.token, completed(volume.assemblyId));
     const { data, response } = await download();
     expect(response.status).toBe(200);
@@ -463,7 +463,7 @@ describe('Bundles', async () => {
       .update(bundlesTable)
       .set({ expiresAt: new Date(Date.now() - hour).toISOString() })
       .where(eq(bundlesTable.id, id));
-    await expectRefusal(await download(), 409, 'bundle_state');
+    await expectRefusal(await download(), 409, 'bundle_status');
   });
 
   it('fails a volume still packing an hour after it started, and cancels its Assembly', async () => {
@@ -476,7 +476,7 @@ describe('Bundles', async () => {
       .where(eq(bundlesTable.id, id));
 
     const { data } = await call(refreshBundle, { path: { ...path(), bundleId: id }, headers: as(creator) });
-    expect(data).toMatchObject({ status: 'failed', failure: 'timeout', volumes: [{ state: 'failed', failure: 'timeout' }] });
+    expect(data).toMatchObject({ status: 'failed', failure: 'timeout', volumes: [{ status: 'failed', failure: 'timeout' }] });
     expect(cancelled()).toEqual([`https://api2.transloadit.com/assemblies/${volume.assemblyId}`]);
   });
 
@@ -490,7 +490,11 @@ describe('Bundles', async () => {
       .where(eq(bundlesTable.id, id));
 
     const { data } = await call(refreshBundle, { path: { ...path(), bundleId: id }, headers: as(creator) });
-    expect(data).toMatchObject({ status: 'failed', failure: 'timeout', volumes: [{ state: 'uploading' }, { state: 'failed', failure: 'timeout' }] });
+    expect(data).toMatchObject({
+      status: 'failed',
+      failure: 'timeout',
+      volumes: [{ status: 'uploading' }, { status: 'failed', failure: 'timeout' }],
+    });
   });
 
   it("must not let another admin read, list, refresh, download, start or delete the creator's bundle", async () => {
@@ -559,7 +563,7 @@ describe('Bundles', async () => {
     await expectRefusal(await create(member), 403, 'forbidden');
   });
 
-  it('must not create a bundle whose scope is another organization or a channel outside this one', async () => {
+  it('must not create a bundle whose channel is another organization or a channel outside this one', async () => {
     await expectRefusal(await create(creator, 1, { entityType: 'organization', id: elsewhere.id, name: 'Elsewhere' }), 404, 'not_found');
     const plan = await seedAttachmentHome(elsewhere, creator.id);
     for (const { channelType, id } of plan.seedChannelRows) {

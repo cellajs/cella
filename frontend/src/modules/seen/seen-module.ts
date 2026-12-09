@@ -3,8 +3,8 @@ import { subscribeUnseenSync } from '~/modules/seen/unseen-sync';
 
 defineFrontendModule({
   name: 'seen',
-  owner: 'cella',
-  scope: ['frontend', 'backend'],
+  maintainer: 'cella',
+  packages: ['frontend', 'backend'],
   description: 'UI for tracking entity view counts and marking entities as seen.',
 });
 

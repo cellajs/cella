@@ -1,4 +1,4 @@
-import { scrubUrl } from 'shared/telemetry/scrub-url';
+import { redactUrl } from 'shared/telemetry/redact-url';
 import { AppError } from '#/core/error';
 import { xMiddleware } from '#/core/x-middleware';
 import { sendSecurityInboxEmail, stepUpRequired } from '#/modules/auth/core';
@@ -20,7 +20,7 @@ export const sysAdminGuard = xMiddleware(
 
     if (withheldSystemRole) throw stepUpRequired(withheldSystemRole);
     if (!isSystemAdmin) {
-      await sendSecurityInboxEmail('sysadmin-fail', { ip: getIp(ctx) ?? 'unknown', route: scrubUrl(ctx.req.path) }, user.id);
+      await sendSecurityInboxEmail('sysadmin-fail', { ip: getIp(ctx) ?? 'unknown', route: redactUrl(ctx.req.path) }, user.id);
       throw new AppError(403, 'no_sysadmin', 'warn', { meta: { user: user.id } });
     }
 

@@ -153,7 +153,7 @@ export type Attachment = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -170,7 +170,7 @@ export type Attachment = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -189,7 +189,7 @@ export type Attachment = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -282,7 +282,7 @@ export type ChannelBase = {
 /**
  * How the signed-in user signs in: connected OAuth identities, the institutions of their organizations (connected or not), passkeys, TOTP, and their live sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.
  */
-export type MeAuthData = {
+export type MeAuth = {
   oauthIdentities: Array<{
     provider: 'github';
     email: string | null;
@@ -323,7 +323,7 @@ export type MeAuthData = {
     deviceType: 'desktop' | 'mobile';
     deviceOs: string | null;
     browser: string | null;
-    authStrategy: 'github' | 'google' | 'microsoft' | 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext';
+    authMethod: 'github' | 'google' | 'microsoft' | 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext';
     connectionId: string | null;
     ipHash: string | null;
     ipSubnetHash: string | null;
@@ -356,7 +356,7 @@ export type MeAuthData = {
 };
 
 /**
- * A full user account: profile, preferences such as language and newsletter, the MFA setting, whether it is anonymous, and activity timestamps. Returned to the user themselves and to system admins; other users see the `UserBase` fields.
+ * A full user account: profile, preferences such as language and newsletter, the MFA setting, whether it is anonymous, and its last-seen and sign-in times. Returned to the user themselves and to system admins; other users see the `UserBase` fields.
  */
 export type User = {
   createdAt: string;
@@ -407,7 +407,7 @@ export type Bundle = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -424,7 +424,7 @@ export type Bundle = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -443,19 +443,19 @@ export type Bundle = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
   seq: number;
   /**
-   * `draft` until a volume starts, `building` while one packs, `ready` once every volume is stored, `failed` once one is not.
+   * `pending` until a volume starts, `building` while one packs, `ready` once every volume is stored, `failed` once one is not.
    */
-  status: 'draft' | 'building' | 'ready' | 'failed';
+  status: 'pending' | 'building' | 'ready' | 'failed';
   /**
    * What was exported: the organization or one of its channels, which its creator read when the bundle was made.
    */
-  scope: {
+  channel: {
     entityType: 'organization';
     id: string;
     name: string;
@@ -464,7 +464,7 @@ export type Bundle = {
    * One zip each, in order: volume `n` is index `n - 1`. `bytes` is the planned size until the zip is stored, then its stored size; `failure` names why that volume failed, and `startedAt` when its start began.
    */
   volumes: Array<{
-    state: 'pending' | 'starting' | 'uploading' | 'stored' | 'failed';
+    status: 'pending' | 'starting' | 'uploading' | 'stored' | 'failed';
     fileCount: number;
     textCount: number;
     filesMissing: number;
@@ -501,7 +501,7 @@ export type Bundle = {
 };
 
 /**
- * A live change of product rows, naming each row with its sequence position and the write that changed it, but not their content. It arrives as a `change` event on `/me/stream`; the client then fetches the changed rows through the regular API.
+ * A live change of product rows, naming each row with its sequence value and the write that changed it, but not their content. It arrives as a `change` event on `/me/stream`; the client then fetches the changed rows through the regular API.
  */
 export type StreamChange = {
   /**
@@ -520,12 +520,12 @@ export type StreamChange = {
    */
   path: string;
   /**
-   * The rows the receiver may read, in commit order; their sequence positions need not be contiguous, since rows of other paths interleave
+   * The rows the subscriber may read, in commit order; their sequence values need not be contiguous, since rows of other paths interleave
    */
   rows: Array<{
     subjectId: string;
     /**
-     * Org-sequence position (one order per organization, shared across product entity types); null on a delete and on a move-out whose row has left its table
+     * Sequence value (one order per organization, shared across product entity types); null on a delete and on a move-out whose row has left its table
      */
     seq: number | null;
     stx: {
@@ -591,7 +591,7 @@ export type StreamSignal = {
    */
   subjectId: string | null;
   /**
-   * A versioned signal's version on its organization after the change it is about, as catchup returns it; absent on any other signal, from a worker of an earlier release and on a change delivered again
+   * A versioned signal's version on its organization after the change it is about, as catchup returns it; absent on any other signal, from CDC of an earlier release and on a change delivered again
    */
   version?: number;
   /**
@@ -714,7 +714,7 @@ export type LtiInstallation = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -730,7 +730,7 @@ export type LtiInstallation = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -776,7 +776,7 @@ export type LtiResourceLink = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -792,7 +792,7 @@ export type LtiResourceLink = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -843,7 +843,7 @@ export type ActorRef =
       id: string;
       name: string;
       thumbnailUrl: string | null;
-      kind: 'service';
+      kind: 'service_account';
       slug: null;
     };
 
@@ -892,7 +892,7 @@ export type MembershipBase = {
 export type InviteOutcome = {
   email: string;
   /**
-   * `invite`: a new invitation. `resend`: the channel invited it before, and the invitation goes out again unless the tenant mailed the address within the day. `add`: a member of the organization, added to the channel at once. `member`: already a member, left out. `declined`: the invitee declined, and the address cannot be invited again before the sweep removes the invitation, `retention.declinedInvitationHoldDays` after the decline.
+   * `invite`: a new invitation. `resend`: the channel invited it before, and the invitation goes out again unless the tenant emailed the address within the day. `add`: a member of the organization, added to the channel at once. `member`: already a member, left out. `declined`: the invitee declined, and the address cannot be invited again before the sweep removes the invitation, `retention.declinedInvitationHoldDays` after the decline.
    */
   outcome: 'invite' | 'resend' | 'add' | 'member' | 'declined';
   invitedAt?: string;
@@ -925,7 +925,7 @@ export type Membership = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -942,7 +942,7 @@ export type Membership = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -1002,7 +1002,7 @@ export type Organization = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -1019,7 +1019,7 @@ export type Organization = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -1140,7 +1140,7 @@ export type ServiceAccount = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -1157,7 +1157,7 @@ export type ServiceAccount = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -1190,7 +1190,7 @@ export type ApiKey = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -1232,7 +1232,7 @@ export type Tenant = {
        */
       apiPointsPerHour: number | 'unlimited';
       /**
-       * Max invitation mails per day the tenant sends, new and resent alike
+       * Max invitation emails per day the tenant sends, new and resent alike
        */
       invitationEmailsPerDay: number | 'unlimited';
     };
@@ -1241,7 +1241,7 @@ export type Tenant = {
      */
     allowUnregisteredClients: boolean;
   };
-  authStrategies: Array<'github' | 'google' | 'microsoft' | 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext'>;
+  authMethods: Array<'github' | 'google' | 'microsoft' | 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext'>;
   createdAt: string;
   createdBy:
     | {
@@ -1255,7 +1255,7 @@ export type Tenant = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -1272,7 +1272,7 @@ export type Tenant = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -1356,7 +1356,7 @@ export type Connection = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -1373,7 +1373,7 @@ export type Connection = {
         id: string;
         name: string;
         thumbnailUrl: string | null;
-        kind: 'service';
+        kind: 'service_account';
         slug: null;
       }
     | null;
@@ -1403,11 +1403,11 @@ export type ListAttachmentsData = {
      */
     q?: string;
     /**
-     * Range read for sync: return the rows stamped after this sequence position. Requires untilSeq.
+     * Range read for sync: return the rows stamped after this sequence value. Requires untilSeq.
      */
     afterSeq?: number;
     /**
-     * Range read for sync: the last sequence position to return. Requires afterSeq.
+     * Range read for sync: the last sequence value to return. Requires afterSeq.
      */
     untilSeq?: number;
     /**
@@ -1556,13 +1556,13 @@ export type PresignAttachmentUrlsResponses = {
       url: string;
     }>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -1773,18 +1773,18 @@ export type BatchCreateAttachmentsResponses = {
   /**
    * Nothing created
    *
-   * This request inserted no row. The body returns the rows an earlier attempt created (an idempotent replay) and lists the ids it rejected.
+   * This request inserted no row. The body returns the rows an earlier attempt created (an idempotent replay) and lists the ids it refused.
    */
   200: {
     results: Array<Attachment>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -1794,13 +1794,13 @@ export type BatchCreateAttachmentsResponses = {
   201: {
     results: Array<Attachment>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -1864,13 +1864,13 @@ export type BatchUpdateAttachmentsResponses = {
   200: {
     results: Array<Attachment>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -2015,13 +2015,13 @@ export type BatchDeleteAttachmentsResponses = {
   200: {
     results: Array<unknown>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -2300,13 +2300,13 @@ export type PresignAttachmentShareUrlsResponses = {
       url: string;
     }>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -2403,14 +2403,14 @@ export type CheckEmailResponses = {
 
 export type CheckEmailResponse = CheckEmailResponses[keyof CheckEmailResponses];
 
-export type GetPendingMfaData = {
+export type GetMfaChallengeData = {
   body?: never;
   path?: never;
   query?: never;
-  url: '/auth/pending-mfa';
+  url: '/auth/mfa-challenge';
 };
 
-export type GetPendingMfaErrors = {
+export type GetMfaChallengeErrors = {
   /**
    * Bad request
    */
@@ -2425,9 +2425,9 @@ export type GetPendingMfaErrors = {
   429: TooManyRequestsError;
 };
 
-export type GetPendingMfaError = GetPendingMfaErrors[keyof GetPendingMfaErrors];
+export type GetMfaChallengeError = GetMfaChallengeErrors[keyof GetMfaChallengeErrors];
 
-export type GetPendingMfaResponses = {
+export type GetMfaChallengeResponses = {
   /**
    * Pending sign-in address
    *
@@ -2438,9 +2438,9 @@ export type GetPendingMfaResponses = {
   };
 };
 
-export type GetPendingMfaResponse = GetPendingMfaResponses[keyof GetPendingMfaResponses];
+export type GetMfaChallengeResponse = GetMfaChallengeResponses[keyof GetMfaChallengeResponses];
 
-export type InvokeTokenData = {
+export type OpenLinkTokenData = {
   body?: never;
   path: {
     kind: 'oauth-verification' | 'invitation' | 'magic';
@@ -2450,7 +2450,7 @@ export type InvokeTokenData = {
   url: '/auth/invoke-token/{kind}/{token}';
 };
 
-export type InvokeTokenErrors = {
+export type OpenLinkTokenErrors = {
   /**
    * Bad request
    */
@@ -2477,7 +2477,7 @@ export type InvokeTokenErrors = {
   429: TooManyRequestsError;
 };
 
-export type InvokeTokenError = InvokeTokenErrors[keyof InvokeTokenErrors];
+export type OpenLinkTokenError = OpenLinkTokenErrors[keyof OpenLinkTokenErrors];
 
 export type RedeemLinkTokenData = {
   body?: never;
@@ -2522,7 +2522,7 @@ export type RedeemLinkTokenResponses = {
 
 export type RedeemLinkTokenResponse = RedeemLinkTokenResponses[keyof RedeemLinkTokenResponses];
 
-export type GetTokenDataData = {
+export type GetRedeemedLinkData = {
   body?: never;
   path: {
     kind: 'oauth-verification' | 'invitation' | 'magic';
@@ -2532,7 +2532,7 @@ export type GetTokenDataData = {
   url: '/auth/token/{kind}/{id}';
 };
 
-export type GetTokenDataErrors = {
+export type GetRedeemedLinkErrors = {
   /**
    * Bad request
    */
@@ -2547,9 +2547,9 @@ export type GetTokenDataErrors = {
   429: TooManyRequestsError;
 };
 
-export type GetTokenDataError = GetTokenDataErrors[keyof GetTokenDataErrors];
+export type GetRedeemedLinkError = GetRedeemedLinkErrors[keyof GetRedeemedLinkErrors];
 
-export type GetTokenDataResponses = {
+export type GetRedeemedLinkResponses = {
   /**
    * Token is valid
    */
@@ -2574,7 +2574,7 @@ export type GetTokenDataResponses = {
   };
 };
 
-export type GetTokenDataResponse = GetTokenDataResponses[keyof GetTokenDataResponses];
+export type GetRedeemedLinkResponse = GetRedeemedLinkResponses[keyof GetRedeemedLinkResponses];
 
 export type AcceptInvitationTokenData = {
   body?: never;
@@ -2661,7 +2661,7 @@ export type ConfirmInvitationAddressResponses = {
   /**
    * Confirmation link sent
    *
-   * A new link, bound to the signed-in account, went to the invited address. Every older link stops working.
+   * A new link for the signed-in account went to the invited address. Every older link stops working.
    */
   204: void;
 };
@@ -2762,7 +2762,7 @@ export type GetMyAuthResponses = {
   /**
    * Sign-in methods and sessions
    */
-  200: MeAuthData;
+  200: MeAuth;
 };
 
 export type GetMyAuthResponse = GetMyAuthResponses[keyof GetMyAuthResponses];
@@ -2865,7 +2865,7 @@ export type RevokeMySessionsResponses = {
       deviceType: 'desktop' | 'mobile';
       deviceOs: string | null;
       browser: string | null;
-      authStrategy: 'github' | 'google' | 'microsoft' | 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext';
+      authMethod: 'github' | 'google' | 'microsoft' | 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext';
       connectionId: string | null;
       ipHash: string | null;
       ipSubnetHash: string | null;
@@ -2880,13 +2880,13 @@ export type RevokeMySessionsResponses = {
       steppedUpVia: 'passkey' | 'totp' | 'email' | 'sso' | null;
     }>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -3034,21 +3034,21 @@ export type SendMagicLinkResponses = {
   /**
    * Accepted
    *
-   * The same answer whether a sign-in link, a pointer to the institution's sign-in or nothing was mailed, so it does not tell whether the address has an account.
+   * The same answer whether a sign-in link, a pointer to the institution's sign-in or nothing was emailed, so it does not tell whether the address has an account.
    */
   204: void;
 };
 
 export type SendMagicLinkResponse = SendMagicLinkResponses[keyof SendMagicLinkResponses];
 
-export type GetPendingMagicLinkData = {
+export type GetHeldMagicLinkData = {
   body?: never;
   path?: never;
   query?: never;
-  url: '/auth/pending-magic-link';
+  url: '/auth/held-magic-link';
 };
 
-export type GetPendingMagicLinkErrors = {
+export type GetHeldMagicLinkErrors = {
   /**
    * Bad request
    */
@@ -3063,9 +3063,9 @@ export type GetPendingMagicLinkErrors = {
   429: TooManyRequestsError;
 };
 
-export type GetPendingMagicLinkError = GetPendingMagicLinkErrors[keyof GetPendingMagicLinkErrors];
+export type GetHeldMagicLinkError = GetHeldMagicLinkErrors[keyof GetHeldMagicLinkErrors];
 
-export type GetPendingMagicLinkResponses = {
+export type GetHeldMagicLinkResponses = {
   /**
    * Pending sign-in address
    *
@@ -3076,7 +3076,7 @@ export type GetPendingMagicLinkResponses = {
   };
 };
 
-export type GetPendingMagicLinkResponse = GetPendingMagicLinkResponses[keyof GetPendingMagicLinkResponses];
+export type GetHeldMagicLinkResponse = GetHeldMagicLinkResponses[keyof GetHeldMagicLinkResponses];
 
 export type ConfirmMagicLinkData = {
   body?: never;
@@ -3413,7 +3413,7 @@ export type DeletePasskeyResponse = DeletePasskeyResponses[keyof DeletePasskeyRe
 
 export type GeneratePasskeyChallengeData = {
   body: {
-    kind: 'authentication' | 'mfa' | 'registration';
+    purpose: 'authentication' | 'mfa' | 'registration';
   };
   path?: never;
   query?: never;
@@ -3479,7 +3479,7 @@ export type SignInWithPasskeyData = {
       clientExtensionResults?: unknown;
       type: 'public-key';
     };
-    kind: 'authentication' | 'mfa';
+    purpose: 'authentication' | 'mfa';
   };
   path?: never;
   query?: never;
@@ -3558,7 +3558,7 @@ export type StartOAuthConnectError = StartOAuthConnectErrors[keyof StartOAuthCon
 
 export type StartOAuthConnectResponses = {
   /**
-   * Connect pinned
+   * Connect started
    */
   204: void;
 };
@@ -4462,7 +4462,7 @@ export type GetStepUpResponse = GetStepUpResponses[keyof GetStepUpResponses];
 
 export type StepUpData = {
   body: {
-    passkeyData?: {
+    passkeyAssertion?: {
       id: string;
       rawId: string;
       response: {
@@ -4761,11 +4761,11 @@ export type ListBundlesData = {
      */
     q?: string;
     /**
-     * Range read for sync: return the rows stamped after this sequence position. Requires untilSeq.
+     * Range read for sync: return the rows stamped after this sequence value. Requires untilSeq.
      */
     afterSeq?: number;
     /**
-     * Range read for sync: the last sequence position to return. Requires afterSeq.
+     * Range read for sync: the last sequence value to return. Requires afterSeq.
      */
     untilSeq?: number;
     /**
@@ -4841,7 +4841,7 @@ export type CreateBundleData = {
   body: {
     id: string;
     name: string;
-    scope: {
+    channel: {
       entityType: 'organization';
       id: string;
       name: string;
@@ -5047,7 +5047,7 @@ export type StartBundleVolumeResponses = {
      */
     tusUrl: string;
     /**
-     * The packing job that takes them: each upload names it in its `assembly_url` metadata.
+     * The Assembly that takes them: each upload names it in its `assembly_url` metadata.
      */
     assemblyUrl: string;
     bundle: Bundle & unknown;
@@ -5173,11 +5173,11 @@ export type DownloadBundleError = DownloadBundleErrors[keyof DownloadBundleError
 
 export type DownloadBundleResponses = {
   /**
-   * Download link
+   * Download URL
    */
   200: {
     /**
-     * A link to the zip, valid for five minutes, that saves it under a name made from the bundle name and the volume.
+     * A URL to the zip, valid for five minutes, that saves it under a name made from the bundle name and the volume.
      */
     url: string;
   };
@@ -5302,13 +5302,13 @@ export type BatchDeleteBundlesResponses = {
   200: {
     results: Array<unknown>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -5363,7 +5363,7 @@ export type CheckSlugError = CheckSlugErrors[keyof CheckSlugErrors];
 
 export type CheckSlugResponses = {
   /**
-   * Slug is available
+   * Slug is free
    */
   204: void;
 };
@@ -5424,18 +5424,18 @@ export type ArchiveChannelResponses = {
   /**
    * Channel archived
    *
-   * `rejectedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.
+   * `refusedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.
    */
   200: {
     results: Array<unknown>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -5497,18 +5497,18 @@ export type UnarchiveChannelResponses = {
   /**
    * Channel unarchived
    *
-   * `rejectedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.
+   * `refusedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.
    */
   200: {
     results: Array<unknown>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -5554,13 +5554,13 @@ export type GetMyStreamResponse = GetMyStreamResponses[keyof GetMyStreamResponse
 export type CatchUpMyStreamData = {
   body: {
     /**
-     * Client-declared views: an organization, a product type and its org-sequence cursor per view
+     * Client-declared views: an organization, a product type and its cursor per view
      */
     views?: Array<{
       organizationId: string;
       productType: 'attachment' | 'bundle';
       /**
-       * Org-sequence position this view has fully ingested (0 = baseline not yet established)
+       * Sequence value this view has fully ingested (0 = baseline not yet established)
        */
       cursor: number;
     }>;
@@ -5629,7 +5629,7 @@ export type CatchUpMyStreamResponses = {
            */
           overflow?: boolean;
           /**
-           * Highest sequence position among the rows the hint read, which the caller may all read: a client whose view of the embedded product is opaque takes it as that view's cursor
+           * Highest sequence value among the rows the hint read, which the caller may all read: a client whose view of the embedded product is opaque takes it as that view's cursor
            */
           untilSeq: number;
         }>;
@@ -5647,7 +5647,7 @@ export type CatchUpMyStreamResponses = {
       productType: 'attachment' | 'bundle';
       status: 'ok' | 'opaque' | 'forbidden';
       /**
-       * Newest sequence position of the type in the organization
+       * Newest sequence value of the type in the organization
        */
       frontier?: number;
     }>;
@@ -5811,7 +5811,7 @@ export type ImportLinkImageResponses = {
 
 export type ImportLinkImageResponse = ImportLinkImageResponses[keyof ImportLinkImageResponses];
 
-export type PreviewShareLinkData = {
+export type OpenShareLinkData = {
   body?: never;
   path: {
     code: string;
@@ -5820,7 +5820,7 @@ export type PreviewShareLinkData = {
   url: '/links/{code}';
 };
 
-export type PreviewShareLinkErrors = {
+export type OpenShareLinkErrors = {
   /**
    * Bad request
    */
@@ -5837,26 +5837,26 @@ export type PreviewShareLinkErrors = {
   429: TooManyRequestsError;
 };
 
-export type PreviewShareLinkError = PreviewShareLinkErrors[keyof PreviewShareLinkErrors];
+export type OpenShareLinkError = OpenShareLinkErrors[keyof OpenShareLinkErrors];
 
-export type PreviewShareLinkResponses = {
+export type OpenShareLinkResponses = {
   /**
    * Success
    */
   200: unknown;
 };
 
-export type PreviewLabeledShareLinkData = {
+export type OpenLabeledShareLinkData = {
   body?: never;
   path: {
     code: string;
-    key: string;
+    label: string;
   };
   query?: never;
-  url: '/links/{code}/{key}';
+  url: '/links/{code}/{label}';
 };
 
-export type PreviewLabeledShareLinkErrors = {
+export type OpenLabeledShareLinkErrors = {
   /**
    * Bad request
    */
@@ -5873,9 +5873,9 @@ export type PreviewLabeledShareLinkErrors = {
   429: TooManyRequestsError;
 };
 
-export type PreviewLabeledShareLinkError = PreviewLabeledShareLinkErrors[keyof PreviewLabeledShareLinkErrors];
+export type OpenLabeledShareLinkError = OpenLabeledShareLinkErrors[keyof OpenLabeledShareLinkErrors];
 
-export type PreviewLabeledShareLinkResponses = {
+export type OpenLabeledShareLinkResponses = {
   /**
    * Success
    */
@@ -6100,7 +6100,7 @@ export type ListLtiInstallationTabsResponses = {
       /**
        * Why the tab does not open, null when it opens: only a tab that opens lets the LTI tool read who is in its channel, one that is an LTI context
        */
-      closure:
+      refusal:
         | 'lti_tab_switched_off'
         | 'lti_installation_not_active'
         | 'lti_tab_type_holds_no_tabs'
@@ -6930,7 +6930,7 @@ export type GetMcpProtectedResourceMetadataResponses = {
 
 export type GetMcpProtectedResourceMetadataResponse = GetMcpProtectedResourceMetadataResponses[keyof GetMcpProtectedResourceMetadataResponses];
 
-export type HandleMcpData = {
+export type ReceiveMcpMessageData = {
   body: Array<unknown> | unknown | null;
   path: {
     tenantId: string;
@@ -6940,7 +6940,7 @@ export type HandleMcpData = {
   url: '/tenants/{tenantId}/organizations/{organizationId}/mcp';
 };
 
-export type HandleMcpErrors = {
+export type ReceiveMcpMessageErrors = {
   /**
    * Bad request
    */
@@ -6981,9 +6981,9 @@ export type HandleMcpErrors = {
   429: TooManyRequestsError;
 };
 
-export type HandleMcpError = HandleMcpErrors[keyof HandleMcpErrors];
+export type ReceiveMcpMessageError = ReceiveMcpMessageErrors[keyof ReceiveMcpMessageErrors];
 
-export type HandleMcpResponses = {
+export type ReceiveMcpMessageResponses = {
   /**
    * JSON-RPC response
    */
@@ -7191,7 +7191,7 @@ export type ListMyInvitationsResponses = {
               id: string;
               name: string;
               thumbnailUrl: string | null;
-              kind: 'service';
+              kind: 'service_account';
               slug: null;
             }
           | null;
@@ -7205,7 +7205,7 @@ export type ListMyInvitationsResponses = {
         status: 'held' | 'pending' | 'declined';
         statusChangedAt: string;
         declinedAt: string | null;
-        mailedAt: string | null;
+        emailedAt: string | null;
         organizationId: string;
       };
       /**
@@ -7704,7 +7704,7 @@ export type InviteMembersResponses = {
       displayOrder?: number;
     }>;
     outcomes: Array<InviteOutcome>;
-    rejectedEmails: Array<string>;
+    refusedEmails: Array<string>;
     held: boolean;
   };
 };
@@ -7831,13 +7831,13 @@ export type BatchDeleteMembersResponses = {
   200: {
     results: Array<unknown>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -8115,7 +8115,7 @@ export type ListInvitationsResponses = {
       role: 'admin' | 'member';
       status: 'held' | 'pending' | 'declined';
       createdAt: string;
-      mailedAt: string | null;
+      emailedAt: string | null;
       linkExpiresAt: string | null;
       createdBy: ActorRef;
     }>;
@@ -8786,13 +8786,13 @@ export type BatchCreateOrganizationsResponses = {
       }
     >;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -9086,13 +9086,13 @@ export type BatchDeleteOrganizationsResponses = {
   200: {
     results: Array<unknown>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -9410,13 +9410,13 @@ export type BatchDeleteRequestsResponses = {
   200: {
     results: Array<unknown>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -9970,13 +9970,13 @@ export type InviteUsersResponses = {
   200: {
     results: Array<unknown>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
     invitationCount: number;
@@ -10073,13 +10073,13 @@ export type BatchDeleteUsersResponses = {
   200: {
     results: Array<unknown>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -10384,7 +10384,7 @@ export type UpdateTenantData = {
   body: {
     name?: string;
     status?: 'active' | 'suspended' | 'deleted';
-    authStrategies?: Array<'github' | 'google' | 'microsoft' | 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext'>;
+    authMethods?: Array<'github' | 'google' | 'microsoft' | 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext'>;
     /**
      * When the tenant goes with everything in it, or `null` for no end; a demo keeps one.
      */
@@ -10411,7 +10411,7 @@ export type UpdateTenantData = {
          */
         apiPointsPerHour?: number | 'unlimited' | null;
         /**
-         * Max invitation mails per day the tenant sends, new and resent alike
+         * Max invitation emails per day the tenant sends, new and resent alike
          */
         invitationEmailsPerDay?: number | 'unlimited' | null;
       } | null;
@@ -11082,7 +11082,7 @@ export type GetYjsTokenError = GetYjsTokenErrors[keyof GetYjsTokenErrors];
 
 export type GetYjsTokenResponses = {
   /**
-   * Yjs auth token
+   * Yjs token
    */
   200: {
     token: string;

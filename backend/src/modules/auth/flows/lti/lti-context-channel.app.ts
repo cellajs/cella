@@ -1,7 +1,7 @@
 import { type ChannelEntityType, hierarchy } from 'shared';
 import type { DbContext } from '#/core/context';
 import { isLisContextRole, isLisContextType, lisContextRoles } from '#/lib/lti-vocabulary';
-import type { MembershipEntity } from '#/lib/module';
+import type { MembershipChannel } from '#/lib/module';
 import type { LtiConnection } from '#/modules/connections/connections-db';
 import type { MembershipModel } from '#/modules/memberships/memberships-db';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
@@ -54,7 +54,7 @@ export const ltiContextChannelType = ({ types }: LtiContext): ChannelEntityType 
  * by someone who sets it up (`ltiContextRole`); it runs inside the launch's transaction. Never called while
  * `ltiContextChannelType` answers the organization, which is the template's answer.
  */
-export const createLtiContextChannel = async (_ctx: DbContext, { context }: LtiContextChannelFacts): Promise<MembershipEntity> => {
+export const createLtiContextChannel = async (_ctx: DbContext, { context }: LtiContextChannelFacts): Promise<MembershipChannel> => {
   throw new Error(`createLtiContextChannel: the template creates no channel for LTI context ${context.id}`);
 };
 

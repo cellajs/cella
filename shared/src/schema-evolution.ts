@@ -4,7 +4,7 @@ export type { RegistryHooks } from './schema-evolution/engine.ts';
 export {
   configureLensTelemetry,
   currentSchemaVersion,
-  migrateCachedEntity,
+  migrateCachedRow,
   migrateQueuedMutation,
   normalizeOps,
   widenedOpsKeyMap,

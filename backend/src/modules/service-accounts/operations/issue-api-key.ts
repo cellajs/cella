@@ -2,7 +2,7 @@ import { accessScopes } from 'shared';
 import type { DbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import type { InsertApiKeyModel } from '#/modules/service-accounts/api-keys-db';
-import { generateApiKey } from '#/modules/service-accounts/helpers/api-key';
+import { mintApiKey } from '#/modules/service-accounts/helpers/api-key';
 import type { ServiceAccountModel } from '#/modules/service-accounts/service-accounts-db';
 import { insertApiKey } from '#/modules/service-accounts/service-accounts-queries';
 import type { ApiKeyInput } from '#/modules/service-accounts/service-accounts-schema';
@@ -21,7 +21,7 @@ export async function issueApiKey(ctx: DbContext, { account, createdBy, key }: I
   if (account.oauthClientId || account.connectionId)
     throw new AppError(409, 'installation_takes_no_api_key', 'warn', { meta: { serviceAccountId: account.id } });
   const { id: actorId, tenantId } = account;
-  const { key: secret, parsed } = generateApiKey('secret');
+  const { key: secret, parsed } = mintApiKey('secret');
   const apiKey = await insertApiKey(ctx, {
     values: {
       actorId,

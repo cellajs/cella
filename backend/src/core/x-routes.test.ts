@@ -372,7 +372,7 @@ describe('route helpers', () => {
         method: 'get',
         path: '/things',
         xGuard: [guard],
-        xTool: { description: 'Lists things', approvalRequired: false, entity: 'attachment' },
+        xMcpTool: { description: 'Lists things', approvalRequired: false, entity: 'attachment' },
         tags: ['things'],
         summary: 'Get things',
         responses: { 204: { description: 'Done' } },
@@ -381,7 +381,7 @@ describe('route helpers', () => {
     expect(() => toolRoute(userGuard)).toThrow(/getThings \(get \/things\) takes no access token: its guards accept cookieAuth only/);
 
     // Positive controls: a guard that takes a token, and a public route, which asks for no proof at all.
-    expect(toolRoute(actorGuard)).toMatchObject({ 'x-tool': { entity: 'attachment' } });
-    expect(toolRoute(publicGuard)).toMatchObject({ 'x-tool': { entity: 'attachment' } });
+    expect(toolRoute(actorGuard)).toMatchObject({ 'x-mcp-tool': { entity: 'attachment' } });
+    expect(toolRoute(publicGuard)).toMatchObject({ 'x-mcp-tool': { entity: 'attachment' } });
   });
 });

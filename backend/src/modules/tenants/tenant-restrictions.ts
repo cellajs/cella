@@ -36,8 +36,8 @@ export const listedTenantKinds = (): TenantKind[] => tenantKindValues.filter((ki
 export const countedTenantKinds = (): TenantKind[] => tenantKindValues.filter((kind) => appConfig.tenantKinds[kind].counted);
 
 /**
- * Rejects when the tenant's hard cap on `key` would be passed, unless the actor is a system admin.
- * Organizations keep a check of their own: their 1:1 slot binds system admins too.
+ * Refuses a write past the tenant's quota on `key`, unless the actor is a system admin.
+ * Organizations keep a check of their own: their one-per-tenant limit holds for system admins too.
  * @throws AppError 403 `restrict_by_app` with the key in `meta.resource` and the cap in `meta.quota`; an entity key
  * also sets `entityType`.
  */
@@ -49,7 +49,7 @@ export const requireTenantQuota = (ctx: ActorContext, key: QuotaKey, existing: n
 };
 
 /**
- * Rejects an invitation in a tenant whose kind invites no one, system admins included: a demo mails no third party.
+ * Refuses an invitation in a tenant whose kind invites no one, system admins included: a demo emails no third party.
  * @throws AppError 403 `restrict_by_tenant_kind` with the kind in `meta.kind`.
  */
 export const requireTenantInvites = ({ kind }: { kind: TenantKind }): void => {
@@ -58,7 +58,7 @@ export const requireTenantInvites = ({ kind }: { kind: TenantKind }): void => {
 };
 
 /**
- * Rejects public sharing in a tenant whose kind shares nothing, system admins included: a demo hosts no public page.
+ * Refuses public sharing in a tenant whose kind shares nothing, system admins included: a demo hosts no public page.
  * A visitor's read gets the same rule from `publicTenantRead`.
  * @throws AppError 403 `restrict_by_tenant_kind` with the kind in `meta.kind`.
  */

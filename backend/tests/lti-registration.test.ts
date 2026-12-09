@@ -21,7 +21,7 @@ import { createFactorOrgUser } from './security/helpers';
 import { createAppClient } from './test-client';
 import { clearDatabase, setTestConfig } from './test-utils';
 
-setTestConfig({ enabledAuthStrategies: ['passkey', 'lti'] });
+setTestConfig({ enabledAuthMethods: ['passkey', 'lti'] });
 
 afterEach(async () => await clearDatabase());
 

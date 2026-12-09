@@ -1,8 +1,8 @@
 import { appConfig } from 'shared';
 import { yjsTokenTtlMs } from 'shared/documents/yjs-protocol';
 import { readBudget } from 'shared/sync/sync-pace';
+import { bulkBodyLength } from '#/middlewares/rate-limiter/buckets';
 import { rateLimiter } from '#/middlewares/rate-limiter/core';
-import { bulkBodyLength } from '#/middlewares/rate-limiter/helpers';
 import { isRecognizedBrowser } from '#/modules/auth/core';
 import { defaultRestrictions } from '#/modules/tenants/tenant-restrictions';
 
@@ -15,9 +15,9 @@ const proofSuccessStatusCodes = [200, 201, 204, 302];
 /** Keyed per actor when authenticated, so invite flows behind a shared NAT IP get their own budget. */
 export const spamLimiter = rateLimiter('success', 'spam', [['actorId', 'ip']], {
   limits: { successStatusCodes: [200, 201, 204] },
-  name: 'Requests that send mail',
+  name: 'Requests that send email',
   description:
-    'Requests that send mail for each user, or for each IP address when not signed in, however many addresses one mails. A failed request does not count.',
+    'Requests that send email for each user, or for each IP address when not signed in, however many addresses one emails. A failed request does not count.',
 });
 
 /** Lookups per IP an hour, hits included: check-email is truthful only to a browser that signed in to the address. */
@@ -62,7 +62,7 @@ export const oneClickUnsubscribeLimiter = rateLimiter('limit', 'oneClickUnsubscr
   limits: { points: 1000, duration: 60 * 5 },
   countsInProcess: true,
   name: 'One-click unsubscribes',
-  description: "Requests for each IP address, whatever the answer: a mail provider posts many recipients' unsubscribes from one address.",
+  description: "Requests for each IP address, whatever the answer: an email provider posts many recipients' unsubscribes from one address.",
 });
 
 /** A budget that holds for the hour, like API points: the client keeps the links it got. */
@@ -118,7 +118,7 @@ export const linkCardsLimiter = rateLimiter('limit', 'linkCards', ['actorId'], {
   description: 'Link cards and image imports for each user.',
 });
 
-/** Keyed by IP, across accounts. Each account also has its own budget, with a lockout mail, in `verifyTotp`. */
+/** Keyed by IP, across accounts. Each account also has its own budget, with a lockout email, in `verifyTotp`. */
 export const totpVerificationLimiter = rateLimiter('failseries', 'totpVerification', ['ip'], {
   limits: { points: 5, duration: 60 * 60, blockDuration: 60 * 30, successStatusCodes: proofSuccessStatusCodes },
   failureEvent: 'auth.sign_in',
@@ -165,7 +165,7 @@ const startBudgetText = () => {
 };
 
 /**
- * Tenant-scoped points capped at the hourly ceiling; a missing budget takes the default, and `unlimited` the ceiling.
+ * Points per tenant, capped at the hourly ceiling; a missing budget takes the default, and `unlimited` the ceiling.
  * @param cost Static request cost, or zero to derive it from the request.
  * @public
  */
@@ -184,7 +184,7 @@ export const pointsLimiter = (cost = 1) =>
     },
   });
 
-/** Charged per metadata fetch by `chargeLimiter`: an uncached client id may be a URL on a host the requester picks. */
+/** Charged per metadata fetch by `chargeLimiter`: an uncached client id may be a URL on a host the caller picks. */
 export const clientMetadataFetchLimiter = rateLimiter('limit', 'clientMetadataFetch', ['ip'], {
   limits: { points: 60, duration: 60 },
   name: 'Client metadata fetches',
@@ -220,13 +220,13 @@ export const ltiLaunchLimiter = rateLimiter('limit', 'ltiLaunch', ['ip'], {
 });
 
 /** Per-second ceiling for machine callers: a runaway integration hits it long before the hourly points budget. */
-export const serviceBurstLimiter = rateLimiter('limit', 'serviceBurst', ['actorId'], {
+export const machineBurstLimiter = rateLimiter('limit', 'machineBurst', ['actorId'], {
   limits: { points: 30, duration: 1 },
   name: 'Request burst',
   description: 'Requests for each user or service account using an API key or access token.',
 });
 
-/** Per-second ceiling apart from `serviceBurstLimiter`, which charges an MCP tool call at the route it runs. */
+/** Per-second ceiling apart from `machineBurstLimiter`, which charges an MCP tool call at the route it runs. */
 export const mcpRequestLimiter = rateLimiter('limit', 'mcpRequest', ['actorId'], {
   limits: { points: 30, duration: 1 },
   name: 'MCP requests',

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NetworkError } from '~/lib/api';
 import type { QueryMeta } from '~/query/query-meta';
 
-// One lens ordinal, so a store behind it runs the lens pass; `lensPassSaw` records the queue that pass was handed.
+// A store behind the one schema version runs the lens pass; `lensPassSaw` records the queue that pass was handed.
 const lensPassSaw = vi.hoisted(() => ({ variables: [] as unknown[] }));
 vi.mock('shared/schema-evolution', async (importOriginal) => ({
   ...(await importOriginal<typeof import('shared/schema-evolution')>()),
@@ -38,7 +38,7 @@ const { flushPersister, resetPersister, restorePersistedCache, shouldPersistQuer
 const { bindLocalUserDb, getLocalUserDb, sweepLocalUserDbs } = await import('~/query/local-user-db');
 const { registerVariablesVersion } = await import('~/query/writes/mutation-variables');
 const { resetReleaseStale } = await import('~/query/stale-release');
-const { authHealthQueryOptions, pendingMagicLinkQueryOptions, tokenDataQueryOptions } = await import('~/modules/auth/query');
+const { authHealthQueryOptions, heldMagicLinkQueryOptions, redeemedLinkQueryOptions } = await import('~/modules/auth/query');
 const { yjsTokenQueryOptions } = await import('~/modules/common/yjs/query');
 const { totpKeyQueryOptions } = await import('~/modules/auth/account/query');
 const { organizationsListQueryOptions } = await import('~/modules/organization/query');
@@ -101,8 +101,8 @@ describe('the queries the persister saves', () => {
     const client = new QueryClient();
     const yjsToken = yjsTokenQueryOptions({ entityType: 'attachment', entityId: 'attachment-1', tenantId: 'tenant-1', organizationId: 'org-1' });
     await client.query({ ...yjsToken, queryFn: async () => 'a-bearer-token' });
-    await client.query({ ...pendingMagicLinkQueryOptions, queryFn: async () => ({ email: 'other@example.com' }) });
-    await client.query({ ...tokenDataQueryOptions('invitation', 'token-1'), queryFn: async () => ({ email: 'invited@example.com' }) });
+    await client.query({ ...heldMagicLinkQueryOptions, queryFn: async () => ({ email: 'other@example.com' }) });
+    await client.query({ ...redeemedLinkQueryOptions('invitation', 'token-1'), queryFn: async () => ({ email: 'invited@example.com' }) });
     await client.query({ ...totpKeyQueryOptions(), queryFn: async () => ({ totpUri: 'otpauth://totp/x', manualKey: 'SECRET' }) });
     await client.query({ queryKey: ['organization', 'list'], queryFn: async () => [] });
 
@@ -466,7 +466,7 @@ describe('a queued write across a change of its variables shape', () => {
     client.setQueryData(['me'], { name: 'user' });
     queueWrite(client, versionedKey, { tenantId: 't', tasks: [{ id: 'p1' }] });
     await save();
-    // The store as a release before versions left it: a queue without stamps, one lens ordinal behind this release.
+    // The store as a release before versions left it: a queue without stamps, one schema version behind this release.
     const db = getLocalUserDb()!;
     const [record] = await tabRecords();
     await db.meta.put({ ...record, mutations: (record.mutations ?? []).map(({ meta: _stamp, ...mutation }) => mutation) });

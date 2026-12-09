@@ -4,7 +4,7 @@ import { parseEnv as parseDotenv } from 'node:util';
 import { appConfig, severityLevels } from 'shared';
 import { localDatabaseUrl } from 'shared/local-database';
 import { checkoutRelease } from 'shared/service/checkout-release';
-import { loadRootEnv, nodeEnvs } from 'shared/service/worker-env';
+import { loadRootEnv, nodeEnvs } from 'shared/service/service-env';
 import { defaultCdcSlotName } from 'shared/sync/replication';
 import { envFlag, parseEnv } from 'shared/utils/parse-env';
 import { z } from 'zod';
@@ -83,7 +83,7 @@ const envSchema = z
     VAPID_PRIVATE_KEY: z.string().optional(),
     VAPID_SUBJECT: z.string().optional(),
 
-    // The bot's access token for `appConfig.matrix`; unset, system messages go out by mail.
+    // The bot's access token for `appConfig.matrix`; unset, system messages go out by email.
     MATRIX_ACCESS_TOKEN: z.string().optional(),
 
     // One secret or a comma-separated list: the first entry signs, any verifies, and a short entry stops the boot.

@@ -18,7 +18,7 @@ describe('log notices', () => {
     expect(JSON.parse(encodeLogNotice({ ...key, retired: true }))).toEqual({ t: key.tenantId, e: key.entityType, i: key.entityId, retired: true });
   });
 
-  it('stays far below the 8,000-byte limit on a notification, at the longest keys', () => {
+  it('stays far below the 8,000-byte limit on a notice, at the longest keys', () => {
     const entityType = appConfig.productEntityTypes.reduce((longest, type) => (type.length > longest.length ? type : longest));
     const longestKey = { tenantId: 'x'.repeat(tenantIdLength), entityType, entityId: randomUUID() };
     expect(Buffer.byteLength(encodeLogNotice({ ...longestKey, logIds: [Number.MAX_SAFE_INTEGER] }))).toBeLessThan(250);

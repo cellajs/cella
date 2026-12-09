@@ -6,7 +6,7 @@ const world = vi.hoisted(() => ({
   slotActive: null as boolean | null,
   slotStatus: null as string | null,
   lagBytes: null as number | null,
-  eventLoopLagMs: 0,
+  eventLoopDelayMs: 0,
 }));
 
 vi.mock('../network/websocket-client', () => ({
@@ -21,7 +21,7 @@ vi.mock('../network/websocket-client', () => ({
   },
 }));
 
-vi.mock('../services/cdc-metrics', () => ({
+vi.mock('../lib/cdc-metrics', () => ({
   metrics: {
     get slotActive() {
       return world.slotActive;
@@ -38,13 +38,13 @@ vi.mock('../services/cdc-metrics', () => ({
 
 vi.mock('shared/service/event-loop-monitor', async (importOriginal) => ({
   ...(await importOriginal<typeof import('shared/service/event-loop-monitor')>()),
-  getEventLoopLagMs: () => world.eventLoopLagMs,
+  getEventLoopDelayMs: () => world.eventLoopDelayMs,
 }));
 
 import { resourceLimits } from '../constants';
-import { getHealthResponse, gradeWorker } from '../network/health';
-import { replicationState } from '../services/replication-state';
-import { replicationStatus } from '../services/replication-status';
+import { replicationState } from '../lib/replication-state';
+import { replicationStatus } from '../lib/replication-status';
+import { getHealthResponse, gradeHealth } from '../network/health';
 
 const limits = resourceLimits.health;
 const mb = 1024 * 1024;
@@ -55,18 +55,18 @@ const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
 
 /** The status and the reasons of the grade: what a deploy and a person read first. */
 const grade = () => {
-  const { status, reasons } = gradeWorker();
+  const { status, reasons } = gradeHealth();
   return { status, reasons };
 };
 
 beforeEach(() => {
   replicationState.reset();
-  Object.assign(world, { apiAwaySince: null, slotActive: true, slotStatus: 'reserved', lagBytes: 0, eventLoopLagMs: 0 });
-  // A worker that reads: every case below takes one thing away from it.
+  Object.assign(world, { apiAwaySince: null, slotActive: true, slotStatus: 'reserved', lagBytes: 0, eventLoopDelayMs: 0 });
+  // A CDC process that reads: every case below takes one thing away from it.
   replicationState.subscribed = true;
 });
 
-describe('replicationStatus: the status the worker publishes', () => {
+describe('replicationStatus: the status CDC publishes', () => {
   it.each([
     { subscribed: true, away: false, status: 'active' },
     { subscribed: false, away: false, status: 'stopped' },
@@ -91,7 +91,7 @@ describe('replicationStatus: the status the worker publishes', () => {
   });
 });
 
-describe('gradeWorker', () => {
+describe('gradeHealth', () => {
   it('is healthy while it reads, the API is reachable and the slot holds its WAL', () => {
     expect(grade()).toEqual({ status: 'healthy', reasons: [] });
   });
@@ -108,7 +108,7 @@ describe('gradeWorker', () => {
       replicationState.setupProblems = ['role runtime_role lacks REPLICATION'];
 
       expect(grade()).toEqual({ status: 'unhealthy', reasons: ['setup_problems'] });
-      expect(gradeWorker().details.setupProblems).toEqual(['role runtime_role lacks REPLICATION']);
+      expect(gradeHealth().details.setupProblems).toEqual(['role runtime_role lacks REPLICATION']);
     });
 
     it('reports the API away for more than five minutes', () => {
@@ -123,7 +123,7 @@ describe('gradeWorker', () => {
         const timedOut = Object.assign(new Error('canceling statement due to statement timeout'), { code: '57014' });
         replicationState.recordFailure('0/50', refused);
 
-        vi.advanceTimersByTime(limits.rereadUnhealthyMs - 1000);
+        vi.advanceTimersByTime(limits.stuckUnhealthyMs - 1000);
         replicationState.recordFailure('0/50', timedOut);
         expect(grade()).toEqual({ status: 'degraded', reasons: ['reading_again'] });
 
@@ -152,7 +152,7 @@ describe('gradeWorker', () => {
     });
 
     it('reports event-loop lag at a second', () => {
-      world.eventLoopLagMs = 1000;
+      world.eventLoopDelayMs = 1000;
 
       expect(grade()).toEqual({ status: 'unhealthy', reasons: ['event_loop_lag'] });
     });
@@ -163,7 +163,7 @@ describe('gradeWorker', () => {
       world.apiAwaySince = minutesAgo(4);
 
       expect(grade()).toEqual({ status: 'degraded', reasons: ['api_away'] });
-      expect(gradeWorker().details.replication).toBe('paused');
+      expect(gradeHealth().details.replication).toBe('paused');
     });
 
     it('is degraded when it never connected to the API, and turns unhealthy after five minutes', () => {
@@ -187,18 +187,18 @@ describe('gradeWorker', () => {
     it('reports replication stopped when not subscribed with the API reachable, and a subscription that keeps failing as unhealthy after ten minutes', () => {
       vi.useFakeTimers();
       try {
-        // The worker waits between two reads: no attempt failed.
+        // CDC waits between two reads: no attempt failed.
         replicationState.subscribed = false;
         vi.advanceTimersByTime(60 * 60_000);
         expect(grade()).toEqual({ status: 'degraded', reasons: ['replication_stopped'] });
 
-        // Another worker still holds the slot: a deploy hands it over within seconds.
+        // Another CDC process still holds the slot: a deploy hands it over within seconds.
         const held = Object.assign(new Error('replication slot "cdc_slot" is active for PID 4242'), { code: '55006' });
         replicationState.recordFailure(null, held);
         expect(grade()).toEqual({ status: 'degraded', reasons: ['replication_stopped', 'reading_again'] });
 
         // The slot is never handed over: CDC reads nothing.
-        vi.advanceTimersByTime(limits.rereadUnhealthyMs - 1000);
+        vi.advanceTimersByTime(limits.stuckUnhealthyMs - 1000);
         replicationState.recordFailure(null, held);
         expect(grade().status).toBe('degraded');
         vi.advanceTimersByTime(2000);
@@ -214,10 +214,10 @@ describe('gradeWorker', () => {
 
       replicationState.subscribed = false;
       expect(grade()).toEqual({ status: 'degraded', reasons: ['replication_stopped', 'reading_again'] });
-      expect(gradeWorker().details.failure).toEqual({ position: '0/50', since: expect.any(String), error: refused.message });
+      expect(gradeHealth().details.failure).toEqual({ position: '0/50', since: expect.any(String), error: refused.message });
     });
 
-    it('reports a slot Postgres shows as inactive while the worker is subscribed', () => {
+    it('reports a slot Postgres shows as inactive while CDC is subscribed', () => {
       world.slotActive = false;
 
       expect(grade()).toEqual({ status: 'degraded', reasons: ['slot_inactive'] });
@@ -242,10 +242,10 @@ describe('gradeWorker', () => {
     });
 
     it('reports event-loop lag from 100 ms', () => {
-      world.eventLoopLagMs = 99;
+      world.eventLoopDelayMs = 99;
       expect(grade()).toEqual({ status: 'healthy', reasons: [] });
 
-      world.eventLoopLagMs = 100;
+      world.eventLoopDelayMs = 100;
       expect(grade()).toEqual({ status: 'degraded', reasons: ['event_loop_lag'] });
     });
   });
@@ -255,7 +255,7 @@ describe('gradeWorker', () => {
     replicationState.recordFailure('0/50', refused);
     world.apiAwaySince = minutesAgo(6);
     world.lagBytes = 3 * gb;
-    world.eventLoopLagMs = 1500;
+    world.eventLoopDelayMs = 1500;
 
     expect(grade()).toEqual({ status: 'unhealthy', reasons: ['api_away', 'wal_lag_critical', 'event_loop_lag', 'reading_again'] });
   });
@@ -263,10 +263,10 @@ describe('gradeWorker', () => {
   it('carries what a person needs in its details', () => {
     replicationState.lastAckedLsn = '0/AB';
     replicationState.lagMs = 1200;
-    replicationState.lastEventAt = new Date('2026-10-09T08:00:00.000Z');
+    replicationState.lastChangeAt = new Date('2026-10-09T08:00:00.000Z');
     world.lagBytes = 4096;
 
-    expect(gradeWorker().details).toEqual({
+    expect(gradeHealth().details).toEqual({
       replication: 'active',
       lastAckedLsn: '0/AB',
       apiAwaySince: null,
@@ -274,11 +274,11 @@ describe('gradeWorker', () => {
       slotStatus: 'reserved',
       lagBytes: 4096,
       lagMs: 1200,
-      lastEventAt: '2026-10-09T08:00:00.000Z',
+      lastChangeAt: '2026-10-09T08:00:00.000Z',
       failure: null,
       setupProblems: [],
       messagesSent: 7,
-      eventLoopLagMs: 0,
+      eventLoopDelayMs: 0,
     });
   });
 });
@@ -292,7 +292,7 @@ describe('getHealthResponse: the body of the health endpoint', () => {
       status: 'healthy',
       reasons: [],
       uptime: expect.any(Number),
-      eventLoopLagMs: 0,
+      eventLoopDelayMs: 0,
       replication: { status: 'active', setupProblems: [], failure: null, lastAckedLsn: null },
       websocket: { connected: true, state: 'open', messagesSent: 7, lastMessageAt: null },
       metrics: { throughput: 12.5, processingLatency: { p95: 3 } },

@@ -4,7 +4,7 @@ import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { defineBackendModule } from '#/lib/module';
-import type { MutationPayload } from '#/lib/mutation-bus';
+import type { MutationRows } from '#/lib/mutation-bus';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { getIsoDate } from '#/utils/iso-date';
@@ -15,7 +15,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 /** A share opens a row to anyone with its link: only a row's updater starts one, and only in a tenant that shares. */
 describe('Product shares', async () => {
@@ -28,7 +28,7 @@ describe('Product shares', async () => {
   const othersRowId = generateId();
   const ownRowId = generateId();
   const demoRowId = generateId();
-  const handled: MutationPayload<'attachment.updated'>[] = [];
+  const handled: MutationRows<'attachment.updated'>[] = [];
 
   const request = (tenant: TestTenant, attachmentId: string, sessionCookie: string) => ({
     path: { tenantId: tenant.tenantId, organizationId: tenant.organization.id, attachmentId },
@@ -55,8 +55,8 @@ describe('Product shares', async () => {
     await insertAttachmentIn(home, { id: ownRowId, tenantId: live.tenantId, createdBy: live.user.id, publishedAt: getIsoDate() });
     defineBackendModule({
       name: 'product-shares-probe',
-      owner: 'app',
-      scope: ['backend'],
+      maintainer: 'app',
+      packages: ['backend'],
       description: 'Records what a write of a shared row hands its handlers',
       onMutation: { 'attachment.updated': async (_ctx, payload) => void handled.push(payload) },
     });

@@ -6,13 +6,13 @@ import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { guardedFetch } from '#/lib/guarded-fetch';
 import { ltiNrps } from '#/lib/lti-vocabulary';
-import { chargeLimiter } from '#/middlewares/rate-limiter/helpers';
+import { chargeLimiter } from '#/middlewares/rate-limiter/buckets';
 import { clientMetadataFetchLimiter } from '#/middlewares/rate-limiter/limiters';
-import { amrOf, authStrategiesEnum, cookieSecrets, stepUpProofs } from '#/modules/auth/core';
+import { amrOf, authMethodsEnum, cookieSecrets, stepUpProofs } from '#/modules/auth/core';
 import { appClientProperties, clientKindOf, DrizzleAdapter, ltiInstallationOf } from '#/modules/oauth-server/adapter';
 import { usedGrantRefusal } from '#/modules/oauth-server/grant-policy';
 import { appInteractionPolicy } from '#/modules/oauth-server/interaction-policy';
-import { loadSigningJwks } from '#/modules/oauth-server/keystore';
+import { readSigningJwks } from '#/modules/oauth-server/keystore';
 import { findGrantSignIn } from '#/modules/oauth-server/oauth-server-queries';
 import { parseResource, resourceUri } from '#/modules/oauth-server/resources';
 import { revokeGrant } from '#/modules/oauth-server/revoke-grant';
@@ -72,26 +72,26 @@ export type IssuedTokenClaims =
       actor_kind: 'user';
       tenant_id: string;
       gid: string;
-      auth_strategy: string | null;
+      auth_method: string | null;
       connection_id: string | null;
       amr: string[];
       auth_time?: number;
     }
-  | { actor_kind: 'service'; tenant_id: string; key_id: string }
-  | { actor_kind: 'service'; tenant_id: string; installation_id: string };
+  | { actor_kind: 'service_account'; tenant_id: string; key_id: string }
+  | { actor_kind: 'installation'; tenant_id: string; installation_id: string };
 
 /** The `amr` values of a grant's stamped sign-in; empty for an unknown method, and an unknown proof adds nothing. */
-const amrOfStamp = (authStrategy: string | null, proof: string | null) => {
-  const strategy = authStrategiesEnum.find((known) => known === authStrategy);
+const amrOfStamp = (authMethod: string | null, proof: string | null) => {
+  const method = authMethodsEnum.find((known) => known === authMethod);
   const stamp = stepUpProofs.find((known) => known === proof) ?? null;
-  return strategy ? amrOf(strategy, stamp) : [];
+  return method ? amrOf(method, stamp) : [];
 };
 
 /** The code or refresh token that `findAccount` receives at the token endpoint. */
 type GrantSource = { clientId?: string; grantId?: string; resource?: unknown };
 
 /** Whether the grant policy lets this code exchange or refresh go on; only a policy refusal revokes the grant. */
-async function accountMayUseGrant(sub: string, source: GrantSource | undefined): Promise<boolean> {
+async function userMayUseGrant(sub: string, source: GrantSource | undefined): Promise<boolean> {
   if (!source) {
     const [user] = await baseDb.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, sub)).limit(1);
     return !!user;
@@ -143,7 +143,7 @@ async function providerFetch(input: string | URL | Request, init: RequestInit = 
 
 /** The authorization server: `node-oidc-provider` on the app's keystore and store. */
 export async function createProvider(): Promise<Provider> {
-  const jwks = await loadSigningJwks();
+  const jwks = await readSigningJwks();
 
   const configuration: Configuration = {
     adapter: DrizzleAdapter,
@@ -221,7 +221,7 @@ export async function createProvider(): Promise<Provider> {
       // Same origin as the API: the interaction cookie is scoped to this path, and the page under it reads the session.
       url: (_ctx, interaction) => `/oauth/interaction/${interaction.uid}`,
     },
-    findAccount: async (_ctx, sub, token) => ((await accountMayUseGrant(sub, token)) ? { accountId: sub, claims: async () => ({ sub }) } : undefined),
+    findAccount: async (_ctx, sub, token) => ((await userMayUseGrant(sub, token)) ? { accountId: sub, claims: async () => ({ sub }) } : undefined),
     extraTokenClaims: async (ctx, token) => {
       const aud = Array.isArray(token.aud) ? token.aud[0] : token.aud;
       const resource = parseResource(aud ?? '');
@@ -234,24 +234,25 @@ export async function createProvider(): Promise<Provider> {
           actor_kind: 'user',
           tenant_id: resource.tenantId,
           gid: token.grantId,
-          auth_strategy: signIn.authStrategy,
+          auth_method: signIn.authMethod,
           connection_id: signIn.connectionId,
-          amr: amrOfStamp(signIn.authStrategy, signIn.proof),
+          amr: amrOfStamp(signIn.authMethod, signIn.proof),
           ...(signIn.authTime && { auth_time: Math.floor(Date.parse(signIn.authTime) / 1000) }),
         } satisfies IssuedTokenClaims;
       }
       // An installed LTI tool acts as its installation, which `getResourceServerInfo` kept to its own tenant.
       const installation = ltiInstallationOf(ctx.oidc.client ?? {});
-      if (installation) return { actor_kind: 'service', tenant_id: resource.tenantId, installation_id: installation.id } satisfies IssuedTokenClaims;
+      if (installation)
+        return { actor_kind: 'installation', tenant_id: resource.tenantId, installation_id: installation.id } satisfies IssuedTokenClaims;
       // Without a consenting person the token acts as a service account: the client must have presented its API key.
       const key = presentedKeys.get(ctx);
       if (!key) throw new errors.UnauthorizedClient('client_credentials is for service accounts and their API keys');
-      return { actor_kind: 'service', tenant_id: resource.tenantId, key_id: key.id } satisfies IssuedTokenClaims;
+      return { actor_kind: 'service_account', tenant_id: resource.tenantId, key_id: key.id } satisfies IssuedTokenClaims;
     },
     renderError: async (ctx, out, error) => {
       // A client's own mistake is request noise; only the server's faults are warnings.
       const level = ctx.status >= 500 ? 'warn' : 'info';
-      log[level]('OAuth server error', { error: out.error, description: out.error_description, ...(level === 'warn' && { err: error }) });
+      log[level]('OAuth provider error', { error: out.error, description: out.error_description, ...(level === 'warn' && { err: error }) });
       ctx.type = 'json';
       ctx.body = out;
     },

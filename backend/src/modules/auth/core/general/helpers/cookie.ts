@@ -29,7 +29,7 @@ export type CookieName =
   | 'totp-challenge'
   | 'passkey-challenge'
   | 'magic-requested'
-  | `${LinkTokenKind}-pending`
+  | `${LinkTokenKind}-held`
   | 'sso-recovery'
   | 'oauth-state';
 

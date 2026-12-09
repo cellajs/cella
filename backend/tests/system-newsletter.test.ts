@@ -7,7 +7,7 @@ import { mockPastIsoDate } from '#/mocks';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { usersTable } from '#/modules/user/user-db';
 import { adminRole, defaultHeaders } from './fixtures';
-import { adminDb, createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, mailsTo } from './helpers';
+import { adminDb, createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, emailsTo } from './helpers';
 import { clearSecurityTestData } from './security/helpers';
 import { createAppClient } from './test-client';
 
@@ -16,7 +16,7 @@ describe('System newsletter', async () => {
 
   afterEach(async () => await clearSecurityTestData());
 
-  it('mails a member of two chosen organizations once', async () => {
+  it('emails a member of two chosen organizations once', async () => {
     const admin = await createSystemAdminUser('newsletter-admin@example.test');
     const member = await createTestUser('newsletter-member@example.test');
     await adminDb.update(usersTable).set({ newsletter: true }).where(eq(usersTable.id, member.id));
@@ -43,6 +43,6 @@ describe('System newsletter', async () => {
       headers: { ...defaultHeaders, Cookie: await createTestSession(admin) },
     });
     expect(response.status).toBe(204);
-    expect(mailsTo(member.email)).toHaveLength(1);
+    expect(emailsTo(member.email)).toHaveLength(1);
   });
 });

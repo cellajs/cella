@@ -12,7 +12,7 @@ import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ActorContext } from '#/core/context';
 import { baseDb } from '#/db/db';
-import { tenantContext } from '#/db/tenant-context';
+import { tenantWrite } from '#/db/tenant-transaction';
 import { publishDraftAttachments } from '#/modules/attachment/attachment-queries';
 import { getIsoDate } from '#/utils/iso-date';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
@@ -22,7 +22,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createFactorOrgUser } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 /** A file uploaded into an unpublished document (`draft` at create) is its uploader's until a host publishes it. */
 describe('Draft attachments', async () => {
@@ -85,7 +85,7 @@ describe('Draft attachments', async () => {
     const ctx = {
       var: { db: baseDb, tenantId: organization.tenantId, organizationId: organization.id, actor: { id: uploader.id } },
     } as unknown as ActorContext;
-    const { after } = await tenantContext(ctx, (txCtx) => publishDraftAttachments(txCtx, { ids: [draftId, membersDraftId], now: getIsoDate() }));
+    const { after } = await tenantWrite(ctx, (txCtx) => publishDraftAttachments(txCtx, { ids: [draftId, membersDraftId], now: getIsoDate() }));
 
     expect(after.map(({ id }) => id)).toEqual([draftId]);
     expect(await listedIds(member)).toContain(draftId);

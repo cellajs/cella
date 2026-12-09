@@ -82,9 +82,9 @@ export const getRelativeOrder = (items: OrderedItem[], targetOrder: number, sour
   const neighbor = sorted[insertBefore ? targetIdx - 1 : targetIdx + 1]?.displayOrder;
   const [prev, next] = insertBefore ? [neighbor, targetOrder] : [targetOrder, neighbor];
 
-  // Dropped on the edge facing it: the slot is unchanged, so a new order would only churn a write
-  const staysInSlot = sourceOrder !== undefined && (prev === undefined || prev < sourceOrder) && (next === undefined || sourceOrder < next);
-  if (staysInSlot) return sourceOrder;
+  // Dropped on the edge facing it: the place is unchanged, so a new order would only churn a write
+  const staysInPlace = sourceOrder !== undefined && (prev === undefined || prev < sourceOrder) && (next === undefined || sourceOrder < next);
+  if (staysInPlace) return sourceOrder;
 
   if (prev === undefined || next === undefined) return pastTarget();
   if (next - prev < minOrderGap) return targetOrder + (insertBefore ? -orderGap : orderGap);

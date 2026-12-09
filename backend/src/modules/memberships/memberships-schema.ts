@@ -90,7 +90,7 @@ export const inviteOutcomeSchema = z
     email: validEmailSchema,
     outcome: z.enum(inviteOutcomes).openapi({
       description:
-        '`invite`: a new invitation. `resend`: the channel invited it before, and the invitation goes out again unless the tenant mailed the address within the day. `add`: a member of the organization, added to the channel at once. `member`: already a member, left out. `declined`: the invitee declined, and the address cannot be invited again before the sweep removes the invitation, `retention.declinedInvitationHoldDays` after the decline.',
+        '`invite`: a new invitation. `resend`: the channel invited it before, and the invitation goes out again unless the tenant emailed the address within the day. `add`: a member of the organization, added to the channel at once. `member`: already a member, left out. `declined`: the invitee declined, and the address cannot be invited again before the sweep removes the invitation, `retention.declinedInvitationHoldDays` after the decline.',
     }),
     /** resend, declined: when the channel first invited the address. */
     invitedAt: z.string().optional(),
@@ -113,7 +113,7 @@ export const membershipInviteResponseSchema = z.object({
   results: memberMembershipSchema.array(),
   outcomes: inviteOutcomeSchema.array(),
   /** Addresses left out without an outcome: each one's invitation holds a role the caller may not hand out. */
-  rejectedEmails: validEmailSchema.array(),
+  refusedEmails: validEmailSchema.array(),
   /** The channel is a draft and the role waits for its publish: the invitations are saved, their emails held. */
   held: z.boolean(),
 });
@@ -149,11 +149,11 @@ export const invitationSchema = z.object({
   id: z.string(),
   email: validEmailSchema,
   role: entityRoleSchema,
-  /** `held` waits for its draft channel's publish to mail it; a declined invitation is not listed. */
+  /** `held` waits for its draft channel's publish to email it; a declined invitation is not listed. */
   status: z.enum(invitationStatuses),
   createdAt: membershipSchema.shape.createdAt,
   /** When the last email went out; null before the first. */
-  mailedAt: z.string().nullable(),
+  emailedAt: z.string().nullable(),
   /** When a link in the last email stops working, derived for every row alike; null while no email went out. */
   linkExpiresAt: z.string().nullable(),
   createdBy: actorRefSchema,

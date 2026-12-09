@@ -10,7 +10,7 @@ interface RetireYjsDocumentsOpts {
 }
 
 /**
- * Deletes the documents, base and log, in the entity delete's transaction, and tells the relays to end their sessions.
+ * Deletes the documents, base and log, in the entity delete's transaction, and tells the relays to end their collab sessions.
  * The document row goes first: an append holding it FOR KEY SHARE commits before the log delete, and a later one fails.
  */
 export async function retireYjsDocuments(ctx: DbContext, { entityType, entityIds }: RetireYjsDocumentsOpts): Promise<void> {

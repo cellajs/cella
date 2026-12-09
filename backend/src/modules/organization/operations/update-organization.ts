@@ -3,12 +3,12 @@ import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { requireNoWriteBetween, requirePreconditionsChecked } from '#/core/preconditions';
 import { filterNoOpFields } from '#/core/stx/field-versions';
-import { tenantContext } from '#/db/tenant-context';
+import { tenantWrite } from '#/db/tenant-transaction';
 import { updateStamps } from '#/db/utils/stamps';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
-import { releaseReplacedImages } from '#/modules/attachment/operations/release-replaced-images';
-import { checkSlugAvailable } from '#/modules/entities/operations/check-slug';
+import { deleteReplacedImages } from '#/modules/attachment/operations/delete-replaced-images';
+import { slugIsFree } from '#/modules/entities/operations/check-slug';
 import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
 import { toOrganizationResponse } from '#/modules/organization/operations/to-organization-response';
 import { updateOrganization } from '#/modules/organization/organization-queries';
@@ -28,7 +28,7 @@ export async function updateOrganizationOp(ctx: ActorContext, id: string, rawInp
   const { organizationFlags, setupConfig, toolsConfig, ...input } = organizationContract.normalizeBody(rawInput);
   const actorId = ctx.var.actor.id;
 
-  const { organization, membership, updatedRecord, written } = await tenantContext(
+  const { organization, membership, updatedRecord, written } = await tenantWrite(
     ctx,
     async (txCtx) => {
       // Locked: no other write may commit between the read and the update, since the patches below merge into this row.
@@ -36,8 +36,8 @@ export async function updateOrganizationOp(ctx: ActorContext, id: string, rawInp
 
       const { slug } = input;
       if (slug && slug !== organization.slug) {
-        const slugAvailable = await checkSlugAvailable(txCtx, slug, { entityType: 'organization', tenantId: organization.tenantId });
-        if (!slugAvailable) throw new AppError(409, 'slug_exists', 'warn', { entityType: 'organization', meta: { slug } });
+        const isFree = await slugIsFree(txCtx, slug, { entityType: 'organization', tenantId: organization.tenantId });
+        if (!isFree) throw new AppError(409, 'slug_exists', 'warn', { entityType: 'organization', meta: { slug } });
       }
 
       // A row already inconsistent stays saveable while neither field is sent.
@@ -76,7 +76,7 @@ export async function updateOrganizationOp(ctx: ActorContext, id: string, rawInp
 
   if (written) {
     invalidateCache.org(organization.tenantId, organization.id);
-    await releaseReplacedImages({ holder: { organizationId: organization.id, tenantId: organization.tenantId }, before: organization, after: input });
+    await deleteReplacedImages({ holder: { organizationId: organization.id, tenantId: organization.tenantId }, before: organization, after: input });
     log.info('Organization updated', { organizationId: organization.id });
   }
 

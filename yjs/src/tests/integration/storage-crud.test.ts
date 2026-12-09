@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { eq } from 'drizzle-orm';
 import pg from 'pg';
-import { appConfig, type YjsDocScope } from 'shared';
+import { appConfig, type YjsDocRef } from 'shared';
 import { testDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { DbOrTx } from '#/db/create-connection';
@@ -17,7 +17,7 @@ const testTenantId = 'yjs-integ-tenant';
 const testUserId = '00000000-0000-4000-a000-0000000000aa';
 const testOrgId = '00000000-0000-4000-a000-000000000001';
 
-function ctx(entityId: string): YjsDocScope {
+function ctx(entityId: string): YjsDocRef {
   return {
     // The Yjs tables have no FK to the entity table, so any product type works.
     entityType: appConfig.productEntityTypes[0],
@@ -39,7 +39,7 @@ const ids = {
   consistent: '10000000-0000-4000-a000-000000000009',
 };
 
-async function appended(doc: YjsDocScope, userId: string | null, payload: Uint8Array, generation: string): Promise<number> {
+async function appended(doc: YjsDocRef, userId: string | null, payload: Uint8Array, generation: string): Promise<number> {
   const result = await appendUpdate(doc, userId, payload, generation);
   if (result.status !== 'appended') throw new Error(`append ${result.status}`);
   return result.id;
@@ -106,7 +106,7 @@ describe('6.1 Storage: session row, update log, compaction', () => {
     expect(await appendUpdate(c, testUserId, mapUpdate('late', true), first)).toEqual({ status: 'no-document' });
     const second = await insertDocument(adminClient, c, mapUpdate('second', true));
     expect(second).not.toBe(first);
-    expect(await appendUpdate(c, testUserId, mapUpdate('late', true), first)).toEqual({ status: 'stale-generation', generation: second });
+    expect(await appendUpdate(c, testUserId, mapUpdate('late', true), first)).toEqual({ status: 'reseeded', generation: second });
     expect(await foldLog(c, mapUpdate('old history', true), [], first)).toBe('reseeded');
     expect(await findLog(c, first)).toBeNull();
     const document = (await findDocument(c))!;

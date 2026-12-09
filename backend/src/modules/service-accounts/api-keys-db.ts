@@ -11,7 +11,7 @@ import { tenantsTable } from '#/modules/tenants/tenants-db';
 
 /**
  * API keys of an actor; only the SHA-256 hash of a key is stored, and its `scopes` only narrow what the actor can do.
- * Not under RLS: the machine guard looks a key up by hash before it knows the tenant.
+ * Not under RLS: `machineGuard` looks a key up by hash before it knows the tenant.
  */
 export const apiKeysTable = snakeCase.table(
   'api_keys',
@@ -46,9 +46,9 @@ export const apiKeysTable = snakeCase.table(
 );
 
 // `revokedBy` stays in the table for the audit trail: a response names no writer by its raw id.
-const { revokedBy: _revokedBy, ...servedApiKeyColumns } = servedColumns(apiKeysTable);
+const { revokedBy: _revokedBy, ...responseColumns } = servedColumns(apiKeysTable);
 /** Every column but the hash and `revokedBy`: what any response may carry. */
-export const apiKeySafeColumns = servedApiKeyColumns;
+export const servedApiKeyColumns = responseColumns;
 
 /** Includes the hash; use only in the guard. */
 type UnsafeApiKeyModel = typeof apiKeysTable.$inferSelect;

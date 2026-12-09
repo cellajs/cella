@@ -9,7 +9,7 @@ import { clearSecurityTestData, createTestTenant, type TestTenant } from './secu
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 /** A `merge-patch+json` update merges per RFC 7396 and refuses a `null` for a field the resource cannot lack. */
 describe('Merge patch updates', async () => {

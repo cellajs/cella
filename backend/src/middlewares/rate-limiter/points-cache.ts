@@ -46,7 +46,7 @@ export function tryFastConsume(key: string, cost: number, budget: number, window
 }
 
 /**
- * Claims the unflushed consumes; the caller counts them in the database with its own request.
+ * Claims the unflushed consumes; the calling code counts them in the database with its own request.
  * @returns The unflushed points, 0 once the key's window ended: points of an ended window never reach the next row.
  */
 export function takeDebt(key: string): number {

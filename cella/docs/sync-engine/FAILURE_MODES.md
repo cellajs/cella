@@ -4,7 +4,7 @@ This document lists what can fail in the sync engine and which level answers it,
 
 ### TL;DR
 
-Every failure on the way from a commit to a client's cache has one answer per level. The core path absorbs it, the mid level repairs it with a catchup or a re-read, and the lost case starts over with a refetch or a rebuild. A row with a second answer at one level is an open finding.
+Every failure on the way from a commit to a client's cache has one answer per level. The core path absorbs it, the mid level repairs it with a catchup or by reading again, and the lost case starts over with a refetch or a rebuild. A row with a second answer at one level is an open finding.
 
 ## One answer per level
 
@@ -25,7 +25,7 @@ A second answer at one level is marked as an open finding to remove. A failure n
 | A readable row changes | A `change` frame names it and a range fetch patches the caches (`fetchRangeAndPatch`). The writing tab fetches nothing for its own write (`isOwnEcho`) | | |
 | A change commits while catchup reads | The stream opens before catchup and buffers its frames until catchup ends. A full buffer runs catchup once more (`runCatchupCycle`) | | |
 | Frames are missed: the stream was down, or the API restarted or closed a client that stopped reading | | Catchup fetches each view's sequence gap (`handleStreamCatchup`) | |
-| A frame is lost while the stream stays open: a held change dropped, a dispatch that failed or was denied for all, a frame a tab could not handle | | | None, an open finding: the view reads the gap at its next frame, from its cursor, or at the next catchup |
+| A frame is lost while the stream stays open: a held change dropped, a send that failed or was denied for all, a frame a tab could not handle | | | None, an open finding: the view reads the gap at its next frame, from its cursor, or at the next catchup |
 | The API stops or dies while it holds bundled changes for an interval | A stop sends them before the process exits (`closeChangeBundles`) | A process that dies loses them with its streams, and catchup fetches each view's gap (`handleStreamCatchup`) | |
 | The read budget is spent | Every read waits in the API client until the budget has reads left, and one of them asks again meanwhile (`untilReadBudget`). A range keeps its place and its cursor, and changes announced meanwhile join it (`flushGroup`) | | |
 | A range fetch fails for another reason | Retried with a growing delay (`flushGroup`) | The cursor moves past the range and its lists get a refetch mark (`invalidateUndelivered`) | |
@@ -35,7 +35,7 @@ A second answer at one level is marked as an open finding to remove. A failure n
 | A row moves where a reader cannot read it | One `change` frame with the `moveOut` action per reader for the rows one message moved removes them from the caches and purges their stored files (`removeRow`, the download purge on sync-events) | | |
 | A row is hard-deleted or unpublished | A `change` frame with the `delete` action marks its detail stale without a refetch, takes it off the unseen counts, marks its lists, refetching those on screen, and applies its propagation hint (`handleProductChange`) | | |
 | A channel is deleted and its rows leave by cascade | One `channel.deleted`, for the root of the cascade (`flushSignals`), drops the channels and rows cached at and below it (`handleChannelDeleted`) | Missed while away: catchup finds a new signal version and marks the lists (`handleChannelDeleted`) | A reader of only a channel inside the deleted one gets no live signal: its next catchup marks the lists |
-| A channel is updated or archived | One `channel.updated` for each channel the write changed, to its readers. A burst of them refreshes the channel lists and the details at and inside the named channels once. An organization's own update also refreshes the organization lists, at each client's slot in the spread window it carries (`handleChannelUpdated`) | Missed while away: catchup finds a new signal version and refreshes the organization's lists and channels (`handleChannelUpdated`) | |
+| A channel is updated or archived | One `channel.updated` for each channel the write changed, to its readers. A burst of them refreshes the channel lists and the details at and inside the named channels once. An organization's own update also refreshes the organization lists, at each client's moment in the spread window it carries (`handleChannelUpdated`) | Missed while away: catchup finds a new signal version and refreshes the organization's lists and channels (`handleChannelUpdated`) | |
 | A versioned signal is heard live | The frame carries its version. The client records it once its handlers ran, and the next catchup does not run it again (`noteHeardSignal`) | Missed across a stream break, moved by a cascade, sent by a process of an earlier release, or its handler threw: the catchup runs it once | |
 | A frame handler throws, in the leader or a follower | Logged and skipped (`applyChange`, the follower's message handler) | | |
 | An embedded row changes while hosts hold copies | The frame's `propagation` hint patches the copies (`patchEmbeddingHosts`) | Missed while away: the catchup's hints (`buildPropagationHints`). Past a hint's or a frame's cap the host lists refetch (`invalidateEmbeddingHosts`) | |
@@ -49,7 +49,7 @@ A second answer at one level is marked as an open finding to remove. A failure n
 | A membership changes while the stream is live | The subscriber's memberships update and `membership.changed` tells the user | Missed while away: catchup's signal versions and its read of the memberships, after which it drops the list caches of each organization where a channel membership was lost and marks those where one was gained | |
 | A membership is added in an organization the stream never registered on | The user's `membership.changed` reconnects the stream when the sync store lacks the organization, and the new stream registers there (`streamManager.reconnect`) | | |
 | A session is revoked | `session.revoked` closes its streams | | |
-| A session expires, a system role changes, a system admin's last factor goes or a tenant stops or starts admitting the session | A recheck each minute closes the stream (`ensureStreamSessionRecheck`) | | |
+| A session expires, a system role changes, a system admin's last factor goes or a tenant stops or starts admitting the session | A recheck each minute closes the stream (`startStreamSessionRecheck`) | | |
 | The tenant is deleted or restored | Its streams close with `access_changed` (`closeOrganizationStreams`) | | |
 
 ### Stream and tabs
@@ -59,7 +59,7 @@ A second answer at one level is marked as an open finding to remove. A failure n
 | The stream errors, ends or falls silent | The silence watchdog and a reconnect with backoff, at once when the app is back online or a tab takes over (`handleStreamFailure`) | A session or tenant the server refuses ends the stream until a sign-in, a tab that becomes visible or a forced reconnect (`endForRefusedSession`) | |
 | A request gets no response: the link drops packets, or the tab reloads while it waits | The connectivity probe runs. Once it finds the API unreachable, the app goes offline and a waiting write pauses in the queue (`apiFetch`). A sync write is stored while it runs. A reload sends it again as a replay (`shouldDehydrateMutation`) | | |
 | A catchup hangs or fails | Bounded, then the stream's failure path (`handleCatchupFailure`). No write waits for it | A refused session ends the stream, as in the row above | |
-| CDC reads nothing | | `worker_away` pings put synced queries back on a stale time (`setSyncHealth`) | |
+| CDC reads nothing | | `cdc_away` pings put synced queries back on a stale time (`setSyncHealth`) | |
 | Rows are readable but the summary is unproven (`opaque`) | | Each catchup marks the view's cached lists and refetches those on screen (`handleStreamCatchup`). Its hint names the embedded rows changed since the last one, whose hosts refetch (`settleOpaqueHint`) | |
 | The leader tab closes | Web Locks hand the stream to another tab, which reconnects (`initTabCoordinator`) | | |
 | Web Locks are missing or the election throws | The tab takes the leader role (`initTabCoordinator`) | | |
@@ -71,9 +71,9 @@ A second answer at one level is marked as an open finding to remove. A failure n
 
 | What fails | Core | Mid | Lost case |
 | --- | --- | --- | --- |
-| The books are rebuilt | | | The API ends every stream with `resync`. Each client resets its cursors and signal versions, runs each versioned signal's handler once and refetches once at its share of a spread (`adoptGeneration`) |
+| The books are rebuilt | | | The API ends every stream with `resync`. Each client resets its cursors and signal versions, runs each versioned signal's handler once and refetches once at its moment in a spread window (`adoptGeneration`) |
 | A device was away longer than the activity window | | | It resets its cursors and refetches at once (`startOverIfAway`) |
-| A create or update reaches the API after its row left the table | The API sends no frame for it (`dispatchChange`) | | |
+| A create or update reaches the API after its row left the table | The API sends no frame for it (`sendChange`) | | |
 | A frame or signal of a type the release does not know | Skipped (`readFrame`, `handleStreamSignal`) | | |
 
 ### Shared answers

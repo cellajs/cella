@@ -51,7 +51,7 @@ Scope comes from `fileScope` in [tools/lib.mjs](./tools/lib.mjs), against the up
 
 | Class of the file | What a finding means |
 | --- | --- |
-| `app`: app-only, `owner: 'app'`, ignored or pinned | Fix it here; an upgrade never reaches it, even when it is byte-identical to the template |
+| `app`: app-only, `maintainer: 'app'`, ignored or pinned | Fix it here; an upgrade never reaches it, even when it is byte-identical to the template |
 | `drifted` and marked | Fix it within the marked difference ([cella-upgrade](../cella-upgrade/SKILL.md) has the marker) |
 | `drifted` and unmarked | Settle the drift first, by the matrix in cella-upgrade |
 | `identical` | Do not edit it. Report it upstream, or mark it as drift with a reason and an unwind condition if it cannot wait |

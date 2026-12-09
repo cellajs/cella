@@ -6,16 +6,16 @@ import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { defaultRestrictions } from '#/modules/tenants/tenant-restrictions';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
-import { markEmailVerified } from '#/modules/user/operations/email-proof';
+import { markEmailProven } from '#/modules/user/operations/email-proof';
 import { getIsoDate } from '#/utils/iso-date';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
-import { createTestOrganization, createTestSession, createTestUser, expectRefusal, mailsTo } from '../helpers';
+import { createTestOrganization, createTestSession, createTestUser, emailsTo, expectRefusal } from '../helpers';
 import { createInvitation, inviteToOrganization } from '../invitations/helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 type PendingList = { results: { id: string; email: string }[]; totalSize: number };
 
@@ -48,7 +48,7 @@ describe('Rejected invitations', async () => {
     const organization = await createTestOrganization();
     const invitee = await createTestUser('declined-invitee@security-test.com');
     const sessionCookie = await createTestSession(invitee);
-    const { inactiveMembership } = await createInvitation({ organization, email: invitee.email, createdBy: invitee.id, boundTo: invitee.id });
+    const { inactiveMembership } = await createInvitation({ organization, email: invitee.email, createdBy: invitee.id, userId: invitee.id });
 
     expect((await respond(inactiveMembership.id, 'decline', sessionCookie)).response.status).toBe(200);
 
@@ -81,7 +81,7 @@ describe('Rejected invitations', async () => {
   it('accepts a pending invitation by id and by token (positive control)', async () => {
     const organization = await createTestOrganization();
     const byId = await createTestUser('pending-by-id@security-test.com');
-    const byIdInvitation = await createInvitation({ organization, email: byId.email, boundTo: byId.id });
+    const byIdInvitation = await createInvitation({ organization, email: byId.email, userId: byId.id });
     const accepted = await respond(byIdInvitation.inactiveMembership.id, 'accept', await createTestSession(byId));
     expect(accepted.response.status).toBe(200);
     expect(await membershipsIn(byId.id, organization.id)).toHaveLength(1);
@@ -101,7 +101,7 @@ describe('Rejected invitations', async () => {
     await markDeclined(declined.inactiveMembership.id);
     const pending = await createInvitation({ organization: await createTestOrganization(), email: owner.email, createdBy: owner.id });
 
-    expect(await markEmailVerified({ var: { db } }, { userId: owner.id, email: owner.email, via: 'magic' })).toBe(true);
+    expect(await markEmailProven({ var: { db } }, { userId: owner.id, email: owner.email, via: 'magic' })).toBe(true);
 
     const boundUserOf = async (id: string) =>
       (await db.select({ userId: invitationsTable.userId }).from(invitationsTable).where(eq(invitationsTable.id, id)))[0]?.userId;
@@ -122,7 +122,7 @@ describe('Rejected invitations', async () => {
     const invited = await inviteToOrganization(organization, [email], memberRole, admin.sessionCookie);
     expect(invited.response.status).toBe(200);
     expect(invited.data).toMatchObject({ outcomes: [{ email, outcome: 'declined', declinedAt: expect.any(String) }] });
-    expect(mailsTo(email)).toEqual([]);
+    expect(emailsTo(email)).toEqual([]);
     expect(await declinedAtOf(declined.inactiveMembership.id)).not.toBeNull();
 
     // Withdrawing the declined row is refused: the next invite would start a fresh invitation.

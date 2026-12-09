@@ -1,11 +1,11 @@
 import { eq, like } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
-import { checkEmail, confirmMagicLink, getLtiKeySet, invokeToken, sendMagicLink, signInWithTotp, signOut, stepUp } from 'sdk';
+import { checkEmail, confirmMagicLink, getLtiKeySet, openLinkToken, sendMagicLink, signInWithTotp, signOut, stepUp } from 'sdk';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { getAdminDb } from '#/db/db';
-import { subjectSegment } from '#/middlewares/rate-limiter/helpers';
+import { keyPartOf } from '#/middlewares/rate-limiter/buckets';
 import { ltiKeySetLimiter } from '#/middlewares/rate-limiter/limiters';
 import { rateLimitsTable } from '#/middlewares/rate-limiter/rate-limits-db';
 import { magicLinkEmail } from '../../emails';
@@ -18,14 +18,14 @@ import {
   createTestUser,
   createTotpUser,
   type ErrorResponse,
+  emailedLink,
+  emailsTo,
   expectRefusal,
-  mailedLink,
-  mailsTo,
   membersOf,
   sessionRow,
   setCookiePair,
   totpCode,
-  waitForMail,
+  waitForEmail,
   wrongTotpCode,
 } from '../helpers';
 import { createAppClient } from '../test-client';
@@ -37,8 +37,8 @@ vi.unmock('#/middlewares/rate-limiter/core');
 const randomIp = () => `198.51.${Math.floor(Math.random() * 256)}.${1 + Math.floor(Math.random() * 254)}`;
 const fromIp = (ip: string) => ({ ...defaultHeaders, 'x-forwarded-for': ip });
 
-const lockoutMailsTo = (email: string) => mailsTo(email).filter(({ statics }) => statics.type === 'totp-lockout');
-const magicLinkMailsTo = (email: string) => mailsTo(email).filter(({ template }) => template === magicLinkEmail);
+const lockoutEmailsTo = (email: string) => emailsTo(email).filter(({ statics }) => statics.type === 'totp-lockout');
+const magicLinkEmailsTo = (email: string) => emailsTo(email).filter(({ template }) => template === magicLinkEmail);
 
 /**
  * After the configured number of failures the next attempt is refused with 429, even one that would succeed.
@@ -49,7 +49,7 @@ describe('brute-force budgets', async () => {
 
   afterEach(async () => await clearSecurityTestData());
 
-  it('must not keep mailing an address magic links via /auth/send-magic-link from ever new client addresses', async () => {
+  it('must not keep emailing an address magic links via /auth/send-magic-link from ever new client addresses', async () => {
     const owner = await createTestUser(`magic-limit-${nanoid(8)}@security-test.com`.toLowerCase());
     const other = await createTestUser(`magic-other-${nanoid(8)}@security-test.com`.toLowerCase());
     /** Each request comes from a new client address: the budget is the mailbox's. */
@@ -62,11 +62,11 @@ describe('brute-force budgets', async () => {
     // The sign-in page points at the links already sent by this type.
     expect((blocked.error as ErrorResponse | undefined)?.type).toBe('magic_link_recently_sent');
     // Each link goes out after its answer.
-    await waitForMail(() => expect(magicLinkMailsTo(owner.email)).toHaveLength(3));
+    await waitForEmail(() => expect(magicLinkEmailsTo(owner.email)).toHaveLength(3));
 
     // Another address is unaffected (positive control).
     expect((await request(other.email)).response.status).toBe(204);
-    await waitForMail(() => expect(magicLinkMailsTo(other.email)).toHaveLength(1));
+    await waitForEmail(() => expect(magicLinkEmailsTo(other.email)).toHaveLength(1));
   });
 
   it('must not tell an address with an account from one without via the magic link budget, once the owner opens a link', async () => {
@@ -76,14 +76,14 @@ describe('brute-force budgets', async () => {
 
     for (let attempt = 0; attempt < 3; attempt++) {
       await request(account);
-      // Each link goes out after its answer and deletes the address's previous link: the newest is the last mailed.
-      await waitForMail(() => expect(magicLinkMailsTo(account)).toHaveLength(attempt + 1));
+      // Each link goes out after its answer and deletes the address's previous link: the newest is the last emailed.
+      await waitForEmail(() => expect(magicLinkEmailsTo(account)).toHaveLength(attempt + 1));
       await request(nobody);
     }
 
     // Following the refusal's text, the account holder opens and confirms the newest link in another browser.
-    const opened = await call(invokeToken, { path: { kind: 'magic', token: mailedLink('magicLinkUrl', account).token }, headers: defaultHeaders });
-    const held = setCookiePair(opened.response, 'magic-pending') ?? '';
+    const opened = await call(openLinkToken, { path: { kind: 'magic', token: emailedLink('magicLinkUrl', account).token }, headers: defaultHeaders });
+    const held = setCookiePair(opened.response, 'magic-held') ?? '';
     const confirmed = await call(confirmMagicLink, { headers: { ...defaultHeaders, Cookie: held } });
     expect(cookieChange(confirmed.response, 'session')).toBe('set');
 
@@ -100,9 +100,9 @@ describe('brute-force budgets', async () => {
       const sent = await call(sendMagicLink, { body: { email: owner.email }, headers: inBrowser() });
       expect(sent.response.status).toBe(204);
       browser.absorb(sent.response);
-      await waitForMail(() => expect(magicLinkMailsTo(owner.email)).toHaveLength(signIn + 1));
+      await waitForEmail(() => expect(magicLinkEmailsTo(owner.email)).toHaveLength(signIn + 1));
 
-      const opened = await call(invokeToken, { path: { kind: 'magic', token: mailedLink('magicLinkUrl').token }, headers: inBrowser() });
+      const opened = await call(openLinkToken, { path: { kind: 'magic', token: emailedLink('magicLinkUrl').token }, headers: inBrowser() });
       expect(cookieChange(opened.response, 'session')).toBe('set');
       browser.absorb(opened.response);
 
@@ -115,8 +115,8 @@ describe('brute-force budgets', async () => {
     const browser = new CookieJar();
     const inBrowser = () => ({ ...fromIp(randomIp()), Cookie: browser.header() });
     browser.absorb((await call(sendMagicLink, { body: { email: owner.email }, headers: inBrowser() })).response);
-    await waitForMail(() => expect(magicLinkMailsTo(owner.email)).toHaveLength(1));
-    const opened = await call(invokeToken, { path: { kind: 'magic', token: mailedLink('magicLinkUrl').token }, headers: inBrowser() });
+    await waitForEmail(() => expect(magicLinkEmailsTo(owner.email)).toHaveLength(1));
+    const opened = await call(openLinkToken, { path: { kind: 'magic', token: emailedLink('magicLinkUrl').token }, headers: inBrowser() });
     expect(cookieChange(opened.response, 'session')).toBe('set');
 
     // A copy of the device cookie the sign-in left, sent from ever new client addresses.
@@ -126,7 +126,7 @@ describe('brute-force budgets', async () => {
     // More than the three an unrecognized browser gets (positive control), up to the recognized browser's own budget.
     for (let attempt = 0; attempt < 10; attempt++) expect((await request()).response.status).toBe(204);
     await expectRefusal(await request(), 429, 'magic_link_recently_sent');
-    expect(magicLinkMailsTo(owner.email)).toHaveLength(11);
+    expect(magicLinkEmailsTo(owner.email)).toHaveLength(11);
   });
 
   it('must not keep guessing authenticator codes via /auth/step-up', async () => {
@@ -173,7 +173,7 @@ describe('brute-force budgets', async () => {
       await getAdminDb('rate limit test')
         .select({ key: rateLimitsTable.key })
         .from(rateLimitsTable)
-        .where(eq(rateLimitsTable.key, `emailEnum_limit:${subjectSegment('ip', ip)}`)),
+        .where(eq(rateLimitsTable.key, `emailEnum_limit:${keyPartOf('ip', ip)}`)),
     ).toHaveLength(1);
 
     // Another client is unaffected (positive control).
@@ -213,7 +213,7 @@ describe('brute-force budgets', async () => {
     const ip = randomIp();
     const answerFrom = async (from: string, code: string) => {
       const user = await createTotpUser(`totp-ip-${nanoid(8)}@security-test.com`);
-      const Cookie = authCookie('confirm-mfa', await createMfaToken(user));
+      const Cookie = authCookie('mfa-challenge', await createMfaToken(user));
       return (await call(signInWithTotp, { body: { code }, headers: { ...fromIp(from), Cookie } })).response;
     };
 
@@ -233,7 +233,7 @@ describe('brute-force budgets', async () => {
     const ip = randomIp();
     const answerFrom = async (code: string) => {
       const user = await createTotpUser(`totp-shared-${nanoid(8)}@security-test.com`);
-      const Cookie = authCookie('confirm-mfa', await createMfaToken(user));
+      const Cookie = authCookie('mfa-challenge', await createMfaToken(user));
       return (await call(signInWithTotp, { body: { code }, headers: { ...fromIp(ip), Cookie } })).response.status;
     };
 
@@ -244,7 +244,7 @@ describe('brute-force budgets', async () => {
 
   it("must not keep guessing one account's authenticator codes from many IPs via totp-verification", async () => {
     const user = await createTotpUser(`totp-spread-${nanoid(8)}@security-test.com`);
-    const cookie = authCookie('confirm-mfa', await createMfaToken(user));
+    const cookie = authCookie('mfa-challenge', await createMfaToken(user));
 
     // One wrong code from each of five addresses: every IP budget stays far from its limit.
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -257,12 +257,12 @@ describe('brute-force budgets', async () => {
     expect(response.status).toBe(429);
     expect(cookieChange(response, 'session')).toBeUndefined();
     // The owner hears of it once, when the budget ran out.
-    expect(lockoutMailsTo(user.email)).toHaveLength(1);
+    expect(lockoutEmailsTo(user.email)).toHaveLength(1);
   });
 
   it('lets the owner through from many IPs before the account budget runs out (positive control)', async () => {
     const user = await createTotpUser(`totp-spread-ok-${nanoid(8)}@security-test.com`);
-    const cookie = authCookie('confirm-mfa', await createMfaToken(user));
+    const cookie = authCookie('mfa-challenge', await createMfaToken(user));
 
     for (let attempt = 0; attempt < 4; attempt++) {
       const { response } = await call(signInWithTotp, { body: { code: wrongTotpCode() }, headers: { ...fromIp(randomIp()), Cookie: cookie } });
@@ -270,12 +270,12 @@ describe('brute-force budgets', async () => {
     }
     const { response } = await call(signInWithTotp, { body: { code: totpCode() }, headers: { ...fromIp(randomIp()), Cookie: cookie } });
     expect(response.status).toBe(204);
-    expect(lockoutMailsTo(user.email)).toHaveLength(0);
+    expect(lockoutEmailsTo(user.email)).toHaveLength(0);
   });
 
   it("must not check more of one account's codes than its budget via a parallel burst", async () => {
     const user = await createTotpUser(`totp-burst-${nanoid(8)}@security-test.com`);
-    const cookie = authCookie('confirm-mfa', await createMfaToken(user));
+    const cookie = authCookie('mfa-challenge', await createMfaToken(user));
 
     // Twenty parallel attempts overlap enough that a budget counted by read-then-write lets more through.
     const statuses = await Promise.all(
@@ -286,7 +286,7 @@ describe('brute-force budgets', async () => {
     );
     expect(statuses.filter((status) => status === 401)).toHaveLength(5);
     expect(statuses.filter((status) => status === 429)).toHaveLength(15);
-    expect(lockoutMailsTo(user.email)).toHaveLength(1);
+    expect(lockoutEmailsTo(user.email)).toHaveLength(1);
 
     const { response } = await call(signInWithTotp, { body: { code: totpCode() }, headers: { ...fromIp(randomIp()), Cookie: cookie } });
     expect(response.status).toBe(429);
@@ -295,7 +295,7 @@ describe('brute-force budgets', async () => {
 
   it("must not keep one account's TOTP checks locked in a process after the lockout ended in the database", async () => {
     const user = await createTotpUser(`totp-ended-${nanoid(8)}@security-test.com`);
-    const cookie = authCookie('confirm-mfa', await createMfaToken(user));
+    const cookie = authCookie('mfa-challenge', await createMfaToken(user));
     const attempt = async (code: string) =>
       (await call(signInWithTotp, { body: { code }, headers: { ...fromIp(randomIp()), Cookie: cookie } })).response;
 
@@ -311,13 +311,13 @@ describe('brute-force budgets', async () => {
     const response = await attempt(totpCode());
     expect(response.status).toBe(204);
     expect(cookieChange(response, 'session')).toBe('set');
-    expect(lockoutMailsTo(user.email)).toHaveLength(1);
+    expect(lockoutEmailsTo(user.email)).toHaveLength(1);
   });
 
   it('answers a browser navigation past its budget with a redirect to the error page, never JSON', async () => {
     const ip = randomIp();
     /** A token link opened with a guessed token: a failure the link's budget counts. */
-    const open = async () => (await call(invokeToken, { path: { kind: 'invitation', token: nanoid(40) }, headers: fromIp(ip) })).response;
+    const open = async () => (await call(openLinkToken, { path: { kind: 'invitation', token: nanoid(40) }, headers: fromIp(ip) })).response;
 
     for (let attempt = 0; attempt < 10; attempt++) expect((await open()).status).not.toBe(429);
     // Tests read the refusal as JSON, like every other error.
@@ -337,7 +337,7 @@ describe('brute-force budgets', async () => {
   });
 
   it('must not grow the limiter table or read on past the budget via LTI key sets of ever new connection ids from one address', async () => {
-    onTestFinished(overrideConfig(appConfig, { enabledAuthStrategies: [...appConfig.enabledAuthStrategies, 'lti'] }));
+    onTestFinished(overrideConfig(appConfig, { enabledAuthMethods: [...appConfig.enabledAuthMethods, 'lti'] }));
     const ip = randomIp();
     const read = async () => (await call(getLtiKeySet, { path: { connectionId: generateId() }, headers: fromIp(ip) })).response.status;
     const { points } = ltiKeySetLimiter.buckets[0].limits;
@@ -347,7 +347,7 @@ describe('brute-force budgets', async () => {
     const buckets = await getAdminDb('rate limit test')
       .select()
       .from(rateLimitsTable)
-      .where(like(rateLimitsTable.key, `ltiKeySet_limit:%${subjectSegment('ip', ip)}%`));
+      .where(like(rateLimitsTable.key, `ltiKeySet_limit:%${keyPartOf('ip', ip)}%`));
     expect(buckets).toHaveLength(1);
   });
 });

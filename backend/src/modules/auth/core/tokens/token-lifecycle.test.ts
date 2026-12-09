@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb as db } from '#/db/db';
-import { issueToken, issueTokens, readBoundToken, redeemToken, spendCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { issueToken, issueTokens, readCookieToken, redeemToken, spendCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { type AddressedTokenKind, isTokenKind, type LinkTokenKind, tokenPolicies } from '#/modules/auth/core/tokens/token-policies';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { hashToken } from '#/utils/hash-token';
@@ -21,7 +21,7 @@ const isAddressedKind = (name: string): name is AddressedTokenKind => isTokenKin
 
 /** One route per lifecycle step: each call runs with a real request's cookies. */
 const app = new Hono<Env>()
-  .get('/invoke/:kind/:token', async (ctx) => {
+  .get('/open/:kind/:token', async (ctx) => {
     const kind = ctx.req.param('kind');
     if (!isLinkKind(kind)) return ctx.body(null, 404);
     return ctx.json(await redeemToken(ctx, { kind, rawToken: ctx.req.param('token') }));
@@ -29,7 +29,7 @@ const app = new Hono<Env>()
   .get('/read/:kind', async (ctx) => {
     const kind = ctx.req.param('kind');
     if (!isAddressedKind(kind)) return ctx.body(null, 404);
-    return ctx.json(await readBoundToken(ctx, kind));
+    return ctx.json(await readCookieToken(ctx, kind));
   })
   .post('/spend/:kind', async (ctx) => {
     const kind = ctx.req.param('kind');
@@ -122,8 +122,8 @@ describe('issueToken', () => {
 
   it('keeps every open second-factor challenge', async () => {
     const user = await createTestUser(address());
-    const first = await issueToken(ctx, { kind: 'confirm-mfa', email: user.email, userId: user.id });
-    const second = await issueToken(ctx, { kind: 'confirm-mfa', email: user.email, userId: user.id });
+    const first = await issueToken(ctx, { kind: 'mfa-challenge', email: user.email, userId: user.id });
+    const second = await issueToken(ctx, { kind: 'mfa-challenge', email: user.email, userId: user.id });
 
     expect(await rowOf(first.token.id)).toBeDefined();
     expect(await rowOf(second.token.id)).toBeDefined();
@@ -160,12 +160,12 @@ const racingOnRow = async <T>(tokenId: string, redeem: () => Promise<T>): Promis
 };
 
 describe('redeemToken', () => {
-  it('binds a link to the one browser that redeems it first', async () => {
+  it('ties a link to the one browser that redeems it first', async () => {
     const { token, rawToken } = await issueToken(ctx, { kind: 'invitation', email: address() });
 
-    // Two redemptions at the same moment: the compare-and-set alone decides which browser the link binds.
+    // Two redemptions at the same moment: the compare-and-set alone decides which browser the link is tied to.
     const [first, second] = await racingOnRow(token.id, () =>
-      Promise.all([request(`/invoke/invitation/${rawToken}`), request(`/invoke/invitation/${rawToken}`)]),
+      Promise.all([request(`/open/invitation/${rawToken}`), request(`/open/invitation/${rawToken}`)]),
     );
     const [winner, loser] = first.status === 200 ? [first, second] : [second, first];
     expect(winner.status).toBe(200);
@@ -180,33 +180,33 @@ describe('redeemToken', () => {
 
     // Re-opened only with its own single-use cookie, never with a cookie from another link of the kind.
     const winnerCookie = setCookiePair(winner, 'invitation');
-    expect((await request(`/invoke/invitation/${rawToken}`, [winnerCookie])).status).toBe(200);
+    expect((await request(`/open/invitation/${rawToken}`, [winnerCookie])).status).toBe(200);
 
     const otherLink = await issueToken(ctx, { kind: 'invitation', email: address() });
-    const otherCookie = setCookiePair(await request(`/invoke/invitation/${otherLink.rawToken}`), 'invitation');
-    const replay = await request(`/invoke/invitation/${rawToken}`, [otherCookie]);
+    const otherCookie = setCookiePair(await request(`/open/invitation/${otherLink.rawToken}`), 'invitation');
+    const replay = await request(`/open/invitation/${rawToken}`, [otherCookie]);
     expect(replay.status).toBe(401);
     expect(await replay.json()).toEqual({ type: 'invitation_opened', tokenId: token.id });
   });
 
   it('refuses an unknown or expired link', async () => {
-    const unknown = await request(`/invoke/magic/${nanoid(40)}`);
+    const unknown = await request(`/open/magic/${nanoid(40)}`);
     expect(unknown.status).toBe(401);
     expect(await unknown.json()).toEqual({ type: 'magic_not_found' });
 
     const { token, rawToken } = await issueToken(ctx, { kind: 'magic', email: address() });
     await expire(token.id);
-    const expired = await request(`/invoke/magic/${rawToken}`);
+    const expired = await request(`/open/magic/${rawToken}`);
     expect(expired.status).toBe(401);
     expect(await expired.json()).toEqual({ type: 'magic_expired', tokenId: token.id });
     expect((await rowOf(token.id)).redeemedAt).toBeNull();
   });
 });
 
-describe('readBoundToken', () => {
-  it('reads the redeemed link its cookie binds, and spends nothing', async () => {
+describe('readCookieToken', () => {
+  it('reads the redeemed link its cookie names, and spends nothing', async () => {
     const { token, rawToken } = await issueToken(ctx, { kind: 'invitation', email: address() });
-    const cookie = setCookiePair(await request(`/invoke/invitation/${rawToken}`), 'invitation');
+    const cookie = setCookiePair(await request(`/open/invitation/${rawToken}`), 'invitation');
 
     const response = await request('/read/invitation', [cookie]);
     expect(response.status).toBe(200);
@@ -215,7 +215,7 @@ describe('readBoundToken', () => {
   });
 
   it('refuses a token this browser does not hold the same way for a link and a cookie-carried kind', async () => {
-    for (const kind of ['invitation', 'confirm-mfa'] as const) {
+    for (const kind of ['invitation', 'mfa-challenge'] as const) {
       const noCookie = await request(`/read/${kind}`);
       expect(noCookie.status, kind).toBe(401);
       expect(await noCookie.json()).toEqual({ type: `${kind}_not_found` });
@@ -226,35 +226,35 @@ describe('readBoundToken', () => {
     }
 
     const user = await createTestUser(address());
-    const { token, rawToken } = await issueToken(ctx, { kind: 'confirm-mfa', email: user.email, userId: user.id });
+    const { token, rawToken } = await issueToken(ctx, { kind: 'mfa-challenge', email: user.email, userId: user.id });
     await expire(token.id);
-    const expired = await request('/read/confirm-mfa', [authCookie('confirm-mfa', rawToken)]);
+    const expired = await request('/read/mfa-challenge', [authCookie('mfa-challenge', rawToken)]);
     expect(expired.status).toBe(401);
-    expect(await expired.json()).toEqual({ type: 'confirm-mfa_expired', tokenId: token.id });
+    expect(await expired.json()).toEqual({ type: 'mfa-challenge_expired', tokenId: token.id });
   });
 });
 
 describe('spendCookieToken', () => {
   it('spends a challenge once: of two concurrent spends exactly one gets it', async () => {
     const user = await createTestUser(address());
-    const { token, rawToken } = await issueToken(ctx, { kind: 'confirm-mfa', email: user.email, userId: user.id });
-    const cookie = authCookie('confirm-mfa', rawToken);
+    const { token, rawToken } = await issueToken(ctx, { kind: 'mfa-challenge', email: user.email, userId: user.id });
+    const cookie = authCookie('mfa-challenge', rawToken);
 
-    const responses = await Promise.all([request('/spend/confirm-mfa', [cookie], 'POST'), request('/spend/confirm-mfa', [cookie], 'POST')]);
+    const responses = await Promise.all([request('/spend/mfa-challenge', [cookie], 'POST'), request('/spend/mfa-challenge', [cookie], 'POST')]);
     const spent = await Promise.all(responses.map(async (response) => (await response.json()).spent));
 
     expect(spent.filter(Boolean)).toEqual([expect.objectContaining({ id: token.id, userId: user.id })]);
     expect(spent.filter((row) => row === null)).toHaveLength(1);
-    for (const response of responses) expect(cookieChange(response, 'confirm-mfa')).toBe('cleared');
+    for (const response of responses) expect(cookieChange(response, 'mfa-challenge')).toBe('cleared');
     expect(await rowOf(token.id)).toBeUndefined();
   });
 
   it('spends only the token its cookie names', async () => {
     const user = await createTestUser(address());
-    const mine = await issueToken(ctx, { kind: 'confirm-mfa', email: user.email, userId: user.id });
-    const other = await issueToken(ctx, { kind: 'confirm-mfa', email: user.email, userId: user.id });
+    const mine = await issueToken(ctx, { kind: 'mfa-challenge', email: user.email, userId: user.id });
+    const other = await issueToken(ctx, { kind: 'mfa-challenge', email: user.email, userId: user.id });
 
-    await request('/spend/confirm-mfa', [authCookie('confirm-mfa', mine.rawToken)], 'POST');
+    await request('/spend/mfa-challenge', [authCookie('mfa-challenge', mine.rawToken)], 'POST');
 
     expect(await rowOf(mine.token.id)).toBeUndefined();
     expect(await rowOf(other.token.id)).toBeDefined();
@@ -267,7 +267,7 @@ describe('spendCookieToken', () => {
     expect((await byRawValue.json()).spent).toBeNull();
     expect(await rowOf(token.id)).toBeDefined();
 
-    const cookie = setCookiePair(await request(`/invoke/invitation/${rawToken}`), 'invitation');
+    const cookie = setCookiePair(await request(`/open/invitation/${rawToken}`), 'invitation');
     const bySingleUse = await request('/spend/invitation', [cookie], 'POST');
     expect((await bySingleUse.json()).spent).toMatchObject({ id: token.id });
     expect(await rowOf(token.id)).toBeUndefined();
@@ -275,26 +275,26 @@ describe('spendCookieToken', () => {
 
   it('leaves the token and its cookie in place when the transaction that spent it rolls back', async () => {
     const user = await createTestUser(address());
-    const { token, rawToken } = await issueToken(ctx, { kind: 'confirm-mfa', email: user.email, userId: user.id });
-    const cookie = authCookie('confirm-mfa', rawToken);
+    const { token, rawToken } = await issueToken(ctx, { kind: 'mfa-challenge', email: user.email, userId: user.id });
+    const cookie = authCookie('mfa-challenge', rawToken);
 
-    const rolledBack = await request('/spend-then-fail/confirm-mfa', [cookie], 'POST');
+    const rolledBack = await request('/spend-then-fail/mfa-challenge', [cookie], 'POST');
     expect(rolledBack.status).toBe(200);
     expect(await rowOf(token.id)).toBeDefined();
-    expect(cookieChange(rolledBack, 'confirm-mfa')).toBeUndefined();
+    expect(cookieChange(rolledBack, 'mfa-challenge')).toBeUndefined();
 
-    const retried = await request('/spend/confirm-mfa', [cookie], 'POST');
+    const retried = await request('/spend/mfa-challenge', [cookie], 'POST');
     expect((await retried.json()).spent).toMatchObject({ id: token.id });
-    expect(cookieChange(retried, 'confirm-mfa')).toBe('cleared');
+    expect(cookieChange(retried, 'mfa-challenge')).toBe('cleared');
     expect(await rowOf(token.id)).toBeUndefined();
   });
 
-  it('grants nothing for an expired challenge, and removes it', async () => {
+  it('signs nobody in with an expired challenge, and removes it', async () => {
     const user = await createTestUser(address());
-    const { token, rawToken } = await issueToken(ctx, { kind: 'confirm-mfa', email: user.email, userId: user.id });
+    const { token, rawToken } = await issueToken(ctx, { kind: 'mfa-challenge', email: user.email, userId: user.id });
     await expire(token.id);
 
-    const response = await request('/spend/confirm-mfa', [authCookie('confirm-mfa', rawToken)], 'POST');
+    const response = await request('/spend/mfa-challenge', [authCookie('mfa-challenge', rawToken)], 'POST');
     expect((await response.json()).spent).toBeNull();
     expect(await rowOf(token.id)).toBeUndefined();
   });

@@ -13,7 +13,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createFactorOrgUser } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 /** Finds each `secretColumns` table by name in the `*-db.ts` files: a table an app registers needs no import here. */
 async function findSecretTables(): Promise<[SecretColumnTable, PgTable][]> {
@@ -85,7 +85,7 @@ describe('Secret columns in responses', async () => {
       organization,
       email: inviteeUser.email,
       createdBy: admin.id,
-      boundTo: inviteeUser.id,
+      userId: inviteeUser.id,
       token: 'invoked',
     });
     invitee = {
@@ -134,7 +134,7 @@ describe('Secret columns in responses', async () => {
     {
       route: 'POST /auth/generate-passkey-challenge',
       tables: ['passkey_challenges'],
-      send: () => rawJsonRequest('/auth/generate-passkey-challenge', '', { method: 'POST', body: { kind: 'authentication' } }),
+      send: () => rawJsonRequest('/auth/generate-passkey-challenge', '', { method: 'POST', body: { purpose: 'authentication' } }),
       status: 200,
       shows: () => [],
     },

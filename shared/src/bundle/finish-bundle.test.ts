@@ -20,7 +20,7 @@ const content: BundleManifestContent = {
   channels: [{ entityType: 'organization', id: 'o1', name: 'Acme', parentId: null }],
   people: [],
   sections: [{ entityType: 'attachment', version: 1, count: 3, data: ['data/attachment.jsonl'] }],
-  skipped: [],
+  typesLeftOut: [],
 };
 
 const entries: BundleEntry[] = [

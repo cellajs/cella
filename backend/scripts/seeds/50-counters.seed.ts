@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { getSeedDb } from '#/db/db';
 import { env } from '#/env';
-import { recalculateCounters, recalculateViewCounts } from '#/modules/entities/counters-queries';
+import { recountChannelCounters, recountViewCounts } from '#/modules/entities/counters-queries';
 import { requestBooks } from '#/modules/entities/sync-requests';
 import { startSpinner, succeedSpinner } from '#/utils/console';
 import type { SeedScript } from '../types';
@@ -15,7 +15,7 @@ const db = getSeedDb();
 export const countersSeed = async () => {
   startSpinner('Recalculating counters...');
 
-  const { productRows } = await recalculateViewCounts({ var: { db } });
+  const { productRows } = await recountViewCounts({ var: { db } });
   const slot = await db.execute<Record<string, unknown>>(sql`SELECT 1 FROM pg_replication_slots WHERE slot_name = ${env.CDC_SLOT_NAME}`);
 
   if (slot.rows.length > 0) {
@@ -24,7 +24,7 @@ export const countersSeed = async () => {
     return;
   }
 
-  const { channelRows } = await db.transaction((tx) => recalculateCounters({ var: { db: tx } }));
+  const { channelRows } = await db.transaction((tx) => recountChannelCounters({ var: { db: tx } }));
   succeedSpinner(`Recalculated counters for ${channelRows} channel entities, ${productRows} product entities`);
 };
 

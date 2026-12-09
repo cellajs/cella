@@ -18,7 +18,7 @@ export async function withdrawPendingInvitationOp(ctx: UserContext, id: string) 
   await writeTransaction(ctx, async (txCtx) => {
     const role = countedRole(invitation.channelType, invitation.role);
     await requireMemberManagement(txCtx, channel, [role], 'update', { ignoreArchive: true });
-    await deleteInvitations(txCtx, { ids: [invitation.id], heldRole: invitation.role });
+    await deleteInvitations(txCtx, { ids: [invitation.id], checkedRole: invitation.role });
   });
 
   log.info('Membership invitation withdrawn', { invitationId: invitation.id });

@@ -1,0 +1,99 @@
+import { getTableName, sql } from 'drizzle-orm';
+import { frontierPrefix } from '#/modules/entities/counter-keys';
+import type { Executor } from '../lib/db';
+import { log } from '../lib/pino';
+import type { CounterDeltas } from '../types';
+import { type FlushDeltaPlan, mergeDelta } from './plan-flush-deltas';
+
+/** Rows per stamp statement: two bind parameters each, far below the protocol's 65,535. */
+const stampChunkSize = 5000;
+
+/** Upserts a counter row; `apply_count_deltas` max-merges the keys `isMaxMergeKey` names and adds the rest. */
+async function applyCounterDeltas(db: Executor, channelKey: string, deltas: Record<string, number>): Promise<Record<string, number>> {
+  if (Object.keys(deltas).length === 0) return {};
+
+  const deltasJson = JSON.stringify(deltas);
+  const result = await db.execute<{ counts: Record<string, number> }>(sql`
+    INSERT INTO channel_counters (channel_key, counts, updated_at)
+    VALUES (${channelKey}, apply_count_deltas('{}'::jsonb, ${deltasJson}::jsonb), NOW())
+    ON CONFLICT (channel_key) DO UPDATE SET
+      counts = apply_count_deltas(channel_counters.counts, ${deltasJson}::jsonb),
+      updated_at = NOW()
+    RETURNING counts
+  `);
+  return result.rows[0].counts;
+}
+
+/**
+ * Applies a delta plan in the flush's transaction and stamps eligible changes with their organization's sequence.
+ * Each phase writes counter rows in key order and each table's product rows in id order, to keep lock order fixed.
+ * @returns The counter row of each channel the plan wrote, as the flush left it.
+ */
+export async function applyFlushDeltas(plan: FlushDeltaPlan, db: Executor): Promise<CounterDeltas> {
+  const { organizationSequenceGroups, countDeltasByChannelKey } = plan;
+  const written: CounterDeltas = new Map();
+
+  const handledChannelKeys = new Set<string>();
+  /** The last seq of each row by table: a row changed twice in one flush is stamped once, with its newest position. */
+  const lastSeqByTable = new Map<string, Map<string, number>>();
+  /** Organizations' `e:f:` deltas and the other channels' count deltas, keyed by channel. */
+  const phase2Deltas: CounterDeltas = new Map();
+
+  // Phase 1: one RETURNING UPSERT per organization sequence.
+  for (const group of [...organizationSequenceGroups].sort((a, b) => (a.orgKey < b.orgKey ? -1 : 1))) {
+    const count = group.changes.length;
+    // The reservation carries the organization's own count deltas, which never hold a `sequence` key.
+    const mergedDeltas = { ...countDeltasByChannelKey.get(group.orgKey), sequence: count };
+    handledChannelKeys.add(group.orgKey);
+
+    const counts = await applyCounterDeltas(db, group.orgKey, mergedDeltas);
+    written.set(group.orgKey, counts);
+    const highSeq = counts.sequence ?? count;
+    const baseSeq = highSeq - count;
+
+    for (let i = 0; i < count; i++) {
+      const seq = baseSeq + i + 1;
+      const { tableMeta, rowData } = group.changes[i].result;
+      group.changes[i].seq = seq;
+      const tableName = getTableName(tableMeta.table);
+      const rows = lastSeqByTable.get(tableName) ?? new Map<string, number>();
+      rows.set(rowData.id, seq);
+      lastSeqByTable.set(tableName, rows);
+
+      mergeDelta(phase2Deltas, group.orgKey, { [`${frontierPrefix}${tableMeta.type}`]: seq });
+    }
+
+    log.trace('Organization sequence stamped', { orgKey: group.orgKey, count, baseSeq: baseSeq + 1, highSeq });
+  }
+
+  // Phase 2: frontier marks and remaining count UPSERTs, then the entity stamps.
+  for (const [channelKey, deltas] of countDeltasByChannelKey) {
+    if (handledChannelKeys.has(channelKey)) continue;
+    mergeDelta(phase2Deltas, channelKey, deltas);
+  }
+  for (const channelKey of [...phase2Deltas.keys()].sort()) {
+    const counts = await applyCounterDeltas(db, channelKey, phase2Deltas.get(channelKey) ?? {});
+    written.set(channelKey, { ...written.get(channelKey), ...counts });
+  }
+
+  for (const [tableName, rows] of lastSeqByTable) {
+    const ids = [...rows.keys()].sort();
+    for (let offset = 0; offset < ids.length; offset += stampChunkSize) {
+      const chunk = ids.slice(offset, offset + stampChunkSize);
+      // The rows are locked in id order first: an UPDATE joined to a VALUES list locks in no fixed order.
+      const idList = sql.join(
+        chunk.map((id) => sql`${id}::uuid`),
+        sql`, `,
+      );
+      await db.execute(sql`SELECT 1 FROM ${sql.identifier(tableName)} WHERE id IN (${idList}) ORDER BY id FOR NO KEY UPDATE`);
+      const valuesList = chunk.map((id) => sql`(${id}::uuid, ${rows.get(id)}::bigint)`);
+      await db.execute(sql`
+        UPDATE ${sql.identifier(tableName)} AS t
+        SET seq = v.seq
+        FROM (VALUES ${sql.join(valuesList, sql`, `)}) AS v(id, seq)
+        WHERE t.id = v.id
+      `);
+    }
+  }
+  return written;
+}

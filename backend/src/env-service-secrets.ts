@@ -1,13 +1,13 @@
-import { appWorkers } from 'shared/config-builder/workers.app';
+import { appBackendServices } from 'shared/config-builder/backend-services.app';
 
-/** The `SERVICE` values that run the app's own `appWorkers`. */
-export type AppWorkerService = keyof typeof appWorkers;
+/** The `SERVICE` values that run the app's own `appBackendServices`. */
+export type AppBackendServiceName = keyof typeof appBackendServices;
 
-// Cast: `Object.keys` types the keys of `appWorkers` as plain strings.
-export const appWorkerServices = Object.keys(appWorkers) as AppWorkerService[];
+// Cast: `Object.keys` types the keys of `appBackendServices` as plain strings.
+export const appBackendServiceNames = Object.keys(appBackendServices) as AppBackendServiceName[];
 
 /** The `SERVICE` values the backend image runs as; `migrate` is the release companion. */
-export const processServices = ['api', 'mcp', 'oauth', 'jobs', 'migrate', ...appWorkerServices] as const;
+export const processServices = ['api', 'mcp', 'oauth', 'jobs', 'migrate', ...appBackendServiceNames] as const;
 
 export type ProcessService = (typeof processServices)[number];
 
@@ -23,14 +23,14 @@ const serviceSecretNames = [
 
 export type ServiceSecret = (typeof serviceSecretNames)[number];
 
-/** `appWorkers`, typed to fail the typecheck on a `reads` entry outside `serviceSecretNames`. */
-const appWorkerReads: Readonly<Record<string, { reads?: readonly ServiceSecret[] }>> = appWorkers;
+/** `appBackendServices`, typed to fail the typecheck on a `reads` entry outside `serviceSecretNames`. */
+const appBackendServiceReads: Readonly<Record<string, { reads?: readonly ServiceSecret[] }>> = appBackendServices;
 
 /**
  * The services that read each secret: a VM receives only its service's secrets (`runtimeSecrets` in description.yml).
- * cella/tests/runtime-secrets.test.ts pins the two and imports this file: keep `workers.app` its only import.
+ * cella/tests/runtime-secrets.test.ts pins the two and imports this file: keep `backend-services.app` its only import.
  */
-export const serviceSecrets: Readonly<Record<ServiceSecret, readonly ProcessService[]>> = withAppWorkerReaders({
+export const serviceSecrets: Readonly<Record<ServiceSecret, readonly ProcessService[]>> = withAppBackendServiceReaders({
   // The CDC socket, the relay's materialize route and the Yjs token route all run in the API process.
   CDC_SECRET: ['api'],
   YJS_TOKEN_PRIVATE_KEY: ['api'],
@@ -43,9 +43,9 @@ export const serviceSecrets: Readonly<Record<ServiceSecret, readonly ProcessServ
   ADMIN_EMAIL: ['migrate'],
 });
 
-function withAppWorkerReaders(readers: Record<ServiceSecret, readonly ProcessService[]>) {
-  for (const name of appWorkerServices) {
-    for (const secret of appWorkerReads[name]?.reads ?? []) readers[secret] = [...readers[secret], name];
+function withAppBackendServiceReaders(readers: Record<ServiceSecret, readonly ProcessService[]>) {
+  for (const name of appBackendServiceNames) {
+    for (const secret of appBackendServiceReads[name]?.reads ?? []) readers[secret] = [...readers[secret], name];
   }
   return readers;
 }

@@ -241,7 +241,7 @@ export function parseOpenApiSpec(spec: OpenApiSpec): ParsedOpenApiSpec {
       const entityType = opTags.map((tag: string) => tagToEntityType.get(tag)).find(Boolean);
       // The docs page checks the switch with its own config: the docs are generated once, under the generator's config.
       const enabledBy = op['x-enabled-by'] as ConfigSwitch | undefined;
-      const tool = op['x-tool'] as GenOperationTool | undefined;
+      const tool = op['x-mcp-tool'] as GenOperationTool | undefined;
 
       operations.push({
         id: op.operationId,

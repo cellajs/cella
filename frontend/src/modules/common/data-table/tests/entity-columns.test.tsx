@@ -79,7 +79,7 @@ describe('csv export', () => {
   const lastChannel = orgDescendants.filter((type) => isChannel(type)).at(-1);
   const firstProduct = orgDescendants.find((type) => !isChannel(type));
   const orgCountTypes = orgDescendants.filter((type) => type === lastChannel || type === firstProduct);
-  const statTypes: readonly string[] = appConfig.memberStatProductTypes;
+  const statTypes: readonly string[] = appConfig.memberCountProductTypes;
   const memberCountTypes = [...statTypes, ...orgDescendants.filter((type) => isChannel(type) && type !== 'organization')].filter(
     (type) => !isMemberCountHidden(type),
   );

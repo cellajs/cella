@@ -21,7 +21,7 @@ import {
   type TestSession,
 } from './session-helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 const RECHECK_INTERVAL_MS = 60_000;
 

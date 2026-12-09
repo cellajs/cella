@@ -5,36 +5,36 @@ import { AppError } from '#/core/error';
 import { findSession } from '#/modules/auth/core/sessions/operations/resolve-session';
 import { holdLinkToken, redeemHeldLink } from '#/modules/auth/core/tokens/token-lifecycle';
 import type { HeldLinkKind, LinkTokenKind } from '#/modules/auth/core/tokens/token-policies';
-import type { TokenRecord } from '#/modules/auth/core/tokens/tokens-queries';
+import type { TokenModel } from '#/modules/auth/core/tokens/tokens-queries';
 import { log } from '#/utils/logger';
 
-type LinkHandler = (ctx: Context<Env>, rawToken: string) => Promise<Response>;
+type LinkOpener = (ctx: Context<Env>, rawToken: string) => Promise<Response>;
 
 /** Where a redeemed held link sends the browser. */
-type RedeemedLinkTarget = (token: TokenRecord) => Promise<string>;
+type RedeemedLinkTarget = (token: TokenModel) => Promise<string>;
 
-/** A sign-in flow registers its link kinds when its handlers load: the engine imports no flow. */
-const linkHandlers = new Map<LinkTokenKind, LinkHandler>();
+/** A sign-in flow registers its link kinds when its handlers load: the tokens module imports no flow. */
+const linkOpeners = new Map<LinkTokenKind, LinkOpener>();
 const redeemedLinkTargets = new Map<HeldLinkKind, RedeemedLinkTarget>();
 
 const unregistered = (kind: string) => new AppError(500, 'server_error', 'error', { meta: { kind } });
 
 /** Registers what opening a link of `kind` does; a kind registers once. */
-export const registerLinkHandler = (kind: LinkTokenKind, handler: LinkHandler): void => {
-  if (linkHandlers.has(kind)) throw new Error(`[auth] the link kind ${kind} has an opener already`);
-  linkHandlers.set(kind, handler);
+export const registerLinkOpener = (kind: LinkTokenKind, opener: LinkOpener): void => {
+  if (linkOpeners.has(kind)) throw new Error(`[auth] the link kind ${kind} has an opener already`);
+  linkOpeners.set(kind, opener);
 };
 
 /** Registers a link of `kind` that is held for its confirm page and, once redeemed, sends the browser to `target`. */
 export const registerHeldLink = (kind: HeldLinkKind, target: RedeemedLinkTarget): void => {
   redeemedLinkTargets.set(kind, target);
-  registerLinkHandler(kind, (ctx, rawToken) => holdLink(ctx, kind, rawToken, target));
+  registerLinkOpener(kind, (ctx, rawToken) => holdLink(ctx, kind, rawToken, target));
 };
 
-/** The link kinds a handler is registered for. */
-export const registeredLinkKinds = (): LinkTokenKind[] => [...linkHandlers.keys()];
+/** The link kinds an opener is registered for. */
+export const registeredLinkKinds = (): LinkTokenKind[] => [...linkOpeners.keys()];
 
-/** The link of an accepted invitation is gone: a signed-in member who opens the mail again goes to the app. */
+/** The link of an accepted invitation is gone: a signed-in member who opens the email again goes to the app. */
 const appOnceAccepted = async (ctx: Context<Env>, err: unknown): Promise<string> => {
   if (err instanceof AppError && err.type === 'invitation_not_found' && (await findSession(ctx))) {
     return `${appConfig.frontendUrl}${appConfig.defaultRedirectPath}`;
@@ -58,9 +58,9 @@ registerHeldLink('invitation', async (token) => {
 
 /** Opens an emailed link of `kind` from the raw value in its URL. */
 export const openLinkToken = (ctx: Context<Env>, kind: LinkTokenKind, rawToken: string) => {
-  const handler = linkHandlers.get(kind);
-  if (!handler) throw unregistered(kind);
-  return handler(ctx, rawToken);
+  const opener = linkOpeners.get(kind);
+  if (!opener) throw unregistered(kind);
+  return opener(ctx, rawToken);
 };
 
 /**

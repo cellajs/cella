@@ -155,8 +155,8 @@ export function ChannelTileStats() {
   const { t } = useTranslation();
   const entity = useTileEntity();
   const counts = entity.included?.counts;
-  const postTypes = appConfig.memberStatProductTypes.filter((type) => isSwitchOn({ product: type }) && counts?.entities?.[type] !== undefined);
-  const lastPostedAt = counts?.activity?.[appConfig.memberStatProductTypes[0]]?.created ?? null;
+  const postTypes = appConfig.memberCountProductTypes.filter((type) => isSwitchOn({ product: type }) && counts?.entities?.[type] !== undefined);
+  const lastPostedAt = counts?.activity?.[appConfig.memberCountProductTypes[0]]?.created ?? null;
   const shownDate = lastPostedAt ? new Date(lastPostedAt) : entity.createdAt;
   const dateLabel = t(lastPostedAt ? 'c:last_post_on' : 'c:created_on', { date: dateFull(shownDate) });
 

@@ -309,7 +309,7 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "cdc-worker": "Backend cannot import CDC worker code. Communicate via the database/CDC stream.",
+                  "cdc": "Backend cannot import CDC code. Communicate via the database/CDC stream.",
                   "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend.",
                   "#/db/db": {
                     "importNames": ["getAdminDb", "getSeedDb"],
@@ -323,7 +323,7 @@
                   },
                   {
                     "group": ["**/permissions/read-grants"],
-                    "importNamePattern": "(grantsWhere|listedWhere|ownDraftsAmong|channelGrantsWhere)",
+                    "importNamePattern": "(grantsWhere|listedWhere|ownDraftsAmongWhere|channelGrantsWhere)",
                     "message": "A list of entity rows builds its where with listedProductsWhere, ownDraftsWhere, boundRowsWhere or readableChannelsWhere (permissions/readable-rows), which add the request's tenant and organization to the caller's read grants. Only backend/src/permissions/ turns grants into SQL itself."
                   }
                 ]
@@ -343,7 +343,7 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "cdc-worker": "Backend cannot import CDC worker code. Communicate via the database/CDC stream.",
+                  "cdc": "Backend cannot import CDC code. Communicate via the database/CDC stream.",
                   "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend.",
                   "#/db/db": {
                     "importNames": ["getAdminDb", "getSeedDb"],
@@ -367,7 +367,7 @@
       "includes": [
         "backend/src/modules/**",
         "!**/*.test.ts",
-        "!backend/src/modules/attachment/operations/release-replaced-images.ts",
+        "!backend/src/modules/attachment/operations/delete-replaced-images.ts",
         "!backend/src/modules/bundle/operations/notify-bundle.ts",
         "!backend/src/modules/bundle/operations/settle-bundle-volume.ts",
         "!backend/src/modules/entities/operations/clear-deleted-storage.ts",
@@ -385,15 +385,15 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "cdc-worker": "Backend cannot import CDC worker code. Communicate via the database/CDC stream.",
+                  "cdc": "Backend cannot import CDC code. Communicate via the database/CDC stream.",
                   "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend.",
                   "#/db/db": {
                     "importNames": ["getAdminDb", "getSeedDb"],
                     "message": "The table owner serves no request, and getAdminDb throws inside one: read through ctx.var.db, tenantRead or publicTenantRead. Only a migration, a seed or a job that needs the owner, such as the retention job, imports it: list that file in the owner override of biome.jsonc."
                   },
-                  "#/db/tenant-context": {
-                    "importNames": ["tenantReadById", "tenantContextById"],
-                    "message": "Request code opens a tenant with tenantRead or tenantContext: the guard's, or one an organizationId selects among those the actor is admitted to. Only a webhook, the internal listener, a job or a tenant read from a stored row passes a tenant id itself: list that file in the modules override of biome.jsonc."
+                  "#/db/tenant-transaction": {
+                    "importNames": ["tenantReadById", "tenantWriteById"],
+                    "message": "Request code opens a tenant with tenantRead or tenantWrite: the guard's, or one an organizationId selects among those the actor is admitted to. Only a webhook, the internal listener, a job or a tenant read from a stored row passes a tenant id itself: list that file in the modules override of biome.jsonc."
                   }
                 },
                 "patterns": [
@@ -403,7 +403,7 @@
                   },
                   {
                     "group": ["**/permissions/read-grants"],
-                    "importNamePattern": "(grantsWhere|listedWhere|ownDraftsAmong|channelGrantsWhere)",
+                    "importNamePattern": "(grantsWhere|listedWhere|ownDraftsAmongWhere|channelGrantsWhere)",
                     "message": "A list of entity rows builds its where with listedProductsWhere, ownDraftsWhere, boundRowsWhere or readableChannelsWhere (permissions/readable-rows), which add the request's tenant and organization to the caller's read grants. Only backend/src/permissions/ turns grants into SQL itself."
                   }
                 ]
@@ -423,21 +423,21 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "cdc-worker": "Backend cannot import CDC worker code. Communicate via the database/CDC stream.",
+                  "cdc": "Backend cannot import CDC code. Communicate via the database/CDC stream.",
                   "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend.",
                   "#/db/db": {
                     "importNames": ["getAdminDb", "getSeedDb"],
                     "message": "The table owner serves no request, and getAdminDb throws inside one: read through ctx.var.db, tenantRead or publicTenantRead. Only a migration, a seed or a job that needs the owner, such as the retention job, imports it: list that file in the owner override of biome.jsonc."
                   },
-                  "#/db/tenant-context": {
-                    "importNames": ["tenantReadById", "tenantContextById"],
-                    "message": "Request code opens a tenant with tenantRead or tenantContext: the guard's, or one an organizationId selects among those the actor is admitted to. Only a webhook, the internal listener, a job or a tenant read from a stored row passes a tenant id itself: list that file in the modules override of biome.jsonc."
+                  "#/db/tenant-transaction": {
+                    "importNames": ["tenantReadById", "tenantWriteById"],
+                    "message": "Request code opens a tenant with tenantRead or tenantWrite: the guard's, or one an organizationId selects among those the actor is admitted to. Only a webhook, the internal listener, a job or a tenant read from a stored row passes a tenant id itself: list that file in the modules override of biome.jsonc."
                   }
                 },
                 "patterns": [
                   {
                     "group": ["**/permissions/read-grants"],
-                    "importNamePattern": "(grantsWhere|listedWhere|ownDraftsAmong|channelGrantsWhere)",
+                    "importNamePattern": "(grantsWhere|listedWhere|ownDraftsAmongWhere|channelGrantsWhere)",
                     "message": "A list of entity rows builds its where with listedProductsWhere, ownDraftsWhere, boundRowsWhere or readableChannelsWhere (permissions/readable-rows), which add the request's tenant and organization to the caller's read grants. Only backend/src/permissions/ turns grants into SQL itself."
                   }
                 ]
@@ -457,16 +457,16 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "cdc-worker": "Backend cannot import CDC worker code. Communicate via the database/CDC stream.",
+                  "cdc": "Backend cannot import CDC code. Communicate via the database/CDC stream.",
                   "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend.",
                   "#/db/db": "A module's helpers/ holds database-free code. Code that reads or writes is a query (<module>-queries.ts) or an operation (operations/).",
                   "#/core/context": {
                     "importNames": ["DbContext", "ActorContext", "OrgContext", "UserContext"],
                     "message": "A module's helpers/ holds database-free code. A function that takes this context reads or writes: make it a query (<module>-queries.ts) or an operation (operations/), or pass the helper the values it needs."
                   },
-                  "#/db/tenant-context": {
-                    "importNames": ["tenantReadById", "tenantContextById"],
-                    "message": "Request code opens a tenant with tenantRead or tenantContext: the guard's, or one an organizationId selects among those the actor is admitted to. Only a webhook, the internal listener, a job or a tenant read from a stored row passes a tenant id itself: list that file in the modules override of biome.jsonc."
+                  "#/db/tenant-transaction": {
+                    "importNames": ["tenantReadById", "tenantWriteById"],
+                    "message": "Request code opens a tenant with tenantRead or tenantWrite: the guard's, or one an organizationId selects among those the actor is admitted to. Only a webhook, the internal listener, a job or a tenant read from a stored row passes a tenant id itself: list that file in the modules override of biome.jsonc."
                   }
                 },
                 "patterns": [
@@ -476,7 +476,7 @@
                   },
                   {
                     "group": ["**/permissions/read-grants"],
-                    "importNamePattern": "(grantsWhere|listedWhere|ownDraftsAmong|channelGrantsWhere)",
+                    "importNamePattern": "(grantsWhere|listedWhere|ownDraftsAmongWhere|channelGrantsWhere)",
                     "message": "A list of entity rows builds its where with listedProductsWhere, ownDraftsWhere, boundRowsWhere or readableChannelsWhere (permissions/readable-rows), which add the request's tenant and organization to the caller's read grants. Only backend/src/permissions/ turns grants into SQL itself."
                   },
                   {
@@ -513,7 +513,7 @@
                   },
                   {
                     "group": ["**/permissions/read-grants"],
-                    "importNamePattern": "(grantsWhere|listedWhere|ownDraftsAmong|channelGrantsWhere)",
+                    "importNamePattern": "(grantsWhere|listedWhere|ownDraftsAmongWhere|channelGrantsWhere)",
                     "message": "A list of entity rows builds its where with listedProductsWhere, ownDraftsWhere, boundRowsWhere or readableChannelsWhere (permissions/readable-rows), which add the request's tenant and organization to the caller's read grants. Only backend/src/permissions/ turns grants into SQL itself."
                   }
                 ]
@@ -538,7 +538,7 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "cdc-worker": "Backend cannot import CDC worker code. Communicate via the database/CDC stream.",
+                  "cdc": "Backend cannot import CDC code. Communicate via the database/CDC stream.",
                   "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend."
                 },
                 "patterns": [

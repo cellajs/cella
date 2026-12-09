@@ -3,7 +3,7 @@ import { bundleLimits } from 'shared/bundle/limits';
 import { schemaTags } from '#/core/openapi-helpers';
 import { evolutionContract } from '#/core/schema-evolution/evolution-contract';
 import { createSelectSchema, describeFields } from '#/db/utils/drizzle-schema';
-import { bundleFailures, bundlesTable, bundleVolumeStates } from '#/modules/bundle/bundle-db';
+import { bundleFailures, bundlesTable, bundleVolumeStatuses } from '#/modules/bundle/bundle-db';
 import { mockBundleResponse } from '#/modules/bundle/bundle-mocks';
 import {
   channelEntityTypeSchema,
@@ -21,11 +21,11 @@ import { auditShape, tombstoneShape } from '#/schemas/entity-base';
 /** The longest path of an entry inside a bundle's zip. */
 const bundlePathMaxLength = 1024;
 
-const bundleScopeSchema = z.object({ entityType: channelEntityTypeSchema, id: validUuidSchema, name: z.string().max(maxLength.field) });
-export type BundleScope = z.infer<typeof bundleScopeSchema>;
+const bundleChannelSchema = z.object({ entityType: channelEntityTypeSchema, id: validUuidSchema, name: z.string().max(maxLength.field) });
+export type BundleChannel = z.infer<typeof bundleChannelSchema>;
 
 const bundleVolumeSchema = z.object({
-  state: z.enum(bundleVolumeStates),
+  status: z.enum(bundleVolumeStatuses),
   fileCount: z.number().int(),
   textCount: z.number().int(),
   filesMissing: z.number().int(),
@@ -36,8 +36,8 @@ const bundleVolumeSchema = z.object({
 export type BundleVolumeState = z.infer<typeof bundleVolumeSchema>;
 
 const bundleFieldDescriptions = {
-  status: '`draft` until a volume starts, `building` while one packs, `ready` once every volume is stored, `failed` once one is not.',
-  scope: 'What was exported: the organization or one of its channels, which its creator read when the bundle was made.',
+  status: '`pending` until a volume starts, `building` while one packs, `ready` once every volume is stored, `failed` once one is not.',
+  channel: 'What was exported: the organization or one of its channels, which its creator read when the bundle was made.',
   volumes:
     'One zip each, in order: volume `n` is index `n - 1`. `bytes` is the planned size until the zip is stored, then its stored size; `failure` names why that volume failed, and `startedAt` when its start began.',
   keys: 'Object key of each started volume, by volume number.',
@@ -48,7 +48,7 @@ const bundleFieldDescriptions = {
   failure: 'Why the bundle failed; null otherwise.',
 } as const;
 
-const refinements = { scope: bundleScopeSchema, volumes: z.array(bundleVolumeSchema), keys: z.record(z.string(), z.string()) };
+const refinements = { channel: bundleChannelSchema, volumes: z.array(bundleVolumeSchema), keys: z.record(z.string(), z.string()) };
 const bundleSelectSchema = describeFields(createSelectSchema(bundlesTable, refinements), bundleFieldDescriptions);
 
 export const bundleSchema = z.object({ ...bundleSelectSchema.shape, ...auditShape, ...tombstoneShape, stx: stxBaseSchema }).openapi('Bundle', {
@@ -61,7 +61,7 @@ export const bundleSchema = z.object({ ...bundleSelectSchema.shape, ...auditShap
 const bundleCreateBodySchema = z.object({
   id: validUuidSchema,
   name: validNameSchema,
-  scope: bundleScopeSchema,
+  channel: bundleChannelSchema,
   volumeCount: z.number().int().min(1).max(bundleLimits.volumesPerBundle),
   fileCount: z
     .number()
@@ -105,14 +105,14 @@ export const bundleStartVolumeBodySchema = z.object({
 
 export const bundleUploadTargetSchema = z.object({
   tusUrl: z.string().describe("Where the browser uploads the volume's text entries with tus, one upload each."),
-  assemblyUrl: z.string().describe('The packing job that takes them: each upload names it in its `assembly_url` metadata.'),
+  assemblyUrl: z.string().describe('The Assembly that takes them: each upload names it in its `assembly_url` metadata.'),
   bundle: bundleSchema.describe('The bundle as the start left it, its volume uploading.'),
 });
 
 export const bundleDownloadBodySchema = z.object({ volume: bundleVolumeNumberSchema });
 
 export const bundleDownloadSchema = z.object({
-  url: z.string().describe('A link to the zip, valid for five minutes, that saves it under a name made from the bundle name and the volume.'),
+  url: z.string().describe('A URL to the zip, valid for five minutes, that saves it under a name made from the bundle name and the volume.'),
 });
 
 /** The packer's callback form: the Assembly status as JSON text and its signature. */

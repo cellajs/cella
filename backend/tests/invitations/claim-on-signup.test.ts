@@ -5,7 +5,7 @@ import { baseDb as db } from '#/db/db';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { createAccount } from '#/modules/user/operations/create-account';
-import { markEmailVerified } from '#/modules/user/operations/email-proof';
+import { markEmailProven } from '#/modules/user/operations/email-proof';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
 import { createOrganizationAdminUser, createTestOrganization, createTestSession } from '../helpers';
 import { createAppClient } from '../test-client';
@@ -14,7 +14,7 @@ import { createInvitation } from './helpers';
 
 const invitedEmail = 'newcomer@example.com';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'], selfRegistration: true });
+setTestConfig({ enabledAuthMethods: ['passkey'], selfRegistration: true });
 
 afterEach(async () => await clearDatabase());
 
@@ -57,9 +57,9 @@ describe('Pending invitations are claimed by an inbox proof', async () => {
   it('keeps the link of an invitation already bound to the user: the flow that bound it still holds its cookie', async () => {
     const organization = await createTestOrganization();
     const user = await createAccount({ var: { db } }, { newUser: newcomer, via: 'magic' });
-    await createInvitation({ organization, email: invitedEmail, createdBy: user.id, boundTo: user.id, token: 'invoked' });
+    await createInvitation({ organization, email: invitedEmail, createdBy: user.id, userId: user.id, token: 'invoked' });
 
-    await markEmailVerified({ var: { db } }, { userId: user.id, email: invitedEmail, via: 'magic' });
+    await markEmailProven({ var: { db } }, { userId: user.id, email: invitedEmail, via: 'magic' });
 
     expect(await tokensFor(invitedEmail)).toHaveLength(1);
   });

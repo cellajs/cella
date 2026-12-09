@@ -3,8 +3,8 @@ import { connectionHandlers, organizationConnectionHandlers } from '#/modules/co
 
 defineBackendModule({
   name: 'connections',
-  owner: 'cella',
-  scope: ['backend'],
+  maintainer: 'cella',
+  packages: ['backend'],
   description: `Connections: the institutions a tenant trusts to assert its members' identities through an SSO
     federation (SURFconext first), and the LTI platforms the app is registered at. System admins create SSO connections
     per tenant; a connection's id is the public entry key of the tenant's SSO sign-in, and its domains decide which

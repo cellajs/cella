@@ -41,7 +41,7 @@ import {
   createTestSession,
   createTestUser,
   insertOrgMembership,
-  sentMails,
+  sentEmails,
   sessionRow,
   sessionsOf,
 } from './helpers';
@@ -71,7 +71,7 @@ vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) => {
 });
 
 // The app takes both LTI roles: the round trip launches it in itself.
-setTestConfig({ enabledAuthStrategies: ['passkey', 'lti'] });
+setTestConfig({ enabledAuthMethods: ['passkey', 'lti'] });
 overrideConfig(appConfig.has, { ltiPlatform: true });
 
 /** The organization role of a person whose context role is the top one: the highest that administers nothing. */
@@ -470,7 +470,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     const embedded = await embeddedSessionOf(fetchApp, (await launch(connected)).response);
     const [{ userId }] = await db.select().from(identitiesTable).where(eq(identitiesTable.connectionId, connected.connection.id));
     await insertOrgMembership(userId, await createTestOrganization(), { role: memberRole, displayOrder: 2 });
-    const [{ id: sessionId }] = (await sessionsOf(userId)).filter(({ authStrategy }) => authStrategy === 'lti');
+    const [{ id: sessionId }] = (await sessionsOf(userId)).filter(({ authMethod }) => authMethod === 'lti');
 
     const response = await fetchApp(`/me/stream?${new URLSearchParams({ [embeddedSessionParam]: embedded.token })}`, {
       headers: { Cookie: embedded.cookie },
@@ -628,8 +628,8 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect((await fetchApp('/me', { headers: embeddedHeaders(embedded) })).status).toBe(200);
   });
 
-  // Bug: a frame keeps no device cookie: each launch counted as a new device and sent a new sign-in mail.
-  it('records no device for a launch and sends no new sign-in mail', async () => {
+  // Bug: a frame keeps no device cookie: each launch counted as a new device and sent a new sign-in email.
+  it('records no device for a launch and sends no new sign-in email', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const sub = `lms-${nanoid(6)}`;
     await launch(connected, { sub });
@@ -644,7 +644,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
       expect([redeemed.status, cookieChange(redeemed, 'device-id')]).toEqual([200, undefined]);
     }
     await new Promise((resolve) => setTimeout(resolve, 300));
-    expect(sentMails().filter(({ statics, recipient }) => statics.type === 'new-sign-in' && recipient.email === person.email)).toEqual([]);
+    expect(sentEmails().filter(({ statics, recipient }) => statics.type === 'new-sign-in' && recipient.email === person.email)).toEqual([]);
   });
 
   it('signs out of the session a request asks for and leaves the other', async () => {
@@ -1011,7 +1011,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
       platformSide.admin.sessionCookie,
     );
 
-    expect(initiation.action).toBe(`${appConfig.backendAuthUrl}/lti/login?lti_storage_target=_parent`);
+    expect(initiation.action).toBe(`${appConfig.apiAuthUrl}/lti/login?lti_storage_target=_parent`);
     expect(loginPage.headers.get('Content-Security-Policy')).toContain(`frame-ancestors ${new URL(appConfig.oauthUrl).origin}`);
     expect(put).toMatchObject({ subject: 'lti.put_data', origin: new URL(appConfig.oauthUrl).origin });
     expect(answer.action).toBe(ltiLaunchUrl());

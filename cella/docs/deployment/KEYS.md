@@ -157,7 +157,7 @@ A machine keeps the env file of its first boot, and a deploy of the release it r
 
 `pnpm cella infra rotate-secrets`, on the operator key, sets a fresh password on every database role. It also sets a fresh value for every generated secret marked `rotatable` in [description.yml](../../infra/description.yml). The running machines keep the old values in their env files until the deploy replaces them. Meanwhile the database refuses the new connections they open.
 
-`data-encryption-key` and `pii-hash-secret` encrypt or hash stored data. Neither rotates here or in the app, which holds one value of each.
+`data-encryption-key` and `pii-hash-secret`, the store name of `DATA_HASH_SECRET`, encrypt or hash stored data. Neither rotates here or in the app, which holds one value of each.
 
 A new encryption key leaves every stored TOTP secret and OAuth signing key unreadable. A new hashing secret leaves every stored IP, device and rate-limit hash unmatched. Each browser then signs in as a new device.
 

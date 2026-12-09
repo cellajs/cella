@@ -7,7 +7,7 @@ import type { TotpUser } from '#/modules/auth/flows/totps/operations/totp-budget
 import { testTotpSecret, totpCode, wrongTotpCode } from '../../../../../../tests/helpers';
 
 // In-memory limiter stores let a test arrange a day's failures.
-vi.mock('#/middlewares/rate-limiter/helpers', async (importOriginal) =>
+vi.mock('#/middlewares/rate-limiter/buckets', async (importOriginal) =>
   (await import('#/middlewares/rate-limiter/tests/memory-stores')).memoryStoresMock(importOriginal),
 );
 vi.mock('#/modules/auth/core/general/helpers/send-account-security-email', () => ({ sendAccountSecurityEmail: vi.fn() }));
@@ -29,7 +29,7 @@ function accountChecks() {
   return { user, check };
 }
 
-const lockoutMails = () => vi.mocked(sendAccountSecurityEmail).mock.calls.map(([, type, params]) => [type, params]);
+const lockoutEmails = () => vi.mocked(sendAccountSecurityEmail).mock.calls.map(([, type, params]) => [type, params]);
 
 describe('the account budget behind TOTP checks', () => {
   beforeEach(() => vi.mocked(sendAccountSecurityEmail).mockClear());
@@ -42,7 +42,7 @@ describe('the account budget behind TOTP checks', () => {
 
     for (let failure = 0; failure < 5; failure++) expect(await check(wrongTotpCode())).toBe(401);
     expect(await check(totpCode())).toBe(429);
-    expect(lockoutMails()).toEqual([['totp-lockout', { attempts: 5, duration: 60 * 30 }]]);
+    expect(lockoutEmails()).toEqual([['totp-lockout', { attempts: 5, duration: 60 * 30 }]]);
     expect((await memoryStores.get('totpAccount:slow')?.get(`userId:${user.id}`))?.consumedPoints).toBe(9);
   });
 
@@ -54,7 +54,7 @@ describe('the account budget behind TOTP checks', () => {
     await daily?.set(`userId:${user.id}`, 99, 60 * 60 * 24);
 
     expect(await check(wrongTotpCode())).toBe(401);
-    expect(lockoutMails()).toEqual([['totp-lockout', { attempts: 100, duration: 60 * 60 * 3 }]]);
+    expect(lockoutEmails()).toEqual([['totp-lockout', { attempts: 100, duration: 60 * 60 * 3 }]]);
     expect(await check(totpCode())).toBe(429);
   });
 
@@ -72,9 +72,9 @@ describe('the account budget behind TOTP checks', () => {
         vi.setSystemTime(start + batch * minutes(31));
         for (let failure = 0; failure < 5; failure++) expect(await check(wrongTotpCode())).toBe(401);
       }
-      // The 100th failure spends the hour, the day and the long budget at once: one mail names the longest block.
-      expect(lockoutMails()).toHaveLength(20);
-      expect(lockoutMails().at(-1)).toEqual(['totp-lockout', { attempts: 100, duration: 60 * 60 * 24 * 21 }]);
+      // The 100th failure spends the hour, the day and the long budget at once: one email names the longest block.
+      expect(lockoutEmails()).toHaveLength(20);
+      expect(lockoutEmails().at(-1)).toEqual(['totp-lockout', { attempts: 100, duration: 60 * 60 * 24 * 21 }]);
 
       // The day's block ends and its count starts again; the long block refuses even the right code.
       vi.setSystemTime(start + days(2));

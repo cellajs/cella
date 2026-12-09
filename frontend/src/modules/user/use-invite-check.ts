@@ -26,7 +26,7 @@ interface InviteView {
 
 const day = (date?: string | number) => (date ? new Date(date).toLocaleDateString(i18n.language, { day: 'numeric', month: 'short' }) : '');
 
-/** View of a checked address; with `held`, only addresses with no email yet are mailed, on publish. */
+/** View of a checked address; with `held`, only addresses not emailed yet get an email, on publish. */
 export const outcomeView = (outcome: InviteOutcome | undefined, t: TFunction, held?: boolean): InviteView => {
   if (outcome?.outcome === 'member') {
     // A role's own wording is the key's `context` entry in the locale

@@ -73,7 +73,7 @@ describe('otherHost', () => {
     ['a data address', 'data:image/png;base64,iVBORw0KGgo=', undefined],
     ['a blob address', 'blob:https://evil.example/0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c', undefined],
     ['a file on this computer', 'file:///C:/Users/ana/clip_image002.png', undefined],
-    ["a mail's part", 'cid:ii_lq1a2b3c0', undefined],
+    ["an email's part", 'cid:ii_lq1a2b3c0', undefined],
     ['a script', 'javascript:alert(1)', undefined],
     ['nothing', '', undefined],
   ])('names the host a browser fetches %s from', (_name, url, host) => {

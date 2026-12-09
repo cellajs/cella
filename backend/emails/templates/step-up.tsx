@@ -8,7 +8,7 @@ interface StepUpStatic {
   name: string;
 }
 
-// The code stays out of the subject and preview, which lock screens and mail lists show to anyone nearby.
+// The code stays out of the subject and preview, which lock screens and email lists show to anyone nearby.
 const codeStyle = { fontSize: '1.75rem', fontWeight: 700, letterSpacing: '0.3em', textAlign: 'center', margin: '1.5rem 0' } as const;
 
 /** The step-up code with the asking browser, country and time, for a reader talked into sharing the code. */

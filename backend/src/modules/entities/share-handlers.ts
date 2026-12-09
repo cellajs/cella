@@ -1,7 +1,7 @@
 import { OpenAPIHono, type z } from '@hono/zod-openapi';
 import type { ProductEntityType } from 'shared';
 import type { Env } from '#/core/context';
-import { publicTenantRead } from '#/db/tenant-context';
+import { publicTenantRead } from '#/db/tenant-transaction';
 import { presignSharedFilesOp } from '#/modules/attachment/operations/get-presigned-urls';
 import { readSharedRow } from '#/modules/entities/operations/read-shared-product';
 import { shareProductOp, shareTableOf, unshareProductOp } from '#/modules/entities/operations/share-product';

@@ -4,7 +4,7 @@ import type { ActorId } from '#/db/utils/ids';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
 
 /** Who can act and be named in provenance: a human user, or a service account behind an API key. */
-const actorKinds = ['user', 'service'] as const;
+const actorKinds = ['user', 'service_account'] as const;
 export type ActorKind = (typeof actorKinds)[number];
 
 /**
@@ -18,7 +18,7 @@ export const actorsTable = snakeCase.table('actors', {
   bindingsVersion: uuid().notNull().defaultRandom(),
   /** Last authenticated GET of a user, or last request of a service account; written at most every five minutes. */
   lastSeenAt: isoTimestamp(),
-  /** The user's last completed sign-in; while null, a sign-in gets the welcome redirect and no new-device notice. */
+  /** The user's last completed sign-in; while null, a sign-in gets the welcome redirect and no new-device email. */
   lastSignInAt: isoTimestamp(),
   /** A user's last active day across `active_days`; null for a service account. */
   lastActiveDay: date({ mode: 'string' }),

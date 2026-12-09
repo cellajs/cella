@@ -8,7 +8,7 @@ export type ChannelIdColumns = EntityIdColumns<ChannelEntityType, string | null>
 /** Ancestor channel IDs by type. `null` marks an intentionally unused level. */
 export type AncestorChannelIds = Partial<Record<ChannelEntityType, string | null>>;
 
-/** Tier models may carry extra fields; these are the ones the engine reads. */
+/** A frontend or backend binding may carry extra fields; these are the ones the engine reads. */
 export interface Binding {
   channelType: ChannelEntityType;
   channelId: string;

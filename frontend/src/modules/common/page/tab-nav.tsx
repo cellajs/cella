@@ -9,7 +9,7 @@ import {
   getSlotDescriptors,
   isPlacementHidden,
   type PlacementDescriptor,
-  type ResolvePlacementOptions,
+  type ResolveRowHomeOptions,
   resolvePlacementList,
   type Slot,
 } from '~/lib/placements';
@@ -29,7 +29,7 @@ export type PageTab = TabLabel & {
   activeOptions?: LinkComponentProps['activeOptions'];
 };
 
-export interface NavTabOptions extends ResolvePlacementOptions {
+export interface NavTabOptions extends ResolveRowHomeOptions {
   dataTabs?: readonly DataTab[];
   /** Shown at the end of the bar, and only on a layout where `hostsDataTabs` is true. */
   addTabControl?: ReactNode;
@@ -192,7 +192,7 @@ export function navTabRedirectTarget(
   return hidden ? resolveLandingTab(parentRouteId, options) : undefined;
 }
 
-/** @public Replace-navigates to the landing tab while `surfaces` or the channel arrangement hides the current tab. */
+/** @public Replace-navigates to the landing tab while `arrangements` or the channel arrangement hides the current tab. */
 export function useNavTabRedirect(parentRouteId: string, options: NavTabOptions = {}): void {
   const navigate = useNavigate();
   // Primitives only: the leaf match object is new on every navigation

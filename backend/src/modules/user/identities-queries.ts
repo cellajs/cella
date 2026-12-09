@@ -50,7 +50,7 @@ export const findVerifiedOAuthIdentities = async (ctx: DbContext, { userId }: { 
       lastUsedAt: identitiesTable.lastSignInAt,
     })
     .from(identitiesTable)
-    .where(and(eq(identitiesTable.userId, userId), eq(identitiesTable.kind, 'oauth'), isNotNull(identitiesTable.verifiedAt)));
+    .where(and(eq(identitiesTable.userId, userId), eq(identitiesTable.kind, 'oauth'), isNotNull(identitiesTable.provenAt)));
 
 /** The user's SSO identities that still name the connection they came through. */
 export const findSsoIdentities = async (ctx: DbContext, { userId }: { userId: string }) =>
@@ -61,7 +61,7 @@ export const findSsoIdentities = async (ctx: DbContext, { userId }: { userId: st
 
 interface InsertIdentityOpts {
   values: Pick<IdentityModel, 'userId' | 'provider' | 'subject'> &
-    Pick<InsertIdentityModel, 'kind' | 'tenantId' | 'connectionId' | 'data' | 'verifiedAt' | 'lastSignInAt'> & { email: string | null };
+    Pick<InsertIdentityModel, 'kind' | 'tenantId' | 'connectionId' | 'data' | 'provenAt' | 'lastSignInAt'> & { email: string | null };
   /** True when an inbox proof in the same flow stands for the identity, or the provider's assertion is the proof. */
   verified?: boolean;
 }
@@ -71,7 +71,7 @@ export const insertIdentity = async (ctx: DbContext, { values, verified = false 
   const now = getIsoDate();
   const [identity] = await ctx.var.db
     .insert(identitiesTable)
-    .values({ ...values, ...(verified && { verifiedAt: now, lastSignInAt: now }) })
+    .values({ ...values, ...(verified && { provenAt: now, lastSignInAt: now }) })
     .returning();
   return identity;
 };
@@ -79,7 +79,7 @@ export const insertIdentity = async (ctx: DbContext, { values, verified = false 
 interface UpdateIdentityOpts {
   id: string;
   userId?: string;
-  values: Partial<Pick<InsertIdentityModel, 'email' | 'verifiedAt' | 'lastSignInAt' | 'data' | 'connectionId'>>;
+  values: Partial<Pick<InsertIdentityModel, 'email' | 'provenAt' | 'lastSignInAt' | 'data' | 'connectionId'>>;
 }
 
 /** Writes `values` onto the identity; with `userId`, only when the identity belongs to that user. */

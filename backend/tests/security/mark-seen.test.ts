@@ -17,7 +17,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 /** `markSeen` counts only rows the caller may read: its count never confirms that a hidden row exists. */
 describe.skipIf(!isSeenTracked('attachment'))('markSeen and rows the caller cannot read', async () => {

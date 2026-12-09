@@ -69,7 +69,7 @@ const failedParts = (manifest: BundleManifest, table: string | undefined) =>
   [!manifest.dataOnly && 'document', table && 'spreadsheet row'].filter(Boolean).join(' or ');
 
 const leftOutLines = (manifest: BundleManifest) => [
-  ...manifest.skipped.map(({ entityType, reason }) =>
+  ...manifest.typesLeftOut.map(({ entityType, reason }) =>
     reason === 'forbidden'
       ? `- No ${entityType} rows: the server refused to read them.`
       : `- No ${entityType} rows: the app has no way to read all of them.`,

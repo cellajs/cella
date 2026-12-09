@@ -1,5 +1,5 @@
 import { z } from '@hono/zod-openapi';
-import { yjsHttpChunkBytes, yjsMaxServerRowIds } from '#/modules/yjs/helpers/yjs-log';
+import { yjsHttpChunkBytes, yjsMaxOutsideWriteIds } from '#/modules/yjs/helpers/yjs-log';
 import { maxLength, productEntityTypeSchema, validIdSchema, validUuidSchema } from '#/schemas';
 
 const base64urlLength = (bytes: number) => Math.ceil((bytes * 4) / 3);
@@ -46,13 +46,13 @@ export const yjsMaterializeBodySchema = z.object({
   /** The log's senders, newest first; the first who may still update the entity is credited with the write. */
   editors: z.array(validUuidSchema).min(1).max(50),
   /**
-   * Server rows merged into `description`, by id; another server row of the document refuses the write (409).
-   * Absent means none: a window that holds a server row then gets 409.
+   * Outside writes merged into `description`, by id; another outside write of the document refuses the save (409).
+   * Absent means none: a window that holds an outside write then gets 409.
    */
-  serverRowIds: z.array(z.number().int()).max(yjsMaxServerRowIds).default([]),
+  outsideWriteIds: z.array(z.number().int()).max(yjsMaxOutsideWriteIds).default([]),
 });
 
-/** The materialize body as the route parses it: `serverRowIds` defaulted. */
+/** The materialize body as the route parses it: `outsideWriteIds` defaulted. */
 export type YjsMaterializeBody = z.infer<typeof yjsMaterializeBodySchema>;
 
 /** The materialize body as the relay sends it. */

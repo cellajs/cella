@@ -9,7 +9,7 @@ import { clearRangeAnswers, sharedRangeAnswers } from './range-answers';
 
 // Each case asks what another reader, or a request the guards refuse, gets from an answer kept for one reader.
 const state = vi.hoisted(() => ({ writes: 0 }));
-vi.mock('#/db/tenant-context', async (importOriginal) => ({ ...(await importOriginal<object>()), tenantWriteCount: () => state.writes }));
+vi.mock('#/db/tenant-transaction', async (importOriginal) => ({ ...(await importOriginal<object>()), tenantWriteCount: () => state.writes }));
 
 const everyRow = [{ channelType: 'organization', channelIds: new Set(['org-1']), notIn: [] }];
 const grants: Record<string, unknown> = {

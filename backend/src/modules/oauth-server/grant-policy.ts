@@ -10,14 +10,14 @@ import { usersTable } from '#/modules/user/user-db';
 
 export type { UserGrantRefusal };
 
-interface UserGrantSubject {
+interface UserGrantRef {
   userId: string;
   clientId: string;
   tenantId: string;
 }
 
 /** Why a person's grant does not hold, or null while it does: the token endpoint and the guards ask at every use. */
-export async function grantRefusal({ userId, clientId, tenantId }: UserGrantSubject): Promise<UserGrantRefusal | null> {
+export async function grantRefusal({ userId, clientId, tenantId }: UserGrantRef): Promise<UserGrantRefusal | null> {
   // The users row, not the actors row: an actor outlives its user.
   const [person] = await baseDb
     .select({ membershipId: membershipsTable.id })
@@ -56,9 +56,9 @@ export type UsedGrantRefusal = UserGrantRefusal | 'connection_inactive';
  * `grantRefusal` for a grant in use, which also ends once its connection is disabled or deleted.
  * @param connectionId - The connection stamped on the grant; null for a sign-in through none.
  */
-export async function usedGrantRefusal(subject: UserGrantSubject, connectionId: string | null): Promise<UsedGrantRefusal | null> {
+export async function usedGrantRefusal(grant: UserGrantRef, connectionId: string | null): Promise<UsedGrantRefusal | null> {
   if (connectionId && !(await isActiveConnection({ var: { db: baseDb } }, { id: connectionId }))) return 'connection_inactive';
-  return grantRefusal(subject);
+  return grantRefusal(grant);
 }
 
 /**

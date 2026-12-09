@@ -14,9 +14,9 @@ import { log } from '#/utils/logger';
 const signedOutCookies: CookieName[] = [
   'session-step-up',
   'magic',
-  'confirm-mfa',
+  'mfa-challenge',
   'invitation',
-  ...linkTokenKinds.map((kind) => `${kind}-pending` as const),
+  ...linkTokenKinds.map((kind) => `${kind}-held` as const),
 ];
 
 /** An embedded session keeps its browser key cookie: the other frames of the partition use it. */
@@ -34,11 +34,11 @@ const deleteSignedOutCookies = (ctx: Context<Env>, embedded: boolean) => {
 export const signOutOp = async (ctx: Context<Env>) => {
   const embedded = asksForEmbeddedSession(ctx);
   if (!embedded) {
-    // A held magic link goes here; a provider connect dies with the session below: its pin serves only that session.
+    // A held magic link goes here; a provider connect dies with the session below: its connect token serves only that session.
     await dropHeldLink(ctx, 'magic');
 
-    if (getAuthCookie(ctx, 'confirm-mfa')) {
-      await spendCookieToken(ctx, 'confirm-mfa', { deleteCookie: 'after-commit' });
+    if (getAuthCookie(ctx, 'mfa-challenge')) {
+      await spendCookieToken(ctx, 'mfa-challenge', { deleteCookie: 'after-commit' });
       log.info('User mfa canceled');
 
       // A cancel from the MFA page carries no session cookie: ending the challenge is the whole sign-out.
@@ -51,9 +51,9 @@ export const signOutOp = async (ctx: Context<Env>) => {
 
   try {
     const { session } = await resolveSession(ctx, { embedded });
-    if (session.authStrategy === 'anonymous') await deleteAccounts(ctx, { userIds: [session.userId], by: session.userId });
+    if (session.authMethod === 'anonymous') await deleteAccounts(ctx, { userIds: [session.userId], by: session.userId });
     else await revokeSessions(ctx, { userId: session.userId, sessionIds: [session.id], reason: 'sign_out', by: session.userId });
-    log.info('User signed out', { userId: session.userId, anonymous: session.authStrategy === 'anonymous' });
+    log.info('User signed out', { userId: session.userId, anonymous: session.authMethod === 'anonymous' });
     await recordSecurityEvent('auth.sign_out', { outcome: 'success', actorId: session.userId, subject: { entityType: 'user', id: session.userId } });
   } catch (err) {
     // The cookies go on a refusal, which leaves no live session to end; a failed read or write keeps them.

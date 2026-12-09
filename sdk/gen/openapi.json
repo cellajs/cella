@@ -31,6 +31,10 @@
             "name": "LTI tool",
             "description": "Works only with an access token of an installed LTI tool. The request acts as its installation in the LTI contexts where it has a tab that opens, within the scopes an admin granted."
           },
+          "machineGuard": {
+            "name": "Service",
+            "description": "Works with a secret API key or an access token, no session. The request acts as the service account, or the user who gave consent, within the scopes granted."
+          },
           "orgGuard": {
             "name": "Organization",
             "description": "Requires membership in this organization or in a channel inside it. System admins also pass."
@@ -38,10 +42,6 @@
           "publicGuard": {
             "name": "Public",
             "description": "No sign-in required."
-          },
-          "serviceGuard": {
-            "name": "Service",
-            "description": "Works with a secret API key or an access token, no session. The request acts as the service account, or the user who gave consent, within the scopes granted."
           },
           "stepUpEnrollGuard": {
             "name": "Step-up: new factor",
@@ -203,6 +203,15 @@
               "duration": 3600
             }
           },
+          "machineBurstLimiter": {
+            "name": "Request burst",
+            "description": "Requests for each user or service account using an API key or access token.",
+            "policy": {
+              "mode": "limit",
+              "points": 30,
+              "duration": 1
+            }
+          },
           "magicLinkLimiter": {
             "name": "Magic links, new browser",
             "description": "Emails for each address, when the browser has never signed in to it.",
@@ -223,7 +232,7 @@
           },
           "oneClickUnsubscribeLimiter": {
             "name": "One-click unsubscribes",
-            "description": "Requests for each IP address, whatever the answer: a mail provider posts many recipients' unsubscribes from one address.",
+            "description": "Requests for each IP address, whatever the answer: an email provider posts many recipients' unsubscribes from one address.",
             "policy": {
               "mode": "limit",
               "points": 1000,
@@ -284,15 +293,6 @@
               "duration": 1800
             }
           },
-          "serviceBurstLimiter": {
-            "name": "Request burst",
-            "description": "Requests for each user or service account using an API key or access token.",
-            "policy": {
-              "mode": "limit",
-              "points": 30,
-              "duration": 1
-            }
-          },
           "shareLinkLimiter": {
             "name": "Unknown share links",
             "description": "Share links that name nothing, for each IP address.",
@@ -304,8 +304,8 @@
             }
           },
           "spamLimiter": {
-            "name": "Requests that send mail",
-            "description": "Requests that send mail for each user, or for each IP address when not signed in, however many addresses one mails. A failed request does not count.",
+            "name": "Requests that send email",
+            "description": "Requests that send email for each user, or for each IP address when not signed in, however many addresses one emails. A failed request does not count.",
             "policy": {
               "mode": "success",
               "points": 10,
@@ -381,8 +381,8 @@
         }
       },
       {
-        "key": "x-tool",
-        "id": "xTool",
+        "key": "x-mcp-tool",
+        "id": "xMcpTool",
         "description": "MCP tool registration metadata",
         "required": false,
         "kind": "metadata"
@@ -394,12 +394,12 @@
     {
       "name": "cella",
       "description": "Core modules provided by the template.",
-      "x-kind": "owner"
+      "x-kind": "maintainer"
     },
     {
       "name": "app",
       "description": "Application-specific modules.",
-      "x-kind": "owner"
+      "x-kind": "maintainer"
     },
     {
       "name": "data",
@@ -439,7 +439,7 @@
     },
     {
       "name": "activities",
-      "description": "Audit log entries written by the CDC worker: each create, update and delete of a tracked row, with who wrote it, and the security events the API records, such as sign-ins and refused requests. Activities provide an audit trail and can be extended for webhook delivery.",
+      "description": "Audit entries written by CDC: each create, update and delete of a tracked row, with who wrote it, and the security events the API records, such as sign-ins and refused requests. Activities provide an audit trail and can be extended for webhook delivery.",
       "x-parent": "cella",
       "x-kind": "hidden"
     },
@@ -463,13 +463,13 @@
     },
     {
       "name": "bundles",
-      "description": "Endpoints for exports: zips of what a member exported, which only they read and download for a few days. The browser composes the entries; Transloadit fetches the files by signed links, takes the text entries by upload and stores each zip in the private bucket: no file passes through the API.",
+      "description": "Endpoints for exports: zips of what a member exported, which only they read and download for a few days. The browser composes the entries; Transloadit fetches the files by signed URLs, takes the text entries by upload and stores each zip in the private bucket: no file passes through the API.",
       "x-parent": "cella",
       "x-kind": "module"
     },
     {
       "name": "entities",
-      "description": "Endpoints that operate across multiple entity types, such as users and organizations. Entities are identifiable domain objects that may be contextual, hierarchical (with parent/child relations), or actor-like. These routes check slug availability and serve the stream and its catchup, which tell a signed-in client about changes to the entities it may read and send it signals about the rest.",
+      "description": "Endpoints that operate across multiple entity types, such as users and organizations. Entities are identifiable domain objects that may be contextual, hierarchical (with parent/child relations), or actor-like. These routes check whether a slug is free and serve the stream and its catchup, which tell a signed-in client about changes to the entities it may read and send it signals about the rest.",
       "x-parent": "cella",
       "x-kind": "module"
     },
@@ -480,7 +480,7 @@
       "x-kind": "module"
     },
     {
-      "name": "links",
+      "name": "share-links",
       "description": "Share links: a 12-character `/{code}` opens the one product row shared under it, and `/{code}/a7` adds a label that names the row. The routes serve the unfurl of the row's visitor view, which sends a browser on to the share's page in the app.",
       "x-parent": "cella",
       "x-kind": "module"
@@ -493,13 +493,13 @@
     },
     {
       "name": "mcp",
-      "description": "Endpoints exposing the AI capability layer, which is a server-side MCP tool registry surfaced to external clients through a Model Context Protocol (MCP) endpoint. It ships no LLM transport or agent of its own; apps build AI features and agent products (such as chat) on top, reusing the same MCP tool registry.",
+      "description": "Endpoints exposing the AI capability layer, which is a server-side MCP tool registry exposed to external clients through a Model Context Protocol (MCP) endpoint. It ships no LLM transport or agent of its own; apps build AI features and agent products (such as chat) on top, reusing the same MCP tool registry.",
       "x-parent": "cella",
       "x-kind": "module"
     },
     {
       "name": "me",
-      "description": "Endpoints scoped to the current user, meaning the user associated with the active session making the request. The users endpoints read other users; me endpoints act exclusively on the current user and follow a different authorization flow.",
+      "description": "Endpoints for the current user, meaning the user associated with the active session making the request. The users endpoints read other users; me endpoints act exclusively on the current user and follow a different authorization flow.",
       "x-parent": "cella",
       "x-kind": "module"
     },
@@ -529,13 +529,13 @@
     },
     {
       "name": "organizations",
-      "description": "Endpoints for managing organizations, which are core channel entities and the highest ancestor in the entity hierarchy. Organizations define access boundaries and are typically the primary scope for permissions and resource management.",
+      "description": "Endpoints for managing organizations, which are core channel entities and the highest ancestor in the entity hierarchy. Organizations define access boundaries and are typically the primary unit of permissions and resource management.",
       "x-parent": "cella",
       "x-kind": "module"
     },
     {
       "name": "push",
-      "description": "Web Push delivery for the notification inbox: per-device subscriptions, VAPID key exposure and the sender that turns fresh notification rows into pushes for offline subscribers. Dormant unless has.push is on and the deployment carries VAPID keys and a subject that web-push accepts.",
+      "description": "Web Push delivery for the notification inbox: per-device subscriptions, VAPID key exposure and the sender that turns fresh notification rows into pushes for subscribers without an open stream. Dormant unless has.push is on and the deployment carries VAPID keys and a subject that web-push accepts.",
       "x-parent": "cella",
       "x-kind": "module"
     },
@@ -553,7 +553,7 @@
     },
     {
       "name": "service-accounts",
-      "description": "Machine actors and their API keys. A service account is the actor an API key runs as: bound to the organization at a role, disabled rather than deleted, named in provenance like a user. Keys are opaque secrets shown once; a key may narrow what its account can do through scopes, never widen it.",
+      "description": "Machine actors and their API keys. A service account is the actor an API key runs as: bound to the organization at a role, disabled, never deleted, named in provenance like a user. Keys are opaque secrets shown once; a key may narrow what its account can do through scopes, never widen it.",
       "x-parent": "cella",
       "x-kind": "module"
     },
@@ -577,13 +577,13 @@
     },
     {
       "name": "users",
-      "description": "Endpoints for reading other users: the users the requesting user's roles let it see, or every user for a system admin. Unlike channel entities such as organizations, a user is a global entity that is not scoped to an organization. Administrative operations on users are system endpoints.",
+      "description": "Endpoints for reading other users: the users the requesting user's roles let it see, or every user for a system admin. Unlike channel entities such as organizations, a user is a global entity that belongs to no organization. Administrative operations on users are system endpoints.",
       "x-parent": "cella",
       "x-kind": "module"
     },
     {
       "name": "yjs",
-      "description": "Endpoints for Yjs collaborative editing support: a short-lived token per entity for the Yjs relay worker, and pull and push routes that sync a document through the API while the relay is out of reach. The relay's materialize route, which writes a compacted collaborative document to its entity, is served on the internal listener only.",
+      "description": "Endpoints for Yjs collaborative editing support: a short-lived token per entity for the Yjs relay, and pull and push routes that carry a document's updates through the API while the relay is out of reach. The relay's materialize route, which saves the merged collaborative document to its entity, is served on the internal listener only.",
       "x-parent": "cella",
       "x-kind": "module"
     }
@@ -1783,7 +1783,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -1837,7 +1837,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -1898,7 +1898,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -2161,7 +2161,7 @@
         },
         "x-tags": ["embedded", "entities", "cella"]
       },
-      "MeAuthData": {
+      "MeAuth": {
         "type": "object",
         "properties": {
           "oauthIdentities": {
@@ -2326,7 +2326,7 @@
                   "type": ["string", "null"],
                   "maxLength": 255
                 },
-                "authStrategy": {
+                "authMethod": {
                   "type": "string",
                   "enum": ["github", "google", "microsoft", "passkey", "totp", "email", "magic", "anonymous", "lti", "surfconext"]
                 },
@@ -2391,7 +2391,7 @@
                 "deviceType",
                 "deviceOs",
                 "browser",
-                "authStrategy",
+                "authMethod",
                 "connectionId",
                 "ipHash",
                 "ipSubnetHash",
@@ -2477,7 +2477,7 @@
               "deviceType": "desktop",
               "deviceOs": "macOS",
               "browser": "Edge",
-              "authStrategy": "passkey",
+              "authMethod": "passkey",
               "connectionId": null,
               "ipHash": null,
               "ipSubnetHash": null,
@@ -2595,7 +2595,7 @@
           "lastSeenAt",
           "lastSignInAt"
         ],
-        "description": "A full user account: profile, preferences such as language and newsletter, the MFA setting, whether it is anonymous, and activity timestamps. Returned to the user themselves and to system admins; other users see the `UserBase` fields.",
+        "description": "A full user account: profile, preferences such as language and newsletter, the MFA setting, whether it is anonymous, and its last-seen and sign-in times. Returned to the user themselves and to system admins; other users see the `UserBase` fields.",
         "example": {
           "id": "3c6f6c47-89c3-4946-870e-f4ee338ae389",
           "entityType": "user",
@@ -2680,7 +2680,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -2734,7 +2734,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -2795,7 +2795,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -2815,10 +2815,10 @@
           },
           "status": {
             "type": "string",
-            "enum": ["draft", "building", "ready", "failed"],
-            "description": "`draft` until a volume starts, `building` while one packs, `ready` once every volume is stored, `failed` once one is not."
+            "enum": ["pending", "building", "ready", "failed"],
+            "description": "`pending` until a volume starts, `building` while one packs, `ready` once every volume is stored, `failed` once one is not."
           },
-          "scope": {
+          "channel": {
             "type": "object",
             "properties": {
               "entityType": {
@@ -2842,7 +2842,7 @@
             "items": {
               "type": "object",
               "properties": {
-                "state": {
+                "status": {
                   "type": "string",
                   "enum": ["pending", "starting", "uploading", "stored", "failed"]
                 },
@@ -2866,7 +2866,7 @@
                   "type": ["string", "null"]
                 }
               },
-              "required": ["state", "fileCount", "textCount", "filesMissing", "bytes", "failure", "startedAt"]
+              "required": ["status", "fileCount", "textCount", "filesMissing", "bytes", "failure", "startedAt"]
             },
             "description": "One zip each, in order: volume `n` is index `n - 1`. `bytes` is the planned size until the zip is stored, then its stored size; `failure` names why that volume failed, and `startedAt` when its start began."
           },
@@ -2930,7 +2930,7 @@
           "deletedBy",
           "seq",
           "status",
-          "scope",
+          "channel",
           "volumes",
           "bucketName",
           "keys",
@@ -2975,14 +2975,14 @@
           "seq": 206,
           "organizationId": "14f5eee7-9e4b-49d6-89cc-ed86f7025285",
           "status": "ready",
-          "scope": {
+          "channel": {
             "entityType": "organization",
             "id": "14f5eee7-9e4b-49d6-89cc-ed86f7025285",
             "name": "Corwin - Huels"
           },
           "volumes": [
             {
-              "state": "stored",
+              "status": "stored",
               "fileCount": 29,
               "textCount": 12,
               "filesMissing": 0,
@@ -3040,7 +3040,7 @@
                 },
                 "seq": {
                   "type": ["integer", "null"],
-                  "description": "Org-sequence position (one order per organization, shared across product entity types); null on a delete and on a move-out whose row has left its table"
+                  "description": "Sequence value (one order per organization, shared across product entity types); null on a delete and on a move-out whose row has left its table"
                 },
                 "stx": {
                   "anyOf": [
@@ -3072,7 +3072,7 @@
               },
               "required": ["subjectId", "seq", "stx", "actorId"]
             },
-            "description": "The rows the receiver may read, in commit order; their sequence positions need not be contiguous, since rows of other paths interleave"
+            "description": "The rows the subscriber may read, in commit order; their sequence values need not be contiguous, since rows of other paths interleave"
           },
           "overflow": {
             "type": ["object", "null"],
@@ -3126,7 +3126,7 @@
           }
         },
         "required": ["action", "productType", "organizationId", "tenantId", "channelId", "path", "rows", "overflow", "spreadWindow", "propagation"],
-        "description": "A live change of product rows, naming each row with its sequence position and the write that changed it, but not their content. It arrives as a `change` event on `/me/stream`; the client then fetches the changed rows through the regular API.",
+        "description": "A live change of product rows, naming each row with its sequence value and the write that changed it, but not their content. It arrives as a `change` event on `/me/stream`; the client then fetches the changed rows through the regular API.",
         "example": {
           "action": "update",
           "productType": "attachment",
@@ -3167,7 +3167,7 @@
           },
           "version": {
             "type": "integer",
-            "description": "A versioned signal's version on its organization after the change it is about, as catchup returns it; absent on any other signal, from a worker of an earlier release and on a change delivered again"
+            "description": "A versioned signal's version on its organization after the change it is about, as catchup returns it; absent on any other signal, from CDC of an earlier release and on a change delivered again"
           },
           "requestId": {
             "type": "string",
@@ -3382,7 +3382,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -3433,7 +3433,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -3587,7 +3587,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -3638,7 +3638,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -3832,7 +3832,7 @@
               },
               "kind": {
                 "type": "string",
-                "enum": ["service"]
+                "enum": ["service_account"]
               },
               "slug": {
                 "type": "null"
@@ -4000,7 +4000,7 @@
           "outcome": {
             "type": "string",
             "enum": ["invite", "resend", "add", "member", "declined"],
-            "description": "`invite`: a new invitation. `resend`: the channel invited it before, and the invitation goes out again unless the tenant mailed the address within the day. `add`: a member of the organization, added to the channel at once. `member`: already a member, left out. `declined`: the invitee declined, and the address cannot be invited again before the sweep removes the invitation, `retention.declinedInvitationHoldDays` after the decline."
+            "description": "`invite`: a new invitation. `resend`: the channel invited it before, and the invitation goes out again unless the tenant emailed the address within the day. `add`: a member of the organization, added to the channel at once. `member`: already a member, left out. `declined`: the invitee declined, and the address cannot be invited again before the sweep removes the invitation, `retention.declinedInvitationHoldDays` after the decline."
           },
           "invitedAt": {
             "type": "string"
@@ -4097,7 +4097,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -4151,7 +4151,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -4360,7 +4360,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -4414,7 +4414,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -4873,7 +4873,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -4927,7 +4927,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -5072,7 +5072,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -5267,7 +5267,7 @@
                         "enum": ["unlimited"]
                       }
                     ],
-                    "description": "Max invitation mails per day the tenant sends, new and resent alike"
+                    "description": "Max invitation emails per day the tenant sends, new and resent alike"
                   }
                 },
                 "required": ["apiPointsPerHour", "invitationEmailsPerDay"]
@@ -5279,7 +5279,7 @@
             },
             "required": ["quotas", "rateLimits", "allowUnregisteredClients"]
           },
-          "authStrategies": {
+          "authMethods": {
             "type": "array",
             "items": {
               "type": "string",
@@ -5327,7 +5327,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -5381,7 +5381,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -5426,7 +5426,7 @@
           "statusChangedAt",
           "expiresAt",
           "restrictions",
-          "authStrategies",
+          "authMethods",
           "createdAt",
           "createdBy",
           "updatedAt",
@@ -5457,7 +5457,7 @@
             },
             "allowUnregisteredClients": false
           },
-          "authStrategies": [],
+          "authMethods": [],
           "createdBy": {
             "id": "75b8af80-b170-4f44-867f-4d401a4d1e6a",
             "kind": "user",
@@ -5628,7 +5628,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -5682,7 +5682,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": ["service"]
+                    "enum": ["service_account"]
                   },
                   "slug": {
                     "type": "null"
@@ -5765,14 +5765,14 @@
         "x-enabled-by": {
           "product": "attachment"
         },
-        "x-tool": {
+        "x-mcp-tool": {
           "description": "List attachments of the organization with optional search, sorting and paging. Returns metadata and the description as text.",
           "approvalRequired": false,
           "entity": "attachment"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
         "x-cache": ["sharedRangeAnswers"],
-        "x-rate-limiter": ["serviceBurstLimiter", "readLimiter"],
+        "x-rate-limiter": ["machineBurstLimiter", "readLimiter"],
         "parameters": [
           {
             "schema": {
@@ -5841,10 +5841,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Range read for sync: return the rows stamped after this sequence position. Requires untilSeq."
+              "description": "Range read for sync: return the rows stamped after this sequence value. Requires untilSeq."
             },
             "required": false,
-            "description": "Range read for sync: return the rows stamped after this sequence position. Requires untilSeq.",
+            "description": "Range read for sync: return the rows stamped after this sequence value. Requires untilSeq.",
             "name": "afterSeq",
             "in": "query"
           },
@@ -5852,10 +5852,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Range read for sync: the last sequence position to return. Requires afterSeq."
+              "description": "Range read for sync: the last sequence value to return. Requires afterSeq."
             },
             "required": false,
-            "description": "Range read for sync: the last sequence position to return. Requires afterSeq.",
+            "description": "Range read for sync: the last sequence value to return. Requires afterSeq.",
             "name": "untilSeq",
             "in": "query"
           },
@@ -6113,12 +6113,12 @@
         "operationId": "presignAttachmentUrls",
         "tags": ["attachments", "cella", "product"],
         "summary": "Get presigned URLs",
-        "description": "Signs download URLs for up to 50 private attachment files in one call, referenced by id + variant. Missing and denied ids come back in a uniform rejectedIds list (no 403/404 split), and the call succeeds even when every item is rejected. Public files should use the public CDN URL directly. Requires organization context.",
+        "description": "Signs download URLs for up to 50 private attachment files in one call, referenced by id + variant. Missing and denied ids come back in a uniform refusedIds list (no 403/404 split), and the call succeeds even when every item is refused. Public files should use the public CDN URL directly. Requires organization context.",
         "x-enabled-by": {
           "product": "attachment"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["serviceBurstLimiter", "presignedUrlLimiter"],
+        "x-rate-limiter": ["machineBurstLimiter", "presignedUrlLimiter"],
         "parameters": [
           {
             "schema": {
@@ -6198,7 +6198,7 @@
                       "url": "https://attachments.s3.nl-ams.scw.cloud/uploads/3rrfeu660ozr0yjbednvd5gs/victoriously.mp4?X-Amz-Signature=…"
                     }
                   ],
-                  "rejectedIds": []
+                  "refusedIds": []
                 },
                 "schema": {
                   "type": "object",
@@ -6223,14 +6223,14 @@
                         "required": ["attachmentId", "variant", "url"]
                       }
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
-                      "description": "Identifiers of items that could not be processed"
+                      "description": "Ids the batch refused"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -6238,10 +6238,10 @@
                           "type": "string"
                         }
                       },
-                      "description": "Map of reason code to rejected item IDs"
+                      "description": "Map of reason code to refused ids"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -6337,13 +6337,13 @@
         "x-enabled-by": {
           "product": "attachment"
         },
-        "x-tool": {
+        "x-mcp-tool": {
           "description": "Read one attachment: its metadata and the description as text.",
           "approvalRequired": false,
           "entity": "attachment"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["serviceBurstLimiter", "readLimiter"],
+        "x-rate-limiter": ["machineBurstLimiter", "readLimiter"],
         "responses": {
           "200": {
             "description": "Attachment",
@@ -6451,13 +6451,13 @@
         "x-enabled-by": {
           "product": "attachment"
         },
-        "x-tool": {
+        "x-mcp-tool": {
           "description": "Rename an attachment or replace its description.",
           "approvalRequired": true,
           "entity": "attachment"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["serviceBurstLimiter", "pointsLimiter"],
+        "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
         "requestBody": {
           "required": true,
           "content": {
@@ -6566,7 +6566,7 @@
           "product": "attachment"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["serviceBurstLimiter", "pointsLimiter"],
+        "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
         "parameters": [
           {
             "schema": {
@@ -6684,7 +6684,7 @@
         },
         "responses": {
           "200": {
-            "description": "Nothing created\n\nThis request inserted no row. The body returns the rows an earlier attempt created (an idempotent replay) and lists the ids it rejected.",
+            "description": "Nothing created\n\nThis request inserted no row. The body returns the rows an earlier attempt created (an idempotent replay) and lists the ids it refused.",
             "content": {
               "application/json": {
                 "example": {
@@ -6782,7 +6782,7 @@
                       "organizationId": "044316a1-c906-4c0e-9632-932306ebef5b"
                     }
                   ],
-                  "rejectedIds": []
+                  "refusedIds": []
                 },
                 "schema": {
                   "type": "object",
@@ -6793,14 +6793,14 @@
                         "$ref": "#/components/schemas/Attachment"
                       }
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
-                      "description": "Identifiers of items that could not be processed"
+                      "description": "Ids the batch refused"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -6808,10 +6808,10 @@
                           "type": "string"
                         }
                       },
-                      "description": "Map of reason code to rejected item IDs"
+                      "description": "Map of reason code to refused ids"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -6915,7 +6915,7 @@
                       "organizationId": "044316a1-c906-4c0e-9632-932306ebef5b"
                     }
                   ],
-                  "rejectedIds": []
+                  "refusedIds": []
                 },
                 "schema": {
                   "type": "object",
@@ -6926,14 +6926,14 @@
                         "$ref": "#/components/schemas/Attachment"
                       }
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
-                      "description": "Identifiers of items that could not be processed"
+                      "description": "Ids the batch refused"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -6941,10 +6941,10 @@
                           "type": "string"
                         }
                       },
-                      "description": "Map of reason code to rejected item IDs"
+                      "description": "Map of reason code to refused ids"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -6989,17 +6989,17 @@
         "operationId": "batchUpdateAttachments",
         "tags": ["attachments", "cella", "product"],
         "summary": "Update attachments",
-        "description": "Updates up to 50 attachments in one transaction. A row the caller may not update is listed in `rejectedIds`, and a row whose ops change nothing is answered as stored. Takes no `If-Match`: send a conditional update to the single route.",
+        "description": "Updates up to 50 attachments in one transaction. A row the caller may not update is listed in `refusedIds`, and a row whose ops change nothing is answered as stored. Takes no `If-Match`: send a conditional update to the single route.",
         "x-enabled-by": {
           "product": "attachment"
         },
-        "x-tool": {
+        "x-mcp-tool": {
           "description": "Rename several attachments in one call, each with its own ops.",
           "approvalRequired": true,
           "entity": "attachment"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["serviceBurstLimiter", "pointsLimiter"],
+        "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
         "parameters": [
           {
             "schema": {
@@ -7169,7 +7169,7 @@
                       "organizationId": "044316a1-c906-4c0e-9632-932306ebef5b"
                     }
                   ],
-                  "rejectedIds": []
+                  "refusedIds": []
                 },
                 "schema": {
                   "type": "object",
@@ -7180,14 +7180,14 @@
                         "$ref": "#/components/schemas/Attachment"
                       }
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
-                      "description": "Identifiers of items that could not be processed"
+                      "description": "Ids the batch refused"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -7195,10 +7195,10 @@
                           "type": "string"
                         }
                       },
-                      "description": "Map of reason code to rejected item IDs"
+                      "description": "Map of reason code to refused ids"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -7286,7 +7286,7 @@
           "product": "attachment"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["serviceBurstLimiter", "pointsLimiter"],
+        "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
         "requestBody": {
           "required": true,
           "content": {
@@ -7394,13 +7394,13 @@
         "x-enabled-by": {
           "product": "attachment"
         },
-        "x-tool": {
+        "x-mcp-tool": {
           "description": "Delete attachments by id. Their stored files are kept for the deleted-items period, then deleted with the rows.",
           "approvalRequired": true,
           "entity": "attachment"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["serviceBurstLimiter", "pointsLimiter"],
+        "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
         "parameters": [
           {
             "schema": {
@@ -7479,14 +7479,14 @@
                       "items": {},
                       "maxItems": 0
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
-                      "description": "Identifiers of items that could not be processed"
+                      "description": "Ids the batch refused"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -7494,10 +7494,10 @@
                           "type": "string"
                         }
                       },
-                      "description": "Map of reason code to rejected item IDs"
+                      "description": "Map of reason code to refused ids"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -7585,7 +7585,7 @@
           "product": "attachment"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["serviceBurstLimiter", "pointsLimiter"],
+        "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
         "requestBody": {
           "required": true,
           "content": {
@@ -7734,7 +7734,7 @@
           "product": "attachment"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["serviceBurstLimiter", "pointsLimiter"],
+        "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
         "requestBody": {
           "required": true,
           "content": {
@@ -7914,7 +7914,7 @@
         "operationId": "presignAttachmentShareUrls",
         "tags": ["attachments", "cella", "product"],
         "summary": "Get presigned URLs of a shared attachment",
-        "description": "Signs download URLs for up to 50 files of the attachment a share code opens: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in rejectedIds. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no public read answer the same 404, byte for byte.",
+        "description": "Signs download URLs for up to 50 files of the attachment a share code opens: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in refusedIds. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no public read answer the same 404, byte for byte.",
         "x-enabled-by": {
           "product": "attachment"
         },
@@ -7997,14 +7997,14 @@
                         "required": ["attachmentId", "variant", "url"]
                       }
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
-                      "description": "Identifiers of items that could not be processed"
+                      "description": "Ids the batch refused"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -8012,10 +8012,10 @@
                           "type": "string"
                         }
                       },
-                      "description": "Map of reason code to rejected item IDs"
+                      "description": "Map of reason code to refused ids"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -8158,12 +8158,12 @@
         }
       }
     },
-    "/auth/pending-mfa": {
+    "/auth/mfa-challenge": {
       "get": {
         "security": [],
-        "operationId": "getPendingMfa",
+        "operationId": "getMfaChallenge",
         "tags": ["auth", "cella"],
-        "summary": "Get pending MFA challenge",
+        "summary": "Get MFA challenge",
         "description": "For the MFA challenge a sign-in left in this browser: the address of the account it completes, so the MFA page can name it in any browser.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -8199,10 +8199,10 @@
     "/auth/invoke-token/{kind}/{token}": {
       "get": {
         "security": [],
-        "operationId": "invokeToken",
+        "operationId": "openLinkToken",
         "tags": ["auth", "cella"],
-        "summary": "Redeem a link token",
-        "description": "Opens an emailed link of a link-carried token kind and redirects to the app. A magic link signs in once, in the browser that asked for it. An invitation or a provider address verification is held in this browser for its confirm page, which redeems it (`redeemLinkToken`), so a mail scanner that fetches the link uses up nothing; one this browser redeemed before goes on at once.",
+        "summary": "Open a link token",
+        "description": "Opens an emailed link of a link-carried token kind and redirects to the app. A magic link signs in once, in the browser that asked for it. An invitation or a provider address verification is held in this browser for its confirm page, which redeems it (`redeemLinkToken`), so an email scanner that fetches the link uses up nothing; one this browser redeemed before goes on at once.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["tokenLimiter"],
         "parameters": [
@@ -8313,10 +8313,10 @@
     "/auth/token/{kind}/{id}": {
       "get": {
         "security": [],
-        "operationId": "getTokenData",
+        "operationId": "getRedeemedLink",
         "tags": ["auth", "cella"],
-        "summary": "Get token data",
-        "description": "Gets basic data of the token held in the single-use token session: its address, the sender of an invitation and, for a membership invitation, what it grants. It answers only while the session is valid.",
+        "summary": "Get redeemed link",
+        "description": "Gets basic data of the token held in the single-use token session: its address, the sender of an invitation and, for a membership invitation, what it assigns. It answers only while the session is valid.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["tokenLimiter"],
         "parameters": [
@@ -8426,7 +8426,7 @@
         "operationId": "acceptInvitationToken",
         "tags": ["auth", "cella"],
         "summary": "Accept invitation token as current user",
-        "description": "Accepts the membership invitation held in the single-use token session as the signed-in user, who must hold the invited address. An account on another address first confirms it (`confirmInvitationAddress`); until then the answer is 403 `invitation_address_unproven`. An account without a proven address accepts none (403 `anonymous_account`). Only an invitation not yet bound to another user can be accepted this way.",
+        "description": "Accepts the membership invitation held in the single-use token session as the signed-in user, who must hold the invited address. An account on another address first confirms it (`confirmInvitationAddress`); until then the answer is 403 `invitation_address_unproven`. An account without a proven address accepts none (403 `anonymous_account`). Only an invitation not yet claimed by another user can be accepted this way.",
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["tokenLimiter"],
         "responses": {
@@ -8471,12 +8471,12 @@
         "operationId": "confirmInvitationAddress",
         "tags": ["auth", "cella"],
         "summary": "Confirm the invited address",
-        "description": "Mails the address the invitation in the single-use token session went to a new link, bound to the signed-in account. The new link replaces the older ones; opened from that inbox, it lets the account accept, and the address stays off the account. An account without a proven address binds none (403 `anonymous_account`).",
+        "description": "Emails the address the invitation in the single-use token session went to a new link for the signed-in account. The new link replaces the older ones; opened from that inbox, it lets the account accept, and the address stays off the account. An account without a proven address claims none (403 `anonymous_account`).",
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["spamLimiter"],
         "responses": {
           "204": {
-            "description": "Confirmation link sent\n\nA new link, bound to the signed-in account, went to the invited address. Every older link stops working."
+            "description": "Confirmation link sent\n\nA new link for the signed-in account went to the invited address. Every older link stops working."
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -8582,7 +8582,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MeAuthData"
+                  "$ref": "#/components/schemas/MeAuth"
                 }
               }
             }
@@ -8736,7 +8736,7 @@
                             "type": ["string", "null"],
                             "maxLength": 255
                           },
-                          "authStrategy": {
+                          "authMethod": {
                             "type": "string",
                             "enum": ["github", "google", "microsoft", "passkey", "totp", "email", "magic", "anonymous", "lti", "surfconext"]
                           },
@@ -8794,7 +8794,7 @@
                           "deviceType",
                           "deviceOs",
                           "browser",
-                          "authStrategy",
+                          "authMethod",
                           "connectionId",
                           "ipHash",
                           "ipSubnetHash",
@@ -8810,14 +8810,14 @@
                         ]
                       }
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
-                      "description": "Identifiers of items that could not be processed"
+                      "description": "Ids the batch refused"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -8825,10 +8825,10 @@
                           "type": "string"
                         }
                       },
-                      "description": "Map of reason code to rejected item IDs"
+                      "description": "Map of reason code to refused ids"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -8864,7 +8864,7 @@
         "operationId": "revokeUserSessions",
         "tags": ["auth", "cella"],
         "summary": "Sign a user out everywhere",
-        "description": "Ends every session of the user and every app they consented to, for a person locked out or whose account is compromised. The rows stay revoked for their sessions list, every stream bound to them closes, and the person is mailed. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.",
+        "description": "Ends every session of the user and every app they consented to, for a person locked out or whose account is compromised. The rows stay revoked for their sessions list, every stream they hold closes, and the person is emailed. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -8924,7 +8924,7 @@
         "operationId": "removeUserFactor",
         "tags": ["auth", "cella"],
         "summary": "Remove a user's lost factor",
-        "description": "Removes every passkey, or the authenticator app, of the user, for a person who lost them. When MFA is on and a required method is now gone, MFA turns off. The person is mailed about the removal, and about MFA when it turned off. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.",
+        "description": "Removes every passkey, or the authenticator app, of the user, for a person who lost them. When MFA is on and a required method is now gone, MFA turns off. The person is emailed about the removal, and about MFA when it turned off. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -8993,9 +8993,9 @@
         "operationId": "sendMagicLink",
         "tags": ["auth", "cella"],
         "summary": "Send magic link",
-        "description": "Sends a magic link sign-in email to the specified address. Returns 204 whether or not the address has an account. An account whose organization requires its institution's sign-in gets a mail pointing there; only a browser that signed in to that account gets 403 `sso_required` instead.",
+        "description": "Sends a magic link sign-in email to the specified address. Returns 204 whether or not the address has an account. An account whose organization requires its institution's sign-in gets an email pointing there; only a browser that signed in to that account gets 403 `sso_required` instead.",
         "x-enabled-by": {
-          "strategy": "magic"
+          "authMethod": "magic"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["magicLinkLimiter", "recognizedMagicLinkLimiter", "spamLimiter"],
@@ -9024,7 +9024,7 @@
         },
         "responses": {
           "204": {
-            "description": "Accepted\n\nThe same answer whether a sign-in link, a pointer to the institution's sign-in or nothing was mailed, so it does not tell whether the address has an account."
+            "description": "Accepted\n\nThe same answer whether a sign-in link, a pointer to the institution's sign-in or nothing was emailed, so it does not tell whether the address has an account."
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -9044,15 +9044,15 @@
         }
       }
     },
-    "/auth/pending-magic-link": {
+    "/auth/held-magic-link": {
       "get": {
         "security": [],
-        "operationId": "getPendingMagicLink",
+        "operationId": "getHeldMagicLink",
         "tags": ["auth", "cella"],
-        "summary": "Get pending magic link",
+        "summary": "Get held magic link",
         "description": "For a magic link opened in a browser that did not request it: the address it signs in, so the holder can recognize the account before confirming.",
         "x-enabled-by": {
-          "strategy": "magic"
+          "authMethod": "magic"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["tokenLimiter"],
@@ -9093,7 +9093,7 @@
         "summary": "Confirm magic link",
         "description": "Signs in with the magic link this browser holds, confirmed from the app page. A form post from the app origin; redirects like opening the link.",
         "x-enabled-by": {
-          "strategy": "magic"
+          "authMethod": "magic"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["tokenLimiter"],
@@ -9142,7 +9142,7 @@
         "summary": "Generate TOTP key",
         "description": "Generates a new TOTP key for current user and returns a provisioning URI and Base32 manual key.",
         "x-enabled-by": {
-          "strategy": "totp"
+          "authMethod": "totp"
         },
         "x-guard": ["userGuard", "stepUpEnrollGuard"],
         "x-rate-limiter": ["pointsLimiter"],
@@ -9200,7 +9200,7 @@
         "summary": "Set TOTP",
         "description": "Confirms TOTP setup by verifying a code from the authenticator app for the first time. On success, TOTP is registered for current user.",
         "x-enabled-by": {
-          "strategy": "totp"
+          "authMethod": "totp"
         },
         "x-guard": ["userGuard", "stepUpEnrollGuard"],
         "x-rate-limiter": ["pointsLimiter"],
@@ -9288,7 +9288,7 @@
         "summary": "Verify TOTP",
         "description": "Validates the TOTP code and completes TOTP based authentication.",
         "x-enabled-by": {
-          "strategy": "totp"
+          "authMethod": "totp"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["totpVerificationLimiter"],
@@ -9359,7 +9359,7 @@
         "summary": "Create passkey",
         "description": "Register a passkey for passwordless authentication by verifying a signed challenge and linking it to the current user. Multiple passkeys can be created for different devices/browsers.",
         "x-enabled-by": {
-          "strategy": "passkey"
+          "authMethod": "passkey"
         },
         "x-guard": ["userGuard", "stepUpEnrollGuard"],
         "x-rate-limiter": ["pointsLimiter"],
@@ -9581,9 +9581,9 @@
         "operationId": "generatePasskeyChallenge",
         "tags": ["auth", "cella"],
         "summary": "Generate passkey challenge",
-        "description": "Initiates the passkey registration or authentication flow by generating a device bound challenge.",
+        "description": "Starts the passkey registration or authentication flow by generating a challenge tied to this device.",
         "x-enabled-by": {
-          "strategy": "passkey"
+          "authMethod": "passkey"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["passkeyChallengeLimiter"],
@@ -9594,12 +9594,12 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "kind": {
+                  "purpose": {
                     "type": "string",
                     "enum": ["authentication", "mfa", "registration"]
                   }
                 },
-                "required": ["kind"]
+                "required": ["purpose"]
               }
             }
           }
@@ -9678,7 +9678,7 @@
         "summary": "Verify passkey",
         "description": "Validates the signed challenge and completes passkey based authentication.",
         "x-enabled-by": {
-          "strategy": "passkey"
+          "authMethod": "passkey"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["tokenLimiter"],
@@ -9735,12 +9735,12 @@
                     },
                     "required": ["id", "rawId", "response", "type"]
                   },
-                  "kind": {
+                  "purpose": {
                     "type": "string",
                     "enum": ["authentication", "mfa"]
                   }
                 },
-                "required": ["assertion", "kind"]
+                "required": ["assertion", "purpose"]
               }
             }
           }
@@ -9792,15 +9792,15 @@
         "operationId": "startOAuthConnect",
         "tags": ["auth", "cella"],
         "summary": "Start connecting a provider",
-        "description": "Pins this browser's next provider sign-in with `kind=connect` to the current user, for ten minutes and once: the provider's callback connects the provider account to the user that started it. Call it right before sending the browser to the provider.",
+        "description": "Ties this browser's next provider sign-in with `kind=connect` to the current user, for ten minutes and once: the provider's callback connects the provider account to the user that started it. Call it right before sending the browser to the provider.",
         "x-enabled-by": {
-          "strategy": "oauth"
+          "authMethod": "oauth"
         },
         "x-guard": ["userGuard", "stepUpGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "responses": {
           "204": {
-            "description": "Connect pinned",
+            "description": "Connect started",
             "headers": {
               "Set-Cookie": {
                 "schema": {
@@ -9834,7 +9834,7 @@
         "summary": "Authenticate with GitHub",
         "description": "Starts OAuth authentication with GitHub. Can be used for account connection, email verification, invitation process, defaults to authentication.",
         "x-enabled-by": {
-          "strategy": "oauth",
+          "authMethod": "oauth",
           "provider": "github"
         },
         "x-guard": ["publicGuard"],
@@ -9892,7 +9892,7 @@
         "summary": "Authenticate with Google",
         "description": "Starts OAuth authentication with Google. Can be used for account connection, email verification, invitation process, defaults to authentication.",
         "x-enabled-by": {
-          "strategy": "oauth",
+          "authMethod": "oauth",
           "provider": "google"
         },
         "x-guard": ["publicGuard"],
@@ -9950,7 +9950,7 @@
         "summary": "Authenticate with Microsoft",
         "description": "Starts OAuth authentication with Microsoft. Can be used for account connection, email verification, invitation process, defaults to authentication.",
         "x-enabled-by": {
-          "strategy": "oauth",
+          "authMethod": "oauth",
           "provider": "microsoft"
         },
         "x-guard": ["publicGuard"],
@@ -10008,7 +10008,7 @@
         "summary": "Callback for GitHub",
         "description": "Handles GitHub OAuth callback, retrieves user identity, and establishes a session or links account.",
         "x-enabled-by": {
-          "strategy": "oauth",
+          "authMethod": "oauth",
           "provider": "github"
         },
         "x-guard": ["publicGuard"],
@@ -10110,7 +10110,7 @@
         "summary": "Callback for Google",
         "description": "Handles Google OAuth callback, retrieves user identity, and establishes a session or links account.",
         "x-enabled-by": {
-          "strategy": "oauth",
+          "authMethod": "oauth",
           "provider": "google"
         },
         "x-guard": ["publicGuard"],
@@ -10212,7 +10212,7 @@
         "summary": "Callback for Microsoft",
         "description": "Handles Microsoft OAuth callback, retrieves user identity, and establishes a session or links account.",
         "x-enabled-by": {
-          "strategy": "oauth",
+          "authMethod": "oauth",
           "provider": "microsoft"
         },
         "x-guard": ["publicGuard"],
@@ -10314,7 +10314,7 @@
         "summary": "Get an SSO entry",
         "description": "What the entry page of an institution's sign-in shows: the organization, the institution and whether sign-in is active. Public by the connection id, the link an institution shares with its members.",
         "x-enabled-by": {
-          "strategy": "sso"
+          "authMethod": "sso"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -10432,9 +10432,9 @@
         "operationId": "startSso",
         "tags": ["auth", "cella"],
         "summary": "Sign in through an institution",
-        "description": "Sends the browser to the connection's federation, pinned to the institution's identity providers, so its own picker is skipped. `kind=connect` links the institution account to the signed-in user instead; other types are refused.",
+        "description": "Sends the browser to the connection's federation, pinned to the institution's identity providers, so its own picker is skipped. `kind=connect` connects the institution account to the signed-in user instead; other types are refused.",
         "x-enabled-by": {
-          "strategy": "sso"
+          "authMethod": "sso"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -10506,7 +10506,7 @@
         "summary": "Sign in through a federation",
         "description": "Sends the browser to the federation without naming an institution: the federation's own picker lists the connected ones, and the callback finds the connection by the institution the sign-in asserts.",
         "x-enabled-by": {
-          "strategy": "sso"
+          "authMethod": "sso"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -10576,7 +10576,7 @@
         "summary": "Callback for SSO",
         "description": "The redirect URI registered at every federation. Verifies the tokens, asserts the institution against the connection, signs the user in (creating the account and its membership on a first sign-in) or links the identity, and redirects to the frontend.",
         "x-enabled-by": {
-          "strategy": "sso"
+          "authMethod": "sso"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["tokenLimiter"],
@@ -10675,9 +10675,9 @@
         "operationId": "sendSsoRecoveryLink",
         "tags": ["auth", "cella"],
         "summary": "Send an SSO recovery link",
-        "description": "For a browser whose institution sign-in was refused because an account already holds the asserted address or the institution does not prove it: mails a magic link to that address, which returns to the account page to connect the institution account. Takes no input; the browser holds the offer for ten minutes and spends it by asking.",
+        "description": "For a browser whose institution sign-in was refused because an account already holds the asserted address or the institution does not prove it: emails a magic link to that address, which returns to the account page to connect the institution account. Takes no input; the browser holds the offer for ten minutes and spends it by asking.",
         "x-enabled-by": {
-          "strategy": "sso"
+          "authMethod": "sso"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["spamLimiter"],
@@ -10721,7 +10721,7 @@
         "summary": "Register at an LTI platform",
         "description": "The registration link an organization admin pastes into an LTI platform, which opens it in a frame (LTI Dynamic Registration). Checks the one-use link, the tenant's quota of LTI connections and the configuration's address, then spends the link, reads the platform's OpenID configuration, registers the app as an LTI tool and stores the connection for the link's tenant. A refusal before the link is spent leaves it usable. Any LTI platform may frame the page, which holds no session.",
         "x-enabled-by": {
-          "strategy": "lti"
+          "authMethod": "lti"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -10790,7 +10790,7 @@
         "summary": "Start an LTI launch",
         "description": "A platform's login initiation for a launch (LTI 1.3, OIDC third-party login), as a GET or a form post into a frame of the platform's page; the page refuses outside a frame. Finds the active LTI connection by issuer and client id, stores a one-use nonce and answers a page that keeps the nonce's value in the frame's own storage, or in platform storage when the frame keeps nothing and the platform names a storage frame, then goes on to the platform's authorization endpoint. Its page may be framed by the origin of the platform's authorization endpoint and the origin of the platform's own pages its registration recorded; a refusal, text only, by any page.",
         "x-enabled-by": {
-          "strategy": "lti"
+          "authMethod": "lti"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["ltiLoginLimiter"],
@@ -10895,7 +10895,7 @@
         "summary": "Start an LTI launch by form post",
         "description": "A platform's login initiation for a launch (LTI 1.3, OIDC third-party login), as a GET or a form post into a frame of the platform's page; the page refuses outside a frame. Finds the active LTI connection by issuer and client id, stores a one-use nonce and answers a page that keeps the nonce's value in the frame's own storage, or in platform storage when the frame keeps nothing and the platform names a storage frame, then goes on to the platform's authorization endpoint. Its page may be framed by the origin of the platform's authorization endpoint and the origin of the platform's own pages its registration recorded; a refusal, text only, by any page. A cross-site form post by design: the CSRF check leaves it out.",
         "x-enabled-by": {
-          "strategy": "lti"
+          "authMethod": "lti"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["ltiLoginLimiter"],
@@ -10989,7 +10989,7 @@
         "summary": "Receive an LTI launch",
         "description": "The launch address a platform posts the ID token to, cross-site by design: the CSRF check leaves it out. Acts on nothing: answers a page that reads the login's value back from the frame's own storage, or else from platform storage, accepting an answer from the platform's origin alone, and posts it with the ID token and the state to the finish route. The page refuses outside a frame.",
         "x-enabled-by": {
-          "strategy": "lti"
+          "authMethod": "lti"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["ltiLaunchLimiter"],
@@ -11054,7 +11054,7 @@
         "summary": "Get LTI key set",
         "description": "The key set of one LTI connection, the `jwks_uri` the app registered at its platform: the public halves of the connection's own keys, which sign the client assertions the app sends that platform alone. It holds one key, and two while the key rotates: the next key is published days before it signs, and the key it replaces stays days after. It answers from before the platform answers the registration until the connection is deleted, and a platform may keep it five minutes. A connection without a key that decrypts answers 404.",
         "x-enabled-by": {
-          "strategy": "lti"
+          "authMethod": "lti"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["ltiKeySetLimiter"],
@@ -11156,7 +11156,7 @@
         "summary": "Finish an LTI launch",
         "description": "Posted same-origin by the launch page; a request the browser does not mark same-origin is refused. Checks the ID token in the order of the 1EdTech Security Framework and spends the login's nonce with the value the frame kept. Maps the launch's context to a channel, finds or creates the person by the platform's issuer and user id and applies the mapped role there. A launch without a context, or with one the app maps to no channel (by default one whose types name no course or group, such as a Canvas account), signs in only a person known here as a member of the organization, and adds no membership, role or seat. Then it keeps the browser key in a partitioned cookie, set at the first launch on the platform's site and kept by later ones, and redirects to the channel's embedded page with a one-use code for the embedded session in the address fragment. Refusals answer a page naming why.",
         "x-enabled-by": {
-          "strategy": "lti"
+          "authMethod": "lti"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["ltiLaunchLimiter"],
@@ -11231,7 +11231,7 @@
         "summary": "Redeem an LTI handoff",
         "description": "Posted by the embedded page a finished launch opened, with the code from its address fragment. Spends the hand-over and only then starts the embedded session, answering its token, which the page keeps in memory alone and sends with every request. The code works once, for two minutes, only beside the browser key cookie the launch set and while its LTI connection is active: a second redemption, another browser, another platform's site and a deleted or disabled connection get a 401. A system admin outside the addresses allowed for system access gets a 403, as at any sign-in.",
         "x-enabled-by": {
-          "strategy": "lti"
+          "authMethod": "lti"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["ltiLaunchLimiter"],
@@ -11370,7 +11370,7 @@
         "operationId": "stepUp",
         "tags": ["auth", "cella"],
         "summary": "Step up",
-        "description": "Proves the user is present on this session with a passkey assertion (to a step-up passkey challenge), a TOTP code of a factor they hold, or the code a step-up mail carried. The proof counts for ten minutes.",
+        "description": "Proves the user is present on this session with a passkey assertion (to a step-up passkey challenge), a TOTP code of a factor they hold, or the code a step-up email carried. The proof counts for ten minutes.",
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["stepUpLimiter"],
         "requestBody": {
@@ -11380,7 +11380,7 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "passkeyData": {
+                  "passkeyAssertion": {
                     "type": "object",
                     "properties": {
                       "id": {
@@ -11479,9 +11479,9 @@
         "operationId": "generateStepUpPasskeyChallenge",
         "tags": ["auth", "cella"],
         "summary": "Get a step-up passkey challenge",
-        "description": "Issues a passkey challenge for a step-up of this session, bound to the current user, with the user's passkeys to offer. Only a step-up answers it.",
+        "description": "Issues a passkey challenge for a step-up of this session, tied to the current user, with the user's passkeys to offer. Only a step-up answers it.",
         "x-enabled-by": {
-          "strategy": "passkey"
+          "authMethod": "passkey"
         },
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["passkeyChallengeLimiter"],
@@ -11583,7 +11583,7 @@
         "summary": "Get LTI contexts",
         "description": "The contexts of the LTI connections of the organization's tenant, or of the one `connectionId` names, that a launch mapped to one of the organization's channels the caller can read, each with how its last member import ran. Requires permission to update the organization.",
         "x-enabled-by": {
-          "strategy": "lti"
+          "authMethod": "lti"
         },
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -11838,7 +11838,7 @@
           "product": "bundle"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["serviceBurstLimiter", "readLimiter"],
+        "x-rate-limiter": ["machineBurstLimiter", "readLimiter"],
         "parameters": [
           {
             "schema": {
@@ -11907,10 +11907,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Range read for sync: return the rows stamped after this sequence position. Requires untilSeq."
+              "description": "Range read for sync: return the rows stamped after this sequence value. Requires untilSeq."
             },
             "required": false,
-            "description": "Range read for sync: return the rows stamped after this sequence position. Requires untilSeq.",
+            "description": "Range read for sync: return the rows stamped after this sequence value. Requires untilSeq.",
             "name": "afterSeq",
             "in": "query"
           },
@@ -11918,10 +11918,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Range read for sync: the last sequence position to return. Requires afterSeq."
+              "description": "Range read for sync: the last sequence value to return. Requires afterSeq."
             },
             "required": false,
-            "description": "Range read for sync: the last sequence position to return. Requires afterSeq.",
+            "description": "Range read for sync: the last sequence value to return. Requires afterSeq.",
             "name": "untilSeq",
             "in": "query"
           },
@@ -11989,14 +11989,14 @@
                       "seq": 425,
                       "organizationId": "10af2a4b-700b-463f-920b-c295d29966a0",
                       "status": "ready",
-                      "scope": {
+                      "channel": {
                         "entityType": "organization",
                         "id": "10af2a4b-700b-463f-920b-c295d29966a0",
                         "name": "Daugherty Inc"
                       },
                       "volumes": [
                         {
-                          "state": "stored",
+                          "status": "stored",
                           "fileCount": 28,
                           "textCount": 19,
                           "filesMissing": 0,
@@ -12048,14 +12048,14 @@
                       "seq": 179,
                       "organizationId": "80cc1edd-9017-4e5b-949f-b1c3cc0f3df8",
                       "status": "ready",
-                      "scope": {
+                      "channel": {
                         "entityType": "organization",
                         "id": "80cc1edd-9017-4e5b-949f-b1c3cc0f3df8",
                         "name": "Larkin LLC"
                       },
                       "volumes": [
                         {
-                          "state": "stored",
+                          "status": "stored",
                           "fileCount": 11,
                           "textCount": 16,
                           "filesMissing": 0,
@@ -12169,12 +12169,12 @@
         "operationId": "createBundle",
         "tags": ["bundles", "cella", "product"],
         "summary": "Create bundle",
-        "description": "Creates a bundle as a draft of pending volumes, within the tenant quota and the caller's own cap of live bundles. Its scope is the organization or one of its channels the caller reads. The client then starts each volume with `startBundleVolume`. A create sent again with the same id answers with the row the first attempt created.",
+        "description": "Creates a pending bundle of pending volumes, within the tenant quota and the caller's own cap of live bundles. Its channel is the organization or one of its channels the caller reads. The client then starts each volume with `startBundleVolume`. A create sent again with the same id answers with the row the first attempt created.",
         "x-enabled-by": {
           "product": "bundle"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["serviceBurstLimiter", "bundleLimiter"],
+        "x-rate-limiter": ["machineBurstLimiter", "bundleLimiter"],
         "parameters": [
           {
             "schema": {
@@ -12202,7 +12202,7 @@
               "example": {
                 "id": "00b65275-3a8e-4e7b-bd6e-3c642a83da58",
                 "name": "Hammes Inc export",
-                "scope": {
+                "channel": {
                   "entityType": "organization",
                   "id": "14f5eee7-9e4b-49d6-89cc-ed86f7025285",
                   "name": "Corwin - Huels"
@@ -12229,7 +12229,7 @@
                     "maxLength": 255,
                     "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$"
                   },
-                  "scope": {
+                  "channel": {
                     "type": "object",
                     "properties": {
                       "entityType": {
@@ -12266,7 +12266,7 @@
                     "$ref": "#/components/schemas/StxBase"
                   }
                 },
-                "required": ["id", "name", "scope", "volumeCount", "fileCount", "totalBytes", "stx"]
+                "required": ["id", "name", "channel", "volumeCount", "fileCount", "totalBytes", "stx"]
               }
             }
           }
@@ -12387,7 +12387,7 @@
           "product": "bundle"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["serviceBurstLimiter", "readLimiter"],
+        "x-rate-limiter": ["machineBurstLimiter", "readLimiter"],
         "responses": {
           "200": {
             "description": "Bundle",
@@ -12455,7 +12455,7 @@
         "operationId": "startBundleVolume",
         "tags": ["bundles", "cella", "product"],
         "summary": "Start bundle volume",
-        "description": "Starts packing one volume of the caller's own bundle, within 12 hours of its create: checks each file's path and that the caller may read each file, then has the packer fetch the files by signed links and wait for the volume's text entries, which the client uploads to `tusUrl` with tus, one upload each with its `path` and the `assemblyUrl` as metadata. Answers the bundle as the start left it. A start sent while another start of the volume runs is refused with 409, and one sent once it uploads answers the same target. A file the caller may not read refuses the whole request without naming it; one the caller reads but the server cannot sign, such as a file not uploaded yet, is left out and counted in the volume's `filesMissing`.",
+        "description": "Starts packing one volume of the caller's own bundle, within 12 hours of its create: checks each file's path and that the caller may read each file, then has the packer fetch the files by signed URLs and wait for the volume's text entries, which the client uploads to `tusUrl` with tus, one upload each with its `path` and the `assemblyUrl` as metadata. Answers the bundle as the start left it. A start sent while another start of the volume runs is refused with 409, and one sent once it uploads answers the same target. A file the caller may not read refuses the whole request without naming it; one the caller reads but the server cannot sign, such as a file not uploaded yet, is left out and counted in the volume's `filesMissing`.",
         "parameters": [
           {
             "name": "If-Match",
@@ -12498,7 +12498,7 @@
           "product": "bundle"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["serviceBurstLimiter", "bundleLimiter"],
+        "x-rate-limiter": ["machineBurstLimiter", "bundleLimiter"],
         "requestBody": {
           "required": true,
           "content": {
@@ -12576,7 +12576,7 @@
                     },
                     "assemblyUrl": {
                       "type": "string",
-                      "description": "The packing job that takes them: each upload names it in its `assembly_url` metadata."
+                      "description": "The Assembly that takes them: each upload names it in its `assembly_url` metadata."
                     },
                     "bundle": {
                       "allOf": [
@@ -12683,7 +12683,7 @@
           "product": "bundle"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["serviceBurstLimiter", "bundleRefreshLimiter"],
+        "x-rate-limiter": ["machineBurstLimiter", "bundleRefreshLimiter"],
         "responses": {
           "200": {
             "description": "Bundle",
@@ -12732,7 +12732,7 @@
         "operationId": "downloadBundle",
         "tags": ["bundles", "cella", "product"],
         "summary": "Download bundle volume",
-        "description": "Signs a link to one zip of a ready bundle. Each download is recorded as a security event.",
+        "description": "Signs a URL to one zip of a ready bundle. Each download is recorded as a security event.",
         "parameters": [
           {
             "name": "If-Match",
@@ -12775,7 +12775,7 @@
           "product": "bundle"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["serviceBurstLimiter", "presignedUrlLimiter"],
+        "x-rate-limiter": ["machineBurstLimiter", "presignedUrlLimiter"],
         "requestBody": {
           "required": true,
           "content": {
@@ -12799,7 +12799,7 @@
         },
         "responses": {
           "200": {
-            "description": "Download link",
+            "description": "Download URL",
             "content": {
               "application/json": {
                 "schema": {
@@ -12807,7 +12807,7 @@
                   "properties": {
                     "url": {
                       "type": "string",
-                      "description": "A link to the zip, valid for five minutes, that saves it under a name made from the bundle name and the volume."
+                      "description": "A URL to the zip, valid for five minutes, that saves it under a name made from the bundle name and the volume."
                     }
                   },
                   "required": ["url"]
@@ -12851,7 +12851,7 @@
         "operationId": "notifyBundle",
         "tags": ["bundles", "cella", "product"],
         "summary": "Notify bundle volume",
-        "description": "The packer's callback once a volume's job ended, a form post without a session. It must carry the packer's signature over its `transloadit` field, and the token and job of that volume. A callback sent again changes nothing.",
+        "description": "The packer's callback once a volume's Assembly ended, a form post without a session. It must carry the packer's signature over its `transloadit` field, and the token and Assembly of that volume. A callback sent again changes nothing.",
         "x-enabled-by": {
           "product": "bundle"
         },
@@ -12972,7 +12972,7 @@
           "product": "bundle"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["serviceBurstLimiter", "pointsLimiter"],
+        "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
         "parameters": [
           {
             "schema": {
@@ -13051,14 +13051,14 @@
                       "items": {},
                       "maxItems": 0
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
-                      "description": "Identifiers of items that could not be processed"
+                      "description": "Ids the batch refused"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -13066,10 +13066,10 @@
                           "type": "string"
                         }
                       },
-                      "description": "Map of reason code to rejected item IDs"
+                      "description": "Map of reason code to refused ids"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -13107,8 +13107,8 @@
         ],
         "operationId": "checkSlug",
         "tags": ["entities", "cella"],
-        "summary": "Check slug availability",
-        "description": "Checks whether a given slug is available for the specified entity type in this tenant. A channel slug is unique inside its tenant, and another tenant may hold the same one. Primarily used to prevent slug collisions before creating or updating an entity.",
+        "summary": "Check slug",
+        "description": "Checks whether a given slug is free for the specified entity type in this tenant. A channel slug is unique inside its tenant, and another tenant may hold the same one. Primarily used to prevent slug collisions before creating or updating an entity.",
         "x-guard": ["userGuard", "tenantGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -13147,7 +13147,7 @@
         },
         "responses": {
           "204": {
-            "description": "Slug is available"
+            "description": "Slug is free"
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -13191,7 +13191,7 @@
         "summary": "Archive channel",
         "description": "Archives a channel below the organization, which closes it: nobody changes it, creates anything in it or changes a product homed in it, system admins included, until it is unarchived. It still reads and streams, a list shows it when asked to, and a member can still be removed or leave. The channels inside it close with it and keep their own flag, which lists read, unless `includeDescendants` sets theirs too. Requires update permission on the channel. The organization is never archived; its tenant is.",
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["serviceBurstLimiter", "pointsLimiter"],
+        "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
         "parameters": [
           {
             "schema": {
@@ -13239,7 +13239,7 @@
         },
         "responses": {
           "200": {
-            "description": "Channel archived\n\n`rejectedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.",
+            "description": "Channel archived\n\n`refusedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13250,14 +13250,14 @@
                       "items": {},
                       "maxItems": 0
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
-                      "description": "Identifiers of items that could not be processed"
+                      "description": "Ids the batch refused"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -13265,10 +13265,10 @@
                           "type": "string"
                         }
                       },
-                      "description": "Map of reason code to rejected item IDs"
+                      "description": "Map of reason code to refused ids"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -13315,7 +13315,7 @@
         "summary": "Unarchive channel",
         "description": "Reopens an archived channel below the organization. The channels inside it keep their own flag unless `includeDescendants` clears theirs too, and one still archived stays closed. Requires update permission on the channel.",
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["serviceBurstLimiter", "pointsLimiter"],
+        "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
         "parameters": [
           {
             "schema": {
@@ -13363,7 +13363,7 @@
         },
         "responses": {
           "200": {
-            "description": "Channel unarchived\n\n`rejectedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.",
+            "description": "Channel unarchived\n\n`refusedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13374,14 +13374,14 @@
                       "items": {},
                       "maxItems": 0
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
-                      "description": "Identifiers of items that could not be processed"
+                      "description": "Ids the batch refused"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -13389,10 +13389,10 @@
                           "type": "string"
                         }
                       },
-                      "description": "Map of reason code to rejected item IDs"
+                      "description": "Map of reason code to refused ids"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -13478,7 +13478,7 @@
         "operationId": "catchUpMyStream",
         "tags": ["entities", "cella"],
         "summary": "Stream catchup",
-        "description": "Fetch what a client missed since its last sync: a frontier per declared view (an organization, a product type and its org-sequence cursor in the body), and per organization the versions of its versioned signals.",
+        "description": "Fetch what a client missed since its last sync: a frontier per declared view (an organization, a product type and its cursor in the body), and per organization the versions of its versioned signals.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["pointsLimiter"],
@@ -13505,13 +13505,13 @@
                         "cursor": {
                           "type": "integer",
                           "minimum": 0,
-                          "description": "Org-sequence position this view has fully ingested (0 = baseline not yet established)"
+                          "description": "Sequence value this view has fully ingested (0 = baseline not yet established)"
                         }
                       },
                       "required": ["organizationId", "productType", "cursor"]
                     },
                     "maxItems": 256,
-                    "description": "Client-declared views: an organization, a product type and its org-sequence cursor per view"
+                    "description": "Client-declared views: an organization, a product type and its cursor per view"
                   }
                 }
               }
@@ -13579,7 +13579,7 @@
                                 },
                                 "untilSeq": {
                                   "type": "integer",
-                                  "description": "Highest sequence position among the rows the hint read, which the caller may all read: a client whose view of the embedded product is opaque takes it as that view's cursor"
+                                  "description": "Highest sequence value among the rows the hint read, which the caller may all read: a client whose view of the embedded product is opaque takes it as that view's cursor"
                                 }
                               },
                               "required": ["embeddedProductType", "update", "remove", "untilSeq"]
@@ -13612,7 +13612,7 @@
                           },
                           "frontier": {
                             "type": "integer",
-                            "description": "Newest sequence position of the type in the organization"
+                            "description": "Newest sequence value of the type in the organization"
                           }
                         },
                         "required": ["organizationId", "productType", "status"]
@@ -13914,10 +13914,10 @@
     "/links/{code}": {
       "get": {
         "security": [],
-        "operationId": "previewShareLink",
-        "tags": ["links", "cella"],
-        "summary": "Preview share link",
-        "description": "Serves the link preview of the one row that holds a 12-character share code, from its visitor view, which sends a browser on to the app page of the share.",
+        "operationId": "openShareLink",
+        "tags": ["share-links", "cella"],
+        "summary": "Open share link",
+        "description": "Serves the unfurl of the one row that holds a 12-character share code, from its visitor view, which sends a browser on to the app page of the share.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["shareLinkLimiter"],
         "parameters": [
@@ -13948,13 +13948,13 @@
         }
       }
     },
-    "/links/{code}/{key}": {
+    "/links/{code}/{label}": {
       "get": {
         "security": [],
-        "operationId": "previewLabeledShareLink",
-        "tags": ["links", "cella"],
-        "summary": "Preview labeled share link",
-        "description": "Serves the link preview of a share as `/{code}` does. The key is a label, the row's type letter and number such as `a7`: it must name the shared row, and it opens nothing.",
+        "operationId": "openLabeledShareLink",
+        "tags": ["share-links", "cella"],
+        "summary": "Open labeled share link",
+        "description": "Serves the unfurl of a share as `/{code}` does. The label is the row's type letter and number such as `a7`: it must name the shared row, and it opens nothing.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["shareLinkLimiter"],
         "parameters": [
@@ -13975,7 +13975,7 @@
               "pattern": "^[a-z][1-9][0-9]*$"
             },
             "required": true,
-            "name": "key",
+            "name": "label",
             "in": "path"
           }
         ],
@@ -14382,7 +14382,7 @@
                       "channelName": "Biology department",
                       "enabled": true,
                       "audience": "members",
-                      "closure": null,
+                      "refusal": null,
                       "archived": false,
                       "isLtiContext": true,
                       "deletable": true
@@ -14421,7 +14421,7 @@
                             "enum": ["members", "editors"],
                             "description": "Whom the tab opens for: `members`, the people holding a membership in its channel, whom the LTI tool reads there; `editors`, whoever may update the channel. It bounds who opens the tab, not whom the LTI tool reads"
                           },
-                          "closure": {
+                          "refusal": {
                             "type": ["string", "null"],
                             "enum": [
                               "lti_tab_switched_off",
@@ -14453,7 +14453,7 @@
                           "channelName",
                           "enabled",
                           "audience",
-                          "closure",
+                          "refusal",
                           "archived",
                           "isLtiContext",
                           "deletable"
@@ -15664,7 +15664,7 @@
           "feature": "ltiPlatform"
         },
         "x-guard": ["ltiToolGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["serviceBurstLimiter", "readLimiter"],
+        "x-rate-limiter": ["machineBurstLimiter", "readLimiter"],
         "parameters": [
           {
             "schema": {
@@ -15918,7 +15918,7 @@
         "operationId": "getMcpProtectedResourceMetadata",
         "tags": ["mcp", "cella"],
         "summary": "Protected resource metadata",
-        "description": "RFC 9728 metadata of this organization MCP server: its resource identifier, the authorization server that issues tokens for it, and the scopes it understands.",
+        "description": "RFC 9728 metadata of this organization's MCP endpoint: its resource identifier, the authorization server that issues tokens for it, and the scopes it understands.",
         "x-enabled-by": {
           "service": "mcp"
         },
@@ -16000,7 +16000,7 @@
             "oauth2": ["user:read"]
           }
         ],
-        "operationId": "handleMcp",
+        "operationId": "receiveMcpMessage",
         "tags": ["mcp", "cella"],
         "summary": "MCP endpoint",
         "description": "Model Context Protocol (JSON-RPC 2.0 over Streamable HTTP) endpoint, for the revisions that open with initialize. Requires an access token from the authorization server; exposes the MCP tools that modules registered (initialize, tools/list, tools/call). A missing token answers 401 with a WWW-Authenticate challenge naming where to find the authorization server metadata, and an invalid token or an API key adds invalid_token. A call outside the token scopes answers 403 with a WWW-Authenticate challenge naming the scope to step up to; in a batch it gets its own insufficient_scope error, the other calls keep their results, and the 200 carries the challenge. A browser Origin other than the app answers 403, and an MCP-Protocol-Version this server does not implement answers 400. GET and DELETE answer 405: the endpoint opens no stream and holds no session.",
@@ -16443,7 +16443,7 @@
                         "status": "pending",
                         "statusChangedAt": "2024-12-28T23:38:29.815Z",
                         "declinedAt": null,
-                        "mailedAt": "2024-12-28T23:38:29.815Z",
+                        "emailedAt": "2024-12-28T23:38:29.815Z",
                         "createdAt": "2024-12-28T23:38:29.815Z",
                         "createdBy": {
                           "id": "a2b7f811-e985-4793-81c9-a4e4da1ba9e1",
@@ -16482,7 +16482,7 @@
                         "status": "pending",
                         "statusChangedAt": "2024-11-12T07:37:16.970Z",
                         "declinedAt": null,
-                        "mailedAt": "2024-11-12T07:37:16.970Z",
+                        "emailedAt": "2024-11-12T07:37:16.970Z",
                         "createdAt": "2024-11-12T07:37:16.970Z",
                         "createdBy": {
                           "id": "ea83c39c-9b30-4346-97b5-282392a9850e",
@@ -16562,7 +16562,7 @@
                                       },
                                       "kind": {
                                         "type": "string",
-                                        "enum": ["service"]
+                                        "enum": ["service_account"]
                                       },
                                       "slug": {
                                         "type": "null"
@@ -16613,7 +16613,7 @@
                               "declinedAt": {
                                 "type": ["string", "null"]
                               },
-                              "mailedAt": {
+                              "emailedAt": {
                                 "type": ["string", "null"]
                               },
                               "organizationId": {
@@ -16636,7 +16636,7 @@
                               "status",
                               "statusChangedAt",
                               "declinedAt",
-                              "mailedAt",
+                              "emailedAt",
                               "organizationId"
                             ],
                             "description": "An invitation to join a channel that is not accepted yet: the invited email, the role and who invited. It becomes a membership once accepted; the signed-in user's invitations list it with the channel it is for.",
@@ -16650,7 +16650,7 @@
                               "status": "pending",
                               "statusChangedAt": "2024-02-25T07:27:39.959Z",
                               "declinedAt": null,
-                              "mailedAt": "2024-02-25T07:27:39.959Z",
+                              "emailedAt": "2024-02-25T07:27:39.959Z",
                               "createdAt": "2024-02-25T07:27:39.959Z",
                               "createdBy": {
                                 "id": "286daa14-6e23-4676-90b4-1371509433c5",
@@ -16892,7 +16892,7 @@
         "operationId": "getUploadToken",
         "tags": ["me", "cella"],
         "summary": "Get upload token",
-        "description": "Generates and returns an upload token for uploading files or images, scoped to the current user and organization. The upload template decides the bucket: avatars, covers and newsletter images are public, attachments private. An attachment token needs an organization the user may create attachments in, and is refused at its tenant's attachment quota before any file is stored. Only a system admin gets a newsletter image token.",
+        "description": "Generates and returns an upload token for uploading files or images, for the current user and organization. The upload template decides the bucket: avatars, covers and newsletter images are public, attachments private. An attachment token needs an organization the user may create attachments in, and is refused at its tenant's attachment quota before any file is stored. Only a system admin gets a newsletter image token.",
         "x-enabled-by": {
           "feature": "uploads"
         },
@@ -17204,7 +17204,7 @@
         "operationId": "deleteConnectedApp",
         "tags": ["me", "cella"],
         "summary": "Revoke connected app",
-        "description": "Revokes a consent: the grant and every token issued under it are deleted.",
+        "description": "Revokes a consent and deletes every token issued under it.",
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -17296,7 +17296,7 @@
         "operationId": "inviteMembers",
         "tags": ["memberships", "cella"],
         "summary": "Invite members",
-        "description": "Invites addresses to a channel entity such as an organization and says per address what happened: a new invitation, the earlier one sent again at the role this invite names, with the caller as its sender, an organization member added at once, or a declined invitation or a member left out. An invitation the channel holds at a role the caller may not hand out is not sent again: its address comes back in `rejectedEmails`. A declined invitation keeps its address from being invited again until the sweep removes it, `retention.declinedInvitationHoldDays` after the decline. A tenant mails an address at most once a day: an address it mailed within the day gets no mail and no new link, and the link it holds keeps working. Past the tenant's daily invitation mails (`invitationEmailsPerDay`) the request answers 429 and changes nothing. A created membership carries muted, hidden and display order only when it is the caller's own.",
+        "description": "Invites addresses to a channel entity such as an organization and says per address what happened: a new invitation, the earlier one sent again at the role this invite names, with the caller as its sender, an organization member added at once, or a declined invitation or a member left out. An invitation the channel holds at a role the caller may not hand out is not sent again: its address comes back in `refusedEmails`. A declined invitation keeps its address from being invited again until the sweep removes it, `retention.declinedInvitationHoldDays` after the decline. A tenant emails an address at most once a day: an address it emailed within the day gets no email and no new link, and the link it holds keeps working. Past the tenant's daily invitation emails (`invitationEmailsPerDay`) the request answers 429 and changes nothing. A created membership carries muted, hidden and display order only when it is the caller's own.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["spamLimiter", "pointsLimiter"],
         "parameters": [
@@ -17388,7 +17388,7 @@
                       "role": "member"
                     }
                   ],
-                  "rejectedEmails": [],
+                  "refusedEmails": [],
                   "held": false
                 },
                 "schema": {
@@ -17451,7 +17451,7 @@
                         "$ref": "#/components/schemas/InviteOutcome"
                       }
                     },
-                    "rejectedEmails": {
+                    "refusedEmails": {
                       "type": "array",
                       "items": {
                         "type": "string",
@@ -17464,7 +17464,7 @@
                       "type": "boolean"
                     }
                   },
-                  "required": ["results", "outcomes", "rejectedEmails", "held"]
+                  "required": ["results", "outcomes", "refusedEmails", "held"]
                 }
               }
             }
@@ -17643,7 +17643,7 @@
         "operationId": "batchDeleteMembers",
         "tags": ["memberships", "cella"],
         "summary": "Remove members",
-        "description": "Deletes the memberships of one or more members of a channel entity, named by their user IDs; the users themselves stay. An ID without a membership in the channel comes back in `rejectedIds`.",
+        "description": "Deletes the memberships of one or more members of a channel entity, named by their user IDs; the users themselves stay. An ID without a membership in the channel comes back in `refusedIds`.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -17719,14 +17719,14 @@
                       "items": {},
                       "maxItems": 0
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
-                      "description": "Identifiers of items that could not be processed"
+                      "description": "Ids the batch refused"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -17734,10 +17734,10 @@
                           "type": "string"
                         }
                       },
-                      "description": "Map of reason code to rejected item IDs"
+                      "description": "Map of reason code to refused ids"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -18409,7 +18409,7 @@
                       "role": "member",
                       "status": "pending",
                       "createdAt": "2024-11-21T01:19:53.533Z",
-                      "mailedAt": "2024-11-21T01:19:53.533Z",
+                      "emailedAt": "2024-11-21T01:19:53.533Z",
                       "linkExpiresAt": "2024-11-21T01:19:53.533Z",
                       "createdBy": {
                         "id": "617f1449-7605-4cc9-8f52-1e3f100f6db2",
@@ -18425,7 +18425,7 @@
                       "role": "member",
                       "status": "pending",
                       "createdAt": "2024-10-29T04:35:17.725Z",
-                      "mailedAt": "2024-10-29T04:35:17.725Z",
+                      "emailedAt": "2024-10-29T04:35:17.725Z",
                       "linkExpiresAt": "2024-10-29T04:35:17.725Z",
                       "createdBy": {
                         "id": "ba7cf4de-5ede-48cc-9fef-453bf074c2ef",
@@ -18466,7 +18466,7 @@
                           "createdAt": {
                             "type": "string"
                           },
-                          "mailedAt": {
+                          "emailedAt": {
                             "type": ["string", "null"]
                           },
                           "linkExpiresAt": {
@@ -18476,7 +18476,7 @@
                             "$ref": "#/components/schemas/ActorRef"
                           }
                         },
-                        "required": ["id", "email", "role", "status", "createdAt", "mailedAt", "linkExpiresAt", "createdBy"]
+                        "required": ["id", "email", "role", "status", "createdAt", "emailedAt", "linkExpiresAt", "createdBy"]
                       }
                     },
                     "nextPageToken": {
@@ -18527,7 +18527,7 @@
         "operationId": "resendInvitation",
         "tags": ["memberships", "cella"],
         "summary": "Resend pending invitation",
-        "description": "Re-sends the invitation email for a pending invitation, named by its own id; an invitation holding a token gets a fresh one, and one held in a draft channel waits for its publish. An address the tenant mailed within the day gets nothing, and the link it holds keeps working. Answers 204 alike for every pending invitation, and 429 past the tenant's daily invitation mails. Requires what sending it requires: update permission on the invited channel and the right to hand out its role; the public auth resend endpoint stays for invitees holding an expired token.",
+        "description": "Re-sends the invitation email for a pending invitation, named by its own id; an invitation holding a token gets a fresh one, and one held in a draft channel waits for its publish. An address the tenant emailed within the day gets nothing, and the link it holds keeps working. Answers 204 alike for every pending invitation, and 429 past the tenant's daily invitation emails. Requires what sending it requires: update permission on the invited channel and the right to hand out its role; the public auth resend endpoint stays for invitees holding an expired token.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["spamLimiter", "pointsLimiter"],
         "parameters": [
@@ -19174,7 +19174,7 @@
         "operationId": "openUnsubscribeLink",
         "tags": ["notifications", "cella"],
         "summary": "Open an unsubscribe link",
-        "description": "Redirects an unsubscribe link from an email to the page that asks to confirm it, and changes nothing: mail scanners and link previews open links on their own. No auth.",
+        "description": "Redirects an unsubscribe link from an email to the page that asks to confirm it, and changes nothing: email scanners and link previews open links on their own. No auth.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
@@ -19231,7 +19231,7 @@
         "operationId": "unsubscribeNotifications",
         "tags": ["notifications", "cella"],
         "summary": "Unsubscribe from a notification category",
-        "description": "Turns off one email category. The token identifies the user and the category, so unsubscribing from the digest leaves other email untouched. The confirmation page and a mail client's one-click unsubscribe (RFC 8058) post here. No auth.",
+        "description": "Turns off one email category. The token identifies the user and the category, so unsubscribing from the digest leaves other email untouched. The confirmation page and an email client's one-click unsubscribe (RFC 8058) post here. No auth.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["oneClickUnsubscribeLimiter"],
         "parameters": [
@@ -19890,7 +19890,7 @@
                       }
                     }
                   ],
-                  "rejectedIds": []
+                  "refusedIds": []
                 },
                 "schema": {
                   "type": "object",
@@ -20072,14 +20072,14 @@
                         "x-tags": ["data", "organizations", "cella"]
                       }
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
-                      "description": "Identifiers of items that could not be processed"
+                      "description": "Ids the batch refused"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -20087,10 +20087,10 @@
                           "type": "string"
                         }
                       },
-                      "description": "Map of reason code to rejected item IDs"
+                      "description": "Map of reason code to refused ids"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -20203,7 +20203,7 @@
           }
         ],
         "x-guard": ["actorGuard", "tenantGuard"],
-        "x-rate-limiter": ["serviceBurstLimiter", "readLimiter"],
+        "x-rate-limiter": ["machineBurstLimiter", "readLimiter"],
         "responses": {
           "200": {
             "description": "Organization",
@@ -20300,7 +20300,7 @@
           }
         ],
         "x-guard": ["actorGuard", "tenantGuard"],
-        "x-rate-limiter": ["serviceBurstLimiter", "pointsLimiter"],
+        "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
         "requestBody": {
           "required": true,
           "content": {
@@ -20872,14 +20872,14 @@
                       "items": {},
                       "maxItems": 0
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
-                      "description": "Identifiers of items that could not be processed"
+                      "description": "Ids the batch refused"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -20887,10 +20887,10 @@
                           "type": "string"
                         }
                       },
-                      "description": "Map of reason code to rejected item IDs"
+                      "description": "Map of reason code to refused ids"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -21057,7 +21057,7 @@
         "operationId": "removePushSubscription",
         "tags": ["push", "cella"],
         "summary": "Remove a Web Push subscription",
-        "description": "Deletes the given endpoint for the current user; an unknown endpoint, or one owned by someone else, is a no-op.",
+        "description": "Deletes the given endpoint for the current user; an unknown endpoint, or another user's, is a no-op.",
         "x-guard": ["userGuard"],
         "requestBody": {
           "required": true,
@@ -21321,7 +21321,7 @@
         "operationId": "batchDeleteRequests",
         "tags": ["requests", "cella"],
         "summary": "Delete requests",
-        "description": "Deletes one or more requests from the system by their IDs. An ID that names no request comes back in `rejectedIds`.",
+        "description": "Deletes one or more requests from the system by their IDs. An ID that names no request comes back in `refusedIds`.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "requestBody": {
@@ -21359,14 +21359,14 @@
                       "items": {},
                       "maxItems": 0
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
-                      "description": "Identifiers of items that could not be processed"
+                      "description": "Ids the batch refused"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -21374,10 +21374,10 @@
                           "type": "string"
                         }
                       },
-                      "description": "Map of reason code to rejected item IDs"
+                      "description": "Map of reason code to refused ids"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -22570,7 +22570,7 @@
               "application/json": {
                 "example": {
                   "results": [],
-                  "rejectedIds": [],
+                  "refusedIds": [],
                   "invitationCount": 2
                 },
                 "schema": {
@@ -22581,14 +22581,14 @@
                       "items": {},
                       "maxItems": 0
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
-                      "description": "Identifiers of items that could not be processed"
+                      "description": "Ids the batch refused"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -22596,13 +22596,13 @@
                           "type": "string"
                         }
                       },
-                      "description": "Map of reason code to rejected item IDs"
+                      "description": "Map of reason code to refused ids"
                     },
                     "invitationCount": {
                       "type": "number"
                     }
                   },
-                  "required": ["results", "rejectedIds", "invitationCount"]
+                  "required": ["results", "refusedIds", "invitationCount"]
                 }
               }
             }
@@ -22686,7 +22686,7 @@
         "operationId": "batchDeleteUsers",
         "tags": ["system", "cella"],
         "summary": "Delete users",
-        "description": "Deletes one or more users from the system based on a list of IDs. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. An ID that names no user, the caller's own account or another system admin's comes back in `rejectedIds`, and that account stays.",
+        "description": "Deletes one or more users from the system based on a list of IDs. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. An ID that names no user, the acting admin's own account or another system admin's comes back in `refusedIds`, and that account stays.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "requestBody": {
@@ -22724,14 +22724,14 @@
                       "items": {},
                       "maxItems": 0
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
-                      "description": "Identifiers of items that could not be processed"
+                      "description": "Ids the batch refused"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -22739,10 +22739,10 @@
                           "type": "string"
                         }
                       },
-                      "description": "Map of reason code to rejected item IDs"
+                      "description": "Map of reason code to refused ids"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -23258,7 +23258,7 @@
                         },
                         "allowUnregisteredClients": false
                       },
-                      "authStrategies": [],
+                      "authMethods": [],
                       "createdBy": {
                         "id": "99a36819-e0f2-470b-88d0-2f92a164c4d7",
                         "kind": "user",
@@ -23300,7 +23300,7 @@
                         },
                         "allowUnregisteredClients": false
                       },
-                      "authStrategies": [],
+                      "authMethods": [],
                       "createdBy": {
                         "id": "d296abdd-ef82-40aa-a7f0-4fba2ed8a6dc",
                         "kind": "user",
@@ -23469,7 +23469,7 @@
                     "type": "string",
                     "enum": ["active", "suspended", "deleted"]
                   },
-                  "authStrategies": {
+                  "authMethods": {
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -23630,7 +23630,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "Max invitation mails per day the tenant sends, new and resent alike"
+                            "description": "Max invitation emails per day the tenant sends, new and resent alike"
                           }
                         }
                       },
@@ -23658,7 +23658,7 @@
                     "type": "string",
                     "enum": ["active", "suspended", "deleted"]
                   },
-                  "authStrategies": {
+                  "authMethods": {
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -23819,7 +23819,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "Max invitation mails per day the tenant sends, new and resent alike"
+                            "description": "Max invitation emails per day the tenant sends, new and resent alike"
                           }
                         }
                       },
@@ -23910,7 +23910,7 @@
                     },
                     "allowUnregisteredClients": false
                   },
-                  "authStrategies": [],
+                  "authMethods": [],
                   "createdBy": {
                     "id": "5e502393-1195-4f13-8bcb-05c6902a0d1c",
                     "kind": "user",
@@ -23962,7 +23962,7 @@
                     },
                     "allowUnregisteredClients": false
                   },
-                  "authStrategies": [],
+                  "authMethods": [],
                   "createdBy": {
                     "id": "5e502393-1195-4f13-8bcb-05c6902a0d1c",
                     "kind": "user",
@@ -24014,7 +24014,7 @@
         "summary": "Get connections",
         "description": "The tenant's connections: the institutions whose members sign in to its organization through an SSO federation. System admin access required.",
         "x-enabled-by": {
-          "strategy": "sso"
+          "authMethod": "sso"
         },
         "x-guard": ["userGuard", "sysAdminGuard", "tenantGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -24152,7 +24152,7 @@
         "summary": "Create connection",
         "description": "Connects an institution to the tenant: the federation it signs in through, its domains and its IdP entity ids. Starts `pending` until the institution activated the service at the federation; one SSO connection per tenant, and a domain belongs to one connection.",
         "x-enabled-by": {
-          "strategy": "sso"
+          "authMethod": "sso"
         },
         "x-guard": ["userGuard", "sysAdminGuard", "tenantGuard"],
         "x-rate-limiter": ["pointsLimiter"],
@@ -24275,7 +24275,7 @@
         "summary": "Update connection",
         "description": "Changes the name, domains, IdP entity ids, status or provisioning of a connection; the federation stays what it was.",
         "x-enabled-by": {
-          "strategy": "sso"
+          "authMethod": "sso"
         },
         "x-guard": ["userGuard", "sysAdminGuard", "tenantGuard"],
         "x-rate-limiter": ["pointsLimiter"],
@@ -24452,7 +24452,7 @@
         "summary": "Delete connection",
         "description": "Removes a connection and ends every session that came through it. Identities that came through it keep their rows; members stay members.",
         "x-enabled-by": {
-          "strategy": "sso"
+          "authMethod": "sso"
         },
         "x-guard": ["userGuard", "sysAdminGuard", "tenantGuard"],
         "x-rate-limiter": ["pointsLimiter"],
@@ -24510,7 +24510,7 @@
         "summary": "Get LTI connections",
         "description": "The LTI platforms the app is registered at for the organization's tenant. Requires permission to update the organization.",
         "x-enabled-by": {
-          "strategy": "lti"
+          "authMethod": "lti"
         },
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -24667,7 +24667,7 @@
         "summary": "Create LTI registration link",
         "description": "A one-use link to paste into an LTI platform's Dynamic Registration. Whoever opens it first registers the platform's connection for the organization's tenant, so it is answered once and only its hash is stored. Requires permission to update the organization.",
         "x-enabled-by": {
-          "strategy": "lti"
+          "authMethod": "lti"
         },
         "x-guard": ["userGuard", "tenantGuard", "orgGuard", "stepUpFactorGuard"],
         "x-rate-limiter": ["pointsLimiter"],
@@ -24747,7 +24747,7 @@
         "summary": "Delete LTI connection",
         "description": "Removes an LTI connection: its platform launches the app no more, and every session its launches started ends. Identities that came through it keep their rows; members stay members.",
         "x-enabled-by": {
-          "strategy": "lti"
+          "authMethod": "lti"
         },
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["pointsLimiter"],
@@ -25044,7 +25044,7 @@
         "operationId": "getYjsToken",
         "tags": ["yjs", "cella"],
         "summary": "Get Yjs token",
-        "description": "Returns an Ed25519-signed token for collaboratively editing one product entity the caller may update. It names the entity, its tenant and organization, and expires after 90 seconds; the Yjs relay worker verifies it with the public key alone, without a backend callback, and closes the socket when it expires. Before then the editor fetches a fresh token here and sends it on the open socket, so a caller this route refuses loses the socket within 90 seconds. Costs no API points.",
+        "description": "Returns an Ed25519-signed token for collaboratively editing one product entity the caller may update. It names the entity, its tenant and organization, and expires after 90 seconds; the Yjs relay verifies it with the public key alone, without a backend callback, and closes the socket when it expires. Before then the editor fetches a fresh token here and sends it on the open socket, so a caller this route refuses loses the socket within 90 seconds. Costs no API points.",
         "x-enabled-by": {
           "service": "yjs"
         },
@@ -25090,7 +25090,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Yjs auth token",
+            "description": "Yjs token",
             "content": {
               "application/json": {
                 "schema": {
@@ -25249,7 +25249,7 @@
         "operationId": "pushYjsUpdate",
         "tags": ["yjs", "cella"],
         "summary": "Push Yjs update",
-        "description": "Appends one Yjs update to a product entity's collaborative document, for a client that cannot reach the Yjs relay. The answer follows the commit, so a 200 means the server holds the update; the relay passes it to live sessions and folds it into the document. An update made in another generation than the document's answers 409 `sync_document_replaced` with the current one in `meta.generation`, and with null when the document has no row: pull, which seeds it, then post again. At most 512 KB of update per request, base64url-encoded. The caller must be allowed to update the entity, as for a Yjs token. Costs no API points.",
+        "description": "Appends one Yjs update to a product entity's collaborative document, for a client that cannot reach the Yjs relay. The answer follows the commit, so a 200 means the server holds the update; the relay passes it to live collab sessions and folds it into the document. An update made in another generation than the document's answers 409 `document_reseeded` with the current one in `meta.generation`, and with null when the document has no row: pull, which seeds it, then post again. At most 512 KB of update per request, base64url-encoded. The caller must be allowed to update the entity, as for a Yjs token. Costs no API points.",
         "x-enabled-by": {
           "service": "yjs"
         },

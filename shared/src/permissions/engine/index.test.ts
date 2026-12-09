@@ -169,7 +169,7 @@ describe('home scoping on a deep chain', () => {
         for (const role of deepChannelRoles[channelType as DeepChannelType]) {
           const { create, read } = cellsByRole[role];
           const managesFromAbove =
-            channelType === entityType || !hierarchy.isChannel(entityType) || hierarchy.elevatedGrants.has(`${channelType}:${role}`);
+            channelType === entityType || !hierarchy.isChannel(entityType) || hierarchy.elevatedRoles.has(`${channelType}:${role}`);
           builders[channelType][role]?.(managesFromAbove ? cellsByRole[role] : { create, read });
         }
       }
@@ -221,7 +221,7 @@ describe('home scoping on a deep chain', () => {
   it('grants each role its cells on rows homed at its channel, and on rows homed below only when the role is elevated', () => {
     for (const channelType of hierarchy.channelTypes as readonly DeepChannelType[]) {
       for (const role of deepChannelRoles[channelType]) {
-        const elevated = hierarchy.elevatedGrants.has(`${channelType}:${role}`);
+        const elevated = hierarchy.elevatedRoles.has(`${channelType}:${role}`);
         const homes: DeepChannelType[] = channelType === 'project' ? ['project'] : [channelType, 'project'];
         for (const home of homes) {
           for (const createdBy of [actor, 'other']) {

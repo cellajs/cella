@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defineLens, lensFormatVersion } from '../define.ts';
-import { currentSchemaVersion, migrateCachedEntity, normalizeOps } from '../engine.ts';
+import { currentSchemaVersion, migrateCachedRow, normalizeOps } from '../engine.ts';
 
 // No mock: this runs the real lens list, which stays empty until a lens is appended.
 describe('empty lens list: passthrough', () => {
@@ -16,14 +16,14 @@ describe('empty lens list: passthrough', () => {
     expect(result.stx).toBe(stx);
   });
 
-  it('migrateCachedEntity returns input unchanged', async () => {
+  it('migrateCachedRow returns input unchanged', async () => {
     const row = { id: '1', name: 'x' };
-    expect(await migrateCachedEntity('attachment', row, 0)).toBe(row);
+    expect(await migrateCachedRow('attachment', row, 0)).toBe(row);
   });
 });
 
 describe('defineLens validation', () => {
-  it('rejects a malformed id', () => {
+  it('refuses a malformed id', () => {
     expect(() =>
       defineLens({
         id: 'not-a-date',
@@ -58,7 +58,7 @@ describe('defineLens validation', () => {
     expect(lens.formatVersion).toBe(lensFormatVersion);
   });
 
-  it('rejects an unsupported format version', () => {
+  it('refuses an unsupported format version', () => {
     expect(() =>
       defineLens({
         id: '2026-07-01-attachment-rename',

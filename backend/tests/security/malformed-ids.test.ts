@@ -5,7 +5,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 /** An id Postgres cannot read as its column type answers 400, never a server error carrying the failed SQL. */
 describe('Malformed ids in a path', async () => {

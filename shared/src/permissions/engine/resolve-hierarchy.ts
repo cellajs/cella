@@ -8,7 +8,7 @@ export interface HierarchyOverrides {
   hierarchy?: EntityHierarchy;
 }
 
-/** What the permission machinery reads, defaulting to the app singletons. */
+/** What the permission engine reads, defaulting to the app singletons. */
 export interface ResolvedHierarchy {
   /** Typed as the app's, so its outputs carry the app's channel types and roles. */
   hierarchy: typeof appHierarchy;

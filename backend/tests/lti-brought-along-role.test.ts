@@ -27,10 +27,10 @@ const policies = (read: 0 | 1) =>
   );
 
 // An app may declare its sign-in methods as a tuple that cannot name `lti`.
-const namesLti = (strategies: readonly unknown[]) => strategies.includes('lti');
+const namesLti = (methods: readonly unknown[]) => methods.includes('lti');
 // A mode's list replaces the default's. A test file that turns `lti` on for itself changes none of them.
 const ltiInSomeMode = Object.values<DeepPartial<typeof config>>(configModes).some((mode) =>
-  namesLti(mode.enabledAuthStrategies ?? config.enabledAuthStrategies),
+  namesLti(mode.enabledAuthMethods ?? config.enabledAuthMethods),
 );
 
 describe('the organization role a channel membership brings along', () => {

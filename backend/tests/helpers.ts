@@ -1,6 +1,6 @@
 import type { z } from '@hono/zod-openapi';
 import { and, eq, like } from 'drizzle-orm';
-import { invokeToken, redeemLinkToken } from 'sdk';
+import { openLinkToken, redeemLinkToken } from 'sdk';
 import { appConfig, type EntityRole, type TenantKind, type TokenKind } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
@@ -10,9 +10,9 @@ import { env } from '#/env';
 import { mailer } from '#/lib/mailer';
 import { rateLimitsTable } from '#/middlewares/rate-limiter/rate-limits-db';
 import { mockPastIsoDate } from '#/mocks';
+import type { AuthMethod, StepUpProof } from '#/modules/auth/core/auth-methods';
 import { authCookieName, type CookieName, sealAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { type SessionKind, sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
-import type { AuthStrategy, StepUpProof } from '#/modules/auth/core/strategies';
 import type { HeldLinkKind } from '#/modules/auth/core/tokens/token-policies';
 import { type InsertTokenModel, tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { passkeysTable } from '#/modules/auth/flows/passkeys/passkeys-db';
@@ -58,8 +58,8 @@ export async function expectRefusal(answer: Answer, status: number, type: string
   expect({ status: actual, type: (body as { type?: unknown } | undefined)?.type }, label).toEqual({ status, type });
 }
 
-/** Every mail the app handed the mailer in this test, one per recipient, in the order sent. */
-export const sentMails = () =>
+/** Every email the app handed the mailer in this test, one per recipient, in the order sent. */
+export const sentEmails = () =>
   vi.mocked(mailer.sendEmails).mock.calls.flatMap(([template, statics, recipients]) =>
     recipients.map((recipient) => ({
       template,
@@ -68,25 +68,25 @@ export const sentMails = () =>
     })),
   );
 
-export const mailsTo = (email: string) => sentMails().filter(({ recipient }) => recipient.email === email);
+export const emailsTo = (email: string) => sentEmails().filter(({ recipient }) => recipient.email === email);
 
-/** Waits for mail sent after the response: a loaded runner can take longer than `vi.waitFor`'s default second. */
-export const waitForMail = (assert: () => void) => vi.waitFor(assert, { timeout: 10_000 });
+/** Waits for email sent after the response: a loaded runner can take longer than `vi.waitFor`'s default second. */
+export const waitForEmail = (assert: () => void) => vi.waitFor(assert, { timeout: 10_000 });
 
-/** Sends this test's mail through the real Brevo path and fails its next request like an unreachable Brevo. */
-export const failNextMailSend = () => {
+/** Sends this test's email through the real Brevo path and fails its next request like an unreachable Brevo. */
+export const failNextEmailSend = () => {
   onTestFinished(overrideConfig(env, { BREVO_API_KEY: 'test-brevo-key' }));
   vi.mocked(fetch).mockRejectedValueOnce(new TypeError('fetch failed'));
 };
 
-/** Ends the window of every bucket under `keyPrefix`; mail caps keep their buckets across tests and runs. */
+/** Ends the window of every bucket under `keyPrefix`; email caps keep their buckets across tests and runs. */
 export const endRateLimitWindows = (keyPrefix: string) => adminDb.delete(rateLimitsTable).where(like(rateLimitsTable.key, `${keyPrefix}:%`));
 
-/** The link at `key` in the last mail (or the last mail to `email`) and the raw token at its end. */
-export function mailedLink(key: string, email?: string) {
-  const last = (email ? mailsTo(email) : sentMails()).at(-1);
+/** The link at `key` in the last email (or the last email to `email`) and the raw token at its end. */
+export function emailedLink(key: string, email?: string) {
+  const last = (email ? emailsTo(email) : sentEmails()).at(-1);
   const url = last?.statics[key] ?? last?.recipient[key];
-  if (typeof url !== 'string') throw new Error(`The last mail carries no ${key}`);
+  if (typeof url !== 'string') throw new Error(`The last email carries no ${key}`);
   const token = url.split('/').at(-1) ?? '';
   expect(token, url).not.toBe('');
   return { url, token };
@@ -129,9 +129,9 @@ export function keysNamed(body: unknown, names: readonly string[], path = 'body'
   ]);
 }
 
-/** Inserts a live MFA challenge for `user` like a sign-in with `authStrategy`; returns the raw token. */
-export async function createMfaToken(user: { id: string; email: string }, authStrategy: AuthStrategy = 'magic') {
-  return (await insertTestToken('confirm-mfa', user, { expiresInMs: 10 * 60 * 1000, authStrategy })).raw;
+/** Inserts a live MFA challenge for `user` like a sign-in with `authMethod`; returns the raw token. */
+export async function createMfaToken(user: { id: string; email: string }, authMethod: AuthMethod = 'magic') {
+  return (await insertTestToken('mfa-challenge', user, { expiresInMs: 10 * 60 * 1000, authMethod })).raw;
 }
 
 /** The Base32 authenticator secret `createTotpUser` stores. */
@@ -252,7 +252,7 @@ export async function createTestOrganization(
 
 interface TestSessionOpts {
   kind?: SessionKind;
-  authStrategy?: AuthStrategy;
+  authMethod?: AuthMethod;
   /** Backdates the session's creation, e.g. past the step-up window. */
   ageMs?: number;
   expiresInMs?: number;
@@ -265,7 +265,7 @@ interface TestSessionOpts {
 /** Inserts a session row like a sign-in does: the cookie carries the token, the row keeps its hash. */
 export async function insertTestSession(
   user: { id: string },
-  { kind = 'regular', authStrategy = 'passkey', ageMs = 0, expiresInMs = 7 * 24 * 60 * 60 * 1000, steppedUpVia, connectionId }: TestSessionOpts = {},
+  { kind = 'regular', authMethod = 'passkey', ageMs = 0, expiresInMs = 7 * 24 * 60 * 60 * 1000, steppedUpVia, connectionId }: TestSessionOpts = {},
 ) {
   const { raw: token, hash: secretHash } = newHashedToken();
   const stepUp = steppedUpVia ? newHashedToken() : null;
@@ -277,7 +277,7 @@ export async function insertTestSession(
     secretHash,
     userId: user.id,
     kind,
-    authStrategy,
+    authMethod,
     createdAt,
     expiresAt: new Date(Date.now() + expiresInMs).toISOString(),
     connectionId,
@@ -413,9 +413,9 @@ export const cookiesAfter = (cookieHeader: string, response: Response) => new Co
 export async function openHeldLink(kind: HeldLinkKind, token: string, browser = new CookieJar()) {
   const call = await createAppClient();
   const inBrowser = () => ({ ...defaultHeaders, Cookie: browser.header() });
-  const opened = await call(invokeToken, { path: { kind, token }, headers: inBrowser() });
+  const opened = await call(openLinkToken, { path: { kind, token }, headers: inBrowser() });
   browser.absorb(opened.response);
-  if (cookieChange(opened.response, `${kind}-pending`) !== 'set') return { ...opened, redirectUrl: opened.response.headers.get('location') };
+  if (cookieChange(opened.response, `${kind}-held`) !== 'set') return { ...opened, redirectUrl: opened.response.headers.get('location') };
 
   const redeemed = await call(redeemLinkToken, { path: { kind }, headers: inBrowser() });
   browser.absorb(redeemed.response);
@@ -431,7 +431,7 @@ export async function linkIdentity(user: { id: string; email: string }, override
       provider: 'github',
       subject: 'github-user-id',
       email: user.email,
-      verifiedAt: mockPastIsoDate(),
+      provenAt: mockPastIsoDate(),
       createdAt: mockPastIsoDate(),
       ...overrides,
     })
