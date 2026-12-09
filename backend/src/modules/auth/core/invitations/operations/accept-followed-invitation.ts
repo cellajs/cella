@@ -5,7 +5,7 @@ import { baseDb } from '#/db/db';
 import { readMemberships } from '#/middlewares/guard/membership-cache';
 import { findLiveCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { findInvitationById } from '#/modules/memberships/invitations-queries';
-import { answerInvitationOp } from '#/modules/memberships/operations/answer-invitation';
+import { acceptInvitationOp } from '#/modules/memberships/operations/answer-invitation';
 import type { UserModel } from '#/modules/user/user-db';
 import { log } from '#/utils/logger';
 
@@ -52,7 +52,7 @@ export const acceptFollowedInvitation = async (
     const invitation = await findInvitationById({ var: { db: baseDb } }, { id: invitationId });
     if (!invitation) return null;
     const { memberships } = await readMemberships(user.id);
-    await answerInvitationOp({ var: { db: baseDb, user, memberships } }, invitationId, 'accept');
+    await acceptInvitationOp({ var: { db: baseDb, user, memberships } }, invitationId);
     const { tenantId, organizationId, channelId, channelType } = invitation;
     return { tenantId, organizationId, channelId, channelType };
   } catch (err) {

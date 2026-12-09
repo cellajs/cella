@@ -6,7 +6,6 @@ import { boundHostIdOf, productBindingOf, unboundRow } from './bound-rows.ts';
 import {
   type ChannelReadGrants,
   channelReadGrantsOf,
-  type EngineAccess,
   type Grant,
   getAllDecisions,
   getDecisionsForAccesses,
@@ -16,7 +15,7 @@ import {
 } from './engine/check.ts';
 import { resolveHierarchy } from './engine/resolve-hierarchy.ts';
 import { mayAssignRole, type RoleAssignment } from './engine/role-assignment.ts';
-import type { Binding, PermissionCheckOptions, RowToCheck } from './engine/types.ts';
+import type { Binding, EngineAccess, RowToCheck } from './engine/types.ts';
 
 /**
  * `actorId` is a user or service account id; `scopes` is the API key's or access token's mask, null for a session.
@@ -44,13 +43,6 @@ export interface PermissionResult<T extends Binding = Binding> {
 
 /** `undefined` reads the app's own product bindings. */
 type ProductBindings = readonly ProductBinding[] | undefined;
-
-const accessOptions = <T extends Binding>(engineAccess: EngineAccess<T>, productBindings: ProductBindings): PermissionCheckOptions => ({
-  visitorViews,
-  actorId: engineAccess.actorId,
-  shareCode: engineAccess.shareCode,
-  productBindings,
-});
 
 /** The id of a row's home channel, its deepest channel id. */
 const homeIdOf = (row: RowToCheck): string | null | undefined =>
@@ -92,8 +84,7 @@ const decide = <T extends Binding>(
     if (!hostRead.allowed || action === 'read') return hostRead;
     return decide(productBindings, access, action, unboundRow(row, productBindings), null);
   }
-  const engineAccess = toEngineAccess(access);
-  const { can, membership } = getAllDecisions(policyMatrix, engineAccess.bindings, row, accessOptions(engineAccess, productBindings));
+  const { can, membership } = getAllDecisions(policyMatrix, toEngineAccess(access), row, { visitorViews, productBindings });
   return { allowed: can[action] && scopeAllows(access, row.entityType, action), membership };
 };
 
@@ -104,8 +95,7 @@ const decideBatch = <T extends Binding>(
   rows: RowToCheck[],
   hosts: ReadonlyMap<string, RowToCheck>,
 ): Map<string, PermissionResult<T>> => {
-  const engineAccess = toEngineAccess(access);
-  const decisions = getAllDecisions(policyMatrix, engineAccess.bindings, rows, accessOptions(engineAccess, productBindings));
+  const decisions = getAllDecisions(policyMatrix, toEngineAccess(access), rows, { visitorViews, productBindings });
   const results = new Map<string, PermissionResult<T>>();
   rows.forEach((row, i) => {
     const key = row.id ?? `_idx:${i}`;
@@ -133,10 +123,7 @@ const decideFanout = (
       (access, i) => !!hostReads[i] && (ownCells?.[i] ?? true) && !hidesBoundDraft(row, access) && scopeAllows(access, row.entityType, action),
     );
   }
-  const decisions = getDecisionsForAccesses(policyMatrix, accesses.map(toEngineAccess), row, {
-    visitorViews,
-    productBindings,
-  });
+  const decisions = getDecisionsForAccesses(policyMatrix, accesses.map(toEngineAccess), row, { visitorViews, productBindings });
   return decisions.map((can, i) => {
     const access = accesses[i];
     return can[action] && access !== undefined && scopeAllows(access, row.entityType, action);
@@ -169,9 +156,9 @@ export const channelReadGrants = (access: Access, channelType: ChannelEntityType
 /** Whether the actor may hand out a role on a channel under the configured policies: `mayAssignRole`'s rule. */
 export const checkRoleAssignment = <T extends Binding>(access: Access<T>, assignment: RoleAssignment): boolean => {
   const engineAccess = toEngineAccess(access);
-  const options = accessOptions(engineAccess, undefined);
-  const allows = (bindings: T[]) => getAllDecisions(policyMatrix, bindings, assignment.channel, options).can[assignment.action];
-  return mayAssignRole(engineAccess.bindings, assignment, allows, options);
+  const allows = (bindings: T[]) =>
+    getAllDecisions(policyMatrix, { ...engineAccess, bindings }, assignment.channel, { visitorViews }).can[assignment.action];
+  return mayAssignRole(engineAccess, assignment, allows);
 };
 
 /**

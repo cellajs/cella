@@ -255,7 +255,7 @@ describe('usageDays', () => {
 
 describe('a request span', async () => {
   const exported: ExportedSpan[] = [];
-  const otel = createOtelSDK({ serviceName: 'test-api', traceExporter: collectingExporter(exported), autoInstrumentations: false });
+  const otel = createOtelSDK({ service: { name: 'test-api' }, traceExporter: collectingExporter(exported) });
   const call = await createAppClient();
 
   beforeAll(() => otel.start());

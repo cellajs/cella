@@ -191,7 +191,7 @@ describe('the Yjs log', () => {
     expect(await rowsOf(doc)).toEqual({ docs: 1, log: 0 });
   });
 
-  it('must not log or announce an append whose transaction rolls back', async () => {
+  it('must not log an append whose transaction rolls back', async () => {
     const doc = docOf();
     const generation = await seed(doc);
     await expect(
@@ -200,37 +200,14 @@ describe('the Yjs log', () => {
         throw new Error('the write fails after the append');
       }),
     ).rejects.toThrow('the write fails after the append');
-    await barrier();
-    expect(heardFor(doc)).toEqual([]);
     expect(await rowsOf(doc)).toEqual({ docs: 1, log: 0 });
-  });
-
-  it('announces an append at commit, not before, and stays silent with notify off', async () => {
-    const doc = docOf();
-    const generation = await seed(doc);
-
-    const held = holdOpen((tx) => appendYjsUpdate(ctxOf(tx), { doc, update: textUpdate('a'), userId: null, generation }));
-    const appended = await held.ran;
-    await barrier();
-    expect(heardFor(doc)).toEqual([]);
-    held.release();
-    await held.done;
-    await barrier();
-    if (appended.status !== 'appended') throw new Error('the append must land');
-    expect(heardFor(doc)).toEqual([{ tenantId, entityType, entityId: doc.entityId, logIds: [appended.id] }]);
-
-    const silent = await asSystem((tx) => appendYjsUpdate(ctxOf(tx), { doc, update: textUpdate('b'), userId: null, generation, notify: false }));
-    await barrier();
-    expect(silent.status).toBe('appended');
-    expect(heardFor(doc)).toHaveLength(1);
-    expect(await rowsOf(doc)).toEqual({ docs: 1, log: 2 });
   });
 
   it('retires documents, base and log, and announces each retired one', async () => {
     const [first, second, unseeded] = [docOf(), docOf(), docOf()];
     for (const doc of [first, second]) {
       const generation = await seed(doc);
-      await asSystem((tx) => appendYjsUpdate(ctxOf(tx), { doc, update: textUpdate('a'), userId: null, generation, notify: false }));
+      await asSystem((tx) => appendYjsUpdate(ctxOf(tx), { doc, update: textUpdate('a'), userId: null, generation }));
     }
 
     await asSystem((tx) => retireYjsDocuments(ctxOf(tx), { entityType, entityIds: [first.entityId, second.entityId, unseeded.entityId] }));
@@ -283,7 +260,7 @@ describe('the Yjs log', () => {
     await compact.done;
 
     const refold = Y.mergeUpdates([folded, textUpdate('again')]);
-    const again = await asSystem((tx) => appendYjsUpdate(ctxOf(tx), { doc, update: textUpdate('again'), userId: null, generation, notify: false }));
+    const again = await asSystem((tx) => appendYjsUpdate(ctxOf(tx), { doc, update: textUpdate('again'), userId: null, generation }));
     if (again.status !== 'appended') throw new Error('the append must land');
     const compacting = holdOpen(async (tx) => {
       await tx

@@ -57,7 +57,7 @@ describe('signing key rotation', async () => {
       .setProtectedHeader({ alg: 'RS256', kid: key.kid, typ: 'at+jwt' })
       .setSubject(accountId)
       .setIssuer(appConfig.oauthUrl)
-      .setAudience(resourceUri({ face: 'api', tenantId: org.tenantId }))
+      .setAudience(resourceUri({ type: 'api', tenantId: org.tenantId }))
       .setIssuedAt()
       .setExpirationTime('1h')
       .sign(key.privateKey);

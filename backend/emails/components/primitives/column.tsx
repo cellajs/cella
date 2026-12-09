@@ -1,18 +1,9 @@
 import type { BaseProps, JsxEmailComponent } from '../../renderer/types.js';
 
-export interface ColumnProps extends BaseProps<'td'> {
-  bgColor?: string;
-  bgImage?: string;
-}
+export interface ColumnProps extends BaseProps<'td'> {}
 
-export const Column: JsxEmailComponent<ColumnProps> = ({ children, bgColor, bgImage, style, ...props }) => (
-  <td
-    // @ts-expect-error: `background` and `bgcolor` not documented
-    background={bgImage}
-    bgcolor={bgColor}
-    {...props}
-    style={style}
-  >
+export const Column: JsxEmailComponent<ColumnProps> = ({ children, style, ...props }) => (
+  <td {...props} style={style}>
     {children}
   </td>
 );

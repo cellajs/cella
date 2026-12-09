@@ -3,8 +3,7 @@ import { type ShareAttachmentResponse, shareAttachment, unshareAttachment, updat
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { defineBackendModule } from '#/lib/module';
-import type { MutationRows } from '#/lib/mutation-bus';
+import { type MutationRows, onMutation } from '#/lib/mutation-bus';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { getIsoDate } from '#/utils/iso-date';
@@ -53,13 +52,7 @@ describe('Product shares', async () => {
     await joinAttachmentHome(org, home, uploader.id);
     await insertAttachmentIn(home, { id: othersRowId, tenantId: live.tenantId, createdBy: uploader.id, publishedAt: getIsoDate() });
     await insertAttachmentIn(home, { id: ownRowId, tenantId: live.tenantId, createdBy: live.user.id, publishedAt: getIsoDate() });
-    defineBackendModule({
-      name: 'product-shares-probe',
-      maintainer: 'app',
-      packages: ['backend'],
-      description: 'Records what a write of a shared row hands its handlers',
-      onMutation: { 'attachment.updated': async (_ctx, payload) => void handled.push(payload) },
-    });
+    onMutation('attachment.updated', async (_ctx, payload) => void handled.push(payload));
 
     demo = await createTestTenant(call, 'shares-demo', 'demo');
     const demoOrg = { id: demo.organization.id, tenantId: demo.tenantId };

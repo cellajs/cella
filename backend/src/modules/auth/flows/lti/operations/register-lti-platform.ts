@@ -136,7 +136,7 @@ export const registerLtiPlatformOp = async (query: z.infer<typeof ltiRegisterQue
   // Without the quota lock, this check only spares the link; the check under the insert's lock decides.
   await requireTenantRoom(dbCtx, link.tenantId);
   const configurationUrl = await vetConfigurationAddress(query.openid_configuration, options);
-  await spendHandoffToken({ kind, rawToken: query.link, id: link.id });
+  await spendHandoffToken(dbCtx, { kind, rawToken: query.link, id: link.id });
 
   const configuration = await fetchPlatformConfiguration(configurationUrl, options).catch((err) => {
     throw platformUnreachable(err);

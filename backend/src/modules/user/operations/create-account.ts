@@ -1,7 +1,6 @@
 import { appConfig } from 'shared';
 import type { DbContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import type { UserId } from '#/db/utils/ids';
 import { extractPgError } from '#/lib/error';
 import { generateUniqueSlugs } from '#/modules/entities/operations/generate-unique-slugs';
 import type { EmailProof } from '#/modules/user/emails-db';
@@ -15,8 +14,6 @@ const isAddressConstraint = (constraint = '') => /^(users|emails)_email_/.test(c
 interface CreateAccountOpts {
   /** Holds no avatar: a picture hosted elsewhere is never stored. Avatars come from the app's own CDN only. */
   newUser: Pick<InsertUserModel, 'slug' | 'email' | 'name' | 'givenName' | 'familyName'>;
-  /** The id another party named the person by first (an authenticator's subject): a person has one id everywhere. */
-  id?: UserId;
   via: EmailProof;
 }
 
@@ -25,7 +22,7 @@ interface CreateAccountOpts {
  * No path creates an account without a proof: an unproven account would hold its address hostage for good.
  * @throws AppError 409 `email_exists` when the address is taken.
  */
-export const createAccount = async (ctx: DbContext, { newUser, via, id }: CreateAccountOpts): Promise<UserModel> => {
+export const createAccount = async (ctx: DbContext, { newUser, via }: CreateAccountOpts): Promise<UserModel> => {
   const [slug] = await generateUniqueSlugs(ctx, [newUser.slug], { entityType: 'user' });
 
   try {
@@ -34,7 +31,6 @@ export const createAccount = async (ctx: DbContext, { newUser, via, id }: Create
     const [user] = await insertUsers(ctx, {
       users: [
         {
-          id,
           slug,
           givenName: newUser.givenName,
           // Providers assert an empty string for a missing family name; the column holds null for "none".

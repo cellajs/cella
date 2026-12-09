@@ -28,20 +28,21 @@ const addressed = <T extends { id: string; email: string | null }>(row: T) => {
   return { ...row, email: row.email };
 };
 
-interface FindInvitationTokenOpts {
-  id: string;
-  /** Lock the row for the surrounding transaction, so a concurrent resend waits for it. */
-  forUpdate?: boolean;
-}
+const invitationTokenWhere = (id: string) => and(eq(tokensTable.kind, 'invitation'), eq(tokensTable.id, id));
 
 /** An invitation token by its id, never by its address: an address can hold newer tokens of other invitations. */
-export const findInvitationToken = async (ctx: DbContext, { id, forUpdate }: FindInvitationTokenOpts): Promise<TokenModel | undefined> => {
-  const query = ctx.var.db
-    .select(tokenColumns)
-    .from(tokensTable)
-    .where(and(eq(tokensTable.kind, 'invitation'), eq(tokensTable.id, id)));
-  const [token] = forUpdate ? await query.for('update') : await query;
+export const findInvitationToken = async (ctx: DbContext, { id }: { id: string }): Promise<TokenModel | undefined> => {
+  const [token] = await ctx.var.db.select(tokenColumns).from(tokensTable).where(invitationTokenWhere(id));
   return token && addressed(token);
+};
+
+/**
+ * Locks an invitation token until the transaction ends, so a concurrent resend waits for it.
+ * @returns False when no such token exists, also once a delete committed.
+ */
+export const lockInvitationToken = async (ctx: DbContext, { id }: { id: string }) => {
+  const rows = await ctx.var.db.select({ id: tokensTable.id }).from(tokensTable).where(invitationTokenWhere(id)).for('update');
+  return rows.length > 0;
 };
 
 /** An unexpired system invitation; a membership invitation's tokens never count here: its row decides. */

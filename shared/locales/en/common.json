@@ -558,6 +558,7 @@
   "invite_state_no_email_until": "No email until {{date}}",
   "invite_state_not_address": "Not an address",
   "invite_state_on_publish": "Goes out on publish",
+  "invite_state_outside_parent": "No {{resource, lowercase}} membership",
   "invite_state_unchecked": "Not checked",
   "invite_summary_again_one": "{{count}} gets the email again",
   "invite_summary_again_other": "{{count}} get the email again",

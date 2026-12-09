@@ -1,6 +1,5 @@
 import { appConfig, type ProductEntityType } from 'shared';
 import type { Env, OrgContext } from '#/core/context';
-import { onBackendModuleRegister } from '#/lib/module';
 import type { StxBase } from '#/schemas';
 
 /** The organization context of the editor credited with the write, built like the guards build a request's. */
@@ -11,20 +10,21 @@ export type YjsMaterializer = (ctx: YjsMaterializerContext, id: string, input: {
 
 const materializers = new Map<ProductEntityType, YjsMaterializer>();
 
-onBackendModuleRegister((module) => {
-  if (module.productEntity && module.yjsMaterializer) materializers.set(module.productEntity, module.yjsMaterializer);
-});
+/** Makes `entityType`'s description collaborative: the relay saves each merged document through `materializer`. */
+export function registerYjsMaterializer(entityType: ProductEntityType, materializer: YjsMaterializer): void {
+  materializers.set(entityType, materializer);
+}
 
 /** Undefined for a type without a materializer, which holds no collaborative documents. */
 export function getYjsMaterializer(entityType: ProductEntityType): YjsMaterializer | undefined {
   return materializers.get(entityType);
 }
 
-/** Warns when Yjs is on but no module declares a `yjsMaterializer`: every materialize call would be refused. */
+/** Warns when Yjs is on but no module registers a materializer: every materialize call would be refused. */
 export function warnWhenNoYjsMaterializer(): void {
   if (appConfig.services.yjs.enabled && materializers.size === 0) {
     console.warn(
-      '[yjs] services.yjs.enabled is true but no backend module declares a yjsMaterializer: collaborative descriptions will not be materialized',
+      '[yjs] services.yjs.enabled is true but no backend module calls registerYjsMaterializer: collaborative descriptions will not be materialized',
     );
   }
 }

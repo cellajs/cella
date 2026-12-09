@@ -28,7 +28,7 @@ export async function pushYjsUpdateOp(
 ): Promise<{ status: 'appended' | 'empty' }> {
   const doc = await authorizeYjsEditor(ctx, { entityType, entityId });
   const userId = ctx.var.user.id;
-  const result = await tenantWrite(ctx, (txCtx) => appendYjsUpdate(txCtx, { doc, update, userId, generation, notify: false }));
+  const result = await tenantWrite(ctx, (txCtx) => appendYjsUpdate(txCtx, { doc, update, userId, generation }));
 
   switch (result.status) {
     case 'appended':

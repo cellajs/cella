@@ -26,25 +26,12 @@ export const invitePreviewText = (lng: string) =>
 export const organizationScope = (organizationName?: string) => (organizationName ? '_in_organization' : '');
 
 /** Translated HTML telling a reader what to do when the email was not their doing. */
-export const endingFor = (lng: string, kind: 'ignore' | 'no_change' | 'secure' | 'reply') =>
+export const endingFor = (lng: string, kind: 'ignore' | 'invitation' | 'no_change' | 'secure' | 'reply') =>
   i18n.t(`backend:email.ending.${kind}`, { lng, accountUrl: `${appConfig.frontendUrl}/account` });
 
-/** The ending of an email another person caused. */
-export const senderEndingFor = (lng: string, { senderName, senderEmail, ignorable }: SenderEnding) =>
-  [
-    ignorable && i18n.t('backend:email.ending.invitation', { lng }),
-    senderEmail && i18n.t('backend:email.ending.reply_to_sender', { lng, senderName }),
-  ]
-    .filter(Boolean)
-    .join(' ');
-
-interface SenderEnding {
-  senderName: string;
-  /** The address replies go to; without one the reply clause is left out. */
-  senderEmail?: string;
-  /** True when nothing happens until the reader acts, as with an invitation. */
-  ignorable: boolean;
-}
+/** The clause that replies reach the person who caused the email; empty without their address. */
+export const replyToSenderText = (lng: string, { senderName, senderEmail }: { senderName: string; senderEmail?: string }) =>
+  senderEmail ? i18n.t('backend:email.ending.reply_to_sender', { lng, senderName }) : '';
 
 /** The sender in translated HTML, with their address when known: anyone can type the same display name. */
 export const senderHtml = (lng: string, name: string, email?: string) =>

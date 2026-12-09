@@ -1,5 +1,4 @@
 import type { Context } from 'hono';
-import type { UserFlags } from 'shared';
 import type { DbContext, Env } from '#/core/context';
 import { setUserSession } from '#/modules/auth/core/sessions/operations/create-session';
 import type { UserModel } from '#/modules/user/user-db';
@@ -14,13 +13,12 @@ interface InsertAnonymousUserOpts {
   slug: string;
   givenName?: string;
   familyName?: string;
-  userFlags?: Partial<UserFlags>;
 }
 
 /** Inserts an account without an identity; only its anonymous session signs it in, and it claims no invitation. */
-export const insertAnonymousUser = async (ctx: DbContext, { id, name, slug, givenName, familyName, userFlags }: InsertAnonymousUserOpts) => {
+export const insertAnonymousUser = async (ctx: DbContext, { id, name, slug, givenName, familyName }: InsertAnonymousUserOpts) => {
   const [user] = await insertUsers(ctx, {
-    users: [{ id, name, givenName, familyName, slug, email: `${id}@${anonymousAddressDomain}`, userFlags }],
+    users: [{ id, name, givenName, familyName, slug, email: `${id}@${anonymousAddressDomain}` }],
   });
   return user;
 };

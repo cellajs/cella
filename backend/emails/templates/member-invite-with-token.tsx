@@ -1,7 +1,7 @@
 import { type EntityRole, hierarchy } from 'shared';
 import { EmailMessage } from '../components';
 import { i18n, plainText } from '../i18n';
-import { invitePreviewText, linkExpiresText, organizationScope, senderEndingFor, senderHtml } from '../shared-texts';
+import { endingFor, invitePreviewText, linkExpiresText, organizationScope, replyToSenderText, senderHtml } from '../shared-texts';
 import { defineEmailTemplate, type EmailRecipient } from '../types';
 
 interface MemberInviteWithTokenStatic {
@@ -40,7 +40,7 @@ export const memberInviteWithTokenEmail = defineEmailTemplate<MemberInviteWithTo
       }),
       expiresText: linkExpiresText(lng, 'invitation'),
       buttonText: i18n.t('c:join', { lng }),
-      endingHtml: senderEndingFor(lng, { senderName, senderEmail, ignorable: true }),
+      endingHtml: `${endingFor(lng, 'invitation')} ${replyToSenderText(lng, { senderName, senderEmail })}`,
       supportText: i18n.t('backend:email.support_email', { lng }),
       senderName,
     };

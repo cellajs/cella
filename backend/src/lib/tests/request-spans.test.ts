@@ -3,11 +3,12 @@ import { createRequire } from 'node:module';
 import type { AddressInfo } from 'node:net';
 import { context, propagation, SpanKind, trace } from '@opentelemetry/api';
 import type { ReadableSpan } from '@opentelemetry/sdk-trace';
-import { afterEach, expect, it } from 'vitest';
-import { collectingExporter } from '../testing/telemetry.ts';
-import { createOtelSDK } from './otel.ts';
+import { createOtelSDK } from 'shared/telemetry/otel';
+import { collectingExporter } from 'shared/testing/telemetry';
+import { afterEach, expect, it, vi } from 'vitest';
+import { instrumentations } from '#/lib/tracing';
 
-// A file of its own: the HTTP instrumentation patches `http` for the whole process.
+// A file of its own: the HTTP instrumentation patches `http` for the whole worker.
 
 /** A listener whose every request opens a `work` span, as a handler's query would. */
 const listen = async (): Promise<Server> => {
@@ -27,14 +28,15 @@ afterEach(() => {
 });
 
 it('leaves a request to a traced port without a span, and gives a request to any other port one', async () => {
+  // The requests reach the listeners: the setup's `fetch` stub answers without sending.
+  vi.unstubAllGlobals();
   const [traced, other] = await Promise.all([listen(), listen()]);
   const [tracedPort, otherPort] = [portOf(traced), portOf(other)];
   const exported: ReadableSpan[] = [];
   const otel = createOtelSDK({
-    serviceName: 'test-service',
+    service: { name: 'test-api' },
     traceExporter: collectingExporter(exported),
-    tracedPorts: [tracedPort],
-    flushOnShutdown: true,
+    instrumentations: instrumentations([tracedPort]),
   });
   otel.start();
   // The instrumentation patches `http` once a module requires it after the SDK is made, as backend dependencies do.

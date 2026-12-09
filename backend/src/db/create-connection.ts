@@ -39,7 +39,6 @@ interface CreatePgConnectionOptions {
   sslCa?: string;
   /** The process's parsed `DEBUG` flag. */
   debug?: boolean;
-  connectionTimeoutMillis?: number;
   /** Absent = the server defaults (no limit). */
   sessionTimeouts?: SessionTimeouts;
   /** Set for a pool that serves requests: a frozen server never sends its `statement_timeout` error. */
@@ -50,6 +49,9 @@ interface CreatePgConnectionOptions {
 
 /** A connection quiet this long gets TCP keepalive probes, so a dead peer or a middlebox idle timeout ends it. */
 const keepAliveIdleMs = 30_000;
+
+/** A connection attempt that takes longer fails the query waiting on it. */
+const connectTimeoutMs = 10_000;
 
 /** The dialect drizzle builds for a node-postgres client without `jit` or `codecs`: no client here sets either. */
 const dialect = new PgDialect({ codecs: nodePgCodecs });
@@ -64,7 +66,7 @@ const queryLoggers = new WeakMap<DB, Logger>();
  */
 export const createPgConnection = (
   url: string,
-  { max, sslCa, debug = false, connectionTimeoutMillis = 10_000, sessionTimeouts, clientDeadlineMs, name = 'database' }: CreatePgConnectionOptions,
+  { max, sslCa, debug = false, sessionTimeouts, clientDeadlineMs, name = 'database' }: CreatePgConnectionOptions,
 ): DB => {
   const logger = debug && appConfig.mode === 'development' ? new DefaultLogger() : undefined;
   const db = pgDrizzle({
@@ -73,7 +75,7 @@ export const createPgConnection = (
       Client: DriverClient,
       // Spread: drizzle's option type names no key of `DriverClient`'s own.
       ...({ clientDeadlineMs } satisfies DriverClientConfig),
-      connectionTimeoutMillis,
+      connectionTimeoutMillis: connectTimeoutMs,
       max,
       // Long-lived pooled connections (the job lock) sit idle for minutes.
       keepAlive: true,

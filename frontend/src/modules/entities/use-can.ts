@@ -41,9 +41,10 @@ const newRowId = 'new';
 export const toCheckFor = (entityType: EntityType, row: CanRow): RowToCheck | null => {
   const columns = asRecord(row);
   if (entityType === 'user') return hierarchy.isChannel(row.entityType) ? peopleToCheck(row.entityType, { ...columns, id: row.id }) : null;
-  // A base shape and an optimistic row carry no `publishedAt`: `served: true` counts them as published.
   if (row.entityType === entityType) {
-    return { ...rowToCheck(entityType, { ...columns, id: row.id, createdBy: row.createdBy?.id ?? null }), served: true };
+    // Drafts are served only to their readers: a cached row without `publishedAt` checks as published.
+    const published = hierarchy.canDraft(entityType) && columns.publishedAt === undefined && { publishedAt: true };
+    return rowToCheck(entityType, { ...columns, ...published, id: row.id, createdBy: row.createdBy?.id ?? null });
   }
 
   const ancestorIds = hierarchy.ancestorIdsHomedAt(entityType, row.entityType, columns);

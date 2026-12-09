@@ -2,10 +2,13 @@ import { hierarchy as appHierarchy } from '../../../config/hierarchy-config.ts';
 import type { ChannelEntityType, EntityRole } from '../../../types.ts';
 import { appConfig } from '../../config-builder/app-config.ts';
 import type { EntityHierarchy } from '../../config-builder/entity-hierarchy.ts';
+import type { ProductBinding } from '../../config-builder/types.ts';
 
 /** Lets tests exercise the engine outside the app config. */
 export interface HierarchyOverrides {
   hierarchy?: EntityHierarchy;
+  /** The app's own when absent, none under an injected `hierarchy`: the app's bindings name the app's types. */
+  productBindings?: readonly ProductBinding[];
 }
 
 /** What the permission engine reads, defaulting to the app singletons. */
@@ -20,6 +23,8 @@ export interface ResolvedHierarchy {
    * `user` takes every channel: a membership row lies in any of them.
    */
   orderedChannels: (entityType: string) => ChannelEntityType[];
+  /** A bound row is refused by the engine and decided through its host row. */
+  productBindings: readonly ProductBinding[];
 }
 
 /** The injected hierarchy, or the app's: the one place an injected hierarchy is narrowed. */
@@ -36,5 +41,6 @@ export const resolveHierarchy = (overrides?: HierarchyOverrides): ResolvedHierar
       const ancestors = h.getOrderedAncestors(entityType);
       return h.isChannel(entityType) ? [entityType, ...ancestors] : [...ancestors];
     },
+    productBindings: overrides?.productBindings ?? (overrides?.hierarchy ? [] : (appConfig.productBindings ?? [])),
   };
 };

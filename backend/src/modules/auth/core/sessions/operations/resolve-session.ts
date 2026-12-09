@@ -3,7 +3,7 @@ import { embeddedSessionHeader, embeddedSessionParam } from 'shared/embedded-ses
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { loadCachedSession } from '#/middlewares/guard/session-cache';
-import { deleteAuthCookie, getAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
+import { getAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import type { SessionFacts, SessionModel } from '#/modules/auth/core/sessions/sessions-db';
 import { findSessionBySecret } from '#/modules/auth/core/sessions/sessions-queries';
 import type { UserWithActorTimes } from '#/modules/user/helpers/select';
@@ -91,28 +91,17 @@ const readEmbeddedSession = async (ctx: Context): Promise<ResolvedSession> => {
   return resolved;
 };
 
-interface ResolveSessionOpts {
-  /** A refusal also deletes the session cookie, never the browser key that other frames of the partition use. */
-  clearOnError?: boolean;
-  embedded?: boolean;
-}
-
 /**
- * The embedded session when the request asks for it, else the session cookie's; a failed read keeps that cookie.
+ * The embedded session when the request asks for it, else the session cookie's; a refusal keeps the cookie.
  * @throws AppError 401 without a session, or for an unknown, revoked or expired token.
  */
-export const resolveSession = async (ctx: Context, { clearOnError = false, embedded = asksForEmbeddedSession(ctx) }: ResolveSessionOpts = {}) => {
+export const resolveSession = async (ctx: Context, { embedded = asksForEmbeddedSession(ctx) }: { embedded?: boolean } = {}) => {
   if (embedded) return readEmbeddedSession(ctx);
-  try {
-    const sessionToken = getAuthCookie(ctx, 'session');
-    if (!sessionToken) throw new AppError(401, 'unauthorized', 'warn');
-    return await readSession(sessionToken);
-  } catch (err) {
-    if (clearOnError && err instanceof AppError && err.status === 401) deleteAuthCookie(ctx, 'session');
-    throw err;
-  }
+  const sessionToken = getAuthCookie(ctx, 'session');
+  if (!sessionToken) throw new AppError(401, 'unauthorized', 'warn');
+  return readSession(sessionToken);
 };
 
 /** Null on a refusal; a failed read throws: the database being away never reads as signed out. */
-export const findSession = (ctx: Context, opts?: Pick<ResolveSessionOpts, 'embedded'>): Promise<ResolvedSession | null> =>
+export const findSession = (ctx: Context, opts?: { embedded?: boolean }): Promise<ResolvedSession | null> =>
   resolveSession(ctx, opts).catch(refusalAsNull);

@@ -1,7 +1,7 @@
 import type { z } from '@hono/zod-openapi';
-import { and, count, eq, exists, inArray, lte, ne, notExists, or, type SQL, sql } from 'drizzle-orm';
+import { and, count, eq, exists, getColumns, inArray, lte, ne, notExists, or, type SQL, sql } from 'drizzle-orm';
 import { type AnyPgColumn, alias } from 'drizzle-orm/pg-core';
-import { type Access, type ChannelEntityType, type EntityRole, entityIdColumnName } from 'shared';
+import { type Access, appConfig, type ChannelEntityType, type EntityRole, menuNestedTypes } from 'shared';
 import type { ActorBinding, DbContext, OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { keepOrganizationAdminConstraint } from '#/db/membership-rules';
@@ -44,15 +44,25 @@ interface FindInviteeAccountsOpts {
   emails: string[];
   channelType: ChannelEntityType;
   channelId: string;
-  /** The inviter, whose read of people in this organization decides `visible`. */
+  /** The menu parent the channel's row names, whose memberships decide `inParent`; without it `inParent` is false. */
+  parentId?: string;
+  /** The inviter, whose read of people in this organization decides `visible` and `inParent`. */
   access: Access<ActorBinding>;
 }
 
 /** One row per address an account holds, in one statement: a visible and an unseen member take the same time. */
 export const findInviteeAccounts = async (ctx: { var: Pick<OrgContext['var'], 'db' | 'organizationId'> }, opts: FindInviteeAccountsOpts) => {
-  const { emails, channelType, channelId, access } = opts;
+  const { emails, channelType, channelId, parentId, access } = opts;
   const { db, organizationId } = ctx.var;
   const orgMemberships = alias(membershipsTable, 'org_memberships');
+  // Whether the account holds a membership the inviter reads, among those `where` names.
+  const holdsReadable = (where?: SQL) =>
+    sql<boolean>`${exists(
+      db
+        .select({ id: membershipsTable.id })
+        .from(membershipsTable)
+        .where(and(eq(membershipsTable.userId, usersTable.id), where, readableMembershipsWhere(access, [organizationId]))),
+    )}`;
 
   return db
     .select({
@@ -62,12 +72,8 @@ export const findInviteeAccounts = async (ctx: { var: Pick<OrgContext['var'], 'd
       membershipId: membershipsTable.id,
       membershipRole: membershipsTable.role,
       orgMembershipId: orgMemberships.id,
-      visible: sql<boolean>`${exists(
-        db
-          .select({ id: membershipsTable.id })
-          .from(membershipsTable)
-          .where(and(eq(membershipsTable.userId, usersTable.id), readableMembershipsWhere(access, [organizationId]))),
-      )}`,
+      visible: holdsReadable(),
+      inParent: parentId ? holdsReadable(eq(membershipsTable.channelId, parentId)) : sql<boolean>`false`,
     })
     .from(emailsTable)
     .innerJoin(usersTable, eq(usersTable.id, emailsTable.userId))
@@ -140,8 +146,42 @@ export const clearBroughtAlong = async (ctx: DbContext, { userIds, channelId, by
   );
 };
 
+const removedColumns = {
+  id: membershipsTable.id,
+  userId: membershipsTable.userId,
+  channelType: membershipsTable.channelType,
+  channelId: membershipsTable.channelId,
+};
+
 /**
- * Deletes memberships of the request's organization by id; an organization one removes its user's memberships below.
+ * Deletes each user's memberships in the channels `menuStructure` nests under a parent they lost: the rows of a nested
+ * type that carry the parent's id. Run in the transaction that deleted the parent's, so both commit together.
+ * @param lost - Memberships just deleted; one of a type nothing nests under needs nothing.
+ * @returns The memberships it deleted.
+ */
+export const deleteNestedMemberships = async (
+  ctx: DbContext,
+  { lost }: { lost: { userId: string; channelType: ChannelEntityType; channelId: string }[] },
+) => {
+  const columns = getColumns(membershipsTable);
+  const nested = lost.flatMap(({ userId, channelType, channelId }) => {
+    const nestedTypes = menuNestedTypes(channelType);
+    if (!nestedTypes.length) return [];
+    const parentId = columns[appConfig.entityIdColumnKeys[channelType]];
+    return [and(eq(membershipsTable.userId, userId), inArray(membershipsTable.channelType, nestedTypes), eq(parentId, channelId))];
+  });
+  if (!nested.length) return [];
+  return writeTransaction(ctx, (txCtx) =>
+    txCtx.var.db
+      .delete(membershipsTable)
+      .where(or(...nested))
+      .returning(removedColumns),
+  );
+};
+
+/**
+ * Deletes memberships of the request's organization by id; an organization one removes its user's memberships below,
+ * and a menu parent's those nested under it (`deleteNestedMemberships`).
  * @returns Every membership it deleted, those below included.
  * @throws AppError 409 `write_conflict` when a row named with its role has gone or holds another: nothing is deleted.
  */
@@ -165,17 +205,13 @@ export const deleteMembershipsByIds = async (
     const deleted = await db
       .delete(membershipsTable)
       .where(and(ofOrganization, or(named, inArray(membershipsTable.userId, leaving))))
-      .returning({
-        id: membershipsTable.id,
-        userId: membershipsTable.userId,
-        channelType: membershipsTable.channelType,
-        channelId: membershipsTable.channelId,
-      });
+      .returning(removedColumns);
     const changed = rows.filter((row) => row.checkedRole !== undefined && !deleted.some((gone) => gone.id === row.id));
     if (changed.length)
       throw new AppError(409, 'write_conflict', 'warn', { entityType: 'user', meta: { memberships: changed.map((row) => row.id) } });
+    // The parent's row covers the nested channels' open invitations: they carry its id.
     await deleteOpenInvitationsOfRemoved({ var: { db } }, { removed: deleted });
-    return deleted;
+    return [...deleted, ...(await deleteNestedMemberships({ var: { db } }, { lost: deleted }))];
   });
 };
 
@@ -212,32 +248,9 @@ export const deleteLoneOrganizationMembership = async (ctx: DbContext, { id, rol
   return gone.length > 0;
 };
 
-/** A menu parent's channel type and the types its menu lists under it, whose memberships bring along the parent's. */
-export interface MenuParentTypes {
-  channelType: ChannelEntityType;
-  childTypes: ChannelEntityType[];
-}
-
 const kept = alias(membershipsTable, 'kept');
 /** Joins `kept` to the holder of a `membershipsTable` row, in its organization. */
 const ofSameHolder = and(eq(kept.userId, membershipsTable.userId), eq(kept.organizationId, membershipsTable.organizationId));
-
-/**
- * A filter on `membershipsTable`: a menu parent's row whose holder has no membership of a menu child under it.
- * @returns Undefined when the menu nests nothing below the organization.
- */
-const unheldMenuParentWhere = (ctx: DbContext, menuParents: MenuParentTypes[]): SQL | undefined =>
-  or(
-    ...menuParents.map(({ channelType, childTypes }) => {
-      // Named by its database name: the column exists only where the hierarchy declares the parent's type.
-      const parentIdOfChild = sql`${sql.identifier('kept')}.${sql.identifier(entityIdColumnName(channelType))}`;
-      const child = ctx.var.db
-        .select({ id: kept.id })
-        .from(kept)
-        .where(and(ofSameHolder, inArray(kept.channelType, childTypes), sql`${parentIdOfChild} = ${membershipsTable.channelId}`));
-      return and(eq(membershipsTable.channelType, channelType), notExists(child));
-    }),
-  );
 
 /** A filter on `membershipsTable`: the organization's row of a holder with no other membership in it. */
 const unheldSeatWhere = (ctx: DbContext): SQL | undefined => {
@@ -254,18 +267,12 @@ const unheldSeatWhere = (ctx: DbContext): SQL | undefined => {
  */
 export const findHoldersOfUnheldBroughtAlongMemberships = async (
   ctx: DbContext,
-  { organizationId, menuParents }: { organizationId: string; menuParents: MenuParentTypes[] },
+  { organizationId }: { organizationId: string },
 ): Promise<UserId[]> => {
   const rows = await ctx.var.db
     .selectDistinct({ userId: membershipsTable.userId })
     .from(membershipsTable)
-    .where(
-      and(
-        eq(membershipsTable.organizationId, organizationId),
-        eq(membershipsTable.broughtAlong, true),
-        or(unheldMenuParentWhere(ctx, menuParents), unheldSeatWhere(ctx)),
-      ),
-    );
+    .where(and(eq(membershipsTable.organizationId, organizationId), eq(membershipsTable.broughtAlong, true), unheldSeatWhere(ctx)));
   return rows.map(({ userId }) => userId);
 };
 
@@ -274,10 +281,7 @@ export const findHoldersOfUnheldBroughtAlongMemberships = async (
  * Locks the user's memberships first, like `insertMemberships`: an insert or a mark cleared since keeps the row.
  * @returns The memberships it deleted.
  */
-export const deleteUnheldBroughtAlongMemberships = async (
-  ctx: DbContext,
-  { organizationId, userId, menuParents }: { organizationId: string; userId: UserId; menuParents: MenuParentTypes[] },
-) => {
+export const deleteUnheldBroughtAlongMemberships = async (ctx: DbContext, { organizationId, userId }: { organizationId: string; userId: UserId }) => {
   const marked = and(
     eq(membershipsTable.organizationId, organizationId),
     eq(membershipsTable.userId, userId),
@@ -287,24 +291,20 @@ export const deleteUnheldBroughtAlongMemberships = async (
 
   return writeTransaction(ctx, async ({ var: { db } }) => {
     await lockMembershipsOfUsers({ var: { db } }, { userIds: [userId], organizationId });
-    const unheldParent = unheldMenuParentWhere({ var: { db } }, menuParents);
-    const parents = unheldParent ? await db.delete(membershipsTable).where(and(marked, unheldParent)).returning(ended) : [];
-
     const unheldSeat = and(marked, unheldSeatWhere({ var: { db } }));
     try {
       // The admin rule checks at the delete, in a savepoint: its refusal rolls back the delete alone.
-      const organizations = await db.transaction(async (savepoint) => {
+      return await db.transaction(async (savepoint) => {
         await savepoint.execute(sql`SET CONSTRAINTS ${sql.identifier(keepOrganizationAdminConstraint)} IMMEDIATE`);
         return savepoint.delete(membershipsTable).where(unheldSeat).returning(ended);
       });
-      return [...parents, ...organizations];
     } catch (error) {
       if (constraintErrorType(error) !== 'last_admin') throw error;
       await db
         .update(membershipsTable)
         .set({ broughtAlong: false, ...updateStamps(null) })
         .where(unheldSeat);
-      return parents;
+      return [];
     }
   });
 };
@@ -477,18 +477,12 @@ export const insertMissingMembershipRows = async (ctx: DbContext, { values }: In
 export const undeletedTenantWhere = (tenantId: AnyPgColumn) =>
   sql`NOT EXISTS (SELECT 1 FROM ${tenantsTable} WHERE ${tenantsTable.id} = ${tenantId} AND ${tenantsTable.status} = 'deleted')`;
 
-/** These users' memberships that count for a session (`loadMemberships`); in `organizationId` alone when given. */
-export const findMembershipsByUserIds = async (ctx: DbContext, { userIds, organizationId }: { userIds: string[]; organizationId?: string }) =>
+/** These users' memberships that count for a session (`loadMemberships`). */
+export const findMembershipsByUserIds = async (ctx: DbContext, { userIds }: { userIds: string[] }) =>
   ctx.var.db
     .select()
     .from(membershipsTable)
-    .where(
-      and(
-        inArray(membershipsTable.userId, userIds),
-        organizationId === undefined ? undefined : eq(membershipsTable.organizationId, organizationId),
-        undeletedTenantWhere(membershipsTable.tenantId),
-      ),
-    );
+    .where(and(inArray(membershipsTable.userId, userIds), undeletedTenantWhere(membershipsTable.tenantId)));
 
 interface TenantMembersOpts {
   tenantId: string;

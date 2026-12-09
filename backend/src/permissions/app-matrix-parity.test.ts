@@ -165,7 +165,7 @@ describe.each([projectsMatrixFixture, coursesMatrixFixture])('$name matrix: the 
       const bindings = 'visitor' in access ? [] : access.bindings;
 
       const engineRows = rows.filter((row) => {
-        // The fixture's types are not the app's: the row to check is cast, and no app product binding applies.
+        // The fixture's types are not the app's: the row to check is cast.
         const shareRow = { ...row, deletedAt: null, shareEndsAt: null };
         const toCheck = {
           entityType: product,
@@ -174,8 +174,7 @@ describe.each([projectsMatrixFixture, coursesMatrixFixture])('$name matrix: the 
           channelIds: row.chain,
           fields: shareRow,
         } as unknown as RowToCheck;
-        const options = { ...actor, visitorViews, hierarchy, productBindings: [] };
-        return getAllDecisions(policies, bindings, toCheck, options).can.read;
+        return getAllDecisions(policies, { bindings, ...actor }, toCheck, { visitorViews, hierarchy }).can.read;
       });
 
       const grants = readGrantsOf(policies, { bindings, ...actor }, product as ProductEntityType, rootId, { hierarchy });

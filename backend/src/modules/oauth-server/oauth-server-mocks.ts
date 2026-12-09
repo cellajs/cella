@@ -1,8 +1,8 @@
 import { mockTenantId, mockUuid, withFakerSeed } from '#/mocks';
 import { protectedResourceMetadata, type ResourceRef } from '#/modules/oauth-server/resources';
 
-export const mockProtectedResourceResponse = (face: ResourceRef['face'] = 'api', key = `protectedResource:${face}`) =>
+export const mockProtectedResourceResponse = (type: ResourceRef['type'] = 'api', key = `protectedResource:${type}`) =>
   withFakerSeed(key, () => {
     const tenantId = mockTenantId();
-    return protectedResourceMetadata(face === 'mcp' ? { face, tenantId, organizationId: mockUuid() } : { face, tenantId });
+    return protectedResourceMetadata(type === 'mcp' ? { type, tenantId, organizationId: mockUuid() } : { type, tenantId });
   });

@@ -1,9 +1,9 @@
 import { faker } from '@faker-js/faker';
 import type { ProductEntityType } from 'shared';
 import { homeChannelOf } from '#/db/utils/home-channel';
-import type { NotificationSubjectRow } from '#/lib/module';
 import type { InsertNotificationModel } from '#/modules/notification/notification-db';
 import type { NotificationKind } from '#/modules/notification/notification-kinds';
+import type { NotificationSubjectRow } from '#/modules/notification/notification-sources';
 
 const dayMs = 24 * 60 * 60 * 1000;
 

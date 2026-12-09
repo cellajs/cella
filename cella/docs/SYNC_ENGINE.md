@@ -176,7 +176,7 @@ The embedding's `lifecycle` decides what a deletion does:
 
 The sync engine keeps no usage counts. Derive one on the client from the synced host rows, such as the tasks with a label. When a list holds only some of the hosts, such as a board that leaves out tasks accepted long ago, the server counts the rest.
 
-A side effect an embedding cannot express, such as seeding rows when a project is created, goes through the mutation bus of `defineBackendModule`.
+A side effect an embedding cannot express, such as seeding rows when a project is created, goes through the mutation bus: the module that owns the rows registers a handler with `onMutation`.
 
 ## Bound rows
 

@@ -6,12 +6,9 @@ export type OpenApiTagKind = 'module' | 'maintainer' | 'schema' | 'entity' | 'hi
 interface OpenApiTag {
   tag: string;
   description: string;
-  /** Short display name (OpenAPI 3.2.0 `summary` field). */
-  summary?: string;
   /** Parent tag name for hierarchical grouping (OpenAPI 3.2.0). */
   parent?: string;
-  kind?: OpenApiTagKind;
-  externalDocs?: { url: string; description?: string };
+  kind: OpenApiTagKind;
   /** For schema-kind tags: marks the fallback bucket when a component schema has no `x-tags`. */
   default?: boolean;
 }
@@ -46,13 +43,10 @@ const schemaKindDescriptions: Record<SchemaKind, string> = {
 };
 for (const kind of schemaKinds) registerTag({ tag: kind, kind: 'schema', default: kind === 'data', description: schemaKindDescriptions[kind] });
 
-// Entity-kind tags: a route adds `'channel'` or `'product'` to its `tags`.
+// Entity-kind tags: a module adds `'channel'` or `'product'` to the tags it passes `createXRoutes`.
 registerTag({ tag: 'channel', kind: 'entity', description: 'Operations on channel entities: the entities that have memberships.' });
 
 registerTag({ tag: 'product', kind: 'entity', description: 'Operations on product entities: the content entities, which have no memberships.' });
-
-// A route adds `'internal'` to its `tags` to drop from the docs and stay in the SDK.
-registerTag({ tag: 'internal', kind: 'hidden', description: 'Operations hidden from the public API reference.' });
 
 // Last in the file: `onModuleRegister` replays modules registered earlier, whose tags need `registerTag` initialized.
 // A module description wraps across source lines; the spec gets it as one line.

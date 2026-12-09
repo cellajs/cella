@@ -2,7 +2,6 @@ import type { Table } from 'drizzle-orm';
 import type { TrackedEventType } from 'shared';
 import type { ActorContext } from '#/core/context';
 import { type SecretColumnsIn, withoutSecretColumns } from '#/db/utils/served-columns';
-import { onBackendModuleRegister } from '#/lib/module';
 import { entityTables, resourceTables, type TrackedModel, type TrackedTable, type TrackedType } from '#/tables';
 
 type SubjectOf<E extends TrackedEventType> = E extends `${infer T extends TrackedType}.${string}` ? T : never;
@@ -25,13 +24,11 @@ export type MutationHandler<E extends TrackedEventType = TrackedEventType> = (ct
 
 const handlers = new Map<TrackedEventType, MutationHandler[]>();
 
-onBackendModuleRegister((module) => {
-  for (const entry of Object.entries(module.onMutation ?? {})) {
-    // Stored under its own event, a handler is called only with that event's rows.
-    const [event, handler] = entry as [TrackedEventType, MutationHandler];
-    handlers.set(event, [...(handlers.get(event) ?? []), handler]);
-  }
-});
+/** Adds a module's reaction to `event`, `<type>.<verb>` of any tracked type; several modules may react to one event. */
+export function onMutation<E extends TrackedEventType>(event: E, handler: MutationHandler<E>): void {
+  // Stored under its own event, a handler is called only with that event's rows.
+  handlers.set(event, [...(handlers.get(event) ?? []), handler as MutationHandler]);
+}
 
 let trackedTables: Map<string, Table> | undefined;
 

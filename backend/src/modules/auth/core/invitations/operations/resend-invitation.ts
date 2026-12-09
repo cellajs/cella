@@ -1,12 +1,12 @@
 import type { DbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { issueToken } from '#/modules/auth/core/tokens/token-lifecycle';
-import { findInvitationToken, type TokenModel } from '#/modules/auth/core/tokens/tokens-queries';
+import { findInvitationToken, lockInvitationToken, type TokenModel } from '#/modules/auth/core/tokens/tokens-queries';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { findPendingInvitation } from '#/modules/memberships/invitations-queries';
 import { dropLapsedInvitations } from '#/modules/memberships/operations/drop-lapsed-invitations';
 import { emailWithinCaps } from '#/modules/memberships/operations/email-invitations';
-import { sendInvitationEmails } from '#/modules/memberships/operations/send-invitation-emails';
+import { sendSystemInviteEmails } from '#/modules/memberships/operations/send-invitation-emails';
 import { stampWaitlistRequestEmailed } from '#/modules/requests/requests-queries';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRefusal } from '#/modules/tenants/tenant-serving';
@@ -44,9 +44,7 @@ async function resendSystemInvitation(ctx: DbContext, oldToken: TokenModel) {
   const reissued = await ctx.var.db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
 
-    // The token's row lock makes a concurrent resend wait for this transaction.
-    const anchor = await findInvitationToken(txCtx, { id: oldToken.id, forUpdate: true });
-    if (!anchor) return null;
+    if (!(await lockInvitationToken(txCtx, { id: oldToken.id }))) return null;
 
     const issued = await issueToken(txCtx, { kind: 'invitation', email, createdBy });
     await stampWaitlistRequestEmailed(txCtx, { email });
@@ -56,6 +54,6 @@ async function resendSystemInvitation(ctx: DbContext, oldToken: TokenModel) {
 
   // Replies reach the inviter; an email without a sender reads as a system invite.
   const sender = createdBy ? await findUserById(ctx, { id: createdBy }) : undefined;
-  await sendInvitationEmails(ctx, { sender, invited: [{ email, rawToken: reissued.rawToken }] });
+  await sendSystemInviteEmails(ctx, { sender, invited: [{ email, rawToken: reissued.rawToken }] });
   log.info('System invitation has been resent', { tokenId: reissued.token.id });
 }

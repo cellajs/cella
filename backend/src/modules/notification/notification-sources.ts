@@ -6,12 +6,42 @@ import { tenantReadById } from '#/db/tenant-transaction';
 import { publishedWhere } from '#/db/utils/draft-rows';
 import type { productColumns } from '#/db/utils/product-columns';
 import { servedColumns } from '#/db/utils/served-columns';
-import type { ModuleNotifications, NotificationSubjectRow } from '#/lib/module';
-import { onBackendModuleRegister } from '#/lib/module';
+import type { NotificationKind } from '#/modules/notification/notification-kinds';
 import { getEntityTable } from '#/tables';
-import { log } from '#/utils/logger';
 
 type ProductTable = AnyPgTable & Record<keyof Pick<ReturnType<typeof productColumns>, 'id' | 'name' | 'description' | 'deletedAt'>, PgColumn>;
+
+/** A notification's subject row; modules return their own rows widened to this. */
+export interface NotificationSubjectRow {
+  id: string;
+  createdBy: string | null;
+  organizationId: string;
+  /** Stored body; the fan-out reads mentions from it. */
+  description?: string | null;
+  [key: string]: unknown;
+}
+
+/** A would-be inbox row. */
+export interface NotificationCandidate {
+  userId: string;
+  kind: NotificationKind;
+}
+
+/**
+ * A product module's notification overrides; only its published, non-deleted rows are read as subjects.
+ * A mention notifies only users of the row's organization who may read the row and were not told before.
+ */
+export interface ModuleNotifications<TRow extends NotificationSubjectRow = NotificationSubjectRow> {
+  // Row readers are methods: a declaration typed to its module's `TRow` stays assignable to the registry's base type.
+  /** Recipients beyond mentions, each with a notification kind. */
+  resolveRecipients?(tx: DbOrTx, row: TRow): Promise<NotificationCandidate[]>;
+  /** Grouping/deep-link context id for a row (e.g. the host thread); defaults to the row's own id. */
+  resolveContextId?(row: TRow): string;
+  /** False for a created row whose mentioned users were already told, e.g. a merge; defaults to true. */
+  readsMentionsOnCreate?(row: TRow): boolean;
+  /** Display names for context ids, read inside a tenant transaction. */
+  loadContextNames?: (tx: DbOrTx, ids: string[]) => Promise<Map<string, string>>;
+}
 
 /** A notification source a module registered for its product. */
 export interface NotificationSource {
@@ -19,20 +49,14 @@ export interface NotificationSource {
   declaration: ModuleNotifications;
 }
 
-/** `onBackendModuleRegister` replays modules registered before this file loaded: import order does not matter. */
 const sources = new Map<ProductEntityType, NotificationSource>();
 
-onBackendModuleRegister((module) => {
-  if (!module.notifications) return;
-  if (!module.productEntity) {
-    log.error('Module declares notifications without productEntity; declaration ignored', { module: module.name });
-    return;
-  }
-  const declaration = module.notifications === true ? {} : module.notifications;
-  sources.set(module.productEntity, { entityType: module.productEntity, declaration });
-});
+/** Makes `entityType` a notification source, with the table-derived defaults where `overrides` leaves a reader out. */
+export function registerNotificationSource(entityType: ProductEntityType, overrides: ModuleNotifications = {}): void {
+  sources.set(entityType, { entityType, declaration: overrides });
+}
 
-/** The source a module declared for this product type; undefined when none did. */
+/** The source a module registered for this product type; undefined when none did. */
 export function getNotificationSource(entityType: ProductEntityType): NotificationSource | undefined {
   return sources.get(entityType);
 }

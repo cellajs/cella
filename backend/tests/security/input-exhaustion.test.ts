@@ -128,7 +128,7 @@ describe('Input exhaustion', async () => {
       },
     });
     try {
-      const resource = resourceUri({ face: 'mcp', tenantId: org.tenantId, organizationId: org.id });
+      const resource = resourceUri({ type: 'mcp', tenantId: org.tenantId, organizationId: org.id });
       const { browser, uid } = await startAuthorization(oauth.issuer, {
         clientId,
         redirectUri,
@@ -152,7 +152,7 @@ describe('Input exhaustion', async () => {
 
   it('must not run an MCP batch of ten thousand calls', async () => {
     const client = await serviceAccountWithKey(org, user.sessionCookie);
-    const resource = resourceUri({ face: 'mcp', tenantId: org.tenantId, organizationId: org.id });
+    const resource = resourceUri({ type: 'mcp', tenantId: org.tenantId, organizationId: org.id });
     const token = await clientCredentialsToken(oauth.issuer, client, { scope: 'attachment:read', resource });
     const batch = (size: number) =>
       call(receiveMcpMessage, {

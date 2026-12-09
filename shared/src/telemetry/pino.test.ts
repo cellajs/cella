@@ -71,9 +71,8 @@ describe('trace link on exported logs', () => {
 
   it('links a line logged inside a span to that span once the transport has read it', async () => {
     const otel = createOtelSDK({
-      serviceName: 'test-service',
+      service: { name: 'test-service' },
       spanProcessors: [{ onStart: () => {}, onEnd: () => {}, forceFlush: async () => {}, shutdown: async () => {} }],
-      autoInstrumentations: false,
     });
     otel.start();
     const { logger, parsed } = collectingLogger([]);

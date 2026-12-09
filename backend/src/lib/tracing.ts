@@ -1,11 +1,16 @@
+import process from 'node:process';
 import { propagation } from '@opentelemetry/api';
+import type { Instrumentation } from '@opentelemetry/instrumentation';
+import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
+import { PgInstrumentation } from '@opentelemetry/instrumentation-pg';
+import { UndiciInstrumentation } from '@opentelemetry/instrumentation-undici';
 import type { SpanProcessor } from '@opentelemetry/sdk-trace';
 import { type AppServiceConfig, appConfig } from 'shared';
 import { appBackendServices } from 'shared/config-builder/backend-services.app';
 import type { AppBackendService } from 'shared/config-builder/types';
 import { createOtelSDK, type OtelSDK } from 'shared/telemetry/otel';
 import { env } from '#/env';
-import { otlpSink, serviceName } from '#/lib/otel-env';
+import { service } from '#/lib/otel-env';
 
 /** A browser session id as Sentry's SDK writes it. */
 const sessionIdPattern = /^[0-9a-f]{32}$/;
@@ -27,12 +32,33 @@ const sessionBaggage: SpanProcessor = {
 /** Ports of this process's listeners whose app mounts `instrumentRequest`, as each entry passes them to `serve`. */
 function tracedPorts(): number[] {
   const services: Readonly<Record<string, AppServiceConfig>> = appConfig.services;
-  const baseAppServices = ['mcp', ...Object.entries<AppBackendService>(appBackendServices).flatMap(([name, { baseApp }]) => (baseApp ? [name] : []))];
-  if (env.SERVICE !== 'api') return baseAppServices.includes(env.SERVICE) ? [services[env.SERVICE].port] : [];
+  const tracedServices = [
+    'mcp',
+    ...Object.entries<AppBackendService>(appBackendServices).flatMap(([name, { tracedRequests }]) => (tracedRequests ? [name] : [])),
+  ];
+  if (env.SERVICE !== 'api') return tracedServices.includes(env.SERVICE) ? [services[env.SERVICE].port] : [];
   // Under `singleVM`, `main.api.ts` folds each enabled one of these services into the API process.
-  const folded = appConfig.singleVM ? baseAppServices.filter((name) => services[name].enabled) : [];
+  const folded = appConfig.singleVM ? tracedServices.filter((name) => services[name].enabled) : [];
   const { port, internalPort } = appConfig.services.backend;
   return [port, internalPort, ...folded.map((name) => services[name].port)];
+}
+
+/**
+ * The HTTP, undici and pg instrumentations. Adding one also needs its package in the backend, whose bundle keeps @opentelemetry external.
+ * A listener on request or response events of a `tracedPorts` port runs untraced: bind it to the handler's context.
+ * instrumentation-pino is left out on purpose: the `mixin` of `createLogger` already stamps the trace ids on each line.
+ */
+export function instrumentations(tracedPorts: readonly number[]): Instrumentation[] {
+  // Stable HTTP semantic conventions, read when an instrumentation is constructed.
+  // biome-ignore lint/style/noProcessEnv: the OTel SDK reads this env var itself; writing it is the only way to pass the setting through
+  process.env.OTEL_SEMCONV_STABILITY_OPT_IN ??= 'http';
+  return [
+    new HttpInstrumentation({
+      ignoreIncomingRequestHook: ({ socket }) => socket.localPort !== undefined && tracedPorts.includes(socket.localPort),
+    }),
+    new UndiciInstrumentation(),
+    new PgInstrumentation({ requireParentSpan: true }),
+  ];
 }
 
 /**
@@ -40,12 +66,10 @@ function tracedPorts(): number[] {
  * Its pg instrumentation patches only a `pg` loaded after it.
  */
 export const otel: OtelSDK = createOtelSDK({
-  serviceName,
-  serviceVersion: env.RELEASE_SHA,
-  sink: otlpSink,
-  tracedPorts: tracedPorts(),
-  // A local processor alone would start a trace pipeline that exports nothing.
-  spanProcessors: otlpSink ? [sessionBaggage] : [],
+  service,
+  // Without export nothing is instrumented, and a local processor alone would start a trace pipeline that exports nothing.
+  instrumentations: service.sink ? instrumentations(tracedPorts()) : [],
+  spanProcessors: service.sink ? [sessionBaggage] : [],
   // The runtime pool only: pg-boss's own pool and the admin pool stay out.
   pool: { name: 'runtime', load: async () => (await import('#/db/db')).baseDb.$client },
 });

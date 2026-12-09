@@ -15,13 +15,7 @@ export const collectingExporter = (spans: ReadableSpan[]): SpanExporter => ({
 /** A logger built through `createLogger` like the services' loggers, that writes its lines to memory. */
 export const collectingLogger = (redactPaths: readonly string[]) => {
   const lines: string[] = [];
-  const logger = createLogger({
-    level: 'info',
-    isProduction: true,
-    isTest: false,
-    redactPaths,
-    destination: { write: (line: string) => lines.push(line) },
-  });
+  const logger = createLogger({ level: 'info', redactPaths, destination: { write: (line: string) => lines.push(line) } });
   return { logger, lines, parsed: () => lines.map((line) => JSON.parse(line) as Record<string, unknown>) };
 };
 

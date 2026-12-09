@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { context, propagation, SpanKind, SpanStatusCode, trace } from '@opentelemetry/api';
+import { UndiciInstrumentation } from '@opentelemetry/instrumentation-undici';
 import type { ReadableSpan, SpanProcessor } from '@opentelemetry/sdk-trace';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { collectingExporter, failedLookup } from '../testing/telemetry.ts';
@@ -27,30 +28,30 @@ describe('createOtelSDK', () => {
       shutdown: vi.fn().mockResolvedValue(undefined),
     };
 
-    const otel = createOtelSDK({ serviceName: 'test-service', spanProcessors: [mockProcessor], autoInstrumentations: false });
+    const otel = createOtelSDK({ service: { name: 'test-service' }, spanProcessors: [mockProcessor] });
 
     expect(otel.tracerProvider).toBeDefined();
   });
 
   it('normalizes metric interval below exporter timeout', () => {
-    expect(() =>
-      createOtelSDK({
-        serviceName: 'test-service',
-        sink: resolveOtlpSink({ OTEL_EXPORTER_OTLP_ENDPOINT: 'http://collector:4318' }),
-        metricIntervalMs: 1,
-        autoInstrumentations: false,
-      }),
-    ).not.toThrow();
+    vi.stubEnv('OTEL_METRIC_EXPORT_INTERVAL', '1');
+    try {
+      expect(() =>
+        createOtelSDK({ service: { name: 'test-service', sink: resolveOtlpSink({ OTEL_EXPORTER_OTLP_ENDPOINT: 'http://collector:4318' }) } }),
+      ).not.toThrow();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('shutdown does not throw without a trace pipeline', async () => {
-    const otel = createOtelSDK({ serviceName: 'test-service' });
+    const otel = createOtelSDK({ service: { name: 'test-service' } });
     await expect(otel.shutdown()).resolves.toBeUndefined();
   });
 
   it('verifyConnection says export is off when no sink is set', async () => {
     const spy = vi.spyOn(console, 'info').mockImplementation(() => {});
-    const otel = createOtelSDK({ serviceName: 'test-svc' });
+    const otel = createOtelSDK({ service: { name: 'test-svc' } });
 
     await otel.verifyConnection();
 
@@ -60,12 +61,7 @@ describe('createOtelSDK', () => {
 
   it('exports ended spans through the trace exporter', async () => {
     const exported: ReadableSpan[] = [];
-    const otel = createOtelSDK({
-      serviceName: 'test-service',
-      traceExporter: collectingExporter(exported),
-      autoInstrumentations: false,
-      flushOnShutdown: true,
-    });
+    const otel = createOtelSDK({ service: { name: 'test-service' }, traceExporter: collectingExporter(exported) });
     otel.start();
 
     trace.getTracer('test').startSpan('work').end();
@@ -86,12 +82,7 @@ describe('createOtelSDK', () => {
     const endpoint = `http://127.0.0.1:${port}`;
     vi.stubEnv('OTEL_EXPORTER_OTLP_ENDPOINT', endpoint);
     vi.stubEnv('OTEL_EXPORTER_OTLP_HEADERS', 'x-ingest-key=abc');
-    const otel = createOtelSDK({
-      serviceName: 'test-service',
-      sink: resolveOtlpSink({ OTEL_EXPORTER_OTLP_ENDPOINT: endpoint }),
-      autoInstrumentations: false,
-      flushOnShutdown: true,
-    });
+    const otel = createOtelSDK({ service: { name: 'test-service', sink: resolveOtlpSink({ OTEL_EXPORTER_OTLP_ENDPOINT: endpoint }) } });
     otel.start();
 
     try {
@@ -108,15 +99,9 @@ describe('createOtelSDK', () => {
   });
 
   it('reports the release as service.version, and leaves it off without one', async () => {
-    const versionOf = async (serviceVersion?: string) => {
+    const versionOf = async (version?: string) => {
       const exported: ReadableSpan[] = [];
-      const otel = createOtelSDK({
-        serviceName: 'test-service',
-        serviceVersion,
-        traceExporter: collectingExporter(exported),
-        autoInstrumentations: false,
-        flushOnShutdown: true,
-      });
+      const otel = createOtelSDK({ service: { name: 'test-service', version }, traceExporter: collectingExporter(exported) });
       otel.start();
       trace.getTracer('test').startSpan('work').end();
       await otel.shutdown();
@@ -130,12 +115,7 @@ describe('createOtelSDK', () => {
 
   it('must not export a token via a span name, attribute, event or status', async () => {
     const exported: ReadableSpan[] = [];
-    const otel = createOtelSDK({
-      serviceName: 'test-service',
-      traceExporter: collectingExporter(exported),
-      autoInstrumentations: false,
-      flushOnShutdown: true,
-    });
+    const otel = createOtelSDK({ service: { name: 'test-service' }, traceExporter: collectingExporter(exported) });
     otel.start();
 
     const span = trace.getTracer('test').startSpan('GET /auth/invoke-token/magic/name_secret', {
@@ -177,12 +157,7 @@ describe('createOtelSDK', () => {
 
   it("must not export the client's IP address", async () => {
     const exported: ReadableSpan[] = [];
-    const otel = createOtelSDK({
-      serviceName: 'test-service',
-      traceExporter: collectingExporter(exported),
-      autoInstrumentations: false,
-      flushOnShutdown: true,
-    });
+    const otel = createOtelSDK({ service: { name: 'test-service' }, traceExporter: collectingExporter(exported) });
     otel.start();
 
     // The attributes the HTTP instrumentation sets on a server span, plus the request id the API captures.
@@ -213,12 +188,7 @@ describe('createOtelSDK', () => {
 
   it('must not export the values of a failed query via an exception event or the status', async () => {
     const exported: ReadableSpan[] = [];
-    const otel = createOtelSDK({
-      serviceName: 'test-service',
-      traceExporter: collectingExporter(exported),
-      autoInstrumentations: false,
-      flushOnShutdown: true,
-    });
+    const otel = createOtelSDK({ service: { name: 'test-service' }, traceExporter: collectingExporter(exported) });
     otel.start();
 
     const { secret, sql, error: failed } = failedLookup();
@@ -251,7 +221,7 @@ describe('createOtelSDK', () => {
       forceFlush: async () => {},
       shutdown: async () => {},
     };
-    const otel = createOtelSDK({ serviceName: 'test-service', spanProcessors: [reader], autoInstrumentations: false });
+    const otel = createOtelSDK({ service: { name: 'test-service' }, spanProcessors: [reader] });
     otel.start();
 
     trace
@@ -268,7 +238,11 @@ describe('createOtelSDK', () => {
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const { port } = server.address() as AddressInfo;
     const exported: ReadableSpan[] = [];
-    const otel = createOtelSDK({ serviceName: 'test-service', traceExporter: collectingExporter(exported), flushOnShutdown: true });
+    const otel = createOtelSDK({
+      service: { name: 'test-service' },
+      traceExporter: collectingExporter(exported),
+      instrumentations: [new UndiciInstrumentation()],
+    });
     otel.start();
 
     try {

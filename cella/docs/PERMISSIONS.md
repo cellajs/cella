@@ -159,9 +159,11 @@ A channel has no home: a grant above it counts in full for it.
 
 Say your app makes projects the parent of attachments. An organization member then opens a project's attachments only through a role in that project, and an elevated organization admin opens them all.
 
-A membership is written through a path its channel's managers allow, such as an invitation. The only derived memberships are the ones a membership brings along above its channel: the organization's, and that of the channel the menu nests it under, where there is one.
+A membership is written through a path its channel's managers allow, such as an invitation. The only derived membership is the organization's, which a membership in a channel below it brings along.
 
-Such a row is marked `broughtAlong`, and ends after the commit that ends its holder's last membership that brings it along, a channel's delete included: for the organization's, any below it; for a menu parent's, one of its menu children under it. A membership given directly never ends this way, whatever its role.
+Such a row is marked `broughtAlong`, and ends after the commit that ends its holder's last membership below it, a channel's delete included. A membership given directly never ends this way, whatever its role.
+
+A channel the menu nests under another takes only members of that parent, when its row names the parent. Invite a person to the parent first. Every way in refuses anyone else: an add, an accepted invitation, a channel's creation for its creator, a self-join and an LTI launch. An invite leaves such an address out and emails it nothing. Leaving the parent, or a removal from it, ends the memberships nested under it in the same commit.
 
 A role change, an invitation of its holder to its channel and a launch from its channel's own LTI context make a marked row direct. A marked organization row that is the organization's last admin stays when it would end, and loses its mark.
 
@@ -174,7 +176,7 @@ You declare a channel's roles from most to least privileged, the elevated ones f
 - **Least role:** anyone may give the least-privileged role.
 - **Dropped role:** a role the configuration no longer declares is given to nobody, and its holder or invitation counts as the least role to remove, withdraw or change.
 - **Any role:** an elevated role above the channel.
-- **Federations:** an LTI admission and an institution sign-in have no inviter to ask. The organization role they give, and the role of the membership an LTI context's channel brings along under the menu, is the highest at or below the one asked for that administers nothing: it is not elevated and holds no `update` or `delete` cell on its channel or one below. The backend does not start with `lti` or `sso` on while the organization's least role administers anything.
+- **Federations:** an LTI admission and an institution sign-in have no inviter to ask. The organization role they give is the highest at or below the one asked for that administers nothing: it is not elevated and holds no `update` or `delete` cell on its channel or one below. The backend does not start with `lti` or `sso` on while the organization's least role administers anything.
 - **Service accounts:** the same rules hold for creating one, issuing or rolling its keys and re-enabling it.
 
 You may name a `defaultRole` for a channel: the role the invite and API key forms preselect. Without it they preselect the least role. The server never reads it: a membership nobody picks a role for, such as an institution sign-in's, takes the least role, and the least role stays the one anyone may give.
@@ -366,6 +368,7 @@ The members an answer names beside its type, such as `resource`, are top-level m
 | A channel's members or invitations, or an invite, for a caller whose roles do not read that channel's people | 403 `forbidden`, `entityType: 'user'` | The caller reads the channel: the answer names what it may not read |
 | A write in an archived channel, or into one | 403 `channel_archived` with `entityType` | The caller reads the channel, so the answer names the state that refuses, not the id |
 | A role above the caller's on the channel: granted, brought along by an accept, held by the member or service account acted on | 403 `forbidden`, `reason: 'role_exceeds_actor'`, `role` | The caller may act on the channel: the answer names the role it may not hand out |
+| A membership in a channel the menu nests, for someone outside its parent | 403 `parent_membership_required` with the parent's `entityType` | The channel's place decides, not a role: the answer names the channel to join first |
 | A list option the caller may not use, such as another user's role filter | 403 `forbidden`, `reason` | Refused, never dropped: a dropped option answers a narrower question with the wider list |
 | Another user the caller does not see, missing and unseen alike | 403 `forbidden`, `entityType: 'user'` | One answer hides existence, as a 404 would |
 | A channel slug another channel of the same type holds in the tenant | `slug_exists` from create and rename. The slug check answers 409 taken, 204 free | A slug is unique inside its tenant alone, which every channel URL names. No answer tells one tenant another's channel names |

@@ -1,18 +1,20 @@
 import process from 'node:process';
 import { logs } from '@opentelemetry/api';
+import type { OtelSDK } from '../telemetry/otel.ts';
 import { exceptionAttributes } from '../telemetry/otel-log-transport.ts';
 
 export interface GracefulShutdownOptions {
   /** Service name for log messages. */
   name: string;
-  /** Runs once, on the first SIGINT or SIGTERM. */
-  cleanup: () => Promise<void>;
   log: (msg: string) => void;
-  /** How long cleanup may run before the process force-exits. */
-  timeoutMs?: number;
-  /** Exports batched telemetry (`OtelSDK.forceFlush`); without it a crash's record may not leave before the exit. */
-  flush?: () => Promise<void>;
+  /** Flushed when the process crashes, and shut down after `cleanup`. */
+  otel: OtelSDK;
+  /** Runs once, on the first SIGINT or SIGTERM. */
+  cleanup: () => unknown;
 }
+
+/** How long cleanup and the telemetry shutdown may run before the process force-exits. */
+const shutdownTimeoutMs = 10_000;
 
 const crashFlushMs = 2000;
 
@@ -21,7 +23,7 @@ const fatalSeverity = 21;
 
 type CrashEvent = 'uncaughtException' | 'unhandledRejection';
 
-async function reportCrash(name: string, event: CrashEvent, error: unknown, flush: (() => Promise<void>) | undefined) {
+async function reportCrash(name: string, event: CrashEvent, error: unknown, flush: () => Promise<void>) {
   const label = event === 'uncaughtException' ? 'Uncaught exception' : 'Unhandled rejection';
   process.stderr.write(`[${name}] ${label}: ${error instanceof Error ? error.stack : error}\n`);
   try {
@@ -31,18 +33,17 @@ async function reportCrash(name: string, event: CrashEvent, error: unknown, flus
       body: label,
       attributes: error instanceof Error ? exceptionAttributes({ err: error }) : { 'exception.type': event, 'exception.message': String(error) },
     });
-    if (flush) await Promise.race([flush(), new Promise((resolve) => setTimeout(resolve, crashFlushMs).unref())]);
+    await Promise.race([flush(), new Promise((resolve) => setTimeout(resolve, crashFlushMs).unref())]);
   } catch {
     // The stderr line is already written when the report fails
   }
 }
 
 /**
- * Runs cleanup on SIGINT or SIGTERM and reports crashes; an uncaught exception also ends the process.
+ * Runs cleanup, then the telemetry shutdown, on SIGINT or SIGTERM and reports crashes; an uncaught exception also ends the process.
  * The process force-exits when cleanup hangs or a second signal arrives.
  */
-export function setupGracefulShutdown(options: GracefulShutdownOptions): void {
-  const { name, cleanup: cleanupFn, log: logFn, timeoutMs = 10_000, flush } = options;
+export function setupGracefulShutdown({ name, log: logFn, otel, cleanup }: GracefulShutdownOptions): void {
   let shuttingDown = false;
   let crashing = false;
 
@@ -55,15 +56,18 @@ export function setupGracefulShutdown(options: GracefulShutdownOptions): void {
     logFn(`Received ${signal}, shutting down ${name}...`);
 
     const timer = setTimeout(() => {
-      logFn(`Shutdown timed out after ${timeoutMs}ms: forcing exit`);
+      logFn(`Shutdown timed out after ${shutdownTimeoutMs}ms: forcing exit`);
       process.exit(1);
-    }, timeoutMs);
+    }, shutdownTimeoutMs);
     timer.unref();
 
-    try {
-      await cleanupFn();
-    } catch (err) {
-      logFn(`Cleanup error: ${err instanceof Error ? err.message : err}`);
+    // Telemetry last: it exports what the cleanup logged.
+    for (const step of [cleanup, otel.shutdown]) {
+      try {
+        await step();
+      } catch (err) {
+        logFn(`Cleanup error: ${err instanceof Error ? err.message : err}`);
+      }
     }
     process.exit(0);
   };
@@ -72,13 +76,30 @@ export function setupGracefulShutdown(options: GracefulShutdownOptions): void {
   process.on('SIGTERM', () => shutdown('SIGTERM'));
 
   process.on('unhandledRejection', (reason) => {
-    void reportCrash(name, 'unhandledRejection', reason, flush);
+    void reportCrash(name, 'unhandledRejection', reason, otel.forceFlush);
   });
 
   process.on('uncaughtException', (err) => {
     // A second crash exits without waiting for the first crash's record
     if (crashing) process.exit(1);
     crashing = true;
-    void reportCrash(name, 'uncaughtException', err, flush).finally(() => process.exit(1));
+    void reportCrash(name, 'uncaughtException', err, otel.forceFlush).finally(() => process.exit(1));
   });
+}
+
+interface RunAsServiceOptions extends Omit<GracefulShutdownOptions, 'cleanup'> {
+  start: () => Promise<unknown>;
+  /** The shutdown's cleanup. */
+  stop: () => unknown;
+}
+
+/**
+ * Runs a service in a process of its own: starts and verifies its telemetry, installs the shutdown handler, then awaits `start`.
+ * The handler comes first: a `start` that resolves only once its service stops, as CDC's does, still stops on a signal.
+ */
+export async function runAsService({ name, log, otel, start, stop }: RunAsServiceOptions): Promise<void> {
+  otel.start();
+  void otel.verifyConnection();
+  setupGracefulShutdown({ name, log, otel, cleanup: stop });
+  await start();
 }

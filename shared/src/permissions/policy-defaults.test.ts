@@ -21,7 +21,7 @@ describe('missing policy rows', () => {
 
     const decision = getAllDecisions(
       policyMatrix,
-      [wideBinding('organization', 'org1', 'member')],
+      { bindings: [wideBinding('organization', 'org1', 'member')] },
       wideRow({ entityType: 'attachment', channelIds: { organization: 'org1', project: 'project1' } }),
       { ...wideOverrides },
     );

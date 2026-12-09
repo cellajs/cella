@@ -1,7 +1,6 @@
 import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';
 import { type IdentityKind, type IdentityModel, type InsertIdentityModel, identitiesTable } from '#/modules/user/identities-db';
-import { getIsoDate } from '#/utils/iso-date';
 import { pick } from '#/utils/pick';
 
 type IdentityKey = { provider: string; subject: string } & (
@@ -60,19 +59,14 @@ export const findSsoIdentities = async (ctx: DbContext, { userId }: { userId: st
     .where(and(eq(identitiesTable.userId, userId), eq(identitiesTable.kind, 'sso'), isNotNull(identitiesTable.connectionId)));
 
 interface InsertIdentityOpts {
+  /** `provenAt` is set when an inbox proof in the same flow stands for the identity, or the provider's assertion is the proof. */
   values: Pick<IdentityModel, 'userId' | 'provider' | 'subject'> &
     Pick<InsertIdentityModel, 'kind' | 'tenantId' | 'connectionId' | 'data' | 'provenAt' | 'lastSignInAt'> & { email: string | null };
-  /** True when an inbox proof in the same flow stands for the identity, or the provider's assertion is the proof. */
-  verified?: boolean;
 }
 
-/** Links an external account to a user; unverified unless `verified`. */
-export const insertIdentity = async (ctx: DbContext, { values, verified = false }: InsertIdentityOpts): Promise<IdentityModel> => {
-  const now = getIsoDate();
-  const [identity] = await ctx.var.db
-    .insert(identitiesTable)
-    .values({ ...values, ...(verified && { provenAt: now, lastSignInAt: now }) })
-    .returning();
+/** Links an external account to a user. */
+export const insertIdentity = async (ctx: DbContext, { values }: InsertIdentityOpts): Promise<IdentityModel> => {
+  const [identity] = await ctx.var.db.insert(identitiesTable).values(values).returning();
   return identity;
 };
 

@@ -64,12 +64,12 @@ A session's duration is the time its page was visible. Each time the page hides,
 
 Give a new service the parts below. CDC is the reference:
 
-- [tracing.ts](../../cdc/src/lib/tracing.ts) starts the shared setup under the service's name.
-- [pino.ts](../../cdc/src/lib/pino.ts) ships logs to the same destination.
-- [index.ts](../../cdc/src/index.ts) starts telemetry, then a graceful shutdown that flushes it when the process is told to stop.
+- [pino.ts](../../cdc/src/lib/pino.ts) names the service and its destination once, and ships logs there.
+- [tracing.ts](../../cdc/src/lib/tracing.ts) starts the shared setup under that name.
+- [main.ts](../../cdc/src/main.ts) runs the service in a process of its own: telemetry first, then a graceful shutdown that flushes it when the process is told to stop.
 - A service that serves HTTP mounts the shared health app ([health-app.ts](../../shared/src/service/health-app.ts)).
 - A service that runs as a `SERVICE` of the backend image starts the backend's SDK from [tracing.ts](../../backend/src/lib/tracing.ts) and imports it on its entry's first line, as a bare import. A `pg` loaded before it makes no query span.
-- A service built on `createBaseApp` declares `baseApp` in `appBackendServices`. [tracing.ts](../../backend/src/lib/tracing.ts) then lists its port, and each request makes one server span, the tracing middleware's. Any other listener keeps the HTTP instrumentation's span. CDC and Yjs in their own processes run no HTTP instrumentation: their requests make no span.
+- A service built on `createBaseApp` declares `tracedRequests` in `appBackendServices`. [tracing.ts](../../backend/src/lib/tracing.ts) then lists its port, and each request makes one server span, the tracing middleware's. Any other listener keeps the HTTP instrumentation's span. CDC and Yjs in their own processes run no HTTP instrumentation: their requests make no span.
 
 ### Metrics
 

@@ -47,7 +47,7 @@ describe('client metadata document fetch to an internal address', () => {
   });
   afterAll(async () => await oauth.close());
 
-  const resource = resourceUri({ face: 'api', tenantId: 'tenant1' });
+  const resource = resourceUri({ type: 'api', tenantId: 'tenant1' });
   const authorize = (clientId: string) =>
     startAuthorization(oauth.issuer, { clientId, redirectUri: REDIRECT_URI, scope: accessScopes.all[0], resource });
 

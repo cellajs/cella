@@ -2,11 +2,7 @@ import '#/lib/tracing';
 import { createServer, type Server } from 'node:http';
 import { appConfig } from 'shared';
 import { listenHost } from 'shared/service/listen-host';
-import { setupGracefulShutdown } from 'shared/service/service-lifecycle';
-import { waitForApi } from 'shared/service/wait-for-api';
-import { env } from '#/env';
 import { baseLog } from '#/lib/pino';
-import { otel } from '#/lib/tracing';
 
 let server: Server | undefined;
 let keyCheckTimer: NodeJS.Timeout | undefined;
@@ -14,19 +10,8 @@ let keyCheckTimer: NodeJS.Timeout | undefined;
 const keyCheckMs = 60 * 60 * 1000;
 
 /** Starts the OAuth service; the reverse proxy on the same public origin routes `/oauth/*` to it. */
-export async function startOauthService(options: { port?: number; inProcess?: boolean } = {}): Promise<void> {
-  if (appConfig.services.oauth.enabled === false) {
-    baseLog.info('OAuth service disabled by appConfig');
-    return;
-  }
-  const port = options.port ?? appConfig.services.oauth.port;
-
-  if (!options.inProcess) {
-    otel.start();
-    otel.verifyConnection();
-    if (env.NODE_ENV === 'development') await waitForApi();
-  }
-
+export async function startOauthService(): Promise<void> {
+  const { port } = appConfig.services.oauth;
   // Loaded here so an app with the service off never loads oidc-provider, which warns about the Node version on import.
   const [{ currentSigningKeyId, mintMissingSigningKeys, rotateSigningKeys }, { createProvider }, { createOauthListener }] = await Promise.all([
     import('#/modules/oauth-server/keystore'),
@@ -58,18 +43,6 @@ export async function startOauthService(options: { port?: number; inProcess?: bo
   keyCheckTimer.unref();
 
   server.listen(port, listenHost(), () => baseLog.info(`OAuth service listening on port ${port} for ${appConfig.oauthUrl}`));
-
-  if (!options.inProcess) {
-    setupGracefulShutdown({
-      name: 'oauth',
-      cleanup: async () => {
-        stopOauthService();
-        await otel.shutdown();
-      },
-      flush: otel.forceFlush,
-      log: (msg) => baseLog.info(msg),
-    });
-  }
 }
 
 /** Stops the key check and closes the OAuth service's listener. */

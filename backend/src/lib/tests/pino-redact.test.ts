@@ -9,8 +9,6 @@ const collectLog = (obj: object): Record<string, unknown> => {
   const lines: string[] = [];
   const logger = createLogger({
     level: 'info',
-    isProduction: true,
-    isTest: false,
     redactPaths: backendRedactPaths,
     destination: { write: (line: string) => lines.push(line) },
   });

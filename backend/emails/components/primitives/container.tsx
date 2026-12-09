@@ -1,40 +1,32 @@
 import type { BaseProps, JsxEmailComponent } from '../../renderer/types.js';
 
-export interface ContainerProps extends Omit<BaseProps<'table'>, 'align' | 'cellPadding' | 'cellSpacing' | 'width'> {
-  alignment?: 'center' | 'left' | 'right';
-  containerWidth?: number;
-}
+export interface ContainerProps extends Omit<BaseProps<'table'>, 'align' | 'cellPadding' | 'cellSpacing' | 'width'> {}
 
-export const Container: JsxEmailComponent<ContainerProps> = ({
-  alignment = 'center',
-  children,
-  disableDefaultStyle,
-  style,
-  containerWidth = 600,
-  ...props
-}) => {
+/** Outlook before 2013 reads no `max-width`: a table this wide, in pixels, holds the column there. */
+const msoWidth = 600;
+
+export const Container: JsxEmailComponent<ContainerProps> = ({ children, style, ...props }) => {
   return (
     <div style={{ tableLayout: 'fixed', width: '100%' }}>
-      <div style={{ margin: '0 auto', maxWidth: containerWidth }}>
-        {/* Outlook before 2013 needs a table wrapper as wide as `max-width` */}
+      <div style={{ margin: '0 auto', maxWidth: msoWidth }}>
         <span
           dangerouslySetInnerHTML={{
-            __html: `<!--[if mso]><table align="${alignment}" width="${containerWidth}" style="border-spacing: 0; width:${containerWidth}px;" role="presentation"><tr><td><![endif]-->`,
+            __html: `<!--[if mso]><table align="center" width="${msoWidth}" style="border-spacing: 0; width:${msoWidth}px;" role="presentation"><tr><td><![endif]-->`,
           }}
         />
         <table
-          align={alignment}
+          align="center"
           width="100%"
           role="presentation"
           cellSpacing="0"
           cellPadding="0"
           border={0}
           {...props}
-          style={{ ...(disableDefaultStyle ? {} : { maxWidth: `${containerWidth}px` }), ...style }}
+          style={{ maxWidth: `${msoWidth}px`, ...style }}
         >
           <tbody>
-            <tr style={disableDefaultStyle ? {} : { width: '100%' }}>
-              <td align={alignment}>{children}</td>
+            <tr style={{ width: '100%' }}>
+              <td align="center">{children}</td>
             </tr>
           </tbody>
         </table>

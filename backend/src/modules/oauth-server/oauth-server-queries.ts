@@ -2,7 +2,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { isUuid } from 'shared/utils/entity-id';
 import type { DbContext } from '#/core/context';
 import { actorsTable } from '#/modules/actors/actors-db';
-import type { StepUpProof } from '#/modules/auth/core';
+import type { AuthMethod, StepUpProof } from '#/modules/auth/core';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { oauthClientsTable } from '#/modules/oauth-server/oauth-clients-db';
 import { oidcPayloadsTable } from '#/modules/oauth-server/oidc-payloads-db';
@@ -20,7 +20,7 @@ export async function findConsentTargetNames(
 ): Promise<{ tenant: string | null; organization: string | null }> {
   const [tenant] = await ctx.var.db.select({ name: tenantsTable.name }).from(tenantsTable).where(eq(tenantsTable.id, resource.tenantId)).limit(1);
   // The resource grammar accepts any path segment as the organization id; only a uuid names an organization.
-  if (resource.face !== 'mcp' || !isUuid(resource.organizationId)) {
+  if (resource.type !== 'mcp' || !isUuid(resource.organizationId)) {
     return { tenant: tenant?.name ?? null, organization: null };
   }
   const [organization] = await ctx.var.db
@@ -105,7 +105,7 @@ export async function deleteGrant(ctx: DbContext, { grantId }: { grantId: string
 interface StampGrantSignInOpts {
   grantId: string;
   /** How the person signed in to the session that consented, and through which SSO connection. */
-  authMethod: string;
+  authMethod: AuthMethod;
   connectionId: string | null;
   /** The session's step-up proof at consent, and when that proof was made (an ISO timestamp). */
   proof: StepUpProof | null;
@@ -125,9 +125,9 @@ export async function stampGrantSignIn(ctx: DbContext, { grantId, authMethod, co
 export async function findGrantSignIn(ctx: DbContext, { grantId }: { grantId: string }) {
   const [row] = await ctx.var.db
     .select({
-      authMethod: sql<string | null>`${oidcPayloadsTable.payload} ->> 'authMethod'`,
+      authMethod: sql<AuthMethod | null>`${oidcPayloadsTable.payload} ->> 'authMethod'`,
       connectionId: sql<string | null>`${oidcPayloadsTable.payload} ->> 'connectionId'`,
-      proof: sql<string | null>`${oidcPayloadsTable.payload} ->> 'proof'`,
+      proof: sql<StepUpProof | null>`${oidcPayloadsTable.payload} ->> 'proof'`,
       authTime: sql<string | null>`${oidcPayloadsTable.payload} ->> 'authTime'`,
     })
     .from(oidcPayloadsTable)

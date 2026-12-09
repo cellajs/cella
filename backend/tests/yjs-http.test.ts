@@ -358,8 +358,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
       const gate = armHold('append');
       const pushing = push(owner.sessionCookie, attachment.id, generation, typeInto(client, 'one '));
       await gate.reached;
-      // No notify inside the append's transaction: its commit never queues behind the database-wide notify lock.
-      expect(appends.at(-1)).toMatchObject({ userId: owner.user.id, generation, notify: false });
+      expect(appends.at(-1)).toMatchObject({ userId: owner.user.id, generation });
       // The row is inserted and its transaction still open: no one sees it, and no relay hears of it.
       await barrier();
       expect(heardFor(attachment.id)).toEqual([]);

@@ -34,7 +34,7 @@ const expectNoSecret = (text: string) => {
 describe('telemetry redaction', () => {
   it('must not export a token via a request span', async () => {
     const exported: ExportedSpan[] = [];
-    const otel = createOtelSDK({ serviceName: 'test-api', traceExporter: collectingExporter(exported), autoInstrumentations: false });
+    const otel = createOtelSDK({ service: { name: 'test-api' }, traceExporter: collectingExporter(exported) });
     otel.start();
     const { baseApp } = await import('#/routes');
 

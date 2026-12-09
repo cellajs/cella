@@ -1,14 +1,9 @@
-import { appConfig } from 'shared';
 import { createOtelSDK, type OtelSDK } from 'shared/telemetry/otel';
-import { resolveOtlpSink } from 'shared/telemetry/otlp-sink';
-import { env } from '../env';
+import { service } from './pino';
 
 /** The Yjs relay's OTel SDK: traces, metrics and logs. */
 export const otel: OtelSDK = createOtelSDK({
-  serviceName: `${appConfig.slug}-yjs`,
-  serviceVersion: env.RELEASE_SHA,
-  sink: resolveOtlpSink(env),
-  autoInstrumentations: false,
+  service,
   pool: { name: 'yjs', load: async () => (await import('../data/db')).db.$client },
 });
 

@@ -5,7 +5,7 @@ import { issueTokens } from '#/modules/auth/core';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import type { InvitationModel } from '#/modules/memberships/invitations-db';
 import { lockPendingInvitations, releaseHeldInvitations, stampInvitationsEmailed } from '#/modules/memberships/invitations-queries';
-import { sendInvitationEmails } from '#/modules/memberships/operations/send-invitation-emails';
+import { sendChannelInviteEmails } from '#/modules/memberships/operations/send-invitation-emails';
 import {
   type InvitationEmailsContext,
   nothingTaken,
@@ -60,7 +60,7 @@ async function emailInvitations(ctx: DbContext, { ids, organization, by }: Email
   const emailed: InvitationModel[] = [];
   for (const { channel, group } of batches) {
     const { createdBy } = group[0];
-    const sent = await sendInvitationEmails(ctx, {
+    const sent = await sendChannelInviteEmails(ctx, {
       sender: await findUserById(ctx, { id: createdBy }),
       channel: { ...group[0], name: channel.name },
       organization,

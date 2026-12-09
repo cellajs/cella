@@ -100,7 +100,7 @@ const launchRules: LaunchRule[] = [
     rule: 'nonce',
     holds: async ({ claims, connection, state, storageValue }) => {
       if (!isUuid(claims.nonce) || claims.nonce !== state.nonce) return false;
-      const spent = await spendHandoffToken({ kind: 'lti-nonce', rawToken: storageValue, id: claims.nonce });
+      const spent = await spendHandoffToken(dbCtx, { kind: 'lti-nonce', rawToken: storageValue, id: claims.nonce });
       return spent.connectionId === connection.id;
     },
   },

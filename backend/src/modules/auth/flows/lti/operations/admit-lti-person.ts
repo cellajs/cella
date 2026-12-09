@@ -12,7 +12,7 @@ import type { DbContext } from '#/core/context';
 import type { ActorId, UserId } from '#/db/utils/ids';
 import type { MembershipChannel } from '#/lib/module';
 import { type LtiRoleFacts, ltiContextRole } from '#/modules/auth/flows/lti/lti-context-channel.app';
-import { type LtiAdmission, recordLtiContextMemberships } from '#/modules/auth/flows/lti/lti-contexts-queries';
+import { type LtiContextMembership, recordLtiContextMemberships } from '#/modules/auth/flows/lti/lti-contexts-queries';
 import { createLtiAccount, type LtiPerson, ltiKeptEmail, nameLtiAccount } from '#/modules/auth/flows/lti/operations/create-lti-account';
 import type { LtiConnection } from '#/modules/connections/connections-db';
 import { resolveOrganizationMembershipRole } from '#/modules/memberships/helpers/membership-helpers';
@@ -70,24 +70,30 @@ const lockLtiPerson = async (ctx: DbContext, { connection, organization, person 
 
 type LtiIdentity = NonNullable<Awaited<ReturnType<typeof lockLtiPerson>>['identity']>;
 
+/** How a person is admitted: a launch signs them in, a member import writes as the connection's service account. */
+export type LtiAdmission = { via: 'launch'; signedInAt: string } | { via: 'import'; by: ActorId };
+
+/** Who writes what an admission changes: the person for a launch, the service account for an import. */
+const writerOf = (admission: LtiAdmission, userId: UserId): ActorId => (admission.via === 'import' ? admission.by : userId);
+
+const signedInAtOf = (admission: LtiAdmission) => (admission.via === 'launch' ? admission.signedInAt : undefined);
+
 const updateLtiPerson = async (
   ctx: DbContext,
   identity: LtiIdentity,
-  { connection, person, signedInAt, by }: { connection: LtiConnection; person: LtiPerson; signedInAt?: string; by: ActorId },
+  { connection, person, admission }: { connection: LtiConnection; person: LtiPerson; admission: LtiAdmission },
 ) => {
   const email = ltiKeptEmail(person);
+  const signedInAt = signedInAtOf(admission);
   const signIn = signedInAt ? { lastSignInAt: signedInAt, provenAt: identity.provenAt ?? signedInAt, connectionId: connection.id } : undefined;
   if (signIn || identity.email !== email) await updateIdentity(ctx, { id: identity.id, values: { ...signIn, email } });
-  await nameLtiAccount(ctx, { userId: identity.userId, person, by });
+  await nameLtiAccount(ctx, { userId: identity.userId, person, by: writerOf(admission, identity.userId) });
 };
 
 interface AdmitLtiPersonOpts extends LtiPersonOpts {
   /** The tenant's member limit (`restrictions.quotas.user`). */
   memberQuota: RestrictionCap;
-  /** When a launch signed the person in; absent for an import. */
-  signedInAt?: string;
-  /** Who writes the account's name: the connection's service account for an import; defaults to the person. */
-  by?: ActorId;
+  admission: LtiAdmission;
 }
 
 /**
@@ -96,12 +102,12 @@ interface AdmitLtiPersonOpts extends LtiPersonOpts {
  */
 export const admitLtiPerson = async (
   ctx: DbContext,
-  { connection, organization, memberQuota, person, signedInAt, by }: AdmitLtiPersonOpts,
+  { connection, organization, memberQuota, person, admission }: AdmitLtiPersonOpts,
 ): Promise<{ userId: UserId; seat?: Seat } | undefined> => {
   const { identity, seat } = await lockLtiPerson(ctx, { connection, organization, person });
   if (!seat && !(await hasFreeSeats(ctx, { tenantId: organization.tenantId, organizationId: organization.id, quota: memberQuota }))) return;
-  if (!identity) return { userId: await createLtiAccount(ctx, { connection, person, signedInAt }) };
-  await updateLtiPerson(ctx, identity, { connection, person, signedInAt, by: by ?? identity.userId });
+  if (!identity) return { userId: await createLtiAccount(ctx, { connection, person, signedInAt: signedInAtOf(admission) }) };
+  await updateLtiPerson(ctx, identity, { connection, person, admission });
   return { userId: identity.userId, seat };
 };
 
@@ -109,10 +115,10 @@ export const admitLtiPerson = async (
  * Signs in a person whose `lti` identity's account holds a seat, writing no membership, role or seat.
  * @returns The account; undefined for anyone else, with nothing written.
  */
-export const signInKnownLtiMember = async (ctx: DbContext, opts: LtiPersonOpts & { signedInAt: string }) => {
+export const signInKnownLtiMember = async (ctx: DbContext, { signedInAt, ...opts }: LtiPersonOpts & { signedInAt: string }) => {
   const { identity, seat } = await lockLtiPerson(ctx, opts);
   if (!identity || !seat) return;
-  await updateLtiPerson(ctx, identity, { ...opts, by: identity.userId });
+  await updateLtiPerson(ctx, identity, { ...opts, admission: { via: 'launch', signedInAt } });
   return identity.userId;
 };
 
@@ -130,15 +136,14 @@ interface ApplyLtiRoleOpts {
   organization: OrganizationModel;
   /** The context's row, which records the memberships the context gives. */
   contextId: string;
-  /** True for an import, whose list holds the person; false for a launch. */
-  listed: boolean;
   /** The context's channel: the organization, or a channel below it. */
   channel: MembershipChannel;
   userId: UserId;
   seat: Seat | undefined;
   /** The role `ltiRoleIn` maps the person to in the channel. */
   role: MembershipModel['role'];
-  by: ActorId;
+  /** Decides the writer, and whether the context's records list the person: an import's list holds them. */
+  admission: LtiAdmission;
 }
 
 /**
@@ -146,33 +151,34 @@ interface ApplyLtiRoleOpts {
  * An organization role only goes up, and never to a role that administers anything in the organization.
  * A person without a seat is seated first: the channel's membership then brings along no organization membership.
  */
-export const applyLtiRole = async (ctx: DbContext, { organization, contextId, listed, channel, userId, seat, role, by }: ApplyLtiRoleOpts) => {
+export const applyLtiRole = async (ctx: DbContext, { organization, contextId, channel, userId, seat, role, admission }: ApplyLtiRoleOpts) => {
+  const by = writerOf(admission, userId);
   const organizationRole = capFederationRole(
     'organization',
     channel.entityType === 'organization' ? role : resolveOrganizationMembershipRole(channel.entityType, role),
   );
-  const admissions: LtiAdmission[] = [];
+  const memberships: LtiContextMembership[] = [];
   if (!seat) {
     const [made] = await insertMemberships(ctx, { items: [{ userId, role: organizationRole, entity: organization, createdBy: by }] });
-    admissions.push({ id: made.id, given: true });
+    memberships.push({ id: made.id, given: true });
   } else {
     const ownContext = channel.entityType === 'organization';
     if (ownContext && hierarchy.outranks('organization', organizationRole, seat.role))
       await updateMembershipRole(ctx, { id: seat.id, role: organizationRole, by });
     else if (ownContext && seat.broughtAlong) await clearBroughtAlong(ctx, { userIds: [userId], channelId: organization.id, by });
-    admissions.push({ id: seat.id, given: ownContext && seat.broughtAlong });
+    memberships.push({ id: seat.id, given: ownContext && seat.broughtAlong });
   }
 
   if (channel.entityType !== 'organization') {
     const [membership] = await findMembershipsByUserIdsAndChannel(ctx, { userIds: [userId], channelId: channel.id });
     if (!membership) {
-      const [made] = await insertMemberships(ctx, { items: [{ userId, role, entity: channel, createdBy: by, capBroughtAlong: capFederationRole }] });
-      admissions.push({ id: made.id, given: true });
+      const [made] = await insertMemberships(ctx, { items: [{ userId, role, entity: channel, createdBy: by, federated: true }] });
+      memberships.push({ id: made.id, given: true });
     } else {
       if (membership.role !== role) await updateMembershipRole(ctx, { id: membership.id, role, by });
       else if (membership.broughtAlong) await clearBroughtAlong(ctx, { userIds: [userId], channelId: channel.id, by });
-      admissions.push({ id: membership.id, given: membership.broughtAlong });
+      memberships.push({ id: membership.id, given: membership.broughtAlong });
     }
   }
-  await recordLtiContextMemberships(ctx, { contextId, userId, admissions, listed, by });
+  await recordLtiContextMemberships(ctx, { contextId, userId, memberships, listed: admission.via === 'import', by });
 };
