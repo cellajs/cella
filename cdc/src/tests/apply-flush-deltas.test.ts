@@ -34,7 +34,7 @@ describe('applyFlushDeltas', () => {
   const mockChange = (id: string) =>
     tableChange({ tableMeta: tableMetaOf('entity', 'task'), action: 'create', rowData: { id, projectId: 'proj-1', organizationId: 'org-1' } });
 
-  it('assigns sequential org-sequence values to changes from the reserved range', async () => {
+  it('assigns sequential sequence values to changes from the reserved range', async () => {
     upsertReturnValue = { sequence: 5 }; // highSeq = 5, count = 3, baseSeq = 2
 
     const changes = [mockChange('t1'), mockChange('t2'), mockChange('t3')];

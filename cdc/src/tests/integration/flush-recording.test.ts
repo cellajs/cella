@@ -41,7 +41,7 @@ async function probeReady(): Promise<boolean> {
 
 const ready = await probeReady();
 
-/** A flush records activity rows, sequence positions, counters and row stamps in one transaction. */
+/** A flush records activity rows, sequence values, counters and row stamps in one transaction. */
 describe.skipIf(!ready)('Recording a flush (integration)', () => {
   const tenantId = nanoidTenant();
   const organizationId = generateId();
@@ -266,7 +266,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     const [good, bad] = [await insertAttachment(), await insertAttachment()];
     const goodChange = await changeFor('insert', good, nextLsn());
     const badChange = await changeFor('insert', bad, nextLsn());
-    // A product row without an organization cannot be given a sequence position.
+    // A product row without an organization cannot be given a sequence value.
     badChange.result.activity.organizationId = null;
     const before = await counts();
 

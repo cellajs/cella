@@ -14,9 +14,9 @@ Only `product` rows sync. A `channel` is a containers for products, the synced c
 | --- | --- |
 | **Sequence** | One monotonic counter per organization, shared by all product entity types |
 | **Summary** | Counts and timestamps per channel. One read answers for a channel and everything below it. The organization's row also holds the frontiers. |
-| **Frontier** | Newest sequence position of a product type in an organization. It only moves forward. |
+| **Frontier** | Newest sequence value of a product type in an organization. It only moves forward. |
 | **Books** | The sequences, counts and frontiers CDC keeps. A rebuild recounts them from the tables. |
-| **Cursor** | Newest sequence position the client has fetched, per product type and organization |
+| **Cursor** | Newest sequence value the client has fetched, per product type and organization |
 | **View** | An organization and a product type a client tracks. Catchup authorizes and answers per view. |
 | **Range fetch** | Ordinary list request for the rows stamped between `afterSeq` and `untilSeq`, deleted rows included |
 | **Tombstone** | Soft-deleted row as a range fetch returns it for the deleted-items period: its id, position and place, never its content. Absent clients learn the deletion from it |
@@ -31,7 +31,7 @@ tab A ──PATCH──▶ API ──UPDATE──▶ Postgres
   ▲               │                 │ WAL ............... a change
   └── stored row ─┘                 ▼
                                CDC ...................... records an activity,
-                                    │                     a sequence position, counters
+                                    │                     a sequence value, counters
                                     │ socket ............ a message per type and channel
                                     ▼
                                API activityBus .......... an event
@@ -44,7 +44,7 @@ tab B ◀────── SSE ─────────── change frame .
 
 1. Tab A patches its cached `a42` and sends the edit with its `stx`.
 2. The API stores the edit and answers with the stored row.
-3. CDC reads the commit from the WAL, records an activity and stamps a sequence position.
+3. CDC reads the commit from the WAL, records an activity and stamps a sequence value.
 4. CDC hands the API one message per product type and channel.
 5. The API asks the permission engine which subscribers of `org1` may read the rows, as for a REST read.
 6. Each allowed subscriber gets a change frame of its readable rows, without row data.
@@ -119,7 +119,7 @@ With shared answers, every fetch passes the guards as any request does. The firs
 
 ### Changes
 
-A change frame names each changed row with its sequence position and the write that changed it. The client answers by the row's action:
+A change frame names each changed row with its sequence value and the write that changed it. The client answers by the row's action:
 
 - **Create or update:** fetch the row and patch it into the caches.
 - **Delete:** fetch its tombstone, or mark its lists when no row is left.

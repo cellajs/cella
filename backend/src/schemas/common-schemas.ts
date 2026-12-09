@@ -139,8 +139,8 @@ export const orderByQuerySchema = <const F extends readonly string[]>(fields: F,
 };
 
 const seqRangeShape = {
-  afterSeq: integerQuerySchema().optional().describe('Range read for sync: return the rows stamped after this sequence position. Requires untilSeq.'),
-  untilSeq: integerQuerySchema().optional().describe('Range read for sync: the last sequence position to return. Requires afterSeq.'),
+  afterSeq: integerQuerySchema().optional().describe('Range read for sync: return the rows stamped after this sequence value. Requires untilSeq.'),
+  untilSeq: integerQuerySchema().optional().describe('Range read for sync: the last sequence value to return. Requires afterSeq.'),
   afterId: validUuidSchema
     .optional()
     .describe(

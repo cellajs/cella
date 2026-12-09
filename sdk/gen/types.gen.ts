@@ -501,7 +501,7 @@ export type Bundle = {
 };
 
 /**
- * A live change of product rows, naming each row with its sequence position and the write that changed it, but not their content. It arrives as a `change` event on `/me/stream`; the client then fetches the changed rows through the regular API.
+ * A live change of product rows, naming each row with its sequence value and the write that changed it, but not their content. It arrives as a `change` event on `/me/stream`; the client then fetches the changed rows through the regular API.
  */
 export type StreamChange = {
   /**
@@ -520,12 +520,12 @@ export type StreamChange = {
    */
   path: string;
   /**
-   * The rows the subscriber may read, in commit order; their sequence positions need not be contiguous, since rows of other paths interleave
+   * The rows the subscriber may read, in commit order; their sequence values need not be contiguous, since rows of other paths interleave
    */
   rows: Array<{
     subjectId: string;
     /**
-     * Org-sequence position (one order per organization, shared across product entity types); null on a delete and on a move-out whose row has left its table
+     * Sequence value (one order per organization, shared across product entity types); null on a delete and on a move-out whose row has left its table
      */
     seq: number | null;
     stx: {
@@ -1399,11 +1399,11 @@ export type ListAttachmentsData = {
      */
     q?: string;
     /**
-     * Range read for sync: return the rows stamped after this sequence position. Requires untilSeq.
+     * Range read for sync: return the rows stamped after this sequence value. Requires untilSeq.
      */
     afterSeq?: number;
     /**
-     * Range read for sync: the last sequence position to return. Requires afterSeq.
+     * Range read for sync: the last sequence value to return. Requires afterSeq.
      */
     untilSeq?: number;
     /**
@@ -4757,11 +4757,11 @@ export type ListBundlesData = {
      */
     q?: string;
     /**
-     * Range read for sync: return the rows stamped after this sequence position. Requires untilSeq.
+     * Range read for sync: return the rows stamped after this sequence value. Requires untilSeq.
      */
     afterSeq?: number;
     /**
-     * Range read for sync: the last sequence position to return. Requires afterSeq.
+     * Range read for sync: the last sequence value to return. Requires afterSeq.
      */
     untilSeq?: number;
     /**
@@ -5550,13 +5550,13 @@ export type GetMyStreamResponse = GetMyStreamResponses[keyof GetMyStreamResponse
 export type CatchUpMyStreamData = {
   body: {
     /**
-     * Client-declared views: an organization, a product type and its org-sequence cursor per view
+     * Client-declared views: an organization, a product type and its cursor per view
      */
     views?: Array<{
       organizationId: string;
       productType: 'attachment' | 'bundle';
       /**
-       * Org-sequence position this view has fully ingested (0 = baseline not yet established)
+       * Sequence value this view has fully ingested (0 = baseline not yet established)
        */
       cursor: number;
     }>;
@@ -5625,7 +5625,7 @@ export type CatchUpMyStreamResponses = {
            */
           overflow?: boolean;
           /**
-           * Highest sequence position among the rows the hint read, which the caller may all read: a client whose view of the embedded product is opaque takes it as that view's cursor
+           * Highest sequence value among the rows the hint read, which the caller may all read: a client whose view of the embedded product is opaque takes it as that view's cursor
            */
           untilSeq: number;
         }>;
@@ -5643,7 +5643,7 @@ export type CatchUpMyStreamResponses = {
       productType: 'attachment' | 'bundle';
       status: 'ok' | 'opaque' | 'forbidden';
       /**
-       * Newest sequence position of the type in the organization
+       * Newest sequence value of the type in the organization
        */
       frontier?: number;
     }>;

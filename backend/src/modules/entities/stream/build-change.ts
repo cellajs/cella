@@ -26,7 +26,7 @@ function overflowOf(action: StreamChange['action'], entries: StreamChange['rows'
 export function buildStreamChange(event: StreamProductEvent, rows: ActivityRow[] = event.rows): StreamChange {
   const { entityType } = event;
 
-  // Home channel id for fetch prioritizing and unseen grouping; the org sequence does not key on it.
+  // Home channel id for fetch prioritizing and unseen grouping; the organization sequence does not key on it.
   const channelId = hierarchy.resolveHomeId(entityType, asRecord(event));
   const path = hierarchy.computeProductPath(entityType, asRecord(event)) ?? event.organizationId;
 

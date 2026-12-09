@@ -3040,7 +3040,7 @@
                 },
                 "seq": {
                   "type": ["integer", "null"],
-                  "description": "Org-sequence position (one order per organization, shared across product entity types); null on a delete and on a move-out whose row has left its table"
+                  "description": "Sequence value (one order per organization, shared across product entity types); null on a delete and on a move-out whose row has left its table"
                 },
                 "stx": {
                   "anyOf": [
@@ -3072,7 +3072,7 @@
               },
               "required": ["subjectId", "seq", "stx", "actorId"]
             },
-            "description": "The rows the subscriber may read, in commit order; their sequence positions need not be contiguous, since rows of other paths interleave"
+            "description": "The rows the subscriber may read, in commit order; their sequence values need not be contiguous, since rows of other paths interleave"
           },
           "overflow": {
             "type": ["object", "null"],
@@ -3126,7 +3126,7 @@
           }
         },
         "required": ["action", "productType", "organizationId", "tenantId", "channelId", "path", "rows", "overflow", "spreadWindow", "propagation"],
-        "description": "A live change of product rows, naming each row with its sequence position and the write that changed it, but not their content. It arrives as a `change` event on `/me/stream`; the client then fetches the changed rows through the regular API.",
+        "description": "A live change of product rows, naming each row with its sequence value and the write that changed it, but not their content. It arrives as a `change` event on `/me/stream`; the client then fetches the changed rows through the regular API.",
         "example": {
           "action": "update",
           "productType": "attachment",
@@ -5836,10 +5836,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Range read for sync: return the rows stamped after this sequence position. Requires untilSeq."
+              "description": "Range read for sync: return the rows stamped after this sequence value. Requires untilSeq."
             },
             "required": false,
-            "description": "Range read for sync: return the rows stamped after this sequence position. Requires untilSeq.",
+            "description": "Range read for sync: return the rows stamped after this sequence value. Requires untilSeq.",
             "name": "afterSeq",
             "in": "query"
           },
@@ -5847,10 +5847,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Range read for sync: the last sequence position to return. Requires afterSeq."
+              "description": "Range read for sync: the last sequence value to return. Requires afterSeq."
             },
             "required": false,
-            "description": "Range read for sync: the last sequence position to return. Requires afterSeq.",
+            "description": "Range read for sync: the last sequence value to return. Requires afterSeq.",
             "name": "untilSeq",
             "in": "query"
           },
@@ -11902,10 +11902,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Range read for sync: return the rows stamped after this sequence position. Requires untilSeq."
+              "description": "Range read for sync: return the rows stamped after this sequence value. Requires untilSeq."
             },
             "required": false,
-            "description": "Range read for sync: return the rows stamped after this sequence position. Requires untilSeq.",
+            "description": "Range read for sync: return the rows stamped after this sequence value. Requires untilSeq.",
             "name": "afterSeq",
             "in": "query"
           },
@@ -11913,10 +11913,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Range read for sync: the last sequence position to return. Requires afterSeq."
+              "description": "Range read for sync: the last sequence value to return. Requires afterSeq."
             },
             "required": false,
-            "description": "Range read for sync: the last sequence position to return. Requires afterSeq.",
+            "description": "Range read for sync: the last sequence value to return. Requires afterSeq.",
             "name": "untilSeq",
             "in": "query"
           },
@@ -13473,7 +13473,7 @@
         "operationId": "catchUpMyStream",
         "tags": ["entities", "cella"],
         "summary": "Stream catchup",
-        "description": "Fetch what a client missed since its last sync: a frontier per declared view (an organization, a product type and its org-sequence cursor in the body), and per organization the versions of its versioned signals.",
+        "description": "Fetch what a client missed since its last sync: a frontier per declared view (an organization, a product type and its cursor in the body), and per organization the versions of its versioned signals.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["pointsLimiter"],
@@ -13500,13 +13500,13 @@
                         "cursor": {
                           "type": "integer",
                           "minimum": 0,
-                          "description": "Org-sequence position this view has fully ingested (0 = baseline not yet established)"
+                          "description": "Sequence value this view has fully ingested (0 = baseline not yet established)"
                         }
                       },
                       "required": ["organizationId", "productType", "cursor"]
                     },
                     "maxItems": 256,
-                    "description": "Client-declared views: an organization, a product type and its org-sequence cursor per view"
+                    "description": "Client-declared views: an organization, a product type and its cursor per view"
                   }
                 }
               }
@@ -13574,7 +13574,7 @@
                                 },
                                 "untilSeq": {
                                   "type": "integer",
-                                  "description": "Highest sequence position among the rows the hint read, which the caller may all read: a client whose view of the embedded product is opaque takes it as that view's cursor"
+                                  "description": "Highest sequence value among the rows the hint read, which the caller may all read: a client whose view of the embedded product is opaque takes it as that view's cursor"
                                 }
                               },
                               "required": ["embeddedProductType", "update", "remove", "untilSeq"]
@@ -13607,7 +13607,7 @@
                           },
                           "frontier": {
                             "type": "integer",
-                            "description": "Newest sequence position of the type in the organization"
+                            "description": "Newest sequence value of the type in the organization"
                           }
                         },
                         "required": ["organizationId", "productType", "status"]

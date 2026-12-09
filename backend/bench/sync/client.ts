@@ -278,7 +278,7 @@ export function createSyncClient(options: SyncClientOptions) {
   return {
     rows,
     sourceId,
-    /** The sequence position up to which the client has read everything; null before its first catchup. */
+    /** The sequence value up to which the client has read everything; null before its first catchup. */
     get cursor() {
       return cursor;
     },

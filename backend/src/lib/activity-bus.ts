@@ -15,7 +15,7 @@ export const perRowActivityColumns = { id: true, actorId: true, subjectId: true,
 /** One of the `perRowActivityColumns`. */
 export type PerRowActivityColumns = keyof typeof perRowActivityColumns;
 
-/** One product row: `seq` is its org-sequence position, `movedFrom` a moved row's permission fields before the move. */
+/** One product row: `seq` is its sequence value, `movedFrom` a moved row's permission fields before the move. */
 export const activityRowSchema = z.object({
   activityId: activitySchema.shape.id,
   actorId: activitySchema.shape.actorId,

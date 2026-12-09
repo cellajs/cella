@@ -122,7 +122,7 @@ export type NullableAncestorType<E extends string> = E extends keyof HierarchyNu
 
 export type EntityActionType = (typeof appConfig.entityActions)[number];
 
-/** A range read for sync: the rows stamped with a sequence position in (afterSeq, untilSeq]. */
+/** A range read for sync: the rows stamped with a sequence value in (afterSeq, untilSeq]. */
 export interface SeqRange {
   afterSeq: number;
   untilSeq: number;

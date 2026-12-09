@@ -2,7 +2,7 @@
 export const entityCountPrefix = 'e:c:';
 /** The live rows of a type homed at the channel itself: `e:c:h:{type}`. */
 export const entityCountHomePrefix = 'e:c:h:';
-/** The newest sequence position of a type in an organization, on its row: `e:f:{type}`. */
+/** The newest sequence value of a type in an organization, on its row: `e:f:{type}`. */
 export const frontierPrefix = 'e:f:';
 /** A signal's version on the organization's row, `s:{signal type}`: it only rises, and a recount leaves it alone. */
 export const signalVersionPrefix = 's:';
