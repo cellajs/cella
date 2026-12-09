@@ -6,6 +6,7 @@ import { tenantReadById } from '#/db/tenant-transaction';
 import { publishedWhere } from '#/db/utils/draft-rows';
 import type { productColumns } from '#/db/utils/product-columns';
 import { servedColumns } from '#/db/utils/served-columns';
+import { getProductModule } from '#/lib/module';
 import type { NotificationKind } from '#/modules/notification/notification-kinds';
 import { getEntityTable } from '#/tables';
 
@@ -32,7 +33,7 @@ export interface NotificationCandidate {
  * A mention notifies only users of the row's organization who may read the row and were not told before.
  */
 export interface ModuleNotifications<TRow extends NotificationSubjectRow = NotificationSubjectRow> {
-  // Row readers are methods: a declaration typed to its module's `TRow` stays assignable to the registry's base type.
+  // Row readers are methods: a declaration typed to its module's `TRow` stays assignable to the product block's base type.
   /** Recipients beyond mentions, each with a notification kind. */
   resolveRecipients?(tx: DbOrTx, row: TRow): Promise<NotificationCandidate[]>;
   /** Grouping/deep-link context id for a row (e.g. the host thread); defaults to the row's own id. */
@@ -43,22 +44,16 @@ export interface ModuleNotifications<TRow extends NotificationSubjectRow = Notif
   loadContextNames?: (tx: DbOrTx, ids: string[]) => Promise<Map<string, string>>;
 }
 
-/** A notification source a module registered for its product. */
+/** The notifications a module declares for its product. */
 export interface NotificationSource {
   entityType: ProductEntityType;
   declaration: ModuleNotifications;
 }
 
-const sources = new Map<ProductEntityType, NotificationSource>();
-
-/** Makes `entityType` a notification source, with the table-derived defaults where `overrides` leaves a reader out. */
-export function registerNotificationSource(entityType: ProductEntityType, overrides: ModuleNotifications = {}): void {
-  sources.set(entityType, { entityType, declaration: overrides });
-}
-
-/** The source a module registered for this product type; undefined when none did. */
+/** Undefined for a product whose module declares no notifications. */
 export function getNotificationSource(entityType: ProductEntityType): NotificationSource | undefined {
-  return sources.get(entityType);
+  const declaration = getProductModule(entityType)?.notifications;
+  return declaration && { entityType, declaration };
 }
 
 /** Live, published rows for the ids, with served columns only and the description only when `body` is set. */

@@ -10,7 +10,7 @@ import { yjsHandlers } from '#/modules/yjs/yjs-handlers';
 import { getYjsMaterializer } from '#/modules/yjs/yjs-materializers';
 
 /**
- * Records each description written outside the relay into its document; 403 for a row a `registerYjsEditable` check closes.
+ * Records each description written outside the relay into its document; 403 for a row its product's `yjsEditable` closes.
  * A batch runs that check per row before its dispatch (`writeEachRow`) and refuses the closed row alone.
  * The relay's write records nothing for its window's row; any other row written inside the window is an outside write.
  */

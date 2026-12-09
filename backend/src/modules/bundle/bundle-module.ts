@@ -1,7 +1,7 @@
 import { defineBackendModule } from '#/lib/module';
 import type { BundleModel } from '#/modules/bundle/bundle-db';
 import { bundleHandlers } from '#/modules/bundle/bundle-handlers';
-import { type NotificationCandidate, type NotificationSubjectRow, registerNotificationSource } from '#/modules/notification/notification-sources';
+import type { NotificationCandidate, NotificationSubjectRow } from '#/modules/notification/notification-sources';
 
 /** The packer's callback: a form post with no Origin. */
 const notifyPath = /^\/tenants\/[^/]+\/organizations\/[^/]+\/bundles\/~notify$/;
@@ -20,16 +20,18 @@ defineBackendModule({
     { type: 'bundle.downloaded', kind: 'access', details: ['volume'] },
     { type: 'bundle.deleted', kind: 'access', details: ['status'] },
   ],
+  product: {
+    entityType: 'bundle',
+    // The creator hears once a bundle settles: the settle names no actor, and the fan-out skips nobody as its writer.
+    notifications: {
+      resolveRecipients: async (_tx, row: BundleSubjectRow): Promise<NotificationCandidate[]> => {
+        if (!row.createdBy) return [];
+        if (row.status === 'ready') return [{ userId: row.createdBy, kind: 'bundle.ready' }];
+        if (row.status === 'failed') return [{ userId: row.createdBy, kind: 'bundle.failed' }];
+        return [];
+      },
+    },
+  },
   routes: [{ path: '/tenants/:tenantId/organizations/:organizationId/bundles', app: bundleHandlers }],
   crossSiteRequests: [{ matches: (ctx) => ctx.req.method === 'POST' && notifyPath.test(ctx.req.path) }],
-});
-
-// The creator hears once a bundle settles: the settle names no actor, and the fan-out skips nobody as its writer.
-registerNotificationSource('bundle', {
-  resolveRecipients: async (_tx, row: BundleSubjectRow): Promise<NotificationCandidate[]> => {
-    if (!row.createdBy) return [];
-    if (row.status === 'ready') return [{ userId: row.createdBy, kind: 'bundle.ready' }];
-    if (row.status === 'failed') return [{ userId: row.createdBy, kind: 'bundle.failed' }];
-    return [];
-  },
 });

@@ -1,11 +1,14 @@
 import type { Context, Hono } from 'hono';
 import type { Job, Queue, WorkOptions } from 'pg-boss';
-import type { ChannelEntityType } from 'shared';
+import type { ChannelEntityType, ProductEntityType } from 'shared';
 import { type ModuleConfig, registerModule } from 'shared/module-registry';
 import type { Env } from '#/core/context';
 import type { AppBackendServiceName } from '#/env-service-secrets';
 import type { SecurityEventDeclaration } from '#/modules/activities/security-event-types';
 import type { StreamSignalDeclaration } from '#/modules/entities/stream/audiences';
+import type { ModuleNotifications } from '#/modules/notification/notification-sources';
+import type { YjsEditable } from '#/modules/yjs/operations/authorize-yjs-editor';
+import type { YjsMaterializer } from '#/modules/yjs/yjs-materializers';
 import type { EntityModel } from '#/tables';
 
 /**
@@ -83,11 +86,23 @@ export interface BackendService {
   stop(): unknown;
 }
 
+/** A product's hooks, which the Yjs and notification modules look up by `entityType`; one module declares each product. */
+export interface ProductModuleConfig {
+  entityType: ProductEntityType;
+  /** The update operation the relay saves each merged document through: it makes the description collaborative. */
+  yjsMaterializer?: YjsMaterializer;
+  /** Refuses Yjs and API writes to the description of a row it closes, judged on the stored row before the write. */
+  yjsEditable?: YjsEditable;
+  /** Makes the product a notification source; `{}` takes the table-derived defaults. */
+  notifications?: ModuleNotifications;
+}
+
 /**
  * Shared module metadata plus backend-only capabilities.
- * A capability another module owns, such as a notification source, is registered through that module's function at load.
+ * A mutation handler, a demo filler or membership columns register through the owning module's function at load.
  */
 export interface BackendModule extends ModuleConfig {
+  product?: ProductModuleConfig;
   jobs?: BackendJob[];
   queues?: BackendQueue[];
   daemons?: BackendDaemon[];
@@ -106,8 +121,12 @@ const backendQueues: BackendQueue[] = [];
 const backendRoutes: BackendRoute[] = [];
 const backendServices: BackendService[] = [];
 const backendCrossSiteRequests: CrossSiteRequest[] = [];
+const products = new Map<ProductEntityType, ProductModuleConfig>();
 
-/** Registers a module's metadata and backend capabilities; call it once, at module load. */
+/**
+ * Registers a module's metadata and backend capabilities; call it once, at module load.
+ * @throws Error for a product another module already declares.
+ */
 export function defineBackendModule(module: BackendModule): void {
   const {
     jobs = [],
@@ -118,8 +137,14 @@ export function defineBackendModule(module: BackendModule): void {
     signals: _signals,
     securityEvents: _securityEvents,
     service,
+    product,
     ...metadata
   } = module;
+  if (product) {
+    const declaring = backendModules.find((other) => other.product?.entityType === product.entityType);
+    if (declaring) throw new Error(`Module '${module.name}' declares product '${product.entityType}', which module '${declaring.name}' declares`);
+    products.set(product.entityType, product);
+  }
   registerModule(metadata);
   backendModules.push(module);
   backendJobs.push(...jobs);
@@ -132,6 +157,9 @@ export function defineBackendModule(module: BackendModule): void {
 
 /** Every module's route mounts, in the registration order the entrypoint applies them in. */
 export const getBackendRoutes = (): readonly BackendRoute[] => backendRoutes;
+
+/** The product block a module declares for `entityType`; undefined when none does. */
+export const getProductModule = (entityType: ProductEntityType): ProductModuleConfig | undefined => products.get(entityType);
 
 /** Every module's cross-site requests. */
 export const getCrossSiteRequests = (): readonly CrossSiteRequest[] => backendCrossSiteRequests;
