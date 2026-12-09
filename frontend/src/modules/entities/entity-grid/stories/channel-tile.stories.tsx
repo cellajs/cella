@@ -24,7 +24,7 @@ import { withApp } from '~/stories/with-app';
 /** Previews show the most privileged organization role; most members hold the default one. */
 const mostPrivileged = hierarchy.getMostPrivilegedRole('organization');
 const defaultRole = hierarchy.getDefaultRole('organization');
-const postType = appConfig.memberStatProductTypes[0];
+const postType = appConfig.memberCountProductTypes[0];
 
 const previews = ['Ada Lovelace', 'Grace Hopper', 'Alan Turing'].map((name, index) => ({ id: `user-${index}`, name, thumbnailUrl: null }));
 

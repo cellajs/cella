@@ -34,7 +34,7 @@ decides whether an upgrade touches it: a file with `.app.` in its name is the ap
 `cella/cella.config.ts` lists what else it owns (`ignored`) or overrides (`pinned`).
 
 - **The new module folders** (`backend/src/modules/<name>/`, `frontend/src/modules/<name>/`): both
-  module files declare `owner: 'app'`, and the CLI never merges an app module. Where attachment
+  module files declare `maintainer: 'app'`, and the CLI never merges an app module. Where attachment
   writes `'cella'` in a route tag or a schema's `x-tags`, write `'app'`.
 - **App-owned, never merged**: `shared/config/` (hierarchy, config, permissions), `backend/drizzle/`.
 - **App files**, pinned by their name, where the app's copy always wins: `backend/src/db/channel-tables.app.ts`,
@@ -86,12 +86,12 @@ and the renderers.
   `.max()`. `lens:check` fails a product without its contract ([Schema evolution](../../docs/SCHEMA_EVOLUTION.md)).
 - `operations/`, one file per operation:
   - **Create** (`create-attachments.ts`): normalize the items with `await <name>Contract.normalizeCreateItems(ctx, items)`.
-    `checkIdempotency(ctx, <name>sTable, ids)` runs first, and only the items it did not return go on:
-    per item `requireBlockFields` and `resolvePlacement(placeCtx, '<name>', item, values)`, which runs the create
-    check on the row as placed (its `columns` join `values`), all inside the `tenantContext` of
+    `findReplayedRows(ctx, <name>sTable, ids)` runs first, and only the items it did not return go on:
+    per item `requireBlockFields` and `resolveRowHome(placeCtx, '<name>', item, values)`, which runs the create
+    check on the row as placed (its `columns` join `values`), all inside the `tenantWrite` of
     the insert. The insert runs through `insertWithinTenantQuota(txCtx, '<name>', insert)`, which checks
     the tenant quota under a lock, and shares that transaction with `dispatchMutation(txCtx, '<name>.created', { after })`.
-    The answer holds the rows and `rejectedIds`, and is 201 only when this request inserted a row.
+    The answer holds the rows and `refusedIds`, and is 201 only when this request inserted a row.
   - **Update**: `getValidProduct(txCtx, id, '<name>', 'update', { forUpdate: true })` inside the write
     transaction, so the merge starts from a locked row; `requireBlockFields` on the ops. The `/{<name>Id}` routes
     take an `ETag` and `If-Match` from `createXRoute` and the read checks it, so the update query adds
@@ -101,7 +101,7 @@ and the renderers.
     `dispatchMutation`. Everything after the read is a row writer (`writeAttachmentUpdate`, a `RowWriter`),
     which returns null for that case and refuses a row it may not write with the 403 that `getValidChannel`
     throws. The batch update passes it to `updateProductsOp`, which locks and checks every row first, runs the
-    writer per row in a savepoint, and answers a refused row in `rejectedIds`. A batch that needs another
+    writer per row in a savepoint, and answers a refused row in `refusedIds`. A batch that needs another
     policy composes `lockUpdatableRows`, `writeEachRow`, `batchUpdateAnswer` and `dispatchUpdated` in its own
     operation. `updateOps` never names an ancestor id column, which the contract refuses at load: a type whose
     rows change channel takes a `/{<name>Id}/~move` route whose operation calls `moveProductOp`.
@@ -127,16 +127,16 @@ and the renderers.
   answer takes `servedColumns(<name>sTable)`, and a row read or written whole for the server's own use
   answers through `servedRow(<name>sTable, row)`, as attachment's create does. Both leave out the
   secret columns and `serverOnlyColumns`, and the response mock goes through `servedRow` too. In development and
-  tests an answer with a member its response schema does not declare answers 500, as a list without its read builder does.
+  tests an answer with a member its response schema does not declare answers 500, as a list without its view does.
 - `<name>-routes.ts`: `createXRoutes(['<name>s', 'app', 'product'], { … })` with attachment's paths
   and methods (`/`, `/~batch-create`, `/~batch-update`, `/~batch-delete`, `/{<name>Id}` with a `patch`
   update), the path params from `tenantOrgParamSchema.extend({ <name>Id: validIdSchema })`, every route with
   `xEnabledBy: { product: '<name>' }` (`appConfig.switchedOffProductTypes` then switches the product off),
   `xGuard: [actorGuard, tenantGuard, orgGuard]` and attachment's limiters, and `...errors(…)` in
   `responses` for the statuses its handler throws beyond its guards and limiters, as attachment's
-  routes list them. A route agents may call takes `xTool`, which implies its scope; any other route
+  routes list them. A route agents may call takes `xMcpTool`, which implies its scope; any other route
   takes `xScope: '<name>:read'` or `'<name>:write'`.
-- `<name>-module.ts`: `defineBackendModule({ name: '<name>s', owner: 'app', scope: ['frontend', 'backend'],
+- `<name>-module.ts`: `defineBackendModule({ name: '<name>s', maintainer: 'app', packages: ['frontend', 'backend'],
   description, productEntity: '<name>', routes: [{ path: '/tenants/:tenantId/organizations/:organizationId/<name>s', app }] })`,
   imported in `backend/src/modules.app.ts`.
 - The insert mock in `backend/src/mocks/product-mocks.app.ts`: the RLS, CDC and sequence suites seed
@@ -208,7 +208,7 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
   each mutation's `mutationFn`, the request a live edit and its replay both send. `query.ts` imports them for its hooks
   and its mutation defaults, and a test reads a replay's request from this file without the defaults `query.ts` sets
   when it loads. A product with one mutation, as bundle's delete, keeps it in `query.ts`.
-- `<name>-module.ts`: `defineFrontendModule({ name: '<name>s', owner: 'app', scope: ['frontend', 'backend'],
+- `<name>-module.ts`: `defineFrontendModule({ name: '<name>s', maintainer: 'app', packages: ['frontend', 'backend'],
   description, product: { entityType: '<name>' } })`, with `import '~/modules/<name>/query'` at the top,
   so the mutation defaults exist before the cache restore.
 - `types.ts`, `search-params-schemas.ts` and the UI. A reorderable list moves its rows through
@@ -255,13 +255,13 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   from the locked row (`filterNoOpFields`), the operation calls `requirePreconditionsChecked` and returns that row,
   as `updateOrganization` does.
 - **Create** (`create-organizations.ts`): normalize with `<name>Contract.normalizeBody`; check the
-  slugs with `checkSlugsAvailable(ctx, slugs, { entityType: '<name>', tenantId })` and reject a taken one as
+  slugs with `freeSlugs(ctx, slugs, { entityType: '<name>', tenantId })` and reject a taken one as
   `slug_exists` (where the server picks the slug, `generateUniqueSlugs(ctx, names, { entityType: '<name>', tenantId })`);
   apply the quota; for a parent below the organization, read it and refuse one from another organization;
   `canCreateEntity(ctx, rowToCheckFrom('<name>', { organizationId, <parent>Id }))` (the organization
   skips it). One transaction inserts the rows, dispatches `<name>.created` and inserts the creator's
   membership with `insertMemberships` (role `hierarchy.getMostPrivilegedRole('<name>')`). Run it in
-  `tenantContext` when a `<name>.created` handler writes product rows, whose tenant policy hides every
+  `tenantWrite` when a `<name>.created` handler writes product rows, whose tenant policy hides every
   row and refuses every write outside a tenant transaction. Then `invalidateCache.user(user.id)`. A channel that
   declares `drafts` accepts `draft` and creates with `publishedAt: null`, as the organization does
   ([Drafts](../../docs/PERMISSIONS.md#drafts)).
@@ -271,14 +271,14 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
 
 - `<name>-module.tsx` from `organization-module.tsx`: `channel: { entityType: '<name>', menuSection,
   listQuery: (params) => <name>sListQueryOptions(params) }`. The arrow reads the binding at call time.
-  A channel shown under another one in the menu (`menuStructure` `subentityType`) declares no
+  A channel shown under another one in the menu (`menuStructure` `nestedType`) declares no
   `menuSection`. A product homed in the channel opens on the channel's own page; `productRoute`
   names another page, for an app that shows the channel inside another channel's page. Augment the
   slot context with
   `declare module '~/lib/placements' { interface ChannelEntityByType { <name>: Enriched<Name> } }`.
 - `frontend/src/routes-config.app.tsx`: `<name>: { path: '/$tenantId/$organizationSlug/<name>/$slug',
   paramName: 'slug' }`.
-- `shared/config/config.default.ts`: an entry in `menuStructure`, and `surfaces['<name>.tabs']` when
+- `shared/config/config.default.ts`: an entry in `menuStructure`, and `arrangements['<name>.tabs']` when
   its tabs need an `order` other than their declared one, or a template tab is `hidden`.
 - Routes under `frontend/src/routes/_app/$tenantId.$organizationSlug/<name>.$slug/`, built like the
   `organization/` folder: `route.tsx` with `tabsSlot: '<name>.tabs'` and a `beforeLoad` that resolves
@@ -296,7 +296,7 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
 ### Moving a product under it
 
 Products often move into the new channel (`attachment` from `organization` to `project`). Change the
-product's `parent` in the hierarchy, then the pinned seed homes (`attachment-placement.app.ts`,
+product's `parent` in the hierarchy, then the pinned seed homes (`attachment-seed-homes.app.ts`,
 `backend/bench/seeds/attachment-home.app.ts`) and `attachmentUploadTargets` in the config. Rows that already
 exist need a data migration that gives them the new id column.
 
@@ -332,7 +332,7 @@ exist need a data migration that gives them the new id column.
   `ModuleNotifications` in `backend/src/lib/module.ts`), and `deepLinkParam` in the frontend
   `product` declaration: the search param that opens one row on the page that lists it.
 - **Unseen badges, member stats**: list the type in `seenTrackedProductTypes`, or in
-  `memberStatProductTypes` with a `memberStatIcon` on the frontend `product`.
+  `memberCountProductTypes` with a `memberStatIcon` on the frontend `product`.
 - **View counts**: `findProductViewCount` for one row, `productViewCountSelect()` with
   `productViewCountJoin(<table>.id)` for a list, `productViewCountSchema` for the response field
   (`backend/src/modules/entities/`). Never query `product_counters` yourself.

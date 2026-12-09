@@ -1,7 +1,7 @@
 import { faker } from '@faker-js/faker';
 import { appConfig } from 'shared';
 import { servedRow } from '#/db/utils/served-columns';
-import { generateMockEntityChannelIdColumns, mockPaginated, mockProductColumns, mockStx, mockUuid, withFakerSeed } from '#/mocks';
+import { generateMockEntityChannelIdColumns, mockListPage, mockProductColumns, mockStx, mockUuid, withFakerSeed } from '#/mocks';
 import { type BundleModel, bundlesTable } from '#/modules/bundle/bundle-db';
 import { bundleVolumeKey } from '#/modules/bundle/helpers/bundle-storage';
 import { mockActorRefs } from '#/schemas/entity-base-mocks';
@@ -20,10 +20,10 @@ export const mockBundle = (key = 'bundle:default'): BundleModel =>
       ...product,
       ...channelIds,
       status: 'ready',
-      scope: { entityType: 'organization', id: channelIds.organizationId, name: faker.company.name() },
+      channel: { entityType: 'organization', id: channelIds.organizationId, name: faker.company.name() },
       volumes: [
         {
-          state: 'stored',
+          status: 'stored',
           fileCount,
           textCount: faker.number.int({ min: 1, max: 20 }),
           filesMissing: 0,
@@ -50,12 +50,12 @@ export const mockBundleResponse = (key = 'bundle:default') => {
   return { ...bundle, ...mockActorRefs(bundle, key), deletedBy: null };
 };
 
-export const mockPaginatedBundlesResponse = (count = 2) => mockPaginated(mockBundleResponse, count);
+export const mockBundlesPageResponse = (count = 2) => mockListPage(mockBundleResponse, count);
 
 export const mockCreateBundleBody = () =>
   withFakerSeed('bundle:create-body', () => {
-    const { id, name, scope, fileCount, totalBytes } = mockBundle();
-    return { id, name, scope, volumeCount: 1, fileCount, totalBytes, stx: mockStx() };
+    const { id, name, channel, fileCount, totalBytes } = mockBundle();
+    return { id, name, channel, volumeCount: 1, fileCount, totalBytes, stx: mockStx() };
   });
 
 export const mockStartBundleVolumeBody = () =>

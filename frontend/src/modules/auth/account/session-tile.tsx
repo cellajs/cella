@@ -41,10 +41,10 @@ interface SessionTileProps {
 
 export function SessionTile({ session, isCurrentDevice, onRevoke, loading }: SessionTileProps) {
   const { t, i18n } = useTranslation();
-  const strategyLabel = (strategy: Session['authStrategy']) =>
-    strategy in appConfig.federations
-      ? appConfig.federations[strategy as FederationKey].name
-      : t(`c:${strategy as Exclude<typeof strategy, DeclaredFederation>}`);
+  const authMethodLabel = (method: Session['authMethod']) =>
+    method in appConfig.federations
+      ? appConfig.federations[method as FederationKey].name
+      : t(`c:${method as Exclude<typeof method, DeclaredFederation>}`);
 
   const status = sessionStatus(session);
   const isLive = status === 'current' || status === 'active';
@@ -87,7 +87,7 @@ export function SessionTile({ session, isCurrentDevice, onRevoke, loading }: Ses
           {session.revocationReason && session.revocationReason !== 'sign_out' && (
             <ExpandableTileDetail label={t('c:reason')}>{t(`c:revocation_reason.${session.revocationReason}`)}</ExpandableTileDetail>
           )}
-          <ExpandableTileDetail label={t('c:strategy')}>{strategyLabel(session.authStrategy)}</ExpandableTileDetail>
+          <ExpandableTileDetail label={t('c:auth_method')}>{authMethodLabel(session.authMethod)}</ExpandableTileDetail>
           {countryName && <ExpandableTileDetail label={t('c:country')}>{countryName}</ExpandableTileDetail>}
         </>
       }

@@ -37,7 +37,7 @@ vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) =>
 );
 
 // The app takes both LTI roles: the round trip registers it with itself.
-setTestConfig({ enabledAuthStrategies: ['passkey', 'lti'] });
+setTestConfig({ enabledAuthMethods: ['passkey', 'lti'] });
 overrideConfig(appConfig.has, { ltiPlatform: true });
 
 const toolRegistrationUrl = 'https://peer-review.example.com/lti/register?course=7';
@@ -118,9 +118,9 @@ describe('LTI platform', async () => {
       .where(eq(oauthClientsTable.id, account.oauthClientId ?? ''));
     expect(client).toMatchObject({
       tenantId: platformAdmin.org.tenantId,
-      initiateLoginUri: `${appConfig.backendAuthUrl}/lti/login`,
+      initiateLoginUri: `${appConfig.apiAuthUrl}/lti/login`,
       jwksUri: ltiKeySetUrl(connection.id),
-      ltiToolConfig: { domain: new URL(appConfig.backendUrl).host },
+      ltiToolConfig: { domain: new URL(appConfig.apiUrl).host },
     });
   });
 
@@ -264,7 +264,7 @@ describe('LTI platform', async () => {
 
     const authorization = await startAuthorization(oauth.issuer, {
       clientId,
-      redirectUri: `${appConfig.backendAuthUrl}/lti/launch`,
+      redirectUri: `${appConfig.apiAuthUrl}/lti/launch`,
       scope: 'organization:read',
       sessionCookie: admin.user.sessionCookie,
     });

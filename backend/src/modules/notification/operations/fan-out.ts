@@ -1,8 +1,8 @@
 import { type ActivityAction, appConfig, boundHostIdOf, checkAccessPerActor, type ProductEntityType, rowToCheck } from 'shared';
-import { deriveDocument } from 'shared/documents/derive-description-core';
+import { deriveDescription } from 'shared/documents/derive-description-core';
 import { buildNotificationLink } from 'shared/notification-link';
 import { baseDb } from '#/db/db';
-import { tenantReadById } from '#/db/tenant-context';
+import { tenantReadById } from '#/db/tenant-transaction';
 import { homeChannelOf } from '#/db/utils/home-channel';
 import type { ActivityRow, ProductActivityEvent } from '#/lib/activity-bus';
 import type { NotificationSubjectRow } from '#/lib/module';
@@ -15,7 +15,7 @@ import {
   type NotificationInsert,
   type WrittenNotification,
 } from '#/modules/notification/notification-queries';
-import { getNotificationSource, loadSubjectRows, type NotificationSource } from '#/modules/notification/notification-sources';
+import { findSubjectRows, getNotificationSource, type NotificationSource } from '#/modules/notification/notification-sources';
 import { sendInstantEmails } from '#/modules/notification/operations/send-instant-emails';
 import { isPushSendConfigured, sendNotificationPush } from '#/modules/push/push-sender';
 import { findBoundHosts } from '#/permissions/bound-hosts';
@@ -32,8 +32,8 @@ interface EventIds {
 const dbCtx = { var: { db: baseDb } };
 
 /**
- * Turns one CDC event into inbox rows; a mention never reaches a user who may not read the row.
- * A signal and a push go only to recipients of a new inbox row, after it commits; the instant mail waits for every row.
+ * Turns one activity event into inbox rows; a mention never reaches a user who may not read the row.
+ * A signal and a push go only to recipients of a new inbox row, after it commits; the instant email waits for every row.
  */
 export async function fanOutNotifications(event: ProductActivityEvent): Promise<void> {
   const source = getNotificationSource(event.entityType);
@@ -51,7 +51,7 @@ export async function fanOutNotifications(event: ProductActivityEvent): Promise<
   // An event carries only the rows' permission columns: the rows are re-read with their body.
   const subjectIds = [...new Set(changes.map(({ subjectId }) => subjectId))];
   const subjects = new Map(
-    (await tenantReadById(tenantId, (tx) => loadSubjectRows(source, tx, subjectIds, { body: true }))).map((subject) => [subject.id, subject]),
+    (await tenantReadById(tenantId, (tx) => findSubjectRows(source, tx, subjectIds, { body: true }))).map((subject) => [subject.id, subject]),
   );
 
   const ids: EventIds = { organizationId, tenantId };
@@ -98,7 +98,7 @@ async function fanOutRow(
     if (!candidates.has(userId)) candidates.set(userId, { userId, kind });
   };
 
-  if (readsMentions) for (const mentioned of deriveDocument(row.description).mentions) add(mentioned, 'mention');
+  if (readsMentions) for (const mentioned of deriveDescription(row.description).mentions) add(mentioned, 'mention');
 
   const { resolveRecipients, resolveContextId } = source.declaration;
   if (resolveRecipients) {
@@ -121,7 +121,7 @@ async function fanOutRow(
   if (told.length === 0) return [];
   log.debug('Notifications created', { activityId, subjectId: row.id, recipientCount: told.length });
 
-  // An open stream hears of its inbox row at once; the push below goes only to users with no open stream (`isOnline`).
+  // An open stream hears of its inbox row at once; the push below goes only to users with no open stream (`hasOpenStream`).
   await Promise.all(told.map(({ userId }) => sendSignal('notification.created', toUser(userId), { organizationId, subjectId: row.id })));
 
   if (isPushSendConfigured()) {

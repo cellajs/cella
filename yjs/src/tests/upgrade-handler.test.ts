@@ -7,8 +7,8 @@ import { WebSocket as WsWebSocket } from 'ws';
 import { yjsPendingQueueCap } from '../constants';
 import { createExpiredToken, createSignedToken, deferred, openSocket, recordCrashes, startRelayServer, until } from './helpers';
 
-// `authorizeDocument` grants the requested scope; `hold` keeps it pending, `error` fails it like a database outage.
-const verifyGate: { delayMs: number; allowed: boolean; deleted: boolean; hold: Promise<void> | null; error: Error | null } = {
+// `authorizeDocument` grants the requested document; `hold` keeps it pending, `error` fails it like a database outage.
+const authorizeGate: { delayMs: number; allowed: boolean; deleted: boolean; hold: Promise<void> | null; error: Error | null } = {
   delayMs: 0,
   allowed: true,
   deleted: false,
@@ -17,29 +17,29 @@ const verifyGate: { delayMs: number; allowed: boolean; deleted: boolean; hold: P
 };
 vi.mock('../data/permissions', () => ({
   authorizeDocument: vi.fn(async (_userId: string, requested: unknown) => {
-    if (verifyGate.hold) await verifyGate.hold;
-    if (verifyGate.delayMs) await new Promise((resolve) => setTimeout(resolve, verifyGate.delayMs));
-    if (verifyGate.error) throw verifyGate.error;
-    if (verifyGate.deleted) return 'deleted';
-    return verifyGate.allowed ? { scope: requested } : 'denied';
+    if (authorizeGate.hold) await authorizeGate.hold;
+    if (authorizeGate.delayMs) await new Promise((resolve) => setTimeout(resolve, authorizeGate.delayMs));
+    if (authorizeGate.error) throw authorizeGate.error;
+    if (authorizeGate.deleted) return 'deleted';
+    return authorizeGate.allowed ? { doc: requested } : 'denied';
   }),
 }));
-const applied: { type: number; verified: boolean; body: number }[] = [];
+const applied: { type: number; authorized: boolean; body: number }[] = [];
 // A frame starting with 0xff makes the relay throw.
-vi.mock('../sync/relay', () => ({
+vi.mock('../collab/relay', () => ({
   peekMessageType: (data: Uint8Array) => {
     if (data[0] === 0xff) throw new Error('relay failure');
     return data.length === 0 ? null : data[0];
   },
-  refuseFrame: (_scope: unknown, _userId: string, ws: { close: (code: number, reason: string) => void }) => ws.close(4400, 'Malformed frame'),
-  handleMessage: vi.fn(async (ctx: { scope: unknown }, _scope: unknown, _ws: unknown, data: Uint8Array) => {
+  refuseFrame: (_doc: unknown, _userId: string, ws: { close: (code: number, reason: string) => void }) => ws.close(4400, 'Malformed frame'),
+  applyFrame: vi.fn(async (ctx: { doc: unknown }, _doc: unknown, _ws: unknown, data: Uint8Array) => {
     // A slow first frame: later frames must still apply after it, in order.
     if (data[2] === 1) await new Promise((resolve) => setTimeout(resolve, 30));
-    applied.push({ type: data[0], verified: ctx.scope !== null, body: data[2] });
+    applied.push({ type: data[0], authorized: ctx.doc !== null, body: data[2] });
   }),
   sendPresence: vi.fn(),
 }));
-vi.mock('../sync/session-manager', () => ({ joinCollab: vi.fn(), leaveCollab: vi.fn() }));
+vi.mock('../collab/sessions', () => ({ joinCollab: vi.fn(), leaveCollab: vi.fn() }));
 vi.mock('../server/rate-limiter', () => ({ checkConnectionRate: vi.fn(async () => true) }));
 
 const { checkConnectionRate } = await import('../server/rate-limiter');
@@ -95,7 +95,7 @@ describe('setupUpgradeHandler', () => {
     expect(closeReason).toBe('Invalid or expired token');
   });
 
-  it('still rejects a missing token at the HTTP level', async () => {
+  it('still refuses a missing token at the HTTP level', async () => {
     const { error, closeCode } = await connect('/entity-1');
 
     expect(closeCode).toBeUndefined();
@@ -276,82 +276,82 @@ describe('setupConnectionHandler: per-socket ordering', () => {
 
   afterEach(() => {
     applied.length = 0;
-    verifyGate.delayMs = 0;
-    verifyGate.allowed = true;
-    verifyGate.deleted = false;
-    verifyGate.hold = null;
-    verifyGate.error = null;
+    authorizeGate.delayMs = 0;
+    authorizeGate.allowed = true;
+    authorizeGate.deleted = false;
+    authorizeGate.hold = null;
+    authorizeGate.error = null;
   });
 
-  it('sync frames sent before verification wait for it and then apply in arrival order, one at a time', async () => {
-    const verification = deferred();
-    verifyGate.hold = verification.promise;
+  it('sync frames sent before authorization wait for it and then apply in arrival order, one at a time', async () => {
+    const authorization = deferred();
+    authorizeGate.hold = authorization.promise;
     const before = framesReceived;
     const token = createSignedToken({ userId: 'user-1', entityId: 'entity-order' });
     const { ws } = await openSocket(`${baseUrl}/entity-order?token=${token}`);
 
-    // Three sync frames, the first slow to apply, and one awareness frame, all before verification settles.
+    // Three sync frames, the first slow to apply, and one awareness frame, all before authorization settles.
     ws.send(new Uint8Array([0, 2, 1]));
     ws.send(new Uint8Array([0, 2, 2]));
     ws.send(new Uint8Array([1, 0, 9]));
     ws.send(new Uint8Array([0, 2, 3]));
     await until(() => framesReceived === before + 4);
-    // Nothing ran before verification: sync frames are held, and so is the presence frame.
+    // Nothing ran before authorization: sync frames are held, and so is the presence frame.
     expect(applied).toEqual([]);
 
-    verification.release();
+    authorization.release();
     await until(() => applied.length === 4);
     // The join relays the held presence first, then the queue applies the sync frames.
     expect(applied).toEqual([
-      { type: 1, verified: true, body: 9 },
-      { type: 0, verified: true, body: 1 },
-      { type: 0, verified: true, body: 2 },
-      { type: 0, verified: true, body: 3 },
+      { type: 1, authorized: true, body: 9 },
+      { type: 0, authorized: true, body: 1 },
+      { type: 0, authorized: true, body: 2 },
+      { type: 0, authorized: true, body: 3 },
     ]);
 
     ws.send(new Uint8Array([1, 0, 8]));
     await until(() => applied.length === 5);
-    expect(applied.at(-1)).toEqual({ type: 1, verified: true, body: 8 });
+    expect(applied.at(-1)).toEqual({ type: 1, authorized: true, body: 8 });
     ws.close();
   });
 
   it('must not drop a sync frame past the pending cap silently: the socket closes with 1011 and none applies', async () => {
-    const verification = deferred();
-    verifyGate.hold = verification.promise;
+    const authorization = deferred();
+    authorizeGate.hold = authorization.promise;
     const before = framesReceived;
     const token = createSignedToken({ userId: 'user-1', entityId: 'entity-cap' });
     const { ws, closed } = await openSocket(`${baseUrl}/entity-cap?token=${token}`);
 
-    // One frame more than the queue holds while verification is pending: the dropped one would never get its `Saved`.
+    // One frame more than the queue holds while authorization is pending: the dropped one would never get its `Saved`.
     for (let i = 0; i <= yjsPendingQueueCap; i++) ws.send(new Uint8Array([0, 2, i % 250]));
     await until(() => framesReceived === before + yjsPendingQueueCap + 1);
 
-    expect(await closed).toEqual({ code: 1011, reason: 'Too many frames before verification' });
-    verification.release();
+    expect(await closed).toEqual({ code: 1011, reason: 'Too many frames before authorization' });
+    authorization.release();
     await sleep(60);
     expect(applied.filter((frame) => frame.type === 0)).toHaveLength(0);
   });
 
-  it('denied verification closes the socket and never applies the queued sync frames', async () => {
-    const verification = deferred();
-    verifyGate.hold = verification.promise;
-    verifyGate.allowed = false;
+  it('denied authorization closes the socket and never applies the queued sync frames', async () => {
+    const authorization = deferred();
+    authorizeGate.hold = authorization.promise;
+    authorizeGate.allowed = false;
     const before = framesReceived;
     const token = createSignedToken({ userId: 'user-1', entityId: 'entity-denied' });
     const { ws, closed } = await openSocket(`${baseUrl}/entity-denied?token=${token}`);
     ws.send(new Uint8Array([0, 2, 5]));
     await until(() => framesReceived === before + 1);
 
-    verification.release();
+    authorization.release();
     expect(await closed).toEqual({ code: 4003, reason: 'Access denied' });
     await sleep(60);
     expect(applied.filter((frame) => frame.type === 0)).toHaveLength(0);
   });
 
   it('closes the open socket of a deleted entity with 4410, a close frame the client reads, and never applies its queued frames', async () => {
-    const verification = deferred();
-    verifyGate.hold = verification.promise;
-    verifyGate.deleted = true;
+    const authorization = deferred();
+    authorizeGate.hold = authorization.promise;
+    authorizeGate.deleted = true;
     const before = framesReceived;
     const token = createSignedToken({ userId: 'user-1', entityId: 'entity-deleted' });
     // The upgrade succeeds: a refused upgrade reaches a browser as 1006, which it treats as transient.
@@ -359,23 +359,23 @@ describe('setupConnectionHandler: per-socket ordering', () => {
     ws.send(new Uint8Array([0, 2, 7]));
     await until(() => framesReceived === before + 1);
 
-    verification.release();
+    authorization.release();
     expect(await closed).toEqual({ code: 4410, reason: 'Entity deleted' });
     await sleep(60);
     expect(applied.filter((frame) => frame.type === 0)).toHaveLength(0);
   });
 
-  it('must not leave a socket open when its verification fails: it closes with 4503 and its queued frames never apply', async () => {
-    const verification = deferred();
-    verifyGate.hold = verification.promise;
-    verifyGate.error = new Error('ECONNREFUSED');
+  it('must not leave a socket open when its authorization fails: it closes with 4503 and its queued frames never apply', async () => {
+    const authorization = deferred();
+    authorizeGate.hold = authorization.promise;
+    authorizeGate.error = new Error('ECONNREFUSED');
     const before = framesReceived;
     const token = createSignedToken({ userId: 'user-1', entityId: 'entity-unavailable' });
     const { ws, closed } = await openSocket(`${baseUrl}/entity-unavailable?token=${token}`);
     ws.send(new Uint8Array([0, 2, 6]));
     await until(() => framesReceived === before + 1);
 
-    verification.release();
+    authorization.release();
     const outcome = await Promise.race([closed, sleep(1000, 'still open')]);
     expect(outcome).toEqual({ code: 4503, reason: 'Authorization unavailable' });
     await sleep(60);

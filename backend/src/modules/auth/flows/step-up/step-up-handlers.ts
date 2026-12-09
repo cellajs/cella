@@ -25,18 +25,18 @@ app.openapi(authStepUpRoutes.generateStepUpPasskeyChallenge, async (ctx) => {
 
 app.openapi(authStepUpRoutes.stepUp, async (ctx) => {
   const { user, session } = ctx.var;
-  const { passkeyData, totpCode, emailCode } = ctx.req.valid('json');
+  const { passkeyAssertion, totpCode, emailCode } = ctx.req.valid('json');
 
-  const via = passkeyData ? 'passkey' : totpCode ? 'totp' : emailCode ? 'email' : null;
-  // The `enroll` methods are every proof this endpoint takes: the factors held, and the mail where it is offered.
+  const via = passkeyAssertion ? 'passkey' : totpCode ? 'totp' : emailCode ? 'email' : null;
+  // The `enroll` methods are every proof this endpoint takes: the factors held, and the email where it is offered.
   const { methods } = await readStepUp(ctx, 'enroll');
   const proofNotOffered = !via || !methods.includes(via);
   if (proofNotOffered) throw new AppError(400, 'invalid_request', 'warn', { meta: { reason: 'proof_not_offered' } });
 
-  if (passkeyData) await verifyPasskeyAssertion(ctx, { assertion: passkeyData, purpose: 'step-up', userId: user.id });
+  if (passkeyAssertion) await verifyPasskeyAssertion(ctx, { assertion: passkeyAssertion, purpose: 'step-up', userId: user.id });
   if (totpCode) await verifyTotp({ user, code: totpCode });
   if (emailCode && !(await spendCodeToken({ kind: 'step-up', sessionId: session.id, code: emailCode }))) {
-    throw new AppError(401, 'invalid_credentials', 'warn');
+    throw new AppError(401, 'invalid_proof', 'warn');
   }
 
   if (!(await stampStepUp(ctx, via))) throw new AppError(401, 'session_expired', 'warn');

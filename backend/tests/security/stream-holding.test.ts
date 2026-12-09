@@ -6,7 +6,7 @@ import { generateId } from 'shared/utils/entity-id';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { activityBus } from '#/lib/activity-bus';
-import { maxPendingStreamBytes } from '#/modules/entities/stream/helpers';
+import { maxPendingStreamBytes } from '#/modules/entities/stream/frames';
 import { streamSubscriberManager, userTopic } from '#/modules/entities/stream/subscriber-manager';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { adminRole, defaultHeaders } from '../fixtures';
@@ -19,8 +19,8 @@ import { cancelOpenStreams, expectClosedWith, expectReleased, insertSession, ope
 const gate = vi.hoisted(() => ({ held: null as Promise<void> | null, entered: 0 }));
 
 // Holds a connect after its guard and before it registers: a membership event in that gap reaches no subscriber.
-vi.mock('#/modules/entities/stream/helpers', async (importOriginal) => {
-  const original = await importOriginal<typeof import('#/modules/entities/stream/helpers')>();
+vi.mock('#/modules/entities/stream/frames', async (importOriginal) => {
+  const original = await importOriginal<typeof import('#/modules/entities/stream/frames')>();
   return {
     ...original,
     writeOffset: async (...args: Parameters<typeof original.writeOffset>) => {

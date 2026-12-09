@@ -20,13 +20,13 @@ export const yjsMaxUpdateBytes = 2 * 1024 * 1024;
  */
 export const yjsMaxDocumentBytes = 8 * 1024 * 1024;
 
-/** Server-origin rows one materialize request may name: the route refuses more with 400, which no retry overcomes. */
-export const yjsMaxServerRowIds = 10_000;
+/** Outside writes one materialize request may name: the route refuses more with 400, which no retry overcomes. */
+export const yjsMaxOutsideWriteIds = 10_000;
 
 /** Base64url-encoded, a third larger, a chunk stays under the API's 1 MB JSON body limit. */
 export const yjsHttpChunkBytes = 512 * 1024;
 
-/** One logged update, in arrival order; `userId` is its sender, null for a server-origin update. */
+/** One logged update, in arrival order; `userId` is its sender, null for an outside write. */
 export interface LogRow {
   id: number;
   payload: Uint8Array;

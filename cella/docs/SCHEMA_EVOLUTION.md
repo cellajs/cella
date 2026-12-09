@@ -4,7 +4,7 @@ This document explains how breaking changes to entity wire shapes ship without s
 
 ### TL;DR
 
-When the API's fields change incompatibly, you add one permanent conversion module, a **lens**, that describes the old and new forms. From it, Cella accepts both forms during rollout, converts writes to the current form, and updates data already cached in browsers. Until the first lens ships, use the interim [cache reset](#cache-bust-interim).
+When the API's fields change incompatibly, you add one permanent conversion module, a **lens**, that describes the old and new forms. From it, Cella accepts both forms during rollout, converts writes to the current form, and updates data already cached in browsers. Until the first lens ships, use the interim [cache-bust](#cache-bust-interim).
 
 ## The lens model
 
@@ -33,7 +33,7 @@ What a client does at boot depends on its cache:
 - **Older cache:** the client wipes its queries, and queued mutations replay on the fresh cache.
 - **Newer cache:** the release marks itself stale and leaves the cache alone, as for a [newer lens pointer](#client-cache-migration).
 
-**Teardown**: once lenses are stable, delete `clientCacheVersion`, the cache wipe and the breaking-change gate in ci.yml.
+**Teardown**: once lenses are stable, delete `clientCacheVersion`, the cache-bust and the breaking-change gate in ci.yml.
 
 ## Where a lens acts
 

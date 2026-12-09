@@ -97,7 +97,7 @@ declare module '@tanstack/react-router' {
     navTab?: PlacementDescriptor;
     /** The URL fragment carries a share code: no third-party script runs while this route shows. */
     secretFragment?: true;
-    /** Required on a tabbed layout route: its tab bar's slot in `appConfig.surfaces`. */
+    /** Required on a tabbed layout route: its tab bar's slot in `appConfig.arrangements`. */
     tabsSlot?: Slot;
   }
 }

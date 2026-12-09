@@ -1,6 +1,6 @@
 import type { DbContext } from '#/core/context';
 import type { ActorId } from '#/db/utils/ids';
-import { clearActorActivity, deleteDanglingActors } from '#/modules/actors/actors-queries';
+import { clearActorTimes, deleteActorsByIds } from '#/modules/actors/actors-queries';
 import { closeSessions } from '#/modules/auth/core';
 import { deleteProviderRowsByUsers } from '#/modules/oauth-server/oauth-server-queries';
 import { findOrganizationsHeldOnlyBy } from '#/modules/organization/organization-queries';
@@ -11,10 +11,10 @@ import { log } from '#/utils/logger';
 
 interface DeleteAccountsOpts {
   userIds: string[];
-  /** Who deletes them: the account's owner, a system admin, or null for the removal sweep. */
+  /** Who deletes them: the user themselves, a system admin, or null for the removal sweep. */
   by: ActorId | null;
   /** Also delete the actor rows, for accounts that credit nothing any more. */
-  dropActors?: boolean;
+  deleteActors?: boolean;
 }
 
 /** Marks deleted the tenant of each organization no one would be left to manage, like an organization delete. */
@@ -29,16 +29,16 @@ async function deleteOrganizationsHeldOnlyBy(ctx: DbContext, { userIds, by }: { 
  * they could manage. The commit fails (`last_admin`) for an organization left without an admin while another member
  * could become one.
  */
-export async function deleteAccounts(ctx: DbContext, { userIds, by, dropActors = false }: DeleteAccountsOpts): Promise<void> {
+export async function deleteAccounts(ctx: DbContext, { userIds, by, deleteActors = false }: DeleteAccountsOpts): Promise<void> {
   const deleted = await ctx.var.db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
     const organizations = by ? await deleteOrganizationsHeldOnlyBy(txCtx, { userIds, by }) : [];
-    if (dropActors) {
+    if (deleteActors) {
       // The user rows cascade from their actor rows.
-      await deleteDanglingActors(txCtx, { ids: userIds });
+      await deleteActorsByIds(txCtx, { ids: userIds });
     } else {
       await deleteUsersByIds(txCtx, { ids: userIds });
-      await clearActorActivity(txCtx, { ids: userIds });
+      await clearActorTimes(txCtx, { ids: userIds });
     }
     await deleteProviderRowsByUsers(txCtx, { userIds });
     return organizations;

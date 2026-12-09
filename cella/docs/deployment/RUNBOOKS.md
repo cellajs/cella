@@ -84,13 +84,13 @@ The apex answers the service worker script itself: that script replaces the kept
 
 ## GeoIP data
 
-The sessions list and the new sign-in notice show where a sign-in came from: the country and network of its client IP, resolved with DB-IP Lite data under CC BY 4.0. The image ships no data, and a refresh needs no release.
+The sessions list and the new sign-in email show where a sign-in came from: the country and network of its client IP, resolved with DB-IP Lite data under CC BY 4.0. The image ships no data, and a refresh needs no release.
 
 Every deploy refreshes stale data, and so does `pnpm cella infra deploy-now` of the live target. A failed download or a bucket problem costs only the country line. Sign-ins never depend on it. `GEOIP_SOURCE_URL=off` disables the refresh, and a prefix or bucket as its value overrides the source.
 
 ## The system room
 
-The system room is an optional Matrix room without encryption, in which a bot posts system messages for the operator: a new request from the public form, or the record of a removed tenant. Mail to `company.email` carries every message the room does not take.
+The system room is an optional Matrix room without encryption, in which a bot posts system messages for the operator: a new request from the public form, or the record of a removed tenant. Email to `company.email` carries every message the room does not take.
 
 1. Create an account for the bot on a homeserver and get an access token for it. On a homeserver you run, issue one as its admin. On a public homeserver that offers password sign-in, as matrix.org does, sign in once through the login API and keep the `access_token` of the answer:
 
@@ -104,7 +104,7 @@ The system room is an optional Matrix room without encryption, in which a bot po
 3. Set `matrix: { homeserverUrl, systemRoomId }` in the config of the mode, with the room id from the room's settings under **Advanced**. Store the token as `MATRIX_ACCESS_TOKEN`: in `.env` locally, and in a deployment as the runtime secret `matrix-access-token` with `pnpm cella infra env`.
 4. Start the app, or deploy a release with that config. The API joins the room and logs `System room connected as @bot:server`, or `System room not connected` with a reason from the table below. A token stored later reaches only the machines of the next deploy.
 
-A message the room does not take goes out by mail, which ends with "Sent by mail: the system room could not be reached (`<reason>`)." The log holds `System room send failed` with the same reason.
+A message the room does not take goes out by email, which ends with "Sent by email: the system room could not be reached (`<reason>`)." The log holds `System room send failed` with the same reason.
 
 | Reason | What it means | What to do |
 | --- | --- | --- |
@@ -116,7 +116,7 @@ A message the room does not take goes out by mail, which ends with "Sent by mail
 | `M_LIMIT_EXCEEDED` | The homeserver asked the bot to wait longer than a message may. | Nothing for a single one. When it recurs, raise the bot's rate limit or run your own homeserver. |
 | Anything else, such as `http_502`, `bad_response` or `error` | The answer was no Matrix answer, or the message could not be built. | Read the log line beside it. |
 
-Nothing needs to be sent again, unless the mail failed too.
+Nothing needs to be sent again, unless the email failed too.
 
 ## Open the database
 
@@ -241,7 +241,7 @@ It keeps these, with their contents:
 - the two upload buckets
 - the boot-diag bucket with the run records and the rotations
 - the state bucket
-- the `data-encryption-key` and `pii-hash-secret` containers in `/runtime/`
+- the `data-encryption-key` and `pii-hash-secret` (`DATA_HASH_SECRET`) containers in `/runtime/`
 
 Each kept bucket keeps its policy. Without the two kept keys, the dump's encrypted and hashed fields no longer read. The live record goes with the machines it named. A new install asks for third-party keys, since they go with the other secrets.
 

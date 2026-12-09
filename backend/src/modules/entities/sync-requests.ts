@@ -3,14 +3,14 @@ import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import type { DbOrTx } from '#/db/db';
 import { type SyncCorrection, syncIncidentsTable, syncStateId, syncStateTable } from '#/modules/entities/sync-state-db';
 
-/** A request to the CDC worker: `verify` its books against the tables, or `rebuild` them from the tables. */
+/** A request to CDC: `verify` its books against the tables, or `rebuild` them from the tables. */
 export type BooksRequest = NonNullable<typeof syncStateTable.$inferSelect.requested>;
 
-/** The worker's answer to a request. */
+/** CDC's answer to a request. */
 export interface BooksAnswer {
-  /** False when the worker stamped nothing within the wait: it is not running, or it reads no stream. */
+  /** False when CDC stamped nothing within the wait: it is not running, or it reads no stream. */
   answered: boolean;
-  /** Counters a verify found wrong, then rebuilt by the worker; empty for right books and for a rebuild. */
+  /** Counters a verify found wrong, then rebuilt by CDC; empty for right books and for a rebuild. */
   differences: SyncCorrection[];
   /** The generation of the books after the answer. */
   generation: number;
@@ -19,7 +19,7 @@ export interface BooksAnswer {
 const answerPollMs = 500;
 
 /**
- * Asks the CDC worker to verify or rebuild its books; a rebuild request also reaches a worker at its next start.
+ * Asks CDC to verify or rebuild its books; a rebuild request also reaches CDC at its next start.
  * @param db - A connection that may write `sync_state`.
  * @param options - `unlessRequested` leaves a request that already waits as it is.
  * @returns The database's clock right before the write: an `answered_at` after it answers this request.
@@ -37,7 +37,7 @@ export const requestBooks = async (db: DbOrTx, request: BooksRequest, { unlessRe
   return since;
 };
 
-/** The request that waits for the worker, or null when nothing is asked for. */
+/** The request that waits for CDC, or null when nothing is asked for. */
 export const findBooksRequest = async (db: DbOrTx): Promise<BooksRequest | null> => {
   const [state] = await db.select({ requested: syncStateTable.requested }).from(syncStateTable).where(eq(syncStateTable.id, syncStateId));
   return state?.requested ?? null;
@@ -51,7 +51,7 @@ export const clearBooksRequest = async (db: DbOrTx, request: BooksRequest): Prom
     .where(and(eq(syncStateTable.id, syncStateId), eq(syncStateTable.requested, request)));
 };
 
-/** Clears a request the worker answered and stamps `answered_at`, which ends the asker's wait. */
+/** Clears a request CDC answered and stamps `answered_at`, which ends the asker's wait. */
 export const answerBooksRequest = async (db: DbOrTx, request: BooksRequest): Promise<void> => {
   await db
     .update(syncStateTable)
@@ -60,7 +60,7 @@ export const answerBooksRequest = async (db: DbOrTx, request: BooksRequest): Pro
 };
 
 /**
- * Waits for the worker's answer; a request unanswered in time is taken back and does not run later.
+ * Waits for CDC's answer; a request unanswered in time is taken back and does not run later.
  * @param db - The connection the request was written on.
  * @param since - What `requestBooks` returned.
  */

@@ -10,7 +10,7 @@ import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { usersTable } from '#/modules/user/user-db';
 
-/** `held` waits unmailed for the draft channel's publish; `declined` bars re-inviting the address until swept. */
+/** `held` waits unsent for the draft channel's publish; `declined` bars re-inviting the address until swept. */
 export const invitationStatuses = ['held', 'pending', 'declined'] as const;
 export type InvitationStatus = (typeof invitationStatuses)[number];
 
@@ -34,10 +34,10 @@ export const invitationsTable = snakeCase.table(
     /** Moved only by a write that changes `status`: the decline's moment for a declined row, which the sweep ages. */
     statusChangedAt: isoTimestamp().defaultNow().notNull(),
     declinedAt: isoTimestamp(),
-    /** When the last mail went out; null until the first. */
-    mailedAt: isoTimestamp(),
+    /** When the last email went out; null until the first. */
+    emailedAt: isoTimestamp(),
     /**
-     * The inviter, credited in its mails and membership; an accept re-checks `updatedBy`, the last manager to send it,
+     * The inviter, credited in its emails and membership; an accept re-checks `updatedBy`, the last manager to send it,
      * else this inviter. A bind, an invitee's resend and a publish's release leave `updatedBy` and `updatedAt` alone.
      */
     createdBy: uuid()

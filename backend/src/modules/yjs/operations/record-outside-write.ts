@@ -13,7 +13,7 @@ interface RecordYjsOutsideWriteOpts {
 }
 
 /**
- * Records a description written outside the relay as a server-origin update of its document; the generation stays.
+ * Records a description written outside the relay as an update of its document with no sender; the generation stays.
  * Runs in the write's transaction after the entity UPDATE, whose row lock orders outside writes to one entity.
  * @throws AppError 400 for a description the document cannot hold or a change past the log's cap: the write rolls back.
  */

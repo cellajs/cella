@@ -21,10 +21,10 @@ export const emailsTable = snakeCase.table(
       .references(() => usersTable.id, { onDelete: 'cascade' })
       .$type<UserId>(),
     /** The first proof of the inbox. */
-    verifiedAt: isoTimestamp().notNull(),
+    provenAt: isoTimestamp().notNull(),
     /** How the most recent proof came in, an `EmailProof`; not an actor. */
-    lastVerifiedVia: varchar({ length: maxLength.field }),
-    lastVerifiedAt: isoTimestamp(),
+    lastProvenVia: varchar({ length: maxLength.field }),
+    lastProvenAt: isoTimestamp(),
   },
   (table) => [index('emails_user_id_idx').on(table.userId)],
 );

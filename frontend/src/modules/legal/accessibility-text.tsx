@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { appConfig, isStrategyEnabled } from 'shared';
-import { enabledOAuthProviders } from '~/modules/auth/oauth-strategy';
+import { appConfig, isAuthMethodEnabled } from 'shared';
+import { enabledOAuthProviders } from '~/modules/auth/oauth-method';
 import { accessibilityReview } from '~/modules/legal/legal-config.app';
 import { SupportEmailLink } from '~/modules/legal/legal-contact';
 import { LegalSection } from '~/modules/legal/legal-section';
@@ -45,9 +45,9 @@ export function AccessibilityText() {
   ));
   const oauthNames = enabledOAuthProviders.map(({ name }) => name);
   const signInMethods = [
-    isStrategyEnabled('passkey') && 'a passkey',
-    isStrategyEnabled('magic') && 'a link sent to your email',
-    isStrategyEnabled('oauth') && oauthNames.length > 0 && `your ${listed(oauthNames, 'or')} account`,
+    isAuthMethodEnabled('passkey') && 'a passkey',
+    isAuthMethodEnabled('magic') && 'a link sent to your email',
+    isAuthMethodEnabled('oauth') && oauthNames.length > 0 && `your ${listed(oauthNames, 'or')} account`,
   ].filter((method) => typeof method === 'string');
 
   return (

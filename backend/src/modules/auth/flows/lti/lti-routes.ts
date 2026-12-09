@@ -14,7 +14,7 @@ import {
   ltiLoginParamsSchema,
   ltiRegisterQuerySchema,
 } from '#/modules/auth/flows/lti/lti-schema';
-import { locationSchema, paginationSchema, tenantOrgParamSchema } from '#/schemas';
+import { listPageSchema, locationSchema, tenantOrgParamSchema } from '#/schemas';
 
 /** A form post's body, required: an optional body skips validation on a request without a Content-Type. */
 const formBody = <T>(schema: T) => ({ content: { 'application/x-www-form-urlencoded': { schema } }, required: true });
@@ -32,7 +32,7 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
   registerLtiPlatform: xRoute({
     method: 'get',
     path: '/lti/register',
-    xEnabledBy: { strategy: 'lti' },
+    xEnabledBy: { authMethod: 'lti' },
     xGuard: [publicGuard],
     summary: 'Register at an LTI platform',
     description:
@@ -58,7 +58,7 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
   initiateLtiLogin: xRoute({
     method: 'get',
     path: '/lti/login',
-    xEnabledBy: { strategy: 'lti' },
+    xEnabledBy: { authMethod: 'lti' },
     xGuard: [publicGuard],
     xRateLimiter: [ltiLoginLimiter],
     summary: 'Start an LTI launch',
@@ -69,7 +69,7 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
   initiateLtiLoginByPost: xRoute({
     method: 'post',
     path: '/lti/login',
-    xEnabledBy: { strategy: 'lti' },
+    xEnabledBy: { authMethod: 'lti' },
     xGuard: [publicGuard],
     xRateLimiter: [ltiLoginLimiter],
     summary: 'Start an LTI launch by form post',
@@ -81,7 +81,7 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
   receiveLtiLaunch: xRoute({
     method: 'post',
     path: '/lti/launch',
-    xEnabledBy: { strategy: 'lti' },
+    xEnabledBy: { authMethod: 'lti' },
     xGuard: [publicGuard],
     xRateLimiter: [ltiLaunchLimiter],
     summary: 'Receive an LTI launch',
@@ -99,7 +99,7 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
   getLtiKeySet: xRoute({
     method: 'get',
     path: '/lti/connections/{connectionId}/jwks',
-    xEnabledBy: { strategy: 'lti' },
+    xEnabledBy: { authMethod: 'lti' },
     xGuard: [publicGuard],
     xRateLimiter: [ltiKeySetLimiter],
     summary: 'Get LTI key set',
@@ -119,7 +119,7 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
   finishLtiLaunch: xRoute({
     method: 'post',
     path: '/lti/finish',
-    xEnabledBy: { strategy: 'lti' },
+    xEnabledBy: { authMethod: 'lti' },
     xGuard: [publicGuard],
     xRateLimiter: [ltiLaunchLimiter],
     summary: 'Finish an LTI launch',
@@ -144,7 +144,7 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
   redeemLtiHandoff: xRoute({
     method: 'post',
     path: '/lti/~redeem-handoff',
-    xEnabledBy: { strategy: 'lti' },
+    xEnabledBy: { authMethod: 'lti' },
     xGuard: [publicGuard],
     xRateLimiter: [ltiLaunchLimiter],
     summary: 'Redeem an LTI handoff',
@@ -163,12 +163,12 @@ export const ltiContextRoutes = createXRoutes(['connections', 'cella'], {
   listLtiContexts: xRoute({
     method: 'get',
     path: '/',
-    xEnabledBy: { strategy: 'lti' },
+    xEnabledBy: { authMethod: 'lti' },
     xGuard: [userGuard, tenantGuard, orgGuard],
     summary: 'Get LTI contexts',
     description:
       "The contexts of the LTI connections of the organization's tenant, or of the one `connectionId` names, that a launch mapped to one of the organization's channels the caller can read, each with how its last member import ran. Requires permission to update the organization.",
     request: { params: tenantOrgParamSchema, query: listLtiContextsQuerySchema },
-    responses: { 200: json('LTI contexts', paginationSchema(ltiContextSchema), { results: [mockLtiContextResponse()], totalSize: 1 }) },
+    responses: { 200: json('LTI contexts', listPageSchema(ltiContextSchema), { results: [mockLtiContextResponse()], totalSize: 1 }) },
   }),
 });

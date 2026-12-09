@@ -20,14 +20,14 @@ export const membershipBaseSelect: MembershipBaseSelect = pick(getColumns(member
 export const toMembershipBase = (membership: MembershipBaseModel): MembershipBaseModel => pick(membership, membershipBaseKeys);
 
 /** A membership as `viewerId` may see it; hide, mute and menu order are left out unless it is the viewer's own. */
-export const membershipAsSeenBy = <M extends Pick<MembershipBaseModel, 'userId' | PersonalViewKey>>(
+export const membershipShownTo = <M extends Pick<MembershipBaseModel, 'userId' | PersonalViewKey>>(
   membership: M,
   viewerId: string,
 ): M | Omit<M, PersonalViewKey> => {
   if (membership.userId === viewerId) return membership;
-  const seen = { ...membership };
-  for (const key of personalViewKeys) Reflect.deleteProperty(seen, key);
-  return seen;
+  const shown = { ...membership };
+  for (const key of personalViewKeys) Reflect.deleteProperty(shown, key);
+  return shown;
 };
 
 /** Whether an `actor.bindings` element is a user's membership row; a service account's binding is not. */

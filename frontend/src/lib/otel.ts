@@ -21,10 +21,10 @@ const provider = new TracerProvider({
 trace.setGlobalTracerProvider(provider);
 context.setGlobalContextManager(new StackContextManager().enable());
 
-// Without the monitoring SDK, API requests still carry the page's trace; `backendUrl` is unset in some test mocks.
-if (!monitoringEnabled && appConfig.backendUrl) {
+// Without the monitoring SDK, API requests still carry the page's trace; `apiUrl` is unset in some test mocks.
+if (!monitoringEnabled && appConfig.apiUrl) {
   propagation.setGlobalPropagator(new CompositePropagator({ propagators: [new W3CTraceContextPropagator(), new W3CBaggagePropagator()] }));
-  const backendOrigin = new RegExp(`^${escapeRegExp(appConfig.backendUrl)}(/|$)`);
+  const backendOrigin = new RegExp(`^${escapeRegExp(appConfig.apiUrl)}(/|$)`);
   registerInstrumentations({ instrumentations: [new FetchInstrumentation({ propagateTraceHeaderCorsUrls: [backendOrigin] })] });
 }
 

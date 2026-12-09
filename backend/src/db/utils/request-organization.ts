@@ -17,7 +17,7 @@ export const requestOrganization = (ctx: TenantOrgIdsContext, entityType?: Entit
 };
 
 /**
- * Scopes a write or a lookup by id to the request's organization; it holds no read grant.
+ * Limits a write or a lookup by id to the request's organization; it holds no read grant.
  * A list, a count or a search reads through `listedProductsWhere`.
  * Redundant with RLS on purpose: removing RLS must broaden no application query.
  */

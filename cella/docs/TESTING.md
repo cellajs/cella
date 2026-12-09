@@ -61,12 +61,12 @@ The suite proves these attacks fail:
 - **Exhausting a parser:** input that makes a parser or a regex work out of proportion.
 - **Holding the stream open:** a stream that never reads, keeping the server's memory.
 - **Outlasting a removal:** a stream that still gets frames of an organization its user left.
-- **Mailing from the app's sender:** invitations, reminders, confirmations or alerts past their caps.
+- **Emailing from the app's sender:** invitations, reminders, confirmations or alerts past their caps.
 - **Waiting out a failure:** a database blip that ends a process.
 - **Abusing the health page:** costly work or leaked error text, for anyone.
 - **Creating without bounds:** tenants or push subscriptions created faster than any person would.
 - **Racing the sign-in plumbing:** concurrent code requests, or sign-in starts that grow the cookie header.
-- **Flooding the sign-in mail:** mail caps sidestepped by a known browser.
+- **Flooding the sign-in email:** email caps sidestepped by a known browser.
 
 Rules for every route live in [route-guards.test.ts](../../backend/tests/security/route-guards.test.ts). They cover an app's routes too. `request-bodies.test.ts` beside it checks that every request body is required, bounded and names no server-only column. `read-sweep.test.ts` sends every route that names a channel or product id a row its caller may not read, for each type of the app, and expects the answer a missing row gets. The backend suite also runs as `runtime_role` to exercise database policies.
 
@@ -101,7 +101,7 @@ On a fresh test database, run the backend suite first: it creates and migrates t
 
 ## Conventions
 
-**Placement.** Pick by scope:
+**Location.** Pick by reach:
 
 - _Unit tests_: next to the code, or in the module's `tests/` folder when there are several, as [backend/src/lib/tests/](../../backend/src/lib/tests/).
 - _Route/API-level tests_: the package's `tests/` folder, as [backend/tests/sign-in/](../../backend/tests/sign-in/) and [backend/tests/security/](../../backend/tests/security/).

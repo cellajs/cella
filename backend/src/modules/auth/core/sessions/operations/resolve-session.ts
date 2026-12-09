@@ -6,7 +6,7 @@ import { loadCachedSession } from '#/middlewares/guard/session-cache';
 import { deleteAuthCookie, getAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import type { SessionFacts, SessionModel } from '#/modules/auth/core/sessions/sessions-db';
 import { findSessionBySecret } from '#/modules/auth/core/sessions/sessions-queries';
-import type { UserWithActivity } from '#/modules/user/helpers/select';
+import type { UserWithActorTimes } from '#/modules/user/helpers/select';
 import { hashToken } from '#/utils/hash-token';
 import { isExpiredDate } from '#/utils/is-expired-date';
 import { safeEqual } from '#/utils/safe-equal';
@@ -19,7 +19,7 @@ export interface ResolvedSession {
   session: SessionFacts;
   /** The hash of the browser key an embedded session counts with; null for an ordinary session. */
   browserKeyHash: string | null;
-  user: UserWithActivity;
+  user: UserWithActorTimes;
   /** Holds the admin system role. The rights also need an allowlisted request address, checked per request. */
   hasSystemRole: boolean;
   /** `actors.bindings_version` at this read: the version the user's cached memberships must match. */

@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { acceptInvitation, declineInvitation, invokeToken } from 'sdk';
+import { acceptInvitation, declineInvitation, openLinkToken } from 'sdk';
 import { afterEach, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
@@ -13,7 +13,7 @@ import { createAppClient } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 import { createInvitation, readMembersAs } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'], selfRegistration: true });
+setTestConfig({ enabledAuthMethods: ['passkey'], selfRegistration: true });
 
 assumeMembersReadPeople();
 
@@ -40,7 +40,7 @@ describe('Invitation response', async () => {
     const { inactiveMembership } = await createInvitation({
       organization,
       email: invitedUser.email,
-      boundTo: invitedUser.id,
+      userId: invitedUser.id,
       role: memberRole,
     });
     const sessionCookie = await createTestSession(invitedUser);
@@ -64,7 +64,7 @@ describe('Invitation response', async () => {
     const { inactiveMembership } = await createInvitation({
       organization,
       email: invitedUser.email,
-      boundTo: invitedUser.id,
+      userId: invitedUser.id,
       role: memberRole,
     });
     const sessionCookie = await createTestSession(invitedUser);
@@ -84,7 +84,7 @@ describe('Invitation response', async () => {
     const { inactiveMembership } = await createInvitation({
       organization,
       email: invitedUser.email,
-      boundTo: invitedUser.id,
+      userId: invitedUser.id,
       role: adminRole,
     });
     const sessionCookie = await createTestSession(invitedUser);
@@ -105,7 +105,7 @@ describe('Invitation response', async () => {
     const { inactiveMembership } = await createInvitation({
       organization,
       email: invitedUser.email,
-      boundTo: invitedUser.id,
+      userId: invitedUser.id,
       role: memberRole,
     });
     const sessionCookie = await createTestSession(invitedUser);
@@ -128,7 +128,7 @@ describe('Invitation response', async () => {
     const { inactiveMembership } = await createInvitation({
       organization,
       email: invitedUser.email,
-      boundTo: invitedUser.id,
+      userId: invitedUser.id,
     });
 
     const path = `/me/invitations/${inactiveMembership.id}:decline`;
@@ -144,7 +144,7 @@ describe('Invitation response', async () => {
     const { inactiveMembership, rawToken } = await createInvitation({
       organization,
       email: invitedUser.email,
-      boundTo: invitedUser.id,
+      userId: invitedUser.id,
       role: memberRole,
     });
 
@@ -152,7 +152,7 @@ describe('Invitation response', async () => {
     expect(res.status).toBe(200);
 
     expect(await db.select().from(tokensTable).where(eq(tokensTable.invitationId, inactiveMembership.id))).toHaveLength(0);
-    const { response, error } = await call(invokeToken, { path: { kind: 'invitation', token: rawToken }, headers: defaultHeaders });
+    const { response, error } = await call(openLinkToken, { path: { kind: 'invitation', token: rawToken }, headers: defaultHeaders });
     await expectRefusal({ response, error }, 401, 'invitation_not_found');
   });
 
@@ -180,7 +180,7 @@ describe('Invitation response', async () => {
     const bound = await createInvitation({
       organization,
       email: invitedUser.email,
-      boundTo: invitedUser.id,
+      userId: invitedUser.id,
       role: memberRole,
     });
     const unbound = await createInvitation({ organization, email: 'nobody@example.com', role: memberRole });
@@ -205,7 +205,7 @@ describe('Invitation response', async () => {
     const { inactiveMembership } = await createInvitation({
       organization,
       email: invitedUser.email,
-      boundTo: invitedUser.id,
+      userId: invitedUser.id,
       role: memberRole,
     });
     const sessionCookie = await createTestSession(invitedUser);

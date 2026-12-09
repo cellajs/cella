@@ -44,7 +44,7 @@ export const readAsLauncher = async (personId: string, link: LaunchedLink) => {
 /**
  * Starts a launch with a one-use record that the launch endpoint spends only in the caller's session.
  * @throws AppError 404 `not_found` for no such link or a caller who may not launch it.
- * @throws AppError 403 or 409 with the closure type when the tab does not open (`requireLtiTabOpens`).
+ * @throws AppError 403 or 409 with the refusal type when the tab does not open (`requireLtiTabOpens`).
  */
 export async function startLtiLaunchOp(ctx: UserContext, id: string) {
   const { tenantId, organizationId } = ctx.var;
@@ -90,7 +90,7 @@ export async function initiateLtiLoginOp(rawToken: string) {
   action.searchParams.set('lti_storage_target', storageTarget);
   return {
     action: action.href,
-    // The LTI tool's login redirects through any of the tool's origins to the issuer, on the app's origin.
+    // The LTI tool's login redirects through any of its origins to the issuer, on the app's origin.
     formOrigins: ["'self'", ...launchOrigins(client)],
     fields: {
       iss: appConfig.oauthUrl,

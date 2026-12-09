@@ -72,7 +72,7 @@ describe('Service accounts and API keys', async () => {
     expect(apiKey.prefix).toBe(key.slice(0, apiKey.prefix.length));
 
     const [actor] = await db.select().from(actorsTable).where(eq(actorsTable.id, account.id));
-    expect(actor.kind).toBe('service');
+    expect(actor.kind).toBe('service_account');
     const [row] = await db.select().from(apiKeysTable).where(eq(apiKeysTable.id, apiKey.id));
     expect(row.hash).toBe(hashToken(key));
     expect(JSON.stringify(row)).not.toContain(key);

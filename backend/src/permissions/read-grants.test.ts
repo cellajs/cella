@@ -28,11 +28,11 @@ import { configurePolicyMatrix, getAllDecisions, inRoleOrder, readGrantsOf } fro
 import { liveRowColumns } from 'shared/testing/unbound-columns';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getSeedDb } from '#/db/db';
-import { canReceiveProductEvent } from '#/modules/entities/helpers/dispatch-to-stream';
+import { canReceiveProductEvent } from '#/modules/entities/helpers/send-to-stream';
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import { mockMembershipBase } from '#/modules/memberships/memberships-mocks';
-import { grantsWhere, listedWhere, ownDraftsAmong } from './read-grants';
+import { grantsWhere, listedWhere, ownDraftsAmongWhere } from './read-grants';
 import { actorMembership } from './tests/actor-membership';
 
 const seedDb = getSeedDb();
@@ -191,7 +191,7 @@ const engineReadableIds = (scenario: Scenario): Set<string> => {
 
 const engineRowsWhere = (grants: Grant[], actorId: string | undefined) => {
   const granted = grantsWhere(grants, parityTable, 'attachment', actorId);
-  return or(listedWhere(granted, parityTable), ownDraftsAmong(granted, parityTable, actorId));
+  return or(listedWhere(granted, parityTable), ownDraftsAmongWhere(granted, parityTable, actorId));
 };
 
 /** The same grants as SQL against Postgres; a visitor holds no binding. */
@@ -271,7 +271,7 @@ interface DeepParityRow {
   createdBy: string | null;
 }
 
-const deepPlacements = [
+const deepHomes = [
   { key: 'org', courseId: null, courseSectionId: null, projectId: null },
   { key: 'c1', courseId: 'c1', courseSectionId: null, projectId: null },
   { key: 's1', courseId: 'c1', courseSectionId: 's1', projectId: null },
@@ -281,12 +281,12 @@ const deepPlacements = [
 ] as const;
 
 const deepRows: DeepParityRow[] = [...users, null].flatMap((createdBy) =>
-  deepPlacements.map((placement) => ({
-    id: `${createdBy ?? 'nobody'}:${placement.key}`,
+  deepHomes.map((home) => ({
+    id: `${createdBy ?? 'nobody'}:${home.key}`,
     organizationId: rootId,
-    courseId: placement.courseId,
-    courseSectionId: placement.courseSectionId,
-    projectId: placement.projectId,
+    courseId: home.courseId,
+    courseSectionId: home.courseSectionId,
+    projectId: home.projectId,
     createdBy,
   })),
 );

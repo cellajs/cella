@@ -2,12 +2,12 @@ import { checkAccess } from 'shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserContext } from '#/core/context';
 import { baseDb } from '#/db/db';
-import { tenantRead } from '#/db/tenant-context';
+import { tenantRead } from '#/db/tenant-transaction';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { getValidProduct } from '#/permissions/get-valid-product';
 
 vi.mock('#/db/db', () => ({ baseDb: { kind: 'baseDb' } }));
-vi.mock('#/db/tenant-context', () => ({
+vi.mock('#/db/tenant-transaction', () => ({
   tenantRead: vi.fn((ctx: UserContext, fn: (readCtx: UserContext) => unknown) => fn(ctx)),
 }));
 vi.mock('#/modules/entities/entities-queries', () => ({ resolveEntity: vi.fn() }));

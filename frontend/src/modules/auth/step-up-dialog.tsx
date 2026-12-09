@@ -4,7 +4,7 @@ import { FingerprintPatternIcon, MailIcon, SmartphoneIcon } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getStepUp, type StepUpData, sendStepUpCode, stepUp } from 'sdk';
-import { isStrategyEnabled } from 'shared';
+import { isAuthMethodEnabled } from 'shared';
 import { useCreatePasskeyMutation } from '~/modules/auth/account/query';
 import { getPasskeyStepUpCredential } from '~/modules/auth/passkey-credentials';
 import { StepUpDismissedError, type StepUpMethod } from '~/modules/auth/step-up-retry';
@@ -77,7 +77,7 @@ function StepUpDialog({ methods, onStepUp }: { methods: StepUpMethod[]; onStepUp
 
   const confirmWithPasskey = async () => {
     try {
-      prove({ passkeyData: await getPasskeyStepUpCredential() }, { onSuccess: onStepUp });
+      prove({ passkeyAssertion: await getPasskeyStepUpCredential() }, { onSuccess: onStepUp });
     } catch {
       toaster.error(t('error:passkey_verification_failed'));
     }
@@ -107,7 +107,7 @@ function StepUpDialog({ methods, onStepUp }: { methods: StepUpMethod[]; onStepUp
           onCancel={() => setView(next ? 'add' : 'choose')}
         />
         <p className="text-muted-foreground text-center text-sm">
-          {t('c:step_up_no_mail')}{' '}
+          {t('c:step_up_no_email')}{' '}
           <InlineLinkButton disabled={sending} onClick={() => sendCode()}>
             {t('c:step_up_code_resend')}
           </InlineLinkButton>
@@ -127,13 +127,13 @@ function StepUpDialog({ methods, onStepUp }: { methods: StepUpMethod[]; onStepUp
   if (view === 'add') {
     return (
       <div className="flex flex-col gap-2">
-        {isStrategyEnabled('passkey') && (
+        {isAuthMethodEnabled('passkey') && (
           <Button className="w-full" loading={preparing || sending || addingPasskey} onClick={() => startSetUp('passkey')}>
             <FingerprintPatternIcon />
             {t('c:step_up_add_passkey')}
           </Button>
         )}
-        {isStrategyEnabled('totp') && (
+        {isAuthMethodEnabled('totp') && (
           <Button variant="secondary" className="w-full" disabled={preparing || sending} onClick={() => startSetUp('totp')}>
             <SmartphoneIcon />
             {t('c:step_up_add_totp')}
@@ -163,7 +163,7 @@ function StepUpDialog({ methods, onStepUp }: { methods: StepUpMethod[]; onStepUp
     );
   }
 
-  // `enroll` sets up a new factor, `email` (while setting one up) mails the code: both are for a lost factor.
+  // `enroll` sets up a new factor, `email` (while setting one up) emails the code: both are for a lost factor.
   const recovery = methods.includes('enroll') ? 'enroll' : methods.includes('email') ? 'email' : null;
 
   return (

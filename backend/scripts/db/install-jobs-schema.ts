@@ -5,7 +5,7 @@ import { appConfig } from 'shared';
 import { sleep } from 'shared/utils/sleep';
 import { getAdminDb } from '#/db/db';
 import { env } from '#/env';
-import { ensureQueues } from '#/lib/jobs';
+import { createQueues } from '#/lib/jobs';
 import { jobsOptions, jobsSchema } from '#/lib/pg-boss';
 import '#/modules.app'; // composition root: the queues to create are declared on the modules
 import { durationSuffix, timestamp } from '#/utils/console';
@@ -65,7 +65,7 @@ export async function installJobsSchema(): Promise<void> {
   await boss.start();
   try {
     await waitForBackgroundMigrations(boss);
-    await ensureQueues(boss);
+    await createQueues(boss);
     await getAdminDb('job store grants').execute(sql.raw(jobsGrantsSql(jobsSchema)));
     const queues = (await boss.getQueues()).length;
     console.info(`${timestamp()} ${pc.green('✔')} Job store ready: schema ${jobsSchema}, ${queues} queues${durationSuffix(startedAt)}`);

@@ -6,7 +6,7 @@ import { resourceUri } from '#/modules/oauth-server/resources';
 import type { ChannelRef } from '#/schemas/common-schemas';
 
 /** The page that posts a launch's login initiation to the LTI tool, served by the API (`initiateLtiLaunchLogin`). */
-export const loginInitiationUrl = `${appConfig.backendUrl}/lti-launches/~initiate-login`;
+export const loginInitiationUrl = `${appConfig.apiUrl}/lti-launches/~initiate-login`;
 
 /** The parts of an LTI registration a launch reads. */
 interface LaunchClient {

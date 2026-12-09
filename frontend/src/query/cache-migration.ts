@@ -1,6 +1,6 @@
 import type { DehydratedState } from '@tanstack/react-query';
 import { isChannel, isProduct, type ProductEntityType } from 'shared';
-import { type LensEntityType, migrateCachedEntity, migrateQueuedMutation } from 'shared/schema-evolution';
+import { type LensEntityType, migrateCachedRow, migrateQueuedMutation } from 'shared/schema-evolution';
 import { isRecord } from 'shared/utils/as-record';
 
 const keyHead = (key: unknown): string | undefined => (Array.isArray(key) && typeof key[0] === 'string' ? key[0] : undefined);
@@ -31,7 +31,7 @@ async function migrateData(entityType: LensEntityType, data: unknown, fromVersio
       const inner = await migrateAll(data.data);
       return { ...data, data: inner };
     }
-    if ('id' in data) return migrateCachedEntity(entityType, data, fromVersion);
+    if ('id' in data) return migrateCachedRow(entityType, data, fromVersion);
   }
   return data;
 }

@@ -13,7 +13,7 @@ export interface SlotToolsConfig {
 }
 
 /**
- * Per-slot tool arrangement a channel row stores; a missing slot key falls back to the channels above and `surfaces`.
+ * Per-slot tool arrangement a channel row stores; a missing slot key falls back to the channels above and `arrangements`.
  * Unknown tool ids are dropped, never widened, and a slot key the row may not store is refused at the wire.
  */
 export type ToolsConfig = Partial<Record<ChannelSlot, SlotToolsConfig>>;
@@ -24,7 +24,7 @@ export type ToolsConfig = Partial<Record<ChannelSlot, SlotToolsConfig>>;
  * @param layers Broadest first.
  * @returns Undefined when no layer names an id.
  */
-export function stackSlotConfigs(...layers: (SlotToolsConfig | undefined)[]): SlotToolsConfig | undefined {
+export function mergeSlotArrangements(...layers: (SlotToolsConfig | undefined)[]): SlotToolsConfig | undefined {
   const hidden = new Set(layers.flatMap((layer) => layer?.hidden ?? []));
   const order = new Set(layers.toReversed().flatMap((layer) => layer?.order ?? []));
   if (!hidden.size && !order.size) return undefined;

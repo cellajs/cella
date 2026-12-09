@@ -15,7 +15,7 @@ type WebSocketState = 'connecting' | 'open' | 'closed' | 'reconnecting';
 
 /**
  * Carries full row data to the API's `/internal/cdc`, which no external network or browser can reach.
- * Health pushes keep the socket open: the API closes a socket it hears nothing from for 90 seconds.
+ * Health reports keep the socket open: the API closes a socket it hears nothing from for 90 seconds.
  */
 class WebSocketClient {
   private ws: WebSocket | null = null;
@@ -30,7 +30,7 @@ class WebSocketClient {
   state: WebSocketState = 'closed';
   /** When the last message went out; null before the first. */
   lastMessageAt: Date | null = null;
-  /** Messages sent since the worker started, health pushes included. */
+  /** Messages sent since CDC started, health reports included. */
   messagesSent = 0;
   /** From the first close or failed attempt of an outage; null while a connection is open or no attempt ended yet. */
   apiAwaySince: Date | null = null;

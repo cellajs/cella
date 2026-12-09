@@ -9,7 +9,7 @@ import { servedColumns } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
-import { inUndeletedTenant } from '#/modules/memberships/memberships-queries';
+import { undeletedTenantWhere } from '#/modules/memberships/memberships-queries';
 import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
 import { type InsertOrganizationModel, organizationsTable } from '#/modules/organization/organization-db';
 import type { organizationListQuerySchema } from '#/modules/organization/organization-schema';
@@ -137,7 +137,7 @@ export const findListedOrganizations = async (ctx: UserContext, opts: FindListed
   const where = and(
     readableChannelsWhere(ctx, organizationsTable),
     eq(organizationsTable.archived, false),
-    inUndeletedTenant(organizationsTable.tenantId),
+    undeletedTenantWhere(organizationsTable.tenantId),
     searchFilter([organizationsTable.name], q),
     organizationIds ? inArray(organizationsTable.id, organizationIds) : undefined,
     memberUserId ? exists(db.select({ id: membershipsTable.id }).from(membershipsTable).where(membershipOf(memberUserId))) : undefined,

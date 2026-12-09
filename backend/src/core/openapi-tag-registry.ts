@@ -1,7 +1,7 @@
 import { onModuleRegister } from 'shared/module-registry';
 
 /** OpenAPI 3.2 tag kind: `module` is a sidebar group, `schema` a schema bucket, `hidden` is dropped from the docs. */
-export type OpenApiTagKind = 'module' | 'owner' | 'schema' | 'entity' | 'hidden';
+export type OpenApiTagKind = 'module' | 'maintainer' | 'schema' | 'entity' | 'hidden';
 
 interface OpenApiTag {
   tag: string;
@@ -26,10 +26,10 @@ const registerTag = (tag: OpenApiTag): void => {
 /** Every registered tag, in display order. */
 export const getRegisteredTags = (): OpenApiTag[] => [...tagRegistry.values()];
 
-/** Default owner tags, registered eagerly so module tags can reference them as parents. */
-registerTag({ tag: 'cella', kind: 'owner', description: 'Core modules provided by the template.' });
+/** Default maintainer tags, registered eagerly so module tags can reference them as parents. */
+registerTag({ tag: 'cella', kind: 'maintainer', description: 'Core modules provided by the template.' });
 
-registerTag({ tag: 'app', kind: 'owner', description: 'Application-specific modules.' });
+registerTag({ tag: 'app', kind: 'maintainer', description: 'Application-specific modules.' });
 
 /** Buckets of the docs schemas page, which a component joins through its `x-tags`. */
 const schemaKinds = ['data', 'embedded', 'stream', 'errors'] as const;
@@ -56,8 +56,8 @@ registerTag({ tag: 'internal', kind: 'hidden', description: 'Operations hidden f
 
 // Last in the file: `onModuleRegister` replays modules registered earlier, whose tags need `registerTag` initialized.
 // A module description wraps across source lines; the spec gets it as one line.
-onModuleRegister(({ name, owner, description, scope, hidden }) => {
-  if (scope.includes('backend')) {
-    registerTag({ tag: name, kind: hidden ? 'hidden' : 'module', parent: owner, description: description.replace(/\s+/g, ' ') });
+onModuleRegister(({ name, maintainer, description, packages, hidden }) => {
+  if (packages.includes('backend')) {
+    registerTag({ tag: name, kind: hidden ? 'hidden' : 'module', parent: maintainer, description: description.replace(/\s+/g, ' ') });
   }
 });

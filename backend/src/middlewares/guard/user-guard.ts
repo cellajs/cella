@@ -33,7 +33,7 @@ export const userGuard = xMiddleware(
     // A refused cookie is deleted, so the browser stops presenting it.
     const { session, user, hasSystemRole, bindingsVersion, connectionTenantId } = await resolveSession(ctx, { clearOnError: true });
     // An embedded session reaches only its connection's tenant and never holds the system role.
-    const embedded = session.authStrategy === 'lti';
+    const embedded = session.authMethod === 'lti';
 
     ctx.set('user', user);
     ctx.set('session', session);
@@ -50,10 +50,10 @@ export const userGuard = xMiddleware(
       id: user.id,
       bindings: [],
       scopes: null,
-      authStrategy: session.authStrategy,
+      authMethod: session.authMethod,
       connectionId: session.connectionId,
     };
-    await setAdmittedUserActor(ctx, actor, sessionMemberships(held, { authStrategy: session.authStrategy, connectionTenantId }));
+    await setAdmittedUserActor(ctx, actor, sessionMemberships(held, { authMethod: session.authMethod, connectionTenantId }));
 
     if (ctx.req.method === 'GET') updateLastSeenAt(user.id);
 

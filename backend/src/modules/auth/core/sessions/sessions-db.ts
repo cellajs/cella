@@ -6,7 +6,7 @@ import { maxLength } from '#/db/utils/constraints';
 import type { UserId } from '#/db/utils/ids';
 import { servedColumns } from '#/db/utils/served-columns';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
-import { authStrategiesEnum, stepUpProofs } from '#/modules/auth/core/strategies';
+import { authMethodsEnum, stepUpProofs } from '#/modules/auth/core/auth-methods';
 import { connectionsTable } from '#/modules/connections/connections-db';
 import { usersTable } from '#/modules/user/user-db';
 
@@ -39,7 +39,7 @@ export const sessionsTable = snakeCase.table(
     deviceOs: varchar({ length: maxLength.field }),
     browser: varchar({ length: maxLength.field }),
     /** The method that started the sign-in; an MFA completion keeps it and stamps `steppedUpVia`. */
-    authStrategy: varchar({ enum: authStrategiesEnum }).notNull(),
+    authMethod: varchar({ enum: authMethodsEnum }).notNull(),
     /** The connection an SSO sign-in or an LTI launch came through; null for every other method. */
     connectionId: uuid().references(() => connectionsTable.id, { onDelete: 'set null' }),
     ipHash: varchar({ length: 64 }),
@@ -72,15 +72,15 @@ export const sessionsTable = snakeCase.table(
 );
 
 // `revokedBy` stays in the table for the audit trail: a response names no writer by its raw id.
-const { revokedBy: _revokedBy, ...servedSessionColumns } = servedColumns(sessionsTable);
+const { revokedBy: _revokedBy, ...responseColumns } = servedColumns(sessionsTable);
 /** Every column but the secrets and `revokedBy`: what any response may carry. */
-export const sessionSafeColumns = servedSessionColumns;
+export const servedSessionColumns = responseColumns;
 
-const { id, userId, kind, authStrategy, connectionId, createdAt, expiresAt } = sessionSafeColumns;
+const { id, userId, kind, authMethod, connectionId, createdAt, expiresAt } = servedSessionColumns;
 /** The columns of {@link SessionFacts}. */
-export const sessionFactColumns = { id, userId, kind, authStrategy, connectionId, createdAt, expiresAt };
+export const sessionFactColumns = { id, userId, kind, authMethod, connectionId, createdAt, expiresAt };
 
-/** A session row as {@link sessionSafeColumns} reads it. */
+/** A session row as {@link servedSessionColumns} reads it. */
 export type SessionModel = Omit<typeof sessionsTable.$inferSelect, 'secretHash' | 'steppedUpSecretHash' | 'browserKeyHash' | 'revokedBy'>;
 
 /** What the guards know about a session: fixed when it was created, so the auth cache may hold them until it ends. */

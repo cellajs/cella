@@ -70,7 +70,7 @@ const openCode = numbered([
       '  },',
       '  responses: {',
       "    200: json('Organizations',",
-      '      paginationSchema(',
+      '      listPageSchema(',
       '        organizationSchema)),',
       '  },',
       '}),',

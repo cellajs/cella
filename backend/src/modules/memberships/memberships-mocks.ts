@@ -1,6 +1,6 @@
 import { faker } from '@faker-js/faker';
 import { appConfig, type ChannelEntityType, type EntityIdColumns, type EntityRole, hierarchy } from 'shared';
-import { mockPaginated, mockPastIsoDate, mockTenantId, mockUuid, withFakerSeed } from '#/mocks';
+import { mockListPage, mockPastIsoDate, mockTenantId, mockUuid, withFakerSeed } from '#/mocks';
 import { broughtAlongOrganizationRoles } from '#/modules/memberships/helpers/membership-helpers';
 import type { InvitationModel } from '#/modules/memberships/invitations-db';
 import type { InsertMembershipModel, MembershipModel } from '#/modules/memberships/memberships-db';
@@ -132,7 +132,7 @@ const mockInvitation = (key = 'invitation:default', options: MockMembershipBaseO
       status: 'pending',
       statusChangedAt: createdAt,
       declinedAt: null,
-      mailedAt: createdAt,
+      emailedAt: createdAt,
       createdAt,
       createdBy: mockUuid(),
       updatedAt: null,
@@ -142,27 +142,27 @@ const mockInvitation = (key = 'invitation:default', options: MockMembershipBaseO
     } as InvitationModel;
   });
 
-/** An invitation as its invitee lists it, with its writers hydrated. */
+/** An invitation as its invitee lists it, with its writers as references. */
 export const mockInviteeInvitationResponse = (key = 'invitation:default', options: MockMembershipBaseOptions = {}) => {
   const membership = mockInvitation(key, options);
   return { ...membership, createdBy: mockActorRef(`${key}:created-by`, membership.createdBy), updatedBy: null };
 };
 
 const mockChannelInvitationResponse = (key = 'channel-invitation:default') => {
-  const { id, email, role, status, createdAt, mailedAt, createdBy } = mockInviteeInvitationResponse(key);
-  return { id, email, role, status, createdAt, mailedAt, linkExpiresAt: createdAt, createdBy };
+  const { id, email, role, status, createdAt, emailedAt, createdBy } = mockInviteeInvitationResponse(key);
+  return { id, email, role, status, createdAt, emailedAt, linkExpiresAt: createdAt, createdBy };
 };
 
-export const mockPaginatedChannelInvitationsResponse = (count = 2) => mockPaginated(mockChannelInvitationResponse, count);
+export const mockChannelInvitationsPageResponse = (count = 2) => mockListPage(mockChannelInvitationResponse, count);
 
 const mockMemberResponse = (key = 'member:default') => {
   const user = mockUserBase(`${key}:user`);
   return { ...user, lastSeenAt: user.updatedAt, membership: mockMembershipBase(`${key}:membership`, { userId: user.id }) };
 };
 
-export const mockPaginatedMembersResponse = (count = 2) => mockPaginated(mockMemberResponse, count);
+export const mockMembersPageResponse = (count = 2) => mockListPage(mockMemberResponse, count);
 
-/** An address the channel invited before, which the invite mails again. */
+/** An address the channel invited before, which the invite emails again. */
 export const mockInviteOutcome = () => ({ email: 'p.okafor@example.net', outcome: 'resend' as const, invitedAt: '2026-10-20T09:12:00.000Z' });
 
 const mockInviteOutcomes = () => [
@@ -173,4 +173,4 @@ const mockInviteOutcomes = () => [
 
 export const mockMembershipCheckResponse = () => ({ outcomes: mockInviteOutcomes() });
 
-export const mockMembershipInviteResponse = () => ({ results: [], outcomes: mockInviteOutcomes(), rejectedEmails: [], held: false });
+export const mockMembershipInviteResponse = () => ({ results: [], outcomes: mockInviteOutcomes(), refusedEmails: [], held: false });

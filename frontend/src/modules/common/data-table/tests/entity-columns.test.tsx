@@ -75,7 +75,7 @@ describe('csv export', () => {
 
   // Count columns derive from the hierarchy and config: the tests stay valid for an app's own entities.
   const orgDescendants = hierarchy.getOrderedDescendants('organization');
-  const statTypes: readonly string[] = appConfig.memberStatProductTypes;
+  const statTypes: readonly string[] = appConfig.memberCountProductTypes;
   const memberCountTypes = [...statTypes, ...orgDescendants.filter((type) => isChannel(type) && type !== 'organization')].filter(
     (type) => !isMemberCountHidden(type),
   );

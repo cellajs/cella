@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { getPendingMfa, invokeToken, sendMagicLink } from 'sdk';
+import { getMfaChallenge, openLinkToken, sendMagicLink } from 'sdk';
 import { appConfig } from 'shared';
 import { nanoid } from 'shared/utils/nanoid';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -16,7 +16,7 @@ import { createInvitation } from '../invitations/helpers';
 import { createAppClient } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 
-setTestConfig({ enabledAuthStrategies: ['magic'], selfRegistration: true });
+setTestConfig({ enabledAuthMethods: ['magic'], selfRegistration: true });
 
 afterEach(async () => await clearDatabase());
 
@@ -80,7 +80,7 @@ describe('Magic link authentication', async () => {
       await markReturning(user.id);
       const { rawToken, requestedHere } = await createMagicToken(user, '/orgs/acme?tab=files');
 
-      const { response: res } = await call(invokeToken, {
+      const { response: res } = await call(openLinkToken, {
         path: { kind: 'magic', token: rawToken },
         headers: { ...defaultHeaders, Cookie: requestedHere },
       });
@@ -93,7 +93,7 @@ describe('Magic link authentication', async () => {
       const user = await createTestUser(signUpUser.email);
       const { rawToken, requestedHere } = await createMagicToken(user);
 
-      const { response: res } = await call(invokeToken, {
+      const { response: res } = await call(openLinkToken, {
         path: { kind: 'magic', token: rawToken },
         headers: { ...defaultHeaders, Cookie: requestedHere },
       });
@@ -107,7 +107,7 @@ describe('Magic link authentication', async () => {
       const user = await createTestUser(signUpUser.email);
       const { rawToken, requestedHere } = await createMagicToken(user, '/orgs/acme');
 
-      const { response: res } = await call(invokeToken, {
+      const { response: res } = await call(openLinkToken, {
         path: { kind: 'magic', token: rawToken },
         headers: { ...defaultHeaders, Cookie: requestedHere },
       });
@@ -120,7 +120,7 @@ describe('Magic link authentication', async () => {
       const user = await createTestUser(signUpUser.email);
       const { rawToken, requestedHere } = await createMagicToken(user);
 
-      const { response: res } = await call(invokeToken, {
+      const { response: res } = await call(openLinkToken, {
         path: { kind: 'magic', token: rawToken },
         headers: { ...defaultHeaders, Cookie: requestedHere },
       });
@@ -134,7 +134,7 @@ describe('Magic link authentication', async () => {
       const user = await createTestUser(signUpUser.email);
       const { rawToken, requestedHere } = await createMagicToken(user, 'https://evil.example/phish');
 
-      const { response: res } = await call(invokeToken, {
+      const { response: res } = await call(openLinkToken, {
         path: { kind: 'magic', token: rawToken },
         headers: { ...defaultHeaders, Cookie: requestedHere },
       });
@@ -150,7 +150,7 @@ describe('Magic link authentication', async () => {
       await enableMFAForUser(user.id);
       const { rawToken, requestedHere } = await createMagicToken(user, '/orgs/acme');
 
-      const { response: res } = await call(invokeToken, {
+      const { response: res } = await call(openLinkToken, {
         path: { kind: 'magic', token: rawToken },
         headers: { ...defaultHeaders, Cookie: requestedHere },
       });
@@ -163,7 +163,7 @@ describe('Magic link authentication', async () => {
       expect(cookieChange(res, 'session')).toBeUndefined();
 
       // The challenge cookie alone names the account: the MFA page has nothing else in a browser without local state.
-      const { data: pending } = await call(getPendingMfa, { headers: { ...defaultHeaders, Cookie: setCookiePair(res, 'confirm-mfa') } });
+      const { data: pending } = await call(getMfaChallenge, { headers: { ...defaultHeaders, Cookie: setCookiePair(res, 'mfa-challenge') } });
       expect(pending).toEqual({ email: user.email });
     });
     it('should carry an invitation resume path through the MFA challenge, query string intact', async () => {
@@ -172,7 +172,7 @@ describe('Magic link authentication', async () => {
       const resumePath = '/auth/authenticate?tokenId=00000000-0000-4000-8000-000000000001';
       const { rawToken, requestedHere } = await createMagicToken(user, resumePath);
 
-      const { response: res } = await call(invokeToken, {
+      const { response: res } = await call(openLinkToken, {
         path: { kind: 'magic', token: rawToken },
         headers: { ...defaultHeaders, Cookie: requestedHere },
       });
@@ -260,11 +260,11 @@ describe('Magic link authentication', async () => {
   });
 
   describe('Invoke token kind restriction', () => {
-    it('should reject invoking a confirm-mfa token', async () => {
-      // A `confirm-mfa` token lives only in a cookie: the invoke route's param schema excludes the kind.
-      // A raw request: the generated SDK already refuses the `confirm-mfa` kind client-side.
+    it('should reject invoking an mfa-challenge token', async () => {
+      // An `mfa-challenge` token lives only in a cookie: the invoke route's param schema excludes the kind.
+      // A raw request: the generated SDK already refuses the `mfa-challenge` kind client-side.
       const { baseApp } = await import('#/routes');
-      const res = await baseApp.request(`/auth/invoke-token/confirm-mfa/${nanoid(40)}`, { headers: defaultHeaders });
+      const res = await baseApp.request(`/auth/invoke-token/mfa-challenge/${nanoid(40)}`, { headers: defaultHeaders });
 
       expect(res.status).toBe(400);
     });

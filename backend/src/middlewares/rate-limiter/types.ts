@@ -8,7 +8,7 @@ import type { SecurityEventType } from '#/modules/activities/security-event-type
 export type RateLimitMode = 'limit' | 'success' | 'fail' | 'failseries';
 /** Who a limiter counts; `actorId`, a signed-in user or service account, is set by a guard. */
 export type RateLimitIdentifier = 'ip' | 'email' | 'actorId' | 'tenantId';
-/** One key segment: an identifier, or a chain where the first available one wins; an unresolved chain answers 400. */
+/** One key part: an identifier, or a chain where the first available one wins; an unresolved chain answers 400. */
 export type RateLimitKeyPart = RateLimitIdentifier | RateLimitIdentifier[];
 export type Identifiers = Record<RateLimitIdentifier, string | null>;
 

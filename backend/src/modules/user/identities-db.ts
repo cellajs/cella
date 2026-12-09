@@ -30,7 +30,7 @@ export const identitiesTable = snakeCase.table(
     tenantId: varchar({ length: tenantIdLength }).references(() => tenantsTable.id, { onDelete: 'cascade' }),
     email: varchar({ length: maxLength.field }),
     /** Null until proven by an inbox click or by a provider whose assertion counts as proof. */
-    verifiedAt: isoTimestamp(),
+    provenAt: isoTimestamp(),
     /** The connection an `sso` identity came through or an `lti` one last launched through; null for `oauth`. */
     connectionId: uuid().references(() => connectionsTable.id, { onDelete: 'set null' }),
     /** Claims snapshot for sso identities (affiliations, acr); nothing reads it for authorization. */

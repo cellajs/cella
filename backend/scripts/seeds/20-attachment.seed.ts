@@ -1,10 +1,10 @@
 import { faker } from '@faker-js/faker';
 import { appConfig } from 'shared';
-import { deriveDocument } from 'shared/documents/derive-description-core';
+import { deriveDescription } from 'shared/documents/derive-description-core';
 import { getSeedDb } from '#/db/db';
 import { mockStx, mockUuid, setMockContext, withFakerSeed } from '#/mocks';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
-import { type AttachmentSeedPlacement, seedAttachmentPlacements } from '#/modules/attachment/attachment-placement.app';
+import { type AttachmentSeedHome, seedAttachmentHomes } from '#/modules/attachment/attachment-seed-homes.app';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { noteSpinnerWarning, startSpinner, succeedSpinner, warnSpinner } from '#/utils/console';
 import { defaultAdminUser } from '../fixtures';
@@ -49,7 +49,7 @@ const warnWhenAssetsUnreachable = async () => {
 /** A public-bucket attachment row for a seed asset: any development environment renders it without S3 keys. */
 export const seedAttachmentRecord = (
   asset: SeedAsset,
-  { tenantId, organizationId, placement }: AttachmentSeedPlacement,
+  { tenantId, organizationId, placement }: AttachmentSeedHome,
   createdAt: string,
   createdBy: string,
 ) => {
@@ -69,7 +69,7 @@ export const seedAttachmentRecord = (
     stx: mockStx(),
     description,
     // The update op derives keywords from the document; a row without a description gets filler search text.
-    keywords: description ? deriveDocument(description).keywords : faker.lorem.words(3),
+    keywords: description ? deriveDescription(description).keywords : faker.lorem.words(3),
     filename: asset.filename,
     name: extIndex > 0 ? asset.filename.slice(0, extIndex) : asset.filename,
     contentType: asset.contentType,
@@ -98,9 +98,9 @@ export const attachmentsSeed = async () => {
   }
 
   // App-owned: an app homes the seeded rows in its own channels, or returns none to skip.
-  const placements = await seedAttachmentPlacements(db, organizations);
+  const placements = await seedAttachmentHomes(db, organizations);
   if (!placements.length) {
-    warnSpinner('No attachment placements from seedAttachmentPlacements → skip seeding');
+    warnSpinner('No attachment placements from seedAttachmentHomes → skip seeding');
     return;
   }
 

@@ -3,7 +3,7 @@ import { ArrowRightIcon } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { type CheckEmailData, checkEmail } from 'sdk';
-import { appConfig, isStrategyEnabled } from 'shared';
+import { appConfig, isAuthMethodEnabled } from 'shared';
 import { ApiError } from '~/lib/api';
 import { AuthHeader, InvitationAvatar } from '~/modules/auth/auth-header';
 import { useAuthStore } from '~/modules/auth/auth-store';
@@ -18,7 +18,7 @@ import { Form } from '~/modules/ui/field';
 import { defaultOnInvalid } from '~/utils/form-on-invalid';
 import { formResolver } from '~/utils/form-resolver';
 
-const magicLinkEnabled = isStrategyEnabled('magic');
+const magicLinkEnabled = isAuthMethodEnabled('magic');
 
 /** A browser past its lookup budget (a 429) counts as unrecognized, and no toast follows. */
 const isRecognizedBrowser = async (body: CheckEmailData['body']) => {
@@ -76,7 +76,7 @@ export function CheckEmailStep({ invitation }: { invitation?: TokenInvitation })
 
       {appConfig.has.selfRegistration && !inviteOtherAccount && <LegalNotice mode="continue" />}
 
-      {(isStrategyEnabled('passkey') || magicLinkEnabled) && (
+      {(isAuthMethodEnabled('passkey') || magicLinkEnabled) && (
         <form noValidate onSubmit={form.handleSubmit((body) => submitEmail(body), defaultOnInvalid)} className="flex flex-col gap-4">
           <EmailField control={form.control} />
           <SubmitButton loading={isChecking || isSending} size="block">

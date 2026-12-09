@@ -56,7 +56,7 @@ const isJsonRpcResponse = (message: unknown) =>
  * Answers one MCP message over JSON-RPC 2.0; a notification or a response the client posts gets no reply (`null`).
  * @see https://modelcontextprotocol.io
  */
-export async function handleMcpMessage(ctx: Context<Env>, message: unknown, appTools: readonly McpTool[]): Promise<JsonRpcResponse | null> {
+export async function answerMcpMessage(ctx: Context<Env>, message: unknown, appTools: readonly McpTool[]): Promise<JsonRpcResponse | null> {
   if (isJsonRpcResponse(message)) return null;
   if (!isJsonRpcMessage(message)) return { jsonrpc: '2.0', id: readableId(message), error: { code: -32600, message: 'Invalid Request' } };
   // A request id is a string or a number; without one the message is a notification, and a null id is neither.
@@ -103,7 +103,7 @@ export async function handleMcpMessage(ctx: Context<Env>, message: unknown, appT
       const tool = tools.find((candidate) => candidate.name === name);
       if (!tool) return fail(-32602, `Unknown tool: ${name}`);
 
-      // A missing scope is a step-up naming the scope to ask for, never a plain refusal.
+      // A missing scope is a scope step-up naming the scope to ask for, never a plain refusal.
       if (!accessScopes.allows(ctx.var.actor.scopes, tool.entity, tool.action)) throw new InsufficientScopeError(tool.scope, id);
 
       try {

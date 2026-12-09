@@ -1,7 +1,7 @@
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
-import { getStepUpFacts } from '#/modules/auth/core/sessions/sessions-queries';
+import { findStepUpFacts } from '#/modules/auth/core/sessions/sessions-queries';
 import {
   countingFactorMethods,
   type StepUpMethod,
@@ -23,7 +23,7 @@ type StepUpContext = { var: Pick<Env['Variables'], 'session' | 'stepUpCookie'> }
  */
 export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<StepUpState> => {
   const { session, stepUpCookie } = ctx.var;
-  const row = await getStepUpFacts(dbCtx, {
+  const row = await findStepUpFacts(dbCtx, {
     sessionId: session.id,
     userId: session.userId,
     since: isoDateAgo(stepUpWindow),
@@ -32,7 +32,7 @@ export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<
   if (!row) return { steppedUp: false, methods: [], factor: null, proof: null, provenAt: null };
 
   // An LTI launch is the platform's claim and proves no presence: an LTI sign-in never counts toward a step-up.
-  const signedInRecently = row.signedInRecently && session.authStrategy !== 'lti';
+  const signedInRecently = row.signedInRecently && session.authMethod !== 'lti';
   const canEnroll = countingFactorMethods().length > 0;
   const effectiveTier = tier === 'factor' && !canEnroll ? 'account' : tier;
 
@@ -61,7 +61,7 @@ export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<
 
   // Only a factor the user holds counts: an emailed code stands in for one only while setting up a new factor.
   const stampedWith = factors.find((method) => method === row.stampedVia);
-  const signedInWith = signedInRecently ? factors.find((method) => method === session.authStrategy) : undefined;
+  const signedInWith = signedInRecently ? factors.find((method) => method === session.authMethod) : undefined;
   const factor = stampedWith ?? signedInWith ?? null;
 
   // With MFA off the mailbox signs the account in: letting the mailbox replace a lost factor weakens nothing.

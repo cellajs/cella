@@ -1,7 +1,7 @@
 import { z } from '@hono/zod-openapi';
 import { createSelectSchema } from '#/db/utils/drizzle-schema';
 import { digestFrequencies, notificationsTable } from '#/modules/notification/notification-db';
-import { booleanTransformSchema, maxPageSizeSchema, pageQuerySchema, paginationSchema, validIdSchema } from '#/schemas';
+import { booleanTransformSchema, listPageSchema, maxPageSizeSchema, pageQuerySchema, validIdSchema } from '#/schemas';
 import { mockUserMinimalBase } from '#/schemas/entity-base-mocks';
 import { channelMinimalBaseSchema, minimalBaseSchema, userMinimalBaseSchema } from '#/schemas/minimal-base';
 
@@ -14,8 +14,8 @@ const nullableActorSchema = z.union([
   z.null(),
 ]);
 
-/** The stored columns an inbox row answers with: all but its recipient, activity and mail stamp. */
-export const notificationRowSchema = createSelectSchema(notificationsTable).omit({ userId: true, activityId: true, mailedAt: true });
+/** The stored columns an inbox row answers with: all but its recipient, activity and email stamp. */
+export const notificationRowSchema = createSelectSchema(notificationsTable).omit({ userId: true, activityId: true, emailedAt: true });
 
 // Route params accept ids in place of slugs: `tenantId`, `organizationId` and `channelId` deep-link as they are.
 export const notificationSchema = notificationRowSchema.extend({
@@ -35,7 +35,7 @@ export const notificationListQuerySchema = pageQuerySchema.extend({
   unread: booleanTransformSchema.describe('Return only unread notifications'),
 });
 
-export const notificationListResponseSchema = paginationSchema(notificationSchema).extend({ unreadCount: z.int().min(0) });
+export const notificationListResponseSchema = listPageSchema(notificationSchema).extend({ unreadCount: z.int().min(0) });
 
 /** Omitting both marks every unread notification read; an empty `ids` marks none. */
 export const markReadBodySchema = z

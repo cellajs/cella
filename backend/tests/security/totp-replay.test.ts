@@ -23,7 +23,7 @@ import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData } from './helpers';
 import { insertSession } from './session-helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey', 'totp'] });
+setTestConfig({ enabledAuthMethods: ['passkey', 'totp'] });
 
 afterEach(async () => await clearSecurityTestData());
 
@@ -34,7 +34,7 @@ describe('TOTP replay', async () => {
   /** Answers a new second-factor challenge with `code`: each sign-in gets its own challenge. */
   const answerChallenge = async (user: { id: string; email: string }, code: string) => {
     const mfaToken = await createMfaToken(user);
-    const result = await call(signInWithTotp, { body: { code }, headers: { ...defaultHeaders, Cookie: authCookie('confirm-mfa', mfaToken) } });
+    const result = await call(signInWithTotp, { body: { code }, headers: { ...defaultHeaders, Cookie: authCookie('mfa-challenge', mfaToken) } });
     return { ...result, mfaToken };
   };
 
@@ -48,13 +48,13 @@ describe('TOTP replay', async () => {
     const replay = await answerChallenge(user, code);
     await expectRefusal(replay, 401, 'totp_code_used');
     expect(cookieChange(replay.response, 'session')).toBeUndefined();
-    expect(await tokenRowOf('confirm-mfa', replay.mfaToken)).toBeDefined();
+    expect(await tokenRowOf('mfa-challenge', replay.mfaToken)).toBeDefined();
     expect(await sessionsOf(user.id)).toHaveLength(1);
 
     // Positive control: the next code, a later step, answers the same challenge.
     const next = await call(signInWithTotp, {
       body: { code: totpCode(testTotpSecret, 1) },
-      headers: { ...defaultHeaders, Cookie: authCookie('confirm-mfa', replay.mfaToken) },
+      headers: { ...defaultHeaders, Cookie: authCookie('mfa-challenge', replay.mfaToken) },
     });
     expect(next.response.status).toBe(204);
     expect(await sessionsOf(user.id)).toHaveLength(2);

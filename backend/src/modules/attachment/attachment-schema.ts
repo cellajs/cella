@@ -7,7 +7,7 @@ import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { mockAttachmentResponse } from '#/modules/attachment/attachment-mocks';
 import { productViewCountSchema } from '#/modules/entities/entities-schema';
 import { shareCodeBodySchema, sharedQuerySchema } from '#/modules/entities/share-schema';
-import { placementFieldsSchema, validatePlacement } from '#/permissions/product-placement';
+import { homeFieldsSchema, validateHomeIds } from '#/permissions/product-home';
 import {
   batchResponseSchema,
   maxLength,
@@ -78,7 +78,7 @@ const attachmentCreateBodySchema = attachmentInsertSchema
         "Create unpublished, for an upload into a document that is not published: the file stays its uploader's until the document publishes it.",
     }),
     // The home id of a row that lives in a channel; none while attachments live in the organization.
-    ...placementFieldsSchema('attachment'),
+    ...homeFieldsSchema('attachment'),
   });
 
 export const attachmentContract = evolutionContract.product('attachment', {
@@ -98,7 +98,7 @@ export const attachmentCreateManyStxBodySchema = attachmentContract.createItemSc
   // One home id per item, where the hierarchy gives attachments a channel to live in.
   .superRefine((items, ctx) => {
     items.forEach((item, index) => {
-      const issue = validatePlacement('attachment', item);
+      const issue = validateHomeIds('attachment', item);
       if (issue) ctx.addIssue({ code: 'custom', path: [index, ...issue.path], message: issue.message, params: { type: issue.type } });
     });
   });

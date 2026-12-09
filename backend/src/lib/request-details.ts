@@ -1,10 +1,10 @@
-import { deviceInfo } from '#/lib/device-info';
 import { lookupIp } from '#/lib/geoip';
+import { requestDevice } from '#/lib/request-device';
 import { getIp } from '#/utils/get-ip';
 import { getIsoDate } from '#/utils/iso-date';
 import { ambientRequest } from '#/utils/logger';
 
-/** Details of the request that caused a mail: one value per send, the same for every recipient. */
+/** Details of the request that caused an email: one value per send, the same for every recipient. */
 export interface RequestDetails {
   /** The request's `X-Request-Id`, which its log lines and its trace carry. */
   requestId: string;
@@ -22,6 +22,6 @@ export const currentRequestDetails = async (): Promise<RequestDetails | null> =>
   if (!ctx) return null;
 
   const { regionCode } = await lookupIp(getIp(ctx));
-  const { browser, os } = deviceInfo(ctx);
+  const { browser, os } = requestDevice(ctx);
   return { requestId: ctx.var.requestId, at: getIsoDate(), regionCode, browser, os };
 };

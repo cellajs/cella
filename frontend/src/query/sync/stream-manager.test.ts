@@ -2,7 +2,7 @@ import type { CatchUpMyStreamResponse, StreamChange, StreamSignal } from 'sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LeaderMessage } from '~/query/sync/tab-coordinator';
 
-vi.mock('shared', () => ({ appConfig: { backendUrl: 'http://api.test', slug: 'test' } }));
+vi.mock('shared', () => ({ appConfig: { apiUrl: 'http://api.test', slug: 'test' } }));
 vi.mock('~/env', () => ({ isDebugMode: false }));
 vi.mock('~/lib/tracing', () => ({ reportCriticalError: vi.fn() }));
 vi.mock('~/query/sync/sync-store', () => ({ syncStore: { getState: () => ({ getCatchupViews: () => [] }) } }));
@@ -417,7 +417,7 @@ describe('the health of live delivery', () => {
   it('takes from a ping that CDC is away, and from a later one that it is back', async () => {
     const stream = await connectLive();
 
-    stream.emit('ping', 'worker_away');
+    stream.emit('ping', 'cdc_away');
     expect(sink.setSyncHealth).toHaveBeenLastCalledWith({ streamHealthy: true, cdcAway: true });
     expect(lastHealthPosted()).toEqual({ type: 'sync-health', health: { streamHealthy: true, cdcAway: true } });
 

@@ -6,7 +6,7 @@ import { tombstoneKeys } from '#/utils/seq-range';
 const totalSizeSchema = z.int().min(0).describe('Results across all pages, after filters: an exact count.');
 
 /** A page of a list (AEP-132, AEP-158). */
-export const paginationSchema = <O, I>(schema: z.ZodType<O, I>, totalSize = totalSizeSchema) =>
+export const listPageSchema = <O, I>(schema: z.ZodType<O, I>, totalSize = totalSizeSchema) =>
   z.object({
     results: z.array(schema),
     nextPageToken: z.string().optional().describe('Pass as `pageToken` to read the next page. Absent on the last page.'),
@@ -28,16 +28,16 @@ export const productListResponseSchema = <T extends z.ZodObject>(entityType: Pro
   const totalSize = totalSizeSchema.describe(
     "Results across all pages, after filters. Exact, except an organization-wide read without a search on a list that has a counter, which counts from the organization's counter and can trail a write by moments. A range read counts its own results.",
   );
-  return paginationSchema(z.union([schema, tombstone]), totalSize);
+  return listPageSchema(z.union([schema, tombstone]), totalSize);
 };
 
 /** `results` holds rows of `itemSchema`, and must be empty when no `itemSchema` is passed. */
 export const batchResponseSchema = <T extends z.ZodType>(itemSchema?: T) =>
   z.object({
     results: itemSchema ? z.array(itemSchema) : z.array(z.unknown()).max(0),
-    rejectedIds: z.array(z.string()).describe('Identifiers of items that could not be processed'),
-    rejectionReasons: z.record(z.string(), z.array(z.string())).optional().describe('Map of reason code to rejected item IDs'),
+    refusedIds: z.array(z.string()).describe('Ids the batch refused'),
+    refusalReasons: z.record(z.string(), z.array(z.string())).optional().describe('Map of reason code to refused ids'),
   });
 
-/** The result of a batch operation that returns no rows: the rejected ids, optionally by reason. */
+/** The result of a batch operation that returns no rows: the refused ids, optionally by reason. */
 export type BatchResponseEmpty = z.infer<ReturnType<typeof batchResponseSchema<z.ZodNever>>>;

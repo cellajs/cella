@@ -7,7 +7,7 @@ import type { OperationSearch } from '~/modules/docs/types';
 /** The MCP tools filter cannot collide with a tag filter: every tag filter holds a colon. */
 const mcpToolFilter = 'mcp';
 
-const kindOrder = ['owner', 'entity'];
+const kindOrder = ['maintainer', 'entity'];
 
 /** Tag kinds without a filter option: the sidebar picks the module, and schema tags do not apply to operations. */
 const unfilteredKinds = ['module', 'schema'];
@@ -70,7 +70,7 @@ export function useOperationFilterOptions(operations: GenOperationSummary[]) {
   const toolCount = operations.filter((op) => op.tool).length;
   const toolOptions = toolCount ? [{ value: mcpToolFilter, label: t('c:docs.mcp_tools'), count: toolCount }] : [];
 
-  // An option that every operation matches filters nothing, e.g. owner "cella" in the template
+  // An option that every operation matches filters nothing, e.g. maintainer "cella" in the template
   return [...tagOptions, ...toolOptions].filter((option) => option.count < operations.length);
 }
 

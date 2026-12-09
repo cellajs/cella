@@ -13,7 +13,7 @@ export const oauthQuerySchema = z.object({ kind: z.enum(oauthFlowKinds).default(
 export type OAuthStartContext = Context<Env, string, { out: { query: z.infer<typeof oauthQuerySchema> } }>;
 
 /** The state cookie of one round trip; `connectionId` is the institution an SSO start was pinned to. */
-export const oauthCookiePayloadSchema = z.object({
+export const roundTripSchema = z.object({
   state: z.string(),
   provider: z.enum([...oauthProviders, ...federationKeys]),
   kind: z.enum(oauthFlowKinds).default('auth'),
@@ -23,7 +23,7 @@ export const oauthCookiePayloadSchema = z.object({
   connectionId: z.string().optional(),
 });
 
-export type OAuthCookiePayload = z.infer<typeof oauthCookiePayloadSchema>;
+export type RoundTrip = z.infer<typeof roundTripSchema>;
 
 /** A provider denial returns `error` and `state` without a `code` (RFC 6749 §4.1.2.1). */
 export const oauthCallbackQuerySchema = z.object({

@@ -2,8 +2,8 @@ import { xMiddleware } from '#/core/x-middleware';
 import { baseDb } from '#/db/db';
 
 /**
- * No sign-in; RLS denies product and document tables to `baseDb` outside a transaction.
- * Channel, membership and account tables stay readable: a public handler scopes them itself.
+ * No sign-in; RLS hides product and document rows from `baseDb` outside a transaction.
+ * Channel, membership and account tables stay readable: a public handler filters them itself.
  */
 export const publicGuard = xMiddleware(
   {

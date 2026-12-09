@@ -10,7 +10,7 @@ export const loggerMiddleware: MiddlewareHandler<Env> = async (ctx, next) => {
   const start = Date.now();
   const { url, method } = ctx.req;
   // The logger's `url` serializer scrubs tokens out of the path and query.
-  const path = url.replace(appConfig.backendUrl, '');
+  const path = url.replace(appConfig.apiUrl, '');
 
   await next();
 

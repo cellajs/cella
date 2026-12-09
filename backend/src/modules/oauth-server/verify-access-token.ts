@@ -4,7 +4,7 @@ import { errors, jwtVerify } from 'jose';
 import { type AccessScope, accessScopes, appConfig } from 'shared';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
-import { type AuthStrategy, authStrategiesEnum } from '#/modules/auth/core';
+import { type AuthMethod, authMethodsEnum } from '#/modules/auth/core';
 import { getPublicJwkSet } from '#/modules/oauth-server/keystore';
 import type { IssuedTokenClaims } from '#/modules/oauth-server/provider';
 import { resourceUri } from '#/modules/oauth-server/resources';
@@ -17,14 +17,14 @@ interface VerifiedToken {
   clientId: string;
 }
 
-/** A verified token; an LTI tool's `actorId` is its installation, and its `clientId` the tool's registration. */
+/** A verified token; an LTI tool's `actorId` is its installation, and its `clientId` the LTI tool's registration. */
 export type VerifiedAccessToken =
-  | (VerifiedToken & { kind: 'user'; grantId: string; authStrategy: AuthStrategy | null; connectionId: string | null })
-  | (VerifiedToken & { kind: 'service'; keyId: string })
+  | (VerifiedToken & { kind: 'user'; grantId: string; authMethod: AuthMethod | null; connectionId: string | null })
+  | (VerifiedToken & { kind: 'service_account'; keyId: string })
   | (VerifiedToken & { kind: 'installation' });
 
 /** A method the enum does not know (an app renamed one) reads as null, which a tenant sign-in policy refuses. */
-const authStrategyClaimSchema = z.enum(authStrategiesEnum).nullable().catch(null);
+const authMethodClaimSchema = z.enum(authMethodsEnum).nullable().catch(null);
 
 /** A bearer value that is a JWT (three segments); this app's opaque keys carry no dots. */
 export function bearerJwtFrom(ctx: Context<Env>): string | null {
@@ -47,11 +47,13 @@ export async function verifyAccessToken(jwt: string, route: { tenantId: string; 
     const { payload } = await jwtVerify(jwt, await getPublicJwkSet(), { issuer: appConfig.oauthUrl, audience: audiences, typ: 'at+jwt' });
     const claims = payload as typeof payload &
       Partial<{
-        actor_kind: IssuedTokenClaims['actor_kind'];
+        actor_kind: IssuedTokenClaims['actor_kind'] | 'service';
         tenant_id: string;
         gid: string;
         key_id: string;
         installation_id: string;
+        auth_method: string | null;
+        /** `auth_method` in a token minted one release older: drop it once those tokens expired. */
         auth_strategy: string | null;
         connection_id: string | null;
       }> & { scope?: string; client_id?: string };
@@ -63,12 +65,16 @@ export async function verifyAccessToken(jwt: string, route: { tenantId: string; 
           ...token,
           kind: 'user',
           grantId: claims.gid,
-          authStrategy: authStrategyClaimSchema.parse(claims.auth_strategy),
+          authMethod: authMethodClaimSchema.parse(claims.auth_method ?? claims.auth_strategy),
           connectionId: claims.connection_id ?? null,
         };
       }
-      if (claims.actor_kind === 'service' && claims.key_id) return { ...token, kind: 'service', keyId: claims.key_id };
-      if (claims.actor_kind === 'service' && claims.installation_id) return { ...token, actorId: claims.installation_id, kind: 'installation' };
+      // A key's or an installation's token minted one release older says `service`: drop it with `auth_strategy`.
+      const legacy = claims.actor_kind === 'service';
+      if ((legacy || claims.actor_kind === 'service_account') && claims.key_id) return { ...token, kind: 'service_account', keyId: claims.key_id };
+      if ((legacy || claims.actor_kind === 'installation') && claims.installation_id) {
+        return { ...token, actorId: claims.installation_id, kind: 'installation' };
+      }
     }
     throw new AppError(401, 'unauthorized', 'warn', { meta: { reason: 'invalid_token' } });
   } catch (error) {

@@ -7,7 +7,7 @@ import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { withActorRef } from '#/modules/actors/actor-refs';
-import { membershipAsSeenBy } from '#/modules/memberships/helpers/select';
+import { membershipShownTo } from '#/modules/memberships/helpers/select';
 import { findMembershipByIdInOrg, updateMembership } from '#/modules/memberships/memberships-queries';
 import { type membershipUpdateBodySchema, personalViewKeys } from '#/modules/memberships/memberships-schema';
 import { getValidChannel } from '#/permissions/get-valid-channel';
@@ -50,7 +50,7 @@ export async function updateMembershipOp(ctx: UserContext, membershipId: string,
     ...updateStamps(actorId),
   };
   // A role change writes only while the row holds the role the checks read.
-  const heldRole = role === undefined ? undefined : membershipToUpdate.role;
+  const checkedRole = role === undefined ? undefined : membershipToUpdate.role;
 
   const updatedMembership = await writeTransaction(ctx, async (txCtx) => {
     // Nobody raises a member past their own role or changes one who outranks them; a view change needs only a read.
@@ -69,9 +69,9 @@ export async function updateMembershipOp(ctx: UserContext, membershipId: string,
       throw new AppError(400, 'invalid_request', 'warn', { entityType: updatedType, meta: { reason: 'not_hideable' } });
     }
 
-    return updateMembership(txCtx, { id: membershipId, values, heldRole });
+    return updateMembership(txCtx, { id: membershipId, values, checkedRole });
   });
-  if (!updatedMembership && heldRole !== undefined) {
+  if (!updatedMembership && checkedRole !== undefined) {
     throw new AppError(409, 'write_conflict', 'warn', { entityType: 'user', meta: { membership: membershipId } });
   }
   // Deleted after the read above: the same 404 as a membership never found.
@@ -80,5 +80,5 @@ export async function updateMembershipOp(ctx: UserContext, membershipId: string,
 
   log.info('Membership updated', { userId: updatedMembership.userId, membershipId: updatedMembership.id });
 
-  return withActorRef(ctx, membershipAsSeenBy(updatedMembership, actorId));
+  return withActorRef(ctx, membershipShownTo(updatedMembership, actorId));
 }

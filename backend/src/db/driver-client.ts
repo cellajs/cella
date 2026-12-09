@@ -1,7 +1,7 @@
 import { DrizzleQueryError } from 'drizzle-orm';
 import { Client, type ClientConfig, DatabaseError, type QueryResultRow } from 'pg';
 
-// No `#/env` import: the cdc and yjs workers open their pools with this client too.
+// No `#/env` import: CDC and the Yjs relay open their pools with this client too.
 
 /** Errors a pool's client gave from a connect or a statement: the driver's or the server's, never a caller's own. */
 const driverErrors = new WeakSet<Error>();
@@ -136,7 +136,7 @@ export class DriverClient extends Client {
 
 /**
  * SQLSTATEs of a server that cannot serve now: shutting down or starting, out of connections or out of disk.
- * A write refused in a read-only transaction (25006) is the caller's fault: every tenant read opens `BEGIN READ ONLY`.
+ * A write refused in a read-only transaction (25006) is the calling code's fault: every tenant read opens `BEGIN READ ONLY`.
  */
 const unavailableStates = new Set(['57P01', '57P02', '57P03', '53300', '53100']);
 

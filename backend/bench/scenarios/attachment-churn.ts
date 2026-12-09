@@ -43,7 +43,7 @@ export default defineScenario({
         headers: { cookie },
         name: 'POST /attachments:batch-delete',
       });
-      const removed = deleted.ok ? CHURN_BATCH_SIZE - (parseBatch(deleted.text()).rejectedIds?.length ?? 0) : 0;
+      const removed = deleted.ok ? CHURN_BATCH_SIZE - (parseBatch(deleted.text()).refusedIds?.length ?? 0) : 0;
       if (removed > 0) {
         vu.counter('bench.rows_written', removed);
         vu.counter('bench.rows_deleted.attachment', removed);

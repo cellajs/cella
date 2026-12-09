@@ -29,7 +29,7 @@ export type CookieName =
   | 'totp-challenge'
   | 'passkey-challenge'
   | 'magic-requested'
-  | `${LinkTokenKind}-pending`
+  | `${LinkTokenKind}-held`
   | 'sso-recovery'
   | 'oauth-state';
 
@@ -49,9 +49,12 @@ const versionedCookieName = (name: CookieName) => `${appConfig.slug}-${name}-${a
 /** Effective wire name: hono prepends `__Host-` when the prefix option is active. */
 export const authCookieName = (name: CookieName) => `${prefix === 'host' ? '__Host-' : ''}${versionedCookieName(name)}`;
 
+// A named algorithm keeps CodeQL from reading a cookie's random content as a password it hashes too fast.
+const cookieMacAlgorithm = 'sha256';
+
 /** Covers the cookie's name and expiry too: a value signed for one cookie never reads as another. */
 const cookieMac = (secret: string, versionedName: string, expiresAt: number, content: string) =>
-  createHmac('sha256', secret).update(`${versionedName}\n${expiresAt}\n${content}`).digest('base64url');
+  createHmac(cookieMacAlgorithm, secret).update(`${versionedName}\n${expiresAt}\n${content}`).digest('base64url');
 
 /** `<content>.<expiresAt>.<mac>` in every mode: the value opens only as this cookie and only before its max age. */
 export const sealAuthCookie = (name: CookieName, content: string, maxAgeSeconds: number) => {

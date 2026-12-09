@@ -17,8 +17,8 @@ const inAWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
 type Volume = Bundle['volumes'][number];
 
-const volume = (state: Volume['state'], fields: Partial<Volume> = {}): Volume => ({
-  state,
+const volume = (status: Volume['status'], fields: Partial<Volume> = {}): Volume => ({
+  status,
   fileCount: 120,
   textCount: 340,
   filesMissing: 0,
@@ -36,7 +36,7 @@ const bundle = (id: string, name: string, fields: Partial<Bundle>): Bundle => ({
   organizationId: 'o',
   createdAt: hourAgo,
   createdBy: me,
-  scope: { entityType: 'organization', id: 'o', name: 'Acme' },
+  channel: { entityType: 'organization', id: 'o', name: 'Acme' },
   ...fields,
 });
 

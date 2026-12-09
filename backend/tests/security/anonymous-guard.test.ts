@@ -16,7 +16,7 @@ type Operation = { operationId?: string; 'x-guard'?: string[]; 'x-anonymous'?: b
 type UserLevelOperation = { operationId: string; method: string; path: string; admits: boolean; switched: boolean };
 
 /** Error types a route answers, before any guard, when the test config switches it off. */
-const switchedOff = new Set(['route_not_found', 'forbidden_strategy', 'unsupported_oauth']);
+const switchedOff = new Set(['route_not_found', 'forbidden_auth_method', 'unsupported_oauth']);
 
 /** Operations that authenticate a session and bind it to no tenant, read from the app's OpenAPI document. */
 const userLevelOperations = async (): Promise<UserLevelOperation[]> => {

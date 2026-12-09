@@ -21,7 +21,7 @@ import { cn } from '~/utils/cn';
 import { isModifiedClick } from '~/utils/is-modified-click';
 
 /** Tag kinds whose columns start hidden to keep the default table narrow; the columns menu shows them. */
-const hiddenTagKinds = new Set(['owner', 'entity']);
+const hiddenTagKinds = new Set(['maintainer', 'entity']);
 
 /** Extensions that decide whether a request gets through: their cells take the content color, the others stay muted. */
 const prominentExtensions = new Set(['x-guard', 'x-rate-limiter']);
@@ -81,7 +81,7 @@ export const useColumns = (extensions: GenExtensionDefinition[] = [], tagKinds: 
     minBreakpoint: 'md',
     resizable: true,
     // A set width keeps the spare room for the path column
-    width: kind === 'owner' ? 90 : 130,
+    width: kind === 'maintainer' ? 90 : 130,
     minWidth: 80,
     placeholderValue: '-',
     renderCell: ({ row }: { row: GenOperationSummary }) => {

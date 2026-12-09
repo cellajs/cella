@@ -4,8 +4,8 @@ import { handleChannelDeleted } from '~/query/sync/channel-deleted';
 
 defineFrontendModule({
   name: 'entities',
-  owner: 'cella',
-  scope: ['frontend', 'backend'],
+  maintainer: 'cella',
+  packages: ['frontend', 'backend'],
   description: 'UI shared across channel types, such as entity grids, tiles and settings pages.',
   signals: { 'channel.deleted': handleChannelDeleted, 'channel.updated': handleChannelUpdated },
 });

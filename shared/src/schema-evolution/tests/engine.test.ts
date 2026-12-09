@@ -4,7 +4,7 @@ import { defineLens } from '../define.ts';
 
 const doc = 'doc' as ProductEntityType;
 
-// Synthetic lenses (ordinal = index + 1): shipping a real lens would break the wire schema.
+// Synthetic lenses (schema version = index + 1): shipping a real lens would break the wire schema.
 vi.mock('../lens-list', () => ({
   lenses: [
     defineLens({
@@ -33,9 +33,9 @@ vi.mock('../lens-list', () => ({
 
 import {
   currentSchemaVersion,
-  downgradeEntity,
-  migrateCachedEntity,
+  migrateCachedRow,
   migrateQueuedMutation,
+  migrateRowBackward,
   normalizeOps,
   resetLensEngine,
   versionNodeFor,
@@ -49,10 +49,10 @@ describe('currentSchemaVersion + versionNodeFor', () => {
     expect(currentSchemaVersion).toBe(3);
   });
 
-  it('maps a global version to the latest entity node ≤ it', () => {
+  it('maps a schema version to the latest node of the type ≤ it', () => {
     expect(versionNodeFor('attachment', 0)).toBe('v0');
     expect(versionNodeFor('attachment', 1)).toBe('v1');
-    expect(versionNodeFor('attachment', 3)).toBe('v1'); // doc lenses at ordinals 2/3 add no attachment node
+    expect(versionNodeFor('attachment', 3)).toBe('v1'); // doc lenses at schema versions 2/3 add no attachment node
     expect(versionNodeFor(doc, 1)).toBe('v0');
     expect(versionNodeFor(doc, 2)).toBe('v2');
     expect(versionNodeFor(doc, 3)).toBe('v3');
@@ -80,28 +80,28 @@ describe('normalizeOps (server seam)', () => {
   });
 });
 
-describe('migrateCachedEntity (client boot)', () => {
+describe('migrateCachedRow (client boot)', () => {
   it('renames a cached row and its stx timestamps forward', async () => {
-    const migrated = await migrateCachedEntity('attachment', { id: '1', name: 'pic', stx: { fieldTimestamps: { name: 't1' } } }, 0);
+    const migrated = await migrateCachedRow('attachment', { id: '1', name: 'pic', stx: { fieldTimestamps: { name: 't1' } } }, 0);
     expect(migrated).toEqual({ id: '1', title: 'pic', stx: { fieldTimestamps: { title: 't1' } } });
   });
 
   it('is idempotent when already at current version', async () => {
     const row = { id: '1', title: 'pic', stx: { fieldTimestamps: { title: 't1' } } };
-    const migrated = await migrateCachedEntity('attachment', row, 1);
+    const migrated = await migrateCachedRow('attachment', row, 1);
     expect(migrated).toEqual(row);
   });
 
   it('fills added fields with their default (static and computed)', async () => {
-    const migrated = await migrateCachedEntity(doc, { id: '1', title: 'doc' }, 0);
+    const migrated = await migrateCachedRow(doc, { id: '1', title: 'doc' }, 0);
     expect(migrated).toEqual({ id: '1', title: 'doc', archived: false, label: 'doc-1' });
   });
 });
 
-describe('downgradeEntity (Phase 2)', () => {
+describe('migrateRowBackward', () => {
   it('round-trips a rename back to the old shape', async () => {
-    const forward = await migrateCachedEntity('attachment', { id: '1', name: 'pic' }, 0);
-    const back = await downgradeEntity('attachment', forward, 0);
+    const forward = await migrateCachedRow('attachment', { id: '1', name: 'pic' }, 0);
+    const back = await migrateRowBackward('attachment', forward, 0);
     expect(back).toEqual({ id: '1', name: 'pic' });
   });
 });

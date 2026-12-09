@@ -3,7 +3,7 @@ import i18n from 'i18next';
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { appConfig, type YjsDocScope } from 'shared';
+import { appConfig, type YjsDocRef } from 'shared';
 import {
   type YjsRefusal,
   type YjsUploadsClaim,
@@ -66,7 +66,7 @@ type EndReason = Exclude<UnsaveableReason, 'replaced'>;
 type YjsStopReason = 'denied' | 'refused' | 'expired';
 
 const stopMessages: Record<YjsStopReason, TKey> = {
-  denied: 'error:no_permission_for_sync.text',
+  denied: 'error:no_permission_to_edit.text',
   refused: 'error:sync_failed.text',
   expired: 'error:sync_token_expired.text',
 };
@@ -118,7 +118,7 @@ const refusalOfCode: ReadonlyMap<number, YjsRefusal> = new Map<number, YjsRefusa
 
 /** One entity's collaborative document and everything that syncs, stores and shows it. */
 export interface YjsConnection {
-  scope: YjsDocScope;
+  scope: YjsDocRef;
   yDoc: Y.Doc;
   /** Cursors and presence; it lives as long as the document, over either transport. */
   awareness: Awareness;
@@ -382,7 +382,7 @@ const tokenOf = (state: QueryState<string> | undefined) => (!state || yjsTokenRe
 const heldToken = ({ entityType, entityId }: YDocKey) => tokenOf(queryClient.getQueryState<string>(yjsTokenKeys.entity(entityType, entityId)));
 
 /** Without a token the provider waits for one; a stored document is editable meanwhile. */
-function openDoc({ entityType, entityId }: YjsDocScope): DocParts {
+function openDoc({ entityType, entityId }: YjsDocRef): DocParts {
   const serverUrl = toWsUrl(appConfig.yjsUrl!);
   const token = heldToken({ entityType, entityId }) ?? '';
 
@@ -837,7 +837,7 @@ function restoreDescription(conn: YjsConnection) {
   }
 }
 
-function acquireConnection(scope: YjsDocScope, offlineSeed?: YjsConnection['offlineSeed']): YjsConnection {
+function acquireConnection(scope: YjsDocRef, offlineSeed?: YjsConnection['offlineSeed']): YjsConnection {
   const existing = connections.get(scope.entityId);
 
   if (existing) {
@@ -1002,7 +1002,7 @@ const resumePollMs = 1_000;
 export async function resumeConnection(record: YDocRecord): Promise<void> {
   const { entityType, entityId, tenantId, organizationId } = record;
   if (connections.has(entityId)) return;
-  const scope: YjsDocScope = { entityType, entityId, tenantId, organizationId };
+  const scope: YjsDocRef = { entityType, entityId, tenantId, organizationId };
   if (!heldToken(scope)) {
     try {
       await queryClient.query(yjsTokenQueryOptions(scope));
@@ -1050,7 +1050,7 @@ export function useYjsConnection({
   entityId,
   tenantId,
   organizationId,
-}: YjsDocScope & { enabled: boolean; offlineSeed?: YjsConnection['offlineSeed'] }) {
+}: YjsDocRef & { enabled: boolean; offlineSeed?: YjsConnection['offlineSeed'] }) {
   const [conn, setConn] = useState<YjsConnection | null>(() => (enabled ? (connections.get(entityId) ?? null) : null));
   // Read as the connection opens: a later description is one the document wrote itself.
   const offlineSeedRef = useLatestRef(offlineSeed);

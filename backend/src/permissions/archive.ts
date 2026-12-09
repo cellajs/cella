@@ -1,7 +1,7 @@
 import { archiveCloses, type EntityActionType, type RowToCheck, rowToCheck } from 'shared';
 import type { DbContext, Env } from '#/core/context';
 import { AppError } from '#/core/error';
-import type { MembershipEntity } from '#/lib/module';
+import type { MembershipChannel } from '#/lib/module';
 import { loadArchivedChannelIds } from '#/middlewares/guard/archived-channels-cache';
 import { channelIdColumnsOf } from '#/modules/memberships/helpers/membership-helpers';
 
@@ -34,7 +34,7 @@ export const requireUnarchived = (ctx: ArchiveContext, action: EntityActionType,
 };
 
 /** For a join without `orgGuard`: whether the channel or a channel above it is archived, which refuses the join. */
-export const archiveClosesJoin = async (ctx: DbContext, channel: MembershipEntity): Promise<boolean> => {
+export const archiveClosesJoin = async (ctx: DbContext, channel: MembershipChannel): Promise<boolean> => {
   const { organizationId } = channelIdColumnsOf(channel);
   const archivedChannelIds = await loadArchivedChannelIds(ctx, { tenantId: channel.tenantId, organizationId });
   return archiveClosesFor({ var: { archivedChannelIds } }, 'update', rowToCheck(channel.entityType, channel));

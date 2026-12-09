@@ -19,7 +19,7 @@ import { createResourceError } from '~/utils/resource-error';
 type ProductRow = RowBase & { entityType: ProductEntityType; organizationId: string };
 
 /** What a delete request answers: the ids of the rows the server refused, if any. */
-type DeleteAnswer = { rejectedIds?: string[] } | undefined;
+type DeleteAnswer = { refusedIds?: string[] } | undefined;
 
 interface ProductDeleteConfig<TVars, TAnswer> {
   keys: EntityKeys & { all: [ProductEntityType] };
@@ -90,7 +90,7 @@ export function productDeleteOptions<TVars extends DeleteVariables<ProductRow>, 
       restoreDeletedRows(entityType, organizationId, context?.deleted ?? [], spanningList?.(organizationId));
     },
     onSuccess: (answer, { organizationId, rows }) => {
-      const rejected = new Set(answer?.rejectedIds);
+      const rejected = new Set(answer?.refusedIds);
       // A replayed create or a list read may restore a row while the delete waits; the delete's echo fetches nothing.
       removeDeletedRows(
         entityType,
@@ -108,7 +108,7 @@ export function productDeleteOptions<TVars extends DeleteVariables<ProductRow>, 
     },
     onSettled: (answer, error, { organizationId }) => {
       // A restored row is as the delete held it: remote changes did not reach the cache while the delete was pending.
-      if (error || answer?.rejectedIds?.length) invalidateIfLastMutation(keys.all, keys.list.org(organizationId));
+      if (error || answer?.refusedIds?.length) invalidateIfLastMutation(keys.all, keys.list.org(organizationId));
     },
   };
 }

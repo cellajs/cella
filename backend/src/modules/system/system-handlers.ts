@@ -1,8 +1,8 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
 import { countLiveSystemInvitations } from '#/modules/auth/core';
-import { createInviteOp } from '#/modules/system/operations/create-invite';
 import { deleteUsersOp } from '#/modules/system/operations/delete-users';
+import { inviteUsersOp } from '#/modules/system/operations/invite-users';
 import { joinOrganizationOp } from '#/modules/system/operations/join-organization';
 import { sendNewsletterOp } from '#/modules/system/operations/send-newsletter';
 import { updateUserOp } from '#/modules/system/operations/update-user';
@@ -11,7 +11,7 @@ import '#/modules/system/system-listeners';
 
 const app = new OpenAPIHono<Env>();
 
-app.openapi(systemRoutes.inviteUsers, async (ctx) => ctx.json(await createInviteOp(ctx, ctx.req.valid('json').emails), 200));
+app.openapi(systemRoutes.inviteUsers, async (ctx) => ctx.json(await inviteUsersOp(ctx, ctx.req.valid('json').emails), 200));
 
 app.openapi(systemRoutes.countSystemInvitations, async (ctx) => {
   const count = await countLiveSystemInvitations(ctx);

@@ -3,15 +3,15 @@ import { useSearch } from '@tanstack/react-router';
 import { MailIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { type GetAuthHealthResponse, sendMagicLink } from 'sdk';
-import { appConfig, isStrategyEnabled } from 'shared';
+import { appConfig, isAuthMethodEnabled } from 'shared';
 import { ApiError } from '~/lib/api';
 import { type AuthAlternative, AuthAlternatives } from '~/modules/auth/auth-alternatives';
 import { AuthHeader, InvitationAvatar } from '~/modules/auth/auth-header';
 import { useAuthStore } from '~/modules/auth/auth-store';
 import { LegalNotice } from '~/modules/auth/legal-notice';
-import { useOAuthAlternatives } from '~/modules/auth/oauth-strategy';
-import { useSsoAlternatives } from '~/modules/auth/sso-strategy';
-import type { TokenData } from '~/modules/auth/types';
+import { useOAuthAlternatives } from '~/modules/auth/oauth-method';
+import { useSsoAlternatives } from '~/modules/auth/sso-method';
+import type { RedeemedLink } from '~/modules/auth/types';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { InlineLinkButton } from '~/modules/common/inline-link-button';
 import { Spinner } from '~/modules/common/spinner';
@@ -19,7 +19,7 @@ import { toaster } from '~/modules/common/toaster/toaster';
 import { Button } from '~/modules/ui/button';
 
 /** Landing step for a signed-out visitor holding an invitation. */
-export function InvitationStep({ tokenData, federations }: { tokenData: TokenData; federations?: GetAuthHealthResponse['federations'] }) {
+export function InvitationStep({ tokenData, federations }: { tokenData: RedeemedLink; federations?: GetAuthHealthResponse['federations'] }) {
   const { t } = useTranslation();
   const setStep = useAuthStore((state) => state.setStep);
   const setMagicLinkSent = useAuthStore((state) => state.setMagicLinkSent);
@@ -47,7 +47,7 @@ export function InvitationStep({ tokenData, federations }: { tokenData: TokenDat
   const { institution } = sso;
 
   // The address shows once the link is sent, on the sent step.
-  const emailWay: AuthAlternative | null = isStrategyEnabled('magic')
+  const emailWay: AuthAlternative | null = isAuthMethodEnabled('magic')
     ? { id: 'email', icon: MailIcon, label: t('c:continue_with_email'), shortLabel: t('c:email'), loading: isPending, onClick: () => sendLink() }
     : null;
 

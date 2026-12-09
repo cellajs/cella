@@ -11,11 +11,11 @@ Each product entity declares one `parent` channel, which becomes a non-null `<ch
 ## Row-to-channel attribution
 
 Which channel is a row's home: walk the strict ancestor chain most-specific-first and take the first
-non-null ancestor id. With nullable ancestors the deepest non-null ancestor is the effective home;
+non-null ancestor id. With nullable ancestors the deepest non-null ancestor is the home;
 without them it is the declared parent. `EntityHierarchy` holds the rule as instance methods
-(`hierarchy.resolveDeepestAncestorId`, `hierarchy.computeProductPath`, ...).
+(`hierarchy.resolveHomeId`, `hierarchy.computeProductPath`, ...).
 
-Every site that answers "which channel is this row's home" shares this rule: CDC counter deltas and home-summary placement (`e:c:h:`, `e:li:h:`/`e:lu:h:`), wire-notification `channelId`, seen-by grouping, and counter recalculation. The org SEQUENCE does not key on it; seq values are org-scoped. The id-path ends in that ancestor (asserted by tests). Channel tables store it as a generated column; product rows compute it where needed. Covered by `shared/src/config-builder/tests/`.
+Every site that answers "which channel is this row's home" shares this rule: CDC counter deltas and home-summary placement (`e:c:h:`, `e:li:h:`/`e:lu:h:`), wire-notification `channelId`, seen-by grouping, and counter recalculation. The organization sequence does not key on it: a sequence value belongs to its organization. The id-path ends in that ancestor (checked by tests). Channel tables store it as a generated column; product rows compute it where needed. Covered by `shared/src/config-builder/tests/`.
 
 ## Brand keys
 

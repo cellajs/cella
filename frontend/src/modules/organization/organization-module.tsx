@@ -13,8 +13,8 @@ const OrganizationsGrid = lazyNamed(() => import('~/modules/organization/organiz
 
 defineFrontendModule({
   name: 'organizations',
-  owner: 'cella',
-  scope: ['frontend', 'backend'],
+  maintainer: 'cella',
+  packages: ['frontend', 'backend'],
   description: 'UI for managing organizations, the highest ancestor in the entity hierarchy.',
   channel: {
     entityType: 'organization',
@@ -22,7 +22,7 @@ defineFrontendModule({
       createAction: (triggerRef) =>
         openCreateOrganizationDialog(triggerRef, (organization) =>
           getRouter().navigate({
-            // The bare layout route: `guardNavTabs` opens the first tab `appConfig.surfaces` arranges
+            // The bare layout route: `guardNavTabs` opens the first tab `appConfig.arrangements` arranges
             to: '/$tenantId/$organizationSlug/organization',
             params: { tenantId: organization.tenantId, organizationSlug: organization.slug },
           }),

@@ -6,14 +6,14 @@ import { mockPastIsoDate } from '#/mocks';
 import { emailsTable } from '#/modules/user/emails-db';
 import { usersTable } from '#/modules/user/user-db';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
-import { createTestOrganization, createTestUser, endRateLimitWindows, rawJsonRequest, sentMails } from '../helpers';
+import { createTestOrganization, createTestUser, endRateLimitWindows, rawJsonRequest, sentEmails } from '../helpers';
 import { inviteToOrganization } from '../invitations/helpers';
 import { assumeMembersReadPeople } from '../members-read-people';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 assumeMembersReadPeople();
 
@@ -69,7 +69,7 @@ describe('Pending invitations list', async () => {
 
     const account = await createTestUser(accountPrimary);
     await db.update(usersTable).set({ thumbnailUrl: accountAvatar }).where(eq(usersTable.id, account.id));
-    await db.insert(emailsTable).values({ email: accountAlternate, userId: account.id, verifiedAt: mockPastIsoDate() });
+    await db.insert(emailsTable).values({ email: accountAlternate, userId: account.id, provenAt: mockPastIsoDate() });
 
     const { response } = await invite([accountAlternate, newcomer]);
     expect(response.status).toBe(200);
@@ -100,15 +100,15 @@ describe('Pending invitations list', async () => {
     const { items } = await listPending(inviter);
     const byEmail = new Map(items.map((item) => [item.email, item.id]));
 
-    // A day after the invitations, so the resends mail.
-    await endRateLimitWindows('invitationMailAddress');
+    // A day after the invitations, so the resends go out.
+    await endRateLimitWindows('invitationEmailAddress');
     const toAccount = await resend(byEmail.get(accountAlternate) ?? '');
     const toNewcomer = await resend(byEmail.get(newcomer) ?? '');
     expect(toAccount.response.status).toBe(204);
     expect(toNewcomer.response.status).toBe(204);
 
     expect(
-      sentMails()
+      sentEmails()
         .map(({ recipient }) => recipient.email)
         .sort(),
     ).toEqual([accountAlternate, newcomer].sort());
@@ -134,7 +134,7 @@ describe('Pending invitations list', async () => {
   it('must not link another address to a member via the inviteMembers response', async () => {
     // A second address the member proved: the inviter knows members only by their listed address.
     const memberAlternate = 'pending-member-alternate@security-test.com';
-    await db.insert(emailsTable).values({ email: memberAlternate, userId: member.id, verifiedAt: mockPastIsoDate() });
+    await db.insert(emailsTable).values({ email: memberAlternate, userId: member.id, provenAt: mockPastIsoDate() });
     expect(answer((await check([memberAlternate])).data)).toEqual(answer((await check(['pending-newcomer-4@security-test.com'])).data));
 
     const toMemberAlternate = await invite([memberAlternate]);

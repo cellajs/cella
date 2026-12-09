@@ -28,7 +28,7 @@ vi.mock('shared', async (importOriginal) => {
   };
 });
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 /** An archived home refuses a new share of its rows but lets an existing share end. */
 describe('Product shares in an archived home', async () => {

@@ -117,13 +117,13 @@ else checkAppShape();
 
 if (failed && mode === 'template') {
   console.error('\nThe repo does not typecheck or pass as a new app: see the output above. Usual cause: code that reads a');
-  console.error('sign-in method or a federation the template config leaves out. Ask `isStrategyEnabled` for a method.');
+  console.error('sign-in method or a federation the template config leaves out. Ask `isAuthMethodEnabled` for a method.');
   process.exit(1);
 }
 if (failed) {
   console.error('\nA suite passes on the template config and fails on an app-shaped one: see the output above. Usual cause: a');
   console.error('test that reads `appConfig` or the policy matrix and assumes the value the template ships. State the value');
-  console.error('the test needs (`assumeNoSurfaces`, `assumeMemberAttachmentPolicy`, a `beforeEach` that sets the flag).');
+  console.error('the test needs (`assumeNoArrangements`, `assumeMemberAttachmentPolicy`, a `beforeEach` that sets the feature).');
   process.exit(1);
 }
 console.info(mode === 'template' ? '\nThe repo typechecks as a new app.' : '\nThe core suites pass with an app-shaped config.');

@@ -5,11 +5,11 @@ import type { Env } from '#/core/context';
 import { xMiddleware } from '#/core/x-middleware';
 import { baseDb } from '#/db/db';
 import { loadArchivedChannelIds } from '#/middlewares/guard/archived-channels-cache';
+import { challengeRefusal, setServiceActor, unauthorized } from '#/middlewares/guard/machine-guard';
 import { routeTarget } from '#/middlewares/guard/route-target';
-import { challengeRefusal, setServiceActor, unauthorized } from '#/middlewares/guard/service-guard';
-import { serviceBurstLimiter } from '#/middlewares/rate-limiter/limiters';
+import { machineBurstLimiter } from '#/middlewares/rate-limiter/limiters';
 import { updateLastSeenAt } from '#/middlewares/update-last-seen';
-import { linkContext, ltiTabClosure } from '#/modules/lti-platform/helpers/context-channel';
+import { linkContext, ltiTabRefusal } from '#/modules/lti-platform/helpers/context-channel';
 import { findLtiChannelTabs, findLtiInstallation } from '#/modules/lti-platform/lti-platform-queries';
 import { bearerChallenge, type ResourceRef } from '#/modules/oauth-server/resources';
 import { bearerJwtFrom, type VerifiedAccessToken, verifyAccessToken } from '#/modules/oauth-server/verify-access-token';
@@ -43,7 +43,7 @@ const contextBindings = async (installationId: string, tenantId: string, ctx: Co
   );
   if (!tab || !linkContext(tab.resourceLink)) return [];
   const archivedChannelIds = await loadArchivedChannelIds(dbCtx, { tenantId, organizationId });
-  if (ltiTabClosure({ link: tab.resourceLink, account: tab.account, installation: tab.installation, archivedChannelIds })) return [];
+  if (ltiTabRefusal({ link: tab.resourceLink, account: tab.account, installation: tab.installation, archivedChannelIds })) return [];
   return [{ channelType, channelId, organizationId, role: hierarchy.getLeastPrivilegedRole(channelType) }];
 };
 
@@ -55,7 +55,7 @@ export const ltiToolGuard = xMiddleware(
     errors: [401],
     security: [{ oauth2: [] }],
     provides: ['actor'],
-    limiters: [serviceBurstLimiter],
+    limiters: [machineBurstLimiter],
     name: 'LTI tool',
     description:
       'Works only with an access token of an installed LTI tool. The request acts as its installation in the LTI contexts where it has a tab that opens, within the scopes an admin granted.',
@@ -76,7 +76,7 @@ export const ltiToolGuard = xMiddleware(
     await setServiceActor(ctx, { ...found.account, bindings: [] }, scopes, proof);
     ctx.set('ltiInstallation', found);
     // The burst limit counts the request before a path it names costs a read
-    return serviceBurstLimiter(ctx, async () => {
+    return machineBurstLimiter(ctx, async () => {
       const bindings = await contextBindings(found.account.id, found.account.tenantId, ctx);
       await setServiceActor(ctx, { ...found.account, bindings }, scopes, proof);
       await next();

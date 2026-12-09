@@ -35,10 +35,10 @@ export interface LensContext {
   defaulted: (path: readonly PropertyKey[], message: string) => void;
 }
 
-/** The entity pair replaces the delta's row conversion; a split or a cross-entity move needs a one-off script. */
+/** The row pair replaces the delta's row conversion; a split or a cross-entity move needs a one-off script. */
 export interface LensCustom {
-  entityForward?: (entity: Record<string, unknown>, ctx: LensContext) => Record<string, unknown>;
-  entityBackward?: (entity: Record<string, unknown>, ctx: LensContext) => Record<string, unknown>;
+  rowForward?: (row: Record<string, unknown>, ctx: LensContext) => Record<string, unknown>;
+  rowBackward?: (row: Record<string, unknown>, ctx: LensContext) => Record<string, unknown>;
   /** Rewrites a mutation's `ops` in `normalizeOps`; runs for a `retype` delta alone. */
   opsConvert?: (ops: Record<string, unknown>) => Record<string, unknown>;
 }

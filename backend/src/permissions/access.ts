@@ -11,7 +11,7 @@ export const membershipActorVars = <B extends ActorBinding>(personId: string, me
   actor: { kind: 'user' as const, id: personId, bindings: memberships, scopes: null },
 });
 
-/** Actor and grants in one object for every check and list read; a share code counts for a visitor alone. */
+/** The actor and its bindings in one object for every check and list read; a share code counts for a visitor alone. */
 export const accessFrom = (ctx: AccessContext): Access<ActorBinding> =>
   ctx.var.actor
     ? {
@@ -21,5 +21,5 @@ export const accessFrom = (ctx: AccessContext): Access<ActorBinding> =>
       }
     : { visitor: true, ...(ctx.var.shareCode && { shareCode: ctx.var.shareCode }) };
 
-/** The access without the access scopes of its API key or access token: the actor's grants alone decide. */
+/** The access without the access scopes of its API key or access token: the actor's bindings alone decide. */
 export const withoutScopes = (access: Access<ActorBinding>): Access<ActorBinding> => ('visitor' in access ? access : { ...access, scopes: null });

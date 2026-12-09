@@ -16,7 +16,7 @@ import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant } from './helpers';
 import { paragraph, seedAttachment } from './yjs-helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 const TOKEN_TTL_MS = 90 * 1000;
 
@@ -52,8 +52,8 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
 
     defineBackendModule({
       name: 'yjs-editable-probe',
-      owner: 'app',
-      scope: ['backend'],
+      maintainer: 'app',
+      packages: ['backend'],
       description: 'Closes one attachment to collaborative editing',
       productEntity: 'attachment',
       yjsEditable: (_ctx, entity) => entity.id !== closedId && entity.name !== closedName,

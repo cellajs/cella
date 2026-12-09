@@ -12,11 +12,11 @@ const generateCategoryToken = (userId: string, category: UnsubscribeCategory) =>
   createHmac('sha256', serviceSecret('UNSUBSCRIBE_SECRET')).update(`${userId}:${category}`, 'utf8').digest('hex');
 
 /** Whether `token` is this user's token for this category; a token for one category never stops another. */
-export const verifyCategoryToken = (userId: string, category: UnsubscribeCategory, token: string) =>
+export const isCategoryToken = (userId: string, category: UnsubscribeCategory, token: string) =>
   safeEqual(token, generateCategoryToken(userId, category));
 
 /** The unsubscribe link for one category: its token is stored nowhere and never expires. */
 export const buildUnsubscribeLink = (userId: string, category: UnsubscribeCategory) => {
   const token = generateCategoryToken(userId, category);
-  return `${appConfig.backendUrl}/notifications/unsubscribe?user=${userId}&category=${category}&token=${token}`;
+  return `${appConfig.apiUrl}/notifications/unsubscribe?user=${userId}&category=${category}&token=${token}`;
 };

@@ -21,7 +21,7 @@ export async function createConnectionOp(ctx: { var: Pick<UserContext['var'], 'd
   const { federation, name, claimValues, idpEntityIds, status, jitProvisioning, logoUrl } = input;
 
   if (!(await loadTenant(tenantId))) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'tenant' } });
-  if (!isFederationConfigured(federation)) throw new AppError(400, 'sso_not_configured', 'error', { meta: { strategy: federation } });
+  if (!isFederationConfigured(federation)) throw new AppError(400, 'sso_not_configured', 'error', { meta: { authMethod: federation } });
   await requireClaimValuesFree(ctx, { federation, claimValues });
 
   const connection = await insertConnection(ctx, {

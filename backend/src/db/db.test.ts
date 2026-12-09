@@ -80,7 +80,7 @@ describe('getAdminDb', () => {
     expect((await app.request('/')).status).toBe(204);
   });
 
-  it('serves the retention job as the jobs worker runs it', async () => {
+  it('serves the retention job as the jobs service runs it', async () => {
     // pg-boss calls a worked handler from a loop the worker starts at boot, outside any request.
     const work = vi.fn<(name: string, handler: () => Promise<void>) => Promise<void>>(async () => {});
     await workDeclared({ work } as never);

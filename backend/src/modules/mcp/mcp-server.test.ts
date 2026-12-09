@@ -8,7 +8,7 @@ import { AppError } from '#/core/error';
 import { createXRoutes, errors, json, xRoute } from '#/core/x-routes';
 import { baseDb } from '#/db/db';
 import { publicGuard } from '#/middlewares/guard';
-import { handleMcpMessage, InsufficientScopeError, type JsonRpcMessage, protocolVersions } from '#/modules/mcp/mcp-server';
+import { answerMcpMessage, InsufficientScopeError, type JsonRpcMessage, protocolVersions } from '#/modules/mcp/mcp-server';
 import { buildMcpTools, type McpToolDescriptor } from '#/modules/mcp/mcp-tools';
 import { createBaseApp } from '#/server';
 import { defaultHook } from '#/utils/default-hook';
@@ -16,14 +16,14 @@ import { defaultHook } from '#/utils/default-hook';
 /** Transport behavior needs no session, only an actor carrying scopes. */
 const contextWith = (scopes: string[] | null) =>
   ({
-    var: { actor: { kind: 'service', scopes }, tenantId: 'tenant-1', organizationId: 'org-1' },
+    var: { actor: { kind: 'service_account', scopes }, tenantId: 'tenant-1', organizationId: 'org-1' },
     req: { url: 'http://localhost/tenant-1/org-1/mcp', header: () => undefined },
     env: undefined,
   }) as unknown as Context<Env>;
 
 const { baseApp } = await import('#/routes');
 const appTools = buildMcpTools(baseApp);
-const handle = (scopes: string[] | null, message: JsonRpcMessage) => handleMcpMessage(contextWith(scopes), message, appTools);
+const handle = (scopes: string[] | null, message: JsonRpcMessage) => answerMcpMessage(contextWith(scopes), message, appTools);
 
 describe('mcp-server', () => {
   it('responds to initialize with protocol version, capabilities, and server info', async () => {
@@ -139,7 +139,7 @@ describe('mcp-server', () => {
         method: 'get',
         path: '/broken',
         xGuard: [publicGuard],
-        xTool: { description: 'Fails', approvalRequired: false, entity: 'attachment' },
+        xMcpTool: { description: 'Fails', approvalRequired: false, entity: 'attachment' },
         summary: 'Broken query',
         responses: { 200: json('ok', z.any()) },
       }),
@@ -147,7 +147,7 @@ describe('mcp-server', () => {
         method: 'get',
         path: '/missing',
         xGuard: [publicGuard],
-        xTool: { description: 'Fails', approvalRequired: false, entity: 'attachment' },
+        xMcpTool: { description: 'Fails', approvalRequired: false, entity: 'attachment' },
         summary: 'Missing thing',
         responses: { 200: json('ok', z.any()), ...errors(404) },
       }),
@@ -164,7 +164,7 @@ describe('mcp-server', () => {
     const failingTools = buildMcpTools(app);
 
     const call = (name: string) =>
-      handleMcpMessage(contextWith(null), { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name } }, failingTools);
+      answerMcpMessage(contextWith(null), { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name } }, failingTools);
 
     it('must not leak SQL or query parameters to the model via a failing query', async () => {
       const res = await call('brokenQueryTool');

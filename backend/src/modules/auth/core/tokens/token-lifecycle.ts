@@ -19,19 +19,19 @@ import {
 } from '#/modules/auth/core/tokens/token-policies';
 import type { InsertTokenModel } from '#/modules/auth/core/tokens/tokens-db';
 import {
-  deleteBoundToken,
   deleteHandoffToken,
   deleteReplacedTokens,
   deleteSessionCodeToken,
+  deleteTokenByCookie,
   deleteUnredeemedLinkToken,
-  findBoundToken,
   findHandoffToken,
   findLinkToken,
+  findTokenByCookie,
   findTokenBySingleUse,
   type HandoffSpend,
   insertHandoffToken,
   insertTokens,
-  type TokenRecord,
+  type TokenModel,
   updateTokenRedeemed,
   updateTokenSpent,
   updateTokenUser,
@@ -42,7 +42,7 @@ import { isExpiredDate } from '#/utils/is-expired-date';
 import { isoDateIn } from '#/utils/iso-date';
 import { TimeSpan } from '#/utils/time-span';
 
-/** Token reads and writes without a caller's transaction run on the base pool, whatever the route's context holds. */
+/** Token reads and writes without a surrounding transaction run on the base pool, whatever the route's context holds. */
 const dbCtx = { var: { db: baseDb } };
 
 /** Draws as many digits as an authenticator code has: the client enters both kinds of code in the same input. */
@@ -62,7 +62,7 @@ export type NewToken = { kind: AddressedTokenKind; email: string } & Partial<
  * Issues tokens; the database holds only the hash of each raw value.
  * @returns Per token, in the given order: the stored row and the raw value.
  */
-export const issueTokens = async (ctx: DbContext, tokens: NewToken[]): Promise<{ token: TokenRecord; rawToken: string }[]> => {
+export const issueTokens = async (ctx: DbContext, tokens: NewToken[]): Promise<{ token: TokenModel; rawToken: string }[]> => {
   if (!tokens.length) return [];
 
   await deleteReplacedTokens(ctx, { tokens });
@@ -105,17 +105,17 @@ export const issueCookieToken = async (ctx: Context<Env>, token: NewToken & { ki
 };
 
 /** Names the expired token by id for an error page to offer a new link, and never by its raw value. */
-const expired = (token: TokenRecord) => new AppError(401, `${token.kind}_expired`, 'warn', { meta: { tokenId: token.id } });
+const expired = (token: TokenModel) => new AppError(401, `${token.kind}_expired`, 'warn', { meta: { tokenId: token.id } });
 
-/** A link redeemed elsewhere or spent logs at `info`: a second click on a mail that did its job ends here. */
-const opened = (kind: LinkTokenKind, token: TokenRecord) => new AppError(401, `${kind}_opened`, 'info', { meta: { tokenId: token.id } });
+/** A link redeemed elsewhere or spent logs at `info`: a second click on an email that did its job ends here. */
+const opened = (kind: LinkTokenKind, token: TokenModel) => new AppError(401, `${kind}_opened`, 'info', { meta: { tokenId: token.id } });
 
 /**
  * Refuses a link this browser does not hold when no browser may redeem it any more.
  * @throws AppError 401 `<kind>_expired` past `expiresAt`: its lifetime, or its single-use window once redeemed.
  * @throws AppError 401 `<kind>_opened` for a redeemed link inside its single-use window.
  */
-export const refuseUnredeemable = (kind: LinkTokenKind, token: TokenRecord) => {
+export const requireRedeemable = (kind: LinkTokenKind, token: TokenModel) => {
   if (isExpiredDate(token.expiresAt)) throw expired(token);
   if (token.redeemedAt) throw opened(kind, token);
 };
@@ -124,7 +124,7 @@ export const refuseUnredeemable = (kind: LinkTokenKind, token: TokenRecord) => {
  * Refuses a link of an account other than the signed-in one, except an invitation without `userId`.
  * Any signed-in account opens such an invitation; only an account holding its address accepts it.
  */
-const refuseOtherAccount = async (ctx: Context<Env>, kind: LinkTokenKind, token: TokenRecord) => {
+const requireSameAccount = async (ctx: Context<Env>, kind: LinkTokenKind, token: TokenModel) => {
   if (!token.userId && kind === 'invitation') return;
 
   const signedIn = await findSession(ctx);
@@ -136,7 +136,7 @@ const refuseOtherAccount = async (ctx: Context<Env>, kind: LinkTokenKind, token:
 };
 
 /** Matches the cookie to this token's id: the kind's cookie may come from another link of the same kind. */
-const heldByThisBrowser = async (ctx: Context<Env>, token: TokenRecord) => {
+const redeemedByThisBrowser = async (ctx: Context<Env>, token: TokenModel) => {
   const cookie = getAuthCookie(ctx, token.kind);
   if (!cookie) return null;
 
@@ -145,41 +145,41 @@ const heldByThisBrowser = async (ctx: Context<Env>, token: TokenRecord) => {
 };
 
 /** Returns the user id for a link issued without an account; a throw rolls the redemption back. */
-type ClaimTokenHolder = (tx: Tx, token: TokenRecord) => Promise<string>;
+type ResolveLinkAccount = (tx: Tx, token: TokenModel) => Promise<string>;
 
 interface RedeemTokenOpts {
   kind: LinkTokenKind;
   /** The raw value in the link's URL; the database holds only its hash. */
   rawToken: string;
   /** For a link issued without an account; runs only in the redemption that wins. */
-  claimHolder?: ClaimTokenHolder;
+  resolveAccount?: ResolveLinkAccount;
 }
 
 /** Refuses a link when redeeming it would; `redeemed` is true when this browser redeemed it before. */
-const checkLinkToken = async (ctx: Context<Env>, kind: LinkTokenKind, rawToken: string) => {
+const readLinkToken = async (ctx: Context<Env>, kind: LinkTokenKind, rawToken: string) => {
   const token = await findLinkToken(dbCtx, { kind, rawToken });
   if (!token) throw new AppError(401, `${kind}_not_found`, 'warn');
 
-  await refuseOtherAccount(ctx, kind, token);
+  await requireSameAccount(ctx, kind, token);
 
   if (token.redeemedAt) {
-    const held = await heldByThisBrowser(ctx, token);
+    const held = await redeemedByThisBrowser(ctx, token);
     if (held) return { token: held, redeemed: true };
   }
 
-  refuseUnredeemable(kind, token);
+  requireRedeemable(kind, token);
   return { token, redeemed: false };
 };
 
 /**
  * Redeems a link token: after the first redemption, only the browser holding its single-use cookie opens the link.
- * @throws AppError 401 `<kind>_not_found`, 401 `<kind>_opened` or `<kind>_expired` ({@link refuseUnredeemable}), 409
- *   `user_mismatch` while signed in to another account, or what `claimHolder` throws.
+ * @throws AppError 401 `<kind>_not_found`, 401 `<kind>_opened` or `<kind>_expired` ({@link requireRedeemable}), 409
+ *   `user_mismatch` while signed in to another account, or what `resolveAccount` throws.
  */
-export const redeemToken = async (ctx: Context<Env>, { kind, rawToken, claimHolder }: RedeemTokenOpts): Promise<TokenRecord> => {
+export const redeemToken = async (ctx: Context<Env>, { kind, rawToken, resolveAccount }: RedeemTokenOpts): Promise<TokenModel> => {
   const { singleUseWindow } = tokenPolicies[kind];
 
-  const { token, redeemed: redeemedBefore } = await checkLinkToken(ctx, kind, rawToken);
+  const { token, redeemed: redeemedBefore } = await readLinkToken(ctx, kind, rawToken);
   if (redeemedBefore) return token;
 
   const singleUse = newHashedToken();
@@ -187,13 +187,13 @@ export const redeemToken = async (ctx: Context<Env>, { kind, rawToken, claimHold
     updateTokenRedeemed(redeemCtx, { id: token.id, singleUseToken: singleUse.hash, expiresAt: isoDateIn(singleUseWindow) });
 
   const redeemed =
-    token.userId || !claimHolder
+    token.userId || !resolveAccount
       ? await redeem(dbCtx)
       : await baseDb.transaction(async (tx) => {
           const txCtx = { var: { db: tx } };
           const won = await redeem(txCtx);
           if (!won) return won;
-          const userId = await claimHolder(tx, won);
+          const userId = await resolveAccount(tx, won);
           return updateTokenUser(txCtx, { id: won.id, userId });
         });
 
@@ -203,7 +203,7 @@ export const redeemToken = async (ctx: Context<Env>, { kind, rawToken, claimHold
   }
 
   // Lost the race: the token is usable only in the browser that won it.
-  const held = await heldByThisBrowser(ctx, token);
+  const held = await redeemedByThisBrowser(ctx, token);
   if (!held) throw opened(kind, token);
   return held;
 };
@@ -213,26 +213,26 @@ export const spendRedeemedLink = (tokenId: string) => updateTokenSpent(dbCtx, { 
 
 /**
  * Deletes the held link at sign-out: the next person at a shared computer can neither confirm nor reopen it.
- * The caller deletes the `<kind>-pending` cookie once every write of the sign-out succeeded.
+ * The handler deletes the `<kind>-held` cookie once every write of the sign-out succeeded.
  */
 export const dropHeldLink = async (ctx: Context<Env>, kind: LinkTokenKind) => {
-  const rawToken = getAuthCookie(ctx, `${kind}-pending`);
+  const rawToken = getAuthCookie(ctx, `${kind}-held`);
   if (rawToken) await deleteUnredeemedLinkToken(dbCtx, { kind, rawToken });
 };
 
-/** How long a link opened on a GET waits in its `<kind>-pending` cookie for confirmation. */
+/** How long a link opened on a GET waits in its `<kind>-held` cookie for confirmation. */
 export const heldLinkLifetime = new TimeSpan(10, 'm');
 
 /**
- * Holds a link on a GET, which redeems nothing (RFC 9110 §9.2.1): a mail scanner fetching the link leaves it unused.
+ * Holds a link on a GET, which redeems nothing (RFC 9110 §9.2.1): an email scanner fetching the link leaves it unused.
  * @returns The token this browser redeemed before, or null once the link is held.
  * @throws What `redeemToken` throws, before anything is held.
  */
-export const holdLinkToken = async (ctx: Context<Env>, kind: HeldLinkKind, rawToken: string): Promise<TokenRecord | null> => {
-  const { token, redeemed } = await checkLinkToken(ctx, kind, rawToken);
+export const holdLinkToken = async (ctx: Context<Env>, kind: HeldLinkKind, rawToken: string): Promise<TokenModel | null> => {
+  const { token, redeemed } = await readLinkToken(ctx, kind, rawToken);
   if (redeemed) return token;
 
-  setAuthCookie(ctx, `${kind}-pending`, rawToken, heldLinkLifetime);
+  setAuthCookie(ctx, `${kind}-held`, rawToken, heldLinkLifetime);
   return null;
 };
 
@@ -241,16 +241,16 @@ export const holdLinkToken = async (ctx: Context<Env>, kind: HeldLinkKind, rawTo
  * @throws AppError 401 `link_not_held` when this browser holds none (the hold lapsed while the page stayed open, or a
  *   sign-out cleared it), whatever state the link is in, else what `redeemToken` throws.
  */
-export const redeemHeldLink = async (ctx: Context<Env>, kind: HeldLinkKind): Promise<TokenRecord> => {
-  const rawToken = getAuthCookie(ctx, `${kind}-pending`);
+export const redeemHeldLink = async (ctx: Context<Env>, kind: HeldLinkKind): Promise<TokenModel> => {
+  const rawToken = getAuthCookie(ctx, `${kind}-held`);
   if (!rawToken) throw new AppError(401, 'link_not_held', 'info');
 
   const token = await redeemToken(ctx, { kind, rawToken });
-  deleteAuthCookie(ctx, `${kind}-pending`);
+  deleteAuthCookie(ctx, `${kind}-held`);
   return token;
 };
 
-/** Marks this browser as the asker of the magic link, in a Lax cookie (`cookie.ts`) the mail's click carries. */
+/** Marks this browser as the asker of the magic link, in a Lax cookie (`cookie.ts`) the email's click carries. */
 export const rememberMagicLinkRequest = (ctx: Context<Env>, tokenId: string) =>
   setAuthCookie(ctx, 'magic-requested', tokenId, tokenPolicies.magic.ttl);
 
@@ -260,9 +260,9 @@ export const isMagicLinkRequestedHere = (ctx: Context<Env>, tokenId: string) => 
 /** Drops this browser's magic-link marker. */
 export const forgetMagicLinkRequest = (ctx: Context<Env>) => deleteAuthCookie(ctx, 'magic-requested');
 
-const findCookieBoundToken = async (ctx: Context<Env>, kind: AddressedTokenKind) => {
+const findCookieToken = async (ctx: Context<Env>, kind: AddressedTokenKind) => {
   const cookie = getAuthCookie(ctx, kind);
-  return cookie ? findBoundToken(dbCtx, { kind, cookie }) : undefined;
+  return cookie ? findTokenByCookie(dbCtx, { kind, cookie }) : undefined;
 };
 
 /**
@@ -270,8 +270,8 @@ const findCookieBoundToken = async (ctx: Context<Env>, kind: AddressedTokenKind)
  * @throws AppError 401 `<kind>_not_found` without a cookie or for a value that names no row, 401 `<kind>_expired` once
  *   expired: one shape for a link and a cookie-carried kind alike.
  */
-export const readBoundToken = async (ctx: Context<Env>, kind: AddressedTokenKind): Promise<TokenRecord> => {
-  const token = await findCookieBoundToken(ctx, kind);
+export const readCookieToken = async (ctx: Context<Env>, kind: AddressedTokenKind): Promise<TokenModel> => {
+  const token = await findCookieToken(ctx, kind);
   if (!token) throw new AppError(401, `${kind}_not_found`, 'warn');
   if (isExpiredDate(token.expiresAt)) throw expired(token);
 
@@ -279,8 +279,8 @@ export const readBoundToken = async (ctx: Context<Env>, kind: AddressedTokenKind
 };
 
 /** The live token this browser's cookie of `kind` names, or null: for a flow that goes on without it. */
-export const findLiveBoundToken = async (ctx: Context<Env>, kind: AddressedTokenKind): Promise<TokenRecord | null> => {
-  const token = await findCookieBoundToken(ctx, kind);
+export const findLiveCookieToken = async (ctx: Context<Env>, kind: AddressedTokenKind): Promise<TokenModel | null> => {
+  const token = await findCookieToken(ctx, kind);
   return token && !isExpiredDate(token.expiresAt) ? token : null;
 };
 
@@ -294,7 +294,7 @@ interface IssueCodeTokenOpts {
 
 /**
  * Issues an emailed code for one session, replacing the session's earlier code of the kind.
- * @returns The stored row and the code, which exists only here and in the mail.
+ * @returns The stored row and the code, which exists only here and in the email.
  */
 export const issueCodeToken = async ({ kind, userId, email, sessionId }: IssueCodeTokenOpts) => {
   const { token, rawToken } = await issueToken(dbCtx, { kind, userId, email, createdBy: userId, sessionId });
@@ -311,9 +311,9 @@ interface SpendCodeTokenOpts {
  * Spends the session's emailed code of `kind` when `code` matches; the caller's rate limiter counts the misses.
  * @returns The spent token, or null for a wrong, expired or never issued code.
  */
-export const spendCodeToken = async (opts: SpendCodeTokenOpts): Promise<TokenRecord | null> => (await deleteSessionCodeToken(dbCtx, opts)) ?? null;
+export const spendCodeToken = async (opts: SpendCodeTokenOpts): Promise<TokenModel | null> => (await deleteSessionCodeToken(dbCtx, opts)) ?? null;
 
-/** With `after-commit` the spend runs in `txCtx` and the caller deletes the cookie once the transaction commits. */
+/** With `after-commit` the spend runs in `txCtx` and the handler deletes the cookie once the transaction commits. */
 type SpendCookieTokenOpts = { deleteCookie: 'now' } | { deleteCookie: 'after-commit'; txCtx?: DbContext };
 
 /**
@@ -326,13 +326,13 @@ export const spendCookieToken = async (
   ctx: Context<Env>,
   kind: AddressedTokenKind,
   opts: SpendCookieTokenOpts = { deleteCookie: 'now' },
-): Promise<TokenRecord | null> => {
+): Promise<TokenModel | null> => {
   const spendCtx = opts.deleteCookie === 'after-commit' ? (opts.txCtx ?? dbCtx) : dbCtx;
   const cookie = getAuthCookie(ctx, kind);
   if (opts.deleteCookie === 'now') deleteAuthCookie(ctx, kind);
   if (!cookie) return null;
 
-  const spent = await deleteBoundToken(spendCtx, { kind, cookie });
+  const spent = await deleteTokenByCookie(spendCtx, { kind, cookie });
   if (!spent || isExpiredDate(spent.expiresAt)) return null;
   if (spent.sessionId && !(await findLiveSession(spendCtx, { id: spent.sessionId }))) return null;
   return spent;
@@ -379,7 +379,7 @@ export const readHandoffToken = async ({ kind, rawToken }: HandoffTokenRef) => l
 
 /**
  * Spends the handoff token and deletes a refused expired one too: of two concurrent requests, exactly one gets the row.
- * @throws AppError 401 `<kind>_not_found` for a value that names no row (never issued, spent, or bound to another
+ * @throws AppError 401 `<kind>_not_found` for a value that names no row (never issued, spent, or tied to another
  *   session or browser), 401 `<kind>_expired`.
  */
 export const spendHandoffToken = async (spend: HandoffSpend & { txCtx?: DbContext }) =>

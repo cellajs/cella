@@ -5,8 +5,8 @@ const ApiKeysCard = lazyNamed(() => import('~/modules/service-accounts/api-keys-
 
 defineFrontendModule({
   name: 'service-accounts',
-  owner: 'cella',
-  scope: ['frontend', 'backend'],
+  maintainer: 'cella',
+  packages: ['frontend', 'backend'],
   description: 'Service accounts and their API keys, managed from organization settings.',
   tools: [
     {

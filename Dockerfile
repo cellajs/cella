@@ -96,13 +96,13 @@ CMD ["node", "--disable-warning=ExperimentalWarning", "dist/main.js"]
 FROM manifests AS cdc-deps
 
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
-    pnpm install --frozen-lockfile --prod --ignore-scripts --filter cdc-worker
+    pnpm install --frozen-lockfile --prod --ignore-scripts --filter cdc
 
 # The bundle inlines backend/src imports, which need the backend's dependencies.
 FROM manifests AS cdc-builder
 
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
-    pnpm install --frozen-lockfile --ignore-scripts --filter cdc-worker... --filter backend...
+    pnpm install --frozen-lockfile --ignore-scripts --filter cdc... --filter backend...
 
 COPY tsconfig.json ./
 COPY cdc/ ./cdc/
@@ -121,7 +121,7 @@ COPY --from=cdc-deps /app/node_modules ./node_modules
 COPY --from=cdc-deps /app/cdc/node_modules ./cdc/node_modules
 
 WORKDIR /app/cdc
-CMD ["node", "dist/cdc-worker.js"]
+CMD ["node", "dist/main.js"]
 
 # =============================================================================
 # yjs: the Yjs relay for collaborative editing
@@ -131,13 +131,13 @@ CMD ["node", "dist/cdc-worker.js"]
 FROM manifests AS yjs-deps
 
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
-    pnpm install --frozen-lockfile --prod --ignore-scripts --filter yjs-worker
+    pnpm install --frozen-lockfile --prod --ignore-scripts --filter yjs-relay
 
 # The bundle inlines backend/src imports, which need the backend's dependencies.
 FROM manifests AS yjs-builder
 
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
-    pnpm install --frozen-lockfile --ignore-scripts --filter yjs-worker... --filter backend...
+    pnpm install --frozen-lockfile --ignore-scripts --filter yjs-relay... --filter backend...
 
 COPY tsconfig.json ./
 COPY yjs/ ./yjs/
@@ -159,4 +159,4 @@ EXPOSE 4002
 
 WORKDIR /app/yjs
 # lib0 probes localStorage at load; without Web Storage it uses its in-memory store and Node 26 prints no warning.
-CMD ["node", "--no-experimental-webstorage", "dist/yjs-worker.js"]
+CMD ["node", "--no-experimental-webstorage", "dist/main.js"]

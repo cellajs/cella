@@ -11,27 +11,27 @@ import {
   organizationConnectionParamSchema,
   updateConnectionBodySchema,
 } from '#/modules/connections/connections-schema';
-import { pageQuerySchema, paginationSchema, tenantOnlyParamSchema, tenantOrgParamSchema } from '#/schemas';
+import { listPageSchema, pageQuerySchema, tenantOnlyParamSchema, tenantOrgParamSchema } from '#/schemas';
 
 export const connectionRoutes = createXRoutes(['connections', 'cella'], {
   listConnections: xRoute({
     method: 'get',
     path: '/',
-    xEnabledBy: { strategy: 'sso' },
+    xEnabledBy: { authMethod: 'sso' },
     xGuard: [userGuard, sysAdminGuard],
     summary: 'Get connections',
     description:
       "The tenant's connections: the institutions whose members sign in to its organization through an SSO federation. System admin access required.",
     request: { params: tenantOnlyParamSchema, query: pageQuerySchema },
     responses: {
-      200: json('Connections', paginationSchema(connectionSchema), { results: [mockConnectionResponse()], totalSize: 1 }),
+      200: json('Connections', listPageSchema(connectionSchema), { results: [mockConnectionResponse()], totalSize: 1 }),
       ...errors(404),
     },
   }),
   createConnection: xRoute({
     method: 'post',
     path: '/',
-    xEnabledBy: { strategy: 'sso' },
+    xEnabledBy: { authMethod: 'sso' },
     xGuard: [userGuard, sysAdminGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Create connection',
@@ -43,7 +43,7 @@ export const connectionRoutes = createXRoutes(['connections', 'cella'], {
   updateConnection: xRoute({
     method: 'patch',
     path: '/{connectionId}',
-    xEnabledBy: { strategy: 'sso' },
+    xEnabledBy: { authMethod: 'sso' },
     xGuard: [userGuard, sysAdminGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Update connection',
@@ -54,7 +54,7 @@ export const connectionRoutes = createXRoutes(['connections', 'cella'], {
   deleteConnection: xRoute({
     method: 'delete',
     path: '/{connectionId}',
-    xEnabledBy: { strategy: 'sso' },
+    xEnabledBy: { authMethod: 'sso' },
     xGuard: [userGuard, sysAdminGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Delete connection',
@@ -70,17 +70,17 @@ export const organizationConnectionRoutes = createXRoutes(['connections', 'cella
   listLtiConnections: xRoute({
     method: 'get',
     path: '/',
-    xEnabledBy: { strategy: 'lti' },
+    xEnabledBy: { authMethod: 'lti' },
     xGuard: [userGuard, tenantGuard, orgGuard],
     summary: 'Get LTI connections',
     description: "The LTI platforms the app is registered at for the organization's tenant. Requires permission to update the organization.",
     request: { params: tenantOrgParamSchema, query: pageQuerySchema },
-    responses: { 200: json('LTI connections', paginationSchema(connectionSchema), { results: [mockLtiConnectionResponse()], totalSize: 1 }) },
+    responses: { 200: json('LTI connections', listPageSchema(connectionSchema), { results: [mockLtiConnectionResponse()], totalSize: 1 }) },
   }),
   createLtiRegistrationLink: xRoute({
     method: 'post',
     path: '/~create-lti-registration-link',
-    xEnabledBy: { strategy: 'lti' },
+    xEnabledBy: { authMethod: 'lti' },
     xGuard: [userGuard, tenantGuard, orgGuard, stepUpFactorGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Create LTI registration link',
@@ -89,7 +89,7 @@ export const organizationConnectionRoutes = createXRoutes(['connections', 'cella
     request: { params: tenantOrgParamSchema },
     responses: {
       200: json('Registration link', ltiRegistrationLinkSchema, {
-        url: `${appConfig.backendAuthUrl}/lti/register?link=example-registration-link`,
+        url: `${appConfig.apiAuthUrl}/lti/register?link=example-registration-link`,
         expiresAt: '2026-11-18T13:00:00.000Z',
       }),
     },
@@ -97,7 +97,7 @@ export const organizationConnectionRoutes = createXRoutes(['connections', 'cella
   deleteLtiConnection: xRoute({
     method: 'delete',
     path: '/{connectionId}',
-    xEnabledBy: { strategy: 'lti' },
+    xEnabledBy: { authMethod: 'lti' },
     xGuard: [userGuard, tenantGuard, orgGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Delete LTI connection',

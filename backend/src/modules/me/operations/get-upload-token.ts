@@ -4,7 +4,7 @@ import { checkAccessPerRow, isSwitchOn, rowToCheckFrom } from 'shared';
 import { isSystemUploadTemplate, maxFilesPerUpload, systemUploadPrefix, uploadStorage } from 'shared/upload-visibility';
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { tenantRead } from '#/db/tenant-context';
+import { tenantRead } from '#/db/tenant-transaction';
 import { env } from '#/env';
 import { signedUploadParams } from '#/lib/transloadit';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';

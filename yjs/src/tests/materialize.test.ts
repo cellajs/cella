@@ -1,13 +1,13 @@
 import { appConfig } from 'shared';
 import { buildYjsSeed } from 'shared/documents/yjs-seed';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { postMaterialize, stateToBlocksJsonOrNull } from '../sync/materialize';
-import { mockScope } from './helpers';
+import { postMaterialize, stateToBlocksJsonOrNull } from '../collab/materialize';
+import { mockDocRef } from './helpers';
 
 const seedState = (description: string | null) =>
   buildYjsSeed({ entityType: 'attachment', entityId: '00000000-0000-7000-8000-000000005eed' }, description).state;
 
-const ctx = mockScope();
+const ctx = mockDocRef();
 
 const description = JSON.stringify([
   { id: 'b1', type: 'paragraph', props: {}, content: [{ type: 'text', text: 'hello', styles: {} }], children: [] },
@@ -34,7 +34,7 @@ describe('postMaterialize', () => {
     expect(result).toBe('ok');
     const [url, init] = fetchMock.mock.calls[0];
     expect(String(url)).toBe(`http://localhost:${appConfig.services.backend.internalPort}/internal/yjs/materialize`);
-    expect(String(url).startsWith(appConfig.backendUrl)).toBe(false);
+    expect(String(url).startsWith(appConfig.apiUrl)).toBe(false);
     expect(init.headers['x-yjs-relay-secret']).toBe('test-yjs-relay-secret-for-unit-tests');
     expect(init.headers).not.toHaveProperty('x-yjs-secret');
     expect(JSON.parse(init.body)).toMatchObject({
@@ -42,7 +42,7 @@ describe('postMaterialize', () => {
       entityId: ctx.entityId,
       tenantId: ctx.tenantId,
       editors: ['user-1'],
-      serverRowIds: [41],
+      outsideWriteIds: [41],
     });
   });
 
@@ -52,7 +52,7 @@ describe('postMaterialize', () => {
       // A proxy in front of the listener answers its own 413, with no problem body.
       [413, null, 'too-large'],
       [400, { type: 'nested_too_deep' }, 'too-deep'],
-      // Another rejected body, an editor who lost access, an outside write the merge lacks, an outage.
+      // Another refused body, an editor who lost access, an outside write the merge lacks, an outage.
       [400, { type: 'invalid_request' }, 'retry'],
       [400, null, 'retry'],
       [401, { type: 'unauthorized' }, 'retry'],

@@ -8,8 +8,8 @@ const BundlesCard = lazyNamed(() => import('~/modules/bundle/on-demand/bundles-c
 
 defineFrontendModule({
   name: 'bundles',
-  owner: 'cella',
-  scope: ['frontend', 'backend'],
+  maintainer: 'cella',
+  packages: ['frontend', 'backend'],
   description:
     'Exports: the dialog that runs one, as a zip the browser saves or as a stored export the server packs with its files, and the card that lists stored ones.',
   // A notification about a stored export opens the card that lists it

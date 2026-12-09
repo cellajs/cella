@@ -3,7 +3,7 @@ import { env } from '#/env';
 import { ltiNrps, ltiPlatformConfigurationMember } from '#/lib/lti-vocabulary';
 import { type LtiReleasableField, ltiReleasableFields } from '#/modules/lti-platform/lti-installations-db';
 
-/** The platform's own LTI routes, as paths under the issuer; the OAuth worker serves them beside the provider. */
+/** The platform's own LTI routes, as paths under the issuer; the OAuth service serves them beside the provider. */
 export const ltiIssuerPaths = {
   configuration: '/lti/openid-configuration',
   registration: '/lti/register',

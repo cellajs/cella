@@ -57,7 +57,7 @@ export const createLtiAccount = async (ctx: DbContext, { connection, person, sig
       subject: sub,
       email: ltiKeptEmail(person),
       connectionId: connection.id,
-      verifiedAt: signedInAt ?? null,
+      provenAt: signedInAt ?? null,
       lastSignInAt: signedInAt ?? null,
     },
   });

@@ -2,7 +2,7 @@
 breaking: true
 clientCacheBump: false
 caughtBy: nothing
-grep: isSystemAdmin, withoutSystemAdmin, asMember, everyRow, findSystemPowerHolders, systemPowerSql, createSystemAdminUser, /system/organizations
+grep: isSystemAdmin, withoutSystemAdmin, asMember, everyRow, findSystemPowerHolders, systemPowerWhere, createSystemAdminUser, /system/organizations
 ---
 
 # A system admin acts in a tenant only as a member, after a join
@@ -10,7 +10,7 @@ grep: isSystemAdmin, withoutSystemAdmin, asMember, everyRow, findSystemPowerHold
 The system role no longer reaches a tenant's content: a system admin joins an organization from the tenants table and
 is its admin until they leave. App code that gives a system admin access inside a tenant drops that branch:
 `ctx.var.isSystemAdmin` in a tenant route, `isSystemAdmin` in an `Access` or passed to `userAccess`,
-`withoutSystemAdmin`, `useCan({ asMember })`, `findSystemPowerHolders`, `systemPowerSql` and `ChannelReadGrants.everyRow`.
+`withoutSystemAdmin`, `useCan({ asMember })`, `findSystemPowerHolders`, `systemPowerWhere` and `ChannelReadGrants.everyRow`.
 The system organizations table and its route `/system/organizations` go, and the four connection operations take the
 tenant id.
 
@@ -36,7 +36,7 @@ No script: manual.
 
 1. Before the deploy, each system admin who works in an organization they are no member of adds themselves in the system organizations table's "Your role" column, which the upgrade removes; after it, the Join button in the tenants table does this.
 2. Delete each backend branch that gives a system admin access inside a tenant: a read of `ctx.var.isSystemAdmin` in a tenant route or query, `isSystemAdmin` in an `Access`, `withoutSystemAdmin(access)` (pass `accessFrom(ctx)`), `ChannelReadGrants.everyRow`. In raak: `collection-scope.ts`, `channel-collection-scope.ts`, `project-queries.ts`, `get-projects.ts`, `workspace-queries.ts`, `get-workspaces.ts`.
-3. An app job, mail or push that read `findSystemPowerHolders` or `systemPowerSql` to reach a system admin outside their memberships reads the memberships alone.
+3. An app job, email or push that read `findSystemPowerHolders` or `systemPowerWhere` to reach a system admin outside their memberships reads the memberships alone.
 4. `useCan({ asMember: true })` becomes `useCan()`, and `userAccess` takes no `isSystemAdmin`. In raak: `task-update-form.tsx`, `label-description-form.tsx`.
 5. Columns the app added to the system organizations table move to the tenants table (`frontend/src/modules/tenants/table/`): `OrganizationRow`, `organizationsRouteSearchParamsSchema`, `fetchOrganizationsForExport`, `openUpdateOrganizationSheet` and the organization list's `kind` filter are gone. A "Your role" column on an app's own channel table (`useChangeEntityRoleMutation`) adds the caller only where they are a member of the organization.
 6. An app that keeps its own `cella/screenshots.ts` or `cella/a11y.ts` points its `/system/organizations` entries at `/system/tenants`.

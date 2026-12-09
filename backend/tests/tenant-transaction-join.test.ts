@@ -3,7 +3,7 @@ import { nanoidTenant } from 'shared/utils/nanoid';
 import { describe, expect, it } from 'vitest';
 import type { ActorContext } from '#/core/context';
 import { baseDb, type DbOrTx } from '#/db/db';
-import { tenantContext, tenantContextById, tenantRead, tenantReadById } from '#/db/tenant-context';
+import { tenantRead, tenantReadById, tenantWrite, tenantWriteById } from '#/db/tenant-transaction';
 import { writeTransaction } from '#/db/write-transaction';
 
 // requestTransaction reads only `var.db` and `var.tenantId`; the rest of a request context is absent (test mock).
@@ -28,10 +28,10 @@ const includeDeletedSetting = async (db: DbOrTx) => {
 describe('joining an open tenant transaction', () => {
   it('runs a same-tenant read or write on the open connection', async () => {
     const tenantId = nanoidTenant();
-    await tenantContextById(tenantId, async (outerTx) => {
+    await tenantWriteById(tenantId, async (outerTx) => {
       const outerPid = await backendPid(outerTx);
       const ctx = ctxWith(outerTx, tenantId);
-      await tenantContext(ctx, async (txCtx) => {
+      await tenantWrite(ctx, async (txCtx) => {
         expect(await backendPid(txCtx.var.db)).toBe(outerPid);
       });
       await tenantRead(ctx, async (readCtx) => {
@@ -42,13 +42,13 @@ describe('joining an open tenant transaction', () => {
 
   it('refuses a request for another tenant, and a write inside a read-only transaction', async () => {
     const tenantId = nanoidTenant();
-    await tenantContextById(tenantId, async (outerTx) => {
+    await tenantWriteById(tenantId, async (outerTx) => {
       const foreign = ctxWith(outerTx, nanoidTenant());
-      await expect(tenantContext(foreign, async () => {})).rejects.toThrow('another tenant');
+      await expect(tenantWrite(foreign, async () => {})).rejects.toThrow('another tenant');
     });
     await tenantReadById(tenantId, async (outerTx) => {
       const ctx = ctxWith(outerTx, tenantId);
-      await expect(tenantContext(ctx, async () => {})).rejects.toThrow('read only');
+      await expect(tenantWrite(ctx, async () => {})).rejects.toThrow('read only');
       // The refusals left the outer transaction usable.
       expect(await includeDeletedSetting(outerTx)).toBe('false');
     });
@@ -58,13 +58,13 @@ describe('joining an open tenant transaction', () => {
     const tenantId = nanoidTenant();
     await writeTransaction({ var: { db: baseDb } }, async ({ var: { db } }) => {
       await expect(tenantRead(ctxWith(db, tenantId), async () => {})).rejects.toThrow('no tenant helper opened');
-      await expect(tenantContext(ctxWith(db, tenantId), async () => {})).rejects.toThrow('no tenant helper opened');
+      await expect(tenantWrite(ctxWith(db, tenantId), async () => {})).rejects.toThrow('no tenant helper opened');
     });
   });
 
   it('sets app.include_deleted for the savepoint alone, on return and on a throw', async () => {
     const tenantId = nanoidTenant();
-    await tenantContextById(tenantId, async (outerTx) => {
+    await tenantWriteById(tenantId, async (outerTx) => {
       const ctx = ctxWith(outerTx, tenantId);
       expect(await includeDeletedSetting(outerTx)).toBe('false');
 

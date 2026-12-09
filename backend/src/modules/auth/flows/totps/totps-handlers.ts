@@ -45,7 +45,7 @@ app.openapi(authTotpsRoutes.createTotp, async (ctx) => {
   if (await findTotp(ctx, { userId: user.id })) throw new AppError(409, 'resource_already_exists', 'warn');
 
   const pendingSecret = getAuthCookie(ctx, 'totp-challenge');
-  if (!pendingSecret) throw new AppError(400, 'invalid_credentials', 'warn');
+  if (!pendingSecret) throw new AppError(400, 'invalid_proof', 'warn');
 
   // The confirming code's step is stored with the secret: the same code cannot also answer a second factor.
   const lastUsedStep = await verifyTotp({ user, code, pendingSecret });
@@ -68,7 +68,7 @@ app.openapi(authTotpsRoutes.deleteTotp, async (ctx) => {
   // With MFA on, the delete rolls back: the authenticator app stays until MFA is turned off.
   const deleted = await mfaFactorRules.removeFactor(user.id, (txCtx) => deleteTotp(txCtx, { userId: user.id }));
 
-  // Without an authenticator app the answer is 204 as well, but only a deletion mails the user.
+  // Without an authenticator app the answer is 204 as well, but only a deletion emails the user.
   if (deleted) {
     sendAccountSecurityEmail(user, 'totp-deleted');
     await recordSecurityEvent('auth.factor_removed', {
@@ -82,7 +82,7 @@ app.openapi(authTotpsRoutes.deleteTotp, async (ctx) => {
 });
 
 app.openapi(authTotpsRoutes.signInWithTotp, async (ctx) => {
-  await completeMfaChallenge(ctx, { strategy: 'totp', code: ctx.req.valid('json').code });
+  await completeMfaChallenge(ctx, { factor: 'totp', code: ctx.req.valid('json').code });
 
   return ctx.body(null, 204);
 });

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { asc, eq, sql } from 'drizzle-orm';
 import pg from 'pg';
 import { batchDeleteAttachments, updateAttachment } from 'sdk';
-import { appConfig, type YjsDocScope } from 'shared';
+import { appConfig, type YjsDocRef } from 'shared';
 import { yjsFragmentName } from 'shared/documents/yjs-protocol';
 import { buildYjsSeed } from 'shared/documents/yjs-seed';
 import { testDatabaseUrl } from 'shared/testing/test-db';
@@ -33,7 +33,7 @@ import { setTestConfig } from './test-utils';
 const seedState = (description: string | null) =>
   buildYjsSeed({ entityType: 'attachment', entityId: '00000000-0000-7000-8000-000000005eed' }, description).state;
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 /** A paragraph under a fixed id: a write that keeps the id keeps the block's elements. */
 const block = (id: string, text: string) => ({ id, type: 'paragraph', props: {}, content: [{ type: 'text', text, styles: {} }], children: [] });
@@ -55,7 +55,7 @@ const blockGroups = (state: Uint8Array) => {
 };
 
 /**
- * An outside write appends a server-origin update in the writing transaction; only a deletion retires the document.
+ * An outside write appends its update in the writing transaction; only a deletion retires the document.
  * The Yjs tables sit under RLS: rows are arranged and read on the admin connection.
  */
 describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', async () => {
@@ -89,20 +89,20 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
       await adminDb.delete(yjsDocumentsTable).where(eq(yjsDocumentsTable.entityId, attachment.id));
       await attachment.remove();
     });
-    const scope: YjsDocScope = {
+    const doc: YjsDocRef = {
       entityType: 'attachment',
       entityId: attachment.id,
       tenantId: tenant.tenantId,
       organizationId: tenant.organization.id,
     };
-    if (!seeded) return { attachment, scope, generation: '', seed: new Uint8Array() };
+    if (!seeded) return { attachment, doc, generation: '', seed: new Uint8Array() };
     // Each seed is a history of its own: an update that extends the document is diffed against this seed.
     const seed = seedState(initial);
     const [row] = await adminDb
       .insert(yjsDocumentsTable)
-      .values({ ...scope, state: Buffer.from(seed) })
+      .values({ ...doc, state: Buffer.from(seed) })
       .returning({ generation: yjsDocumentsTable.generation });
-    return { attachment, scope, generation: row.generation, seed };
+    return { attachment, doc, generation: row.generation, seed };
   };
 
   const stored = async (entityId: string) => {
@@ -161,12 +161,12 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
   };
 
   /** Appends a client's update like the relay's storage does, and holds it uncommitted until released. */
-  const holdAppend = async (scope: YjsDocScope, update: Uint8Array, generation: string) => {
+  const holdAppend = async (doc: YjsDocRef, update: Uint8Array, generation: string) => {
     const appended = Promise.withResolvers<void>();
     const released = Promise.withResolvers<void>();
     const done = baseDb.transaction(async (tx) => {
-      await tx.execute(sql`SELECT set_config('app.tenant_id', ${scope.tenantId}, true)`);
-      const result = await appendYjsUpdate({ var: { db: tx } }, { doc: scope, update, userId: tenant.user.id, generation, notify: false });
+      await tx.execute(sql`SELECT set_config('app.tenant_id', ${doc.tenantId}, true)`);
+      const result = await appendYjsUpdate({ var: { db: tx } }, { doc, update, userId: tenant.user.id, generation, notify: false });
       appended.resolve();
       await released.promise;
       return result;
@@ -183,7 +183,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
     expect(await stored(attachment.id)).toEqual({ generation: null, rows: [], state: null });
   });
 
-  it('turns a write into one server-origin update of the live document, announced at commit, under the same generation (2, 8)', async () => {
+  it('turns a write into one update of the live document, announced at commit, under the same generation (2, 8)', async () => {
     const { attachment, generation } = await arrange(description(block('a', 'original'), block('b', 'kept')));
     const written = description(block('a', 'rewritten elsewhere'), block('b', 'kept'));
     const { response } = await put(attachment.id, written);
@@ -250,18 +250,18 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
 
   it('overwrites an earlier edit where the write differs, and keeps an edit committed after its read (6)', async () => {
     const two = [block('one', 'Status: draft'), block('two', 'Could you have a look?')];
-    const { attachment, scope, generation, seed } = await arrange(description(...two));
+    const { attachment, doc, generation, seed } = await arrange(description(...two));
 
     // A client edit the relay logged before the write, in the block the write changes.
     const reviewed = description(block('one', 'Status: review'), two[1]);
     const earlier = descriptionToUpdate(seed, reviewed)!;
-    await adminDb.insert(yjsUpdatesTable).values({ ...scope, userId: tenant.user.id, payload: Buffer.from(earlier) });
+    await adminDb.insert(yjsUpdatesTable).values({ ...doc, userId: tenant.user.id, payload: Buffer.from(earlier) });
     // A client edit in the other block, which the relay appends during the write and commits after the write's read.
     const later = descriptionToUpdate(
       mergeState(seed, [earlier]),
       description(block('one', 'Status: review'), block('two', 'Could you have a look? Again')),
     )!;
-    const append = await holdAppend(scope, later, generation);
+    const append = await holdAppend(doc, later, generation);
 
     const { response } = await put(attachment.id, description(block('one', 'Status: done'), two[1]));
     expect(response.status).toBe(200);
@@ -294,22 +294,22 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
   it('must not record a write that left the description alone, though a materialization changed it after the write read the row', async () => {
     // Runs for a rename and for a write of the unchanged name, which changes nothing.
     for (const renamed of [true, false]) {
-      const { attachment, scope, seed } = await arrange(description(block('one', 'Status: draft')));
+      const { attachment, doc, seed } = await arrange(description(block('one', 'Status: draft')));
       const [{ name }] = await adminDb.select({ name: attachmentsTable.name }).from(attachmentsTable).where(eq(attachmentsTable.id, attachment.id));
       // A client edit, which the relay's materialization merges.
       const typed = description(block('one', 'Status: typed'));
       const merged = descriptionToUpdate(seed, typed)!;
-      await adminDb.insert(yjsUpdatesTable).values({ ...scope, userId: tenant.user.id, payload: Buffer.from(merged) });
+      await adminDb.insert(yjsUpdatesTable).values({ ...doc, userId: tenant.user.id, payload: Buffer.from(merged) });
 
       // The materialization queues on the row first; the write reads the old description and queues second.
       const holder = await holdAttachmentRow(attachment.id);
-      const materialized = materializeDescriptionOp({ ...scope, description: typed, editors: [tenant.user.id], serverRowIds: [] });
+      const materialized = materializeDescriptionOp({ ...doc, description: typed, editors: [tenant.user.id], outsideWriteIds: [] });
       await lockWaiters(1);
       const write = putName(attachment.id, renamed ? `${name} renamed` : name);
       await lockWaiters(2);
       // A client edit the materialization does not hold, logged before the write takes the row.
       const later = descriptionToUpdate(mergeState(seed, [merged]), description(block('one', 'Status: typed, and more')))!;
-      await adminDb.insert(yjsUpdatesTable).values({ ...scope, userId: tenant.user.id, payload: Buffer.from(later) });
+      await adminDb.insert(yjsUpdatesTable).values({ ...doc, userId: tenant.user.id, payload: Buffer.from(later) });
       holder.release();
       await holder.done;
       await materialized;
@@ -338,12 +338,12 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
   });
 
   it("records nothing for the relay's own write (10)", async () => {
-    const { attachment, scope, generation } = await arrange(description(block('a', 'original')));
+    const { attachment, doc, generation } = await arrange(description(block('a', 'original')));
     await materializeDescriptionOp({
-      ...scope,
+      ...doc,
       description: description(block('a', 'written by the relay')),
       editors: [tenant.user.id],
-      serverRowIds: [],
+      outsideWriteIds: [],
     });
     expect((await attachment.read())?.description).toContain('written by the relay');
     expect(await stored(attachment.id)).toMatchObject({ generation, rows: [] });
@@ -354,7 +354,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
     const sibling = await arrange(description(block('a', 'sibling')));
     const context = await toolContext();
     // A materializer that writes a second row of its type, e.g. an app op moving a pin off a sibling.
-    await yjsMaterializeWindow.run({ entityId: relayed.attachment.id, serverRowIds: [] }, async () => {
+    await yjsMaterializeWindow.run({ entityId: relayed.attachment.id, outsideWriteIds: [] }, async () => {
       await updateAttachmentOp(context, sibling.attachment.id, {
         ops: { description: description(block('a', 'sibling written')) },
         stx: mockStxFor(),

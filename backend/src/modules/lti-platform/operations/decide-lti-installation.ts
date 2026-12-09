@@ -9,10 +9,10 @@ import type { LtiReleasableField } from '#/modules/lti-platform/lti-installation
 import {
   approveLtiInstallation,
   deleteTenantLtiRegistration,
-  type LtiInstallationGrants,
   type LtiInstallationRecord,
   lockLtiInstallation,
-  updateLtiInstallationGrant,
+  type UpdateLtiInstallationInput,
+  updateLtiInstallation,
 } from '#/modules/lti-platform/lti-platform-queries';
 import { toLtiInstallation } from '#/modules/lti-platform/operations/get-lti-installations';
 import { getManagedServiceAccount } from '#/modules/service-accounts/operations/get-managed-service-account';
@@ -88,7 +88,7 @@ const changedValues = <T>(next: T[] | undefined, stored: T[]) => {
  *   of the tenant, 409 `lti_installation_not_approved` while it waits for an approval, and what
  *   `getManagedServiceAccount` throws.
  */
-export async function updateLtiInstallationOp(ctx: UserContext, id: string, changes: LtiInstallationGrants) {
+export async function updateLtiInstallationOp(ctx: UserContext, id: string, changes: UpdateLtiInstallationInput) {
   const { tenantId } = ctx.var;
   await getManagedServiceAccount(ctx, id);
 
@@ -105,7 +105,7 @@ export async function updateLtiInstallationOp(ctx: UserContext, id: string, chan
       channelTypes: changedValues(changes.channelTypes, found.installation.channelTypes),
     };
     if (!grants.releasedFields && !grants.grantedScopes && !grants.channelTypes) return found;
-    const written = await updateLtiInstallationGrant(txCtx, { id, ...grants, by: ctx.var.actor.id });
+    const written = await updateLtiInstallation(txCtx, { id, ...grants, by: ctx.var.actor.id });
     return { ...found, installation: { ...found.installation, ...written } };
   });
 

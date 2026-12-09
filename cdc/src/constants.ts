@@ -17,7 +17,7 @@ export const resourceLimits = {
   },
 
   /** Reading again after a failed flush or subscription. */
-  reread: {
+  readAgain: {
     /**
      * The wait before each read after a failure, by failures in a row; the last one repeats.
      * The first is short: a deploy hands the slot over within a second.
@@ -39,7 +39,7 @@ export const resourceLimits = {
     requestPollMs: 5000,
   },
 
-  /** Limits Postgres applies to every session of the worker's pool. */
+  /** Limits Postgres applies to every session of CDC's pool. */
   database: { lockMs: 10_000, statementMs: 60_000, idleInTransactionMs: 30_000 },
 
   buffers: {
@@ -51,19 +51,19 @@ export const resourceLimits = {
      * The most changes of a source transaction CDC holds, buffering it whole until its commit at about 2 KB a change.
      * A larger one is discarded where it passes this, and the books are rebuilt at its commit.
      */
-    maxTransactionEvents: 100_000,
+    maxTransactionChanges: 100_000,
   },
 
   health: {
     /** CDC reports unhealthy once the API is away this long: an outage of sync, not a restart. */
     apiAwayUnhealthyMs: 5 * 60e3,
-    /** CDC reports unhealthy once it has reread this long without getting past a failure of any kind. */
-    rereadUnhealthyMs: 10 * 60e3,
-    /** Slot lag from which the worker reports degraded: it is behind, and the WAL still holds everything. */
+    /** CDC reports unhealthy once it has read again this long without getting past a failure of any kind. */
+    stuckUnhealthyMs: 10 * 60e3,
+    /** Slot lag from which CDC reports degraded: it is behind, and the WAL still holds everything. */
     walLagDegradedBytes: 50 * 1024 * 1024,
     walLagWarnBytes: 1 * 1024 * 1024 * 1024,
     /**
-     * Slot lag from which CDC reports unhealthy, and drops its slot once also stalled for `rereadUnhealthyMs`.
+     * Slot lag from which CDC reports unhealthy, and drops its slot once also stuck for `stuckUnhealthyMs`.
      * Far below the database volume (`general.database` in `cella/infra/description.yml`).
      */
     walLagUnhealthyBytes: 2 * 1024 * 1024 * 1024,

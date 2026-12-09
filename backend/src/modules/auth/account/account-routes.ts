@@ -3,7 +3,7 @@ import { stepUpGuard, sysAdminGuard, userGuard } from '#/middlewares/guard';
 import { bulkPointsLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
 import {
   factorRemovedSchema,
-  meAuthDataSchema,
+  meAuthSchema,
   recoverableFactorParamSchema,
   sessionsRevokedSchema,
   toggleMfaBodySchema,
@@ -21,7 +21,7 @@ export const authAccountRoutes = createXRoutes(['auth', 'cella'], {
     xAnonymous: true,
     summary: 'Get auth data',
     description: 'Returns authentication related data of current user, including sessions, passkeys, TOTP and the enabled sign-in providers.',
-    responses: { 200: json('Sign-in methods and sessions', meAuthDataSchema) },
+    responses: { 200: json('Sign-in methods and sessions', meAuthSchema) },
   }),
   revokeMySessions: xRoute({
     method: 'post',
@@ -51,7 +51,7 @@ export const authAccountRoutes = createXRoutes(['auth', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Sign a user out everywhere',
     description:
-      'Ends every session of the user and every app they consented to, for a person locked out or whose account is compromised. The rows stay revoked for their sessions list, every stream bound to them closes, and the person is mailed. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.',
+      'Ends every session of the user and every app they consented to, for a person locked out or whose account is compromised. The rows stay revoked for their sessions list, every stream they hold closes, and the person is emailed. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.',
     request: { params: userIdParamSchema },
     responses: { 200: json('Sessions ended', sessionsRevokedSchema), ...errors(404) },
   }),
@@ -62,7 +62,7 @@ export const authAccountRoutes = createXRoutes(['auth', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: "Remove a user's lost factor",
     description:
-      'Removes every passkey, or the authenticator app, of the user, for a person who lost them. When MFA is on and a required method is now gone, MFA turns off. The person is mailed about the removal, and about MFA when it turned off. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.',
+      'Removes every passkey, or the authenticator app, of the user, for a person who lost them. When MFA is on and a required method is now gone, MFA turns off. The person is emailed about the removal, and about MFA when it turned off. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.',
     request: { params: recoverableFactorParamSchema },
     responses: { 200: json('Factor removed', factorRemovedSchema), ...errors(404) },
   }),

@@ -70,7 +70,7 @@ if (!check('the API is a path under the app origin', new URL(api).pathname !== '
 let stack = null;
 const logPath = join(OUT, 'dev-stack.log');
 const stop = () => {
-  // The stack runs in its own process group: backend, workers and the frontend server go down together
+  // The stack runs in its own process group: the API, its services and the frontend server go down together
   if (!stack?.pid) return;
   try {
     process.kill(-stack.pid, 'SIGTERM');

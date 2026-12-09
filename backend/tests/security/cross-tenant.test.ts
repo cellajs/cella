@@ -15,7 +15,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 // `tenantGuard` must refuse an authenticated user on another tenant's path.
 describe('Cross-tenant API isolation', async () => {
@@ -137,7 +137,7 @@ describe('Cross-tenant API isolation', async () => {
       });
       expect(response.status).toBe(200);
       const result = data as PresignAttachmentUrlsResponse;
-      expect(result.rejectedIds).toEqual([]);
+      expect(result.refusedIds).toEqual([]);
       expect(result.results).toHaveLength(1);
       expect(result.results[0]?.url).toContain(storedKey);
     });
@@ -161,7 +161,7 @@ describe('Cross-tenant API isolation', async () => {
       expect(response.status).toBe(200);
       const result = data as PresignAttachmentUrlsResponse;
       expect(result.results).toEqual([]);
-      expect(result.rejectedIds).toEqual([presignAttachmentId]);
+      expect(result.refusedIds).toEqual([presignAttachmentId]);
     });
   });
 });

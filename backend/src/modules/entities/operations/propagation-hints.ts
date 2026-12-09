@@ -1,7 +1,7 @@
 import { appConfig } from 'shared';
 import type { UserContext } from '#/core/context';
-import { tenantRead } from '#/db/tenant-context';
-import { findChangedEntityDeltaIds } from '#/modules/entities/entities-queries';
+import { tenantRead } from '#/db/tenant-transaction';
+import { findRangeIds } from '#/modules/entities/entities-queries';
 import { listedProductsWhere } from '#/permissions/readable-rows';
 import type { CatchupOrganizationSummary, CatchupView, StreamCatchupResponse } from '#/schemas';
 import { getEntityTable } from '#/tables';
@@ -29,7 +29,7 @@ export async function buildPropagationHints(
     cursorFor.set(key, Math.min(cursorFor.get(key) ?? Number.POSITIVE_INFINITY, cursor));
   }
 
-  for (const [organizationId, scope] of Object.entries(organizations)) {
+  for (const [organizationId, summary] of Object.entries(organizations)) {
     const hints: CatchupOrganizationSummary['propagation'] = [];
     const frontiers = orgCounters.get(organizationId)?.frontiers ?? {};
 
@@ -44,7 +44,7 @@ export async function buildPropagationHints(
       const { updatedIds, deletedIds, untilSeq } = await tenantRead(
         ctx,
         (readCtx) =>
-          findChangedEntityDeltaIds(readCtx, {
+          findRangeIds(readCtx, {
             entityType: embeddedProductType,
             afterSeq: clientCursor,
             readWhere: listedProductsWhere(readCtx, getEntityTable(embeddedProductType)),
@@ -59,6 +59,6 @@ export async function buildPropagationHints(
       else hints.push({ embeddedProductType, update: updatedIds, remove: deletedIds, untilSeq });
     }
 
-    if (hints.length > 0) scope.propagation = hints;
+    if (hints.length > 0) summary.propagation = hints;
   }
 }

@@ -13,7 +13,7 @@ import { clearSecurityTestData, createTestTenant } from './security/helpers';
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 type Page = { results: unknown[]; totalSize: number };
 

@@ -14,7 +14,7 @@ export const durationText = (lng: string, seconds: number) => {
   return spanText(lng, spans.find(({ value }) => Number.isInteger(value)) ?? new TimeSpan(seconds, 's'));
 };
 
-/** "This link expires in 15 minutes.", from the link kind's token policy: the mail and the token cannot disagree. */
+/** "This link expires in 15 minutes.", from the link kind's token policy: the email and the token cannot disagree. */
 export const linkExpiresText = (lng: string, kind: LinkTokenKind) =>
   i18n.t('backend:email.link_expires', { lng, duration: spanText(lng, tokenPolicies[kind].ttl), ...plainText });
 
@@ -22,14 +22,14 @@ export const linkExpiresText = (lng: string, kind: LinkTokenKind) =>
 export const invitePreviewText = (lng: string) =>
   i18n.t('backend:email.invite_preview', { lng, duration: spanText(lng, tokenPolicies.invitation.ttl), ...plainText });
 
-/** Key suffix naming the organization beside a channel; a mail about an organization passes no `organizationName`. */
+/** Key suffix naming the organization beside a channel; an email about an organization passes no `organizationName`. */
 export const organizationScope = (organizationName?: string) => (organizationName ? '_in_organization' : '');
 
-/** Translated HTML telling a reader what to do when the mail was not their doing. */
+/** Translated HTML telling a reader what to do when the email was not their doing. */
 export const endingFor = (lng: string, kind: 'ignore' | 'no_change' | 'secure' | 'reply') =>
   i18n.t(`backend:email.ending.${kind}`, { lng, accountUrl: `${appConfig.frontendUrl}/account` });
 
-/** The ending of a mail another person caused. */
+/** The ending of an email another person caused. */
 export const senderEndingFor = (lng: string, { senderName, senderEmail, ignorable }: SenderEnding) =>
   [
     ignorable && i18n.t('backend:email.ending.invitation', { lng }),

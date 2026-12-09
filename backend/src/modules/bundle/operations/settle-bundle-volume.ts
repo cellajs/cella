@@ -1,7 +1,7 @@
 import type { z } from '@hono/zod-openapi';
 import { appConfig } from 'shared';
 import type { DbContext } from '#/core/context';
-import { tenantContextById, tenantReadById } from '#/db/tenant-context';
+import { tenantReadById, tenantWriteById } from '#/db/tenant-transaction';
 import { servedRow } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import { storedObjectSize } from '#/lib/object-storage';
@@ -24,9 +24,9 @@ const sumOf = (volumes: BundleVolumeState[], field: 'fileCount' | 'filesMissing'
 
 /** Failed once any volume failed, keeping the first failure; ready once every volume is stored. */
 const bundleStatusOf = (bundle: BundleModel, volumes: BundleVolumeState[]) => {
-  const failed = volumes.find(({ state }) => state === 'failed');
+  const failed = volumes.find(({ status }) => status === 'failed');
   if (failed) return { status: 'failed' as const, failure: bundle.failure ?? failed.failure };
-  if (!volumes.every(({ state }) => state === 'stored')) return {};
+  if (!volumes.every(({ status }) => status === 'stored')) return {};
   const readyAt = getIsoDate();
   return {
     status: 'ready' as const,
@@ -38,7 +38,7 @@ const bundleStatusOf = (bundle: BundleModel, volumes: BundleVolumeState[]) => {
   };
 };
 
-/** Writes as the server and skips the mutation bus: its handlers take a request's actor, and the webhook has none. */
+/** Writes as the server and skips the mutation bus: its handlers take a request's actor, and the callback has none. */
 const writeVolumes = async (ctx: DbContext, bundle: BundleModel, volumes: BundleVolumeState[]) =>
   updateBundle(ctx, { id: bundle.id, values: { volumes, ...bundleStatusOf(bundle, volumes), ...updateStamps(null) } });
 
@@ -58,41 +58,43 @@ export async function settleBundleVolume(ref: BundleRef & { volume: number }, ou
     storedBytes = row && key ? await storedObjectSize(row.bucketName, key) : null;
   }
 
-  return tenantContextById(tenantId, async (tx) => {
+  return tenantWriteById(tenantId, async (tx) => {
     const ctx = { var: { db: tx } };
     const bundle = await lockBundle(ctx, { id: bundleId, tenantId, organizationId });
     if (!bundle) return undefined;
     const current = bundle.volumes[volume - 1];
-    if (current?.state !== 'uploading') return servedRow(bundlesTable, bundle);
+    if (current?.status !== 'uploading') return servedRow(bundlesTable, bundle);
 
     const settled: BundleVolumeState =
       outcome.kind === 'completed' && storedBytes !== null
-        ? { ...current, state: 'stored', filesMissing: current.filesMissing + outcome.filesMissing, bytes: storedBytes }
-        : { ...current, state: 'failed', failure: outcome.kind === 'failed' ? outcome.failure : 'zip_missing' };
+        ? { ...current, status: 'stored', filesMissing: current.filesMissing + outcome.filesMissing, bytes: storedBytes }
+        : { ...current, status: 'failed', failure: outcome.kind === 'failed' ? outcome.failure : 'zip_missing' };
     const updated = await writeVolumes(
       ctx,
       bundle,
-      bundle.volumes.map((state, index) => (index === volume - 1 ? settled : state)),
+      bundle.volumes.map((entry, index) => (index === volume - 1 ? settled : entry)),
     );
-    log.info('Bundle volume settled', { bundleId, volume, state: settled.state, failure: settled.failure });
+    log.info('Bundle volume settled', { bundleId, volume, status: settled.status, failure: settled.failure });
     return updated && servedRow(bundlesTable, updated);
   });
 }
 
 /**
- * Fails with `timeout` the volumes without a packing job of a building bundle unchanged for over `idleMs`.
+ * Fails with `timeout` the volumes without an Assembly of a building bundle unchanged for over `idleMs`.
  * @returns The bundle as served; undefined for a bundle that is gone.
  */
 export async function failIdleVolumes(ref: BundleRef, idleMs: number) {
-  return tenantContextById(ref.tenantId, async (tx) => {
+  return tenantWriteById(ref.tenantId, async (tx) => {
     const ctx = { var: { db: tx } };
     const bundle = await lockBundle(ctx, { id: ref.bundleId, tenantId: ref.tenantId, organizationId: ref.organizationId });
     if (!bundle) return undefined;
     const idle = Date.now() - Date.parse(bundle.updatedAt ?? bundle.createdAt) > idleMs;
-    const waiting = ({ state }: BundleVolumeState) => state === 'pending' || state === 'starting';
+    const waiting = ({ status }: BundleVolumeState) => status === 'pending' || status === 'starting';
     if (bundle.status !== 'building' || !idle || !bundle.volumes.some(waiting)) return servedRow(bundlesTable, bundle);
 
-    const volumes = bundle.volumes.map((volume) => (waiting(volume) ? { ...volume, state: 'failed' as const, failure: 'timeout' as const } : volume));
+    const volumes = bundle.volumes.map((volume) =>
+      waiting(volume) ? { ...volume, status: 'failed' as const, failure: 'timeout' as const } : volume,
+    );
     log.info('Bundle volumes that never started failed', { bundleId: bundle.id });
     const updated = await writeVolumes(ctx, bundle, volumes);
     return updated && servedRow(bundlesTable, updated);

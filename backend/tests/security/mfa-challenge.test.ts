@@ -18,7 +18,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, passkeyChallenge, passkeySignIn } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey', 'totp'] });
+setTestConfig({ enabledAuthMethods: ['passkey', 'totp'] });
 
 afterEach(async () => await clearSecurityTestData());
 
@@ -28,10 +28,10 @@ describe('Second-factor challenge', async () => {
 
   const totpSignIn = (code: string, cookie: string) => call(signInWithTotp, { body: { code }, headers: { ...defaultHeaders, Cookie: cookie } });
 
-  it("must not open a second session via a completed challenge's confirm-mfa cookie", async () => {
+  it("must not open a second session via a completed challenge's mfa-challenge cookie", async () => {
     const user = await createTotpUser('owner@security-test.com');
     const mfaToken = await createMfaToken(user);
-    const mfaCookie = authCookie('confirm-mfa', mfaToken);
+    const mfaCookie = authCookie('mfa-challenge', mfaToken);
 
     const first = await totpSignIn(totpCode(), mfaCookie);
     expect(first.response.status).toBe(204);
@@ -39,32 +39,32 @@ describe('Second-factor challenge', async () => {
 
     // The browser's cookie, sent again with a right code, finds the challenge spent.
     const replay = await totpSignIn(totpCode(), mfaCookie);
-    await expectRefusal(replay, 401, 'confirm-mfa_not_found');
+    await expectRefusal(replay, 401, 'mfa-challenge_not_found');
     expect(cookieChange(replay.response, 'session')).toBeUndefined();
     expect(await sessionsOf(user.id)).toHaveLength(1);
-    expect(await tokenRowOf('confirm-mfa', mfaToken)).toBeUndefined();
+    expect(await tokenRowOf('mfa-challenge', mfaToken)).toBeUndefined();
   });
 
   it('keeps the challenge open after a wrong code, and completes it with the right one (positive control)', async () => {
     const user = await createTotpUser('owner@security-test.com');
     const mfaToken = await createMfaToken(user);
-    const mfaCookie = authCookie('confirm-mfa', mfaToken);
+    const mfaCookie = authCookie('mfa-challenge', mfaToken);
 
     const failed = await totpSignIn(wrongTotpCode(), mfaCookie);
     await expectRefusal(failed, 401, 'invalid_token');
     expect(cookieChange(failed.response, 'session')).toBeUndefined();
-    expect(await tokenRowOf('confirm-mfa', mfaToken)).toBeDefined();
+    expect(await tokenRowOf('mfa-challenge', mfaToken)).toBeDefined();
 
     const completed = await totpSignIn(totpCode(), mfaCookie);
     expect(completed.response.status).toBe(204);
     expect(cookieChange(completed.response, 'session')).toBe('set');
-    expect(await tokenRowOf('confirm-mfa', mfaToken)).toBeUndefined();
+    expect(await tokenRowOf('mfa-challenge', mfaToken)).toBeUndefined();
   });
 
   it("must not open a second session via a completed challenge's cookie and a passkey", async () => {
     const user = await createTotpUser('owner@security-test.com');
     const passkey = await insertPasskey(user);
-    const mfaCookie = authCookie('confirm-mfa', await createMfaToken(user));
+    const mfaCookie = authCookie('mfa-challenge', await createMfaToken(user));
 
     const issued = await passkeyChallenge('mfa', mfaCookie);
     const first = await passkeySignIn(passkey.assert(issued.challenge, { counter: 1 }), `${mfaCookie}; ${issued.cookie}`, 'mfa');
@@ -73,7 +73,7 @@ describe('Second-factor challenge', async () => {
 
     // The spent cookie gets no new passkey challenge: the replay has no challenge to sign.
     const replay = await passkeySignIn(passkey.assert('no-challenge', { counter: 2 }), mfaCookie, 'mfa');
-    await expectRefusal(replay, 401, 'confirm-mfa_not_found');
+    await expectRefusal(replay, 401, 'mfa-challenge_not_found');
     expect(cookieChange(replay.response, 'session')).toBeUndefined();
     expect(await sessionsOf(user.id)).toHaveLength(1);
   });
@@ -82,7 +82,7 @@ describe('Second-factor challenge', async () => {
     const user = await createTotpUser('owner@security-test.com');
     const passkey = await insertPasskey(user);
     const mfaToken = await createMfaToken(user);
-    const mfaCookie = authCookie('confirm-mfa', mfaToken);
+    const mfaCookie = authCookie('mfa-challenge', mfaToken);
 
     const answer = async (sign: (challenge: string) => PasskeyAssertion) => {
       const issued = await passkeyChallenge('mfa', mfaCookie);
@@ -93,11 +93,11 @@ describe('Second-factor challenge', async () => {
     const failed = await answer((challenge) => ({ ...softwarePasskey().assert(challenge), id: passkey.credentialId, rawId: passkey.credentialId }));
     await expectRefusal(failed, 401, 'passkey_verification_failed');
     expect(cookieChange(failed.response, 'session')).toBeUndefined();
-    expect(await tokenRowOf('confirm-mfa', mfaToken)).toBeDefined();
+    expect(await tokenRowOf('mfa-challenge', mfaToken)).toBeDefined();
 
     const completed = await answer((challenge) => passkey.assert(challenge));
     expect(completed.response.status).toBe(204);
     expect(cookieChange(completed.response, 'session')).toBe('set');
-    expect(await tokenRowOf('confirm-mfa', mfaToken)).toBeUndefined();
+    expect(await tokenRowOf('mfa-challenge', mfaToken)).toBeUndefined();
   });
 });

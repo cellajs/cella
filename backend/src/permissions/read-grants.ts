@@ -60,7 +60,7 @@ export const grantsWhere = (grants: readonly Grant[], table: AnyPgTable, entityT
       ...notIn.map((below) => isNull(idColumn(below))),
     ),
   );
-  // A fresh SQL per call: a caller may append to the SQL it gets.
+  // A fresh SQL per call: the SQL returned may be appended to.
   return or(...clauses) ?? sql`false`;
 };
 
@@ -68,7 +68,7 @@ export const grantsWhere = (grants: readonly Grant[], table: AnyPgTable, entityT
 export const listedWhere = (granted: SQL, table: AnyPgTable): SQL => and(granted, unboundWhere(table), publishedWhere(table)) ?? granted;
 
 /** The unbound drafts `actorId` wrote among `granted`: a draft is its author's alone, and no list holds it. */
-export const ownDraftsAmong = (granted: SQL, table: AnyPgTable, actorId: string | undefined): SQL => {
+export const ownDraftsAmongWhere = (granted: SQL, table: AnyPgTable, actorId: string | undefined): SQL => {
   const columns: Record<string, PgColumn | undefined> = getColumns(table);
   const { createdBy, publishedAt } = columns;
   if (!actorId || !createdBy || !publishedAt) return sql`false`;

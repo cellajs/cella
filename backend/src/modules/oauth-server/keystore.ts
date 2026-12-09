@@ -36,7 +36,7 @@ async function mintKey(db: DbOrTx, status: 'current' | 'next'): Promise<void> {
 }
 
 /** Mints a missing `current` or `next` key; `next` is public before it ever signs (LTI §6.4, Canvas's rule). */
-export async function ensureSigningKeys(): Promise<void> {
+export async function mintMissingSigningKeys(): Promise<void> {
   const rows = await baseDb.select({ status: signingKeysTable.status }).from(signingKeysTable);
   const have = new Set(rows.map((row) => row.status));
   if (!have.has('current')) await mintKey(baseDb, 'current');
@@ -71,7 +71,7 @@ export async function rotateSigningKeys(): Promise<boolean> {
 }
 
 /** Private JWKs, `current` first since it signs; `next` and `previous` are only published. */
-export async function loadSigningJwks(): Promise<{ keys: JWK[] }> {
+export async function readSigningJwks(): Promise<{ keys: JWK[] }> {
   const rows = await baseDb.select().from(signingKeysTable);
   const order: Record<SigningKeyModel['status'], number> = { current: 0, next: 1, previous: 2 };
   const keys = rows.sort((a, b) => order[a.status] - order[b.status]).map((row): JWK => JSON.parse(decryptData(row.privateJwk, encryptionPurpose)));
@@ -79,11 +79,11 @@ export async function loadSigningJwks(): Promise<{ keys: JWK[] }> {
 }
 
 /**
- * The first key `loadSigningJwks` lists, imported for RS256, with its `kid`: `current` while one exists.
+ * The first key `readSigningJwks` lists, imported for RS256, with its `kid`: `current` while one exists.
  * @throws Error when the keystore is empty; the OAuth service mints keys at boot.
  */
 export async function currentSigningKey() {
-  const [current] = (await loadSigningJwks()).keys;
+  const [current] = (await readSigningJwks()).keys;
   if (!current?.kid) throw new Error('currentSigningKey: the keystore holds no current signing key');
   return { kid: current.kid, key: await importJWK(current, alg) };
 }
@@ -99,7 +99,7 @@ function publicHalf({ kid, alg, use, ...key }: JWK): JWK {
 }
 
 async function readPublicJwkSet(): Promise<ReturnType<typeof createLocalJWKSet>> {
-  const { keys } = await loadSigningJwks();
+  const { keys } = await readSigningJwks();
   // A copied row repeats a key, and two keys under one `kid` would verify nothing.
   const keySet = createLocalJWKSet({ keys: [...new Map(keys.map((key) => [key.kid, publicHalf(key)])).values()] });
   verifyCache = { at: Date.now(), keySet };

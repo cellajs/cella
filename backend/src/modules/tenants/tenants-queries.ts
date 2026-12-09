@@ -10,7 +10,7 @@ import { writeTransaction } from '#/db/write-transaction';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { normalizeRestrictions } from '#/modules/tenants/tenant-restrictions';
-import { servingTenantRow } from '#/modules/tenants/tenant-serving';
+import { tenantServesWhere } from '#/modules/tenants/tenant-serving';
 import { type InsertTenantModel, type TenantModel, tenantsTable } from '#/modules/tenants/tenants-db';
 import type { tenantListQuerySchema } from '#/modules/tenants/tenants-schema';
 import { minimalBaseColumns, toMinimalBase } from '#/schemas/minimal-base';
@@ -28,7 +28,7 @@ const tenantColumns = pick(tenantsTable, [
   'statusChangedAt',
   'expiresAt',
   'restrictions',
-  'authStrategies',
+  'authMethods',
   'createdBy',
   'createdAt',
   'updatedAt',
@@ -58,12 +58,12 @@ const toTenant = ({ organization, ...tenant }: TenantRow) => ({
 });
 
 /** Admits a row whose tenant (the `tenantId` column) is of one of `kinds`; an empty `kinds` admits no row. */
-export const tenantOfKind = (tenantId: AnyPgColumn, kinds: TenantKind[]): SQL =>
+export const tenantKindWhere = (tenantId: AnyPgColumn, kinds: TenantKind[]): SQL =>
   kinds.length === 0
     ? sql`false`
     : sql`EXISTS (SELECT 1 FROM ${tenantsTable} WHERE ${tenantsTable.id} = ${tenantId} AND ${inArray(tenantsTable.kind, kinds)})`;
 
-interface FindTenantsPaginatedOpts extends Pick<z.infer<typeof tenantListQuerySchema>['orderBy'], 'sort' | 'order'> {
+interface FindTenantsPageOpts extends Pick<z.infer<typeof tenantListQuerySchema>['orderBy'], 'sort' | 'order'> {
   /** Searches the name. */
   q?: string;
   status?: TenantModel['status'];
@@ -73,7 +73,7 @@ interface FindTenantsPaginatedOpts extends Pick<z.infer<typeof tenantListQuerySc
 }
 
 /** A page of tenants of `kinds`, each with its organization, and the total. */
-export const findTenantsPaginated = async (ctx: DbContext, { q, status, kinds, sort, order, limit, offset }: FindTenantsPaginatedOpts) => {
+export const findTenantsPage = async (ctx: DbContext, { q, status, kinds, sort, order, limit, offset }: FindTenantsPageOpts) => {
   const filter = and(searchFilter([tenantsTable.name], q), status ? eq(tenantsTable.status, status) : undefined, inArray(tenantsTable.kind, kinds));
 
   const orderBy = getOrderColumns({ sort, order, columns: tenantOrderColumns, tieBreaker: tenantsTable.id });
@@ -90,7 +90,7 @@ export const findTenantsPaginated = async (ctx: DbContext, { q, status, kinds, s
 
 interface FindTenantOpts {
   where: SQL | undefined;
-  /** Locks the tenant row until the caller's transaction ends; needs a read-write transaction. */
+  /** Locks the tenant row until the enclosing transaction ends; needs a read-write transaction. */
   forUpdate?: boolean;
 }
 
@@ -122,7 +122,7 @@ export const findOrphanTenant = async (ctx: DbContext, { createdBy }: TenantCrea
 export const findDemoTenant = async (ctx: DbContext, { userId }: { userId: string }) => {
   const memberOf = ctx.var.db.select({ tenantId: membershipsTable.tenantId }).from(membershipsTable).where(eq(membershipsTable.userId, userId));
   // A demo past its end or deleted is over before the sweep removes it
-  return findTenant(ctx, { where: and(inArray(tenantsTable.id, memberOf), eq(tenantsTable.kind, 'demo'), servingTenantRow()) });
+  return findTenant(ctx, { where: and(inArray(tenantsTable.id, memberOf), eq(tenantsTable.kind, 'demo'), tenantServesWhere()) });
 };
 
 /** Serializes demo creations until the transaction ends: a burst at the day's cap is counted one at a time. */
@@ -212,12 +212,12 @@ export const findDueTenants = async (ctx: DbContext, opts: DueTenantsOpts) =>
     .where(dueForRemoval(opts));
 
 /**
- * Deletes a due tenant with its organization, service accounts, API keys and connections, and queues its stored files.
+ * Removes a due tenant with its organization, service accounts, API keys and connections, and queues its stored files.
  * The tenant row is locked and dueness read again: a tenant restored or given more time since the listing stays,
- * and a restore that comes later waits for the delete, then finds no row.
- * @returns Whether the tenant was still due and is deleted.
+ * and a restore that comes later waits for the removal, then finds no row.
+ * @returns Whether the tenant was still due and is removed.
  */
-export const deleteDueTenant = async (ctx: DbContext, { tenantId }: { tenantId: string }): Promise<boolean> =>
+export const removeDueTenant = async (ctx: DbContext, { tenantId }: { tenantId: string }): Promise<boolean> =>
   writeTransaction(ctx, async ({ var: { db: tx } }) => {
     const { rows } = await tx.execute<{ removed: boolean }>(sql`SELECT public.remove_due_tenant(${tenantId}) AS removed`);
     return rows[0].removed;

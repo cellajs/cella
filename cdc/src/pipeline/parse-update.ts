@@ -1,14 +1,14 @@
 import type { Pgoutput } from 'pg-logical-replication';
 import { hierarchy, isProduct } from 'shared';
 import { isReferenceStripWrite } from '../embeddings/embedding-strip';
-import { createActivity } from '../services/create-activity';
+import { createActivity } from '../lib/create-activity';
 import type { TableMeta } from '../types';
 import { changesOf } from '../utils/audited-changes';
-import { compactRowData } from '../utils/compact-row-data';
 import { convertRowKeys } from '../utils/convert-row-keys';
 import { getChangedFields } from '../utils/get-changed-fields';
 import { isTombstone } from '../utils/is-tombstone';
 import { pickPermissionRowData } from '../utils/permission-row-data';
+import { stripRowData } from '../utils/strip-row-data';
 import type { ParseMessageResult } from './parse-message';
 
 /**
@@ -36,10 +36,10 @@ export function parseUpdate(tableMeta: TableMeta, message: Pgoutput.MessageUpdat
 
   if (isTombstone(rowData) && isProduct(tableMeta.type)) {
     const activity = createActivity(tableMeta, rowData, 'delete');
-    return { activity, rowData: compactRowData(tableMeta, rowData), oldRowData: compactRowData(tableMeta, oldRowData), movedFrom: null, tableMeta };
+    return { activity, rowData: stripRowData(tableMeta, rowData), oldRowData: stripRowData(tableMeta, oldRowData), movedFrom: null, tableMeta };
   }
 
-  // The worker's own strip of an embedding column carries no user mutation.
+  // CDC's own strip of an embedding column carries no user mutation.
   if (isReferenceStripWrite(tableMeta.type, changedFields)) return null;
 
   const activity = createActivity(tableMeta, rowData, 'update', changedFields);
@@ -51,11 +51,11 @@ export function parseUpdate(tableMeta: TableMeta, message: Pgoutput.MessageUpdat
   const moved = oldLocation !== null && newLocation !== null && oldLocation !== newLocation;
   const movedFrom = moved ? pickPermissionRowData(oldRowData) : null;
 
-  // Compacted after the diff: nothing downstream reads the large columns.
+  // Stripped after the diff: nothing downstream reads the large columns.
   return {
     activity,
-    rowData: compactRowData(tableMeta, rowData),
-    oldRowData: compactRowData(tableMeta, oldRowData),
+    rowData: stripRowData(tableMeta, rowData),
+    oldRowData: stripRowData(tableMeta, oldRowData),
     movedFrom,
     tableMeta,
   };

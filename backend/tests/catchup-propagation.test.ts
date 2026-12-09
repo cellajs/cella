@@ -26,7 +26,7 @@ vi.mock('shared', async (importOriginal) => {
   return { ...actual, appConfig: { ...actual.appConfig, productEmbeddings } };
 });
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 /**
  * A propagation hint names only rows the caller may read, and never tells that a hidden row exists.

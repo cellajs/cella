@@ -15,13 +15,13 @@ import {
   createTestOrganization,
   createTestSession,
   createTestUser,
+  emailedLink,
   expectRefusal,
-  mailedLink,
 } from '../helpers';
 import { createAppClient } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'], selfRegistration: true });
+setTestConfig({ enabledAuthMethods: ['passkey'], selfRegistration: true });
 
 // Hides invitations from the invite's plan, as if another request inserted one between the plan and the insert.
 const planSees = vi.hoisted(() => ({ invitations: true }));
@@ -81,9 +81,9 @@ describe('Membership Invitation', async () => {
     expect(inactiveMemberships[0].role).toBe(memberRole);
     expect(inactiveMemberships[1].role).toBe(memberRole);
 
-    // The last mail carries the link of its own address's token.
+    // The last email carries the link of its own address's token.
     const [token] = await db.select().from(tokensTable).where(eq(tokensTable.invitationId, inactiveMemberships[1].id));
-    expect(token.secretHash).toBe(hashToken(mailedLink('inviteLink').token));
+    expect(token.secretHash).toBe(hashToken(emailedLink('inviteLink').token));
   });
 
   it('should invite existing users to organization', async () => {
@@ -193,7 +193,7 @@ describe('Membership Invitation', async () => {
     await makeInviteRequest(organization.tenantId, organization.id, { emails: ['waiting@example.com'], role: memberRole }, sessionCookie);
 
     const [request] = await db.select().from(requestsTable).where(eq(requestsTable.email, 'waiting@example.com'));
-    expect(request.mailedAt).not.toBeNull();
+    expect(request.emailedAt).not.toBeNull();
   });
 
   it('refuses a system admin who invites themself into an organization it is no member of: the join is the way in', async () => {

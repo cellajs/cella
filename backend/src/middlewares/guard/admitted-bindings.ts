@@ -6,10 +6,10 @@ import { statusRefusal } from '#/modules/tenants/tenant-serving';
 import type { TenantModel } from '#/modules/tenants/tenants-db';
 
 type UserActor = Extract<Actor, { kind: 'user' }>;
-type ServiceActor = Extract<Actor, { kind: 'service' }>;
+type ServiceActor = Extract<Actor, { kind: 'service_account' }>;
 
 /** How a person signed in, which their tenants' sign-in policies judge. */
-export type SignedInPerson = Pick<UserActor, 'id' | 'authStrategy' | 'connectionId'>;
+export type SignedInPerson = Pick<UserActor, 'id' | 'authMethod' | 'connectionId'>;
 
 /**
  * Why the tenant admits none of the actor's bindings now.
@@ -39,8 +39,8 @@ export const admitUserMemberships = <B extends { tenantId: string }>(ctx: DbCont
 /** The memberships a session holds: for an embedded (`lti`) session, only those in its connection's tenant. */
 export const sessionMemberships = <B extends { tenantId: string }>(
   held: B[],
-  { authStrategy, connectionTenantId }: { authStrategy: string; connectionTenantId: string | null },
-): B[] => (authStrategy === 'lti' ? held.filter(({ tenantId }) => tenantId === connectionTenantId) : held);
+  { authMethod, connectionTenantId }: { authMethod: string; connectionTenantId: string | null },
+): B[] => (authMethod === 'lti' ? held.filter(({ tenantId }) => tenantId === connectionTenantId) : held);
 
 /**
  * Sets the actor with the admitted memberships alone: the request knows nothing of a tenant that refuses this sign-in.

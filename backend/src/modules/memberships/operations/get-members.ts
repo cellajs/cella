@@ -1,9 +1,9 @@
 import type { z } from '@hono/zod-openapi';
 import type { UserContext } from '#/core/context';
-import { tenantRead } from '#/db/tenant-context';
-import { memberStatReads } from '#/modules/memberships/helpers/member-counts';
-import { membershipAsSeenBy } from '#/modules/memberships/helpers/select';
-import { findMembersPaginated } from '#/modules/memberships/memberships-queries';
+import { tenantRead } from '#/db/tenant-transaction';
+import { memberCountReads } from '#/modules/memberships/helpers/member-counts';
+import { membershipShownTo } from '#/modules/memberships/helpers/select';
+import { findMembersPage } from '#/modules/memberships/memberships-queries';
 import type { memberListQuerySchema } from '#/modules/memberships/memberships-schema';
 import { accessFrom } from '#/permissions/access';
 import { administeredOrganizationIds } from '#/permissions/administered-organizations';
@@ -36,7 +36,7 @@ export async function getMembersOp(ctx: UserContext, input: GetMembersInput, { o
     organizationId: ctx.var.organization.id,
     channel: entity,
     access: accessFrom(ctx),
-    statReads: memberStatReads(ctx),
+    countReads: memberCountReads(ctx),
     includeCounts,
     includeMfa,
   };
@@ -44,9 +44,9 @@ export async function getMembersOp(ctx: UserContext, input: GetMembersInput, { o
   // Counts and the `lastPostedAt` sort read RLS-guarded product tables: on the bare `baseDb` they read empty.
   const { items, total } =
     includeCounts || orderBy.sort === 'lastPostedAt'
-      ? await tenantRead(ctx, (readCtx) => findMembersPaginated(readCtx, listOpts))
-      : await findMembersPaginated(ctx, listOpts);
+      ? await tenantRead(ctx, (readCtx) => findMembersPage(readCtx, listOpts))
+      : await findMembersPage(ctx, listOpts);
 
-  const membersAsSeen = items.map((item) => ({ ...item, membership: membershipAsSeenBy(item.membership, ctx.var.user.id) }));
-  return { items: membersAsSeen, total };
+  const membersShown = items.map((item) => ({ ...item, membership: membershipShownTo(item.membership, ctx.var.user.id) }));
+  return { items: membersShown, total };
 }

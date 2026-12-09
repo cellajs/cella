@@ -1,6 +1,6 @@
 import { appConfig, isSwitchOn, seenGroupingChannelTypes } from 'shared';
 import type { UserContext } from '#/core/context';
-import { tenantRead } from '#/db/tenant-context';
+import { tenantRead } from '#/db/tenant-transaction';
 import { findUnseenCountsByUser, seenWindowStart } from '#/modules/seen/seen-queries';
 import { listedProductsWhere } from '#/permissions/readable-rows';
 import { getEntityTable } from '#/tables';

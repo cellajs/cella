@@ -3,11 +3,11 @@ import { xMiddleware } from '#/core/x-middleware';
 import {
   extractIdentifiers,
   getRateLimiterInstance,
+  keyPartOf,
   refuseRateLimited,
   reportBudget,
   reserveAttempt,
-  subjectSegment,
-} from '#/middlewares/rate-limiter/helpers';
+} from '#/middlewares/rate-limiter/buckets';
 import { adoptDbCount, localCount, maxWindowMs, takeDebt, tryFastConsume, windowSecondsLeft } from '#/middlewares/rate-limiter/points-cache';
 import { blockSecondsOf, reserveTiers, settleTiers, slowTier } from '#/middlewares/rate-limiter/tiers';
 import type {
@@ -100,7 +100,7 @@ export const rateLimiter = <M extends RateLimitMode>(
         }
 
         // IPv6 counts by its /64: rotating addresses inside that block cannot evade a limit.
-        rateLimitKey += subjectSegment(identifier, extractedIdentifiers[identifier] as string);
+        rateLimitKey += keyPartOf(identifier, extractedIdentifiers[identifier] as string);
       }
 
       // An empty key would share one bucket across all traffic: the limiter is misconfigured.
@@ -133,7 +133,7 @@ export const rateLimiter = <M extends RateLimitMode>(
         const debt = fastPath ? takeDebt(fastKey) : 0;
         const taken = await reserveAttempt(store, rateLimitKey, { points: effectiveBudget, duration }, consumePoints, debt);
         if (fastPath) adoptDbCount(fastKey, taken.state.consumedPoints, taken.state.msBeforeNext, windowMs);
-        if (!taken.granted) {
+        if (!taken.allowed) {
           // Every refusal names its limiter: a client books the wait to that budget alone.
           reportBudget(ctx, key, effectiveBudget, config.duration, 0, taken.state.msBeforeNext);
           return refuseRateLimited(taken.state, refusalType);

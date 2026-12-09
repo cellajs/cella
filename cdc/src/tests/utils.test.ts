@@ -1,9 +1,9 @@
 import { actionToVerb } from 'shared';
 import { describe, expect, it } from 'vitest';
 import { convertRowKeys } from '../utils/convert-row-keys';
-import { extractStxData } from '../utils/extract-stx-data';
 import { getChangedFields } from '../utils/get-changed-fields';
 import { snakeToCamel } from '../utils/snake-to-camel';
+import { stxOf } from '../utils/stx-of';
 
 describe('snakeToCamel', () => {
   it('should convert snake_case to camelCase', () => {
@@ -61,7 +61,7 @@ describe('getChangedFields', () => {
     expect(getChangedFields(row, row)).toEqual([]);
   });
 
-  it("lists updatedAt: the parser tells an edit from the worker's own strip of an embedding column by it", () => {
+  it("lists updatedAt: the parser tells an edit from CDC's own strip of an embedding column by it", () => {
     const oldRow = { id: '1', name: 'old', updatedAt: '2024-01-01' };
     const newRow = { id: '1', name: 'old', updatedAt: '2024-01-02' };
     expect(getChangedFields(oldRow, newRow)).toEqual(['updatedAt']);
@@ -86,29 +86,29 @@ describe('getChangedFields', () => {
   });
 });
 
-describe('extractStxData', () => {
+describe('stxOf', () => {
   it('should extract valid stx data', () => {
     const row = {
       stx: { mutationId: 'mut-1', sourceId: 'src-1', fieldTimestamps: { name: '100:0001:aaa' } },
     };
-    expect(extractStxData(row)).toEqual({ mutationId: 'mut-1', sourceId: 'src-1', fieldTimestamps: { name: '100:0001:aaa' } });
+    expect(stxOf(row)).toEqual({ mutationId: 'mut-1', sourceId: 'src-1', fieldTimestamps: { name: '100:0001:aaa' } });
   });
 
   it('should return null when stx is not present', () => {
-    expect(extractStxData({})).toBeNull();
-    expect(extractStxData({ stx: null })).toBeNull();
-    expect(extractStxData({ stx: undefined })).toBeNull();
+    expect(stxOf({})).toBeNull();
+    expect(stxOf({ stx: null })).toBeNull();
+    expect(stxOf({ stx: undefined })).toBeNull();
   });
 
   it('should return null for invalid stx format', () => {
-    expect(extractStxData({ stx: 'not-an-object' })).toBeNull();
-    expect(extractStxData({ stx: [1, 2, 3] })).toBeNull();
-    expect(extractStxData({ stx: { mutationId: 123 } })).toBeNull();
+    expect(stxOf({ stx: 'not-an-object' })).toBeNull();
+    expect(stxOf({ stx: [1, 2, 3] })).toBeNull();
+    expect(stxOf({ stx: { mutationId: 123 } })).toBeNull();
   });
 
   it('should default fieldTimestamps to empty object', () => {
     const row = { stx: { mutationId: 'mut-1', sourceId: 'src-1' } };
-    const result = extractStxData(row);
+    const result = stxOf(row);
     expect(result?.fieldTimestamps).toEqual({});
   });
 });

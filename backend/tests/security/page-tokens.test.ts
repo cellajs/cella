@@ -12,7 +12,7 @@ import {
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 type Page = { results: { id: string }[]; nextPageToken?: string; totalSize: number };
 

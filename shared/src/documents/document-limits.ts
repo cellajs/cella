@@ -1,3 +1,5 @@
+import type { YjsRefusal } from './yjs-protocol.ts';
+
 /** Below the server's 1,000,000-character cap, leaving room in a 1 MiB body for other fields and concurrent edits. */
 export const maxDocumentRequestBytes = 900_000;
 
@@ -39,5 +41,5 @@ export const nestsTooDeep = (json: string): boolean => bracketDepth(json, maxBlo
  * @returns Null for a document that fits.
  * @public
  */
-export const documentLimitExceeded = (json: string): 'too_large' | 'too_deep' | null =>
-  documentRequestBytes(json) > maxDocumentRequestBytes ? 'too_large' : nestsTooDeep(json) ? 'too_deep' : null;
+export const documentRefusal = (json: string): YjsRefusal | null =>
+  documentRequestBytes(json) > maxDocumentRequestBytes ? 'too-large' : nestsTooDeep(json) ? 'too-deep' : null;

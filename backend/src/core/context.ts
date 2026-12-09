@@ -4,7 +4,7 @@ import type { WritePreconditions } from '#/core/preconditions';
 import type { DbOrTx } from '#/db/db';
 import type { ServiceAccountId, UserId } from '#/db/utils/ids';
 import type { ProofType } from '#/modules/activities/activities-db';
-import type { AuthStrategy, SessionFacts, StepUpMethod } from '#/modules/auth/core';
+import type { AuthMethod, SessionFacts, StepUpMethod } from '#/modules/auth/core';
 import type { LtiInstallationRecord } from '#/modules/lti-platform/lti-platform-queries';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
@@ -14,20 +14,20 @@ import type { UserModel } from '#/modules/user/user-db';
 
 /**
  * A user acting through a session (`scopes: null`, unmasked) or a delegated token (the token's scopes).
- * `authStrategy` and `connectionId` name the sign-in behind the session or token; null when a token predates the claim.
+ * `authMethod` and `connectionId` name the sign-in behind the session or token; null when a token predates the claim.
  */
 type UserActor = {
   kind: 'user';
   id: UserId;
   bindings: MembershipBaseModel[];
   scopes: readonly AccessScope[] | null;
-  authStrategy?: AuthStrategy | null;
+  authMethod?: AuthMethod | null;
   connectionId?: string | null;
 };
 
 /** A service account behind an API key or access token; `scopes` is the key's or token's mask. */
 type ServiceActor = {
-  kind: 'service';
+  kind: 'service_account';
   id: ServiceAccountId;
   tenantId: string;
   bindings: RoleBinding[];

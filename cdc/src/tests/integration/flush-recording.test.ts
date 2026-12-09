@@ -18,15 +18,15 @@ import { systemRolesTable } from '#/modules/system/system-roles-db';
 import { usersTable } from '#/modules/user/user-db';
 import { mockUser } from '#/modules/user/user-mocks';
 import { cdcPublicationName } from '../../constants';
+import { generateActivityId, securityEventId } from '../../lib/api-messages';
 import { cdcDb } from '../../lib/db';
+import { replicationState } from '../../lib/replication-state';
 import { wsClient } from '../../network/websocket-client';
-import { drainBuffers, flushHasFailed, handleDataMessage, resetBuffers } from '../../pipeline/handle-message';
+import { collectMessage, drainBuffers, flushHasFailed, resetBuffers } from '../../pipeline/collect-message';
 import { parseMessage } from '../../pipeline/parse-message';
-import { processFlush } from '../../pipeline/process-flush';
-import { generateActivityId, securityEventId } from '../../services/api-messages';
-import { replicationState } from '../../services/replication-state';
-import type { PendingEvent } from '../../types';
-import { dmlMessage, pendingEvent } from '../factories';
+import { recordAndHandOver } from '../../pipeline/record-flush';
+import type { PendingChange } from '../../types';
+import { dmlMessage, pendingChange } from '../factories';
 import { type AttachmentHome, seedAttachmentHome } from './pipeline-harness';
 
 /** Whether the database holds the migrated schema these tests write to. */
@@ -41,7 +41,7 @@ async function probeReady(): Promise<boolean> {
 
 const ready = await probeReady();
 
-/** A flush records activity rows, sequence positions, counters and row stamps in one transaction. */
+/** A flush records activity rows, sequence values, counters and row stamps in one transaction. */
 describe.skipIf(!ready)('Recording a flush (integration)', () => {
   const tenantId = nanoidTenant();
   const organizationId = generateId();
@@ -50,7 +50,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
   let lsnCounter = 0x1000;
   const committedAt = new Map<string, string>();
   /** Product messages CDC sent to the API. */
-  let dispatched: { subjectIds: unknown[]; activityIds: string[]; seqs: (number | undefined)[] }[] = [];
+  let handedOver: { subjectIds: unknown[]; activityIds: string[]; seqs: (number | undefined)[] }[] = [];
 
   beforeAll(async () => {
     await cdcDb.execute(sql`INSERT INTO tenants (id, name) VALUES (${tenantId}, ${`flush-${tenantId}`})`);
@@ -58,17 +58,17 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
       .insert(organizationsTable)
       .values({ ...mockOrganization(), id: organizationId, tenantId, slug: `flush-${tenantId}`, createdBy: null });
     home = await seedAttachmentHome({ id: organizationId, tenantId });
-    // No API in this test: the socket counts as open, and what the worker sends is collected.
+    // No API in this test: the socket counts as open, and what CDC sends is collected.
     vi.spyOn(wsClient, 'whenConnected').mockResolvedValue();
     vi.spyOn(wsClient, 'send');
   });
 
   beforeEach(() => {
-    dispatched = [];
+    handedOver = [];
     vi.mocked(wsClient.send).mockImplementation((payload: unknown) => {
       const { rows } = payload as { rows?: { activityId: string; seq?: number; rowData: { id?: unknown } }[] };
       if (!rows) return;
-      dispatched.push({
+      handedOver.push({
         subjectIds: rows.map((row) => row.rowData.id),
         activityIds: rows.map((row) => row.activityId),
         seqs: rows.map((row) => row.seq),
@@ -88,7 +88,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     await cdcDb.execute(sql`DELETE FROM tenants WHERE id = ${tenantId}`);
   });
 
-  /** Activity ids derive from the LSN: one LSN is one event. */
+  /** Activity ids derive from the LSN: one LSN is one change. */
   const nextLsn = () => `0/${(lsnCounter++).toString(16).toUpperCase()}`;
 
   const attachmentValues = () => {
@@ -130,21 +130,21 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
   };
 
   const deliver = async (stream: { lsn: string; message: Pgoutput.Message }[]) => {
-    for (const { lsn, message } of stream) await handleDataMessage(lsn, message);
+    for (const { lsn, message } of stream) await collectMessage(lsn, message);
     await drainBuffers();
   };
 
   /** The row as pgoutput delivers it: snake_case columns. */
   const storedRow = async (id: string) => (await cdcDb.execute<Record<string, unknown>>(sql`SELECT * FROM attachments WHERE id = ${id}`)).rows[0];
 
-  const eventFor = async (tag: 'insert' | 'update', id: string, lsn: string, oldRow?: Record<string, unknown>): Promise<PendingEvent> => {
+  const changeFor = async (tag: 'insert' | 'update', id: string, lsn: string, oldRow?: Record<string, unknown>): Promise<PendingChange> => {
     const result = parseMessage(dmlMessage(tag, 'attachments', await storedRow(id), oldRow));
     if (!result) throw new Error(`The parser dropped the ${tag} of ${id}`);
     // The transaction buffer stamps an activity with its transaction's commit time: the same on every delivery.
     const committed = committedAt.get(lsn) ?? new Date().toISOString();
     committedAt.set(lsn, committed);
     result.activity.createdAt = committed;
-    return pendingEvent(lsn, result);
+    return pendingChange(lsn, result);
   };
 
   const counts = async () =>
@@ -159,13 +159,13 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
 
   const seqOf = async (id: string) => Number((await storedRow(id)).seq);
 
-  it('records an event once however often it is delivered, and notifies each time', async () => {
+  it('records a change once however often it is delivered, and notifies each time', async () => {
     const [first, second] = [await insertAttachment(), await insertAttachment()];
     const lsns = [nextLsn(), nextLsn()];
-    const delivery = async () => [[await eventFor('insert', first, lsns[0])], [await eventFor('insert', second, lsns[1])]];
+    const delivery = async () => [[await changeFor('insert', first, lsns[0])], [await changeFor('insert', second, lsns[1])]];
     const before = await counts();
 
-    await processFlush(await delivery());
+    await recordAndHandOver(await delivery());
 
     const recorded = await counts();
     expect(await activitiesOf([first, second])).toBe(2);
@@ -173,41 +173,41 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     expect(recorded.sequence).toBe((before.sequence ?? 0) + 2);
     // Commit order is sequence order.
     expect(await seqOf(second)).toBe((await seqOf(first)) + 1);
-    const notified = dispatched.flatMap((message) => message.seqs);
+    const notified = handedOver.flatMap((message) => message.seqs);
     expect(notified).toEqual([recorded.sequence - 1, recorded.sequence]);
     // Two source transactions in one message: each row carries the activity it was recorded as.
-    expect(dispatched).toHaveLength(1);
-    expect(dispatched[0].activityIds).toEqual(await activityIdsOf([first, second]));
+    expect(handedOver).toHaveLength(1);
+    expect(handedOver[0].activityIds).toEqual(await activityIdsOf([first, second]));
 
-    // The same events again, as after a restart that read from an unacknowledged position.
-    dispatched = [];
-    await processFlush(await delivery());
+    // The same changes again, as after a restart that read from an unacknowledged position.
+    handedOver = [];
+    await recordAndHandOver(await delivery());
 
     expect(await activitiesOf([first, second])).toBe(2);
     expect(await counts()).toEqual(recorded);
     expect(await seqOf(second)).toBe(recorded.sequence);
     // The API gets the rows again, with the positions they already hold: a repeated message is safe.
-    expect(dispatched.flatMap((message) => message.seqs)).toEqual([recorded.sequence - 1, recorded.sequence]);
+    expect(handedOver.flatMap((message) => message.seqs)).toEqual([recorded.sequence - 1, recorded.sequence]);
   });
 
   it('records every row of one WAL record, which share an LSN', async () => {
     const [first, second, third] = [await insertAttachment(), await insertAttachment(), await insertAttachment()];
     const lsn = nextLsn();
-    // A COPY writes a page of rows in one record: their index in the transaction tells their events apart.
+    // A COPY writes a page of rows in one record: their index in the transaction tells their changes apart.
     const commitLsn = nextLsn();
     const delivery = async () => [
-      await Promise.all([first, second, third].map(async (id, index) => ({ ...(await eventFor('insert', id, lsn)), commitLsn, index }))),
+      await Promise.all([first, second, third].map(async (id, index) => ({ ...(await changeFor('insert', id, lsn)), commitLsn, index }))),
     ];
     const before = await counts();
 
-    await processFlush(await delivery());
+    await recordAndHandOver(await delivery());
 
     const recorded = await counts();
     expect(await activitiesOf([first, second, third])).toBe(3);
     expect(recorded['e:c:attachment']).toBe((before['e:c:attachment'] ?? 0) + 3);
     expect([await seqOf(first), await seqOf(second), await seqOf(third)]).toEqual([recorded.sequence - 2, recorded.sequence - 1, recorded.sequence]);
 
-    await processFlush(await delivery());
+    await recordAndHandOver(await delivery());
 
     expect(await activitiesOf([first, second, third])).toBe(3);
     expect(await counts()).toEqual(recorded);
@@ -215,16 +215,16 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
 
   it('stamps a row created and edited in one flush with its last position', async () => {
     const id = await insertAttachment();
-    const created = await eventFor('insert', id, nextLsn());
+    const created = await changeFor('insert', id, nextLsn());
     const oldRow = await storedRow(id);
     await cdcDb.execute(sql`
       UPDATE attachments SET name = 'renamed', updated_at = now() WHERE id = ${id}
     `);
-    const edited = await eventFor('update', id, nextLsn(), oldRow);
+    const edited = await changeFor('update', id, nextLsn(), oldRow);
     const before = await counts();
 
     // Two source transactions, flushed together: the create comes first in the WAL.
-    await processFlush([[created], [edited]]);
+    await recordAndHandOver([[created], [edited]]);
 
     const recorded = await counts();
     expect(recorded.sequence).toBe((before.sequence ?? 0) + 2);
@@ -264,27 +264,27 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
 
   it('records nothing of a flush that fails, and nothing twice when it is read again', async () => {
     const [good, bad] = [await insertAttachment(), await insertAttachment()];
-    const goodEvent = await eventFor('insert', good, nextLsn());
-    const badEvent = await eventFor('insert', bad, nextLsn());
-    // A product row without an organization cannot be given a sequence position.
-    badEvent.result.activity.organizationId = null;
+    const goodChange = await changeFor('insert', good, nextLsn());
+    const badChange = await changeFor('insert', bad, nextLsn());
+    // A product row without an organization cannot be given a sequence value.
+    badChange.result.activity.organizationId = null;
     const before = await counts();
 
-    await expect(processFlush([[goodEvent], [badEvent]])).rejects.toThrow('No organization');
+    await expect(recordAndHandOver([[goodChange], [badChange]])).rejects.toThrow('No organization');
 
     // One transaction for the whole flush: the good change waits with the one that failed.
     expect(await activitiesOf([good, bad])).toBe(0);
     expect(await counts()).toEqual(before);
     expect(await seqOf(good)).toBe(0);
-    expect(dispatched).toEqual([]);
+    expect(handedOver).toEqual([]);
 
     // Read again, still failing: nothing changes however often.
-    await expect(processFlush([[goodEvent], [badEvent]])).rejects.toThrow('No organization');
+    await expect(recordAndHandOver([[goodChange], [badChange]])).rejects.toThrow('No organization');
     expect(await counts()).toEqual(before);
 
-    // Once the cause is gone the same events are recorded, once.
-    badEvent.result.activity.organizationId = organizationId;
-    await processFlush([[goodEvent], [badEvent]]);
+    // Once the cause is gone the same changes are recorded, once.
+    badChange.result.activity.organizationId = organizationId;
+    await recordAndHandOver([[goodChange], [badChange]]);
 
     const recorded = await counts();
     expect(await activitiesOf([good, bad])).toBe(2);
@@ -294,7 +294,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
   it('records a security event exactly once when it is read again, beside a commit that starts where the event ends', async () => {
     const at = new Date().toISOString();
     const event = { source: 'none', actorId: null, proofType: null, proofId: null, requestId: null, traceId: null, context: null };
-    const body = JSON.stringify({ ...event, type: 'auth.sign_in', category: 'auth', outcome: 'failed', at, tenantId });
+    const body = JSON.stringify({ ...event, type: 'auth.sign_in', kind: 'auth', outcome: 'failed', at, tenantId });
     let stream: { lsn: string; message: Pgoutput.Message }[] = [];
     let position: string | null = null;
     // Any other WAL between the event and the commit moves the commit: the write is tried again until the two meet.
@@ -330,7 +330,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
       // One row each, under two ids: the event's time comes from its body, the same on every delivery.
       expect(await recorded()).toEqual(ids.toSorted());
       const [eventRow] = await cdcDb.select().from(activitiesTable).where(eq(activitiesTable.id, ids[0]));
-      expect(eventRow).toMatchObject({ type: 'auth.sign_in', category: 'auth', outcome: 'failed', action: null, tenantId, createdAt: at });
+      expect(eventRow).toMatchObject({ type: 'auth.sign_in', kind: 'auth', outcome: 'failed', action: null, tenantId, createdAt: at });
     } finally {
       replicationState.reset();
       await cdcDb.delete(activitiesTable).where(inArray(activitiesTable.id, ids));
@@ -383,7 +383,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
         .where(or(eq(activitiesTable.subjectId, membershipId), eq(activitiesTable.subjectId, systemRoleId)));
       const bySubject = new Map(rows.map((row) => [row.subjectId, row]));
       const { actorId, ...recorded } = context;
-      expect(bySubject.get(membershipId)).toMatchObject({ type: 'membership.deleted', category: 'access', actorId, ...recorded });
+      expect(bySubject.get(membershipId)).toMatchObject({ type: 'membership.deleted', kind: 'access', actorId, ...recorded });
       expect(bySubject.get(systemRoleId)).toMatchObject({
         type: 'system_role.created',
         actorId: null,
@@ -402,46 +402,50 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
 
   it('rejects a flush the API did not take, after recording it, and hands it over when it is read again', async () => {
     const id = await insertAttachment();
-    const event = await eventFor('insert', id, nextLsn());
+    const change = await changeFor('insert', id, nextLsn());
     const before = await counts();
     vi.mocked(wsClient.send).mockImplementationOnce(() => {
       throw new Error('The API is not reachable');
     });
 
-    await expect(processFlush([[event]])).rejects.toThrow('The API is not reachable');
+    await expect(recordAndHandOver([[change]])).rejects.toThrow('The API is not reachable');
 
     const recorded = await counts();
     expect(await activitiesOf([id])).toBe(1);
 
     // The stream is read again from the unacknowledged position: recorded once, handed over now.
-    await processFlush([[event]]);
+    await recordAndHandOver([[change]]);
 
     expect(await counts()).toEqual(recorded);
     expect(recorded['e:c:attachment']).toBe((before['e:c:attachment'] ?? 0) + 1);
-    expect(dispatched.flatMap((message) => message.subjectIds)).toEqual([id]);
+    expect(handedOver.flatMap((message) => message.subjectIds)).toEqual([id]);
   });
 
   it('hands rows that are no product to the API one at a time, in commit order', async () => {
     const [firstTenant, secondTenant] = [nanoidTenant(), nanoidTenant()];
     for (const id of [firstTenant, secondTenant]) await cdcDb.execute(sql`INSERT INTO tenants (id, name) VALUES (${id}, ${`order-${id}`})`);
-    const tenantEvent = async (tag: 'insert' | 'update', id: string): Promise<PendingEvent> => {
+    const tenantChange = async (tag: 'insert' | 'update', id: string): Promise<PendingChange> => {
       const row = (await cdcDb.execute<Record<string, unknown>>(sql`SELECT * FROM tenants WHERE id = ${id}`)).rows[0];
-      // An update without a changed column is no event: the old row carries another name.
+      // An update without a changed column is no change: the old row carries another name.
       const result = parseMessage(dmlMessage(tag, 'tenants', row, tag === 'update' ? { ...row, name: 'before' } : undefined));
       if (!result) throw new Error(`The parser dropped the ${tag} of tenant ${id}`);
-      return pendingEvent(nextLsn(), result);
+      return pendingChange(nextLsn(), result);
     };
 
     try {
       // Sent per type and action, the second tenant's update would reach the API before its create.
-      const events = [await tenantEvent('update', firstTenant), await tenantEvent('insert', secondTenant), await tenantEvent('update', secondTenant)];
+      const changes = [
+        await tenantChange('update', firstTenant),
+        await tenantChange('insert', secondTenant),
+        await tenantChange('update', secondTenant),
+      ];
       const sent: { type: string; subjectId: string | null; rowId: unknown }[] = [];
       vi.mocked(wsClient.send).mockImplementation((payload: unknown) => {
         const { activity, rowData } = payload as { activity: { type: string; subjectId: string | null }; rowData?: { id: string } };
         sent.push({ type: activity.type, subjectId: activity.subjectId, rowId: rowData?.id });
       });
 
-      await processFlush(events.map((event) => [event]));
+      await recordAndHandOver(changes.map((change) => [change]));
 
       // Each message carries its one whole row.
       expect(sent).toEqual([
@@ -467,7 +471,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     const before = await counts();
 
     try {
-      await processFlush([[pendingEvent(nextLsn(), result)]]);
+      await recordAndHandOver([[pendingChange(nextLsn(), result)]]);
 
       const [activity] = await cdcDb.select().from(activitiesTable).where(eq(activitiesTable.subjectId, organizationId));
       expect(activity).toMatchObject({ type: 'organization.updated', organizationId });
@@ -485,14 +489,14 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
 
   it('records a source transaction larger than one statement takes', async () => {
     const id = await insertAttachment();
-    const template = await eventFor('insert', id, nextLsn());
-    // 2,500 events of one row: more than one chunk of activity rows, one row to stamp.
-    const events: PendingEvent[] = Array.from({ length: 2500 }, () =>
-      pendingEvent(nextLsn(), { ...template.result, activity: { ...template.result.activity }, rowData: { ...template.result.rowData } }),
+    const template = await changeFor('insert', id, nextLsn());
+    // 2,500 changes of one row: more than one chunk of activity rows, one row to stamp.
+    const changes: PendingChange[] = Array.from({ length: 2500 }, () =>
+      pendingChange(nextLsn(), { ...template.result, activity: { ...template.result.activity }, rowData: { ...template.result.rowData } }),
     );
     const before = await counts();
 
-    await processFlush([events]);
+    await recordAndHandOver([changes]);
 
     expect(await activitiesOf([id])).toBe(2500);
     expect((await counts()).sequence).toBe((before.sequence ?? 0) + 2500);

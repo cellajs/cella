@@ -1,5 +1,5 @@
 import type { ErrorKey } from '#/core/error';
-import { blockSpentBucket, getRateLimiterInstance, refundAttempt, refuseRateLimited, reserveAttempt } from '#/middlewares/rate-limiter/helpers';
+import { blockSpentBucket, getRateLimiterInstance, refundAttempt, refuseRateLimited, reserveAttempt } from '#/middlewares/rate-limiter/buckets';
 import type { BucketLimits, LimiterStore, Outcome, Tier } from '#/middlewares/rate-limiter/types';
 import { log } from '#/utils/logger';
 
@@ -25,7 +25,7 @@ export interface Reservation {
 /**
  * Counts an attempt in every tier before the work it bounds runs: a parallel burst passes at most `points` attempts.
  * A refusal counts and blocks in no tier; a tier whose store fails leaves the attempt uncounted there.
- * @returns The reservation the caller settles with `settleTiers` once the outcome is known.
+ * @returns The reservation the calling code settles with `settleTiers` once the outcome is known.
  * @throws AppError 429 `too_many_requests` (or `refusalType`) while a tier is spent.
  */
 export const reserveTiers = async (tiers: Tier[], key: string, refusalType?: ErrorKey): Promise<Reservation> => {
@@ -38,7 +38,7 @@ export const reserveTiers = async (tiers: Tier[], key: string, refusalType?: Err
       log.warn('Rate limit attempt not counted', { key, err });
       continue;
     }
-    if (!taken.granted) {
+    if (!taken.allowed) {
       await settleTiers(reservation, 'other');
       return refuseRateLimited(taken.state, refusalType);
     }

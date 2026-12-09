@@ -6,10 +6,10 @@ import { buildTestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { cdcPublicationName, cdcSlotName } from '../../constants';
 import { cdcDb } from '../../lib/db';
+import { replicationState } from '../../lib/replication-state';
 import { wsClient } from '../../network/websocket-client';
 import { subscribeWithReconnect } from '../../pipeline/replication';
-import { stopCdcWorker } from '../../pipeline/worker';
-import { replicationState } from '../../services/replication-state';
+import { stopCdc } from '../../pipeline/start';
 
 /** Poll `holds` until it answers true or the deadline passes. */
 export async function waitFor(holds: () => boolean | Promise<boolean>, timeoutMs: number, label: string): Promise<void> {
@@ -85,7 +85,7 @@ export interface CdcPipelineHarness {
   stopReading(): Promise<void>;
   /** Starts the loop again on the same slot, like CDC at startup, and waits until the loop reads. */
   readAgain(): Promise<void>;
-  /** Stops the worker for good: the loop, the socket to the API, and the slot. */
+  /** Stops CDC for good: the loop, the socket to the API, and the slot. */
   stop(): Promise<void>;
 }
 
@@ -96,7 +96,7 @@ export interface CdcPipelineHarness {
 export async function startCdcPipeline(): Promise<CdcPipelineHarness> {
   const existing = await cdcDb.execute<{ active: boolean }>(sql`SELECT active FROM pg_replication_slots WHERE slot_name = ${cdcSlotName}`);
   if (existing.rows[0]?.active) {
-    throw new Error(`Replication slot '${cdcSlotName}' is already active: another worker is using the test DB`);
+    throw new Error(`Replication slot '${cdcSlotName}' is already active: another CDC process is using the test DB`);
   }
   if (existing.rows.length) {
     await cdcDb.execute(sql`SELECT pg_drop_replication_slot(${cdcSlotName})`);
@@ -125,12 +125,12 @@ export async function startCdcPipeline(): Promise<CdcPipelineHarness> {
 
   const stopReading = async () => {
     replicationState.stopping = true;
-    await replicationState.service?.stop().catch(() => {});
+    await replicationState.client?.stop().catch(() => {});
     await loopEnded();
   };
 
   wsClient.connect();
-  await waitFor(() => wsClient.isConnected(), 15_000, 'CDC worker websocket connected');
+  await waitFor(() => wsClient.isConnected(), 15_000, 'CDC websocket connected');
   await readAgain();
 
   return {
@@ -138,7 +138,7 @@ export async function startCdcPipeline(): Promise<CdcPipelineHarness> {
     readAgain,
     async stop() {
       // CDC's own shutdown records what is pending while the API can take it, then ends the socket and the loop.
-      await stopCdcWorker().catch(() => {});
+      await stopCdc().catch(() => {});
       await loopEnded().catch(() => {});
       await cdcDb
         .execute(

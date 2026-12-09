@@ -11,12 +11,12 @@ import { withOrganizationDefaults } from '#/modules/organization/helpers/select'
 import type { InsertOrganizationModel } from '#/modules/organization/organization-db';
 import { countOrganizationsByTenant, insertOrganizations } from '#/modules/organization/organization-queries';
 import { organizationContract } from '#/modules/organization/organization-schema';
+import { takeWithRestriction } from '#/utils/batch-refusals';
 import { log } from '#/utils/logger';
-import { takeWithRestriction } from '#/utils/rejection-utils';
 import { defaultWelcomeText } from '#json/text-blocks.app.json';
 
 /**
- * Creates the tenant's one organization with its creator as admin; other items are rejected as `org_limit_reached`.
+ * Creates the tenant's one organization with its creator as admin; other items are refused as `org_limit_reached`.
  * @throws 403 `restrict_by_app` when the tenant holds one, or its quota is spent.
  */
 export async function createOrganizationsOp(ctx: UserContext, rawItems: z.infer<typeof organizationContract.createItemSchema>[]) {
@@ -26,22 +26,21 @@ export async function createOrganizationsOp(ctx: UserContext, rawItems: z.infer<
   const existingOrgsCount = await countOrganizationsByTenant(ctx, { tenantId });
 
   // 1 tenant = 1 organization: a hard unique index on organizations.tenant_id.
-  const tenantOrgSlots = Math.max(0, 1 - existingOrgsCount);
-
+  const leftByTenant = Math.max(0, 1 - existingOrgsCount);
   const orgQuota = ctx.var.tenant.restrictions.quotas.organization;
-  const quotaSlots = orgQuota === 'unlimited' ? items.length : orgQuota - existingOrgsCount;
+  const leftByQuota = orgQuota === 'unlimited' ? items.length : orgQuota - existingOrgsCount;
 
-  const availableSlots = Math.min(quotaSlots, tenantOrgSlots);
+  const creatable = Math.min(leftByQuota, leftByTenant);
 
-  if (availableSlots <= 0) throw new AppError(403, 'restrict_by_app', 'warn', { entityType: 'organization' });
+  if (creatable <= 0) throw new AppError(403, 'restrict_by_app', 'warn', { entityType: 'organization' });
 
-  const { items: itemsToCreate, rejectionState } = takeWithRestriction(items, availableSlots, 'org_limit_reached');
+  const { items: itemsToCreate, refusalState } = takeWithRestriction(items, creatable, 'org_limit_reached');
 
-  if (itemsToCreate.length === 0) return { results: [], ...rejectionState };
+  if (itemsToCreate.length === 0) return { results: [], ...refusalState };
 
   const creatorRole = hierarchy.getMostPrivilegedRole('organization');
 
-  // One transaction with the creator's membership: an organization without an admin would hold the tenant's only slot.
+  // One transaction with the creator's membership: an organization without an admin would take the tenant's one organization.
   const { organizationRecords, createdMemberships } = await ctx.var.db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
     const organizationRecords = await insertOrganizations(txCtx, {
@@ -80,5 +79,5 @@ export async function createOrganizationsOp(ctx: UserContext, rawItems: z.infer<
     return { ...withOrganizationDefaults(org), included };
   });
 
-  return { results: organizationResponses, ...rejectionState };
+  return { results: organizationResponses, ...refusalState };
 }

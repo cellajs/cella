@@ -23,7 +23,7 @@ import type { SessionRevocationReason } from '#/modules/auth/core/sessions/sessi
 import { connectionsTable } from '#/modules/connections/connections-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { DrizzleAdapter } from '#/modules/oauth-server/adapter';
-import { loadSigningJwks } from '#/modules/oauth-server/keystore';
+import { readSigningJwks } from '#/modules/oauth-server/keystore';
 import { oauthClientsTable } from '#/modules/oauth-server/oauth-clients-db';
 import { oidcPayloadsTable } from '#/modules/oauth-server/oidc-payloads-db';
 import { resourceUri } from '#/modules/oauth-server/resources';
@@ -371,7 +371,7 @@ describe('OAuth grants', async () => {
         .returning({ id: connectionsTable.id });
 
       // The member consents in a session through the connection; the grant records the connection.
-      const sessionCookie = await createTestSession(ctx.member, { authStrategy: 'surfconext', connectionId: connection.id, steppedUpVia: 'sso' });
+      const sessionCookie = await createTestSession(ctx.member, { authMethod: 'surfconext', connectionId: connection.id, steppedUpVia: 'sso' });
       const result = await authorizationCodeToken(oauth.issuer, authorization(ctx, APP_ID, { ...ctx.member, sessionCookie }));
       expect(result.status).toBe(200);
       const access = String(result.body.access_token);
@@ -529,7 +529,7 @@ describe('OAuth grants', async () => {
       const accountId = (data as { serviceAccount: { id: string } }).serviceAccount.id;
 
       // Signed with the server's own key and otherwise well-formed: only the grant and key ids are missing.
-      const [signingJwk] = (await loadSigningJwks()).keys;
+      const [signingJwk] = (await readSigningJwks()).keys;
       const key = await importJWK(signingJwk, 'RS256');
       const sign = (claims: Record<string, unknown>, sub: string) =>
         new SignJWT({ tenant_id: ctx.org.tenantId, scope: 'attachment:read', ...claims })
@@ -543,7 +543,7 @@ describe('OAuth grants', async () => {
 
       for (const jwt of [
         await sign({ actor_kind: 'user', client_id: APP_ID }, ctx.member.id),
-        await sign({ actor_kind: 'service', client_id: accountId }, accountId),
+        await sign({ actor_kind: 'service_account', client_id: accountId }, accountId),
       ]) {
         const read = await readAttachments(ctx, jwt);
         expect(read.response.status).toBe(401);
@@ -983,11 +983,11 @@ describe('OAuth grants', async () => {
       expect(await grantRowsOf(ctx.member.id)).toEqual([]);
 
       // An emailed code proves presence, not the second factor a grant needs.
-      const viaMail = await authorizationCode(oauth.issuer, {
+      const viaEmail = await authorizationCode(oauth.issuer, {
         ...authorization(ctx),
         sessionCookie: (await stampSteppedUp(ctx.member, stale, 'email')).cookie,
       });
-      expect(viaMail.failure).toMatchObject({ status: 403, body: { type: 'step_up_required' } });
+      expect(viaEmail.failure).toMatchObject({ status: 403, body: { type: 'step_up_required' } });
 
       // Positive control: the same session once stepped up with the member's passkey gets its code.
       const granted = await authorizationCode(oauth.issuer, {

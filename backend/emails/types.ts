@@ -36,7 +36,7 @@ export interface EmailPreviewData<TStatic, TRecipient extends EmailRecipient = E
 
 /**
  * Whether a send inside a request ends the body with the request details (country, browser, time).
- * Only mail that reports something done as the recipient (their address, session or link) and operator mail declare it.
+ * Only email that reports something done as the recipient (their address, session or link) and operator email declare it.
  */
 export type RequestDetailsDeclaration<TStatic> = true | ((statics: TStatic) => boolean);
 
@@ -57,7 +57,7 @@ export interface EmailTemplateDef<TStatic = Record<string, never>, TRecipient ex
   component(props: Record<string, unknown> & FrameProps): React.ReactElement;
   chat?: ChatRendering<TStatic>;
   preview: EmailPreviewData<TStatic, TRecipient>;
-  /** More sample data by variant name, for each case in which the mail reads differently. */
+  /** More sample data by variant name, for each case in which the email reads differently. */
   previewVariants?: Record<string, EmailPreviewData<TStatic, TRecipient>>;
   htmlParams?: HtmlParams<TRecipient>;
   requestDetails?: RequestDetailsDeclaration<TStatic>;
@@ -71,7 +71,7 @@ export interface EmailTemplateDef<TStatic = Record<string, never>, TRecipient ex
 export function defineEmailTemplate<TStatic, TRecipient extends EmailRecipient = EmailRecipient>() {
   return <TTranslated extends { subject: string }>(def: {
     translate(lng: string, statics: TStatic, param?: ParamPlaceholder<TRecipient>): TTranslated;
-    /** The mailer sends `subject` as the mail header and keeps it from the component. */
+    /** The mailer sends `subject` as the email header and keeps it from the component. */
     component(props: Omit<TTranslated, 'subject'> & RecipientProps<TRecipient> & FrameProps): React.ReactElement;
     chat?: ChatRendering<TStatic>;
     preview: EmailPreviewData<TStatic, TRecipient>;

@@ -6,13 +6,13 @@ import { maxLength } from '#/db/utils/constraints';
 import { guardedFetch, isFetchableUrl, parseJson } from '#/lib/guarded-fetch';
 import { lisRoleUri, ltiClaims, ltiNrps, ltiTestUserRole } from '#/lib/lti-vocabulary';
 import { connectionSigningKey } from '#/modules/auth/flows/lti/helpers/connection-key';
-import type { PlatformFetchOptions } from '#/modules/auth/flows/lti/helpers/platform-fetch';
+import type { PlatformFetchOpts } from '#/modules/auth/flows/lti/helpers/platform-fetch';
 import type { LtiImportIssue } from '#/modules/auth/flows/lti/lti-contexts-db';
 import { ltiIdSchema, profileClaim } from '#/modules/auth/flows/lti/lti-schema';
 import type { LtiConnection } from '#/modules/connections/connections-db';
 
 /** Fetch options of a member read, and a `signal` that aborts the read, also mid-page. */
-export type ReadLtiMembersOptions = PlatformFetchOptions & { signal?: AbortSignal };
+export type ReadLtiMembersOpts = PlatformFetchOpts & { signal?: AbortSignal };
 
 /** Page size (`limit`): a page of long rows stays under the guarded fetch's size cap. */
 const membersPageSize = 50;
@@ -91,7 +91,7 @@ type TokenOutcome = { accessToken: string } | { refusal: LtiImportIssue };
  * A `client_credentials` token for the NRPS scope, or a refusal when the platform answers an OAuth error.
  * @throws AppError 400 `outbound_request_failed` for any other answer, and what `guardedFetch` throws.
  */
-const platformToken = async (connection: LtiConnection, signingKey: SigningKey, options: PlatformFetchOptions): Promise<TokenOutcome> => {
+const platformToken = async (connection: LtiConnection, signingKey: SigningKey, options: PlatformFetchOpts): Promise<TokenOutcome> => {
   const body = new URLSearchParams({
     grant_type: 'client_credentials',
     client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
@@ -150,7 +150,7 @@ const readMemberPages = async (
   connection: LtiConnection,
   signingKey: SigningKey,
   first: URL,
-  { signal, ...options }: ReadLtiMembersOptions,
+  { signal, ...options }: ReadLtiMembersOpts,
 ): Promise<MembersOutcome> => {
   const token = await platformToken(connection, signingKey, options);
   if ('refusal' in token) return token;
@@ -198,7 +198,7 @@ const readMemberPages = async (
 export const readLtiMembers = async (
   connection: LtiConnection,
   membershipsUrl: string,
-  options: ReadLtiMembersOptions = {},
+  options: ReadLtiMembersOpts = {},
 ): Promise<MembersOutcome> => {
   const signingKey = await connectionSigningKey(connection);
   if (!signingKey) return { refusal: 'register_again' };

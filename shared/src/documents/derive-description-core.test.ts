@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countDescriptionBlocks, deriveDocument, findSummarySource } from './derive-description-core.ts';
+import { countDescriptionBlocks, deriveDescription, findSummarySource } from './derive-description-core.ts';
 import type { DescriptionBlock } from './text-from-block.ts';
 
 const paragraph = (text: string): DescriptionBlock => ({
@@ -74,9 +74,9 @@ const bob = '22222222-2222-4222-8222-222222222222';
 
 const mention = (id: string, name = 'someone') => ({ type: 'mention', props: { id, name, slug: name } });
 
-describe('deriveDocument', () => {
+describe('deriveDescription', () => {
   it('reads the title from block 0 and the search text from every block', () => {
-    const derived = deriveDocument(
+    const derived = deriveDescription(
       JSON.stringify([
         { type: 'heading', props: { level: 2 }, content: [{ type: 'text', text: '  Sprint retro ' }] },
         paragraph('went   well'),
@@ -89,17 +89,17 @@ describe('deriveDocument', () => {
   });
 
   it('leaves a NUL character out of the title and the search text, which a text column cannot hold', () => {
-    const derived = deriveDocument(JSON.stringify([paragraph('Ti\u0000tle'), paragraph('bo\u0000dy')]));
+    const derived = deriveDescription(JSON.stringify([paragraph('Ti\u0000tle'), paragraph('bo\u0000dy')]));
     expect(derived.name).toBe('Title');
     expect(derived.keywords).toBe('Title body');
   });
 
   it('caps the search text at 900 characters', () => {
-    expect(deriveDocument(JSON.stringify([paragraph('x '.repeat(2000))])).keywords).toHaveLength(900);
+    expect(deriveDescription(JSON.stringify([paragraph('x '.repeat(2000))])).keywords).toHaveLength(900);
   });
 
   it('collects media attachment ids into attachments and counts', () => {
-    const derived = deriveDocument(
+    const derived = deriveDescription(
       JSON.stringify([
         media('image', a1, a1),
         { ...paragraph('parent'), children: [media('file', 'seed/doc.pdf', a2), media('image', a1, a1)] },
@@ -111,12 +111,12 @@ describe('deriveDocument', () => {
   });
 
   it('counts checklist items, nested ones included', () => {
-    const { counts } = deriveDocument(JSON.stringify([checklist(true), { ...checklist(false), children: [checklist(true)] }]));
+    const { counts } = deriveDescription(JSON.stringify([checklist(true), { ...checklist(false), children: [checklist(true)] }]));
     expect(counts).toMatchObject({ checkboxCount: 3, checkedCount: 2 });
   });
 
   it('finds mention nodes at any depth, unique and in document order', () => {
-    const derived = deriveDocument(
+    const derived = deriveDescription(
       JSON.stringify([
         { type: 'paragraph', content: [{ type: 'text', text: 'Hi ' }, mention(alice, 'Alice')] },
         {
@@ -132,32 +132,32 @@ describe('deriveDocument', () => {
 
   it('reads mentions from the spans of an HTML body, which has no blocks', () => {
     const html = `<p>Hi <span data-mention-id="${alice}">@ Alice</span> and <span data-mention-id="${alice}">@ A</span></p>`;
-    expect(deriveDocument(html)).toMatchObject({ name: '', keywords: '', attachments: [], mentions: [alice] });
+    expect(deriveDescription(html)).toMatchObject({ name: '', keywords: '', attachments: [], mentions: [alice] });
   });
 
   it('reads a mention id written in upper case as the id the database stores', () => {
     const stored = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11';
-    expect(deriveDocument(JSON.stringify([{ type: 'paragraph', content: [mention(stored.toUpperCase())] }])).mentions).toEqual([stored]);
+    expect(deriveDescription(JSON.stringify([{ type: 'paragraph', content: [mention(stored.toUpperCase())] }])).mentions).toEqual([stored]);
   });
 
   it('ignores mention ids that are not UUIDs, so a hand-written node or attribute names no recipient', () => {
-    expect(deriveDocument('<span data-mention-id="not-a-uuid">@ X</span>').mentions).toEqual([]);
-    expect(deriveDocument(JSON.stringify([{ type: 'paragraph', content: [mention('not-a-uuid')] }])).mentions).toEqual([]);
+    expect(deriveDescription('<span data-mention-id="not-a-uuid">@ X</span>').mentions).toEqual([]);
+    expect(deriveDescription(JSON.stringify([{ type: 'paragraph', content: [mention('not-a-uuid')] }])).mentions).toEqual([]);
   });
 
   it('derives nothing from an empty, absent or malformed body, and never throws', () => {
     const empty = { name: '', keywords: '', summary: '', summaryLength: 0, attachments: [], mentions: [], blocks: [] };
     for (const body of [null, undefined, '', '[]', '<p>no mentions here</p>', '[{"type":', '{"type":"heading"}']) {
-      expect(deriveDocument(body)).toMatchObject(empty);
-      expect(deriveDocument(body).counts.attachmentCount).toBe(0);
+      expect(deriveDescription(body)).toMatchObject(empty);
+      expect(deriveDescription(body).counts.attachmentCount).toBe(0);
     }
     const { blocks: _blocks, ...malformed } = empty;
-    expect(deriveDocument('[null, {"type": "paragraph", "children": [null]}]')).toMatchObject(malformed);
+    expect(deriveDescription('[null, {"type": "paragraph", "children": [null]}]')).toMatchObject(malformed);
   });
 });
 
-describe('deriveDocument summary', () => {
-  const summaryOf = (blocks: DescriptionBlock[]) => deriveDocument(JSON.stringify(blocks));
+describe('deriveDescription summary', () => {
+  const summaryOf = (blocks: DescriptionBlock[]) => deriveDescription(JSON.stringify(blocks));
   const emptyParagraph: DescriptionBlock = { type: 'paragraph', props: {}, content: [] };
 
   it('is the first block with text, as a one-block document, with its plain-text length', () => {
@@ -195,7 +195,7 @@ describe('deriveDocument summary', () => {
 
   it('is empty for an empty, malformed or non-block description', () => {
     for (const body of [null, '', '[]', '[{"type":', '<p>legacy html</p>', '{"type":"paragraph"}', '[null]', '["text"]']) {
-      expect(deriveDocument(body)).toMatchObject({ summary: '', summaryLength: 0 });
+      expect(deriveDescription(body)).toMatchObject({ summary: '', summaryLength: 0 });
     }
   });
 });

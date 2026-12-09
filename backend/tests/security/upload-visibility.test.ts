@@ -15,7 +15,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 // The upload token's route answers while uploads are on, which an app may turn off.
 overrideConfig(appConfig.has, { uploads: true });
 

@@ -1,4 +1,4 @@
-import type { ActivityCategory } from '#/modules/activities/activities-db';
+import type { ActivityKind } from '#/modules/activities/activities-db';
 
 /** Security event types, extended by an app through module augmentation; a type names the act, never its result. */
 export interface SecurityEventTypes {
@@ -21,7 +21,7 @@ export type SecurityEventType = keyof SecurityEventTypes;
 /** How a module declares a security event it records. */
 export interface SecurityEventDeclaration {
   type: SecurityEventType;
-  category: Exclude<ActivityCategory, 'content'>;
+  kind: Exclude<ActivityKind, 'content'>;
   /** Keys `details` may carry, each a string, number, boolean or null; `recordSecurityEvent` drops any other. */
   details?: readonly string[];
 }

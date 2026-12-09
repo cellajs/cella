@@ -1,7 +1,7 @@
 import type { ChannelEntityType, EntityActionType, EntityType } from '../../../types.ts';
 import { appConfig } from '../../config-builder/app-config.ts';
 import type { EntityHierarchy } from '../../config-builder/entity-hierarchy.ts';
-import { allActionsDenied, createActionRecord } from '../action-helpers.ts';
+import { allActionsDenied, createActionRecord } from '../action-records.ts';
 import { boundHostIdOf } from '../bound-rows.ts';
 import { type ConditionActor, conditionRowOf, isRowCondition, matchesRowCondition, type RowConditionName } from '../row-conditions.ts';
 import type { EntityActionPermissions, PolicyMatrix } from '../types.ts';
@@ -99,7 +99,7 @@ export interface Grant {
 export type GrantsByAction = Record<EntityActionType, Grant[]>;
 
 /**
- * A product or `user` row counts a role held above its home channel only if `hierarchy.elevatedGrants` holds that role.
+ * A product or `user` row counts a role held above its home channel only if `hierarchy.elevatedRoles` holds that role.
  * A channel row counts every binding above it; the row check and a list's SQL both read these grants.
  */
 const grantsFrom = (
@@ -116,7 +116,7 @@ const grantsFrom = (
     const cells = channels.includes(channelType) ? policyIndex.get(`${channelType}:${role}`) : undefined;
     if (!cells) continue;
     // `channels` lists the most specific first: entries before `channelType` lie below it.
-    const homeOnly = isHomed && !hierarchy.elevatedGrants.has(`${channelType}:${role}`);
+    const homeOnly = isHomed && !hierarchy.elevatedRoles.has(`${channelType}:${role}`);
     const notIn = homeOnly ? channels.slice(0, channels.indexOf(channelType)) : [];
     for (const action of appConfig.entityActions) {
       const cell = cells[action];

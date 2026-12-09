@@ -3,7 +3,15 @@ import type { ReadableSpan } from '@opentelemetry/sdk-trace';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { collectingExporter } from '../../testing/telemetry.ts';
 import { createOtelSDK } from '../otel.ts';
-import { activityAttrs, cdcAttrs, computeSpanStats, createSpanStore, eventAttrs, remoteParentContext, type SpanData } from './tracing.ts';
+import {
+  activityAttributes,
+  cdcAttributes,
+  computeSpanStats,
+  createSpanStore,
+  eventAttributes,
+  remoteParentContext,
+  type SpanData,
+} from './tracing.ts';
 
 function makeSpan(overrides: Partial<SpanData> = {}): SpanData {
   return {
@@ -93,17 +101,17 @@ describe('createSpanStore', () => {
 describe('computeSpanStats', () => {
   it('computes stats from spans', () => {
     const spans = [
-      makeSpan({ name: 'cdc.wal.process', duration: 10, status: 'ok' }),
-      makeSpan({ name: 'cdc.wal.send', duration: 20, status: 'ok' }),
+      makeSpan({ name: 'cdc.message.send', duration: 10, status: 'ok' }),
+      makeSpan({ name: 'cdc.message.ack', duration: 20, status: 'ok' }),
       makeSpan({ name: 'sync.sse.connect', duration: 30, status: 'error' }),
     ];
 
     const stats = computeSpanStats(spans);
     expect(stats.total).toBe(3);
     expect(stats.errorCount).toBe(1);
-    expect(stats.byPrefix['cdc.wal']).toBe(2);
+    expect(stats.byPrefix['cdc.message']).toBe(2);
     expect(stats.byPrefix['sync.sse']).toBe(1);
-    expect(stats.avgDurationMs['cdc.wal']).toBe(15);
+    expect(stats.avgDurationMs['cdc.message']).toBe(15);
     expect(stats.avgDurationMs['sync.sse']).toBe(30);
   });
 
@@ -114,21 +122,25 @@ describe('computeSpanStats', () => {
 });
 
 describe('attribute helpers', () => {
-  it('cdcAttrs builds correct attributes', () => {
-    expect(cdcAttrs({ lsn: '0/1234' })).toEqual({ 'cdc.lsn': '0/1234', 'cdc.tag': 'unknown', 'cdc.table': 'unknown' });
+  it('cdcAttributes builds correct attributes', () => {
+    expect(cdcAttributes({ lsn: '0/1234' })).toEqual({ 'cdc.lsn': '0/1234', 'cdc.tag': 'unknown', 'cdc.table': 'unknown' });
 
-    expect(cdcAttrs({ lsn: '0/5678', tag: 'INSERT', table: 'tasks' })).toEqual({ 'cdc.lsn': '0/5678', 'cdc.tag': 'INSERT', 'cdc.table': 'tasks' });
+    expect(cdcAttributes({ lsn: '0/5678', tag: 'INSERT', table: 'tasks' })).toEqual({
+      'cdc.lsn': '0/5678',
+      'cdc.tag': 'INSERT',
+      'cdc.table': 'tasks',
+    });
   });
 
-  it('activityAttrs builds correct attributes', () => {
-    expect(activityAttrs({ type: 'entity', action: 'delete' })).toEqual({
+  it('activityAttributes builds correct attributes', () => {
+    expect(activityAttributes({ type: 'entity', action: 'delete' })).toEqual({
       'activity.type': 'entity',
       'activity.action': 'delete',
       'activity.subject_id': 'unknown',
       'activity.entity_type': null,
     });
 
-    expect(activityAttrs({ type: 'entity', action: 'create', subjectId: 'abc', entityType: 'attachment' })).toEqual({
+    expect(activityAttributes({ type: 'entity', action: 'create', subjectId: 'abc', entityType: 'attachment' })).toEqual({
       'activity.type': 'entity',
       'activity.action': 'create',
       'activity.subject_id': 'abc',
@@ -136,10 +148,10 @@ describe('attribute helpers', () => {
     });
   });
 
-  it('eventAttrs builds correct attributes', () => {
-    expect(eventAttrs({ type: 'create' })).toEqual({ 'event.type': 'create', 'event.subject_id': null, 'event.entity_type': null });
+  it('eventAttributes builds correct attributes', () => {
+    expect(eventAttributes({ type: 'create' })).toEqual({ 'event.type': 'create', 'event.subject_id': null, 'event.entity_type': null });
 
-    expect(eventAttrs({ type: 'update', subjectId: 'x', entityType: 'attachment' })).toEqual({
+    expect(eventAttributes({ type: 'update', subjectId: 'x', entityType: 'attachment' })).toEqual({
       'event.type': 'update',
       'event.subject_id': 'x',
       'event.entity_type': 'attachment',
@@ -187,7 +199,7 @@ describe('remoteParentContext', () => {
   });
 
   // A browser SDK that records no traces flags every API request's trace not sampled.
-  it('records a request whose caller flags its trace not sampled: a caller cannot switch its records off', async () => {
+  it('records a request whose client flags its trace not sampled: a client cannot switch its records off', async () => {
     const exported = await exportSpansOf(SpanKind.SERVER, [{ ...sender, traceFlags: 0 }]);
 
     expect(exported.map((span) => span.spanContext().traceId)).toEqual([sender.traceId]);

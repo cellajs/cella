@@ -10,8 +10,8 @@ import { syncStore } from '~/query/sync/sync-store';
 
 defineFrontendModule({
   name: 'memberships',
-  owner: 'cella',
-  scope: ['frontend', 'backend'],
+  maintainer: 'cella',
+  packages: ['frontend', 'backend'],
   description: 'UI for managing user memberships in channels.',
   signals: {
     'membership.changed': ({ organizationId, subjectId, requestId }) => {

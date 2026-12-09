@@ -1,7 +1,7 @@
 import type { StreamSignalType } from 'shared/sync/stream-signal-types';
-import { accessDecisions, type StreamSubscriber } from '#/modules/entities/helpers/dispatch-to-stream';
+import { accessDecisions, type StreamSubscriber } from '#/modules/entities/helpers/send-to-stream';
 import type { Audience } from '#/modules/entities/stream/audiences';
-import { sendToSubscribers } from '#/modules/entities/stream/helpers';
+import { sendToSubscribers } from '#/modules/entities/stream/frames';
 import { isDeclaredSignal } from '#/modules/entities/stream/signal-registry';
 import { computeSpreadWindow, organizationTopic, streamSubscriberManager, userTopic } from '#/modules/entities/stream/subscriber-manager';
 import type { StreamSignal } from '#/schemas';

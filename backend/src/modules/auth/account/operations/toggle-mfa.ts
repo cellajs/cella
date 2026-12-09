@@ -27,7 +27,7 @@ export async function toggleMfaOp(ctx: Context<Env>, mfaRequired: boolean) {
       // `factor` steps up the mfa session minted below; an SSO-proven session has none and must step up first.
       if (!factor) throw new AppError(403, 'step_up_required', 'info', { meta: { methods } });
     }
-    // Read under the lock, so the owner is mailed only for a switch this request flipped.
+    // Read under the lock. The account's user is emailed only for a switch this request flipped.
     const changed = (await findMfaRequired(txCtx, { userId: user.id, memberOfAny: 'any' })) !== mfaRequired;
     const updated = await updateUserMfa(txCtx, { id: user.id, mfaRequired });
     if (updated.mfaRequired) {
@@ -42,7 +42,7 @@ export async function toggleMfaOp(ctx: Context<Env>, mfaRequired: boolean) {
   if (updatedUser.mfaRequired && factor) {
     // The mfa session's cookie overwrites this session's: one Set-Cookie per name (RFC 6265bis 4.1.1).
     // This session is revoked already: a sign-in that throws (a system admin outside the allowlist) clears its cookie.
-    await setUserSession(ctx, user, session.authStrategy, 'mfa', { steppedUpVia: factor, connectionId: session.connectionId }).catch((err) => {
+    await setUserSession(ctx, user, session.authMethod, 'mfa', { steppedUpVia: factor, connectionId: session.connectionId }).catch((err) => {
       deleteAuthCookie(ctx, 'session');
       throw err;
     });

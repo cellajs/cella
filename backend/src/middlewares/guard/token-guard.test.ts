@@ -1,7 +1,7 @@
 import { generateKeyPair, importJWK, SignJWT } from 'jose';
 import { appConfig } from 'shared';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { ensureSigningKeys, loadSigningJwks } from '#/modules/oauth-server/keystore';
+import { mintMissingSigningKeys, readSigningJwks } from '#/modules/oauth-server/keystore';
 import { mcpInitialScope, resourceMetadataUrl, resourceUri } from '#/modules/oauth-server/resources';
 import { thrownBy } from './tests/thrown-by';
 import { tokenGuard } from './token-guard';
@@ -36,7 +36,7 @@ interface Forgery {
 
 /** A token signed under the server's `kid`, well-formed for this route unless a forgery says otherwise. */
 const signed = async ({ key, alg = 'RS256', issuer = appConfig.oauthUrl, audience = resource, expiresAt = '1h', typ = 'at+jwt' }: Forgery = {}) => {
-  const [signingJwk] = (await loadSigningJwks()).keys;
+  const [signingJwk] = (await readSigningJwks()).keys;
   return new SignJWT(claims)
     .setProtectedHeader({ alg, kid: signingJwk.kid, typ })
     .setSubject('user1')
@@ -49,7 +49,7 @@ const signed = async ({ key, alg = 'RS256', issuer = appConfig.oauthUrl, audienc
 
 /** The same claims under the server's `kid` with `alg: none` and no signature, built by hand: `SignJWT` refuses to. */
 const unsigned = async () => {
-  const [signingJwk] = (await loadSigningJwks()).keys;
+  const [signingJwk] = (await readSigningJwks()).keys;
   const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const now = Math.floor(Date.now() / 1000);
   const payload = { ...claims, sub: 'user1', iss: appConfig.oauthUrl, aud: resource, iat: now, exp: now + 3600 };
@@ -58,13 +58,13 @@ const unsigned = async () => {
 
 /** The server's published JWKS key as bytes: an HMAC secret anyone can read. */
 const publicKeyBytes = async () => {
-  const [{ kty, n, e, kid }] = (await loadSigningJwks()).keys;
+  const [{ kty, n, e, kid }] = (await readSigningJwks()).keys;
   return new TextEncoder().encode(JSON.stringify({ kty, n, e, alg: 'RS256', use: 'sig', kid }));
 };
 
 describe('tokenGuard', () => {
-  // A fresh test database holds no signing key until the authorization server boots or `ensureSigningKeys` mints one.
-  beforeAll(() => ensureSigningKeys());
+  // A fresh test database holds no signing key until the authorization server boots or `mintMissingSigningKeys` mints one.
+  beforeAll(() => mintMissingSigningKeys());
 
   it('must name only read scopes in the challenge, so a client starts minimal (RFC 9728)', async () => {
     const ctx = mockCtx();

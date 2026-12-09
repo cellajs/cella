@@ -2,11 +2,11 @@ import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { orgGuard, tenantGuard, userGuard } from '#/middlewares/guard';
 import { bulkPointsLimiter, singlePointsLimiter, spamLimiter } from '#/middlewares/rate-limiter/limiters';
 import {
+  mockChannelInvitationsPageResponse,
   mockMembershipCheckResponse,
   mockMembershipInviteResponse,
   mockMembershipResponse,
-  mockPaginatedChannelInvitationsResponse,
-  mockPaginatedMembersResponse,
+  mockMembersPageResponse,
 } from '#/modules/memberships/memberships-mocks';
 import {
   invitationListQuerySchema,
@@ -22,7 +22,7 @@ import {
   updatedMembershipSchema,
 } from '#/modules/memberships/memberships-schema';
 import { memberSchema } from '#/modules/user/user-schema';
-import { batchResponseSchema, channelRefSchema, idsBodySchema, paginationSchema, tenantOrgParamSchema } from '#/schemas';
+import { batchResponseSchema, channelRefSchema, idsBodySchema, listPageSchema, tenantOrgParamSchema } from '#/schemas';
 
 export const membershipRoutes = createXRoutes(['memberships', 'cella'], {
   inviteMembers: xRoute({
@@ -32,7 +32,7 @@ export const membershipRoutes = createXRoutes(['memberships', 'cella'], {
     xRateLimiter: [spamLimiter, bulkPointsLimiter],
     summary: 'Invite members',
     description:
-      "Invites addresses to a channel entity such as an organization and says per address what happened: a new invitation, the earlier one sent again at the role this invite names, with the caller as its sender, an organization member added at once, or a declined invitation or a member left out. An invitation the channel holds at a role the caller may not hand out is not sent again: its address comes back in `rejectedEmails`. A declined invitation keeps its address from being invited again until the sweep removes it, `retention.declinedInvitationHoldDays` after the decline. A tenant mails an address at most once a day: an address it mailed within the day gets no mail and no new link, and the link it holds keeps working. Past the tenant's daily invitation mails (`invitationEmailsPerDay`) the request answers 429 and changes nothing. A created membership carries muted, hidden and display order only when it is the caller's own.",
+      "Invites addresses to a channel entity such as an organization and says per address what happened: a new invitation, the earlier one sent again at the role this invite names, with the caller as its sender, an organization member added at once, or a declined invitation or a member left out. An invitation the channel holds at a role the caller may not hand out is not sent again: its address comes back in `refusedEmails`. A declined invitation keeps its address from being invited again until the sweep removes it, `retention.declinedInvitationHoldDays` after the decline. A tenant emails an address at most once a day: an address it emailed within the day gets no email and no new link, and the link it holds keeps working. Past the tenant's daily invitation emails (`invitationEmailsPerDay`) the request answers 429 and changes nothing. A created membership carries muted, hidden and display order only when it is the caller's own.",
     request: { params: tenantOrgParamSchema, query: channelRefSchema, body: jsonBody(membershipCreateBodySchema) },
     responses: { 200: json('What happened to each address', membershipInviteResponseSchema, mockMembershipInviteResponse()), ...errors(409) },
   }),
@@ -60,7 +60,7 @@ export const membershipRoutes = createXRoutes(['memberships', 'cella'], {
     xRateLimiter: [bulkPointsLimiter],
     summary: 'Remove members',
     description:
-      'Deletes the memberships of one or more members of a channel entity, named by their user IDs; the users themselves stay. An ID without a membership in the channel comes back in `rejectedIds`.',
+      'Deletes the memberships of one or more members of a channel entity, named by their user IDs; the users themselves stay. An ID without a membership in the channel comes back in `refusedIds`.',
     request: { params: tenantOrgParamSchema, query: channelRefSchema, body: jsonBody(idsBodySchema()) },
     responses: { 200: json('Success', batchResponseSchema()), ...errors(409) },
   }),
@@ -83,7 +83,7 @@ export const membershipRoutes = createXRoutes(['memberships', 'cella'], {
     description:
       "Retrieves members (users) of a channel entity by ID, including their associated membership data, for a caller whose roles read the channel's people. Pass ?include=counts for per-member counts, and ?include=mfa for `mfaRequired`, which only admins of the organization receive.",
     request: { params: tenantOrgParamSchema, query: memberListQuerySchema },
-    responses: { 200: json('Members', paginationSchema(memberSchema), mockPaginatedMembersResponse()) },
+    responses: { 200: json('Members', listPageSchema(memberSchema), mockMembersPageResponse()) },
   }),
   listInvitations: xRoute({
     method: 'get',
@@ -93,7 +93,7 @@ export const membershipRoutes = createXRoutes(['memberships', 'cella'], {
     description:
       'Returns the held and pending invitations of a channel entity, identified by ID, to a user who may update it and whose roles read its people, as inviting requires; an archived channel still lists them. Each row names the address it went to, its role and its inviter, and looks the same whether an account holds the address or not.',
     request: { params: tenantOrgParamSchema, query: invitationListQuerySchema },
-    responses: { 200: json('Invitations', paginationSchema(invitationSchema), mockPaginatedChannelInvitationsResponse()) },
+    responses: { 200: json('Invitations', listPageSchema(invitationSchema), mockChannelInvitationsPageResponse()) },
   }),
   resendInvitation: xRoute({
     method: 'post',
@@ -102,7 +102,7 @@ export const membershipRoutes = createXRoutes(['memberships', 'cella'], {
     xRateLimiter: [spamLimiter, singlePointsLimiter],
     summary: 'Resend pending invitation',
     description:
-      "Re-sends the invitation email for a pending invitation, named by its own id; an invitation holding a token gets a fresh one, and one held in a draft channel waits for its publish. An address the tenant mailed within the day gets nothing, and the link it holds keeps working. Answers 204 alike for every pending invitation, and 429 past the tenant's daily invitation mails. Requires what sending it requires: update permission on the invited channel and the right to hand out its role; the public auth resend endpoint stays for invitees holding an expired token.",
+      "Re-sends the invitation email for a pending invitation, named by its own id; an invitation holding a token gets a fresh one, and one held in a draft channel waits for its publish. An address the tenant emailed within the day gets nothing, and the link it holds keeps working. Answers 204 alike for every pending invitation, and 429 past the tenant's daily invitation emails. Requires what sending it requires: update permission on the invited channel and the right to hand out its role; the public auth resend endpoint stays for invitees holding an expired token.",
     request: { params: invitationParamSchema },
     responses: { 204: { description: 'Invitation resent' } },
   }),

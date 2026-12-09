@@ -22,7 +22,7 @@ const isBackgroundRead = (method: string, pageOrganizationId: string | undefined
   pageOrganizationId !== undefined && pageOrganizationId !== organizationId && readMethods.has(method);
 
 /** Who a request acts as and where, as the guards set them; a guard that never ran leaves its field unset. */
-interface RequestScope {
+interface GuardVariables {
   tenant?: Pick<Variables['tenant'], 'id' | 'name' | 'kind'>;
   organization?: Pick<Variables['organization'], 'id' | 'name' | 'timeZone'>;
   user?: Pick<Variables['user'], 'id'>;
@@ -38,7 +38,7 @@ interface Presented {
 }
 
 /** Whether a bearer JWT names this app's issuer, read without checking its signature. */
-const isOwnAccessToken = (jwt: string) => {
+const isAppAccessToken = (jwt: string) => {
   try {
     return decodeJwt(jwt).iss === appConfig.oauthUrl;
   } catch {
@@ -51,7 +51,7 @@ const presentedProof = (ctx: Context<Env>): ProofType | undefined => {
   const key = apiKeyFrom(ctx);
   if (key && parseApiKey(key)) return 'api_key';
   const jwt = bearerJwtFrom(ctx);
-  if (jwt && isOwnAccessToken(jwt)) return 'access_token';
+  if (jwt && isAppAccessToken(jwt)) return 'access_token';
   if (asksForEmbeddedSession(ctx) && getAuthCookie(ctx, 'embedded-browser-key')) return 'session';
   if (getAuthCookie(ctx, 'session')) return 'session';
   return undefined;
@@ -68,7 +68,7 @@ export const requestSpanAttributes = ({
   background,
   userAgent,
   usage,
-}: RequestScope & Presented & { background?: boolean; userAgent?: string; usage?: UsageDays }): Attributes => ({
+}: GuardVariables & Presented & { background?: boolean; userAgent?: string; usage?: UsageDays }): Attributes => ({
   ...(tenant && { 'tenant.id': tenant.id, 'tenant.name': tenant.name, 'tenant.kind': tenant.kind }),
   ...(organization && { 'organization.id': organization.id, 'organization.name': organization.name }),
   ...(organization?.timeZone && { 'organization.timezone': organization.timeZone }),
@@ -92,7 +92,7 @@ export const setRequestSpanAttributes = async (ctx: Context<Env>, at: Date): Pro
   const span = trace.getActiveSpan();
   if (!span?.isRecording()) return;
 
-  const { tenant, organization, user, proof }: RequestScope = ctx.var;
+  const { tenant, organization, user, proof }: GuardVariables = ctx.var;
   const background = !!organization && isBackgroundRead(ctx.req.method, ctx.req.header(pageOrganizationHeader), organization.id);
   const usage = organization && tenant && (await usageDays({ tenant, organization, user, proof, status: ctx.res.status, background }, at));
   // Cookies are read only for a request no proof verified: each read costs an HMAC per secret.

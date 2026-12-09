@@ -2,7 +2,7 @@ import { appConfig } from 'shared';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { isFederationKey } from '#/modules/auth/core/federations/federations';
-import { findConnectionEntry } from '#/modules/connections/connections-queries';
+import { findConnectionWithOrganization } from '#/modules/connections/connections-queries';
 import { connectionServes } from '#/modules/tenants/tenant-serving';
 
 const dbCtx = { var: { db: baseDb } };
@@ -12,7 +12,7 @@ const dbCtx = { var: { db: baseDb } };
  * @throws AppError 404 `not_found` unless the id names an SSO connection of a known federation.
  */
 export const getSsoEntryOp = async (connectionId: string) => {
-  const entry = await findConnectionEntry(dbCtx, { id: connectionId });
+  const entry = await findConnectionWithOrganization(dbCtx, { id: connectionId });
   const connection = entry?.connection;
   if (!entry || !connection || connection.kind !== 'sso' || !isFederationKey(connection.federation)) {
     throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'connection' } });

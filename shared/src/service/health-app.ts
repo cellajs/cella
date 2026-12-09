@@ -16,7 +16,7 @@ interface HealthAppOptions {
 export const createHealthApp = ({ version, full }: HealthAppOptions): Hono => {
   const app = new Hono();
 
-  // Scoped to `/health` to leave the backend's own secure headers untouched where it mounts this app.
+  // Scoped to `/health` to leave the API's own secure headers untouched where it mounts this app.
   app.use(
     '/health',
     secureHeaders({ referrerPolicy: 'strict-origin-when-cross-origin', strictTransportSecurity: 'max-age=31536000; includeSubDomains; preload' }),

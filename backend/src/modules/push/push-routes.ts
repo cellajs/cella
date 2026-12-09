@@ -37,7 +37,7 @@ export const pushRoutes = createXRoutes(['push', 'cella'], {
     path: '/subscriptions/~remove',
     xGuard: [userGuard],
     summary: 'Remove a Web Push subscription',
-    description: 'Deletes the given endpoint for the current user; an unknown endpoint, or one owned by someone else, is a no-op.',
+    description: "Deletes the given endpoint for the current user; an unknown endpoint, or another user's, is a no-op.",
     request: { body: jsonBody(removePushSubscriptionBodySchema) },
     responses: { 204: { description: 'Subscription removed' } },
   }),

@@ -7,7 +7,7 @@ import { log } from '#/utils/logger';
 /** Deletes by marking the tenant deleted; members lose access in other processes once their guard caches expire. */
 export async function deleteOrganizationsOp(ctx: ActorContext, ids: string[]) {
   const { actor, tenantId } = ctx.var;
-  const { allowedIds, rejectedIds } = await splitByPermission(ctx, 'delete', 'organization', ids);
+  const { allowedIds, refusedIds } = await splitByPermission(ctx, 'delete', 'organization', ids);
 
   if (allowedIds.length > 0) {
     await markTenantDeleted(ctx, { tenantId, by: actor.id });
@@ -16,5 +16,5 @@ export async function deleteOrganizationsOp(ctx: ActorContext, ids: string[]) {
 
   log.info('Organizations deleted', { count: allowedIds.length, ids: allowedIds });
 
-  return { results: [], rejectedIds };
+  return { results: [], refusedIds };
 }

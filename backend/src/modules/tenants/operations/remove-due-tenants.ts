@@ -2,11 +2,11 @@ import { count, eq } from 'drizzle-orm';
 import { appConfig } from 'shared';
 import { baseDb } from '#/db/db';
 import { productTables } from '#/db/product-tables.app';
-import { tenantReadById } from '#/db/tenant-context';
+import { tenantReadById } from '#/db/tenant-transaction';
 import { sendToSystemRoom } from '#/lib/system-room';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { findMemberUserIdsByTenant } from '#/modules/memberships/memberships-queries';
-import { deleteDueTenant, findDueTenants } from '#/modules/tenants/tenants-queries';
+import { findDueTenants, removeDueTenant } from '#/modules/tenants/tenants-queries';
 import { deleteAccounts } from '#/modules/user/operations/delete-accounts';
 import { findOrphanedAnonymousUserIds } from '#/modules/user/user-queries';
 import { getIsoDate, isoDateAgo } from '#/utils/iso-date';
@@ -36,7 +36,7 @@ async function countTenantRows(tenantId: string): Promise<string[]> {
  * A member with no proven address and no membership left goes too, an app's fixture account included.
  * A tenant that fails stays due: the next run tries it again.
  * @returns The number of tenants removed.
- * @throws After every tenant ran, when any of them failed, so the jobs worker records a failed run.
+ * @throws After every tenant ran, when any of them failed: the jobs service records a failed run.
  */
 export async function removeDueTenants(): Promise<number> {
   const due = { deletedBefore: isoDateAgo(new TimeSpan(appConfig.retention.deletedTenantDays, 'd')), now: getIsoDate() };
@@ -45,18 +45,18 @@ export async function removeDueTenants(): Promise<number> {
   let removed = 0;
   const failed: string[] = [];
   for (const tenant of tenants) {
-    const { operatorNotices } = appConfig.tenantKinds[tenant.kind];
+    const { operatorEmails } = appConfig.tenantKinds[tenant.kind];
     try {
-      const counts = operatorNotices ? await countTenantRows(tenant.id) : [];
+      const counts = operatorEmails ? await countTenantRows(tenant.id) : [];
       const memberIds = await findMemberUserIdsByTenant(dbCtx, { tenantId: tenant.id });
-      const deleted = await deleteDueTenant(dbCtx, { tenantId: tenant.id });
-      // Restored, deleted again or given more time since the listing: kept, and no mail.
+      const deleted = await removeDueTenant(dbCtx, { tenantId: tenant.id });
+      // Restored, deleted again or given more time since the listing: kept, and no email.
       if (!deleted) continue;
       removed += 1;
       const orphaned = await findOrphanedAnonymousUserIds(dbCtx, { ids: memberIds });
-      if (orphaned.length > 0) await deleteAccounts(dbCtx, { userIds: orphaned, by: null, dropActors: true });
+      if (orphaned.length > 0) await deleteAccounts(dbCtx, { userIds: orphaned, by: null, deleteActors: true });
       log.info('Tenant removed', { tenantId: tenant.id, kind: tenant.kind, counts, orphanedAccounts: orphaned.length });
-      if (!operatorNotices) continue;
+      if (!operatorEmails) continue;
       const deletedAt = tenant.status === 'deleted' ? tenant.statusChangedAt : (tenant.expiresAt ?? due.now);
       const statics = { tenantId: tenant.id, tenantName: tenant.name, deletedAt, removedAt: getIsoDate(), counts };
       await sendToSystemRoom(tenantRemovedEmail, statics).catch((err) =>

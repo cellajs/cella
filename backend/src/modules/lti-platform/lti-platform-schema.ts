@@ -5,7 +5,7 @@ import { schemaTags } from '#/core/openapi-helpers';
 import { maxLength } from '#/db/utils/constraints';
 import { isFetchableUrl } from '#/lib/guarded-fetch';
 import { ltiToolConfigurationMember } from '#/lib/lti-vocabulary';
-import { ltiTabChannelTypes, ltiTabClosures } from '#/modules/lti-platform/helpers/context-channel';
+import { ltiTabChannelTypes, ltiTabRefusals } from '#/modules/lti-platform/helpers/context-channel';
 import { ltiReleasableFields } from '#/modules/lti-platform/lti-installations-db';
 import { mockLtiInstallationResponse, mockLtiResourceLinkResponse } from '#/modules/lti-platform/lti-platform-mocks';
 import { ltiAudiences } from '#/modules/lti-platform/lti-resource-links-db';
@@ -208,7 +208,7 @@ export const ltiTabSchema = z.object({
       'Whether its tab here, on, lets it read who is in the channel: an admin granted it reading members, the channel is an LTI context, and nothing in `refusal` closes the tab',
     ),
   refusal: z
-    .enum(ltiTabClosures)
+    .enum(ltiTabRefusals)
     .nullable()
     .describe(
       'Why the caller may not place it in the channel or switch its tab on, and why its tab here, on, does not open: the error a write would answer; null when they may',
@@ -231,8 +231,8 @@ export const ltiInstallationTabSchema = z.object({
   channelName: z.string(),
   enabled: z.boolean().describe('Whether the tab is on'),
   audience: ltiAudienceSchema,
-  closure: z
-    .enum(ltiTabClosures)
+  refusal: z
+    .enum(ltiTabRefusals)
     .nullable()
     .describe(
       'Why the tab does not open, null when it opens: only a tab that opens lets the LTI tool read who is in its channel, one that is an LTI context',

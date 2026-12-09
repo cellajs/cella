@@ -118,7 +118,7 @@ export interface CdcInput {
 }
 
 /** The attributes of a CDC span; an absent tag or table reads `'unknown'`. */
-export function cdcAttrs(input: CdcInput): CleanSpanAttributes {
+export function cdcAttributes(input: CdcInput): CleanSpanAttributes {
   return { 'cdc.lsn': input.lsn, 'cdc.tag': input.tag ?? 'unknown', 'cdc.table': input.table ?? 'unknown' };
 }
 
@@ -131,7 +131,7 @@ export interface ActivityInput {
 }
 
 /** The attributes of an activity span; an absent subject reads `'unknown'`, an absent entity type `null`. */
-export function activityAttrs(input: ActivityInput): CleanSpanAttributes {
+export function activityAttributes(input: ActivityInput): CleanSpanAttributes {
   return {
     'activity.type': input.type,
     'activity.action': input.action,
@@ -147,6 +147,6 @@ export interface EventInput {
 }
 
 /** The attributes of an event span; an absent subject or entity type reads `null`. */
-export function eventAttrs(input: EventInput): CleanSpanAttributes {
+export function eventAttributes(input: EventInput): CleanSpanAttributes {
   return { 'event.type': input.type, 'event.subject_id': input.subjectId ?? null, 'event.entity_type': input.entityType ?? null };
 }

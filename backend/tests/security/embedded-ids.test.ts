@@ -9,7 +9,7 @@ import type { ActorContext } from '#/core/context';
 import { evolutionContract } from '#/core/schema-evolution/evolution-contract';
 import { arrayDeltaSchema } from '#/core/stx/array-delta';
 import { baseDb } from '#/db/db';
-import { tenantRead } from '#/db/tenant-context';
+import { tenantRead } from '#/db/tenant-transaction';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { filterExistingProductIds } from '#/modules/entities/embedding-queries';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
@@ -48,7 +48,7 @@ vi.mock('shared/schema-evolution/lens-list', async () => {
   };
 });
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 /** A host row answers with the fields of the rows it embeds: it keeps only the ids its writer reads. */
 describe('Embedded ids and create homes', async () => {

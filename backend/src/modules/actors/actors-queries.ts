@@ -21,12 +21,12 @@ export async function insertActors(ctx: DbContext, { ids, kind, onConflictDoNoth
 }
 
 /** Deletes actors `insertActors` just created whose kind row was skipped: every actor keeps a kind row. */
-export async function deleteDanglingActors(ctx: DbContext, { ids }: { ids: string[] }): Promise<void> {
+export async function deleteActorsByIds(ctx: DbContext, { ids }: { ids: string[] }): Promise<void> {
   if (ids.length > 0) await ctx.var.db.delete(actorsTable).where(inArray(actorsTable.id, ids));
 }
 
-/** Clears the activity times of actors whose kind row is gone, so a deleted account leaves a bare id. */
-export async function clearActorActivity(ctx: DbContext, { ids }: { ids: string[] }): Promise<void> {
+/** Clears the actor times of actors whose kind row is gone. A deleted account leaves a bare id. */
+export async function clearActorTimes(ctx: DbContext, { ids }: { ids: string[] }): Promise<void> {
   if (ids.length > 0)
     await ctx.var.db
       .update(actorsTable)

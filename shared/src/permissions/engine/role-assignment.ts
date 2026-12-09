@@ -29,6 +29,6 @@ export const mayAssignRole = <T extends Binding>(
   if (role === hierarchy.getLeastPrivilegedRole(channelType) || !hierarchy.outranks(channelType, role, ownRole)) return true;
 
   // Without the actor's bindings on the channel, only an elevated role above it can allow the action.
-  const elevatedAbove = (binding: T) => !onChannel(binding) && hierarchy.elevatedGrants.has(`${binding.channelType}:${binding.role}`);
+  const elevatedAbove = (binding: T) => !onChannel(binding) && hierarchy.elevatedRoles.has(`${binding.channelType}:${binding.role}`);
   return allows(bindings.filter(elevatedAbove));
 };

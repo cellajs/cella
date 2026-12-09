@@ -7,7 +7,7 @@ import { baseLog } from '#/lib/pino';
 import { otel } from '#/lib/tracing';
 import { countChannelRows, countPublicUsers } from '#/modules/metrics/metrics-queries';
 
-/** How often the totals are counted again; every export in between repeats the last count. */
+/** How often the counts are taken again; every export in between repeats the last count. */
 const refreshMs = 15 * 60_000;
 
 /** The first count waits past the jobs service's boot. */
@@ -16,17 +16,17 @@ const firstRefreshMs = 10_000;
 /** Timeout of a count's statement, which holds a connection of the runtime pool. */
 const statementMs = 10_000;
 
-interface AppTotals {
+interface AppCounts {
   /** `current_database()`, the attribute the database's own metrics carry. */
   database: string;
   users: number;
   organizations: number;
 }
 
-const countTotals = () =>
+const countApp = () =>
   context.with(suppressTracing(context.active()), () =>
     baseDb.transaction(
-      async (tx): Promise<AppTotals> => {
+      async (tx): Promise<AppCounts> => {
         await tx.execute(sql.raw(`SET LOCAL statement_timeout = ${statementMs}`));
         const { rows } = await tx.execute<{ name: string }>(sql`SELECT current_database() AS name`);
         const ctx = { var: { db: tx } };
@@ -57,11 +57,11 @@ export function registerAppCountMetrics(): void {
     valueType: ValueType.INT,
   });
 
-  let totals: AppTotals | null = null;
+  let counts: AppCounts | null = null;
   const refresh = () =>
-    countTotals().then(
+    countApp().then(
       (counted) => {
-        totals = counted;
+        counts = counted;
       },
       (error) => baseLog.warn('app count metrics: no count this interval, the last one stays', { err: error }),
     );
@@ -70,10 +70,10 @@ export function registerAppCountMetrics(): void {
 
   meter.addBatchObservableCallback(
     (result) => {
-      if (!totals) return;
-      const on = { 'postgresql.database.name': totals.database };
-      result.observe(users, totals.users, on);
-      result.observe(organizations, totals.organizations, on);
+      if (!counts) return;
+      const on = { 'postgresql.database.name': counts.database };
+      result.observe(users, counts.users, on);
+      result.observe(organizations, counts.organizations, on);
     },
     [users, organizations],
   );

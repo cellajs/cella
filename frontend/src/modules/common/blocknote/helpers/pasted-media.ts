@@ -60,7 +60,7 @@ export const mediaAsLines = (blocks: InsertedBlocks, options: PastedMediaOptions
     const { url, caption, previewWidth } = propsOf(block);
     const attachment = attachmentAt?.(url);
     if (attachment) return [{ ...block, props: { ...block.props, url: attachment, attachmentId: attachment }, children }];
-    // An email's open tracker or a spacer: its address tells its sender who opened the mail
+    // An email's open tracker or a spacer: its address tells its sender who opened the email
     if (previewWidth === 1) return children;
     const brought = /^(data|blob):/i.test(url) ? bringIn?.(block) : undefined;
     const lines = [...(brought ? [] : [mediaLine(block)]), ...(caption ? [line([textOf(caption)])] : [])];

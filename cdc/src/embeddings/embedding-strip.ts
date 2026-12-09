@@ -25,7 +25,7 @@ function resolveEmbeddings(): ReadonlyMap<ProductEntityType, ResolvedEmbedding[]
   for (const { embeddedProductType, hostProductType, hostColumn: hostColumnName } of appConfig.productEmbeddings) {
     const hostTable = getEntityTable(hostProductType);
     const hostColumns = getColumns(hostTable);
-    // Widened for the columns named at runtime: the host column from the config, the scope column from the hierarchy.
+    // Widened for the columns named at runtime: the host column from the config, the parent column from the hierarchy.
     const columns: Record<string, AnyPgColumn> = hostColumns;
 
     const hostColumn = columns[hostColumnName];
@@ -63,14 +63,14 @@ const embeddingsByProduct = resolveEmbeddings();
 /** Removes the ids of deleted embedded rows from host arrays, in CDC to keep its row locks off the request path. */
 export async function stripEmbeddingReferences(
   embeddedProductType: ProductEntityType,
-  events: { result: { rowData: CdcRowData } }[],
+  changes: { result: { rowData: CdcRowData } }[],
   db: StripExecutor = cdcDb,
 ): Promise<void> {
   const embeddings = embeddingsByProduct.get(embeddedProductType);
-  if (!embeddings || events.length === 0) return;
+  if (!embeddings || changes.length === 0) return;
 
   for (const { hostTable, hostColumn, hostColumnName, parentColumnName, parentColumn, hostIdColumn } of embeddings) {
-    const references = events.flatMap(({ result: { rowData } }) => {
+    const references = changes.flatMap(({ result: { rowData } }) => {
       const parentId = rowData[parentColumnName];
       if (typeof parentId === 'string') return [{ parentId, id: rowData.id }];
       log.warn(`stripEmbeddingReferences: missing "${parentColumnName}" for embedded entity`, { id: rowData.id });

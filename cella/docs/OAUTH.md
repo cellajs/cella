@@ -22,7 +22,7 @@ OAuth service  (/oauth/*)
 access token (RS256 JWT, one tenant, one resource)
         │
         ▼
-REST API (serviceGuard / actorGuard)   MCP endpoint (tokenGuard)
+REST API (machineGuard / actorGuard)   MCP endpoint (tokenGuard)
 ```
 
 The issuer shares the app origin with the API and the consent page: the reverse proxy routes `/oauth/*` to it. The OAuth service issues no ID tokens to OAuth clients: the app is an authorization server, not an identity provider. `pnpm dev` starts it beside the API.
@@ -71,7 +71,7 @@ A launch of that LTI tool reaches the service's own launch endpoint, not the pro
 
 ## Tokens
 
-A token never crosses tenants. Every token names a resource (RFC 8707): `<backendUrl>/tenants/<tenant>` for the REST API, or `<mcpUrl>/tenants/<tenant>/organizations/<org>/mcp` for one organization's MCP endpoint and that organization's REST routes. A request for any other resource fails with `invalid_target`, as does an authorization request that names none. An installed LTI tool names none, as LTI tools do.
+A token never crosses tenants. Every token names a resource (RFC 8707): `<apiUrl>/tenants/<tenant>` for the REST API, or `<mcpUrl>/tenants/<tenant>/organizations/<org>/mcp` for one organization's MCP endpoint and that organization's REST routes. A request for any other resource fails with `invalid_target`, as does an authorization request that names none. An installed LTI tool names none, as LTI tools do.
 
 | Part | What a client gets |
 | --- | --- |

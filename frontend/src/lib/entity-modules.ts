@@ -32,7 +32,7 @@ export type ChannelReadParams = QueryOrgContext & { id: string };
 
 export interface ProductModuleConfig {
   entityType: ProductEntityType;
-  /** Icon of this product's per-member stat column, shown when `appConfig.memberStatProductTypes` lists the type. */
+  /** Icon of this product's per-member stat column, shown when `appConfig.memberCountProductTypes` lists the type. */
   memberStatIcon?: IconComponent;
   /** Hides the member-count column in the members table until a user shows it. */
   hiddenMemberCount?: boolean;

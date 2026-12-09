@@ -141,7 +141,7 @@ export const zAttachment = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -160,7 +160,7 @@ export const zAttachment = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -181,7 +181,7 @@ export const zAttachment = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -227,7 +227,7 @@ export const zChannelBase = z.object({
 /**
  * How the signed-in user signs in: connected OAuth identities, the institutions of their organizations (connected or not), passkeys, TOTP, and their live sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.
  */
-export const zMeAuthData = z.object({
+export const zMeAuth = z.object({
   oauthIdentities: z.array(
     z.object({
       provider: z.enum(['github']),
@@ -268,7 +268,7 @@ export const zMeAuthData = z.object({
       deviceType: z.enum(['desktop', 'mobile']),
       deviceOs: z.string().max(255).nullable(),
       browser: z.string().max(255).nullable(),
-      authStrategy: z.enum(['github', 'google', 'microsoft', 'passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext']),
+      authMethod: z.enum(['github', 'google', 'microsoft', 'passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext']),
       connectionId: z.uuid().nullable(),
       ipHash: z.string().max(64).nullable(),
       ipSubnetHash: z.string().max(64).nullable(),
@@ -301,7 +301,7 @@ export const zMeAuthData = z.object({
 });
 
 /**
- * A full user account: profile, preferences such as language and newsletter, the MFA setting, whether it is anonymous, and activity timestamps. Returned to the user themselves and to system admins; other users see the `UserBase` fields.
+ * A full user account: profile, preferences such as language and newsletter, the MFA setting, whether it is anonymous, and its last-seen and sign-in times. Returned to the user themselves and to system admins; other users see the `UserBase` fields.
  */
 export const zUser = z.object({
   createdAt: z.string(),
@@ -348,7 +348,7 @@ export const zBundle = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -367,7 +367,7 @@ export const zBundle = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -388,21 +388,21 @@ export const zBundle = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
     .nullable(),
   seq: z.int().gte(-9007199254740991).lte(9007199254740991),
-  status: z.enum(['draft', 'building', 'ready', 'failed']),
-  scope: z.object({
+  status: z.enum(['pending', 'building', 'ready', 'failed']),
+  channel: z.object({
     entityType: z.enum(['organization']),
     id: z.uuid(),
     name: z.string().max(255),
   }),
   volumes: z.array(
     z.object({
-      state: z.enum(['pending', 'starting', 'uploading', 'stored', 'failed']),
+      status: z.enum(['pending', 'starting', 'uploading', 'stored', 'failed']),
       fileCount: z.int(),
       textCount: z.int(),
       filesMissing: z.int(),
@@ -423,7 +423,7 @@ export const zBundle = z.object({
 });
 
 /**
- * A live change of product rows, naming each row with its sequence position and the write that changed it, but not their content. It arrives as a `change` event on `/me/stream`; the client then fetches the changed rows through the regular API.
+ * A live change of product rows, naming each row with its sequence value and the write that changed it, but not their content. It arrives as a `change` event on `/me/stream`; the client then fetches the changed rows through the regular API.
  */
 export const zStreamChange = z.object({
   action: z.enum(['create', 'update', 'delete', 'moveOut']),
@@ -534,7 +534,7 @@ export const zLtiInstallation = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -552,7 +552,7 @@ export const zLtiInstallation = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -585,7 +585,7 @@ export const zLtiResourceLink = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -603,7 +603,7 @@ export const zLtiResourceLink = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -649,7 +649,7 @@ export const zActorRef = z.union([
     id: z.string(),
     name: z.string(),
     thumbnailUrl: z.string().nullable(),
-    kind: z.enum(['service']),
+    kind: z.enum(['service_account']),
     slug: z.null(),
   }),
 ]);
@@ -728,7 +728,7 @@ export const zMembership = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -747,7 +747,7 @@ export const zMembership = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -806,7 +806,7 @@ export const zOrganization = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -825,7 +825,7 @@ export const zOrganization = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -946,7 +946,7 @@ export const zServiceAccount = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -965,7 +965,7 @@ export const zServiceAccount = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -1002,7 +1002,7 @@ export const zApiKey = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -1036,7 +1036,7 @@ export const zTenant = z.object({
     }),
     allowUnregisteredClients: z.boolean(),
   }),
-  authStrategies: z.array(z.enum(['github', 'google', 'microsoft', 'passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext'])),
+  authMethods: z.array(z.enum(['github', 'google', 'microsoft', 'passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext'])),
   createdAt: z.string(),
   createdBy: z
     .union([
@@ -1051,7 +1051,7 @@ export const zTenant = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -1070,7 +1070,7 @@ export const zTenant = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -1129,7 +1129,7 @@ export const zConnection = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -1148,7 +1148,7 @@ export const zConnection = z.object({
         id: z.string(),
         name: z.string(),
         thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
+        kind: z.enum(['service_account']),
         slug: z.null(),
       }),
     ])
@@ -1226,8 +1226,8 @@ export const zPresignAttachmentUrlsResponse = z.object({
       url: z.string(),
     }),
   ),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zGetAttachmentHeaders = z.object({
@@ -1300,13 +1300,13 @@ export const zBatchCreateAttachmentsPath = z.object({
 export const zBatchCreateAttachmentsResponse = z.union([
   z.object({
     results: z.array(zAttachment),
-    rejectedIds: z.array(z.string()),
-    rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+    refusedIds: z.array(z.string()),
+    refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
   }),
   z.object({
     results: z.array(zAttachment),
-    rejectedIds: z.array(z.string()),
-    rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+    refusedIds: z.array(z.string()),
+    refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
   }),
 ]);
 
@@ -1333,8 +1333,8 @@ export const zBatchUpdateAttachmentsPath = z.object({
  */
 export const zBatchUpdateAttachmentsResponse = z.object({
   results: z.array(zAttachment),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zLinkAttachmentKeysBody = z.object({
@@ -1382,8 +1382,8 @@ export const zBatchDeleteAttachmentsPath = z.object({
  */
 export const zBatchDeleteAttachmentsResponse = z.object({
   results: z.array(z.unknown()).max(0),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zShareAttachmentBody = z.object({
@@ -1487,8 +1487,8 @@ export const zPresignAttachmentShareUrlsResponse = z.object({
       url: z.string(),
     }),
   ),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 /**
@@ -1524,11 +1524,11 @@ export const zCheckEmailResponse = z.object({
  *
  * The address of the account the held MFA challenge signs in to.
  */
-export const zGetPendingMfaResponse = z.object({
+export const zGetMfaChallengeResponse = z.object({
   email: z.string(),
 });
 
-export const zInvokeTokenPath = z.object({
+export const zOpenLinkTokenPath = z.object({
   kind: z.enum(['oauth-verification', 'invitation', 'magic']),
   token: z.string().max(255),
 });
@@ -1546,7 +1546,7 @@ export const zRedeemLinkTokenResponse = z.object({
   redirectUrl: z.string(),
 });
 
-export const zGetTokenDataPath = z.object({
+export const zGetRedeemedLinkPath = z.object({
   kind: z.enum(['oauth-verification', 'invitation', 'magic']),
   id: z.string().max(50),
 });
@@ -1554,7 +1554,7 @@ export const zGetTokenDataPath = z.object({
 /**
  * Token is valid
  */
-export const zGetTokenDataResponse = z.object({
+export const zGetRedeemedLinkResponse = z.object({
   email: z.email(),
   userId: z.string().optional(),
   invitationId: z.string().optional(),
@@ -1581,7 +1581,7 @@ export const zAcceptInvitationTokenResponse = zChannelBase;
 /**
  * Confirmation link sent
  *
- * A new link, bound to the signed-in account, went to the invited address. Every older link stops working.
+ * A new link for the signed-in account went to the invited address. Every older link stops working.
  */
 export const zConfirmInvitationAddressResponse = z.void();
 
@@ -1604,7 +1604,7 @@ export const zSignOutResponse = z.void();
 /**
  * Sign-in methods and sessions
  */
-export const zGetMyAuthResponse = zMeAuthData;
+export const zGetMyAuthResponse = zMeAuth;
 
 export const zToggleMfaBody = z.object({
   mfaRequired: z.boolean(),
@@ -1632,7 +1632,7 @@ export const zRevokeMySessionsResponse = z.object({
       deviceType: z.enum(['desktop', 'mobile']),
       deviceOs: z.string().max(255).nullable(),
       browser: z.string().max(255).nullable(),
-      authStrategy: z.enum(['github', 'google', 'microsoft', 'passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext']),
+      authMethod: z.enum(['github', 'google', 'microsoft', 'passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext']),
       connectionId: z.uuid().nullable(),
       ipHash: z.string().max(64).nullable(),
       ipSubnetHash: z.string().max(64).nullable(),
@@ -1647,8 +1647,8 @@ export const zRevokeMySessionsResponse = z.object({
       steppedUpVia: z.enum(['passkey', 'totp', 'email', 'sso']).nullable(),
     }),
   ),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zRevokeUserSessionsPath = z.object({
@@ -1683,7 +1683,7 @@ export const zSendMagicLinkBody = z.object({
 /**
  * Accepted
  *
- * The same answer whether a sign-in link, a pointer to the institution's sign-in or nothing was mailed, so it does not tell whether the address has an account.
+ * The same answer whether a sign-in link, a pointer to the institution's sign-in or nothing was emailed, so it does not tell whether the address has an account.
  */
 export const zSendMagicLinkResponse = z.void();
 
@@ -1692,7 +1692,7 @@ export const zSendMagicLinkResponse = z.void();
  *
  * The full address the held link signs in to, as the confirm page shows it.
  */
-export const zGetPendingMagicLinkResponse = z.object({
+export const zGetHeldMagicLinkResponse = z.object({
   email: z.string(),
 });
 
@@ -1777,7 +1777,7 @@ export const zDeletePasskeyPath = z.object({
 export const zDeletePasskeyResponse = z.void();
 
 export const zGeneratePasskeyChallengeBody = z.object({
-  kind: z.enum(['authentication', 'mfa', 'registration']),
+  purpose: z.enum(['authentication', 'mfa', 'registration']),
 });
 
 /**
@@ -1811,7 +1811,7 @@ export const zSignInWithPasskeyBody = z.object({
     clientExtensionResults: z.unknown().optional(),
     type: z.enum(['public-key']),
   }),
-  kind: z.enum(['authentication', 'mfa']),
+  purpose: z.enum(['authentication', 'mfa']),
 });
 
 /**
@@ -1820,7 +1820,7 @@ export const zSignInWithPasskeyBody = z.object({
 export const zSignInWithPasskeyResponse = z.void();
 
 /**
- * Connect pinned
+ * Connect started
  */
 export const zStartOAuthConnectResponse = z.void();
 
@@ -2017,7 +2017,7 @@ export const zGetStepUpResponse = z.object({
 });
 
 export const zStepUpBody = z.object({
-  passkeyData: z
+  passkeyAssertion: z
     .object({
       id: z.string().max(2048),
       rawId: z.string().max(2048),
@@ -2167,7 +2167,7 @@ export const zCreateBundleBody = z.object({
     .min(1)
     .max(255)
     .regex(/^[^\x00-\x1F\x7F-\x9F<>]+$/),
-  scope: z.object({
+  channel: z.object({
     entityType: z.enum(['organization']),
     id: z.uuid(),
     name: z.string().max(255),
@@ -2270,7 +2270,7 @@ export const zDownloadBundlePath = z.object({
 });
 
 /**
- * Download link
+ * Download URL
  */
 export const zDownloadBundleResponse = z.object({
   url: z.string(),
@@ -2317,8 +2317,8 @@ export const zBatchDeleteBundlesPath = z.object({
  */
 export const zBatchDeleteBundlesResponse = z.object({
   results: z.array(z.unknown()).max(0),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zCheckSlugBody = z.object({
@@ -2335,7 +2335,7 @@ export const zCheckSlugPath = z.object({
 });
 
 /**
- * Slug is available
+ * Slug is free
  */
 export const zCheckSlugResponse = z.void();
 
@@ -2353,12 +2353,12 @@ export const zArchiveChannelPath = z.object({
 /**
  * Channel archived
  *
- * `rejectedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.
+ * `refusedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.
  */
 export const zArchiveChannelResponse = z.object({
   results: z.array(z.unknown()).max(0),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zUnarchiveChannelBody = z.object({
@@ -2375,12 +2375,12 @@ export const zUnarchiveChannelPath = z.object({
 /**
  * Channel unarchived
  *
- * `rejectedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.
+ * `refusedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.
  */
 export const zUnarchiveChannelResponse = z.object({
   results: z.array(z.unknown()).max(0),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 /**
@@ -2474,19 +2474,19 @@ export const zImportLinkImagePath = z.object({
  */
 export const zImportLinkImageResponse = zImageAsset;
 
-export const zPreviewShareLinkPath = z.object({
+export const zOpenShareLinkPath = z.object({
   code: z
     .string()
     .max(12)
     .regex(/^[0-9][a-z0-9]*$/),
 });
 
-export const zPreviewLabeledShareLinkPath = z.object({
+export const zOpenLabeledShareLinkPath = z.object({
   code: z
     .string()
     .max(12)
     .regex(/^[0-9][a-z0-9]*$/),
-  key: z
+  label: z
     .string()
     .max(11)
     .regex(/^[a-z][1-9][0-9]*$/),
@@ -2556,7 +2556,7 @@ export const zListLtiInstallationTabsResponse = z.object({
       channelName: z.string(),
       enabled: z.boolean(),
       audience: z.enum(['members', 'editors']),
-      closure: z
+      refusal: z
         .enum([
           'lti_tab_switched_off',
           'lti_installation_not_active',
@@ -2807,9 +2807,9 @@ export const zGetMcpProtectedResourceMetadataPath = z.object({
  */
 export const zGetMcpProtectedResourceMetadataResponse = zProtectedResourceMetadata;
 
-export const zHandleMcpBody = z.union([z.array(z.unknown()).max(20), z.unknown()]).nullable();
+export const zReceiveMcpMessageBody = z.union([z.array(z.unknown()).max(20), z.unknown()]).nullable();
 
-export const zHandleMcpPath = z.object({
+export const zReceiveMcpMessagePath = z.object({
   tenantId: z.string().max(50),
   organizationId: z.string().max(50),
 });
@@ -2887,7 +2887,7 @@ export const zListMyInvitationsResponse = z.object({
               id: z.string(),
               name: z.string(),
               thumbnailUrl: z.string().nullable(),
-              kind: z.enum(['service']),
+              kind: z.enum(['service_account']),
               slug: z.null(),
             }),
           ])
@@ -2902,7 +2902,7 @@ export const zListMyInvitationsResponse = z.object({
         status: z.enum(['held', 'pending', 'declined']),
         statusChangedAt: z.string(),
         declinedAt: z.string().nullable(),
-        mailedAt: z.string().nullable(),
+        emailedAt: z.string().nullable(),
         organizationId: z.uuid(),
       }),
       organizationName: z.string().nullable(),
@@ -3048,7 +3048,7 @@ export const zInviteMembersResponse = z.object({
     }),
   ),
   outcomes: z.array(zInviteOutcome),
-  rejectedEmails: z.array(z.email().min(4).max(255)),
+  refusedEmails: z.array(z.email().min(4).max(255)),
   held: z.boolean(),
 });
 
@@ -3094,8 +3094,8 @@ export const zBatchDeleteMembersQuery = z.object({
  */
 export const zBatchDeleteMembersResponse = z.object({
   results: z.array(z.unknown()).max(0),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zUpdateMembershipBody = z.object({
@@ -3225,7 +3225,7 @@ export const zListInvitationsResponse = z.object({
       role: z.enum(['admin', 'member']),
       status: z.enum(['held', 'pending', 'declined']),
       createdAt: z.string(),
-      mailedAt: z.string().nullable(),
+      emailedAt: z.string().nullable(),
       linkExpiresAt: z.string().nullable(),
       createdBy: zActorRef,
     }),
@@ -3511,8 +3511,8 @@ export const zBatchCreateOrganizationsResponse = z.object({
       }),
     ),
   ),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zGetOrganizationHeaders = z.object({
@@ -3640,8 +3640,8 @@ export const zBatchDeleteOrganizationsPath = z.object({
  */
 export const zBatchDeleteOrganizationsResponse = z.object({
   results: z.array(z.unknown()).max(0),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 /**
@@ -3730,8 +3730,8 @@ export const zBatchDeleteRequestsBody = z.object({
  */
 export const zBatchDeleteRequestsResponse = z.object({
   results: z.array(z.unknown()).max(0),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 /**
@@ -3931,8 +3931,8 @@ export const zInviteUsersBody = z.object({
  */
 export const zInviteUsersResponse = z.object({
   results: z.array(z.unknown()).max(0),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
   invitationCount: z.number(),
 });
 
@@ -3952,8 +3952,8 @@ export const zBatchDeleteUsersBody = z.object({
  */
 export const zBatchDeleteUsersResponse = z.object({
   results: z.array(z.unknown()).max(0),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zGetUserPath = z.object({
@@ -4083,7 +4083,7 @@ export const zUpdateTenantBody = z.object({
     .regex(/^[^\x00-\x1F\x7F-\x9F<>]+$/)
     .optional(),
   status: z.enum(['active', 'suspended', 'deleted']).optional(),
-  authStrategies: z
+  authMethods: z
     .array(z.enum(['github', 'google', 'microsoft', 'passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext']))
     .max(10)
     .optional(),
@@ -4330,7 +4330,7 @@ export const zGetYjsTokenQuery = z.object({
 });
 
 /**
- * Yjs auth token
+ * Yjs token
  */
 export const zGetYjsTokenResponse = z.object({
   token: z.string(),

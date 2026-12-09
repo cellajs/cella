@@ -43,7 +43,7 @@ A module's file that only a dynamic import reaches, such as a large sample or a 
 
 **Who sees a tool.** `requires` names a grant the consumer has to pass, and `visibleTo` lists context-role pairs such as `organization.admin`, matched over the entity and its ancestors. Both only hide UI: the backend decides what data a viewer gets. An archived channel grants no `update`: its settings hide the tools that need it and keep those that need `delete` or `archive`, the grant to update it whatever its archived state.
 
-**Arrangement.** The app's `appConfig.surfaces` comes first: per slot, `order` puts the ids it names first and `hidden` takes tools off, `locked` ones included. The other tools follow in their declared order. An id that names no tool or tab is skipped: a misspelled or renamed one shows on the page as a tab out of place or one left visible.
+**Arrangement.** The app's `appConfig.arrangements` comes first: per slot, `order` puts the ids it names first and `hidden` takes tools off, `locked` ones included. The other tools follow in their declared order. An id that names no tool or tab is skipped: a misspelled or renamed one shows on the page as a tab out of place or one left visible.
 
 Then the channels above the row apply what they store for the slot, the organization first, and the row's own `toolsConfig` comes last. Hidden ids add up: a channel cannot show a tool that one above it hides. The narrowest order leads, and each broader one places the ids it leaves out. Every layer is reconciled fail-closed: an unknown id drops, a new tool joins at its default order, and a `locked` tool cannot be hidden by a channel.
 
@@ -102,7 +102,7 @@ A custom utility sorts before plain ones and `cn` cannot drop a base class it ov
 - `tokens.app.json`: the palette, the roles that point into it, gradients and font families, in the [Design Tokens](https://www.designtokens.org/) format of 2025.10. The font files and their `@font-face` rules stay in the stylesheets.
 - `mark.app.svg` and `wordmark.app.svg`: the logo. A fill of `currentColor` takes the logo's ink for the mode.
 - `banner.app.txt`: the console banner, when the app has one.
-- The outputs: `brand.gen.css` (fonts, `--brand`, the logo's ink, gradients), `shared/config/brand.gen.ts` (mail colors, theme colors, banner, manifest icons), `logo-art.gen.tsx`, and the favicons, app icons and logo images.
+- The outputs: `brand.gen.css` (fonts, `--brand`, the logo's ink, gradients), `shared/config/brand.gen.ts` (email colors, theme colors, banner, manifest icons), `logo-art.gen.tsx`, and the favicons, app icons and logo images.
 
 **Stylesheets**: `main.tsx` loads [tailwind.app.css](src/styling/tailwind.app.css), the app's own, which imports the template's [tailwind.css](src/styling/tailwind.css) and comes after it. A `@theme` key there replaces the template's, and a plain rule outranks every utility. The template's file starts from `brand.gen.css`, and the app's file can still override a brand value. CSS that one component needs and classes cannot express sits in a `.css` file beside it, which the component imports: plain CSS that reads tokens through `var()` and loads with the component.
 

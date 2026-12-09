@@ -5,7 +5,7 @@ import type { ServerType } from '@hono/node-server';
 import { z } from '@hono/zod-openapi';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createXRoute, json as jsonResponse } from '#/core/x-routes';
-import { serveApi } from '#/lib/listeners';
+import { servePublic } from '#/lib/listeners';
 import { publicGuard } from '#/middlewares/guard';
 import { createBaseApp } from '#/server';
 
@@ -39,7 +39,7 @@ describe('Prefix mounts', () => {
       responses: { 200: jsonResponse('Archived', z.object({ verb: z.string(), name: z.string(), body: z.string() })) },
     });
     app.openapi(archive, async (ctx) => ctx.json({ verb: 'archive', name: ctx.req.valid('param').name, body: await ctx.req.text() }, 200));
-    server = serveApi({ fetch: app.fetch, port: 0, hostname: '127.0.0.1' });
+    server = servePublic({ fetch: app.fetch, port: 0, hostname: '127.0.0.1' });
     await once(server, 'listening');
     const address = server.address();
     origin = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`;

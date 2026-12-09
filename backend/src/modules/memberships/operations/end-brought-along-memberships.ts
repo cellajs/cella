@@ -12,11 +12,11 @@ const dbCtx = { var: { db: baseDb } };
 
 const menuParentTypes = (sections: readonly MenuSection[]): MenuParentTypes[] => {
   const parents = new Map<MenuSection['entityType'], MenuParentTypes>();
-  for (const { entityType, subentityType } of sections) {
+  for (const { entityType, nestedType } of sections) {
     // The organization's row ends by its own rule: no membership left below it, of any type.
-    if (!subentityType || entityType === 'organization') continue;
+    if (!nestedType || entityType === 'organization') continue;
     const parent = parents.get(entityType) ?? { channelType: entityType, childTypes: [] };
-    parent.childTypes.push(subentityType);
+    parent.childTypes.push(nestedType);
     parents.set(entityType, parent);
   }
   return [...parents.values()];

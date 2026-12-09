@@ -20,7 +20,7 @@ export type MatrixResult<T> =
       retryAfterMs?: number;
     };
 
-// A slow homeserver holds no one long: the sender tries again or gives the message to the mail.
+// A slow homeserver holds no one long: the sender tries again or sends the message by email.
 const timeoutMs = 5000;
 
 const errorSchema = z.object({ errcode: z.string(), retry_after_ms: z.number().optional() });

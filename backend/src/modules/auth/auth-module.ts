@@ -15,8 +15,8 @@ const ltiProtocolPosts = new Set(['/auth/lti/login', '/auth/lti/launch']);
 
 defineBackendModule({
   name: 'auth',
-  owner: 'cella',
-  scope: ['frontend', 'backend'],
+  maintainer: 'cella',
+  packages: ['frontend', 'backend'],
   description: `Endpoints for authentication, supporting sign-in by magic link, passkey (WebAuthn), OAuth (Google,
     Microsoft, GitHub) and institutional SSO through a federation (SURFconext), with TOTP as a second factor. They cover
     sign-up, sign-in, MFA, step-up, email verification and account linking. As an LTI tool the app registers at an LTI
@@ -39,14 +39,14 @@ defineBackendModule({
   queues: [ltiMemberImportQueue],
   // A failed sign-in or step-up records `limiter`, `status` and `lockedOut` from its rate limiter (`failureEvent`).
   securityEvents: [
-    { type: 'auth.sign_in', category: 'auth', details: ['strategy', 'kind', 'embedded', 'limiter', 'status', 'lockedOut'] },
-    { type: 'auth.sign_out', category: 'auth' },
-    { type: 'auth.sessions_revoked', category: 'auth', details: ['reason', 'count'] },
-    { type: 'auth.mfa_enabled', category: 'auth', details: ['factor'] },
-    { type: 'auth.mfa_disabled', category: 'auth', details: ['factor'] },
-    { type: 'auth.factor_added', category: 'auth', details: ['factor'] },
-    { type: 'auth.factor_removed', category: 'auth', details: ['factor'] },
-    { type: 'auth.step_up', category: 'auth', details: ['via', 'limiter', 'status', 'lockedOut'] },
+    { type: 'auth.sign_in', kind: 'auth', details: ['authMethod', 'kind', 'embedded', 'limiter', 'status', 'lockedOut'] },
+    { type: 'auth.sign_out', kind: 'auth' },
+    { type: 'auth.sessions_revoked', kind: 'auth', details: ['reason', 'count'] },
+    { type: 'auth.mfa_enabled', kind: 'auth', details: ['factor'] },
+    { type: 'auth.mfa_disabled', kind: 'auth', details: ['factor'] },
+    { type: 'auth.factor_added', kind: 'auth', details: ['factor'] },
+    { type: 'auth.factor_removed', kind: 'auth', details: ['factor'] },
+    { type: 'auth.step_up', kind: 'auth', details: ['via', 'limiter', 'status', 'lockedOut'] },
   ],
   // LTI login and launch are cross-site posts by design; a one-use nonce and the value the frame keeps prove them.
   crossSiteRequests: [{ matches: (ctx) => ctx.req.method === 'POST' && ltiProtocolPosts.has(ctx.req.path) }],

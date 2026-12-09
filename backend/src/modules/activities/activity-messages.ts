@@ -1,7 +1,7 @@
 import { z } from '@hono/zod-openapi';
 import { appConfig } from 'shared';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
-import { activityCategories, activityOutcomes, activitySources, proofTypes } from '#/modules/activities/activities-db';
+import { activityKinds, activityOutcomes, activitySources, proofTypes } from '#/modules/activities/activities-db';
 import type { SecurityEventType } from '#/modules/activities/security-event-types';
 import { boundedRecord } from '#/schemas/common-schemas';
 
@@ -25,7 +25,7 @@ export type ActivityContext = z.infer<typeof activityContextSchema>;
 
 /**
  * Body of the transactional `activityContextPrefix` message; CDC records it with each change of its transaction.
- * Each bound matches its `activities` column: a body that parses always inserts.
+ * Each limit matches its `activities` column: a body that parses always inserts.
  */
 export const writeContextSchema = z.object({
   source: z.enum(activitySources).extract(['request', 'job']),
@@ -51,9 +51,9 @@ export type ActivityDetails = Record<string, z.infer<typeof detailValueSchema>>;
 /** Body of the non-transactional `securityEventPrefix` message, which CDC records as an activity of its own. */
 export const securityEventMessageSchema = writeContextSchema.extend({
   source: z.enum(activitySources).exclude(['legacy']),
-  // The API emits only a declared type; CDC loads no module and checks only the text's bounds.
+  // The API emits only a declared type; CDC loads no module and checks only the text's length.
   type: z.custom<SecurityEventType>((value) => typeof value === 'string' && value.length > 0 && value.length <= maxLength.field),
-  category: z.enum(activityCategories).exclude(['content']),
+  kind: z.enum(activityKinds).exclude(['content']),
   outcome: z.enum(activityOutcomes),
   /** The event's moment, stored as `createdAt`: a second delivery has the same key and inserts nothing. */
   at: z.iso.datetime(),

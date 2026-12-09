@@ -86,7 +86,7 @@ export const issuePasskeyChallenge = async (ctx: Context<Env>, { purpose, userId
  * @throws AppError 401 `passkey_verification_failed` for a challenge that was never issued, is answered or expired,
  *   was issued for another purpose, or for another account than `userId`.
  */
-const consumeChallenge = async (ctx: Context<Env>, purpose: PasskeyChallengePurpose, userId?: string) => {
+const spendPasskeyChallenge = async (ctx: Context<Env>, purpose: PasskeyChallengePurpose, userId?: string) => {
   const challenge = getAuthCookie(ctx, 'passkey-challenge');
   deleteAuthCookie(ctx, 'passkey-challenge');
   if (!challenge) throw verificationFailed();
@@ -104,7 +104,7 @@ const consumeChallenge = async (ctx: Context<Env>, purpose: PasskeyChallengePurp
  *   `passkey_registration_failed` for a response that does not verify.
  */
 export const verifyPasskeyRegistration = async (ctx: Context<Env>, attestation: WebAuthnAttestation, userId: string) => {
-  const challenge = await consumeChallenge(ctx, 'registration', userId);
+  const challenge = await spendPasskeyChallenge(ctx, 'registration', userId);
 
   const { verified, registrationInfo } = await verifyRegistrationResponse({
     // The request schema types `clientExtensionResults` as unknown, the library as extension outputs it never reads.
@@ -149,7 +149,7 @@ interface VerifyPasskeyAssertionOpts {
  *   registered (to the account `userId` names).
  */
 export const verifyPasskeyAssertion = async (ctx: Context<Env>, { assertion, purpose, userId }: VerifyPasskeyAssertionOpts): Promise<string> => {
-  const challenge = await consumeChallenge(ctx, purpose, userId);
+  const challenge = await spendPasskeyChallenge(ctx, purpose, userId);
 
   const passkey = await findPasskeyByCredentialId(dbCtx, { credentialId: assertion.id, userId });
   if (!passkey) throw new AppError(404, 'passkey_not_found', 'warn');

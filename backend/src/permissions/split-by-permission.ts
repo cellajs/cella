@@ -1,16 +1,16 @@
 import { boundHostIdOf, type ChannelEntityType, checkAccessPerRow, type EntityActionType, type ProductEntityType, rowToCheck } from 'shared';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { tenantRead } from '#/db/tenant-context';
+import { tenantRead } from '#/db/tenant-transaction';
 import { resolveEntities } from '#/modules/entities/entities-queries';
 import { accessFrom } from '#/permissions/access';
 import { archiveClosesFor } from '#/permissions/archive';
 import { findBoundHosts, lockBoundHostsOf } from '#/permissions/bound-hosts';
 
 /**
- * Splits `ids` into `allowedIds` and `rejectedIds`: the batch twin of `getValidProduct` and `getValidChannel`.
- * Rejects an id whose row is missing, outside the request's tenant or organization, unreadable, refused `action`, or
- * closed to `action` by an archived channel. The answer never tells these apart: `rejectedIds` keeps the request order.
+ * Splits `ids` into `allowedIds` and `refusedIds`: the batch twin of `getValidProduct` and `getValidChannel`.
+ * Refuses an id whose row is missing, outside the request's tenant or organization, unreadable, denied `action`, or
+ * closed to `action` by an archived channel. The answer never tells these apart: `refusedIds` keeps the request order.
  * @throws AppError 403 if no entities are allowed.
  */
 export const splitByPermission = async (
@@ -54,12 +54,12 @@ export const partitionByPermission = async <K extends ChannelEntityType | Produc
       .map((entity) => entity.id),
   );
   const allowedIds: string[] = [];
-  const rejectedIds: string[] = [];
+  const refusedIds: string[] = [];
   for (const id of new Set(ids)) {
     const stored = id.toLowerCase();
-    if (!allowed.has(stored)) rejectedIds.push(id);
+    if (!allowed.has(stored)) refusedIds.push(id);
     else if (!allowedIds.includes(stored)) allowedIds.push(stored);
   }
 
-  return { allowedIds, rejectedIds, allowed: entities.filter((entity) => allowed.has(entity.id)) };
+  return { allowedIds, refusedIds, allowed: entities.filter((entity) => allowed.has(entity.id)) };
 };

@@ -3,25 +3,25 @@ import type { Env } from '#/core/context';
 import { requireSwitchOn } from '#/middlewares/config-switch';
 import { deleteAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { findFollowedInvitation } from '#/modules/auth/core/invitations/operations/accept-followed-invitation';
-import { registerLinkHandler } from '#/modules/auth/core/tokens/operations/open-link-token';
+import { registerLinkOpener } from '#/modules/auth/core/tokens/operations/open-link-token';
 import { forgetMagicLinkRequest, redeemToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { authMagicLinkRoutes } from '#/modules/auth/flows/magic/magic-routes';
-import { handleMagicLink } from '#/modules/auth/flows/magic/operations/handle-magic-link';
-import { findOpenableMagicLink, holdMagicLinkOutsideItsBrowser, readHeldMagicLink } from '#/modules/auth/flows/magic/operations/magic-link-browser';
-import { claimMagicLinkHolder } from '#/modules/auth/flows/magic/operations/magic-sign-up';
+import { holdMagicLinkOutsideItsBrowser, readHeldMagicLink, readOpenableMagicLink } from '#/modules/auth/flows/magic/operations/magic-link-browser';
+import { resolveMagicLinkAccount } from '#/modules/auth/flows/magic/operations/magic-sign-up';
 import { sendMagicLinkOp } from '#/modules/auth/flows/magic/operations/send-magic-link';
+import { signInWithMagicLink } from '#/modules/auth/flows/magic/operations/sign-in-with-magic-link';
 
 // Of the link kinds, only `magic` belongs to a sign-in method: its handler checks the method's switch.
-registerLinkHandler('magic', async (ctx, rawToken) => {
-  requireSwitchOn({ strategy: 'magic' });
+registerLinkOpener('magic', async (ctx, rawToken) => {
+  requireSwitchOn({ authMethod: 'magic' });
   const held = await holdMagicLinkOutsideItsBrowser(ctx, rawToken);
   if (held) return held;
 
   const followed = await findFollowedInvitation(ctx);
   // A sign-up link creates its account at this click, which proves the inbox.
-  const token = await redeemToken(ctx, { kind: 'magic', rawToken, claimHolder: claimMagicLinkHolder });
+  const token = await redeemToken(ctx, { kind: 'magic', rawToken, resolveAccount: resolveMagicLinkAccount });
   forgetMagicLinkRequest(ctx);
-  return handleMagicLink(ctx, token, followed);
+  return signInWithMagicLink(ctx, token, followed);
 });
 
 const app = new OpenAPIHono<Env>();
@@ -32,8 +32,8 @@ app.openapi(authMagicLinkRoutes.sendMagicLink, async (ctx) => {
   return ctx.body(null, 204);
 });
 
-app.openapi(authMagicLinkRoutes.getPendingMagicLink, async (ctx) => {
-  const token = await findOpenableMagicLink(readHeldMagicLink(ctx));
+app.openapi(authMagicLinkRoutes.getHeldMagicLink, async (ctx) => {
+  const token = await readOpenableMagicLink(readHeldMagicLink(ctx));
   // The full address: a masked one looks alike for two accounts on one domain, and a planted link would pass unnoticed.
   return ctx.json({ email: token.email }, 200, { 'Cache-Control': 'no-store' });
 });
@@ -43,10 +43,10 @@ app.openapi(authMagicLinkRoutes.confirmMagicLink, async (ctx) => {
 
   const followed = await findFollowedInvitation(ctx);
   // Redeemed like opening the link in its own browser, including the refusal while signed in as someone else.
-  const tokenRecord = await redeemToken(ctx, { kind: 'magic', rawToken, claimHolder: claimMagicLinkHolder });
-  deleteAuthCookie(ctx, 'magic-pending');
+  const token = await redeemToken(ctx, { kind: 'magic', rawToken, resolveAccount: resolveMagicLinkAccount });
+  deleteAuthCookie(ctx, 'magic-held');
 
-  return handleMagicLink(ctx, tokenRecord, followed);
+  return signInWithMagicLink(ctx, token, followed);
 });
 
 export const authMagicLinkHandlers = app;

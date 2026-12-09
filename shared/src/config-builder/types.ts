@@ -17,11 +17,11 @@ export type DeepPartial<T> = T extends object
   : WidenScalars<T>;
 
 export type ConfigMode = 'development' | 'tunnel' | 'staging' | 'production' | 'test';
-export type BaseAuthStrategies = 'passkey' | 'oauth' | 'totp' | 'magic' | 'sso' | 'lti';
+export type BaseAuthMethods = 'passkey' | 'oauth' | 'totp' | 'magic' | 'sso' | 'lti';
 
 /**
  * Public metadata of an identity federation for the `sso` method.
- * Its key in `federations` is the session strategy, the identities provider slug and the env prefix `SSO_<KEY>_`.
+ * Its key in `federations` is the session's sign-in method, the identities provider slug and the env prefix `SSO_<KEY>_`.
  */
 export interface FederationConfig {
   /** Shown on sign-in buttons and in session lists. */
@@ -66,11 +66,11 @@ export interface PageSizesConfig {
   [key: string]: number;
 }
 
-export interface HasFlagsConfig {
+export interface FeaturesConfig {
   pwa: boolean;
   /** Web Push delivery for notifications; sending also needs VAPID_* backend env vars. */
   push: boolean;
-  /** Comment and reply emails: shows the preference in the account settings and mails those who turn it on. */
+  /** Comment and reply emails: shows the preference in the account settings and emails those who turn it on. */
   commentEmails: boolean;
   selfRegistration: boolean;
   waitlist: boolean;
@@ -103,12 +103,12 @@ export interface TenantKindConfig<Q extends string = string> {
   listed: boolean;
   /** Counted in the public counts, with the members such tenants alone hold. */
   counted: boolean;
-  /** May invite, which mails third parties. */
+  /** May invite, which emails third parties. */
   invitations: boolean;
   /** May share with the public: a share link to a product row, a link preview of its content. */
   publicSharing: boolean;
   /** The operator hears of a tenant of this kind being created or removed. */
-  operatorNotices: boolean;
+  operatorEmails: boolean;
   /** Laid over `defaultRestrictions` when a tenant of this kind is created. */
   restrictions?: {
     quotas?: Partial<Record<Q, RestrictionCap>>;
@@ -126,12 +126,12 @@ export interface DemoConfig {
 export interface AppServiceConfig {
   enabled: boolean;
   port: number;
-  /** A second listener only the private network reaches: on the backend, CDC and the Yjs relay dial it. */
+  /** A second listener only the private network reaches: on the API, CDC and the Yjs relay dial it. */
   internalPort?: number;
 }
 
-/** A worker of the backend's bundle that the app runs (`appWorkers`). */
-export interface AppWorker {
+/** A service of the backend's bundle that the app runs (`appBackendServices`). */
+export interface AppBackendService {
   /** The path it serves under the origin; absent when it serves only its health check. */
   path?: `/${string}`;
   /** The service-bound secrets it reads (`serviceSecrets` in backend/src/env-service-secrets.ts). */
@@ -198,7 +198,7 @@ export interface RetentionConfig {
   requestDays: number;
   /** A pending invitation, from the last of creation, release and resend; a held one goes with its draft channel. */
   invitationDays: number;
-  /** A declined invitation, from the decline: until the sweep removes it, no invite mails its address. */
+  /** A declined invitation, from the decline: until the sweep removes it, no invite emails its address. */
   declinedInvitationHoldDays: number;
   rateLimitDaysAfterWindow: number;
   pushSubscriptionDaysUnseen: number;
@@ -220,9 +220,9 @@ export interface ThemeNavigationConfig {
   sidebarTextLabels: boolean;
 }
 
-/** Mail colors, each `#rrggbb`: mail clients read neither CSS variables nor oklch. */
+/** Email colors, each `#rrggbb`: email clients read neither CSS variables nor oklch. */
 export interface ThemeEmailConfig {
-  /** Behind the panel, and the tile baked into the mail logo. */
+  /** Behind the panel, and the tile baked into the email logo. */
   page: string;
   panel: string;
   text: string;
@@ -257,7 +257,7 @@ export interface BrandOutput {
   mail: ThemeEmailConfig;
   /** The colors a user picks from for `--brand`, by name; empty offers none. */
   themes: Readonly<Record<string, string>>;
-  /** Startup banner in the browser console and the API log, one string per line; empty prints none. */
+  /** Boot banner in the browser console and the API log, one string per line; empty prints none. */
   asciiArt: readonly string[];
   manifestIcons: readonly ManifestIcon[];
 }
@@ -325,7 +325,7 @@ export interface ProductBinding<P extends string = string> {
 /** Lists type `C` with type `S` under each item; a nested type's own section lists its memberships under no parent. */
 export interface MenuStructureItem<C extends string = string, S extends string = C> {
   entityType: C;
-  subentityType: S | null;
+  nestedType: S | null;
   /**
    * The auto-created parent membership takes the invited role if the parent has it; unset, the least-privileged role.
    * An invitation whose carried role outranks the inviter's own on the parent is refused.
@@ -353,17 +353,17 @@ const singletonSlots = ['account.settings', 'account.preferences', 'home.section
 
 export type SingletonSlot = (typeof singletonSlots)[number];
 
-/** A channel's own placement surfaces; the only ones a channel row can store an arrangement for. */
+/** A channel's own slots; the only ones a channel row can store an arrangement for. */
 export type ChannelSlotOf<C extends string> = `${C}.settings` | `${C}.tabs`;
 
-/** Every placement surface of an app whose channel types are `C`. */
+/** Every slot of an app whose channel types are `C`. */
 export type SlotOf<C extends string> = ChannelSlotOf<C> | SingletonSlot;
 
-/** A surface's arrangement by placement id; a misspelled or renamed id is skipped and leaves its placement in view. */
-export interface SurfaceArrangement {
+/** A slot's arrangement by placement id; a misspelled or renamed id is skipped and leaves its placement in view. */
+export interface SlotArrangement {
   /** Shown first, in this sequence; the other placements follow in their declared `order`. */
   readonly order?: readonly string[];
-  /** Left off the surface, `locked` ones included. */
+  /** Left off the slot, `locked` ones included. */
   readonly hidden?: readonly string[];
 }
 
@@ -410,9 +410,9 @@ export interface RequiredConfig<T extends ConfigStringArrays = ConfigStringArray
   productBindings?: readonly ProductBinding<T['productEntityTypes'][number] & string>[];
   menuStructure: readonly MenuStructureItem<T['channelEntityTypes'][number] & string>[];
   navigation: NavigationConfig<T['channelEntityTypes'][number] & string>;
-  surfaces: Partial<Record<SlotOf<T['channelEntityTypes'][number] & string>, SurfaceArrangement>>;
+  arrangements: Partial<Record<SlotOf<T['channelEntityTypes'][number] & string>, SlotArrangement>>;
   attachmentUploadTargets: readonly (T['channelEntityTypes'][number] & string)[];
-  memberStatProductTypes: readonly (T['productEntityTypes'][number] & string)[];
+  memberCountProductTypes: readonly (T['productEntityTypes'][number] & string)[];
   /** Product types the app does not offer: a route that names one in `xEnabledBy` answers 404. */
   switchedOffProductTypes: readonly (T['productEntityTypes'][number] & string)[];
   /** Product types numbered per home channel, each with the lowercase letter its share links carry: `/{code}/a7`. */
@@ -420,7 +420,7 @@ export interface RequiredConfig<T extends ConfigStringArrays = ConfigStringArray
   defaultRestrictions: {
     /** Hard caps per tenant on entity types, machine actors and their keys, and LTI connections. */
     quotas: Record<QuotaKeyOf<T>, RestrictionCap>;
-    /** Points count per actor, mails per tenant, resends too; an `unlimited` points cap means the global ceiling. */
+    /** Points count per actor, emails per tenant, resends too; an `unlimited` points cap means the global ceiling. */
     rateLimits: { apiPointsPerHour: RestrictionCap; invitationEmailsPerDay: RestrictionCap };
     /** Whether members may consent to an unregistered OAuth client that names a Client ID Metadata Document. */
     allowUnregisteredClients: boolean;
@@ -461,13 +461,13 @@ export interface RequiredConfig<T extends ConfigStringArrays = ConfigStringArray
   senderEmail: string;
   securityEmail: string;
 
-  has: HasFlagsConfig;
+  has: FeaturesConfig;
   /** Unset, the app takes no shares. */
   shareTarget?: ShareTargetConfig;
-  /** Unset, system messages go out by mail. */
+  /** Unset, system messages go out by email. */
   matrix?: MatrixConfig;
 
-  enabledAuthStrategies: readonly BaseAuthStrategies[];
+  enabledAuthMethods: readonly BaseAuthMethods[];
   enabledOAuthProviders: readonly BaseOAuthProviders[];
   ltiFrameAncestors: string[];
   /** Set, an LTI platform is asked for each person's email beside their name; unset, for the name alone. */

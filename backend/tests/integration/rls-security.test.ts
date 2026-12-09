@@ -8,9 +8,9 @@ import { testAdminRoleDatabaseUrl, testRuntimeDatabaseUrl } from 'shared/testing
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb as adminDb, type DbOrTx } from '#/db/db';
 import { membershipImmutableColumns } from '#/db/immutability-triggers';
-import { tenantReadById } from '#/db/tenant-context';
+import { tenantReadById } from '#/db/tenant-transaction';
 import { buildInsertableProduct } from '#/mocks';
-import { loadSubjectRows, type NotificationSource } from '#/modules/notification/notification-sources';
+import { findSubjectRows, type NotificationSource } from '#/modules/notification/notification-sources';
 import { findUnseenCountsByUser } from '#/modules/seen/seen-queries';
 import { entityTables, getEntityTable } from '#/tables';
 
@@ -853,7 +853,7 @@ const rlsSuiteReady = await (async () => {
 
       beforeAll(async () => {
         await adminDb.execute(sql`
-          INSERT INTO sessions (id, secret_hash, user_id, auth_strategy, expires_at)
+          INSERT INTO sessions (id, secret_hash, user_id, auth_method, expires_at)
           VALUES (${sessionId}, 'rls-session-hash', ${TEST_USER_A}, 'passkey', now() + interval '1 hour')
         `);
       });
@@ -1006,11 +1006,11 @@ const rlsSuiteReady = await (async () => {
       const source: NotificationSource = { entityType, declaration: {} };
       const ids = (rows: { id: string }[]) => rows.map((row) => row.id);
 
-      const asAdmin = await loadSubjectRows(source, adminRoleDb as unknown as DbOrTx, [fixture.rowId]);
+      const asAdmin = await findSubjectRows(source, adminRoleDb as unknown as DbOrTx, [fixture.rowId]);
       const asRuntime = await queryAsRuntimeRole<{ id: string }>(TEST_TENANT_A, (tx) =>
-        loadSubjectRows(source, tx as unknown as DbOrTx, [fixture.rowId]),
+        findSubjectRows(source, tx as unknown as DbOrTx, [fixture.rowId]),
       );
-      const withoutContext = await queryWithoutChannel<{ id: string }>((tx) => loadSubjectRows(source, tx as unknown as DbOrTx, [fixture.rowId]));
+      const withoutContext = await queryWithoutChannel<{ id: string }>((tx) => findSubjectRows(source, tx as unknown as DbOrTx, [fixture.rowId]));
 
       expect(ids(asAdmin), 'admin_role must see the fixture row (owner bypass)').toEqual([fixture.rowId]);
       expect(ids(asRuntime), 'tenant-scoped runtime read must match the admin read').toEqual(ids(asAdmin));

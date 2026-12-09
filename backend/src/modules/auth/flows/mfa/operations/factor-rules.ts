@@ -1,4 +1,4 @@
-import { isStrategyEnabled } from 'shared';
+import { isAuthMethodEnabled } from 'shared';
 import type { DbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
@@ -22,8 +22,8 @@ export const mfaFactorRules = {
 
   /** Refuses turning MFA on unless both methods are enabled for the app and enrolled by the user. */
   async requireCanEnable(ctx: DbContext, userId: string) {
-    const missing = (['passkey', 'totp'] as const).find((method) => !isStrategyEnabled(method));
-    if (missing) throw new AppError(400, 'forbidden_strategy', 'warn', { meta: { strategy: missing } });
+    const missing = (['passkey', 'totp'] as const).find((method) => !isAuthMethodEnabled(method));
+    if (missing) throw new AppError(400, 'forbidden_auth_method', 'warn', { meta: { authMethod: missing } });
 
     const { passkey, totp } = await findHeldFactors(ctx, { userId });
     if (!passkey || !totp) throw new AppError(400, 'mfa_factors_required', 'warn');

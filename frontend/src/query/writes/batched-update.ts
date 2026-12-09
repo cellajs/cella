@@ -33,7 +33,7 @@ export const isOverwrittenInFold = (variables: unknown, field: string): boolean 
 export interface UpdateSenders<TOps, TRow> {
   single: (variables: UpdateVariables<TOps>) => Promise<TRow>;
   /** The batch route; without one, each row's updates go alone, a row's replayed edits still folded into one. */
-  many?: (run: QueryOrgContext & { items: QueuedUpdateItem[] }) => Promise<{ results: TRow[]; rejectedIds: string[] }>;
+  many?: (run: QueryOrgContext & { items: QueuedUpdateItem[] }) => Promise<{ results: TRow[]; refusedIds: string[] }>;
   /** Whether ops may go in a batch, which takes no block field; every ops may when omitted. */
   batchable?: (ops: Row) => boolean;
 }
@@ -122,7 +122,7 @@ export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
     } else {
       const answered = await many({ tenantId, organizationId, items: run.map(({ item }) => item) });
       for (const row of answered.results) rows.set(row.id, row);
-      rejected = new Set(answered.rejectedIds);
+      rejected = new Set(answered.refusedIds);
     }
   } catch (error) {
     if (mayRetry(error)) throw error;

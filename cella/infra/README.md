@@ -146,7 +146,7 @@ To add a service:
 
 1. Add an entry under `services` in `description.app.yml`, with its port and, behind a path route, its path prefix. A service that opens a database pool sets its size in `env`, by the rule [description.yml](description.yml) states.
 2. Set its `enabled` flag and the same ports under `services` in [shared/config/config.default.ts](../../shared/config/config.default.ts).
-3. For a worker of the backend's bundle, list it under its `SERVICE` value in [workers.app.ts](../../shared/src/config-builder/workers.app.ts), with the same path prefix and the service-bound secrets it reads, and give the backend module that runs it a `worker`. Any other service sets its path prefix in [service-paths.ts](../../shared/src/config-builder/service-paths.ts).
+3. For a worker of the backend's bundle, list it under its `SERVICE` value in [backend-services.app.ts](../../shared/src/config-builder/backend-services.app.ts), with the same path prefix and the service-bound secrets it reads, and give the backend module that runs it a `worker`. Any other service sets its path prefix in [service-paths.ts](../../shared/src/config-builder/service-paths.ts).
 4. Add it to the `services` of each runtime secret it reads. For a secret of the template, `description.app.yml` states that list with the new service alone.
 5. Ship a Docker image that answers the health path of the engine's [health contract](https://github.com/cellajs/cella-cli/blob/main/src/infra/lib/health-contract.ts) with its release. A worker of the backend's bundle reuses the backend's image: `reusesImageOf: backend`, with its `SERVICE` in `env`.
 6. Run its migrations, if any, in a one-shot `release` step at its machine's boot.

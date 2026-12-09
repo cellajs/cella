@@ -9,7 +9,7 @@ const { getPresignedUrlBatched, PresignRejectedError, resetPresignBatch } = awai
 function signAllRequested() {
   presignAttachmentUrls.mockImplementation(async ({ body }: { body: { items: { attachmentId: string; variant: string }[] } }) => ({
     results: body.items.map((item) => ({ ...item, url: `https://signed.example/${item.attachmentId}/${item.variant}` })),
-    rejectedIds: [],
+    refusedIds: [],
   }));
 }
 
@@ -30,7 +30,7 @@ describe('presign coalescer', () => {
   it('rejects server-rejected ids with PresignRejectedError and resolves the rest', async () => {
     presignAttachmentUrls.mockResolvedValue({
       results: [{ attachmentId: 'att-1', variant: 'original', url: 'https://signed.example/att-1/original' }],
-      rejectedIds: ['att-denied'],
+      refusedIds: ['att-denied'],
     });
 
     const ok = request('att-1');

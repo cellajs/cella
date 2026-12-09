@@ -22,7 +22,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 overrideConfig(appConfig.has, { userProfiles: true });
 
 /** Sets whether `role` reads the organization's people for one suite, overriding the app's configured matrix. */
@@ -130,7 +130,7 @@ describe('who sees whom', async () => {
       const body = { ids: [member.id] };
       const answer = await call(batchDeleteMembers, { path: orgPath(), query: channel(), body, headers: headersOf(manager) });
       if (answer.response.status !== 200) return refused(answer, 'batchDeleteMembers');
-      return !(answer.data as { rejectedIds: string[] }).rejectedIds.includes(member.id);
+      return !(answer.data as { refusedIds: string[] }).refusedIds.includes(member.id);
     },
     updateMembership: async ({ manager }) => {
       const member = await newMember();

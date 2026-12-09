@@ -20,7 +20,7 @@ export const afterMembershipsRemoved = (removed: { id: string; userId: string }[
 };
 
 /**
- * Deletes the channel's memberships of these users; a user id without a membership comes back rejected.
+ * Deletes the channel's memberships of these users; a user id without a membership comes back refused.
  * @throws AppError 403 `forbidden` (`entityType: 'user'`) when the actor's roles do not read the channel's people.
  * @throws AppError 403 `role_exceeds_actor` when one outranks the actor: nobody is removed.
  * @throws AppError 409 `write_conflict` when one changed role or left after the checks read them: nobody is removed.
@@ -28,7 +28,7 @@ export const afterMembershipsRemoved = (removed: { id: string; userId: string }[
 export async function deleteMembershipsOp(ctx: UserContext, { userIds, channelId, channelType }: DeleteMembershipsInput) {
   // Read first for their roles: no detail about them is returned before the checks pass.
   const targets = await findMembershipsByUserIdsAndChannel(ctx, { userIds, channelId });
-  const rejectedIds = userIds.filter((id) => !targets.some((target) => target.userId === id));
+  const refusedIds = userIds.filter((id) => !targets.some((target) => target.userId === id));
 
   const deleted = await writeTransaction(ctx, async (txCtx) => {
     await requireMemberManagement(
@@ -38,7 +38,7 @@ export async function deleteMembershipsOp(ctx: UserContext, { userIds, channelId
       'delete',
       { ignoreArchive: true, userIds: targets.map((target) => target.userId) },
     );
-    return deleteMembershipsByIds(txCtx, { rows: targets.map((target) => ({ id: target.id, heldRole: target.role })) });
+    return deleteMembershipsByIds(txCtx, { rows: targets.map((target) => ({ id: target.id, checkedRole: target.role })) });
   });
 
   if (deleted.length) {
@@ -46,5 +46,5 @@ export async function deleteMembershipsOp(ctx: UserContext, { userIds, channelId
     log.info('Memberships deleted', { count: targets.length, userIds: targets.map((target) => target.userId) });
   }
 
-  return { results: [], rejectedIds };
+  return { results: [], refusedIds };
 }

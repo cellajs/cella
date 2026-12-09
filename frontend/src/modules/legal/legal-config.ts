@@ -1,4 +1,4 @@
-import { appConfig, isStrategyEnabled } from 'shared';
+import { appConfig, isAuthMethodEnabled } from 'shared';
 import { appDataTypes, appRetentionRecordLabels, appSubprocessors } from '~/modules/legal/legal-config.app';
 import type { LegalTexts, RetentionRecordLabels, RetentionRowWording, SharedDataType, Subprocessor } from '~/modules/legal/legal-types';
 import { lazyNamed } from '~/utils/lazy-named';
@@ -126,7 +126,7 @@ const templateSubprocessors: Subprocessor[] = [
 const processorInUse: Partial<Record<string, boolean>> = {
   transloadit: appConfig.has.uploads,
   gleap: appConfig.has.chatSupport,
-  surfconext: isStrategyEnabled('sso') && 'surfconext' in appConfig.federations,
+  surfconext: isAuthMethodEnabled('sso') && 'surfconext' in appConfig.federations,
 };
 
 export const subprocessors = [...templateSubprocessors.filter(({ slug }) => processorInUse[slug] !== false), ...appSubprocessors];
@@ -217,7 +217,7 @@ const templateDataTypes: SharedDataType[] = [
 ];
 
 export const sharedDataTypes = [
-  ...templateDataTypes.filter(({ slug }) => slug !== 'institution_sign_in' || isStrategyEnabled('sso')),
+  ...templateDataTypes.filter(({ slug }) => slug !== 'institution_sign_in' || isAuthMethodEnabled('sso')),
   ...appDataTypes,
 ];
 

@@ -37,7 +37,7 @@ const textOf = (nodes: ChildNode[]): string =>
     })
     .join('');
 
-/** The plain-text part of a rendered mail: parsing, never pattern matching, keeps markup out of the text. */
+/** The plain-text part of a rendered email: parsing, never pattern matching, keeps markup out of the text. */
 export const htmlToText = (html: string) =>
   textOf(parseDocument(html, { decodeEntities: true }).children)
     .replace(/[͏​-‏﻿]/g, '')

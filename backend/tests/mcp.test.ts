@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
-import { getMcpProtectedResourceMetadata, handleMcp } from 'sdk';
+import { getMcpProtectedResourceMetadata, receiveMcpMessage } from 'sdk';
 import { appConfig } from 'shared';
 import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
@@ -96,7 +96,7 @@ describe('MCP on the substrate (Phase E)', async () => {
 
   async function rpc(ctx: { org: { tenantId: string; id: string }; jwt?: string }, method: string, params?: unknown) {
     const id = ++rpcId;
-    const { response, data, error } = await call(handleMcp, {
+    const { response, data, error } = await call(receiveMcpMessage, {
       path: { tenantId: ctx.org.tenantId, organizationId: ctx.org.id },
       body: { jsonrpc: '2.0', id, method, params },
       headers: ctx.jwt ? bearerHeaders(ctx.jwt) : { 'Content-Type': 'application/json' },
@@ -156,7 +156,7 @@ describe('MCP on the substrate (Phase E)', async () => {
   it('answers each call of a batch, one outside the token scopes with its own error', async () => {
     const ctx = await serviceToken('attachment:read');
     const write = { name: 'updateAttachment', arguments: { attachmentId: '00000000-0000-4000-8000-000000000000', ops: { name: 'x' } } };
-    const { response, data } = await call(handleMcp, {
+    const { response, data } = await call(receiveMcpMessage, {
       path: { tenantId: ctx.org.tenantId, organizationId: ctx.org.id },
       body: [
         { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'listAttachments', arguments: {} } },
@@ -181,7 +181,7 @@ describe('MCP on the substrate (Phase E)', async () => {
   it('refuses a revision it does not implement with a 400 an MCP client falls back on, and a page on another origin', async () => {
     const ctx = await serviceToken('attachment:read');
     const send = (headers: Record<string, string>) =>
-      call(handleMcp, {
+      call(receiveMcpMessage, {
         path: { tenantId: ctx.org.tenantId, organizationId: ctx.org.id },
         body: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
         headers: { ...bearerHeaders(ctx.jwt), ...headers },
@@ -209,7 +209,7 @@ describe('MCP on the substrate (Phase E)', async () => {
 
     // The route charges what a REST request with the same token is charged: the burst once, plus its own limiters.
     expect((await toolCall(ctx, 'listAttachments', {})).response.status).toBe(200);
-    expect(Object.fromEntries(charged)).toEqual({ mcpRequest: 2, serviceBurst: 1, read: 1 });
+    expect(Object.fromEntries(charged)).toEqual({ mcpRequest: 2, machineBurst: 1, read: 1 });
   });
 
   it('showcase 3: a service account reads, renames and deletes through the same tools', async () => {
@@ -227,7 +227,7 @@ describe('MCP on the substrate (Phase E)', async () => {
     expect((await provenance()).updatedBy).toBe(ctx.accountId);
 
     const deleted = await toolCall(ctx, 'batchDeleteAttachments', { ids: [id] });
-    expect(toolResult(deleted).structuredContent).toMatchObject({ rejectedIds: [] });
+    expect(toolResult(deleted).structuredContent).toMatchObject({ refusedIds: [] });
     const row = await provenance();
     expect(row.deletedAt).not.toBeNull();
     expect(row.deletedBy).toBe(ctx.accountId);

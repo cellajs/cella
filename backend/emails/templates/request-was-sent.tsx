@@ -10,7 +10,7 @@ interface RequestResponseStatic {
   kind: RequestKind;
 }
 
-/** Confirms a request; the mail never repeats what was typed, since anyone can type any address into the form. */
+/** Confirms a request; the email never repeats what was typed, since anyone can type any address into the form. */
 export const requestResponseEmail = defineEmailTemplate<RequestResponseStatic>()({
   translate(lng, { kind }) {
     const subject = i18n.t(`backend:email.${kind}_request.subject`, { lng, ...plainText });

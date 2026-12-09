@@ -19,12 +19,12 @@ export const authStepUpRoutes = createXRoutes(['auth', 'cella'], {
   generateStepUpPasskeyChallenge: xRoute({
     method: 'post',
     path: '/generate-step-up-passkey-challenge',
-    xEnabledBy: { strategy: 'passkey' },
+    xEnabledBy: { authMethod: 'passkey' },
     xGuard: [userGuard],
     xRateLimiter: [passkeyChallengeLimiter],
     summary: 'Get a step-up passkey challenge',
     description:
-      "Issues a passkey challenge for a step-up of this session, bound to the current user, with the user's passkeys to offer. Only a step-up answers it.",
+      "Issues a passkey challenge for a step-up of this session, tied to the current user, with the user's passkeys to offer. Only a step-up answers it.",
     responses: { 200: json('Challenge issued', passkeyChallengeSchema) },
   }),
   stepUp: xRoute({
@@ -34,7 +34,7 @@ export const authStepUpRoutes = createXRoutes(['auth', 'cella'], {
     xRateLimiter: [stepUpLimiter],
     summary: 'Step up',
     description:
-      'Proves the user is present on this session with a passkey assertion (to a step-up passkey challenge), a TOTP code of a factor they hold, or the code a step-up mail carried. The proof counts for ten minutes.',
+      'Proves the user is present on this session with a passkey assertion (to a step-up passkey challenge), a TOTP code of a factor they hold, or the code a step-up email carried. The proof counts for ten minutes.',
     request: { body: jsonBody(stepUpBodySchema) },
     responses: { 204: { description: 'Session stepped up' }, ...errors(404) },
   }),

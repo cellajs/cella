@@ -1,7 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import { fromBase64UrlEncoded, toBase64UrlEncoded } from 'lib0/buffer';
 import { getYjsToken, pullYjsDocument, pushYjsUpdate } from 'sdk';
-import type { ProductEntityType, YjsDocScope } from 'shared';
+import type { ProductEntityType, YjsDocRef } from 'shared';
 import { yjsTokenRenewMs } from 'shared/documents/yjs-protocol';
 import { ApiError } from '~/lib/api';
 
@@ -21,7 +21,7 @@ const yjsTokenRetryDelay = (count: number, error: unknown) => {
 };
 
 /** Each renewed token goes out on the connection's open socket and moves the relay's deadline. */
-export const yjsTokenQueryOptions = ({ entityType, entityId, tenantId, organizationId }: YjsDocScope) =>
+export const yjsTokenQueryOptions = ({ entityType, entityId, tenantId, organizationId }: YjsDocRef) =>
   queryOptions({
     queryKey: yjsTokenKeys.entity(entityType, entityId),
     queryFn: async ({ signal }) => {
@@ -39,14 +39,14 @@ export const yjsTokenQueryOptions = ({ entityType, entityId, tenantId, organizat
   });
 
 /** Pulls what the server's document holds beyond `stateVector`. */
-export const pullYjsDiff = async ({ entityType, entityId, tenantId, organizationId }: YjsDocScope, stateVector: Uint8Array) => {
+export const pullYjsDiff = async ({ entityType, entityId, tenantId, organizationId }: YjsDocRef, stateVector: Uint8Array) => {
   const body = { entityType, entityId, stateVector: toBase64UrlEncoded(stateVector) };
   const answer = await pullYjsDocument({ path: { tenantId, organizationId }, body });
   return { generation: answer.generation, update: fromBase64UrlEncoded(answer.update), stateVector: fromBase64UrlEncoded(answer.stateVector) };
 };
 
 /** Appends one update of at most 512 KB, made in `generation`; resolves once the server holds it. */
-export const pushYjsDiff = async ({ entityType, entityId, tenantId, organizationId }: YjsDocScope, generation: string, update: Uint8Array) => {
+export const pushYjsDiff = async ({ entityType, entityId, tenantId, organizationId }: YjsDocRef, generation: string, update: Uint8Array) => {
   const body = { entityType, entityId, generation, update: toBase64UrlEncoded(update) };
   await pushYjsUpdate({ path: { tenantId, organizationId }, body });
 };

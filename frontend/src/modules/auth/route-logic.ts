@@ -3,7 +3,7 @@ import type { z } from 'zod';
 import { ApiError } from '~/lib/api';
 import { authStore } from '~/modules/auth/auth-store';
 import { resolvePostAuthRedirect } from '~/modules/auth/post-auth-redirect';
-import { pendingMfaQueryOptions } from '~/modules/auth/query';
+import { mfaChallengeQueryOptions } from '~/modules/auth/query';
 import type { authenticateRouteSearchParamsSchema } from '~/modules/auth/search-params-schemas';
 import { joinsWaitlist } from '~/modules/auth/sign-up-link';
 import { meKeys, meQueryOptions, readMe } from '~/modules/me/query';
@@ -73,7 +73,7 @@ export async function authenticateBeforeLoad({
 
 /** The second-factor page completes the MFA challenge a sign-in left in this browser's cookie. */
 export async function mfaBeforeLoad(): Promise<void> {
-  await queryClient.query({ ...pendingMfaQueryOptions, staleTime: 0 }).catch(() => {
+  await queryClient.query({ ...mfaChallengeQueryOptions, staleTime: 0 }).catch(() => {
     throw redirect({ to: '/auth/authenticate', replace: true });
   });
 }

@@ -110,7 +110,7 @@ git grep -n <identifier> "$new" -- cella/alignments                          # t
 `upgrade.removedStillNamed` lists the operation ids and locale keys the upgrade removed that app
 files still name, each with its hits: every hit is a finding. Two empty lists end the step.
 
-An app-owned module (`owner: 'app'`) whose entity
+An app-owned module (`maintainer: 'app'`) whose entity
 `shared/config/hierarchy-config.ts` declares with `.product` is the twin of `attachment`, one
 declared with `.channel` the twin of `organization`; files pair by role with the name swapped
 (`attachment-queries.ts` and `<name>-queries.ts`, `organization-page.tsx` and `<name>-page.tsx`).

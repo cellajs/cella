@@ -1,4 +1,4 @@
-import { isStrategyEnabled } from 'shared';
+import { isAuthMethodEnabled } from 'shared';
 import { defineFrontendModule } from '~/lib/module';
 import { lazyNamed } from '~/utils/lazy-named';
 
@@ -6,11 +6,11 @@ const LtiConnectionsCard = lazyNamed(() => import('~/modules/connections/lti-con
 
 defineFrontendModule({
   name: 'connections',
-  owner: 'cella',
-  scope: ['frontend', 'backend'],
+  maintainer: 'cella',
+  packages: ['frontend', 'backend'],
   description:
     "An organization's LTI connections: the LTI platforms the app is registered at as an LTI tool, connected by a one-use registration link from organization settings.",
-  tools: isStrategyEnabled('lti')
+  tools: isAuthMethodEnabled('lti')
     ? [
         {
           id: 'lti-connections',

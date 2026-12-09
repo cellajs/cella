@@ -1,8 +1,8 @@
 import type { Context } from 'hono';
 import type { Env } from '#/core/context';
 import { xMiddleware } from '#/core/x-middleware';
+import { challengeRefusal, setActorFromToken, unauthorized } from '#/middlewares/guard/machine-guard';
 import { missingRouteParam, routeTarget } from '#/middlewares/guard/route-target';
-import { challengeRefusal, setActorFromToken, unauthorized } from '#/middlewares/guard/service-guard';
 import { bearerChallenge, type ResourceRef } from '#/modules/oauth-server/resources';
 import { bearerJwtFrom } from '#/modules/oauth-server/verify-access-token';
 

@@ -3,7 +3,7 @@ import type { ProductEntityType } from 'shared';
 import { backgroundTierMs } from 'shared/sync/sync-pace';
 import type { Env } from '#/core/context';
 import { xMiddleware } from '#/core/x-middleware';
-import { tenantWriteCount } from '#/db/tenant-context';
+import { tenantWriteCount } from '#/db/tenant-transaction';
 import { TTLCache } from '#/lib/ttl-cache';
 import { accessFrom } from '#/permissions/access';
 import { readClassOf } from '#/permissions/read-class';
@@ -84,7 +84,7 @@ export const sharedRangeAnswers = (entityType: ProductEntityType) =>
         if (waits === maxWaits) return next();
         const body = await running.body;
         if (body === undefined) return next();
-        // A write that committed since the read began may be the requester's own, which that read missed.
+        // A write that committed since the read began may be the caller's own, which that read missed.
         if (tenantWriteCount(tenantId) === running.writes) return kept(ctx, body);
       }
 

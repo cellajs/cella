@@ -4,7 +4,7 @@ This document covers the MCP service: one [Model Context Protocol](https://model
 
 ### TL;DR
 
-An AI client connects to `<mcpUrl>/tenants/<tenant>/organizations/<org>/mcp` with an access token from the OAuth service and nothing else. You turn an ordinary route into an MCP tool with `xTool`, and it runs as the person or service account behind the token. A call outside the token's scopes gets an answer naming the scope to step up to.
+An AI client connects to `<mcpUrl>/tenants/<tenant>/organizations/<org>/mcp` with an access token from the OAuth service and nothing else. You turn an ordinary route into an MCP tool with `xMcpTool`, and it runs as the person or service account behind the token. A call outside the token's scopes gets an answer naming the scope to step up to.
 
 ## How it fits
 
@@ -14,7 +14,7 @@ AI client (Claude Desktop, VS Code, a CI job)
         ▼
 MCP endpoint  /tenants/<tenant>/organizations/<org>/mcp
   ├─ tokenGuard → tenantGuard → orgGuard
-  ├─ tools/list: every route that carries xTool
+  ├─ tools/list: every route that carries xMcpTool
   └─ tools/call: scope check, input validation, the route in-process
         │
         ▼
@@ -39,10 +39,10 @@ A client follows the challenge to the OAuth service and retries with a token bou
 
 ## MCP tools are routes
 
-You opt a route in with `xTool` in its `xRoute` config:
+You opt a route in with `xMcpTool` in its `xRoute` config:
 
 ```ts
-xTool: {
+xMcpTool: {
   description: 'Rename an attachment or replace its description.',
   approvalRequired: true,
   entity: 'attachment',
@@ -51,7 +51,7 @@ xTool: {
 
 Its guards must accept an access token, since a tool call carries nothing else. A tool route behind a cookie-only guard is refused when its module loads.
 
-The OpenAPI spec shows it under `x-tool`. The rest of a tool is derived from the route:
+The OpenAPI spec shows it under `x-mcp-tool`. The rest of a tool is derived from the route:
 
 | Tool field | Source |
 | --- | --- |
@@ -65,7 +65,7 @@ The OpenAPI spec shows it under `x-tool`. The rest of a tool is derived from the
 - **Errors as results.** A permission or domain error from the route is a tool result a model can act on.
 - **Invalid params.** Refused arguments or an unknown MCP tool answer a JSON-RPC invalid-params error.
 
-The template registers the attachment routes as MCP tools. Your app can add `xTool` to any organization route that answers JSON. Not every operation is a tool, on purpose.
+The template registers the attachment routes as MCP tools. Your app can add `xMcpTool` to any organization route that answers JSON. Not every operation is a tool, on purpose.
 
 ## Transport
 

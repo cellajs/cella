@@ -6,7 +6,7 @@ This document explains how sessions, devices and the auth cookies work.
 
 A session is a random token in a cookie, and the database keeps only its hash. It expires after a week, an account
 holds a capped number, and every early end records who ended it and why. Every auth cookie is signed, and only the
-ones a click from a mail or a provider's callback must carry are Lax.
+ones a click from an email or a provider's callback must carry are Lax.
 
 ## Sessions
 
@@ -32,7 +32,7 @@ A session route's 401 to a request with a session cookie carries no `WWW-Authent
 
 ## Devices
 
-A device id lets the server recognize a browser that signed in before: a sign-in from a new browser mails the person, unless it came through their inbox. A database leak cannot correlate browsers across accounts, since `DATA_HASH_SECRET` peppers the stored hash.
+A device id lets the server recognize a browser that signed in before: a sign-in from a new browser emails the person, unless it came through their inbox. A database leak cannot correlate browsers across accounts, since `DATA_HASH_SECRET` peppers the stored hash.
 
 ## Cookies
 
@@ -44,17 +44,17 @@ Auth cookies carry the session and the steps of a sign-in.
 | `session-step-up` | The proof of the session's last step-up, which counts only with it | Strict |
 | `device-id` | The browser's device id | Lax |
 | `magic-requested` | The magic link this browser asked for | Lax |
-| `magic-pending`, `invitation-pending`, `oauth-verification-pending` | A link opened here that waits for confirmation | Strict |
+| `magic-held`, `invitation-held`, `oauth-verification-held` | A link opened here that waits for confirmation | Strict |
 | `oauth-state` | The provider round trip, which a new start replaces | Lax |
 | `sso-recovery` | An institution's refused sign-in | Strict |
 | `passkey-challenge`, `totp-challenge` | The WebAuthn challenge, and the TOTP secret being set up | Strict |
 | `embedded-browser-key` | The browser's key for the embedded sessions on one platform's site | None, Partitioned |
 | A token kind's own cookie | The token, or a redeemed link's single-use value | Its policy |
 
-Lax cookies are the ones a navigation from another site must carry: the click from a mail, the provider's callback.
+Lax cookies are the ones a navigation from another site must carry: the click from an email, the provider's callback.
 
 - **Signed.** Every auth cookie is signed in every mode, over its name, expiry and content.
-- **Bound to its name.** A value moved to another cookie, or kept past its max age, reads as nothing.
+- **Tied to its name.** A value moved to another cookie, or kept past its max age, reads as nothing.
 - **Rotatable secret.** You roll out a new cookie secret before retiring the old one.
 - **Versioned names.** When you bump `cookieVersion`, every cookie is renamed and everyone is signed out.
 - **Host-only.** Outside development the cookies carry the `__Host-` prefix. All are `HttpOnly`.
@@ -63,4 +63,4 @@ The API needs no anti-forgery token. A write from another site fails on each of:
 
 - the Strict session cookie
 - the Origin or `Sec-Fetch-Site` check every form or text body gets
-- the CORS preflight every JSON body needs, since the API grants no other origin
+- the CORS preflight every JSON body needs, since the API allows no other origin

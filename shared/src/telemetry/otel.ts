@@ -67,7 +67,7 @@ class LatestGaugeExporter extends OTLPMetricExporter {
   }
 }
 
-// A caller's baggage reaches this service's spans and never an outgoing request.
+// A client's baggage reaches this service's spans and never an outgoing request.
 const baggagePropagator = new W3CBaggagePropagator();
 const inboundBaggagePropagator: TextMapPropagator = {
   inject: () => {},
@@ -75,7 +75,7 @@ const inboundBaggagePropagator: TextMapPropagator = {
   fields: () => [],
 };
 
-/** Records every request this service serves, even one its caller flags not sampled: the span records who made it. */
+/** Records every request this service serves, even one its client flags not sampled: the span records who made it. */
 const requestsRecorded: Sampler = {
   shouldSample: (_context, _traceId, _name, kind) => ({
     decision: kind === SpanKind.SERVER ? SamplingDecision.RECORD_AND_SAMPLED : SamplingDecision.NOT_RECORD,
@@ -228,7 +228,7 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
   const tracerProvider = new TracerProvider({
     resource,
     sampler: samplerFromEnv(),
-    // Redaction runs first, so every later processor and the exporter read the scrubbed span.
+    // Redaction runs first, so every later processor and the exporter read the redacted span.
     spanProcessors: [
       createRedactingSpanProcessor(),
       ...spanProcessors,

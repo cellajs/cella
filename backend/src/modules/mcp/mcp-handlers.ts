@@ -5,7 +5,7 @@ import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { requireSwitchOn } from '#/middlewares/config-switch';
 import { mcpRoutes } from '#/modules/mcp/mcp-routes';
-import { handleMcpMessage, InsufficientScopeError, isProtocolVersion, type JsonRpcResponse, protocolVersions } from '#/modules/mcp/mcp-server';
+import { answerMcpMessage, InsufficientScopeError, isProtocolVersion, type JsonRpcResponse, protocolVersions } from '#/modules/mcp/mcp-server';
 import { getMcpTools } from '#/modules/mcp/mcp-tools';
 import { bearerChallenge, protectedResourceMetadata } from '#/modules/oauth-server/resources';
 
@@ -21,7 +21,7 @@ const insufficientScope = ({ id, scope }: InsufficientScopeError) =>
     error: { code: insufficientScopeCode, message: 'insufficient_scope', data: { scope } },
   }) satisfies JsonRpcResponse;
 
-/** The step-up challenge (RFC 6750 3.1) names the missing scopes: the client re-authorizes with them and retries. */
+/** The scope step-up challenge (RFC 6750 3.1) names the missing scopes: the client re-authorizes with them and retries. */
 const scopeChallenge = ({ tenantId, organizationId }: { tenantId: string; organizationId: string }, scopes: string[]) =>
   bearerChallenge(
     { face: 'mcp', tenantId: tenantId.toLowerCase(), organizationId },
@@ -53,7 +53,7 @@ app.on(['GET', 'DELETE'], '/', (ctx) => {
   return ctx.body(null, 405, { Allow: 'POST' });
 });
 
-app.openapi(mcpRoutes.handleMcp, async (ctx) => {
+app.openapi(mcpRoutes.receiveMcpMessage, async (ctx) => {
   requireAllowedTransport(ctx);
   const body: unknown = ctx.req.valid('json');
   const tools = await getMcpTools();
@@ -64,7 +64,7 @@ app.openapi(mcpRoutes.handleMcp, async (ctx) => {
     const responses: JsonRpcResponse[] = [];
     const missingScopes: string[] = [];
     for (const message of body) {
-      const response = await handleMcpMessage(ctx, message, tools).catch((error) => {
+      const response = await answerMcpMessage(ctx, message, tools).catch((error) => {
         if (!(error instanceof InsufficientScopeError)) throw error;
         missingScopes.push(error.scope);
         return insufficientScope(error);
@@ -76,7 +76,7 @@ app.openapi(mcpRoutes.handleMcp, async (ctx) => {
   }
 
   try {
-    const response = await handleMcpMessage(ctx, body, tools);
+    const response = await answerMcpMessage(ctx, body, tools);
     return response ? ctx.json(response, 200) : ctx.body(null, 202);
   } catch (error) {
     if (!(error instanceof InsufficientScopeError)) throw error;

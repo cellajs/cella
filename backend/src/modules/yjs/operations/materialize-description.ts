@@ -2,7 +2,7 @@ import { nestsTooDeep } from 'shared/documents/document-limits';
 import { uuidv7 } from 'uuidv7';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
-import { tenantReadById } from '#/db/tenant-context';
+import { tenantReadById } from '#/db/tenant-transaction';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { findMembershipsByUserIds } from '#/modules/memberships/memberships-queries';
 import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
@@ -30,7 +30,7 @@ interface MaterializeDescriptionResult {
  * @throws AppError 410 when the row is gone from the named tenant: the relay then deletes the document's rows.
  * @throws AppError 403 for another organization.
  * @throws AppError 403 for a suspended or archived tenant, or when no editor may update: the relay keeps the edits.
- * @throws AppError 409 when the log holds an outside write missing from `serverRowIds`, which the save would overwrite.
+ * @throws AppError 409 when the log holds an outside write missing from `outsideWriteIds`, which the save would overwrite.
  * @throws AppError 400 `nested_too_deep` for a description nested past the depth bound.
  */
 export async function materializeDescriptionOp(input: YjsMaterializeBody): Promise<MaterializeDescriptionResult> {
@@ -88,7 +88,7 @@ export async function materializeDescriptionOp(input: YjsMaterializeBody): Promi
     try {
       // An stx without `replayed` takes a fresh server HLC.
       // The yjs module's `<type>.updated` handler checks this window under the entity row lock.
-      await yjsMaterializeWindow.run({ entityId: input.entityId, serverRowIds: input.serverRowIds }, () =>
+      await yjsMaterializeWindow.run({ entityId: input.entityId, outsideWriteIds: input.outsideWriteIds }, () =>
         materializer(ctx, input.entityId, { ops: { description }, stx: { mutationId: uuidv7(), sourceId: 'yjs-relay', fieldTimestamps: {} } }),
       );
       return { sanitized };

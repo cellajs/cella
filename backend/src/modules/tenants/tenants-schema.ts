@@ -2,7 +2,7 @@ import { z } from '@hono/zod-openapi';
 import { recordFromKeys, tenantKindValues } from 'shared';
 import { schemaTags } from '#/core/openapi-helpers';
 import { createInsertSchema, createSelectSchema } from '#/db/utils/drizzle-schema';
-import { authStrategiesEnum } from '#/modules/auth/core';
+import { authMethodsEnum } from '#/modules/auth/core';
 import { quotaKeys } from '#/modules/tenants/tenant-restrictions';
 import { tenantStatusValues, tenantsTable } from '#/modules/tenants/tenants-db';
 import { mockTenantResponse } from '#/modules/tenants/tenants-mocks';
@@ -20,7 +20,7 @@ const rateLimitsSchema = z.object({
   apiPointsPerHour: capSchema.describe(
     'Max API points per hour per actor within this tenant (`unlimited` = no tenant limit; the global safety ceiling still applies)',
   ),
-  invitationEmailsPerDay: capSchema.describe('Max invitation mails per day the tenant sends, new and resent alike'),
+  invitationEmailsPerDay: capSchema.describe('Max invitation emails per day the tenant sends, new and resent alike'),
 });
 
 const quotasSchema = z
@@ -44,7 +44,7 @@ export const tenantSchema = z
       kind: tenantKindSchema.describe('What the tenant is for: `live` serves customers, `test` staff and automated runs, `demo` a visitor.'),
       expiresAt: z.union([z.string(), z.null()]).describe('When the tenant goes with everything in it; a demo always carries one.'),
       restrictions: restrictionsSchema,
-      authStrategies: z.array(z.enum(authStrategiesEnum)),
+      authMethods: z.array(z.enum(authMethodsEnum)),
     }).shape,
     ...auditShape,
     organization: minimalBaseSchema('organization').nullable().describe('The organization this tenant holds, or null if none'),
@@ -61,7 +61,7 @@ export const selfCreateTenantBodySchema = createInsertSchema(tenantsTable, { nam
 export const updateTenantBodySchema = createInsertSchema(tenantsTable, {
   name: validNameSchema,
   status: tenantStatusSchema,
-  authStrategies: z.array(z.enum(authStrategiesEnum)).max(authStrategiesEnum.length),
+  authMethods: z.array(z.enum(authMethodsEnum)).max(authMethodsEnum.length),
   expiresAt: z
     .string()
     .max(64)
@@ -71,7 +71,7 @@ export const updateTenantBodySchema = createInsertSchema(tenantsTable, {
     .nullable()
     .describe('When the tenant goes with everything in it, or `null` for no end; a demo keeps one.'),
 })
-  .pick({ name: true, status: true, authStrategies: true, expiresAt: true })
+  .pick({ name: true, status: true, authMethods: true, expiresAt: true })
   .partial()
   .extend({
     restrictions: mergePatchSchema(restrictionsSchema)

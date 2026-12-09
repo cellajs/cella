@@ -68,7 +68,7 @@ export const mePendingInvitationSchema = z.object({
     .openapi({ description: 'The name of the organization the channel is in; null for an invitation to an organization.' }),
 });
 
-/** The path of one connected app, named by its grant id. */
+/** The path of one connected app. */
 export const connectedAppParamSchema = z.object({ connectedAppId: validIdSchema });
 
 export const connectedAppSchema = z

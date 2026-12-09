@@ -45,8 +45,8 @@ export const notificationsTable = snakeCase.table(
     /** The CDC activity of the write that told the user. */
     activityId: varchar({ length: 64 }).notNull(),
     readAt: isoTimestamp(),
-    /** Set once the row's instant mail went out, and on every seeded row; the digest skips it. */
-    mailedAt: isoTimestamp(),
+    /** Set once the row's instant email went out, and on every seeded row; the digest skips it. */
+    emailedAt: isoTimestamp(),
   },
   (table) => [
     primaryKey({ columns: [table.id, table.createdAt] }),

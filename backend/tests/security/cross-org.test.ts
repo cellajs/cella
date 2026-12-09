@@ -36,7 +36,7 @@ import { createAppClient, type TestResult } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser, createSecondOrg, createTestTenant, type TestTenant } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey'] });
+setTestConfig({ enabledAuthMethods: ['passkey'] });
 overrideConfig(appConfig.has, { userProfiles: true });
 
 const renameStx = () => mockStxFor('name');
@@ -223,7 +223,7 @@ describe('Cross-organization API isolation', async () => {
         headers: headers(attacker),
       });
       expect(response.status).toBe(200);
-      expect((data as { rejectedIds: string[] }).rejectedIds).toEqual([attachmentB.id]);
+      expect((data as { refusedIds: string[] }).refusedIds).toEqual([attachmentB.id]);
       expect((await attachmentRow(own)).deletedAt).not.toBeNull();
       expect((await attachmentRow(attachmentB.id)).deletedAt).toBeNull();
     }
@@ -252,7 +252,7 @@ describe('Cross-organization API isolation', async () => {
         headers: headers(attacker),
       });
       expect(response.status).toBe(200);
-      expect((data as { rejectedIds: string[] }).rejectedIds).toEqual(refused);
+      expect((data as { refusedIds: string[] }).refusedIds).toEqual(refused);
       expect((await attachmentRow(own)).name).toBe('Renamed by a batch');
     }
     expect((await attachmentRow(adminOwned)).name).toBe(adminOwnedName);

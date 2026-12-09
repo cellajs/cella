@@ -1,17 +1,17 @@
 import { faker } from '@faker-js/faker';
 import { appConfig, hierarchy, type OrganizationRole } from 'shared';
-import { mockPaginated, mockPastIsoDate, mockTenantId, mockUuid, withFakerSeed } from '#/mocks';
+import { mockListPage, mockPastIsoDate, mockTenantId, mockUuid, withFakerSeed } from '#/mocks';
 import type { WithActorRefs } from '#/modules/actors/actor-refs';
 import type { ApiKeyModel } from '#/modules/service-accounts/api-keys-db';
 import { checksumOf } from '#/modules/service-accounts/helpers/api-key';
-import type { ServiceAccountWithActivity } from '#/modules/service-accounts/service-accounts-queries';
+import type { ServiceAccountWithLastSeen } from '#/modules/service-accounts/service-accounts-queries';
 import { mockActorRef } from '#/schemas/entity-base-mocks';
 
 export const mockServiceAccountResponse = (
   key = 'serviceAccount:default',
-): WithActorRefs<ServiceAccountWithActivity> & { role: OrganizationRole } => {
+): WithActorRefs<ServiceAccountWithLastSeen> & { role: OrganizationRole } => {
   const role = hierarchy.getDefaultRole('organization');
-  const account = withFakerSeed<Omit<ServiceAccountWithActivity, 'createdBy' | 'updatedBy'>>(key, () => {
+  const account = withFakerSeed<Omit<ServiceAccountWithLastSeen, 'createdBy' | 'updatedBy'>>(key, () => {
     const organizationId = mockUuid();
     const createdAt = mockPastIsoDate();
     return {
@@ -54,4 +54,4 @@ export const mockApiKeyResponse = (key = 'apiKey:default'): Omit<WithActorRefs<A
 
 export const mockCreatedApiKeyResponse = (key = 'createdApiKey:default') => ({ ...mockApiKeyResponse(key), secret: exampleSecret });
 
-export const mockPaginatedServiceAccountsResponse = (count = 2) => mockPaginated(mockServiceAccountResponse, count);
+export const mockServiceAccountsPageResponse = (count = 2) => mockListPage(mockServiceAccountResponse, count);

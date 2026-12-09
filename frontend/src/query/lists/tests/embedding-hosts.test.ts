@@ -146,15 +146,15 @@ describe('the write steps of an embedded product', () => {
   });
 
   it('strips the host copies as a delete is made, and reads the hosts again once the server refuses it', async () => {
-    let answer: (value: { rejectedIds: string[] }) => void = () => {};
-    const send = vi.fn(() => new Promise<{ rejectedIds: string[] }>((resolve) => (answer = resolve)));
+    let answer: (value: { refusedIds: string[] }) => void = () => {};
+    const send = vi.fn(() => new Promise<{ refusedIds: string[] }>((resolve) => (answer = resolve)));
     const mutation = queryClient.getMutationCache().build(queryClient, productDeleteOptions({ keys: labelKeys, send }));
     const deleted = mutation.execute({ tenantId: 'tenant-1', organizationId: org, rows: [labelRow('old', '2026-01-01')], stx: createStxForDelete() });
 
     await vi.waitFor(() => expect(send).toHaveBeenCalled());
     expect(hostCopies()).toEqual([]);
 
-    answer({ rejectedIds: ['l1'] });
+    answer({ refusedIds: ['l1'] });
     await deleted;
     expect(hostsInvalidated()).toBe(true);
   });

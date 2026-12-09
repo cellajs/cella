@@ -33,7 +33,7 @@ const pongoEscape = (value: string) =>
 /** Fills params as Brevo's pongo2 engine does; a printed value is never parsed again. */
 const fillAsBrevo = (template: string, params: Record<string, string>) =>
   template.replace(/\{\{params\.(\w+)(\|safe)?\}\}|\{[{%#]/g, (match, key?: string, safe?: string) => {
-    if (!key) throw new Error(`Brevo tag left in the mail: ${match}`);
+    if (!key) throw new Error(`Brevo tag left in the email: ${match}`);
     const value = params[key] ?? '';
     return safe ? value : pongoEscape(value);
   });
@@ -70,8 +70,8 @@ it('sends nothing to a placeholder address under a reserved domain', async () =>
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-/** The mailer renders each mail once per language and leaves per-recipient values as Brevo placeholders. */
-describe('Mails as Brevo fills them', () => {
+/** The mailer renders each email once per language and leaves per-recipient values as Brevo placeholders. */
+describe('Emails as Brevo fills them', () => {
   const mentionRecipient = {
     email: 'mentioned@example.test',
     lng: 'en',
@@ -97,7 +97,7 @@ describe('Mails as Brevo fills them', () => {
     expect(text).not.toContain('<a ');
   });
 
-  it('must not open a Brevo template tag via a name rendered into the mail', async () => {
+  it('must not open a Brevo template tag via a name rendered into the email', async () => {
     const hostileName = '{{ params.excerpt|safe }}{% autoescape off %}{# hidden';
     const { body } = await send(mentionEmail, { actorName: hostileName, channelName: hostileName }, mentionRecipient);
 

@@ -14,13 +14,13 @@ function readMap(state: Uint8Array): Record<string, unknown> {
 }
 
 // Yjs merges nearly any update that decodes; a test marks a payload whose merge throws to reach the one-at-a-time path.
-const unmergeable = new Set<Uint8Array>();
+const poisoned = new Set<Uint8Array>();
 vi.mock('yjs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('yjs')>();
   return {
     ...actual,
     mergeUpdates: (parts: Uint8Array[]) => {
-      if (parts.some((part) => unmergeable.has(part))) throw new Error('does not merge');
+      if (parts.some((part) => poisoned.has(part))) throw new Error('does not merge');
       return actual.mergeUpdates(parts);
     },
   };
@@ -82,26 +82,26 @@ describe('classifyUpdate', () => {
 describe('mergeLog', () => {
   it('must not let a row Yjs cannot decode block the rows around it', () => {
     const bad = row(2, new Uint8Array([1, 2, 3]));
-    const { state, rejected } = mergeLog(mapUpdate('base', true), [row(1, mapUpdate('a', 1)), bad, row(3, mapUpdate('b', 2))]);
-    expect(rejected).toEqual([bad]);
+    const { state, unmergeable } = mergeLog(mapUpdate('base', true), [row(1, mapUpdate('a', 1)), bad, row(3, mapUpdate('b', 2))]);
+    expect(unmergeable).toEqual([bad]);
     expect(readMap(state!)).toEqual({ base: true, a: 1, b: 2 });
   });
 
   it('must not let a row that decodes but will not merge block the rows around it', () => {
     const poison = row(2, mapUpdate('poison', true));
-    unmergeable.add(poison.payload);
+    poisoned.add(poison.payload);
     try {
-      const { state, rejected } = mergeLog(mapUpdate('base', true), [row(1, mapUpdate('a', 1)), poison, row(3, mapUpdate('b', 2))]);
-      expect(rejected).toEqual([poison]);
+      const { state, unmergeable } = mergeLog(mapUpdate('base', true), [row(1, mapUpdate('a', 1)), poison, row(3, mapUpdate('b', 2))]);
+      expect(unmergeable).toEqual([poison]);
       expect(readMap(state!)).toEqual({ base: true, a: 1, b: 2 });
     } finally {
-      unmergeable.delete(poison.payload);
+      poisoned.delete(poison.payload);
     }
   });
 
   it('merges every row in one call when all merge (positive control)', () => {
-    const { state, rejected } = mergeLog(null, [row(1, mapUpdate('a', 1)), row(2, mapUpdate('b', 2))]);
-    expect(rejected).toEqual([]);
+    const { state, unmergeable } = mergeLog(null, [row(1, mapUpdate('a', 1)), row(2, mapUpdate('b', 2))]);
+    expect(unmergeable).toEqual([]);
     expect(readMap(state!)).toEqual({ a: 1, b: 2 });
   });
 });

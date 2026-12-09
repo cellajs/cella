@@ -18,12 +18,12 @@ export const tenantRefusal = (tenant: Pick<TenantModel, 'status' | 'expiresAt'>)
 export const statusRefusal = (tenant: TenantModel | undefined): TenantStatusRefusal | null => (tenant ? tenantRefusal(tenant) : 'deleted');
 
 /** True for a `tenants` row that serves now (`tenantRefusal` answers null). */
-export const servingTenantRow = (): SQL =>
+export const tenantServesWhere = (): SQL =>
   sql`${tenantsTable.status} = 'active' AND (${tenantsTable.expiresAt} IS NULL OR ${tenantsTable.expiresAt} > ${getIsoDate()})`;
 
 /** Admits a row whose tenant (the `tenantId` column) serves now, for a read across tenants. */
 export const servingTenantWhere = (tenantId: AnyPgColumn): SQL =>
-  sql`EXISTS (SELECT 1 FROM ${tenantsTable} WHERE ${tenantsTable.id} = ${tenantId} AND ${servingTenantRow()})`;
+  sql`EXISTS (SELECT 1 FROM ${tenantsTable} WHERE ${tenantsTable.id} = ${tenantId} AND ${tenantServesWhere()})`;
 
 /** A connection takes sign-ins, launches and imports while it is active and its tenant serves. */
 export const connectionServes = async (connection: { status: string; tenantId: string }): Promise<boolean> => {

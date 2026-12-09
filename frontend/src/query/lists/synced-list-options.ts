@@ -82,7 +82,7 @@ function fitsList(entityType: ProductEntityType, queryKey: QueryKey, row: RowBas
   if (isTombstone(row)) return false;
   // A home key ends with its channel's id (`createEntityKeys`); a key that spans homes ends with its filters.
   const [, , , homeChannelId] = queryKey;
-  return typeof homeChannelId !== 'string' || hierarchy.resolveDeepestAncestorId(entityType, row) === homeChannelId;
+  return typeof homeChannelId !== 'string' || hierarchy.resolveHomeId(entityType, row) === homeChannelId;
 }
 
 /** Applies a range read after `read`: range rows replace their copies and leave where they no longer fit. */

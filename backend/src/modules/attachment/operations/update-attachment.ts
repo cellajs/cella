@@ -1,8 +1,8 @@
 import type { z } from '@hono/zod-openapi';
-import { deriveDocument } from 'shared/documents/derive-description-core';
+import { deriveDescription } from 'shared/documents/derive-description-core';
 import type { ActorContext } from '#/core/context';
 import { requireNoWriteBetween, requirePreconditionsChecked } from '#/core/preconditions';
-import { tenantContext } from '#/db/tenant-context';
+import { tenantWrite } from '#/db/tenant-transaction';
 import { servedRow } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import { dispatchMutation } from '#/lib/mutation-bus';
@@ -17,7 +17,7 @@ import { log } from '#/utils/logger';
 type UpdateAttachmentInput = z.infer<typeof attachmentUpdateStxBodySchema>;
 
 /**
- * Writes one attachment's update in the caller's transaction, to a row the caller read locked and checked.
+ * Writes one attachment's update in the enclosing transaction, to a row it read locked and checked.
  * @throws AppError 400 for a description with media outside the organization.
  * @throws AppError 412 when another write came between the precondition check and the update.
  */
@@ -29,14 +29,14 @@ async function writeAttachmentUpdate(
   attachmentContract.requireBlockFields(rawOps, entity.organizationId);
 
   const resolved = await attachmentContract.resolveUpdateOps(txCtx, entity, rawOps, stx);
-  // A write that accepts no field leaves the row as stored: no stamps, no change for the CDC worker.
+  // A write that accepts no field leaves the row as stored: no stamps, no change for CDC.
   if (!resolved.changed) return null;
 
   const values = {
     ...resolved.values,
     stx: resolved.stx,
     // A changed document re-derives the search column, on client edits and Yjs materializations alike.
-    ...(resolved.values.description !== undefined ? { keywords: deriveDocument(resolved.values.description).keywords } : {}),
+    ...(resolved.values.description !== undefined ? { keywords: deriveDescription(resolved.values.description).keywords } : {}),
     ...updateStamps(txCtx.var.actor.id),
   };
   const updated = await updateAttachment(txCtx, { id: entity.id, values });
@@ -46,7 +46,7 @@ async function writeAttachmentUpdate(
 
 /** Updates one attachment; it is also the Yjs materializer for a description the relay posts. */
 export async function updateAttachmentOp(ctx: ActorContext, id: string, input: UpdateAttachmentInput) {
-  const { attachment, written } = await tenantContext(ctx, async (txCtx) => {
+  const { attachment, written } = await tenantWrite(ctx, async (txCtx) => {
     // Locked: the merge below starts from this row, so no other write may commit between the read and the update.
     const { entity } = await getValidProduct(txCtx, id, 'attachment', 'update', { forUpdate: true });
 
@@ -69,12 +69,12 @@ export async function updateAttachmentOp(ctx: ActorContext, id: string, input: U
 
 /** Updates the attachments of a batch the caller may update, each as {@link updateAttachmentOp} writes it. */
 export async function batchUpdateAttachmentsOp(ctx: ActorContext, items: z.infer<typeof attachmentBatchUpdateBodySchema>) {
-  const { results, rejectedIds } = await updateProductsOp(ctx, { entityType: 'attachment', items, writeRow: writeAttachmentUpdate });
+  const { results, refusedIds } = await updateProductsOp(ctx, { entityType: 'attachment', items, writeRow: writeAttachmentUpdate });
   return {
     results: await withActorRefs(
       ctx,
       results.map((row) => servedRow(attachmentsTable, row)),
     ),
-    rejectedIds,
+    refusedIds,
   };
 }

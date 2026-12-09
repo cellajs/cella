@@ -5,12 +5,12 @@ import { baseDb } from '#/db/db';
 import type { Federation } from '#/modules/auth/core/federations/federations';
 import { stepUpWindow } from '#/modules/auth/core/step-up/helpers/step-up';
 import { finishSignIn } from '#/modules/auth/flows/finish-sign-in';
-import type { OAuthCookiePayload } from '#/modules/auth/flows/oauth/oauth-schema';
+import type { RoundTrip } from '#/modules/auth/flows/oauth/oauth-schema';
 import { provesAddress } from '#/modules/auth/flows/sso/helpers/address-authority';
 import type { SsoClaims } from '#/modules/auth/flows/sso/helpers/federation-client';
 import { assertedInstitution, type SsoProfile, snapshotOf, transformSsoClaims } from '#/modules/auth/flows/sso/helpers/transform-sso-claims';
 import { connectSsoIdentity, touchSsoIdentity } from '#/modules/auth/flows/sso/operations/connect-sso-identity';
-import { provisionSsoUser } from '#/modules/auth/flows/sso/operations/provision-sso-user';
+import { createSsoAccount } from '#/modules/auth/flows/sso/operations/create-sso-account';
 import type { ConnectionModel } from '#/modules/connections/connections-db';
 import { findActiveSsoConnectionByClaim, findConnectionById } from '#/modules/connections/connections-queries';
 import { connectionServes } from '#/modules/tenants/tenant-serving';
@@ -28,7 +28,7 @@ const dbCtx = { var: { db: baseDb } };
 export interface SsoSignIn {
   federation: Federation;
   claims: SsoClaims;
-  payload: OAuthCookiePayload;
+  roundTrip: RoundTrip;
 }
 
 /** A verified SSO sign-in, resolved against its connection. */
@@ -48,8 +48,8 @@ export interface SsoSignInFacts {
  * Completes a verified SSO sign-in, first checking that its connection serves and accepts the asserted institution.
  * @throws AppError 403 `sso_wrong_institution` when no serving connection of this federation accepts the institution.
  */
-export const completeSsoSignIn = async (ctx: Context<Env>, { federation, claims, payload }: SsoSignIn) => {
-  const { kind, redirectPath, connectionId } = payload;
+export const completeSsoSignIn = async (ctx: Context<Env>, { federation, claims, roundTrip }: SsoSignIn) => {
+  const { kind, redirectPath, connectionId } = roundTrip;
 
   const claimed = assertedInstitution(federation, claims);
   const connection = connectionId
@@ -65,7 +65,7 @@ export const completeSsoSignIn = async (ctx: Context<Env>, { federation, claims,
     !claimed ||
     !connection.claimValues.includes(claimed)
   ) {
-    throw new AppError(403, 'sso_wrong_institution', 'warn', { meta: { strategy: federation.key, institution: claimed ?? null } });
+    throw new AppError(403, 'sso_wrong_institution', 'warn', { meta: { authMethod: federation.key, institution: claimed ?? null } });
   }
 
   const profile = transformSsoClaims(claims);
@@ -79,7 +79,7 @@ export const completeSsoSignIn = async (ctx: Context<Env>, { federation, claims,
       ? await connectSsoIdentity(ctx, facts)
       : identity
         ? await signInSsoIdentity(identity, facts)
-        : await provisionSsoUser(ctx, facts);
+        : await createSsoAccount(ctx, facts);
 
   return finishSignIn(ctx, user, federation.key, redirectPath, {
     connectionId: connection.id,
@@ -111,7 +111,7 @@ const proveAssertedAddress = async (userId: string, email: string, via: EmailPro
     await addProvenEmail(dbCtx, { userId, email, via });
   } catch (error) {
     if (error instanceof AppError && error.status === 409) {
-      log.warn('Asserted address held by another account', { userId, strategy: via });
+      log.warn('Asserted address held by another account', { userId, authMethod: via });
       return;
     }
     throw error;

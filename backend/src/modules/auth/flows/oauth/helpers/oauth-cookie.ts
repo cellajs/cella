@@ -2,7 +2,7 @@ import type { Context } from 'hono';
 import type { Env } from '#/core/context';
 import { deleteAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { readJsonCookie } from '#/modules/auth/core/general/helpers/read-json-cookie';
-import { type OAuthCookiePayload, oauthCookiePayloadSchema } from '#/modules/auth/flows/oauth/oauth-schema';
+import { type RoundTrip, roundTripSchema } from '#/modules/auth/flows/oauth/oauth-schema';
 import { safeEqual } from '#/utils/safe-equal';
 
 /**
@@ -10,13 +10,13 @@ import { safeEqual } from '#/utils/safe-equal';
  * Call it before judging the provider's answer: from this read on, a connect's refusals go back to the account page.
  * @returns null when the cookie is missing, unreadable or holds another round trip's state.
  */
-export const readOAuthCookie = (ctx: Context<Env>, state: string): OAuthCookiePayload | null => {
+export const readOAuthCookie = (ctx: Context<Env>, state: string): RoundTrip | null => {
   if (!state) return null;
 
-  const payload = readJsonCookie(ctx, 'oauth-state', oauthCookiePayloadSchema);
-  if (!payload || !safeEqual(payload.state, state)) return null;
+  const roundTrip = readJsonCookie(ctx, 'oauth-state', roundTripSchema);
+  if (!roundTrip || !safeEqual(roundTrip.state, state)) return null;
 
   deleteAuthCookie(ctx, 'oauth-state');
-  if (payload.kind === 'connect') ctx.set('errorPagePath', '/account');
-  return payload;
+  if (roundTrip.kind === 'connect') ctx.set('errorPagePath', '/account');
+  return roundTrip;
 };

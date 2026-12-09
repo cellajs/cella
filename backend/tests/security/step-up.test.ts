@@ -16,7 +16,7 @@ import {
   createTotpUser,
   expectRefusal,
   insertPasskey,
-  sentMails,
+  sentEmails,
   sessionRow,
   tokenRowOf,
   totpCode,
@@ -27,7 +27,7 @@ import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, issuedChallenge, passkeyChallenge } from './helpers';
 import { askStepUpCode, asSession, insertStaleSession, keepCookiesOf, type TestSession } from './session-helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey', 'totp', 'magic'] });
+setTestConfig({ enabledAuthMethods: ['passkey', 'totp', 'magic'] });
 
 afterEach(async () => await clearSecurityTestData());
 
@@ -45,23 +45,23 @@ describe('step-up', async () => {
     return { user, passkey: await insertPasskey(user), session: await insertStaleSession(user) };
   };
 
-  it('offers an account without a proven address nothing by mail, so it can neither step up nor enroll', async () => {
+  it('offers an account without a proven address nothing by email, so it can neither step up nor enroll', async () => {
     const [user] = await insertUsers({ var: { db } }, { users: [mockUser({ email: `unproven-${nanoid(6)}@security-test.com` })] });
     const session = await insertStaleSession(user);
 
     for (const tier of ['account', 'enroll', 'factor'] as const) expect((await stateOf(session, tier)).methods).toEqual([]);
     await expectRefusal(await call(sendStepUpCode, { headers: session.headers }), 400, 'invalid_request');
-    expect(sentMails()).toHaveLength(0);
+    expect(sentEmails()).toHaveLength(0);
   });
 
   it('must not step up a session via a passkey response to a sign-in or MFA challenge', async () => {
     const { user, passkey, session } = await passkeyHolder('passkey-step-up');
-    const challengeCookies = { authentication: '', mfa: authCookie('confirm-mfa', await createMfaToken(user)) };
+    const challengeCookies = { authentication: '', mfa: authCookie('mfa-challenge', await createMfaToken(user)) };
 
     for (const [type, cookie] of Object.entries(challengeCookies) as ['authentication' | 'mfa', string][]) {
       const issued = await passkeyChallenge(type, cookie);
       const { error, response } = await call(stepUp, {
-        body: { passkeyData: passkey.assert(issued.challenge) },
+        body: { passkeyAssertion: passkey.assert(issued.challenge) },
         headers: { ...defaultHeaders, Cookie: `${session.cookie}; ${issued.cookie}` },
       });
       await expectRefusal({ response, error }, 401, 'passkey_verification_failed');
@@ -71,7 +71,7 @@ describe('step-up', async () => {
     // Positive control: a step-up challenge issued to this session's user.
     const issued = issuedChallenge(await call(generateStepUpPasskeyChallenge, { headers: session.headers }));
     const { response } = await call(stepUp, {
-      body: { passkeyData: passkey.assert(issued.challenge) },
+      body: { passkeyAssertion: passkey.assert(issued.challenge) },
       headers: { ...defaultHeaders, Cookie: `${session.cookie}; ${issued.cookie}` },
     });
     expect(response.status).toBe(204);
@@ -127,13 +127,13 @@ describe('step-up', async () => {
     expect(vi.mocked(mailer.sendEmails)).toHaveBeenCalledOnce();
   });
 
-  it('must not step up a session via the code mailed to another session, nor via a code used already', async () => {
+  it('must not step up a session via the code emailed to another session, nor via a code used already', async () => {
     const user = await createTestUser('code-elsewhere@security-test.com');
     const [asking, other] = [await insertStaleSession(user), await insertStaleSession(user)];
     const code = await askStepUpCode(asking);
 
     const elsewhere = await call(stepUp, { body: { emailCode: code }, headers: other.headers });
-    await expectRefusal(elsewhere, 401, 'invalid_credentials');
+    await expectRefusal(elsewhere, 401, 'invalid_proof');
     expect((await sessionRow(other.id)).steppedUpAt).toBeNull();
 
     const stepped = await call(stepUp, { body: { emailCode: code }, headers: asking.headers });
@@ -141,7 +141,7 @@ describe('step-up', async () => {
     expect(await sessionRow(asking.id)).toMatchObject({ steppedUpVia: 'email' });
     expect(await stateOf(keepCookiesOf(asking, stepped.response))).toEqual({ steppedUp: true, methods: ['email'] });
 
-    await expectRefusal(await call(stepUp, { body: { emailCode: code }, headers: asking.headers }), 401, 'invalid_credentials');
+    await expectRefusal(await call(stepUp, { body: { emailCode: code }, headers: asking.headers }), 401, 'invalid_proof');
   });
 
   it('must leave one live step-up code after concurrent requests', async () => {
@@ -158,17 +158,17 @@ describe('step-up', async () => {
       .from(tokensTable)
       .where(and(eq(tokensTable.kind, 'step-up'), eq(tokensTable.sessionId, session.id)));
     expect(codes).toHaveLength(1);
-    // A refused request mails nothing, and of the mailed codes only the stored one is live.
-    const mailed = sentMails().map(({ statics }) => String(statics.code));
-    expect(mailed).toHaveLength(sent.length);
-    const stored = await Promise.all(mailed.map((code) => tokenRowOf('step-up', code)));
-    const live = mailed.filter((_, index) => stored[index]);
+    // A refused request emails nothing, and of the emailed codes only the stored one is live.
+    const emailed = sentEmails().map(({ statics }) => String(statics.code));
+    expect(emailed).toHaveLength(sent.length);
+    const stored = await Promise.all(emailed.map((code) => tokenRowOf('step-up', code)));
+    const live = emailed.filter((_, index) => stored[index]);
     expect(live).toHaveLength(1);
 
     expect((await call(stepUp, { body: { emailCode: live[0] }, headers: session.headers })).response.status).toBe(204);
   });
 
-  it('must not put the code where a lock screen or a mail list shows it', () => {
+  it('must not put the code where a lock screen or an email list shows it', () => {
     const { subject, previewText } = stepUpEmail.translate('en', { code: '482913', name: 'Emily' });
     expect(`${subject} ${previewText}`).not.toContain('482913');
   });
@@ -180,7 +180,7 @@ describe('step-up', async () => {
     expect(await stateOf(session, 'enroll')).toEqual({ steppedUp: false, methods: ['passkey', 'email'] });
   });
 
-  it('must not mail a code to a user with MFA on', async () => {
+  it('must not email a code to a user with MFA on', async () => {
     const user = await createTotpUser('mfa-on@security-test.com');
     const session = await insertStaleSession(user);
 

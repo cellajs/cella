@@ -169,7 +169,7 @@ describe('Role grants above the actor', async () => {
       {
         act: 'resend an invitation at the top role',
         attempt: async (fixture, actor) => call(resendInvitation, { path: await topInvitationPath(fixture), headers: headers(actor) }),
-        unchanged: async ({ topInvitee }) => expect((await invitationsTo(topInvitee)).map(({ mailedAt }) => mailedAt)).toEqual([null]),
+        unchanged: async ({ topInvitee }) => expect((await invitationsTo(topInvitee)).map(({ emailedAt }) => emailedAt)).toEqual([null]),
         okStatus: 204,
       },
     ];
@@ -197,18 +197,18 @@ describe('Role grants above the actor', async () => {
       expect(await invitationsTo('by-sysadmin@security-test.com')).toEqual([]);
     });
 
-    it('must not mail an invitation at the top role again by inviting its address at their own role', async () => {
+    it('must not email an invitation at the top role again by inviting its address at their own role', async () => {
       const shared = await fixture('again');
       const { data, response } = await invite(shared, shared.member, shared.topInvitee, memberRole);
       expect(response.status).toBe(200);
-      expect(data).toMatchObject({ outcomes: [], rejectedEmails: [shared.topInvitee] });
-      expect((await invitationsTo(shared.topInvitee)).map(({ role, mailedAt }) => ({ role, mailedAt }))).toEqual([
-        { role: adminRole, mailedAt: null },
+      expect(data).toMatchObject({ outcomes: [], refusedEmails: [shared.topInvitee] });
+      expect((await invitationsTo(shared.topInvitee)).map(({ role, emailedAt }) => ({ role, emailedAt }))).toEqual([
+        { role: adminRole, emailedAt: null },
       ]);
 
       // Rightful control: an invitation at their own role goes out again.
       const again = await invite(shared, shared.member, shared.invitee, memberRole);
-      expect(again.data).toMatchObject({ outcomes: [{ email: shared.invitee, outcome: 'resend' }], rejectedEmails: [] });
+      expect(again.data).toMatchObject({ outcomes: [{ email: shared.invitee, outcome: 'resend' }], refusedEmails: [] });
     });
   });
 
@@ -298,7 +298,7 @@ describe('Role grants above the actor', async () => {
         email: invitee.email,
         createdBy: shared.admin.id,
         role: adminRole,
-        boundTo: invitee.id,
+        userId: invitee.id,
       });
       expect((await setRole(shared, shared.otherAdmin, shared.admin, memberRole)).response.status).toBe(200);
       const commit = await inFlight((tx) =>
@@ -329,7 +329,7 @@ describe('Role grants above the actor', async () => {
           email: invitee.email,
           createdBy: sender.id,
           role: adminRole,
-          boundTo: invitee.id,
+          userId: invitee.id,
         });
         const accept = async () =>
           call(acceptInvitation, {
@@ -359,12 +359,12 @@ describe('Role grants above the actor', async () => {
         email: invitee.email,
         createdBy: shared.admin.id,
         role: adminRole,
-        boundTo: invitee.id,
+        userId: invitee.id,
       });
       expect((await setRole(shared, shared.otherAdmin, shared.admin, memberRole)).response.status).toBe(200);
 
       const { data } = await invite(shared, shared.otherAdmin, invitee.email, memberRole);
-      expect(data).toMatchObject({ outcomes: [{ email: invitee.email, outcome: 'resend' }], rejectedEmails: [] });
+      expect(data).toMatchObject({ outcomes: [{ email: invitee.email, outcome: 'resend' }], refusedEmails: [] });
       const accepted = await call(acceptInvitation, {
         path: { invitationId: inactiveMembership.id },
         headers: headers({ sessionCookie: await createTestSession(invitee) }),
@@ -400,7 +400,7 @@ describe('Role grants above the actor', async () => {
         organization: org,
         email: invitee.email,
         createdBy: admin.id,
-        boundTo: invitee.id,
+        userId: invitee.id,
       });
       await db.update(invitationsTable).set({ role: retired }).where(eq(invitationsTable.id, invitation.id));
       const accepted = await call(acceptInvitation, {

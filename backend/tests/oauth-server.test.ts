@@ -71,14 +71,14 @@ describe('OAuth authorization server', async () => {
     expect(body.token_type).toBe('Bearer');
 
     const token = await verifyAccessToken(String(body.access_token), { tenantId: client.org.tenantId });
-    expect(token).toMatchObject({ kind: 'service', actorId: client.clientId, tenantId: client.org.tenantId, scopes: ['attachment:read'] });
+    expect(token).toMatchObject({ kind: 'service_account', actorId: client.clientId, tenantId: client.org.tenantId, scopes: ['attachment:read'] });
 
     // Scheme, host and tenant id in capitals name the same resource; the token carries the audience the guards build.
-    const shouted = `${appConfig.backendUrl.replace(/^[^/]+\/\/[^/]+/, (origin) => origin.toUpperCase())}/tenants/${client.org.tenantId.toUpperCase()}`;
+    const shouted = `${appConfig.apiUrl.replace(/^[^/]+\/\/[^/]+/, (origin) => origin.toUpperCase())}/tenants/${client.org.tenantId.toUpperCase()}`;
     const capitals = await clientCredentials(client, { scope: 'attachment:read', resource: shouted });
     expect(capitals.status).toBe(200);
     await expect(verifyAccessToken(String(capitals.body.access_token), { tenantId: client.org.tenantId })).resolves.toMatchObject({
-      kind: 'service',
+      kind: 'service_account',
     });
   });
 
@@ -178,7 +178,7 @@ describe('OAuth authorization server', async () => {
       expect(claims.auth_time).toBeLessThanOrEqual(Math.floor(Date.now() / 1000));
 
       // A session stepped up by an institution's asserted MFA also meets the factor tier, and its tokens say so.
-      const { cookie } = await insertTestSession(user, { authStrategy: 'surfconext', steppedUpVia: 'sso' });
+      const { cookie } = await insertTestSession(user, { authMethod: 'surfconext', steppedUpVia: 'sso' });
       const federated = await authorizationCodeToken(oauth.issuer, {
         clientId,
         redirectUri,

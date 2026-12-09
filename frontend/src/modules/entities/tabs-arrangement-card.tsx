@@ -2,7 +2,7 @@ import { LockIcon } from 'lucide-react';
 import { type ReactNode, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig, type ChannelEntityType } from 'shared';
-import { type SlotToolsConfig, stackSlotConfigs, type ToolsConfig } from 'shared/tools-config';
+import { mergeSlotArrangements, type SlotToolsConfig, type ToolsConfig } from 'shared/tools-config';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { type ArrangedChannel, arrangePlacements, dataTabOrder, keepUnshownIds } from '~/lib/placements';
 import { DataTable, rowKeyById } from '~/modules/common/data-table/data-table';
@@ -134,7 +134,7 @@ function TabsArrangement({ entity, slot, routeId, onPersist, lti, children }: Ta
   const arranged = arrangePlacements(
     slot,
     [...declaredRows, ...ltiTabRows],
-    stackSlotConfigs(inherited, draftOrder ? { order: draftOrder } : slotConfig),
+    mergeSlotArrangements(inherited, draftOrder ? { order: draftOrder } : slotConfig),
   );
   const rows = [...arranged.filter((row) => !isUnplaced(row)), ...arranged.filter(isUnplaced)];
   const movable = rows.filter((row) => !isUnplaced(row)).length;

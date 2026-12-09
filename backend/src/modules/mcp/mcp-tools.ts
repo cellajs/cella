@@ -2,7 +2,7 @@ import { type OpenAPIHono, type RouteConfig, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { type AccessScope, type AccessScopedEntityType, accessScopes, type ConfigSwitch, type EntityActionType } from 'shared';
 import type { Env } from '#/core/context';
-import { toolAction, type XTool } from '#/core/openapi-extensions';
+import { toolAction, type XMcpTool } from '#/core/openapi-extensions';
 import { createServerStx, createServerStxStamping } from '#/core/stx/create-server-stx';
 
 /** A tool as `tools/list` returns it. */
@@ -81,14 +81,14 @@ function toInputSchema(schema: z.ZodType): Record<string, unknown> {
 
 /** The route's answer as a tool outcome; the model never sees a server error's internals, in any mode. */
 async function toOutcome(response: Response): Promise<McpToolOutcome> {
-  const payload: unknown = response.status === 204 ? null : await response.json().catch(() => null);
-  if (response.ok) return { ok: true, output: payload };
-  const error = (payload ?? {}) as { type?: string; detail?: string };
+  const body: unknown = response.status === 204 ? null : await response.json().catch(() => null);
+  if (response.ok) return { ok: true, output: body };
+  const error = (body ?? {}) as { type?: string; detail?: string };
   if (response.status >= 500) return { ok: false, type: error.type ?? 'server_error', detail: 'Internal server error' };
   return { ok: false, type: error.type ?? 'error', detail: error.detail ?? response.statusText };
 }
 
-function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & { 'x-enabled-by'?: ConfigSwitch }, spec: XTool): McpTool {
+function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & { 'x-enabled-by'?: ConfigSwitch }, spec: XMcpTool): McpTool {
   const name = route.operationId;
   if (!name) throw new Error(`[MCP] The tool route ${route.method} ${route.path} has no operationId`);
 
@@ -171,13 +171,13 @@ function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & { 'x-enabled-by'?
   };
 }
 
-/** One tool per route carrying `xTool`; pass the app the routes are mounted on, since calls go through it. */
+/** One tool per route carrying `xMcpTool`; pass the app the routes are mounted on, since calls go through it. */
 export function buildMcpTools(app: OpenAPIHono<Env>): McpTool[] {
   const tools: McpTool[] = [];
   for (const definition of app.openAPIRegistry.definitions) {
     if (definition.type !== 'route') continue;
-    const route = definition.route as RouteConfig & { 'x-tool'?: XTool; 'x-enabled-by'?: ConfigSwitch };
-    const spec = route['x-tool'];
+    const route = definition.route as RouteConfig & { 'x-mcp-tool'?: XMcpTool; 'x-enabled-by'?: ConfigSwitch };
+    const spec = route['x-mcp-tool'];
     if (!spec) continue;
     const tool = buildTool(app, route, spec);
     if (tools.some((existing) => existing.name === tool.name)) throw new Error(`[MCP] Tool ${tool.name} is registered twice`);

@@ -6,7 +6,7 @@ import { nanoid, nanoidTenant } from 'shared/utils/nanoid';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
-import { tenantContextById } from '#/db/tenant-context';
+import { tenantWriteById } from '#/db/tenant-transaction';
 import { type DemoCreatedHook, onBackendModuleRegister } from '#/lib/module';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { findSession, insertAnonymousUser, startAnonymousSession } from '#/modules/auth/core';
@@ -40,7 +40,7 @@ async function buildDemo() {
   const name = `${appConfig.name} demo`;
   const expiresAt = isoDateIn(new TimeSpan(appConfig.retention.demoTenantDays, 'd'));
 
-  return tenantContextById(tenantId, async (tx) => {
+  return tenantWriteById(tenantId, async (tx) => {
     const txCtx = { var: { db: tx } };
     await lockDemoCreation(txCtx);
     const takenToday = await countTenantsCreatedSince(txCtx, { kind: 'demo', since: isoDateAgo(new TimeSpan(1, 'd')) });
@@ -71,7 +71,7 @@ async function buildDemo() {
 export async function createDemoOp(ctx: Context<Env>) {
   const presented = await findSession(ctx);
   if (presented) {
-    if (presented.session.authStrategy !== 'anonymous') throw new AppError(409, 'demo_signed_in', 'info');
+    if (presented.session.authMethod !== 'anonymous') throw new AppError(409, 'demo_signed_in', 'info');
     const own = await findDemoTenant(dbCtx, { userId: presented.user.id });
     if (own) return { tenant: await withActorRef(dbCtx, own), created: false };
     // The demo this session held is over: a new one replaces it, session and all

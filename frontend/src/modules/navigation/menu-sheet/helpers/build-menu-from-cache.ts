@@ -9,7 +9,7 @@ import { listRows } from '~/query/lists/list-data';
 import { queryClient } from '~/query/query-client';
 
 export const menuEntityTypes = Array.from(
-  new Set(menuSections.flatMap(({ entityType, subentityType }) => (subentityType ? [entityType, subentityType] : [entityType]))),
+  new Set(menuSections.flatMap(({ entityType, nestedType }) => (nestedType ? [entityType, nestedType] : [entityType]))),
 );
 
 /** Joins one entity type's list query `data` with `memberships`, dropping entities the user is no member of. */

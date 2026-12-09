@@ -4,7 +4,7 @@ import type { UseFormProps } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { Tenant, UpdateTenantData } from 'sdk';
 import { zUpdateTenantBody } from 'sdk/zod.gen';
-import { appConfig, isStrategyEnabled } from 'shared';
+import { appConfig, isAuthMethodEnabled } from 'shared';
 import type { z } from 'zod';
 import { useBeforeUnload } from '~/hooks/use-before-unload';
 import { useFormWithDraft } from '~/modules/common/form-draft/use-form-with-draft';
@@ -20,23 +20,23 @@ import { Checkbox } from '~/modules/ui/checkbox';
 import { FieldContent, FieldLabel, FieldLayout, FieldTitle, Form, FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/field';
 import { formResolver, formValuesOf } from '~/utils/form-resolver';
 
-const formSchema = zUpdateTenantBody.pick({ name: true, status: true, authStrategies: true });
+const formSchema = zUpdateTenantBody.pick({ name: true, status: true, authMethods: true });
 
 type FormValues = z.infer<typeof formSchema>;
 
 export const statusOptions = ['active', 'suspended', 'deleted'] as const;
 
-type SignInMethod = NonNullable<NonNullable<UpdateTenantData['body']>['authStrategies']>[number];
+type SignInMethod = NonNullable<NonNullable<UpdateTenantData['body']>['authMethods']>[number];
 
 export function UpdateTenantForm({ tenant, sheet: isSheet }: { tenant: Tenant; sheet?: boolean }) {
   const { t } = useTranslation();
   const { mutate, isPending } = useTenantUpdateMutation();
 
   const signInMethods: { value: SignInMethod; label: string }[] = [
-    ...(isStrategyEnabled('passkey') ? [{ value: 'passkey' as const, label: t('c:passkey') }] : []),
-    ...(isStrategyEnabled('magic') ? [{ value: 'magic' as const, label: t('c:magic') }] : []),
-    ...(isStrategyEnabled('oauth') ? appConfig.enabledOAuthProviders.map((provider) => ({ value: provider, label: t(`c:${provider}`) })) : []),
-    ...(isStrategyEnabled('sso')
+    ...(isAuthMethodEnabled('passkey') ? [{ value: 'passkey' as const, label: t('c:passkey') }] : []),
+    ...(isAuthMethodEnabled('magic') ? [{ value: 'magic' as const, label: t('c:magic') }] : []),
+    ...(isAuthMethodEnabled('oauth') ? appConfig.enabledOAuthProviders.map((provider) => ({ value: provider, label: t(`c:${provider}`) })) : []),
+    ...(isAuthMethodEnabled('sso')
       ? Object.entries(appConfig.federations).map(([key, { name }]) => ({ value: key as SignInMethod, label: name }))
       : []),
   ];
@@ -74,9 +74,9 @@ export function UpdateTenantForm({ tenant, sheet: isSheet }: { tenant: Tenant; s
         />
         <FormField
           control={form.control}
-          name="authStrategies"
+          name="authMethods"
           render={({ field }) => (
-            <FormItem name="authStrategies">
+            <FormItem name="authMethods">
               <FormLabel help={t('c:allowed_sign_in_methods.text')}>{t('c:allowed_sign_in_methods')}</FormLabel>
               {/* Each checkbox sits in a `Field.Item`, so it gets its own id and label. */}
               <CheckboxGroup value={field.value ?? []} onValueChange={field.onChange} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

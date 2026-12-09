@@ -36,11 +36,11 @@ export const mcpRoutes = createXRoutes(['mcp', 'cella'], {
     xGuard: [publicGuard],
     summary: 'Protected resource metadata',
     description:
-      'RFC 9728 metadata of this organization MCP server: its resource identifier, the authorization server that issues tokens for it, and the scopes it understands.',
+      "RFC 9728 metadata of this organization's MCP endpoint: its resource identifier, the authorization server that issues tokens for it, and the scopes it understands.",
     request: { params: tenantOrgParamSchema },
     responses: { 200: json('Protected resource metadata', protectedResourceSchema, mockProtectedResourceResponse('mcp')) },
   }),
-  handleMcp: xRoute({
+  receiveMcpMessage: xRoute({
     method: 'post',
     path: '/',
     xEnabledBy: { service: 'mcp' },

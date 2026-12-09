@@ -4,8 +4,8 @@ import { singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
 import {
   mockApiKeyResponse,
   mockCreatedApiKeyResponse,
-  mockPaginatedServiceAccountsResponse,
   mockServiceAccountResponse,
+  mockServiceAccountsPageResponse,
 } from '#/modules/service-accounts/service-accounts-mocks';
 import {
   apiKeyParamSchema,
@@ -19,7 +19,7 @@ import {
   serviceAccountSchema,
   updateServiceAccountBodySchema,
 } from '#/modules/service-accounts/service-accounts-schema';
-import { pageQuerySchema, paginationSchema, tenantOrgParamSchema } from '#/schemas';
+import { listPageSchema, pageQuerySchema, tenantOrgParamSchema } from '#/schemas';
 
 /** User-only: managing machine actors is a human act; each operation requires update permission on the organization. */
 export const serviceAccountRoutes = createXRoutes(['service-accounts', 'cella'], {
@@ -46,7 +46,7 @@ export const serviceAccountRoutes = createXRoutes(['service-accounts', 'cella'],
     summary: 'Get service accounts',
     description: 'Lists the service accounts of this organization.',
     request: { params: tenantOrgParamSchema, query: serviceAccountListQuerySchema },
-    responses: { 200: json('Service accounts', paginationSchema(serviceAccountSchema), mockPaginatedServiceAccountsResponse()) },
+    responses: { 200: json('Service accounts', listPageSchema(serviceAccountSchema), mockServiceAccountsPageResponse()) },
   }),
   updateServiceAccount: xRoute({
     method: 'patch',
@@ -66,7 +66,7 @@ export const serviceAccountRoutes = createXRoutes(['service-accounts', 'cella'],
     summary: 'Get API keys',
     description: 'Lists the API keys of a service account. Secrets are never returned here.',
     request: { params: serviceAccountParamSchema, query: pageQuerySchema },
-    responses: { 200: json('API keys', paginationSchema(apiKeySchema), { results: [mockApiKeyResponse()], totalSize: 1 }) },
+    responses: { 200: json('API keys', listPageSchema(apiKeySchema), { results: [mockApiKeyResponse()], totalSize: 1 }) },
   }),
   createApiKey: xRoute({
     method: 'post',

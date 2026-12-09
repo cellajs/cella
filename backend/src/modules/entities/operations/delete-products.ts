@@ -2,7 +2,7 @@ import type { InferSelectModel } from 'drizzle-orm';
 import type { ProductEntityType } from 'shared';
 import type { ActorContext } from '#/core/context';
 import { createServerStx } from '#/core/stx/create-server-stx';
-import { tenantContext } from '#/db/tenant-context';
+import { tenantWrite } from '#/db/tenant-transaction';
 import { type TombstoneTable, tombstoneRows } from '#/db/utils/tombstone-rows';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
@@ -22,7 +22,7 @@ interface TombstoneProductsInput<T extends TombstoneTable> {
 }
 
 /**
- * Soft-deletes the live rows among `ids` and dispatches `<entityType>.deleted`, in the caller's transaction if any.
+ * Soft-deletes the live rows among `ids` and dispatches `<entityType>.deleted`, in the enclosing transaction if any.
  * @returns The rows it tombstoned; an id already deleted or outside the request's organization is absent.
  */
 export const tombstoneProducts = <T extends TombstoneTable>(
@@ -30,7 +30,7 @@ export const tombstoneProducts = <T extends TombstoneTable>(
   { entityType, table, ids, stx }: TombstoneProductsInput<T>,
 ): Promise<InferSelectModel<T>[]> =>
   // RETURNING reads rows the update just tombstoned, which the tenant policy passes only with `includeDeleted`.
-  tenantContext(
+  tenantWrite(
     ctx,
     async (txCtx) => {
       const deleted = await tombstoneRows(txCtx, table, { ids, actorId: ctx.var.actor.id, stx });
@@ -59,8 +59,8 @@ interface DeleteProductsInput<T extends TombstoneTable, R> {
 export async function deleteProductsOp<T extends TombstoneTable, R = undefined>(
   ctx: ActorContext,
   { entityType, table, ids, stx = createServerStx(), onDelete }: DeleteProductsInput<T, R>,
-): Promise<{ results: []; rejectedIds: string[]; onDeleteResult?: R }> {
-  const { allowedIds, rejectedIds, onDeleteResult } = await tenantContext(
+): Promise<{ results: []; refusedIds: string[]; onDeleteResult?: R }> {
+  const { allowedIds, refusedIds, onDeleteResult } = await tenantWrite(
     ctx,
     async (txCtx) => {
       // The split locks the rows and their bound hosts until the tombstone commits.
@@ -74,5 +74,5 @@ export async function deleteProductsOp<T extends TombstoneTable, R = undefined>(
 
   if (allowedIds.length) log.info('Products deleted', { entityType, ids: allowedIds });
 
-  return { results: [], rejectedIds, onDeleteResult };
+  return { results: [], refusedIds, onDeleteResult };
 }

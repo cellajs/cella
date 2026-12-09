@@ -48,11 +48,11 @@ describe('createSpanStoreProcessor', () => {
     const store = createSpanStore();
     const processor = createSpanStoreProcessor({ store });
 
-    processor.onEnd(mockReadableSpan({ name: 'cdc.wal.process' }));
+    processor.onEnd(mockReadableSpan({ name: 'cdc.message.send' }));
 
     const spans = store.getSpans();
     expect(spans).toHaveLength(1);
-    expect(spans[0].name).toBe('cdc.wal.process');
+    expect(spans[0].name).toBe('cdc.message.send');
     expect(spans[0].traceId).toBe('abc123');
     expect(spans[0].spanId).toBe('def456');
   });

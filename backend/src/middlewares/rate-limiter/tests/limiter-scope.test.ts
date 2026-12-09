@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.unmock('#/middlewares/rate-limiter/core');
 
 const { rateLimiter } = await import('#/middlewares/rate-limiter/core');
-const { chargeLimiter } = await import('#/middlewares/rate-limiter/helpers');
+const { chargeLimiter } = await import('#/middlewares/rate-limiter/buckets');
 
 const workLimiter = () => rateLimiter('limit', `scope_${nanoid(8)}`, ['ip'], { limits: { points: 3, duration: 60 } });
 

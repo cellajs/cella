@@ -3,7 +3,7 @@ import { appConfig } from 'shared';
 import { waitFor } from '~/utils/wait-for';
 
 /** Shallow (204): whether the network reaches the API, not whether its database is up. */
-const healthUrl = `${appConfig.backendUrl}/health`;
+const healthUrl = `${appConfig.apiUrl}/health`;
 const probeTimeoutMs = 5000;
 
 /** A mobile PWA's radio sleeps in the background: the first fetches after resume fail at once until it reconnects. */

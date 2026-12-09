@@ -5,8 +5,8 @@ import { generateId } from 'shared/utils/entity-id';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
 import type { UserId } from '#/db/utils/ids';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
+import { authMethodsEnum } from '#/modules/auth/core/auth-methods';
 import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
-import { authStrategiesEnum } from '#/modules/auth/core/strategies';
 import { connectionsTable } from '#/modules/connections/connections-db';
 import { ltiResourceLinksTable } from '#/modules/lti-platform/lti-resource-links-db';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
@@ -14,7 +14,7 @@ import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { identitiesTable } from '#/modules/user/identities-db';
 import { usersTable } from '#/modules/user/user-db';
 
-/** An OAuth sign-up: no account exists until its mailed link is clicked and the provider account signs in again. */
+/** An OAuth sign-up: no account exists until its emailed link is clicked and the provider account signs in again. */
 export type PendingSignUp = {
   /** The OAuth provider's slug. */
   provider: string;
@@ -33,7 +33,7 @@ export const tokensTable = snakeCase.table(
   {
     id: uuid().primaryKey().$defaultFn(generateId),
     secretHash: varchar({ length: maxLength.field }).notNull(),
-    /** Hash of the browser-binding cookie: a redeemed link's single-use value, or an `lti-handoff`'s browser key. */
+    /** Hash of the cookie that ties the token to one browser: a redeemed link's single-use value, or an `lti-handoff`'s browser key. */
     singleUseToken: varchar({ length: maxLength.field }),
     kind: varchar({ enum: appConfig.tokenKinds }).notNull(),
     /** Null on a handoff token, which goes to another system. */
@@ -52,9 +52,9 @@ export const tokensTable = snakeCase.table(
     pendingSignUp: jsonb().$type<PendingSignUp>(),
     /** A step-up link stamps only this session; an LTI launch record is spent only in this session. */
     sessionId: uuid().references(() => sessionsTable.id, { onDelete: 'cascade' }),
-    /** For a `confirm-mfa` challenge: the method the sign-in started with, recorded on the resulting mfa session. */
-    authStrategy: varchar({ enum: authStrategiesEnum }),
-    /** For a `confirm-mfa` SSO sign-in: its connection; for an `lti-nonce`: the connection the launch must use. */
+    /** For an `mfa-challenge`: the method the sign-in started with, recorded on the resulting mfa session. */
+    authMethod: varchar({ enum: authMethodsEnum }),
+    /** For an `mfa-challenge` SSO sign-in: its connection; for an `lti-nonce`: the connection the launch must use. */
     connectionId: uuid().references(() => connectionsTable.id, { onDelete: 'set null' }),
     /** For an `lti-launch` record: the resource link it launches. A removed placement takes its live launches along. */
     ltiResourceLinkId: uuid().references(() => ltiResourceLinksTable.id, { onDelete: 'cascade' }),
@@ -70,7 +70,7 @@ export const tokensTable = snakeCase.table(
     index('tokens_user_id_idx').on(table.userId),
     index('tokens_created_by_idx').on(table.createdBy),
     index('tokens_single_use_token_idx').on(table.kind, table.singleUseToken),
-    // Tokens are found by session when it is deleted or a session-bound token is replaced; most hold null.
+    // Tokens are found by session when it is deleted or a token issued for a session is replaced; most hold null.
     index('tokens_session_id_idx').on(table.sessionId).where(sql`${table.sessionId} is not null`),
     // An invitation's tokens are found when its row is deleted or a new link replaces them; most hold null.
     index('tokens_invitation_id_idx').on(table.invitationId).where(sql`${table.invitationId} is not null`),

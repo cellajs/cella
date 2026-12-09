@@ -1,8 +1,8 @@
 import { z } from '@hono/zod-openapi';
 import { createXRoutes, errors, json, xRoute } from '#/core/x-routes';
 import { publicGuard } from '#/middlewares/guard';
-import { isNoBot } from '#/middlewares/is-no-bot';
 import { spamLimiter, tokenLimiter } from '#/middlewares/rate-limiter/limiters';
+import { requireNoBot } from '#/middlewares/require-no-bot';
 import { oauthCallbackQuerySchema, oauthQuerySchema } from '#/modules/auth/flows/oauth/oauth-schema';
 import { ssoConnectionParamSchema, ssoEntrySchema, ssoFederationParamSchema } from '#/modules/auth/flows/sso/sso-schema';
 import { locationSchema } from '#/schemas';
@@ -11,7 +11,7 @@ export const authSsoRoutes = createXRoutes(['auth', 'cella'], {
   getSsoEntry: xRoute({
     method: 'get',
     path: '/sso/connections/{connectionId}',
-    xEnabledBy: { strategy: 'sso' },
+    xEnabledBy: { authMethod: 'sso' },
     xGuard: [publicGuard],
     summary: 'Get an SSO entry',
     description:
@@ -22,18 +22,18 @@ export const authSsoRoutes = createXRoutes(['auth', 'cella'], {
   startSso: xRoute({
     method: 'get',
     path: '/sso/connections/{connectionId}/start',
-    xEnabledBy: { strategy: 'sso' },
+    xEnabledBy: { authMethod: 'sso' },
     xGuard: [publicGuard],
     summary: 'Sign in through an institution',
     description:
-      "Sends the browser to the connection's federation, pinned to the institution's identity providers, so its own picker is skipped. `kind=connect` links the institution account to the signed-in user instead; other types are refused.",
+      "Sends the browser to the connection's federation, pinned to the institution's identity providers, so its own picker is skipped. `kind=connect` connects the institution account to the signed-in user instead; other types are refused.",
     request: { params: ssoConnectionParamSchema, query: oauthQuerySchema },
     responses: { 302: { description: 'Redirect to the federation', headers: locationSchema }, ...errors(401, 403, 404) },
   }),
   startSsoFederation: xRoute({
     method: 'get',
     path: '/sso/federations/{federation}/start',
-    xEnabledBy: { strategy: 'sso' },
+    xEnabledBy: { authMethod: 'sso' },
     xGuard: [publicGuard],
     summary: 'Sign in through a federation',
     description:
@@ -44,7 +44,7 @@ export const authSsoRoutes = createXRoutes(['auth', 'cella'], {
   ssoCallback: xRoute({
     method: 'get',
     path: '/sso/callback',
-    xEnabledBy: { strategy: 'sso' },
+    xEnabledBy: { authMethod: 'sso' },
     xGuard: [publicGuard],
     xRateLimiter: [tokenLimiter('sso')],
     summary: 'Callback for SSO',
@@ -56,13 +56,13 @@ export const authSsoRoutes = createXRoutes(['auth', 'cella'], {
   sendSsoRecoveryLink: xRoute({
     method: 'post',
     path: '/send-sso-recovery-link',
-    xEnabledBy: { strategy: 'sso' },
+    xEnabledBy: { authMethod: 'sso' },
     xGuard: [publicGuard],
     xRateLimiter: [spamLimiter],
-    middleware: isNoBot,
+    middleware: requireNoBot,
     summary: 'Send an SSO recovery link',
     description:
-      'For a browser whose institution sign-in was refused because an account already holds the asserted address or the institution does not prove it: mails a magic link to that address, which returns to the account page to connect the institution account. Takes no input; the browser holds the offer for ten minutes and spends it by asking.',
+      'For a browser whose institution sign-in was refused because an account already holds the asserted address or the institution does not prove it: emails a magic link to that address, which returns to the account page to connect the institution account. Takes no input; the browser holds the offer for ten minutes and spends it by asking.',
     responses: {
       200: json('Recovery link sent\n\nThe body names the address the link went to.', z.object({ email: z.string() })),
       ...errors(401, 403),

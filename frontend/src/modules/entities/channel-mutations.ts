@@ -9,16 +9,16 @@ import { createEntityKeys } from '~/query/lists/create-query-keys';
 import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 
-/** `rejectionReasons` maps a reason to the ids of the rows the batch create rejected. */
-type CreateAnswer<TRow> = { results: TRow[]; rejectionReasons?: Record<string, string[]> };
+/** `refusalReasons` maps a reason to the ids of the rows the batch create rejected. */
+type CreateAnswer<TRow> = { results: TRow[]; refusalReasons?: Record<string, string[]> };
 
 type CreatedChannel = { id: string; included?: { membership?: MembershipBase } | null };
 
 /** @public */
-export function createdChannelOrThrow<TRow>({ results, rejectionReasons }: CreateAnswer<TRow>, entityType: ChannelEntityType): TRow {
+export function createdChannelOrThrow<TRow>({ results, refusalReasons }: CreateAnswer<TRow>, entityType: ChannelEntityType): TRow {
   const [created] = results;
   if (created) return created;
-  if (rejectionReasons?.slug_exists) throw new ApiError({ status: 409, type: 'slug_exists', entityType, severity: 'warn' });
+  if (refusalReasons?.slug_exists) throw new ApiError({ status: 409, type: 'slug_exists', entityType, severity: 'warn' });
   throw new ApiError({ status: 422, type: 'create_resource', entityType, severity: 'error' });
 }
 

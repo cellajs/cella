@@ -4,7 +4,7 @@ import {
   generateMockChannelCounts,
   mockBatchResponse,
   mockChannelColumns,
-  mockPaginated,
+  mockListPage,
   mockPastIsoDate,
   mockTenantId,
   mockUniqueEnforcer,
@@ -82,6 +82,6 @@ export const mockUpdateOrganizationBody = () => {
   return { name: `${name} Group`, timeZone };
 };
 
-export const mockPaginatedOrganizationsResponse = (count = 2) => mockPaginated(mockOrganizationResponse, count);
+export const mockOrganizationsPageResponse = (count = 2) => mockListPage(mockOrganizationResponse, count);
 
 export const mockBatchOrganizationsResponse = (count = 2) => mockBatchResponse(mockOrganizationResponse, count);

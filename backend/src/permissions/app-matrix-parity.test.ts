@@ -33,7 +33,7 @@ interface Row {
   shareCode: string | null;
 }
 
-/** Every placement of a product: each subset of its levels below the organization, all on the first or second id. */
+/** Every home of a product: each subset of its levels below the organization, all on the first or second id. */
 const rowsOf = (hierarchy: EntityHierarchy, product: string): Row[] => {
   const levels = hierarchy.getOrderedAncestors(product).filter((level) => level !== 'organization');
   return Array.from({ length: 1 << levels.length }, (_, mask) => mask).flatMap((mask) =>

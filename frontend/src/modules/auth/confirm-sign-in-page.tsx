@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import { ApiError } from '~/lib/api';
 import { AuthHeader } from '~/modules/auth/auth-header';
-import { pendingMagicLinkQueryOptions } from '~/modules/auth/query';
+import { heldMagicLinkQueryOptions } from '~/modules/auth/query';
 import { ServerUnavailableAlert } from '~/modules/auth/server-unavailable-alert';
 import { MiddleCut } from '~/modules/common/middle-cut';
 import { NamedText } from '~/modules/common/named-text';
@@ -16,7 +16,7 @@ import { Button } from '~/modules/ui/button';
 export function ConfirmSignInPage() {
   const { t } = useTranslation();
 
-  const { data, isLoading, error } = useQuery(pendingMagicLinkQueryOptions);
+  const { data, isLoading, error } = useQuery(heldMagicLinkQueryOptions);
 
   if (isLoading) return <Spinner size="lg" />;
 
@@ -45,7 +45,7 @@ export function ConfirmSignInPage() {
   return (
     <>
       <AuthHeader title={t('c:confirm_sign_in')} description={<NamedText i18nKey="c:confirm_sign_in.text" values={{ email: data.email }} />} />
-      <form method="post" action={`${appConfig.backendAuthUrl}/confirm-magic-link`}>
+      <form method="post" action={`${appConfig.apiAuthUrl}/confirm-magic-link`}>
         <Button type="submit" size="block">
           <LogInIcon />
           <MiddleCut text={t('c:continue_as', { email: data.email })} />

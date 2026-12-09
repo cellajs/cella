@@ -4,6 +4,7 @@ import type { BaseOAuthProviders } from 'shared/config-builder/types';
 import { AppError } from '#/core/error';
 import { providerDeadline } from '#/modules/auth/flows/oauth/helpers/code-flow';
 import { readOAuthCookie } from '#/modules/auth/flows/oauth/helpers/oauth-cookie';
+import { type ProviderProfile, transformGithubProfile, transformOidcClaims } from '#/modules/auth/flows/oauth/helpers/provider-profile';
 import {
   type GithubUserEmailProps,
   type GithubUserProps,
@@ -13,20 +14,19 @@ import {
   OAuthCodeExchangeError,
   type ProviderGrant,
 } from '#/modules/auth/flows/oauth/helpers/providers';
-import { type TransformedUser, transformGithubUserData, transformSocialUserData } from '#/modules/auth/flows/oauth/helpers/transform-user-data';
 import type { OAuthCallbackContext, OAuthStartContext } from '#/modules/auth/flows/oauth/oauth-schema';
-import { handleOAuthCallback } from '#/modules/auth/flows/oauth/operations/handle-oauth-callback';
-import { handleOAuthInitiation } from '#/modules/auth/flows/oauth/operations/handle-oauth-initiation';
+import { redirectToProvider } from '#/modules/auth/flows/oauth/operations/redirect-to-provider';
+import { runOAuthCallback } from '#/modules/auth/flows/oauth/operations/run-oauth-callback';
 
 interface OAuthProviderEntry {
   client: typeof githubAuth;
   scopes: string[];
-  fetchUser: (grant: ProviderGrant) => Promise<TransformedUser>;
+  fetchUser: (grant: ProviderGrant) => Promise<ProviderProfile>;
 }
 
 const verifiedProfile = async ({ claims }: ProviderGrant) => {
   if (!claims) throw new OAuthCodeExchangeError(new Error('id_token claims missing'));
-  return transformSocialUserData(claims);
+  return transformOidcClaims(claims);
 };
 
 // Google and Microsoft need `openid` for an id_token, which carries the nonce the callback validates.
@@ -42,7 +42,7 @@ const oauthProviders = {
       ]);
       const user = (await userResponse.json()) as GithubUserProps;
       const emails = (await emailsResponse.json()) as GithubUserEmailProps[];
-      return transformGithubUserData(user, emails);
+      return transformGithubProfile(user, emails);
     },
   },
   google: { client: googleAuth, scopes: ['openid', 'profile', 'email'], fetchUser: verifiedProfile },
@@ -55,45 +55,45 @@ const oauthProviders = {
  */
 export const startOAuth = async (ctx: OAuthStartContext, provider: BaseOAuthProviders) => {
   const { client, scopes } = oauthProviders[provider];
-  if (!client.configured) throw new AppError(503, 'oauth_not_configured', 'warn', { meta: { strategy: provider } });
+  if (!client.configured) throw new AppError(503, 'oauth_not_configured', 'warn', { meta: { authMethod: provider } });
   const state = generateRandomState();
   const flow = { codeVerifier: generateRandomCodeVerifier(), ...(client.oidc && { nonce: generateRandomNonce() }) };
   const url = await client.createAuthorizationURL(state, scopes, flow);
 
-  return handleOAuthInitiation(ctx, { provider, url, state, ...flow });
+  return redirectToProvider(ctx, { provider, url, state, ...flow });
 };
 
 /**
  * Resumes the round trip `state` names: exchanges the code, reads the profile and runs the flow its cookie holds.
  * @throws AppError 400 `oauth_failed` when the provider answered an error, 401 `invalid_state` without a matching state
- *   cookie, 401 `invalid_credentials` when the provider refuses the code, 401 `oauth_failed` when the exchange or the
+ *   cookie, 401 `invalid_proof` when the provider refuses the code, 401 `oauth_failed` when the exchange or the
  *   profile read fails otherwise, and what the flow throws.
  */
 export const finishOAuth = async (ctx: OAuthCallbackContext, provider: BaseOAuthProviders) => {
   const { code, state, iss, error } = ctx.req.valid('query');
   const { client, fetchUser } = oauthProviders[provider];
   // The route's `xEnabledBy` switch refuses a provider this app has off.
-  const strategy = provider as EnabledOAuthProvider;
+  const authMethod = provider as EnabledOAuthProvider;
 
-  const cookiePayload = readOAuthCookie(ctx, state);
+  const roundTrip = readOAuthCookie(ctx, state);
 
-  if (error || !code) throw new AppError(400, 'oauth_failed', 'error', { meta: { strategy } });
+  if (error || !code) throw new AppError(400, 'oauth_failed', 'error', { meta: { authMethod } });
 
-  // The cookie must come from this provider's start and hold its verifier, which binds the code to this browser.
-  if (!cookiePayload || cookiePayload.provider !== provider || !cookiePayload.codeVerifier) {
-    throw new AppError(401, 'invalid_state', 'error', { meta: { strategy } });
+  // The cookie must come from this provider's start and hold its verifier, which ties the code to this browser.
+  if (!roundTrip || roundTrip.provider !== provider || !roundTrip.codeVerifier) {
+    throw new AppError(401, 'invalid_state', 'error', { meta: { authMethod } });
   }
 
   try {
-    const { codeVerifier, nonce } = cookiePayload;
+    const { codeVerifier, nonce } = roundTrip;
     const grant = await client.validateAuthorizationCode({ code, state, iss }, { codeVerifier, nonce });
-    const providerUser = await fetchUser(grant);
+    const profile = await fetchUser(grant);
 
-    return await handleOAuthCallback(ctx, cookiePayload, providerUser, strategy);
+    return await runOAuthCallback(ctx, roundTrip, profile, authMethod);
   } catch (error) {
     if (error instanceof AppError) throw error;
 
-    const type = error instanceof OAuthCodeExchangeError ? 'invalid_credentials' : 'oauth_failed';
-    throw new AppError(401, type, 'error', { meta: { strategy }, ...(error instanceof Error ? { originalError: error } : {}) });
+    const type = error instanceof OAuthCodeExchangeError ? 'invalid_proof' : 'oauth_failed';
+    throw new AppError(401, type, 'error', { meta: { authMethod }, ...(error instanceof Error ? { originalError: error } : {}) });
   }
 };

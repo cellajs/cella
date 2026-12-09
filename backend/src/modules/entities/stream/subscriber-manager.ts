@@ -1,6 +1,6 @@
 import { backgroundTierMs } from 'shared/sync/sync-pace';
 import { dbPoolPressure } from '#/db/db';
-import type { StreamSubscriber } from '#/modules/entities/helpers/dispatch-to-stream';
+import type { StreamSubscriber } from '#/modules/entities/helpers/send-to-stream';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 
 /** The topic of a user's own stream events: its membership changes and the end of its sessions. */
@@ -72,11 +72,11 @@ export function updateStreamMemberships(userId: string, removedIds: string[], ad
 
 /** ~20ms of client spread per online org subscriber: 10 users → near-instant, 1500 → the cap. */
 const spreadMsPerSubscriber = 20;
-/** A wider window would pile every slot past the client's background tier onto the tier's last moment. */
+/** A wider window would pile every moment past the client's background tier onto the tier's last moment. */
 const maxSpreadWindowMs = backgroundTierMs.max;
 
 /**
- * A spread window scaled by the organization's online audience and DB pool pressure; each client picks a slot in it.
+ * A spread window scaled by the organization's online audience and DB pool pressure; each client picks a moment in it.
  * It is identical for every subscriber: a change frame's body is serialized once for all of them.
  */
 export function computeSpreadWindow(organizationId: string): number {

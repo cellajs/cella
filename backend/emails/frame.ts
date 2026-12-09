@@ -12,13 +12,13 @@ export interface RequestDetailRow {
 
 /** What the mailer adds around every template's content. */
 export interface EmailFrame {
-  /** The language the mail is written in, for the root element. */
+  /** The language the email is written in, for the root element. */
   lang: string;
   /** Rows at the end of the body panel; set only for a template that declares them and a send inside a request. */
   requestDetails?: RequestDetailRow[];
   /** "Sent to <address> by <app>"; the mailer fills the address placeholder per recipient. */
   sentTo?: string;
-  /** The company's postal address on one line, country in the mail's language; unset when the config has none. */
+  /** The company's postal address on one line, country in the email's language; unset when the config has none. */
   postalAddress?: string;
 }
 
@@ -28,7 +28,7 @@ const postalAddress = (lng: string) => {
   return `${address.streetAddress}・${address.city}・${regionName(address.regionCode, lng)}, ${address.postalCode}`;
 };
 
-const mailTimeFormat = (lng: string) =>
+const emailTimeFormat = (lng: string) =>
   new Intl.DateTimeFormat(lng, {
     day: 'numeric',
     month: 'long',
@@ -41,9 +41,9 @@ const mailTimeFormat = (lng: string) =>
   });
 
 /** Formats `iso` for `lng` in UTC, since no user row stores a timezone; returns a non-date `iso` unchanged. */
-export const formatMailTime = (iso: string, lng: string) => {
+export const formatEmailTime = (iso: string, lng: string) => {
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? iso : mailTimeFormat(lng).format(date);
+  return Number.isNaN(date.getTime()) ? iso : emailTimeFormat(lng).format(date);
 };
 
 /** Rows in `lng`, a row with an unknown value left out; the time row is always there and comes last. */
@@ -55,7 +55,7 @@ const requestDetailRows = (lng: string, { at, regionCode, browser, os }: Request
   if (regionCode) rows.push({ label: t('country'), value: t('country_value', { country: regionName(regionCode, lng) }) });
   const device = browser && os ? t('browser_value', { browser, os }) : (browser ?? os);
   if (device) rows.push({ label: t('browser'), value: device });
-  rows.push({ label: t('time'), value: formatMailTime(at, lng) });
+  rows.push({ label: t('time'), value: formatEmailTime(at, lng) });
   return rows;
 };
 
@@ -68,7 +68,7 @@ export const requestOrigin = (lng: string, details: RequestDetails | null) => {
 
 /**
  * The frame of one send in `lng`; request details need the template's declaration and a request.
- * A mail about what another person did never shows that person's whereabouts.
+ * An email about what another person did never shows that person's whereabouts.
  */
 export function emailFrame<TStatic>(
   template: Pick<EmailTemplateDef<TStatic>, 'requestDetails'>,

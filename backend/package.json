@@ -73,7 +73,7 @@
     "@types/web-push": "^3.6.4",
     "@types/ws": "^8.18.2",
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
-    "cdc-worker": "workspace:*",
+    "cdc": "workspace:*",
     "cross-env": "^10.1.0",
     "domhandler": "^6.0.1",
     "drizzle-kit": "1.0.0-rc.6",
@@ -108,7 +108,7 @@
     "ws": "^8.23.1",
     "y-websocket": "^3.1.0",
     "yjs": "^13.6.33",
-    "yjs-worker": "workspace:*",
+    "yjs-relay": "workspace:*",
     "zod": "^4.6.7"
   },
   "exports": {

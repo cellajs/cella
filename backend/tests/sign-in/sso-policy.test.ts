@@ -11,10 +11,10 @@ import {
   getAuthHealth,
   getMyAuth,
   getOrganization,
-  getTokenData,
-  invokeToken,
+  getRedeemedLink,
   listMyMemberships,
   listUsers,
+  openLinkToken,
   sendMagicLink,
   updateTenant,
 } from 'sdk';
@@ -22,7 +22,7 @@ import { appConfig } from 'shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
-import { enrollDevice } from '#/modules/auth/core/devices/operations/enroll-device';
+import { recordDevice } from '#/modules/auth/core/devices/operations/record-device';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { connectionsTable, type InsertConnectionModel } from '#/modules/connections/connections-db';
 import { organizationTopic, streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
@@ -39,19 +39,19 @@ import {
   createTestOrganization,
   createTestSession,
   createTestUser,
+  emailedLink,
+  emailsTo,
   expectRefusal,
   insertOrgMembership,
   insertTestSession,
   linkIdentity,
-  mailedLink,
-  mailsTo,
 } from '../helpers';
 import { createInvitation } from '../invitations/helpers';
 import { asSession, cancelOpenStreams, expectClosedWith, openStream } from '../security/session-helpers';
 import { createAppClient } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 
-setTestConfig({ enabledAuthStrategies: ['passkey', 'magic', 'sso'] });
+setTestConfig({ enabledAuthMethods: ['passkey', 'magic', 'sso'] });
 
 assumeMembersReadPeople();
 
@@ -66,8 +66,8 @@ afterEach(async () => {
   await clearDatabase();
 });
 
-/** A tenant, its organization and an institution connection; `authStrategies` is the tenant's sign-in policy. */
-const seed = async (overrides: Partial<InsertConnectionModel> = {}, authStrategies: string[] = []) => {
+/** A tenant, its organization and an institution connection; `authMethods` is the tenant's sign-in policy. */
+const seed = async (overrides: Partial<InsertConnectionModel> = {}, authMethods: string[] = []) => {
   const organization = await createTestOrganization();
   const [connection] = await db
     .insert(connectionsTable)
@@ -82,14 +82,14 @@ const seed = async (overrides: Partial<InsertConnectionModel> = {}, authStrategi
       ...overrides,
     })
     .returning();
-  await setPolicy(organization.tenantId, authStrategies);
+  await setPolicy(organization.tenantId, authMethods);
   return { organization, connection };
 };
 
-const setPolicy = async (tenantId: string, authStrategies: string[]) => {
+const setPolicy = async (tenantId: string, authMethods: string[]) => {
   await db
     .update(tenantsTable)
-    .set({ authStrategies: authStrategies as never })
+    .set({ authMethods: authMethods as never })
     .where(eq(tenantsTable.id, tenantId));
   invalidateCache.tenant(tenantId);
 };
@@ -106,28 +106,28 @@ describe("the tenant's sign-in policy", async () => {
 
     const viaMagic = await call(getOrganization, {
       path,
-      headers: { ...defaultHeaders, Cookie: await createTestSession(student, { authStrategy: 'magic' }) },
+      headers: { ...defaultHeaders, Cookie: await createTestSession(student, { authMethod: 'magic' }) },
     });
     await expectRefusal(viaMagic, 403, 'sso_required');
     expect(viaMagic.error).toMatchObject({ connectionId: connection.id, entryPath: `/auth/sso/${connection.id}` });
 
     const viaSso = await call(getOrganization, {
       path,
-      headers: { ...defaultHeaders, Cookie: await createTestSession(student, { authStrategy: 'surfconext', connectionId: connection.id }) },
+      headers: { ...defaultHeaders, Cookie: await createTestSession(student, { authMethod: 'surfconext', connectionId: connection.id }) },
     });
     expect(viaSso.response.status).toBe(200);
 
     const coach = await createOrganizationAdminUser(`coach-${suffix()}@company.example`, organization.id, memberRole, organization.tenantId);
     const external = await call(getOrganization, {
       path,
-      headers: { ...defaultHeaders, Cookie: await createTestSession(coach, { authStrategy: 'magic' }) },
+      headers: { ...defaultHeaders, Cookie: await createTestSession(coach, { authMethod: 'magic' }) },
     });
     expect(external.response.status).toBe(200);
 
     await setPolicy(organization.tenantId, []);
     const unpoliced = await call(getOrganization, {
       path,
-      headers: { ...defaultHeaders, Cookie: await createTestSession(student, { authStrategy: 'magic' }) },
+      headers: { ...defaultHeaders, Cookie: await createTestSession(student, { authMethod: 'magic' }) },
     });
     expect(unpoliced.response.status).toBe(200);
   });
@@ -144,7 +144,7 @@ describe("the tenant's sign-in policy", async () => {
     const signedIn = async (connectionId?: string) =>
       call(getOrganization, {
         path,
-        headers: { ...defaultHeaders, Cookie: await createTestSession(member, { authStrategy: 'surfconext', connectionId }) },
+        headers: { ...defaultHeaders, Cookie: await createTestSession(member, { authMethod: 'surfconext', connectionId }) },
       });
 
     const elsewhere = await signedIn(other.connection.id);
@@ -168,9 +168,9 @@ describe("the tenant's sign-in policy", async () => {
       return (data as { results: { id: string }[] }).results.map(({ id }) => id);
     };
 
-    expect(await listed({ authStrategy: 'magic' })).not.toContain(colleague.id);
+    expect(await listed({ authMethod: 'magic' })).not.toContain(colleague.id);
     // Positive control: through the tenant's own connection.
-    expect(await listed({ authStrategy: 'surfconext', connectionId: connection.id })).toContain(colleague.id);
+    expect(await listed({ authMethod: 'surfconext', connectionId: connection.id })).toContain(colleague.id);
   });
 
   it("must not register a session the policy refuses on the tenant's stream topics or catchup", async () => {
@@ -188,9 +188,9 @@ describe("the tenant's sign-in policy", async () => {
     };
 
     // REST answers a passkey session `sso_required`: the stream must hand it nothing of the tenant either.
-    expect(await streamOn({ authStrategy: 'passkey' })).toEqual({ registered: false, inCatchup: false });
+    expect(await streamOn({ authMethod: 'passkey' })).toEqual({ registered: false, inCatchup: false });
     // Positive control: through the tenant's own connection.
-    expect(await streamOn({ authStrategy: 'surfconext', connectionId: connection.id })).toEqual({ registered: true, inCatchup: true });
+    expect(await streamOn({ authMethod: 'surfconext', connectionId: connection.id })).toEqual({ registered: true, inCatchup: true });
   });
 
   it("closes a stream open on the tenant's topics when the tenant comes to require its institution", async () => {
@@ -199,14 +199,14 @@ describe("the tenant's sign-in policy", async () => {
     await linkIdentity(student, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
     const admin = await createSystemAdminUser(`admin-${suffix()}@test.com`);
 
-    const { id, cookie } = await insertTestSession(student, { authStrategy: 'passkey' });
+    const { id, cookie } = await insertTestSession(student, { authMethod: 'passkey' });
     const stream = await openStream(student.id, asSession(id, cookie));
     expect(streamSubscriberManager.getByTopic(organizationTopic(organization.id)).some((s) => s.sessionId === id)).toBe(true);
 
     const updated = await call(updateTenant, {
       path: { tenantId: organization.tenantId },
       // A new app's SDK names no federation: the test setup adds `surfconext` at run time.
-      body: { authStrategies: ['surfconext'] as never },
+      body: { authMethods: ['surfconext'] as never },
       headers: { ...defaultHeaders, Cookie: await createTestSession(admin) },
     });
     expect(updated.response.status).toBe(200);
@@ -221,15 +221,15 @@ describe("the tenant's sign-in policy", async () => {
     const listed = async (session: Parameters<typeof createTestSession>[1]) =>
       (await call(listMyMemberships, { headers: { ...defaultHeaders, Cookie: await createTestSession(student, session) } })).data;
 
-    expect(await listed({ authStrategy: 'passkey' })).toMatchObject({ results: [], totalSize: 0 });
+    expect(await listed({ authMethod: 'passkey' })).toMatchObject({ results: [], totalSize: 0 });
 
     // Read before the federation session below exists: a new app's session schema names no federation.
-    const account = await call(getMyAuth, { headers: { ...defaultHeaders, Cookie: await createTestSession(student, { authStrategy: 'passkey' }) } });
+    const account = await call(getMyAuth, { headers: { ...defaultHeaders, Cookie: await createTestSession(student, { authMethod: 'passkey' }) } });
     const institutions = (account.data as { institutions: { connectionId: string }[] }).institutions;
     expect(institutions.map(({ connectionId }) => connectionId)).toEqual([connection.id]);
 
     // Positive control: through the tenant's own connection.
-    expect(await listed({ authStrategy: 'surfconext', connectionId: connection.id })).toMatchObject({
+    expect(await listed({ authMethod: 'surfconext', connectionId: connection.id })).toMatchObject({
       results: [{ organizationId: organization.id }],
     });
   });
@@ -239,7 +239,7 @@ describe("the tenant's sign-in policy", async () => {
     const email = `invitee-${suffix()}@hu.nl`;
     const invitee = await createTestUser(email);
     await linkIdentity(invitee, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
-    const { inactiveMembership } = await createInvitation({ organization, email, boundTo: invitee.id });
+    const { inactiveMembership } = await createInvitation({ organization, email, userId: invitee.id });
 
     const accept = async (session: Parameters<typeof createTestSession>[1]) =>
       call(acceptInvitation, {
@@ -247,24 +247,24 @@ describe("the tenant's sign-in policy", async () => {
         headers: { ...defaultHeaders, Cookie: await createTestSession(invitee, session) },
       });
 
-    const refused = await accept({ authStrategy: 'passkey' });
+    const refused = await accept({ authMethod: 'passkey' });
     await expectRefusal(refused, 403, 'sso_required');
     expect(refused.error).toMatchObject({ connectionId: connection.id });
     // Positive control: through the tenant's own connection.
-    expect((await accept({ authStrategy: 'surfconext', connectionId: connection.id })).response.status).toBe(200);
+    expect((await accept({ authMethod: 'surfconext', connectionId: connection.id })).response.status).toBe(200);
   });
 
-  it('mails no magic link to an address the institution proved while the tenant excludes magic links', async () => {
+  it('emails no magic link to an address the institution proved while the tenant excludes magic links', async () => {
     const { organization, connection } = await seed({}, ['surfconext']);
     const email = `l.jansen-${suffix()}@hu.nl`;
     const user = await createTestUser(email);
     await linkIdentity(user, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
-    await db.update(emailsTable).set({ lastVerifiedVia: 'surfconext' }).where(eq(emailsTable.email, email));
+    await db.update(emailsTable).set({ lastProvenVia: 'surfconext' }).where(eq(emailsTable.email, email));
 
     // Any browser gets the answer every address gets: the inbox learns where to sign in.
     expect((await call(sendMagicLink, { body: { email }, headers: defaultHeaders })).response.status).toBe(204);
     await vi.waitFor(() =>
-      expect(mailsTo(email)).toMatchObject([
+      expect(emailsTo(email)).toMatchObject([
         {
           template: ssoRequiredEmail,
           statics: { institution: 'Hogeschool Utrecht', entryUrl: `${appConfig.frontendUrl}/auth/sso/${connection.id}` },
@@ -275,7 +275,7 @@ describe("the tenant's sign-in policy", async () => {
 
     // A browser that signed in to the account knows the account exists and gets the refusal directly.
     const deviceId = nanoid(24);
-    await enrollDevice(user.id, deviceId);
+    await recordDevice(user.id, deviceId);
     const ownBrowser = { ...defaultHeaders, Cookie: authCookie('device-id', deviceId, 400 * 24 * 60 * 60) };
     const refused = await call(sendMagicLink, { body: { email }, headers: ownBrowser });
     await expectRefusal(refused, 403, 'sso_required');
@@ -293,7 +293,7 @@ describe("the tenant's sign-in policy", async () => {
     const user = await createOrganizationAdminUser(email, governing.id, memberRole, governing.tenantId);
     await insertOrgMembership(user.id, other, { role: memberRole, displayOrder: 2 });
     await linkIdentity(user, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
-    await db.update(emailsTable).set({ lastVerifiedVia: 'surfconext' }).where(eq(emailsTable.email, email));
+    await db.update(emailsTable).set({ lastProvenVia: 'surfconext' }).where(eq(emailsTable.email, email));
     const setStatus = async (status: 'active' | 'suspended') => {
       await db.update(tenantsTable).set({ status }).where(eq(tenantsTable.id, governing.tenantId));
       invalidateCache.tenant(governing.tenantId);
@@ -304,18 +304,18 @@ describe("the tenant's sign-in policy", async () => {
     const requested = await call(sendMagicLink, { body: { email }, headers: defaultHeaders });
     expect(requested.response.status).toBe(204);
     browser.absorb(requested.response);
-    await vi.waitFor(() => expect(mailsTo(email)).toMatchObject([{ template: magicLinkEmail }]));
-    const { token } = mailedLink('magicLinkUrl', email);
+    await vi.waitFor(() => expect(emailsTo(email)).toMatchObject([{ template: magicLinkEmail }]));
+    const { token } = emailedLink('magicLinkUrl', email);
 
     // The restored policy is checked before the link signs in, which proves the address by its mailbox.
     await setStatus('active');
     const deviceId = nanoid(24);
-    await enrollDevice(user.id, deviceId);
+    await recordDevice(user.id, deviceId);
     const ownBrowser = { ...defaultHeaders, Cookie: authCookie('device-id', deviceId, 400 * 24 * 60 * 60) };
     await expectRefusal(await call(sendMagicLink, { body: { email }, headers: ownBrowser }), 403, 'sso_required');
 
     await setStatus('suspended');
-    const signedIn = await call(invokeToken, { path: { kind: 'magic', token }, headers: { ...defaultHeaders, Cookie: browser.header() } });
+    const signedIn = await call(openLinkToken, { path: { kind: 'magic', token }, headers: { ...defaultHeaders, Cookie: browser.header() } });
     expect(signedIn.response.status).toBe(302);
     browser.absorb(signedIn.response);
     const { data } = await call(listMyMemberships, { headers: { ...defaultHeaders, Cookie: browser.header() } });
@@ -342,7 +342,7 @@ describe('what the sign-in surfaces read', async () => {
       token: 'invoked',
     });
 
-    const { data } = await call(getTokenData, {
+    const { data } = await call(getRedeemedLink, {
       path: { kind: 'invitation', id: token.id },
       headers: { ...defaultHeaders, Cookie: invitationCookie },
     });

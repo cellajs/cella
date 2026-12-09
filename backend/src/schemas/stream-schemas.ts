@@ -1,7 +1,7 @@
 import { z } from '@hono/zod-openapi';
 import { activityActions, appConfig } from 'shared';
 import { schemaTags } from '#/core/openapi-helpers';
-import { maxStreamChangeIds } from '#/modules/entities/stream/helpers';
+import { maxStreamChangeIds } from '#/modules/entities/stream/frames';
 import { validIdSchema } from '#/schemas/common-schemas';
 import { mockStreamChange, mockStreamError, mockStreamSignal } from '#/schemas/stream-mocks';
 import { stxIdsSchema } from '#/schemas/sync-transaction-schemas';
@@ -24,7 +24,7 @@ const catchupPropagationHintSchema = propagationHintSchema.extend({
     .number()
     .int()
     .describe(
-      "Highest sequence position among the rows the hint read, which the caller may all read: a client whose view of the embedded product is opaque takes it as that view's cursor",
+      "Highest sequence value among the rows the hint read, which the caller may all read: a client whose view of the embedded product is opaque takes it as that view's cursor",
     ),
 });
 
@@ -36,7 +36,7 @@ const streamChangeRowSchema = z.object({
     .int()
     .nullable()
     .describe(
-      'Org-sequence position (one order per organization, shared across product entity types); null on a delete and on a move-out whose row has left its table',
+      'Sequence value (one order per organization, shared across product entity types); null on a delete and on a move-out whose row has left its table',
     ),
   stx: z.union([stxIdsSchema, z.null()]),
   actorId: z
@@ -63,7 +63,7 @@ export const streamChangeSchema = z
     rows: z
       .array(streamChangeRowSchema)
       .describe(
-        'The rows the receiver may read, in commit order; their sequence positions need not be contiguous, since rows of other paths interleave',
+        'The rows the subscriber may read, in commit order; their sequence values need not be contiguous, since rows of other paths interleave',
       ),
     overflow: z
       .object({
@@ -91,7 +91,7 @@ export const streamChangeSchema = z
   })
   .openapi('StreamChange', {
     description:
-      'A live change of product rows, naming each row with its sequence position and the write that changed it, but not their content. It arrives as a `change` event on `/me/stream`; the client then fetches the changed rows through the regular API.',
+      'A live change of product rows, naming each row with its sequence value and the write that changed it, but not their content. It arrives as a `change` event on `/me/stream`; the client then fetches the changed rows through the regular API.',
     example: mockStreamChange(),
     'x-tags': schemaTags('stream', 'entities', 'cella'),
   });
@@ -109,7 +109,7 @@ export const streamSignalSchema = z
       .int()
       .optional()
       .describe(
-        "A versioned signal's version on its organization after the change it is about, as catchup returns it; absent on any other signal, from a worker of an earlier release and on a change delivered again",
+        "A versioned signal's version on its organization after the change it is about, as catchup returns it; absent on any other signal, from CDC of an earlier release and on a change delivered again",
       ),
     requestId: z
       .uuid()
@@ -150,7 +150,7 @@ export type StreamErrorPayload = z.infer<typeof streamErrorSchema>;
 const catchupViewSchema = z.object({
   organizationId: validIdSchema,
   productType: z.enum(appConfig.productEntityTypes),
-  cursor: z.number().int().min(0).openapi({ description: 'Org-sequence position this view has fully ingested (0 = baseline not yet established)' }),
+  cursor: z.number().int().min(0).openapi({ description: 'Sequence value this view has fully ingested (0 = baseline not yet established)' }),
 });
 
 export type CatchupView = z.infer<typeof catchupViewSchema>;
@@ -161,7 +161,7 @@ export const streamCatchupBodySchema = z.object({
     .array(catchupViewSchema)
     .max(256)
     .optional()
-    .openapi({ description: 'Client-declared views: an organization, a product type and its org-sequence cursor per view' }),
+    .openapi({ description: 'Client-declared views: an organization, a product type and its cursor per view' }),
 });
 
 const catchupOrganizationSummarySchema = z.object({
@@ -183,7 +183,7 @@ const catchupViewAnswerSchema = z.object({
   organizationId: z.string(),
   productType: z.enum(appConfig.productEntityTypes),
   status: z.enum(['ok', 'opaque', 'forbidden']),
-  frontier: z.number().int().optional().openapi({ description: 'Newest sequence position of the type in the organization' }),
+  frontier: z.number().int().optional().openapi({ description: 'Newest sequence value of the type in the organization' }),
 });
 
 /** Answers the client-declared views and gives each organization its signal versions and propagation hints. */
