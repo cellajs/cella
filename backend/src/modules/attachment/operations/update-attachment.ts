@@ -1,6 +1,7 @@
 import type { z } from '@hono/zod-openapi';
 import { deriveDescription } from 'shared/documents/derive-description-core';
 import type { ActorContext } from '#/core/context';
+import { AppError } from '#/core/error';
 import { requireNoWriteBetween, requirePreconditionsChecked } from '#/core/preconditions';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { servedRow } from '#/db/utils/served-columns';
@@ -20,6 +21,7 @@ type UpdateAttachmentInput = z.infer<typeof attachmentUpdateStxBodySchema>;
  * Writes one attachment's update in the enclosing transaction, to a row it read locked and checked.
  * @throws AppError 400 for a description with media outside the organization.
  * @throws AppError 412 when another write came between the precondition check and the update.
+ * @throws AppError 404 when the update matched no row.
  */
 async function writeAttachmentUpdate(
   txCtx: ActorContext,
@@ -40,7 +42,10 @@ async function writeAttachmentUpdate(
     ...updateStamps(txCtx.var.actor.id),
   };
   const updated = await updateAttachment(txCtx, { id: entity.id, values });
-  if (!updated) requireNoWriteBetween(txCtx, 'attachment', entity.id);
+  if (!updated) {
+    requireNoWriteBetween(txCtx, 'attachment', entity.id);
+    throw new AppError(404, 'not_found', 'warn', { entityType: 'attachment' });
+  }
   return { updated, changedFields: resolved.acceptedFieldNames };
 }
 

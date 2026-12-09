@@ -32,6 +32,13 @@ import { getIsoDate } from '#/utils/iso-date';
 
 const dbCtx = { var: { db: baseDb } };
 
+/** @throws AppError 404 `not_found` for a user deleted since their identity or account was read. */
+const readUser = async (id: string) => {
+  const user = await findUserById(dbCtx, { id });
+  if (!user) throw new AppError(404, 'not_found', 'error', { entityType: 'user' });
+  return user;
+};
+
 type OAuthFlowResult =
   | { type: 'verified'; user: UserWithActorTimes; identity: IdentityModel; joined?: JoinedChannel | null }
   | {
@@ -78,14 +85,14 @@ export const runOAuthCallback = async (
 /** Sign-in or sign-up: yields a verified identity, an unverified identity or a pending sign-up. */
 const authCallbackFlow = async ({ profile, provider, identity = null }: BaseCallbackProps): Promise<OAuthFlowResult> => {
   if (identity && identity.provenAt !== null) {
-    const user = await findUserById(dbCtx, { id: identity.userId });
+    const user = await readUser(identity.userId);
     await touchIdentity(identity, profile);
     return { type: 'verified', user, identity };
   }
 
   // An unverified identity is a connect awaiting its email: the email goes again, to the account's own address.
   if (identity) {
-    const user = await findUserById(dbCtx, { id: identity.userId });
+    const user = await readUser(identity.userId);
     // Signed out, the email never goes to another inbox: its click would sign that inbox's holder in to this account.
     if (profile.email !== user.email) throw new AppError(409, 'oauth_conflict', 'warn');
     await refreshIdentityEmail(identity, profile);
@@ -181,7 +188,7 @@ const inviteCallbackFlow = async ({
     return { userId: user.id, identity };
   });
 
-  const user = await findUserById(dbCtx, { id: created.userId });
+  const user = await readUser(created.userId);
   const { invitationId } = invitationToken;
   const followed = invitationId ? { invitationId, email } : null;
   const joined = await acceptFollowedInvitation(user, { provenEmail: profile.email, followed });
@@ -206,7 +213,7 @@ const verifyCallbackFlow = async ({
     throw new AppError(400, 'oauth_failed', 'error');
   }
 
-  const user = await findUserById(dbCtx, { id: identity.userId });
+  const user = await readUser(identity.userId);
 
   const now = getIsoDate();
   await baseDb.transaction(async (tx) => {
@@ -274,7 +281,7 @@ const completeSignUp = async ({
   // The spend is committed: the cookie that named the verification goes with it.
   deleteAuthCookie(ctx, 'oauth-verification');
 
-  const user = await findUserById(dbCtx, { id: created.userId });
+  const user = await readUser(created.userId);
   const joined = await acceptFollowedInvitation(user, { provenEmail: email, followed });
   return { type: 'verified', user, identity: created.identity, joined };
 };

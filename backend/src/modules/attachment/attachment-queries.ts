@@ -31,12 +31,12 @@ export const insertAttachments = async (ctx: DbContext, { attachments }: { attac
  * @returns Undefined when no such row exists, or a write moved it past the request's preconditions.
  */
 export const updateAttachment = async (ctx: ActorContext, { id, values }: { id: string; values: PgUpdateSetSource<typeof attachmentsTable> }) => {
-  const [updated] = await ctx.var.db
+  const rows = await ctx.var.db
     .update(attachmentsTable)
     .set(values)
     .where(and(eq(attachmentsTable.id, id), requestOrganizationWhere(ctx, attachmentsTable), preconditionWhere(ctx, attachmentsTable)))
     .returning();
-  return updated;
+  return rows.at(0);
 };
 
 /** The live attachments among `ids` in the request's organization; any other id is absent from the result. */

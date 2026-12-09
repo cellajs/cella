@@ -159,8 +159,8 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
   }
 
   /** A context of the side's organization whose launch through `connection` named `membershipsUrl`. */
-  const addCourse = (side: LtiSide, connection: { id: string; issuer: string | null }, membershipsUrl: string, contextId = 'course-1') =>
-    upsertLtiContext(
+  const addCourse = async (side: LtiSide, connection: { id: string; issuer: string | null }, membershipsUrl: string, contextId = 'course-1') => {
+    const context = await upsertLtiContext(
       { var: { db } },
       {
         values: {
@@ -176,6 +176,9 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
         by: side.admin.id,
       },
     );
+    if (!context) throw new Error(`Another connection holds context ${contextId}`);
+    return context;
+  };
 
   const contextRow = async (id: string) => (await db.select().from(ltiContextsTable).where(eq(ltiContextsTable.id, id)))[0];
 

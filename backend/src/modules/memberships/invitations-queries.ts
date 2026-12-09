@@ -101,8 +101,8 @@ export const findPendingInvitation = async (ctx: DbContext, { id, forUpdate = fa
     .select()
     .from(invitationsTable)
     .where(and(eq(invitationsTable.id, id), eq(invitationsTable.status, 'pending'), where));
-  const [invitation] = forUpdate ? await query.for('update') : await query;
-  return invitation;
+  const rows = forUpdate ? await query.for('update') : await query;
+  return rows.at(0);
 };
 
 /** Locks the pending invitations among `ids` in id order: two batches over the same rows never deadlock. */
@@ -118,17 +118,17 @@ export const lockPendingInvitations = async (ctx: DbContext, { ids }: { ids: str
 
 /** A held or pending invitation to the address; undefined when none stands. */
 export const findOpenInvitationByEmail = async (ctx: DbContext, { email }: { email: string }) => {
-  const [invitation] = await ctx.var.db
+  const rows = await ctx.var.db
     .select({ id: invitationsTable.id })
     .from(invitationsTable)
     .where(and(eq(invitationsTable.email, email), ne(invitationsTable.status, 'declined')))
     .limit(1);
-  return invitation;
+  return rows.at(0);
 };
 
 /** A held or pending invitation to the address into the organization itself: a sign-in must not pre-empt its role. */
 export const findOpenOrganizationInvitation = async (ctx: DbContext, { email, organizationId }: { email: string; organizationId: string }) => {
-  const [invitation] = await ctx.var.db
+  const rows = await ctx.var.db
     .select({ id: invitationsTable.id })
     .from(invitationsTable)
     .where(
@@ -140,7 +140,7 @@ export const findOpenOrganizationInvitation = async (ctx: DbContext, { email, or
       ),
     )
     .limit(1);
-  return invitation;
+  return rows.at(0);
 };
 
 /** Inserts invitations and returns the ones inserted; a row whose address the channel invited already is skipped. */
@@ -157,18 +157,18 @@ export const insertInvitations = async (ctx: DbContext, { invitations }: { invit
 
 /** An invitation by id, of any organization, in any status. */
 export const findInvitationById = async (ctx: DbContext, { id }: { id: string }) => {
-  const [invitation] = await ctx.var.db.select().from(invitationsTable).where(eq(invitationsTable.id, id));
-  return invitation;
+  const rows = await ctx.var.db.select().from(invitationsTable).where(eq(invitationsTable.id, id));
+  return rows.at(0);
 };
 
 /** An invitation of the request's organization by id, in any status; one of another organization reads as missing. */
 export const findInvitationInOrg = async (ctx: OrgContext, { id }: { id: string }) => {
   const { db, organizationId } = ctx.var;
-  const [invitation] = await db
+  const rows = await db
     .select()
     .from(invitationsTable)
     .where(and(eq(invitationsTable.id, id), eq(invitationsTable.organizationId, organizationId)));
-  return invitation;
+  return rows.at(0);
 };
 
 interface FindInvitationForUserOpts extends FindPendingInvitationOpts {

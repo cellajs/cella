@@ -37,7 +37,9 @@ export async function updateTenantOp(ctx: UserContext, tenantId: string, updates
     // Merged onto the stored patch: a field the update leaves out stays absent and keeps following the config.
     const restrictions = restrictionsUpdate && applyMergePatch(await findStoredRestrictions(txCtx, { id: tenantId }), restrictionsUpdate);
     const values = { ...otherUpdates, ...(restrictions && { restrictions }) };
-    return { existing, updated: await updateTenant(txCtx, { id: tenantId, values, by: ctx.var.actor.id }), statusChanged, policyChanged };
+    const updated = await updateTenant(txCtx, { id: tenantId, values, by: ctx.var.actor.id });
+    if (!updated) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'tenant' } });
+    return { existing, updated, statusChanged, policyChanged };
   });
 
   invalidateCache.tenant(tenantId);

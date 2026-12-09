@@ -44,24 +44,24 @@ export async function findGrantsByUser(ctx: DbContext, { userId }: { userId: str
 
 /** The grant's id while the grant exists and belongs to the user; undefined otherwise. */
 export async function findGrantByUser(ctx: DbContext, { grantId, userId }: { grantId: string; userId: string }) {
-  const [grant] = await ctx.var.db
+  const rows = await ctx.var.db
     .select({ id: oidcPayloadsTable.id })
     .from(oidcPayloadsTable)
     .where(and(eq(oidcPayloadsTable.type, 'Grant'), eq(oidcPayloadsTable.id, grantId), eq(oidcPayloadsTable.accountId, userId)))
     .limit(1);
-  return grant;
+  return rows.at(0);
 }
 
 /** The user's bindings version while the grant exists, read at each use of a person's token; undefined otherwise. */
 export async function findLiveGrantBindings(ctx: DbContext, { grantId, userId }: { grantId: string; userId: string }) {
   // The `accountId` text column holds a user id, which makes the `::uuid` cast in the join safe.
-  const [live] = await ctx.var.db
+  const rows = await ctx.var.db
     .select({ bindingsVersion: actorsTable.bindingsVersion })
     .from(oidcPayloadsTable)
     .innerJoin(actorsTable, eq(actorsTable.id, sql`${oidcPayloadsTable.accountId}::uuid`))
     .where(and(eq(oidcPayloadsTable.type, 'Grant'), eq(oidcPayloadsTable.id, grantId), eq(oidcPayloadsTable.accountId, userId)))
     .limit(1);
-  return live;
+  return rows.at(0);
 }
 
 /** Deletes a user's provider sessions in every browser; their grants and refresh tokens stay. */

@@ -55,7 +55,7 @@ async function getUpdatableLtiResourceLink(ctx: UserContext, id: string) {
 export async function getLtiResourceLinksOp(ctx: UserContext, { channelType, channelId, orderBy }: z.infer<typeof listLtiChannelTabsQuerySchema>) {
   const { entity } = await getValidChannel(ctx, channelId, channelType, 'read');
   const opener = { personId: ctx.var.user.id, memberships: ctx.var.memberships };
-  const archivedChannelIds = ctx.var.archivedChannelIds ?? new Set<string>();
+  const { archivedChannelIds } = ctx.var;
   const tabs = await findLtiChannelTabs(ctx, { tenantId: ctx.var.tenantId, channelId, order: orderBy.order });
   const opened = tabs.flatMap(({ resourceLink, account, installation, client }) =>
     !ltiTabRefusal({ link: resourceLink, account, installation, archivedChannelIds }) && opensFor(resourceLink.audience, opener, channelType, entity)
@@ -71,7 +71,7 @@ export async function getLtiTabsOp(ctx: UserContext, { channelType, channelId, o
   await getValidChannel(ctx, channelId, channelType, 'update');
   if (!holdsLtiTabs(channelType)) return [];
   const isContext = !!linkContext({ channelType, channelId });
-  const archivedChannelIds = ctx.var.archivedChannelIds ?? new Set<string>();
+  const { archivedChannelIds } = ctx.var;
   const records = await findLtiInstallations(ctx, { tenantId, order: orderBy.order });
   const links = await findLtiResourceLinks(ctx, { tenantId, channelId, order: 'asc' });
   return records.flatMap(({ account, installation, client }) => {
@@ -108,7 +108,7 @@ export async function getLtiInstallationTabsOp(
   await getValidChannel(ctx, organizationId, 'organization', 'update');
   const found = await findLtiInstallation(ctx, { id: installationId, tenantId });
   if (!found) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiInstallation' } });
-  const archivedChannelIds = ctx.var.archivedChannelIds ?? new Set<string>();
+  const { archivedChannelIds } = ctx.var;
 
   const links = await findLtiResourceLinks(ctx, { tenantId, installationId, organizationId, order: orderBy.order });
   const names = new Map<string, string>();
@@ -152,7 +152,7 @@ export async function createLtiResourceLinkOp(
   const { entity } = await getValidChannel(ctx, channelId, channelType, 'update');
   const found = await findLtiInstallation(ctx, { id: installationId, tenantId });
   if (!found) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiInstallation' } });
-  const archivedChannelIds = ctx.var.archivedChannelIds ?? new Set<string>();
+  const { archivedChannelIds } = ctx.var;
   requireLtiTabOpens({ ...found, link: { enabled: true, channelType, channelId }, archivedChannelIds }, { installationId });
 
   const link = await insertLtiResourceLink(ctx, {
@@ -172,7 +172,7 @@ export async function createLtiResourceLinkOp(
 
 /**
  * Changes whom a resource link's tab opens for, or switches the tab on or off.
- * @throws AppError 404 `not_found` once its installation is gone, the refusal for switching on, and what
+ * @throws AppError 404 `not_found` once the link or its installation is gone, the refusal for switching on, and what
  *   `getUpdatableLtiResourceLink` throws.
  */
 export async function updateLtiResourceLinkOp(ctx: UserContext, id: string, changes: { enabled?: boolean; audience?: LtiAudience }) {
@@ -180,13 +180,15 @@ export async function updateLtiResourceLinkOp(ctx: UserContext, id: string, chan
   const found = await findLtiInstallation(ctx, { id: link.installationId, tenantId: ctx.var.tenantId });
   if (!found) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiInstallation' } });
   if (changes.enabled && !link.enabled) {
-    const archivedChannelIds = ctx.var.archivedChannelIds ?? new Set<string>();
+    const { archivedChannelIds } = ctx.var;
     requireLtiTabOpens({ ...found, link: { ...link, enabled: true }, archivedChannelIds }, { installationId: link.installationId });
   }
   const updated = await updateLtiResourceLink(ctx, { id: link.id, values: changes, by: ctx.var.actor.id });
+  // The link was removed while this request ran.
+  if (!updated) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiResourceLink' } });
   if (changes.enabled !== undefined && changes.enabled !== link.enabled)
     log.info(`LTI resource link switched ${changes.enabled ? 'on' : 'off'}`, { resourceLinkId: link.id, installationId: link.installationId });
-  return withActorRef(ctx, toLtiResourceLink(updated ?? link, found.client.name));
+  return withActorRef(ctx, toLtiResourceLink(updated, found.client.name));
 }
 
 /** Removes a tab for good: its resource link and its live launch records. */

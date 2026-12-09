@@ -23,10 +23,10 @@ interface InsertRequestOpts {
 
 /** Returns undefined for a duplicate waitlist or info request: same kind, same address in any case. */
 export const insertRequest = async (ctx: DbContext, { email, kind, message }: InsertRequestOpts) => {
-  const [created] = await writeTransaction(ctx, (txCtx) =>
+  const rows = await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db.insert(requestsTable).values({ email, kind, message }).onConflictDoNothing().returning(requestColumns),
   );
-  return created;
+  return rows.at(0);
 };
 
 interface FindRequestsPageOpts extends Pick<z.infer<typeof requestListQuerySchema>['orderBy'], 'sort' | 'order'> {

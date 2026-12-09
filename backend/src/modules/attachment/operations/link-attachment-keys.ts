@@ -52,7 +52,10 @@ export async function linkAttachmentKeysOp(ctx: ActorContext, id: string, { keys
         ...updateStamps(actorId),
       },
     });
-    if (!updated) requireNoWriteBetween(txCtx, 'attachment', id);
+    if (!updated) {
+      requireNoWriteBetween(txCtx, 'attachment', id);
+      throw new AppError(404, 'not_found', 'warn', { entityType: 'attachment' });
+    }
     await dispatchMutation(txCtx, 'attachment.updated', { before: [entity], after: [updated] });
     return updated;
   });

@@ -18,7 +18,7 @@ interface PushSubscriptionInput {
  */
 export async function upsertPushSubscription(ctx: DbContext, { values }: { values: PushSubscriptionInput }) {
   const lastSeenAt = getIsoDate();
-  const [row] = await ctx.var.db
+  const rows = await ctx.var.db
     .insert(pushSubscriptionsTable)
     .values({ ...values, lastSeenAt })
     .onConflictDoUpdate({
@@ -27,7 +27,7 @@ export async function upsertPushSubscription(ctx: DbContext, { values }: { value
       setWhere: or(eq(pushSubscriptionsTable.userId, values.userId), eq(pushSubscriptionsTable.auth, values.auth)),
     })
     .returning({ id: pushSubscriptionsTable.id, endpoint: pushSubscriptionsTable.endpoint });
-  return row ?? null;
+  return rows.at(0) ?? null;
 }
 
 /** Limited to the caller: an endpoint another user registered deletes nothing. */

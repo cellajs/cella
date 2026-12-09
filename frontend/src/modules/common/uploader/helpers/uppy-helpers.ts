@@ -183,8 +183,9 @@ const prepareFilesForOffline = async (
       queueTime: 0,
       localId: file.id,
       size: file.size || file.data?.size || 0,
-      url: file.preview!,
-      ssl_url: file.preview!,
+      // Uppy makes a preview for an image only: any other file has no address until it is uploaded.
+      url: file.preview ?? null,
+      ssl_url: file.preview ?? null,
       tus_upload_url: '',
       type,
       user_meta: userMeta,

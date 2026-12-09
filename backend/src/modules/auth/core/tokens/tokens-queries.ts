@@ -85,11 +85,12 @@ export const deleteInvitationTokens = async (ctx: DbContext, { invitationIds }: 
 
 /** Gives a token issued without an account the account its sign-up created; undefined when it has one already. */
 export const updateTokenUser = async (ctx: DbContext, { id, userId }: { id: string; userId: string }) => {
-  const [updated] = await ctx.var.db
+  const rows = await ctx.var.db
     .update(tokensTable)
     .set({ userId })
     .where(and(eq(tokensTable.id, id), isNull(tokensTable.userId)))
     .returning(tokenColumns);
+  const updated = rows.at(0);
   return updated && addressed(updated);
 };
 
@@ -161,11 +162,12 @@ interface UpdateTokenRedeemedOpts {
 
 /** Redeems an unredeemed token: of two concurrent redemptions exactly one gets the row, the other gets undefined. */
 export const updateTokenRedeemed = async (ctx: DbContext, { id, singleUseToken, expiresAt }: UpdateTokenRedeemedOpts) => {
-  const [redeemed] = await ctx.var.db
+  const rows = await ctx.var.db
     .update(tokensTable)
     .set({ singleUseToken, redeemedAt: getIsoDate(), expiresAt })
     .where(and(eq(tokensTable.id, id), isNull(tokensTable.redeemedAt)))
     .returning(tokenColumns);
+  const redeemed = rows.at(0);
   return redeemed && addressed(redeemed);
 };
 
@@ -188,13 +190,15 @@ interface TokenByCookieOpts {
 
 /** The token a browser's cookie of `kind` names, in any state; undefined when the cookie names no row. */
 export const findTokenByCookie = async (ctx: DbContext, { kind, cookie }: TokenByCookieOpts) => {
-  const [token] = await ctx.var.db.select(tokenColumns).from(tokensTable).where(tokenByCookieWhere(kind, cookie)).limit(1);
+  const rows = await ctx.var.db.select(tokenColumns).from(tokensTable).where(tokenByCookieWhere(kind, cookie)).limit(1);
+  const token = rows.at(0);
   return token && addressed(token);
 };
 
 /** Deletes the token a browser's cookie of `kind` names; returns the deleted row, or undefined. */
 export const deleteTokenByCookie = async (ctx: DbContext, { kind, cookie }: TokenByCookieOpts) => {
-  const [spent] = await ctx.var.db.delete(tokensTable).where(tokenByCookieWhere(kind, cookie)).returning(tokenColumns);
+  const rows = await ctx.var.db.delete(tokensTable).where(tokenByCookieWhere(kind, cookie)).returning(tokenColumns);
+  const spent = rows.at(0);
   return spent && addressed(spent);
 };
 
@@ -210,7 +214,7 @@ interface DeleteSessionCodeTokenOpts {
  * A guess can match only this session's code, and a miss deletes nothing.
  */
 export const deleteSessionCodeToken = async (ctx: DbContext, { kind, sessionId, code }: DeleteSessionCodeTokenOpts) => {
-  const [spent] = await ctx.var.db
+  const rows = await ctx.var.db
     .delete(tokensTable)
     .where(
       and(
@@ -221,6 +225,7 @@ export const deleteSessionCodeToken = async (ctx: DbContext, { kind, sessionId, 
       ),
     )
     .returning(tokenColumns);
+  const spent = rows.at(0);
   return spent && addressed(spent);
 };
 
@@ -232,11 +237,12 @@ interface FindTokenBySingleUseOpts {
 
 /** The token with this id when the cookie holds its single-use value; undefined otherwise. */
 export const findTokenBySingleUse = async (ctx: DbContext, { id, cookie }: FindTokenBySingleUseOpts) => {
-  const [token] = await ctx.var.db
+  const rows = await ctx.var.db
     .select(tokenColumns)
     .from(tokensTable)
     .where(and(eq(tokensTable.id, id), eq(tokensTable.singleUseToken, hashToken(cookie))))
     .limit(1);
+  const token = rows.at(0);
   return token && addressed(token);
 };
 
@@ -303,15 +309,17 @@ const matchWhere = (spend: HandoffSpend) => {
 
 /** Reads the handoff token a raw value names, expired or not, and leaves it in place; undefined when none matches. */
 export const findHandoffToken = async (ctx: DbContext, opts: HandoffRef) => {
-  const [found] = await ctx.var.db.select(handoffColumns).from(tokensTable).where(handoffTokenWhere(opts)).limit(1);
+  const rows = await ctx.var.db.select(handoffColumns).from(tokensTable).where(handoffTokenWhere(opts)).limit(1);
+  const found = rows.at(0);
   return found && handedOff(found);
 };
 
 /** Deletes the handoff token a spend names, expired or not; of two concurrent requests, only one gets the row. */
 export const deleteHandoffToken = async (ctx: DbContext, spend: HandoffSpend) => {
-  const [spent] = await ctx.var.db
+  const rows = await ctx.var.db
     .delete(tokensTable)
     .where(and(handoffTokenWhere(spend), matchWhere(spend)))
     .returning(handoffColumns);
+  const spent = rows.at(0);
   return spent && handedOff(spent);
 };

@@ -152,7 +152,7 @@ export const useMemberUpdateMutation = () =>
 
       return context;
     },
-    onSuccess: async (updatedMembership, { channelId, channelType, path: { tenantId, organizationId } }, { toastMessage }) => {
+    onSuccess: async (updatedMembership, { channelId, channelType, body, path: { tenantId, organizationId } }, { toastMessage }) => {
       noteAnsweredMembership(updatedMembership.id);
       updateMyMembershipCache(updatedMembership);
       // A memberships read in flight may predate this write and overwrite it: a fresh read replaces the running one.
@@ -165,7 +165,7 @@ export const useMemberUpdateMutation = () =>
       patchMemberLists(similarKey, (members) => updateMembers(members, updatedMembership));
 
       // Role-filtered lists must refetch when the role changes
-      if (updatedMembership.role) {
+      if (body.role) {
         queryClient.invalidateQueries({
           queryKey: similarKey,
           predicate: ({ queryKey }) => queryKey.some((part) => typeof part === 'object' && part && 'role' in part && part.role),

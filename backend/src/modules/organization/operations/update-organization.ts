@@ -64,7 +64,10 @@ export async function updateOrganizationOp(ctx: ActorContext, id: string, rawInp
       }
 
       const updatedRecord = await updateOrganization(txCtx, { id: organization.id, values: { ...values, ...updateStamps(actorId) } });
-      if (!updatedRecord) requireNoWriteBetween(txCtx, 'organization', organization.id);
+      if (!updatedRecord) {
+        requireNoWriteBetween(txCtx, 'organization', organization.id);
+        throw new AppError(404, 'not_found', 'warn', { entityType: 'organization' });
+      }
       await dispatchMutation(txCtx, 'organization.updated', {
         before: [withOrganizationDefaults(organization)],
         after: [withOrganizationDefaults(updatedRecord)],

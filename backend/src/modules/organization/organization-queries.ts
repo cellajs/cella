@@ -22,14 +22,14 @@ import { searchFilter } from '#/utils/sql';
 
 /** The organization a tenant holds (organizations.tenant_id is unique); undefined before it is created. */
 export const findOrganizationByTenant = async (ctx: DbContext, { tenantId }: { tenantId: string }) => {
-  const [organization] = await ctx.var.db.select().from(organizationsTable).where(eq(organizationsTable.tenantId, tenantId)).limit(1);
-  return organization;
+  const rows = await ctx.var.db.select().from(organizationsTable).where(eq(organizationsTable.tenantId, tenantId)).limit(1);
+  return rows.at(0);
 };
 
 /** An organization by id in whichever tenant holds it, for a system route; undefined when none does. */
 export const findOrganizationById = async (ctx: DbContext, { id }: { id: string }) => {
-  const [organization] = await ctx.var.db.select().from(organizationsTable).where(eq(organizationsTable.id, id)).limit(1);
-  return organization;
+  const rows = await ctx.var.db.select().from(organizationsTable).where(eq(organizationsTable.id, id)).limit(1);
+  return rows.at(0);
 };
 
 /** How many organizations a tenant holds: 0 or 1, since `organizations.tenant_id` is unique. */
@@ -87,19 +87,19 @@ export const insertOrganizations = async (ctx: DbContext, { orgs }: { orgs: Inse
 /** Writes `values` in the request's tenant; undefined when no row matches the id and the request's preconditions. */
 export const updateOrganization = async (ctx: ActorContext, { id, values }: { id: string; values: Partial<InsertOrganizationModel> }) => {
   const { db, tenantId } = ctx.var;
-  const [updated] = await db
+  const rows = await db
     .update(organizationsTable)
     .set(values)
     .where(and(eq(organizationsTable.id, id), eq(organizationsTable.tenantId, tenantId), preconditionWhere(ctx, organizationsTable)))
     .returning();
-  return updated;
+  return rows.at(0);
 };
 
 /** Undefined when the organization is no draft, another call published it first, or the preconditions fail. */
 export const publishOrganization = async (ctx: UserContext, { id }: { id: string }) => {
   const { db, tenantId, user } = ctx.var;
   const at = getIsoDate();
-  const [published] = await db
+  const rows = await db
     .update(organizationsTable)
     .set({ publishedAt: at, ...updateStamps(user.id, at) })
     .where(
@@ -111,7 +111,7 @@ export const publishOrganization = async (ctx: UserContext, { id }: { id: string
       ),
     )
     .returning();
-  return published;
+  return rows.at(0);
 };
 
 interface FindListedOrganizationsOpts extends Pick<z.infer<typeof organizationListQuerySchema>['orderBy'], 'sort' | 'order'> {
