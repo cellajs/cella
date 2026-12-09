@@ -60,7 +60,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.4",
-    "@cellajs/cli": "^0.14.2",
+    "@cellajs/cli": "^0.14.3",
     "@vitest/coverage-v8": "^5.1.2",
     "cross-env": "^10.1.0",
     "knip": "^6.50.0",
