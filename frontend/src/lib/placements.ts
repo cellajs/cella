@@ -27,7 +27,7 @@ export interface PlacementDescriptor {
   requires?: PlacementGrant;
   /** Context-role pairs that may see this placement. A UI condition, never data authorization. */
   visibleTo?: ContextRole[];
-  /** Channel-stored config cannot hide a locked placement; the app's `surfaces` entry still can. */
+  /** Channel-stored config cannot hide a locked placement; the app's `arrangements` entry still can. */
   locked?: boolean;
 }
 

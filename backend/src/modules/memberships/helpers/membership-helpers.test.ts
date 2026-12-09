@@ -32,7 +32,7 @@ describe('resolveMenuParentRole', () => {
 
 describe('resolveOrganizationMembershipRole', () => {
   // The organization cannot declare `organizationRoles`: entity-hierarchy.test.ts covers a declared map.
-  it('throws for a channel without an organizationRoles map: explicit escalation is required', () => {
+  it('throws for a channel without an organizationRoles map: every role must name the organization role it brings along', () => {
     expect(() => resolveOrganizationMembershipRole('organization', mostPrivileged)).toThrow(/organizationRoles/);
   });
 });

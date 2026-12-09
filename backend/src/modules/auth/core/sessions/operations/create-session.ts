@@ -45,7 +45,7 @@ export const revokeExcessSessions = async (userId: string, { embedded = false }:
   await revokeSessions(dbCtx, { userId, sessionIds: excess.map(({ id }) => id), reason: 'session_cap', by: null });
 };
 
-/** Must run before `lastSignInAt` changes; a failure skips the new sign-in notice and never fails the sign-in. */
+/** Must run before `lastSignInAt` changes; a failure skips the new sign-in mail and never fails the sign-in. */
 const recordNewDevice = async (userId: string, deviceId: string): Promise<NewDevice | null> => {
   try {
     const { deviceIdHash, isNew } = await recordDevice(userId, deviceId);
@@ -53,7 +53,7 @@ const recordNewDevice = async (userId: string, deviceId: string): Promise<NewDev
     const previousSignInAt = (await findLastSignInAt(dbCtx, { userId })) ?? null;
     return { deviceIdHash, previousSignInAt };
   } catch (err) {
-    log.error('Failed to enroll device on sign-in', { userId, err });
+    log.error('Failed to record device on sign-in', { userId, err });
     return null;
   }
 };
@@ -137,7 +137,7 @@ interface StartSessionOpts {
   extras: SessionExtras;
 }
 
-/** Stores a session once a system admin passes the IP allow-list, then sends the sign-in notices. */
+/** Stores a session once a system admin passes the IP allow-list, then sends the sign-in mails. */
 const startSession = async (ctx: Context<Env>, user: UserModel, { strategy, kind, extras }: StartSessionOpts) => {
   const isSystemAdmin = !!(await findSystemRole(dbCtx, { userId: user.id, role: 'admin' }));
 

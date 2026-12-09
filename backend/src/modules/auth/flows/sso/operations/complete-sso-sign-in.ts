@@ -28,7 +28,7 @@ const dbCtx = { var: { db: baseDb } };
 export interface SsoSignIn {
   federation: Federation;
   claims: SsoClaims;
-  payload: RoundTrip;
+  roundTrip: RoundTrip;
 }
 
 /** A verified SSO sign-in, resolved against its connection. */
@@ -48,8 +48,8 @@ export interface SsoSignInFacts {
  * Completes a verified SSO sign-in, first checking that its connection serves and accepts the asserted institution.
  * @throws AppError 403 `sso_wrong_institution` when no serving connection of this federation accepts the institution.
  */
-export const completeSsoSignIn = async (ctx: Context<Env>, { federation, claims, payload }: SsoSignIn) => {
-  const { kind, redirectPath, connectionId } = payload;
+export const completeSsoSignIn = async (ctx: Context<Env>, { federation, claims, roundTrip }: SsoSignIn) => {
+  const { kind, redirectPath, connectionId } = roundTrip;
 
   const claimed = assertedInstitution(federation, claims);
   const connection = connectionId

@@ -12,7 +12,7 @@ interface RequireMaterializeWindowOpts {
 }
 
 /**
- * Refuses (409) a materialization whose merge lacks a server-origin row; the relay retries with a window holding it.
+ * Refuses (409) a materialization whose merge lacks an outside write; the relay retries with a window holding it.
  * Runs after the materializer's UPDATE takes the row lock: an earlier outside write is visible, and a later one waits.
  */
 export async function requireMaterializeWindow(ctx: DbContext, { entityType, rows }: RequireMaterializeWindowOpts): Promise<void> {

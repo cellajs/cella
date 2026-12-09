@@ -91,7 +91,7 @@ export const stampInvitationsMailed = async (ctx: DbContext, { ids, by }: { ids:
 
 interface FindPendingInvitationOpts {
   id: string;
-  /** Locks the row until the caller's transaction ends: a concurrent answer, decline or resend waits. */
+  /** Locks the row until the enclosing transaction ends: a concurrent answer, decline or resend waits. */
   forUpdate?: boolean;
 }
 
@@ -274,17 +274,17 @@ export const reissueInvitations = async (ctx: DbContext, { invitations, role, st
 };
 
 /**
- * Deletes invitations by id, their tokens with them; given `heldRole`, only while each still holds it.
- * @throws AppError 409 `write_conflict` when, given `heldRole`, one went or holds another: nothing is deleted.
+ * Deletes invitations by id, their tokens with them; given `checkedRole`, only while each still holds it.
+ * @throws AppError 409 `write_conflict` when, given `checkedRole`, one went or holds another: nothing is deleted.
  */
-export const deleteInvitations = async (ctx: DbContext, { ids, heldRole }: { ids: string[]; heldRole?: EntityRole }) => {
+export const deleteInvitations = async (ctx: DbContext, { ids, checkedRole }: { ids: string[]; checkedRole?: EntityRole }) => {
   if (!ids.length) return;
   await writeTransaction(ctx, async (txCtx) => {
     const deleted = await txCtx.var.db
       .delete(invitationsTable)
-      .where(and(inArray(invitationsTable.id, ids), heldRole === undefined ? undefined : eq(invitationsTable.role, heldRole)))
+      .where(and(inArray(invitationsTable.id, ids), checkedRole === undefined ? undefined : eq(invitationsTable.role, checkedRole)))
       .returning({ id: invitationsTable.id });
-    if (heldRole !== undefined && deleted.length < ids.length)
+    if (checkedRole !== undefined && deleted.length < ids.length)
       throw new AppError(409, 'write_conflict', 'warn', { meta: { resource: 'invitation' } });
   });
 };

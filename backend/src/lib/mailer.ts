@@ -116,7 +116,7 @@ async function sendBatch({ subject, html, versions, replyTo, htmlParams, headers
   });
 }
 
-/** A placeholder account's address ends in `.invalid`, which RFC 2606 reserves for names that resolve nowhere. */
+/** An anonymous account's address ends in `.invalid`, which RFC 2606 reserves for names that resolve nowhere. */
 const isUndeliverable = (email: string) => email.toLowerCase().endsWith('.invalid');
 
 /** Sends the app's mail through Brevo's transactional API. */
@@ -133,7 +133,7 @@ export const mailer = {
     recipients: TRecipient[],
     replyTo?: string,
   ): Promise<void> {
-    // A send to a placeholder address only bounces
+    // A send to an undeliverable address only bounces
     const deliverable = recipients.filter(({ email }) => !isUndeliverable(email));
     if (!deliverable.length) return;
 

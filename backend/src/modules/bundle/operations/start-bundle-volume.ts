@@ -75,7 +75,7 @@ async function writeStart(
   return updated;
 }
 
-/** A volume whose start the caller holds, with the bundle as the claim left it. */
+/** A volume whose start this request holds, with the bundle as the claim left it. */
 interface Claim {
   bundle: BundleModel;
   volume: number;
@@ -115,7 +115,7 @@ async function claimVolume(ctx: OrgContext, bundleId: string, { volume, files, t
       if (!attachment || !readable.has(attachment.id)) throw notFound();
       return { file, attachment };
     });
-    // A readable file no signed link reaches is left out and counted: the caller could read its row anyway.
+    // A readable file no signed URL reaches is left out and counted: the caller could read its row anyway.
     const resolved = readFiles
       .filter(({ file, attachment }) => isSignableFile(attachment, file.variant))
       .map(({ file, attachment }) => ({
@@ -193,7 +193,7 @@ async function releaseClaim(ctx: OrgContext, claim: Claim) {
  * @throws AppError 409 `bundle_state` for a volume another start holds or that is done.
  * @throws AppError 400 `invalid_request` for a refused path, a file named twice or a volume number out of range.
  * @throws AppError 400 `invalid_request` for a cap the request breaks, or a volume with no file and no text.
- * @throws AppError 503 `bundle_unavailable`, with `reason: 'packer_refused'` when Transloadit refuses the job.
+ * @throws AppError 503 `bundle_unavailable`, with `reason: 'packer_refused'` when Transloadit refuses the Assembly.
  */
 export async function startBundleVolumeOp(ctx: OrgContext, bundleId: string, input: StartVolumeInput) {
   const { volume, files, textCount, textBytes } = input;

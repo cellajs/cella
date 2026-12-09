@@ -34,7 +34,7 @@ export interface HomeChannel {
   entity: EntityModel<ChannelEntityType>;
 }
 
-/** A placement rule a create-body item breaks, with its path relative to the item. */
+/** A home rule a create-body item breaks, with its path relative to the item. */
 export interface HomeIssue {
   path: (string | number)[];
   /** The error type a client branches on, in the schema issue's `params: { type }` and in the thrown error. */
@@ -53,7 +53,7 @@ const hasId = (item: Record<string, unknown>, channelType: string) => {
   return typeof id === 'string' && id !== '';
 };
 
-/** Create-body placement fields, one per home below the organization; `validateHomeIds` refuses two ids. */
+/** Create-body home fields, one per home below the organization; `validateHomeIds` refuses two ids. */
 export const homeFieldsSchema = (entityType: ProductEntityType, { hierarchy = appHierarchy }: HierarchyOverrides = {}) => {
   const { levels, organizationIsHome } = homeLevels(entityType, hierarchy);
   const onlyHome = levels.length === 1 && !organizationIsHome;
@@ -87,10 +87,10 @@ export type RowWithHome = { id: string; organizationId: string; createdBy?: stri
 interface ResolveRowHomeOptions extends HierarchyOverrides {
   /** Refuses a row without a home id where the hierarchy would let it live in the organization. */
   requireChannel?: boolean;
-  /** For a bound row, its host row as the caller loaded it: the create check decides through the host. */
+  /** For a bound row, its host row as the calling code loaded it: the create check decides through the host. */
   host?: RowToCheck | null;
   /** Looks the home up; by default a home the actor cannot read answers the same 404 as a missing one. */
-  resolveHome?: (ctx: OrgContext, id: string, type: ChannelEntityType) => Promise<EntityModel<ChannelEntityType>>;
+  readHome?: (ctx: OrgContext, id: string, type: ChannelEntityType) => Promise<EntityModel<ChannelEntityType>>;
 }
 
 /** Reads the home without access scopes: the create check that follows applies them to the product type. */
@@ -114,7 +114,7 @@ export const resolveRowHome = async <T extends ProductEntityType>(
   entityType: T,
   input: Record<string, unknown>,
   row: RowWithHome,
-  { hierarchy = appHierarchy, requireChannel, host, resolveHome = resolveReadableHome }: ResolveRowHomeOptions = {},
+  { hierarchy = appHierarchy, requireChannel, host, readHome = resolveReadableHome }: ResolveRowHomeOptions = {},
 ): Promise<{ columns: ResolvedHome<T>; home: HomeChannel | null }> => {
   const issue = validateHomeIds(entityType, input, { hierarchy, requireChannel });
   if (issue) throw new AppError(400, issue.type, 'warn', { entityType, meta: { field: String(issue.path[0]) } });
@@ -123,7 +123,7 @@ export const resolveRowHome = async <T extends ProductEntityType>(
   const stamped: Record<string, string | null> = Object.fromEntries(ancestors.map((type) => [entityIdColumnKey(type), null]));
 
   const homeType = homeLevels(entityType, hierarchy).levels.find((type) => hasId(input, type));
-  const home = homeType ? { type: homeType, entity: await resolveHome(ctx, input[entityIdColumnKey(homeType)] as string, homeType) } : null;
+  const home = homeType ? { type: homeType, entity: await readHome(ctx, input[entityIdColumnKey(homeType)] as string, homeType) } : null;
   if (home) {
     const homeRow: Record<string, unknown> = home.entity;
     stamped[entityIdColumnKey(home.type)] = home.entity.id;

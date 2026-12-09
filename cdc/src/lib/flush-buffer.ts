@@ -1,20 +1,20 @@
 import { resourceLimits } from '../constants';
-import { log } from '../lib/pino';
 import type { PendingEntry } from '../types';
+import { log } from './pino';
 
 /**
  * Batches whole source transactions in commit order into flushes at least a window apart, or at once at the batch size.
- * A flush's position is acknowledged only after `processFlush` resolves.
- * A rejected flush acknowledges nothing: CDC reads the stream again from the last acknowledged position.
+ * A flush's position is acknowledged only after `recordAndHandOver` resolves.
+ * A failed flush acknowledges nothing: CDC reads the stream again from the last acknowledged position.
  */
 export class FlushBuffer {
-  /** Source transactions in commit order, each with its surviving changes, and security events, each alone. */
+  /** Source transactions in commit order, each with its kept changes, and security events, each alone. */
   private pending: PendingEntry[][] = [];
   private pendingCount = 0;
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   /** By `performance.now()`. */
   private lastFlushStart = Number.NEGATIVE_INFINITY;
-  /** True while `processFlush` runs: its end schedules what arrived meanwhile. */
+  /** True while `recordAndHandOver` runs: its end schedules what arrived meanwhile. */
   private recording = false;
   /** Settles when the last flush or `exclusive` run asked for has ended; they run in the order they are asked for. */
   private turn: Promise<void> = Promise.resolve();
@@ -22,7 +22,7 @@ export class FlushBuffer {
   private turns = 0;
   private closedByFailure = false;
 
-  private processFlush: (transactions: PendingEntry[][]) => Promise<void>;
+  private recordAndHandOver: (transactions: PendingEntry[][]) => Promise<void>;
   private acknowledge: (position: string) => Promise<void>;
   private windowMs: number;
   private batchSize: number;
@@ -38,23 +38,23 @@ export class FlushBuffer {
    * @param batchSize - Pending changes from which a flush starts at once and the caller is held.
    */
   constructor(
-    processFlush: (transactions: PendingEntry[][]) => Promise<void>,
+    recordAndHandOver: (transactions: PendingEntry[][]) => Promise<void>,
     acknowledge: (position: string) => Promise<void>,
     windowMs: number,
     batchSize: number = resourceLimits.buffers.flushBatchSize,
   ) {
-    this.processFlush = processFlush;
+    this.recordAndHandOver = recordAndHandOver;
     this.acknowledge = acknowledge;
     this.windowMs = windowMs;
     this.batchSize = batchSize;
   }
 
   /** At the batch size, resolves only after the flush: the wait holds back the replication stream. */
-  async enqueue(events: PendingEntry[]): Promise<void> {
-    if (events.length === 0 || this.closedByFailure) return;
+  async enqueue(entries: PendingEntry[]): Promise<void> {
+    if (entries.length === 0 || this.closedByFailure) return;
 
-    this.pending.push(events);
-    this.pendingCount += events.length;
+    this.pending.push(entries);
+    this.pendingCount += entries.length;
 
     if (this.pendingCount >= this.batchSize) {
       await this.flush();
@@ -87,16 +87,16 @@ export class FlushBuffer {
     if (this.pendingCount === 0 || this.closedByFailure) return;
 
     const transactions = this.pending;
-    const events = this.pendingCount;
+    const changeCount = this.pendingCount;
     this.pending = [];
     this.pendingCount = 0;
     this.lastFlushStart = performance.now();
     this.recording = true;
 
     try {
-      await this.processFlush(transactions);
+      await this.recordAndHandOver(transactions);
     } catch (error) {
-      this.fail(error, transactions[0][0].lsn, events);
+      this.fail(error, transactions[0][0].lsn, changeCount);
       return;
     } finally {
       this.recording = false;
@@ -132,13 +132,13 @@ export class FlushBuffer {
   /**
    * Closes the buffer and drops what is pending: the stream is read again from the last acknowledged position.
    * @param position - The position of the failed message, or of a failed flush's first change.
-   * @param events - How many changes the failed flush held.
+   * @param changeCount - How many changes the failed flush held.
    */
-  fail(error: unknown, position: string, events = 0): void {
+  fail(error: unknown, position: string, changeCount = 0): void {
     if (this.closedByFailure) return;
     this.closedByFailure = true;
     this.dropPending();
-    log.error('Flush failed: position not acknowledged, reading again from the last acknowledged one', { err: error, events, position });
+    log.error('Flush failed: position not acknowledged, reading again from the last acknowledged one', { err: error, changeCount, position });
     this.onFailed?.(error, position);
   }
 

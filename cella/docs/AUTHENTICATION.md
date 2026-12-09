@@ -30,9 +30,9 @@ The allowlist and rate limits read the address the outermost proxy in front of t
 
 ## Sign-up
 
-An account exists only once its inbox is proven. An account is identified by the proofs it holds, never by an address. Sign-up needs open registration or a standing invitation, checked at the start and at completion.
+An account exists only once its inbox is proven. An account is identified by the proofs it holds, never by an address. Sign-up needs open registration or a pending invitation, checked at the start and at completion.
 
-The account is created at the proof, with its address and its waiting invitations:
+The account is created at the proof, with its address and its pending invitations:
 
 - **Magic link.** The click on a link to an unknown address.
 - **Provider.** The same provider account signing in again, in the browser that opened a mail to its address.
@@ -43,7 +43,7 @@ Holding an invitation link proves nothing, since it can be forwarded:
 
 - **Provider sign-up.** It skips the mail only when the provider hosts the address, as Google hosts Gmail.
 - **Accepting.** The account holds the invited address, or opens a link mailed to that inbox for this account.
-- **Address stays off.** Accepting grants the membership and never adds the invited address to the account.
+- **Address stays off.** Accepting creates the membership and never adds the invited address to the account.
 - **One disclosure.** Accepting tells a signed-in link holder whether another account holds that one address.
 - **Landing.** An accept opens the channel joined, from the sign-in that accepts a followed link and from the Accept button alike.
 

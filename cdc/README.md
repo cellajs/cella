@@ -21,7 +21,7 @@ database work on.
 | **Record** | Write what a change leaves in the database: its activity as the audit row, its sequence value, the counters and the stamp on its row. |
 | **Acknowledge** | Tell the slot that everything up to a position is recorded. |
 | **Read again** | Stop reading without acknowledging and start again from the last acknowledged position. What is recorded already is not recorded twice. |
-| **Audience** | The rows of one product type in one channel: the same clients may read them. CDC sends the API one message per audience and action. |
+| **Audience** | The readers of one product type in one channel: the same clients may read all its rows. CDC sends the API one message per audience and action. |
 | **Books** | The numbers CDC keeps in `channel_counters`: the counts, the sequence counter and the frontiers. |
 | **WAL bound** | How much WAL the slot may keep behind CDC. Past it CDC reports unhealthy, and drops the slot when it is also stuck on a failure. |
 | **Lost case** | A state the WAL cannot repair: no slot, empty counters, a rebuild that was interrupted. It ends in a rebuild. |
@@ -63,7 +63,7 @@ CDC tracks the tables in the backend's entity and resource table maps and ignore
 
 ### Collect
 
-Collecting lets CDC record many small commits in one database transaction. CDC holds a source transaction until its commit. That lets it drop the noise a cascade makes: the child deletes that follow a deleted channel. What remains joins a flush. A transaction over the change limit leaves no activities, whoever wrote it: CDC discards it, names it in an incident and rebuilds the books.
+Collecting lets CDC record many small commits in one database transaction. CDC holds a source transaction until its commit. That lets it suppress the noise a cascade makes: the child deletes that follow a deleted channel. What remains joins a flush. A transaction over the change limit leaves no activities, whoever wrote it: CDC discards it, names it in an incident and rebuilds the books.
 
 ### Record
 
@@ -89,7 +89,7 @@ One WebSocket from CDC to the API carries every change, with entity row data. Ne
 - it checks a shared secret
 - it accepts one CDC process at a time
 
-When the API dies before it dispatched a message, a client learns of that change at its next catchup.
+When the API dies before it sent a message, a client learns of that change at its next catchup.
 
 ## Failure and recovery
 
@@ -111,8 +111,8 @@ Each row names its answers per level.
 
 | What fails | Core | Mid | Lost case |
 | --- | --- | --- | --- |
-| A flush fails, whatever the cause: a connection, a lock or statement timeout, a constraint, a send lost when the API left | | The service stops (`onFailed`) and the subscription loop reads again after a growing delay (`subscribeWithReconnect`) | Still failing at the WAL bound: the slot is dropped (`provisionReplicationSlot`) and the books rebuilt. A CDC process that crash-loops never drops it: each restart starts the failure over (`recordFailure`) |
-| A change can never be processed: refused or unparseable | | The same read again, held there, and unhealthy after a while (`stalled`) | The same drop at the WAL bound |
+| A flush fails, whatever the cause: a connection, a lock or statement timeout, a constraint, a send lost when the API left | | The replication client stops (`onFailed`) and the subscription loop reads again after a growing delay (`subscribeWithReconnect`) | Still failing at the WAL bound: the slot is dropped (`provisionReplicationSlot`) and the books rebuilt. A CDC process that crash-loops never drops it: each restart starts the failure over (`recordFailure`) |
+| A change can never be processed: refused or unparseable | | The same read again, held there, and unhealthy after a while (`stuck`) | The same drop at the WAL bound |
 | A source transaction over the limit, or one whose first change is the marker row a migration writes | | | Discarded as it arrives, nothing of it recorded; at its commit the books are rebuilt, every client refetches, and the incident names the transaction and its changes per table (`TransactionBuffer`, `rebuildBooks`) |
 | A subscription attempt fails: another CDC process holds the slot during a deploy, the connection is refused, the slot cannot be made, or it was made by hand before its publication | | The loop records the failure and tries again after the same delay (`recordFailure`) | The same drop at the WAL bound |
 | The slot lookup or the drop at the WAL bound fails | | The attempt subscribes without the check (`provisionReplicationSlot` answers `unknown`). Open finding, a second answer: a failed subscribe reads again | |
@@ -130,9 +130,9 @@ Each row names its answers per level.
 | A stream state protocol 1 never sends: a change outside a transaction, a BEGIN or COMMIT without its position, an update without its old row | | Refused (`TransactionBuffer`, `parseUpdate`), then read again | |
 | A logical message CDC cannot read: a context outside a transaction, a security event inside one or naming an organization outside its tenant, a body that is no JSON or does not parse | Dropped with a warning and counted in the health answer; the next change is recorded (`dropMessage`) | | |
 | A product row names no organization | | Its flush fails (`organizationOf`, `buildProductMessage`) | |
-| A channel delete cascades to its rows | The cascaded deletes are dropped and counted on the channel's delete (`isCascadedDelete`); clients hear `channel.deleted`, and the API ends the memberships nothing in the organization brings along any more (`endBroughtAlongMemberships`) | | A discarded transaction hands over no channel delete: the memberships its deletes brought along end at the organization's next channel delete |
+| A channel delete cascades to its rows | The cascaded deletes are suppressed and counted on the channel's delete (`isCascadedDelete`); clients hear `channel.deleted`, and the API ends the memberships nothing in the organization brings along any more (`endBroughtAlongMemberships`) | | A discarded transaction hands over no channel delete: the memberships its deletes brought along end at the organization's next channel delete |
 | CDC's own write comes back through the WAL, or an update changes no field | Changed fields come from the WAL without `stx`, `seq` and `path`, and an update of only `updatedAt` records nothing (`parseUpdate`). The embedding strip is recognized (`isReferenceStripWrite`) | | |
-| An embedded row is deleted while hosts reference it | Its id is stripped from the hosts (`stripEmbeddingReferences`) | | None for a row deleted by its channel's cascade: it is dropped before the strip (`isCascadedDelete`), and a host outside that channel keeps its id |
+| An embedded row is deleted while hosts reference it | Its id is stripped from the hosts (`stripEmbeddingReferences`) | | None for a row deleted by its channel's cascade: it is suppressed before the strip (`isCascadedDelete`), and a host outside that channel keeps its id |
 | A column a migration just added reaches a CDC process of the previous release | Its key is converted without the schema (`convertRowKeys`) | | |
 | The WAL moves on while CDC has nothing to record | CDC acknowledges the keepalive position (`acknowledgeIdlePosition`) | | |
 | A flush outlasts the server's `wal_sender_timeout` | The status timer repeats the last acknowledgement (`createReplicationClient`) | | |

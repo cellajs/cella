@@ -23,7 +23,7 @@ const routedPath = (request: Request) => {
 
 /**
  * A base app with global middlewares, health, not-found and error handling; `ctx.req.path` is the routed path.
- * A worker folded into the API process builds its own base app: a Hono app takes no routes after its first request.
+ * A service folded into the API process builds its own base app: a Hono app takes no routes after its first request.
  */
 export function createBaseApp() {
   const app = new OpenAPIHono<Env>({ defaultHook, getPath: routedPath });

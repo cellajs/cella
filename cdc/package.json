@@ -1,7 +1,7 @@
 {
   "name": "cdc",
   "version": "0.0.1",
-  "description": "PostgreSQL logical-replication worker for activity and sync events",
+  "description": "PostgreSQL logical replication into activities and sync changes",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

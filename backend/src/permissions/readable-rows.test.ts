@@ -55,7 +55,7 @@ interface ChannelRow {
   chain: Record<string, string>;
 }
 
-/** Each placement of a `channelType` row in two organizations, published and draft, written by `actor` and `other`. */
+/** Each ancestor chain of a `channelType` row in two organizations, published and draft, written by `actor` and `other`. */
 const rowsOf = (setKey: string, hierarchy: EntityHierarchy, channelType: string): ChannelRow[] => {
   const below = hierarchy.getOrderedAncestors(channelType).filter((level) => level !== 'organization');
   const chains: Record<string, string>[] =

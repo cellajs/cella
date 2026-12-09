@@ -10,8 +10,8 @@ import { type CompactionResult, compactDocument } from './compaction';
 /** What this relay keeps in memory for a document while editors are connected and until its finish. */
 export interface CollabSession {
   /** Read from the entity row; compaction, materialize and finish act in it as the system, never as a joiner. */
-  scope: YjsDocRef;
-  clients: Set<WebSocket>;
+  doc: YjsDocRef;
+  sockets: Set<WebSocket>;
   /**
    * Frames held for sockets awaiting their handshake answer, sent right after it: a client drops sync frames sent
    * before the answer, and an update committed after the answer's read is in no part of it.
@@ -23,7 +23,7 @@ export interface CollabSession {
   chain: Promise<unknown>;
   /** The row's generation at the first handshake, null before; a row gone or reseeded since ends the session. */
   generation: string | null;
-  /** Log row ids the sockets hold (appended, relayed or loaded); any other row is relayed once, by `relayUnseen`. */
+  /** Log row ids the sockets hold (appended, relayed or loaded); any other row is relayed once, by `catchUp`. */
   seen: Set<number>;
   /** A catch-up queued on the document lock; a later call joins it, because the queued catch-up has not read yet. */
   queuedCatchUp?: Promise<void>;
@@ -59,7 +59,7 @@ export function getSessionCount(): number {
 export function getJoinedSocketCount(): number {
   let count = 0;
   for (const session of collabSessions.values()) {
-    count += session.clients.size;
+    count += session.sockets.size;
   }
   return count;
 }
@@ -77,27 +77,27 @@ export function withDocumentLock<T>(collab: CollabSession, fn: () => Promise<T>)
 let onUnseenRow: (collab: CollabSession) => void = () => undefined;
 
 /** Set by collab/relay.ts, which imports this module: an import back would be a cycle. */
-export function setUnseenRowHandler(handler: (collab: CollabSession) => void): void {
+export function setCatchUpHandler(handler: (collab: CollabSession) => void): void {
   onUnseenRow = handler;
 }
 
-/** A row gone after the first load was retired; an unrelayed newest log row means a missed notification. */
+/** A row gone after the first load was retired; an unrelayed newest log row means a missed notice. */
 function stampLive(collab: CollabSession): void {
   const loaded = collab.generation !== null;
-  stampDocumentLive(collab.scope).then(
+  stampDocumentLive(collab.doc).then(
     ({ exists, lastLogId }) => {
       if (!exists && loaded) endCollab(collab);
       else if (loaded && lastLogId !== null && !collab.seen.has(lastLogId)) onUnseenRow(collab);
     },
-    (err) => log.warn(`Marking ${docKey(collab.scope)} live failed`, { err }),
+    (err) => log.warn(`Marking ${docKey(collab.doc)} live failed`, { err }),
   );
 }
 
 /** Stamps the row live now and periodically: no relay's sweep takes an idle session's document for an orphan. */
-function openCollab(scope: YjsDocRef, clients: WebSocket[]): CollabSession {
+function openCollab(doc: YjsDocRef, sockets: WebSocket[]): CollabSession {
   const collab: CollabSession = {
-    scope,
-    clients: new Set(clients),
+    doc,
+    sockets: new Set(sockets),
     handshakes: new Map(),
     awarenessHolders: new Map(),
     chain: Promise.resolve(),
@@ -107,26 +107,26 @@ function openCollab(scope: YjsDocRef, clients: WebSocket[]): CollabSession {
     // A session never keeps the process alive at shutdown.
     liveTimer: setInterval(() => stampLive(collab), yjsLiveStampMs).unref(),
   };
-  collabSessions.set(docKey(scope), collab);
+  collabSessions.set(docKey(doc), collab);
   stampLive(collab);
   return collab;
 }
 
-/** Adds an authorized socket to the session; every joiner brings the same `scope`, read from the entity row. */
-export function joinCollab(scope: YjsDocRef, ws: WebSocket): CollabSession {
-  const collab = collabSessions.get(docKey(scope));
-  if (!collab) return openCollab(scope, [ws]);
+/** Adds an authorized socket to the session; every joiner brings the same `doc`, read from the entity row. */
+export function joinCollab(doc: YjsDocRef, ws: WebSocket): CollabSession {
+  const collab = collabSessions.get(docKey(doc));
+  if (!collab) return openCollab(doc, [ws]);
 
   if (collab.finishTimer) {
     clearTimeout(collab.finishTimer);
     collab.finishTimer = undefined;
   }
-  collab.clients.add(ws);
+  collab.sockets.add(ws);
   return collab;
 }
 
 function dropCollab(collab: CollabSession): void {
-  const key = docKey(collab.scope);
+  const key = docKey(collab.doc);
   clearTimeout(collab.finishTimer);
   clearTimeout(collab.compactTimer);
   clearInterval(collab.liveTimer);
@@ -144,33 +144,33 @@ export type EndReason = 'retired' | 'reseeded';
  * The session leaves the map at once: no later task of it reaches a newer session.
  */
 export function endCollab(collab: CollabSession, reason: EndReason = 'retired'): void {
-  const key = docKey(collab.scope);
+  const key = docKey(collab.doc);
   if (collabSessions.get(key) !== collab) return;
   dropCollab(collab);
   log.info(`Document ${key} was ${reason}: ending its session`);
-  for (const ws of collab.clients) ws.close(1013, `Document ${reason}`);
+  for (const ws of collab.sockets) ws.close(1013, `Document ${reason}`);
 }
 
-/** A socket joined (`joined`), the log is not written (`retry`), or the log is written or gone (`done`). */
+/** A socket joined (`joined`), the log is not saved (`retry`), or it is saved or gone (`done`). */
 type FinishResult = 'joined' | 'retry' | 'done';
 
 /** A socket joined since the finish started: it is still in the session, or its leave armed a newer finish. */
 function joinedSince(collab: CollabSession): boolean {
-  return collab.clients.size > 0 || collab.finishTimer !== undefined;
+  return collab.sockets.size > 0 || collab.finishTimer !== undefined;
 }
 
 /**
- * Compacts the log of a session no socket holds, under the document lock; an unwritten log keeps its rows.
+ * Compacts the log of a session no socket holds, under the document lock; an unsaved log keeps its rows.
  * The document row stays until the entity is gone: a returning client merges into the same history.
  */
 async function finishCollab(collab: CollabSession): Promise<FinishResult> {
-  const key = docKey(collab.scope);
+  const key = docKey(collab.doc);
   const outcome = await withDocumentLock(collab, async (): Promise<FinishResult> => {
     if (joinedSince(collab)) return 'joined';
 
     let result: CompactionResult;
     try {
-      result = await compactDocument(collab.scope, collab.generation, { written: () => recordRefusal(collab, 'ok') });
+      result = await compactDocument(collab.doc, collab.generation, { saved: () => recordRefusal(collab, 'ok') });
     } catch (err) {
       log.error(`Final compaction failed for ${key}`, { err });
       result = 'retry';
@@ -181,7 +181,7 @@ async function finishCollab(collab: CollabSession): Promise<FinishResult> {
     if (result === 'retry' || result === 'too-large' || result === 'too-deep') return 'retry';
     if (result === 'gone') {
       try {
-        await retireDocument(collab.scope);
+        await retireDocument(collab.doc);
       } catch (err) {
         log.error(`Failed to delete the rows of ${key}`, { err });
       }
@@ -192,9 +192,9 @@ async function finishCollab(collab: CollabSession): Promise<FinishResult> {
 }
 
 /** Finishes an orphan's log in a socketless session; a socket that joins meanwhile joins and keeps that session. */
-export async function finishOrphan(scope: YjsDocRef): Promise<FinishResult> {
-  if (getCollab(scope)) return 'joined';
-  const collab = openCollab(scope, []);
+export async function finishOrphan(doc: YjsDocRef): Promise<FinishResult> {
+  if (getCollab(doc)) return 'joined';
+  const collab = openCollab(doc, []);
   const outcome = await finishCollab(collab);
   if (outcome !== 'joined') dropCollab(collab);
   return outcome;
@@ -214,18 +214,18 @@ export function leaveCollab(doc: YjsDocKey, ws: WebSocket): ReleasedClient[] {
   const key = docKey(doc);
   const collab = collabSessions.get(key);
   // A socket that never joined the session in the map, or left it already, changes nothing.
-  if (!collab?.clients.delete(ws)) return [];
+  if (!collab?.sockets.delete(ws)) return [];
   const released: ReleasedClient[] = [];
-  for (const [clientId, owner] of collab.awarenessHolders) {
-    if (owner.ws !== ws) continue;
+  for (const [clientId, holder] of collab.awarenessHolders) {
+    if (holder.ws !== ws) continue;
     collab.awarenessHolders.delete(clientId);
-    released.push({ clientId, clock: owner.clock });
+    released.push({ clientId, clock: holder.clock });
   }
-  if (collab.clients.size > 0) return released;
+  if (collab.sockets.size > 0) return released;
 
   const finishIdle = async () => {
     collab.finishTimer = undefined;
-    if (collabSessions.get(key) !== collab || collab.clients.size > 0) return;
+    if (collabSessions.get(key) !== collab || collab.sockets.size > 0) return;
     if (collab.compactTimer) {
       clearTimeout(collab.compactTimer);
       collab.compactTimer = undefined;
@@ -234,7 +234,7 @@ export function leaveCollab(doc: YjsDocKey, ws: WebSocket): ReleasedClient[] {
 
     const outcome = await finishCollab(collab);
     if (outcome === 'joined') return;
-    if (outcome === 'retry') log.warn(`Log of ${key} not written at finish: keeping it for the next session or the sweep`);
+    if (outcome === 'retry') log.warn(`Log of ${key} not saved at finish: keeping it for the next session or the sweep`);
     dropCollab(collab);
   };
 
@@ -244,7 +244,7 @@ export function leaveCollab(doc: YjsDocKey, ws: WebSocket): ReleasedClient[] {
 
 function heldClientCount(collab: CollabSession, ws: WebSocket): number {
   let held = 0;
-  for (const owner of collab.awarenessHolders.values()) if (owner.ws === ws) held++;
+  for (const holder of collab.awarenessHolders.values()) if (holder.ws === ws) held++;
   return held;
 }
 
@@ -259,20 +259,20 @@ export function claimAwarenessClient(
   userId: string,
   entry: { clientId: number; clock: number; state: string },
 ): 'relay' | 'drop' | 'refuse' {
-  const owner = collab.awarenessHolders.get(entry.clientId);
-  if (owner && owner.userId !== userId) return 'drop';
+  const holder = collab.awarenessHolders.get(entry.clientId);
+  if (holder && holder.userId !== userId) return 'drop';
   if (entry.state === 'null') {
-    if (owner?.ws === ws) collab.awarenessHolders.delete(entry.clientId);
+    if (holder?.ws === ws) collab.awarenessHolders.delete(entry.clientId);
     return 'relay';
   }
-  if (owner && owner.ws !== ws && entry.clock <= owner.clock) return 'drop';
-  if (owner?.ws !== ws && heldClientCount(collab, ws) < yjsAwarenessMaxClients) {
+  if (holder && holder.ws !== ws && entry.clock <= holder.clock) return 'drop';
+  if (holder?.ws !== ws && heldClientCount(collab, ws) < yjsAwarenessMaxClients) {
     collab.awarenessHolders.set(entry.clientId, { ws, userId, clock: entry.clock, state: entry.state });
     return 'relay';
   }
   // Past the cap a free client is refused; a client this user's sockets already hold keeps its holder.
-  if (!owner) return 'refuse';
-  if (entry.clock >= owner.clock) Object.assign(owner, { clock: entry.clock, state: entry.state });
+  if (!holder) return 'refuse';
+  if (entry.clock >= holder.clock) Object.assign(holder, { clock: entry.clock, state: entry.state });
   return 'relay';
 }
 
@@ -286,7 +286,7 @@ export function encodeRefusal(refusal: YjsRefusal | null): Uint8Array {
   });
 }
 
-/** Stores a compaction's verdict; a refusal holds until a window is written or nothing is left to write. */
+/** Stores the refusal a compaction learned, or clears it; a refusal holds until a window is saved or nothing is left to save. */
 export function recordRefusal(collab: CollabSession, result: CompactionResult): void {
   const refusal = result === 'too-large' || result === 'too-deep' ? result : result === 'ok' || result === 'empty' ? null : collab.refusal;
   if (refusal === collab.refusal) return;
@@ -296,15 +296,15 @@ export function recordRefusal(collab: CollabSession, result: CompactionResult): 
 
 /** Sends a frame to every open socket but `exclude`; a slow socket is closed, and its client reconnects and reloads. */
 export function broadcastToCollab(collab: CollabSession, message: Uint8Array, exclude?: WebSocket): void {
-  for (const client of collab.clients) {
-    if (client === exclude || client.readyState !== client.OPEN) continue;
-    if (client.bufferedAmount > yjsMaxBufferedBytes) {
-      client.close(1013, 'Too slow');
+  for (const socket of collab.sockets) {
+    if (socket === exclude || socket.readyState !== socket.OPEN) continue;
+    if (socket.bufferedAmount > yjsMaxBufferedBytes) {
+      socket.close(1013, 'Too slow');
       continue;
     }
     // Only sync frames wait for the handshake answer: awareness keeps a joining client from timing out a slow load.
-    const held = message[0] === yjsMessageTypes.Sync ? collab.handshakes.get(client) : undefined;
+    const held = message[0] === yjsMessageTypes.Sync ? collab.handshakes.get(socket) : undefined;
     if (held) held.push(message);
-    else client.send(message);
+    else socket.send(message);
   }
 }

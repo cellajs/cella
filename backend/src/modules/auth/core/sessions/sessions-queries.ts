@@ -6,8 +6,8 @@ import {
   type InsertSessionModel,
   type SessionKind,
   type SessionRevocationReason,
+  servedSessionColumns,
   sessionFactColumns,
-  sessionSafeColumns,
   sessionsTable,
 } from '#/modules/auth/core/sessions/sessions-db';
 import { countingFactorMethods } from '#/modules/auth/core/step-up/helpers/step-up';
@@ -22,7 +22,7 @@ import { getIsoDate } from '#/utils/iso-date';
 import { pick } from '#/utils/pick';
 
 /** A session neither revoked nor expired at `now`, an ISO timestamp. */
-export const liveSession = (now: string) => and(isNull(sessionsTable.revokedAt), gt(sessionsTable.expiresAt, now));
+export const liveSessionWhere = (now: string) => and(isNull(sessionsTable.revokedAt), gt(sessionsTable.expiresAt, now));
 
 interface FindLiveSessionsHeldByUserOpts {
   userId: string;
@@ -42,7 +42,7 @@ export const findLiveSessionsHeldByUser = async (ctx: DbContext, { userId, embed
     .where(
       and(
         eq(sessionsTable.userId, userId),
-        liveSession(getIsoDate()),
+        liveSessionWhere(getIsoDate()),
         embedded ? isNotNull(sessionsTable.browserKeyHash) : isNull(sessionsTable.browserKeyHash),
         deviceIdHash ? eq(sessionsTable.deviceIdHash, deviceIdHash) : undefined,
       ),
@@ -52,7 +52,7 @@ export const findLiveSessionsHeldByUser = async (ctx: DbContext, { userId, embed
 
 /** The user's sessions newest first, secret stripped, expired and revoked ones included. */
 export const findUserSessions = async (ctx: DbContext, { userId }: { userId: string }) =>
-  ctx.var.db.select(sessionSafeColumns).from(sessionsTable).where(eq(sessionsTable.userId, userId)).orderBy(desc(sessionsTable.createdAt));
+  ctx.var.db.select(servedSessionColumns).from(sessionsTable).where(eq(sessionsTable.userId, userId)).orderBy(desc(sessionsTable.createdAt));
 
 interface FindSessionBySecretOpts {
   /** The hash of the session token, the only form the database stores. */
@@ -99,7 +99,7 @@ export const findLiveSession = async (ctx: DbContext, { id }: { id: string }) =>
   const [live] = await ctx.var.db
     .select({ id: sessionsTable.id })
     .from(sessionsTable)
-    .where(and(eq(sessionsTable.id, id), liveSession(getIsoDate())))
+    .where(and(eq(sessionsTable.id, id), liveSessionWhere(getIsoDate())))
     .limit(1);
   return live;
 };
@@ -133,8 +133,8 @@ export const updateSessionsRevoked = async (ctx: DbContext, { match, revokedBy, 
   return ctx.var.db
     .update(sessionsTable)
     .set({ revokedAt: now, revokedBy, revocationReason })
-    .where(and(liveSession(now), matched))
-    .returning(sessionSafeColumns);
+    .where(and(liveSessionWhere(now), matched))
+    .returning(servedSessionColumns);
 };
 
 interface GetStepUpFactsOpts {
@@ -185,7 +185,7 @@ export const updateSessionSteppedUp = async (ctx: DbContext, { id, userId, via, 
   const [stamped] = await ctx.var.db
     .update(sessionsTable)
     .set({ steppedUpAt: now, steppedUpVia: via, steppedUpSecretHash: secretHash })
-    .where(and(eq(sessionsTable.id, id), eq(sessionsTable.userId, userId), liveSession(now)))
+    .where(and(eq(sessionsTable.id, id), eq(sessionsTable.userId, userId), liveSessionWhere(now)))
     .returning({ id: sessionsTable.id });
   return stamped;
 };

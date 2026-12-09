@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { cdcSlotName, resourceLimits } from '../constants';
-import { cdcDb } from '../lib/db';
-import { log } from '../lib/pino';
+import { cdcDb } from './db';
+import { log } from './pino';
 
 const bucketMs = 10_000;
 /** Buckets in the rolling window: a minute. */
@@ -12,9 +12,9 @@ const { walLagWarnBytes, walLagUnhealthyBytes } = resourceLimits.health;
 
 interface Bucket {
   startMs: number;
-  eventCount: number;
+  changeCount: number;
   processingDurations: number[];
-  batchSizes: number[];
+  flushSizes: number[];
 }
 
 function percentile(sorted: number[], p: number): number {
@@ -42,53 +42,55 @@ class Metrics {
     const last = this.buckets[this.buckets.length - 1];
     if (last && now - last.startMs < bucketMs) return last;
 
-    const bucket: Bucket = { startMs: now, eventCount: 0, processingDurations: [], batchSizes: [] };
+    const bucket: Bucket = { startMs: now, changeCount: 0, processingDurations: [], flushSizes: [] };
     this.buckets.push(bucket);
     while (this.buckets.length > bucketCount) this.buckets.shift();
     return bucket;
   }
 
-  recordProcessing(eventCount: number, durationMs: number): void {
+  countFlush(changeCount: number, durationMs: number): void {
     const bucket = this.currentBucket();
-    bucket.eventCount += eventCount;
+    bucket.changeCount += changeCount;
     bucket.processingDurations.push(durationMs);
-    bucket.batchSizes.push(eventCount);
+    bucket.flushSizes.push(changeCount);
   }
 
   getSnapshot(): MetricsSnapshot {
     const allProcessing: number[] = [];
-    const allBatchSizes: number[] = [];
-    let totalEvents = 0;
+    const allFlushSizes: number[] = [];
+    let totalChanges = 0;
     let windowMs = 0;
 
     const cutoff = Date.now() - bucketCount * bucketMs;
     for (const bucket of this.buckets) {
       if (bucket.startMs < cutoff) continue;
-      totalEvents += bucket.eventCount;
+      totalChanges += bucket.changeCount;
       allProcessing.push(...bucket.processingDurations);
-      allBatchSizes.push(...bucket.batchSizes);
+      allFlushSizes.push(...bucket.flushSizes);
       windowMs = Math.max(windowMs, Date.now() - bucket.startMs);
     }
 
     const sortedProc = allProcessing.slice().sort((a, b) => a - b);
-    const sortedBatch = allBatchSizes.slice().sort((a, b) => a - b);
+    const sortedFlushSizes = allFlushSizes.slice().sort((a, b) => a - b);
     const windowSec = Math.max(1, windowMs / 1000);
 
-    const avgBatchSize = sortedBatch.length ? Math.round((sortedBatch.reduce((sum, size) => sum + size, 0) / sortedBatch.length) * 10) / 10 : 0;
+    const avgFlushSize = sortedFlushSizes.length
+      ? Math.round((sortedFlushSizes.reduce((sum, size) => sum + size, 0) / sortedFlushSizes.length) * 10) / 10
+      : 0;
 
     return {
       windowSeconds: Math.round(windowSec),
-      eventsProcessed: totalEvents,
-      throughput: Math.round((totalEvents / windowSec) * 10) / 10,
+      changesRecorded: totalChanges,
+      throughput: Math.round((totalChanges / windowSec) * 10) / 10,
       processingLatency: {
         avg: sortedProc.length ? Math.round((sortedProc.reduce((sum, duration) => sum + duration, 0) / sortedProc.length) * 10) / 10 : 0,
         p50: Math.round(percentile(sortedProc, 50) * 10) / 10,
         p95: Math.round(percentile(sortedProc, 95) * 10) / 10,
         p99: Math.round(percentile(sortedProc, 99) * 10) / 10,
       },
-      batchSize: {
-        avg: avgBatchSize,
-        max: sortedBatch.length ? sortedBatch[sortedBatch.length - 1] : 0,
+      flushSize: {
+        avg: avgFlushSize,
+        max: sortedFlushSizes.length ? sortedFlushSizes[sortedFlushSizes.length - 1] : 0,
       },
       droppedMessages: this.droppedMessages,
     };
@@ -106,7 +108,7 @@ class Metrics {
     this.lagInterval = null;
   }
 
-  /** Logs once per threshold crossing: health reports the lag itself on every push. */
+  /** Logs once per threshold crossing: health reports the lag itself in every report. */
   private logLagThresholds(lagBytes: number): void {
     if (lagBytes < walLagWarnBytes) {
       this.hasWarned = false;
@@ -116,12 +118,12 @@ class Metrics {
 
     if (!this.hasWarned) {
       this.hasWarned = true;
-      log.warn('Slot lag is high: the worker is far behind', { lagBytes, warnThreshold: walLagWarnBytes, unhealthyThreshold: walLagUnhealthyBytes });
+      log.warn('Slot lag is high: CDC is far behind', { lagBytes, warnThreshold: walLagWarnBytes, unhealthyThreshold: walLagUnhealthyBytes });
     }
 
     if (lagBytes >= walLagUnhealthyBytes && !this.hasGoneUnhealthy) {
       this.hasGoneUnhealthy = true;
-      log.error('Slot lag passed its limit: the worker reports unhealthy', { lagBytes, unhealthyThreshold: walLagUnhealthyBytes });
+      log.error('Slot lag passed its limit: CDC reports unhealthy', { lagBytes, unhealthyThreshold: walLagUnhealthyBytes });
     }
   }
 
@@ -154,10 +156,10 @@ class Metrics {
 /** CDC's last minute of flushes; the bench reads `throughput` and `processingLatency.p95`. */
 export interface MetricsSnapshot {
   windowSeconds: number;
-  eventsProcessed: number;
+  changesRecorded: number;
   throughput: number;
   processingLatency: { avg: number; p50: number; p95: number; p99: number };
-  batchSize: { avg: number; max: number };
+  flushSize: { avg: number; max: number };
   /** Since the process started, not in the window. */
   droppedMessages: number;
 }

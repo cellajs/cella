@@ -10,7 +10,7 @@ import {
 import { generatePasskeyChallenge, generateStepUpPasskeyChallenge } from 'sdk';
 import { appConfig } from 'shared';
 import { passkeyAlgorithms } from 'shared/passkeys';
-import type { PasskeyChallengeBody, PasskeyCredential, PasskeyVerifyKind } from '~/modules/auth/types';
+import type { PasskeyChallengeBody, PasskeyCredential, PasskeyVerifyPurpose } from '~/modules/auth/types';
 import { getCurrentUser } from '~/modules/user/user-store';
 
 // The backend verifies this same host: a passkey never crosses hosts.
@@ -31,7 +31,7 @@ export const isConditionalMediationAvailable = (): Promise<boolean> => browserSu
 
 /** Passkey autofill: the passkey the user picks names the account. */
 export const startConditionalMediation = async (onCredential: (data: ConditionalMediationResult) => void, signal: AbortSignal) => {
-  const { challenge } = await getChallenge({ kind: 'authentication' });
+  const { challenge } = await getChallenge({ purpose: 'authentication' });
 
   // The ceremony is managed by @simplewebauthn's singleton abort service; forward external aborts
   signal.addEventListener('abort', () => WebAuthnAbortService.cancelCeremony(), { once: true });
@@ -42,14 +42,14 @@ export const startConditionalMediation = async (onCredential: (data: Conditional
     verifyBrowserAutofillInput: false,
   });
 
-  onCredential({ assertion, kind: 'authentication' });
+  onCredential({ assertion, purpose: 'authentication' });
 };
 
-export type ConditionalMediationResult = { assertion: AuthenticationResponseJSON; kind: 'authentication' };
+export type ConditionalMediationResult = { assertion: AuthenticationResponseJSON; purpose: 'authentication' };
 
 export const getPasskeyRegistrationCredential = async () => {
   // The user's passkeys, so an authenticator that holds one already refuses to register a second.
-  const { challenge, credentials } = await getChallenge({ kind: 'registration' });
+  const { challenge, credentials } = await getChallenge({ purpose: 'registration' });
 
   const userHandle = bufferToBase64URLString(crypto.getRandomValues(new Uint8Array(20)).buffer);
 
@@ -79,12 +79,12 @@ export const getPasskeyRegistrationCredential = async () => {
 };
 
 /** Only an MFA challenge lists the account's passkeys; otherwise the browser offers its discoverable ones. */
-export const getPasskeyVerifyCredential = async ({ kind }: { kind: PasskeyVerifyKind }) => {
-  const { challenge, credentials } = await getChallenge({ kind });
+export const getPasskeyVerifyCredential = async ({ purpose }: { purpose: PasskeyVerifyPurpose }) => {
+  const { challenge, credentials } = await getChallenge({ purpose });
 
   const assertion = await startAuthentication({ optionsJSON: requestOptions(challenge, credentials) });
 
-  return { assertion, kind };
+  return { assertion, purpose };
 };
 
 /** The step-up challenge is bound to the signed-in account. */

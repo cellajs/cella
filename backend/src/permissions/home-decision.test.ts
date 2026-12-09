@@ -63,7 +63,7 @@ const cleoKey = (scopes: string[]) => ({ ...cleo, var: { ...cleo.var, actor: { .
 const stored = { id: 'task-1', organizationId: org, projectId: p1, createdBy: 'cleo' };
 
 /** A move places the row as a create would: what decides is the destination, never the home the row leaves. */
-describe('the placement a create and a move take', () => {
+describe('the home a create and a move take', () => {
   it('refuses a move into a project the caller reads without a create grant', async () => {
     await expect(resolveRowHome(cleo, task, { projectId: p2 }, stored, { hierarchy })).rejects.toMatchObject({ status: 403, type: 'forbidden' });
   });

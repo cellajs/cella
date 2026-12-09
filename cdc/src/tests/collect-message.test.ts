@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Mocks must precede the import of the module under test.
-vi.mock('../pipeline/process-flush', () => ({ processFlush: vi.fn() }));
+vi.mock('../pipeline/record-flush', () => ({ recordAndHandOver: vi.fn() }));
 vi.mock('../pipeline/verify', () => ({ rebuildBooks: vi.fn(async () => {}) }));
 
 vi.mock('../pipeline/parse-message', () => ({
@@ -28,16 +28,16 @@ vi.mock('../pipeline/parse-message', () => ({
 
 import { activityContextPrefix, securityEventPrefix } from 'shared/sync/replication';
 import { resourceLimits } from '../constants';
+import { metrics } from '../lib/cdc-metrics';
+import { fence } from '../lib/fence';
 import { log } from '../lib/pino';
-import { collectMessage, flushHasFailed, resetBuffers } from '../pipeline/handle-message';
-import { metrics } from '../services/cdc-metrics';
-import { fence } from '../services/fence';
-import { replicationState } from '../services/replication-state';
+import { replicationState } from '../lib/replication-state';
+import { collectMessage, flushHasFailed, resetBuffers } from '../pipeline/collect-message';
 import { dmlMessage } from './factories';
 
 const { parseMessage } = await import('../pipeline/parse-message');
 const mocked = vi.mocked(parseMessage);
-const { processFlush } = await import('../pipeline/process-flush');
+const { recordAndHandOver } = await import('../pipeline/record-flush');
 const { rebuildBooks } = await import('../pipeline/verify');
 
 const mockDmlMessage = (tag: 'insert' | 'update' | 'delete', id: string) => dmlMessage(tag, 'tasks', { id });
@@ -45,10 +45,10 @@ const mockDmlMessage = (tag: 'insert' | 'update' | 'delete', id: string) => dmlM
 const begin = (commitLsn: string) => collectMessage(commitLsn, { tag: 'begin', xid: 7, commitLsn, commitTime: BigInt(0) });
 const commit = (commitEndLsn: string) => collectMessage(commitEndLsn, { tag: 'commit', commitEndLsn } as never);
 
-/** A service that takes every acknowledgement, as an open subscription does. */
+/** A replication client that takes every acknowledgement, as an open subscription does. */
 const serviceWith = (acknowledge = vi.fn(async () => true)) => {
   const stop = vi.fn(async () => {});
-  replicationState.service = { acknowledge, stop } as unknown as typeof replicationState.service;
+  replicationState.client = { acknowledge, stop } as unknown as typeof replicationState.client;
   return { acknowledge, stop };
 };
 
@@ -58,7 +58,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
 });
 
-describe('collectMessage: a worker that is behind', () => {
+describe('collectMessage: a CDC process that is behind', () => {
   it('measures how far it is behind from the commit time of the transaction it reads', async () => {
     // As the replication client reports it: microseconds since the Unix epoch.
     const commitTime = BigInt(Date.now() - 15_000) * 1000n;
@@ -81,7 +81,7 @@ describe('collectMessage: a change the parser drops', () => {
     // A position inside a source transaction acknowledges nothing a slot can use.
     expect(acknowledge).not.toHaveBeenCalled();
     expect(replicationState.lastAckedLsn).toBeNull();
-    expect(processFlush).not.toHaveBeenCalled();
+    expect(recordAndHandOver).not.toHaveBeenCalled();
   });
 });
 
@@ -110,7 +110,7 @@ describe('collectMessage: what a flush acknowledges', () => {
     await vi.runAllTimersAsync();
 
     // The second flush holds two source transactions; its last change, 0/20, lies before their last commit, 0/A8.
-    expect(processFlush).toHaveBeenCalledTimes(2);
+    expect(recordAndHandOver).toHaveBeenCalledTimes(2);
     expect(acknowledge.mock.calls).toEqual([['0/88'], ['0/A8']]);
     expect(replicationState.lastAckedLsn).toBe('0/A8');
   });
@@ -156,7 +156,7 @@ describe("collectMessage: a change's place in its transaction", () => {
 
   const flushed = () =>
     vi
-      .mocked(processFlush)
+      .mocked(recordAndHandOver)
       .mock.calls.flatMap(([transactions]) => transactions.flat().flatMap((item) => ('result' in item ? [`${item.commitLsn}#${item.index}`] : [])));
 
   it('gives each change its transaction commit position and its index there', async () => {
@@ -223,7 +223,7 @@ describe('collectMessage: the marker of a recount', () => {
     await marker('marker-1');
     await Promise.resolve();
 
-    expect(processFlush).toHaveBeenCalledTimes(2);
+    expect(recordAndHandOver).toHaveBeenCalledTimes(2);
     expect(passed).toBe(true);
   });
 
@@ -235,7 +235,7 @@ describe('collectMessage: the marker of a recount', () => {
       passed = streamPassed;
     });
     let release: () => void = () => {};
-    vi.mocked(processFlush).mockImplementationOnce(
+    vi.mocked(recordAndHandOver).mockImplementationOnce(
       () =>
         new Promise<void>((resolve) => {
           release = resolve;
@@ -269,7 +269,7 @@ describe('collectMessage: a message it cannot handle', () => {
     expect(replicationState.failure).toMatchObject({ position: '0/30' });
   });
 
-  it('must not acknowledge a later position after the failure, for a flush of what the service still delivers', async () => {
+  it('must not acknowledge a later position after the failure, for a flush of what the replication client still delivers', async () => {
     vi.useFakeTimers();
     try {
       const { acknowledge } = serviceWith();
@@ -278,13 +278,13 @@ describe('collectMessage: a message it cannot handle', () => {
       });
       await collectMessage('0/30', mockDmlMessage('insert', 'usr-1'));
 
-      // The service still delivers what it had queued.
+      // The replication client still delivers what it had queued.
       await begin('0/90');
       await collectMessage('0/40', mockDmlMessage('insert', 'usr-2'));
       await commit('0/98');
       await vi.runAllTimersAsync();
 
-      expect(processFlush).not.toHaveBeenCalled();
+      expect(recordAndHandOver).not.toHaveBeenCalled();
       expect(acknowledge).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
@@ -297,7 +297,7 @@ describe('collectMessage: a message it cannot handle', () => {
       const { acknowledge } = serviceWith();
       let release: () => void = () => {};
       // Reset first: a held flush that another test queued and never started would take this one's place.
-      vi.mocked(processFlush)
+      vi.mocked(recordAndHandOver)
         .mockReset()
         .mockImplementationOnce(
           () =>
@@ -310,7 +310,7 @@ describe('collectMessage: a message it cannot handle', () => {
       await collectMessage('0/10', mockDmlMessage('insert', 'usr-1'));
       await commit('0/98');
       await vi.advanceTimersByTimeAsync(resourceLimits.buffers.flushWindowMs);
-      expect(processFlush).toHaveBeenCalledOnce();
+      expect(recordAndHandOver).toHaveBeenCalledOnce();
 
       mocked.mockImplementationOnce(() => {
         throw new Error('unreadable');
@@ -359,7 +359,7 @@ describe('collectMessage: a bulk transaction', () => {
     await commit('0/D8');
 
     expect(mocked).not.toHaveBeenCalled();
-    expect(processFlush).toHaveBeenCalledTimes(2);
+    expect(recordAndHandOver).toHaveBeenCalledTimes(2);
     const committedAt = new Date(0).toISOString();
     expect(rebuildBooks).toHaveBeenCalledExactlyOnceWith('bulk_write', {
       error: 'migrate:20261109_backfill',
@@ -368,7 +368,7 @@ describe('collectMessage: a bulk transaction', () => {
       unrecordedFrom: committedAt,
       unrecordedUntil: committedAt,
     });
-    expect(vi.mocked(processFlush).mock.invocationCallOrder[1]).toBeLessThan(vi.mocked(rebuildBooks).mock.invocationCallOrder[0]);
+    expect(vi.mocked(recordAndHandOver).mock.invocationCallOrder[1]).toBeLessThan(vi.mocked(rebuildBooks).mock.invocationCallOrder[0]);
     expect(acknowledge.mock.calls).toEqual([['0/98'], ['0/B8'], ['0/D8']]);
     expect(replicationState.lastAckedLsn).toBe('0/D8');
   });
@@ -394,7 +394,7 @@ describe('collectMessage: a bulk transaction', () => {
     await vi.runAllTimersAsync();
 
     expect(rebuildBooks).not.toHaveBeenCalled();
-    expect(processFlush).toHaveBeenCalledOnce();
+    expect(recordAndHandOver).toHaveBeenCalledOnce();
   });
 
   // Any login can emit a logical message: one that declared a transaction bulk hid the writes that followed it.
@@ -413,8 +413,8 @@ describe('collectMessage: a bulk transaction', () => {
     await vi.runAllTimersAsync();
 
     expect(rebuildBooks).not.toHaveBeenCalled();
-    expect(processFlush).toHaveBeenCalledOnce();
-    const [[transactions]] = vi.mocked(processFlush).mock.calls;
+    expect(recordAndHandOver).toHaveBeenCalledOnce();
+    const [[transactions]] = vi.mocked(recordAndHandOver).mock.calls;
     expect(transactions.flat().map((item) => ('result' in item ? item.result.activity.subjectId : 'event'))).toEqual(['gen-abc123']);
   });
 });
@@ -464,8 +464,8 @@ describe('collectMessage: a message of the API that does not hold', () => {
     ]);
     expect(flushHasFailed()).toBe(false);
     // The change alone is recorded, with the actor its row names.
-    expect(processFlush).toHaveBeenCalledOnce();
-    const [[transactions]] = vi.mocked(processFlush).mock.calls;
+    expect(recordAndHandOver).toHaveBeenCalledOnce();
+    const [[transactions]] = vi.mocked(recordAndHandOver).mock.calls;
     expect(transactions.flat().map((item) => ('result' in item ? item.result.activity.actorId : 'event'))).toEqual(['user-1']);
     warn.mockRestore();
   });

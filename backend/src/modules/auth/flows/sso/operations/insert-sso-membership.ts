@@ -23,7 +23,7 @@ export const insertSsoMembership = async (ctx: DbContext, { userId, organization
   const tenant = await findTenant(ctx, { where: eq(tenantsTable.id, tenantId) });
   const quota = tenant?.restrictions.quotas.user ?? 0;
   if (!(await hasFreeSeats(ctx, { tenantId, organizationId: organization.id, quota }))) {
-    log.warn('SSO sign-in granted no membership: the member limit leaves no seat', { userId, tenantId, connectionId: connection.id });
+    log.warn('SSO sign-in created no membership: the member limit leaves no seat', { userId, tenantId, connectionId: connection.id });
     return;
   }
 

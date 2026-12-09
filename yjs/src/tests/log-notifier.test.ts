@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type LogNotice, yjsLogNoticeMaxIds } from '#/modules/yjs/helpers/yjs-log';
-import { deferred, mockScope } from './helpers';
+import { deferred, mockDocRef } from './helpers';
 
 // The default notifier sends through the pool: none of these tests reaches it.
 vi.mock('../data/db', () => ({ db: {} }));
@@ -8,8 +8,8 @@ vi.mock('../data/db', () => ({ db: {} }));
 const { createLogNotifier } = await import('../data/log-notifier');
 const { log } = await import('../lib/pino');
 
-const one = mockScope({ entityId: 'doc-1' });
-const two = mockScope({ entityId: 'doc-2' });
+const one = mockDocRef({ entityId: 'doc-1' });
+const two = mockDocRef({ entityId: 'doc-2' });
 const keyOf = ({ tenantId, entityType, entityId }: typeof one) => ({ tenantId, entityType, entityId });
 
 beforeEach(() => {

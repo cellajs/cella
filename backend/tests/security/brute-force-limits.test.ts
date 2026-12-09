@@ -1,6 +1,6 @@
 import { eq, like } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
-import { checkEmail, confirmMagicLink, getLtiKeySet, invokeToken, sendMagicLink, signInWithTotp, signOut, stepUp } from 'sdk';
+import { checkEmail, confirmMagicLink, getLtiKeySet, openLinkToken, sendMagicLink, signInWithTotp, signOut, stepUp } from 'sdk';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -82,8 +82,8 @@ describe('brute-force budgets', async () => {
     }
 
     // Following the refusal's text, the account holder opens and confirms the newest link in another browser.
-    const opened = await call(invokeToken, { path: { kind: 'magic', token: mailedLink('magicLinkUrl', account).token }, headers: defaultHeaders });
-    const held = setCookiePair(opened.response, 'magic-pending') ?? '';
+    const opened = await call(openLinkToken, { path: { kind: 'magic', token: mailedLink('magicLinkUrl', account).token }, headers: defaultHeaders });
+    const held = setCookiePair(opened.response, 'magic-held') ?? '';
     const confirmed = await call(confirmMagicLink, { headers: { ...defaultHeaders, Cookie: held } });
     expect(cookieChange(confirmed.response, 'session')).toBe('set');
 
@@ -102,7 +102,7 @@ describe('brute-force budgets', async () => {
       browser.absorb(sent.response);
       await waitForMail(() => expect(magicLinkMailsTo(owner.email)).toHaveLength(signIn + 1));
 
-      const opened = await call(invokeToken, { path: { kind: 'magic', token: mailedLink('magicLinkUrl').token }, headers: inBrowser() });
+      const opened = await call(openLinkToken, { path: { kind: 'magic', token: mailedLink('magicLinkUrl').token }, headers: inBrowser() });
       expect(cookieChange(opened.response, 'session')).toBe('set');
       browser.absorb(opened.response);
 
@@ -116,7 +116,7 @@ describe('brute-force budgets', async () => {
     const inBrowser = () => ({ ...fromIp(randomIp()), Cookie: browser.header() });
     browser.absorb((await call(sendMagicLink, { body: { email: owner.email }, headers: inBrowser() })).response);
     await waitForMail(() => expect(magicLinkMailsTo(owner.email)).toHaveLength(1));
-    const opened = await call(invokeToken, { path: { kind: 'magic', token: mailedLink('magicLinkUrl').token }, headers: inBrowser() });
+    const opened = await call(openLinkToken, { path: { kind: 'magic', token: mailedLink('magicLinkUrl').token }, headers: inBrowser() });
     expect(cookieChange(opened.response, 'session')).toBe('set');
 
     // A copy of the device cookie the sign-in left, sent from ever new client addresses.
@@ -317,7 +317,7 @@ describe('brute-force budgets', async () => {
   it('answers a browser navigation past its budget with a redirect to the error page, never JSON', async () => {
     const ip = randomIp();
     /** A token link opened with a guessed token: a failure the link's budget counts. */
-    const open = async () => (await call(invokeToken, { path: { kind: 'invitation', token: nanoid(40) }, headers: fromIp(ip) })).response;
+    const open = async () => (await call(openLinkToken, { path: { kind: 'invitation', token: nanoid(40) }, headers: fromIp(ip) })).response;
 
     for (let attempt = 0; attempt < 10; attempt++) expect((await open()).status).not.toBe(429);
     // Tests read the refusal as JSON, like every other error.

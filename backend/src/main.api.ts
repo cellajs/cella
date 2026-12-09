@@ -37,7 +37,7 @@ if (appConfig.isLocal) await writeOpenApiCache(openApiDoc);
 
 const main = async () => {
   const { port, internalPort } = appConfig.services.backend;
-  console.info(`${timestamp()} [startup] mode=${appConfig.mode} port=${port}`);
+  console.info(`${timestamp()} [boot] mode=${appConfig.mode} port=${port}`);
 
   try {
     await baseDb.execute(sql`SELECT 1`);
@@ -58,12 +58,12 @@ const main = async () => {
     (await import('#/modules/yjs/yjs-materializers')).warnWhenNoYjsMaterializer();
     if (appConfig.singleVM) {
       if (appConfig.services.cdc.enabled) {
-        console.info(`${timestamp()} [startup] singleVM + cdc: this process takes the replication slot once the previous generation releases it`);
+        console.info(`${timestamp()} [boot] singleVM + cdc: this process takes the replication slot once the previous generation releases it`);
         const cdc = await import('cdc');
         stops.push(cdc.stopCdcService);
         // Detached: the replication loop runs until `stopCdcService`.
         void cdc.runCdcService({ inProcess: true }).catch((error) => {
-          console.error(`${timestamp()} [startup] in-process cdc worker crashed:`, error);
+          console.error(`${timestamp()} [boot] in-process CDC service crashed:`, error);
         });
       }
       if (appConfig.services.yjs.enabled) {
@@ -71,7 +71,7 @@ const main = async () => {
         stops.push(yjs.stopYjsRelay);
         await yjs.startYjsRelay({ inProcess: true });
       }
-      // Folded workers listen on their own ports (the LB routes each path to the host VM on that port).
+      // Folded services listen on their own ports (the LB routes each path to the host VM on that port).
       if (appConfig.services.mcp.enabled) {
         const mcp = await import('#/modules/mcp/mcp-service');
         stops.push(mcp.stopMcpService);
@@ -82,13 +82,13 @@ const main = async () => {
         stops.push(oauth.stopOauthService);
         await oauth.startOauthService({ port: appConfig.services.oauth.port, inProcess: true });
       }
-      for (const worker of getBackendServices()) {
-        const { enabled, port }: AppServiceConfig = appConfig.services[worker.name];
+      for (const service of getBackendServices()) {
+        const { enabled, port }: AppServiceConfig = appConfig.services[service.name];
         if (!enabled) continue;
-        stops.push(worker.stop);
-        await worker.start({ port, inProcess: true });
+        stops.push(service.stop);
+        await service.start({ port, inProcess: true });
       }
-      // The folded jobs worker needs no port: this process's /health carries the jobs component.
+      // The folded jobs service needs no port: this process's /health carries the jobs component.
       if (appConfig.services.jobs.enabled) stops.push(await (await import('#/lib/jobs-service')).startJobsService({ inProcess: true }));
     }
 
@@ -120,6 +120,6 @@ setupGracefulShutdown({
 });
 
 main().catch((error) => {
-  process.stderr.write(`[startup] Failed to start server: ${error instanceof Error ? error.stack : error}\n`);
+  process.stderr.write(`[boot] Failed to start server: ${error instanceof Error ? error.stack : error}\n`);
   setTimeout(() => process.exit(1), 500);
 });

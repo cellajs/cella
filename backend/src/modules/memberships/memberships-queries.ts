@@ -147,13 +147,15 @@ export const clearBroughtAlong = async (ctx: DbContext, { userIds, channelId, by
  */
 export const deleteMembershipsByIds = async (
   ctx: { var: Pick<OrgContext['var'], 'db' | 'organizationId'> },
-  { rows }: { rows: { id: string; heldRole?: EntityRole }[] },
+  { rows }: { rows: { id: string; checkedRole?: EntityRole }[] },
 ) => {
   // Without this return, the conditions below would match every membership of the organization.
   if (!rows.length) return [];
   const ofOrganization = eq(membershipsTable.organizationId, ctx.var.organizationId);
   const named = or(
-    ...rows.map(({ id, heldRole }) => and(eq(membershipsTable.id, id), heldRole === undefined ? undefined : eq(membershipsTable.role, heldRole))),
+    ...rows.map(({ id, checkedRole }) =>
+      and(eq(membershipsTable.id, id), checkedRole === undefined ? undefined : eq(membershipsTable.role, checkedRole)),
+    ),
   );
   return writeTransaction(ctx, async ({ var: { db } }) => {
     const leaving = db
@@ -169,7 +171,7 @@ export const deleteMembershipsByIds = async (
         channelType: membershipsTable.channelType,
         channelId: membershipsTable.channelId,
       });
-    const changed = rows.filter((row) => row.heldRole !== undefined && !deleted.some((gone) => gone.id === row.id));
+    const changed = rows.filter((row) => row.checkedRole !== undefined && !deleted.some((gone) => gone.id === row.id));
     if (changed.length)
       throw new AppError(409, 'write_conflict', 'warn', { entityType: 'user', meta: { memberships: changed.map((row) => row.id) } });
     await deleteOpenInvitationsOfRemoved({ var: { db } }, { removed: deleted });
@@ -307,10 +309,10 @@ export const deleteUnheldBroughtAlongMemberships = async (
   });
 };
 
-/** Updates a membership of the request's organization; null when none has the id or its role is not `heldRole`. */
+/** Updates a membership of the request's organization; null when none has the id or its role is not `checkedRole`. */
 export const updateMembership = async (
   ctx: OrgContext,
-  { id, values, heldRole }: { id: string; values: Partial<typeof membershipsTable.$inferInsert>; heldRole?: EntityRole },
+  { id, values, checkedRole }: { id: string; values: Partial<typeof membershipsTable.$inferInsert>; checkedRole?: EntityRole },
 ) => {
   const [updated] = await writeTransaction(ctx, ({ var: { db, organizationId } }) =>
     db
@@ -320,7 +322,7 @@ export const updateMembership = async (
         and(
           eq(membershipsTable.id, id),
           eq(membershipsTable.organizationId, organizationId),
-          heldRole === undefined ? undefined : eq(membershipsTable.role, heldRole),
+          checkedRole === undefined ? undefined : eq(membershipsTable.role, checkedRole),
         ),
       )
       .returning(),
@@ -332,10 +334,10 @@ interface FindMembersPaginatedOpts extends Pick<z.infer<typeof memberListQuerySc
   organizationId: string;
   channel: ChannelRow;
   channelType: ChannelEntityType;
-  /** The caller, whose whole-subtree reads decide which membership counts it gets. */
+  /** The caller, whose whole-channel reads decide which membership counts it gets. */
   access: Access<ActorBinding>;
-  /** The stat rows the caller may list. */
-  statReads: MemberCountReads;
+  /** The count rows the caller may list. */
+  countReads: MemberCountReads;
   q?: string;
   offset: number;
   limit: number;
@@ -350,7 +352,7 @@ interface FindMembersPaginatedOpts extends Pick<z.infer<typeof memberListQuerySc
 /** A page of a channel's members, each user with its membership, and the total. */
 export const findMembersPaginated = async (ctx: DbContext, opts: FindMembersPaginatedOpts) => {
   const { db } = ctx.var;
-  const { organizationId, channel, channelType, access, statReads, q, sort, order, offset, limit, role, userIds, includeCounts, includeMfa } = opts;
+  const { organizationId, channel, channelType, access, countReads, q, sort, order, offset, limit, role, userIds, includeCounts, includeMfa } = opts;
 
   const search = searchFilter([usersTable.name, usersTable.email], q);
 
@@ -373,7 +375,7 @@ export const findMembersPaginated = async (ctx: DbContext, opts: FindMembersPagi
       createdAt: usersTable.createdAt,
       lastSeenAt: lastSeenOrder,
       role: membershipsTable.role,
-      lastPostedAt: lastPostedAtOrder(channelType, channel.id, statReads),
+      lastPostedAt: lastPostedAtOrder(channelType, channel.id, countReads),
     },
     tieBreaker: usersTable.id,
   });
@@ -382,7 +384,7 @@ export const findMembersPaginated = async (ctx: DbContext, opts: FindMembersPagi
     .select({
       ...memberSelect,
       membership: membershipBaseSelect,
-      ...(includeCounts && { counts: memberCountsSelect(access, channelType, channel, statReads) }),
+      ...(includeCounts && { counts: memberCountsSelect(access, channelType, channel, countReads) }),
       ...(includeMfa && { mfaRequired: usersTable.mfaRequired }),
     })
     .from(usersTable)
@@ -516,7 +518,7 @@ export const findMemberUserIdsByTenant = async (ctx: DbContext, { tenantId }: Te
  * @returns The members' user ids.
  */
 export const bumpTenantBindingsVersions = async (ctx: DbContext, { tenantId }: TenantMembersOpts): Promise<string[]> => {
-  const rotated = await ctx.var.db
+  const bumped = await ctx.var.db
     .update(actorsTable)
     .set({ bindingsVersion: sql`gen_random_uuid()` })
     .where(
@@ -526,7 +528,7 @@ export const bumpTenantBindingsVersions = async (ctx: DbContext, { tenantId }: T
       ),
     )
     .returning({ id: actorsTable.id });
-  return rotated.map(({ id }) => id);
+  return bumped.map(({ id }) => id);
 };
 
 /** The organizations in which the caller sees the user: where it may read one of the user's membership rows. */

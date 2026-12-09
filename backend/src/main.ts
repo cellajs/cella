@@ -7,11 +7,11 @@ async function startAppBackendService(name: AppBackendServiceName) {
   // Before the modules: tracing patches only a `pg` loaded after it.
   await import('#/lib/tracing');
   await import('#/modules.app');
-  const worker = (await import('#/lib/module')).getBackendServices().find((candidate) => candidate.name === name);
-  if (!worker) throw new Error(`No backend module declares the worker ${name}: give its module a \`worker\` of that name.`);
+  const service = (await import('#/lib/module')).getBackendServices().find((candidate) => candidate.name === name);
+  if (!service) throw new Error(`No backend module declares the service ${name}: give its module a \`service\` of that name.`);
   const { enabled, port }: AppServiceConfig = appConfig.services[name];
   if (!enabled) return console.info(`[${name}] disabled by appConfig`);
-  await worker.start({ port, inProcess: false });
+  await service.start({ port, inProcess: false });
 }
 
 // MCP, OAuth and jobs skip API initialization and wait for the migrate companion's migrations.

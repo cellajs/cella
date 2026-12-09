@@ -123,7 +123,7 @@ if (failed && mode === 'template') {
 if (failed) {
   console.error('\nA suite passes on the template config and fails on an app-shaped one: see the output above. Usual cause: a');
   console.error('test that reads `appConfig` or the policy matrix and assumes the value the template ships. State the value');
-  console.error('the test needs (`assumeNoArrangements`, `assumeMemberAttachmentPolicy`, a `beforeEach` that sets the flag).');
+  console.error('the test needs (`assumeNoArrangements`, `assumeMemberAttachmentPolicy`, a `beforeEach` that sets the feature).');
   process.exit(1);
 }
 console.info(mode === 'template' ? '\nThe repo typechecks as a new app.' : '\nThe core suites pass with an app-shaped config.');

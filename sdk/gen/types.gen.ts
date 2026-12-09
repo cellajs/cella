@@ -356,7 +356,7 @@ export type MeAuth = {
 };
 
 /**
- * A full user account: profile, preferences such as language and newsletter, the MFA setting, whether it is anonymous, and activity timestamps. Returned to the user themselves and to system admins; other users see the `UserBase` fields.
+ * A full user account: profile, preferences such as language and newsletter, the MFA setting, whether it is anonymous, and its last-seen and sign-in times. Returned to the user themselves and to system admins; other users see the `UserBase` fields.
  */
 export type User = {
   createdAt: string;
@@ -591,7 +591,7 @@ export type StreamSignal = {
    */
   subjectId: string | null;
   /**
-   * A versioned signal's version on its organization after the change it is about, as catchup returns it; absent on any other signal, from a worker of an earlier release and on a change delivered again
+   * A versioned signal's version on its organization after the change it is about, as catchup returns it; absent on any other signal, from CDC of an earlier release and on a change delivered again
    */
   version?: number;
   /**
@@ -1552,11 +1552,11 @@ export type PresignAttachmentUrlsResponses = {
       url: string;
     }>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -1769,16 +1769,16 @@ export type BatchCreateAttachmentsResponses = {
   /**
    * Nothing created
    *
-   * This request inserted no row. The body returns the rows an earlier attempt created (an idempotent replay) and lists the ids it rejected.
+   * This request inserted no row. The body returns the rows an earlier attempt created (an idempotent replay) and lists the ids it refused.
    */
   200: {
     results: Array<Attachment>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -1790,11 +1790,11 @@ export type BatchCreateAttachmentsResponses = {
   201: {
     results: Array<Attachment>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -1860,11 +1860,11 @@ export type BatchUpdateAttachmentsResponses = {
   200: {
     results: Array<Attachment>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -2011,11 +2011,11 @@ export type BatchDeleteAttachmentsResponses = {
   200: {
     results: Array<unknown>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -2296,11 +2296,11 @@ export type PresignAttachmentShareUrlsResponses = {
       url: string;
     }>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -2403,7 +2403,7 @@ export type GetMfaChallengeData = {
   body?: never;
   path?: never;
   query?: never;
-  url: '/auth/pending-mfa';
+  url: '/auth/mfa-challenge';
 };
 
 export type GetMfaChallengeErrors = {
@@ -2436,7 +2436,7 @@ export type GetMfaChallengeResponses = {
 
 export type GetMfaChallengeResponse = GetMfaChallengeResponses[keyof GetMfaChallengeResponses];
 
-export type InvokeTokenData = {
+export type OpenLinkTokenData = {
   body?: never;
   path: {
     kind: 'oauth-verification' | 'invitation' | 'magic';
@@ -2446,7 +2446,7 @@ export type InvokeTokenData = {
   url: '/auth/invoke-token/{kind}/{token}';
 };
 
-export type InvokeTokenErrors = {
+export type OpenLinkTokenErrors = {
   /**
    * Bad request
    */
@@ -2473,7 +2473,7 @@ export type InvokeTokenErrors = {
   429: TooManyRequestsError;
 };
 
-export type InvokeTokenError = InvokeTokenErrors[keyof InvokeTokenErrors];
+export type OpenLinkTokenError = OpenLinkTokenErrors[keyof OpenLinkTokenErrors];
 
 export type RedeemLinkTokenData = {
   body?: never;
@@ -2657,7 +2657,7 @@ export type ConfirmInvitationAddressResponses = {
   /**
    * Confirmation link sent
    *
-   * A new link, bound to the signed-in account, went to the invited address. Every older link stops working.
+   * A new link for the signed-in account went to the invited address. Every older link stops working.
    */
   204: void;
 };
@@ -2876,11 +2876,11 @@ export type RevokeMySessionsResponses = {
       steppedUpVia: 'passkey' | 'totp' | 'email' | 'sso' | null;
     }>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -3041,7 +3041,7 @@ export type GetHeldMagicLinkData = {
   body?: never;
   path?: never;
   query?: never;
-  url: '/auth/pending-magic-link';
+  url: '/auth/held-magic-link';
 };
 
 export type GetHeldMagicLinkErrors = {
@@ -3409,7 +3409,7 @@ export type DeletePasskeyResponse = DeletePasskeyResponses[keyof DeletePasskeyRe
 
 export type GeneratePasskeyChallengeData = {
   body: {
-    kind: 'authentication' | 'mfa' | 'registration';
+    purpose: 'authentication' | 'mfa' | 'registration';
   };
   path?: never;
   query?: never;
@@ -3475,7 +3475,7 @@ export type SignInWithPasskeyData = {
       clientExtensionResults?: unknown;
       type: 'public-key';
     };
-    kind: 'authentication' | 'mfa';
+    purpose: 'authentication' | 'mfa';
   };
   path?: never;
   query?: never;
@@ -3554,7 +3554,7 @@ export type StartOAuthConnectError = StartOAuthConnectErrors[keyof StartOAuthCon
 
 export type StartOAuthConnectResponses = {
   /**
-   * Connect pinned
+   * Connect started
    */
   204: void;
 };
@@ -5043,7 +5043,7 @@ export type StartBundleVolumeResponses = {
      */
     tusUrl: string;
     /**
-     * The packing job that takes them: each upload names it in its `assembly_url` metadata.
+     * The Assembly that takes them: each upload names it in its `assembly_url` metadata.
      */
     assemblyUrl: string;
     bundle: Bundle & unknown;
@@ -5169,11 +5169,11 @@ export type DownloadBundleError = DownloadBundleErrors[keyof DownloadBundleError
 
 export type DownloadBundleResponses = {
   /**
-   * Download link
+   * Download URL
    */
   200: {
     /**
-     * A link to the zip, valid for five minutes, that saves it under a name made from the bundle name and the volume.
+     * A URL to the zip, valid for five minutes, that saves it under a name made from the bundle name and the volume.
      */
     url: string;
   };
@@ -5298,11 +5298,11 @@ export type BatchDeleteBundlesResponses = {
   200: {
     results: Array<unknown>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -5359,7 +5359,7 @@ export type CheckSlugError = CheckSlugErrors[keyof CheckSlugErrors];
 
 export type CheckSlugResponses = {
   /**
-   * Slug is available
+   * Slug is free
    */
   204: void;
 };
@@ -5425,11 +5425,11 @@ export type ArchiveChannelResponses = {
   200: {
     results: Array<unknown>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -5498,11 +5498,11 @@ export type UnarchiveChannelResponses = {
   200: {
     results: Array<unknown>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -5846,10 +5846,10 @@ export type OpenLabeledShareLinkData = {
   body?: never;
   path: {
     code: string;
-    key: string;
+    label: string;
   };
   query?: never;
-  url: '/links/{code}/{key}';
+  url: '/links/{code}/{label}';
 };
 
 export type OpenLabeledShareLinkErrors = {
@@ -6096,7 +6096,7 @@ export type ListLtiInstallationTabsResponses = {
       /**
        * Why the tab does not open, null when it opens: only a tab that opens lets the LTI tool read who is in its channel, one that is an LTI context
        */
-      closure:
+      refusal:
         | 'lti_tab_switched_off'
         | 'lti_installation_not_active'
         | 'lti_tab_type_holds_no_tabs'
@@ -7827,11 +7827,11 @@ export type BatchDeleteMembersResponses = {
   200: {
     results: Array<unknown>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -8782,11 +8782,11 @@ export type BatchCreateOrganizationsResponses = {
       }
     >;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -9082,11 +9082,11 @@ export type BatchDeleteOrganizationsResponses = {
   200: {
     results: Array<unknown>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -9406,11 +9406,11 @@ export type BatchDeleteRequestsResponses = {
   200: {
     results: Array<unknown>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -9966,11 +9966,11 @@ export type InviteUsersResponses = {
   200: {
     results: Array<unknown>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -10069,11 +10069,11 @@ export type BatchDeleteUsersResponses = {
   200: {
     results: Array<unknown>;
     /**
-     * Identifiers of items that could not be processed
+     * Ids the batch refused
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to rejected item IDs
+     * Map of reason code to refused ids
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -11078,7 +11078,7 @@ export type GetYjsTokenError = GetYjsTokenErrors[keyof GetYjsTokenErrors];
 
 export type GetYjsTokenResponses = {
   /**
-   * Yjs auth token
+   * Yjs token
    */
   200: {
     token: string;

@@ -1,11 +1,11 @@
 import { makeDeepHierarchy } from 'shared/testing/deep-fixture';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createActivity } from '../lib/create-activity';
 import { log } from '../lib/pino';
 import type { CdcActivity } from '../pipeline/parse-message';
-import { createActivity } from '../services/create-activity';
 import { getCountDeltas } from '../utils/count-deltas';
 import { planFlushDeltas, resolveChannelKey, signalVersionsOf } from '../utils/plan-flush-deltas';
-import { changeEvent, mockCdcActivity, tableMetaOf } from './factories';
+import { mockCdcActivity, tableChange, tableMetaOf } from './factories';
 
 // `course` stays non-nullable so the warning suite below can prove a null non-nullable ancestor warns.
 const h = makeDeepHierarchy(['project', 'courseSection']);
@@ -18,12 +18,12 @@ const fullDepthRow = { id: 'i1', projectId: 'p1', courseSectionId: 's1', courseI
 const sectionRow = { ...fullDepthRow, projectId: null };
 const courseStreamRow = { ...fullDepthRow, projectId: null, courseSectionId: null };
 
-const mockEvent = (
+const mockChange = (
   action: CdcActivity['action'],
   rowData: Record<string, unknown> & { id: string },
   oldRowData: (Record<string, unknown> & { id: string }) | null = null,
   organizationId: string | null = 'o1',
-) => changeEvent({ tableMeta: itemMeta(), action, rowData, oldRowData, organizationId });
+) => tableChange({ tableMeta: itemMeta(), action, rowData, oldRowData, organizationId });
 
 beforeEach(() => {
   vi.mocked(log.warn).mockClear();
@@ -57,21 +57,21 @@ describe('home channel: deepest non-null ancestor (resolveChannelKey)', () => {
 
 describe('sequence groups per organization (planFlushDeltas)', () => {
   it('variable-depth rows in one org share ONE sequence group (all depths, one order)', () => {
-    const plan = planFlushDeltas([mockEvent('create', fullDepthRow), mockEvent('create', { ...courseStreamRow, id: 'i2' })], h);
+    const plan = planFlushDeltas([mockChange('create', fullDepthRow), mockChange('create', { ...courseStreamRow, id: 'i2' })], h);
 
-    expect(plan.orgSequenceGroups).toHaveLength(1);
-    expect(plan.orgSequenceGroups[0].orgKey).toBe('o1');
-    expect(plan.orgSequenceGroups[0].events).toHaveLength(2);
+    expect(plan.organizationSequenceGroups).toHaveLength(1);
+    expect(plan.organizationSequenceGroups[0].orgKey).toBe('o1');
+    expect(plan.organizationSequenceGroups[0].changes).toHaveLength(2);
   });
 
   it('same-org rows preserve WAL order within the group', () => {
-    const plan = planFlushDeltas([mockEvent('create', fullDepthRow), mockEvent('create', { ...fullDepthRow, id: 'i2' })], h);
-    expect(plan.orgSequenceGroups).toHaveLength(1);
-    expect(plan.orgSequenceGroups[0].events.map((e) => e.result.rowData.id)).toEqual(['i1', 'i2']);
+    const plan = planFlushDeltas([mockChange('create', fullDepthRow), mockChange('create', { ...fullDepthRow, id: 'i2' })], h);
+    expect(plan.organizationSequenceGroups).toHaveLength(1);
+    expect(plan.organizationSequenceGroups[0].changes.map((e) => e.result.rowData.id)).toEqual(['i1', 'i2']);
   });
 
-  it('an org-less row fails the batch loudly instead of inventing a scope', () => {
-    expect(() => planFlushDeltas([mockEvent('create', { id: 'i1' }, null, null)], h)).toThrow(/organization ancestor/);
+  it('an org-less row fails the flush loudly instead of inventing a scope', () => {
+    expect(() => planFlushDeltas([mockChange('create', { id: 'i1' }, null, null)], h)).toThrow(/organization ancestor/);
   });
 });
 
@@ -125,8 +125,8 @@ describe('counter attribution: org + every non-null ancestor (getCountDeltas)', 
     expect(deltas).toHaveLength(4);
   });
 
-  it('batch merge: two rows at different depths accumulate per context', () => {
-    const plan = planFlushDeltas([mockEvent('create', fullDepthRow), mockEvent('create', { ...courseStreamRow, id: 'i2' })], h);
+  it('flush merge: two rows at different depths accumulate per context', () => {
+    const plan = planFlushDeltas([mockChange('create', fullDepthRow), mockChange('create', { ...courseStreamRow, id: 'i2' })], h);
     expect(plan.countDeltasByChannelKey.get('o1')).toEqual({ 'e:c:item': 2 });
     expect(plan.countDeltasByChannelKey.get('c1')).toEqual({ 'e:c:item': 2, 'e:c:h:item': 1, 'e:li:h:item': expect.any(Number) });
     expect(plan.countDeltasByChannelKey.get('s1')).toEqual({ 'e:c:item': 1 });
@@ -249,7 +249,7 @@ describe('the versions of channel.deleted and channel.updated (getCountDeltas)',
 
   it('gives each of the channel rows one flush updates a version of its own, as an archive with the channels inside does', () => {
     const channelUpdate = (type: string, rowData: Record<string, unknown> & { id: string }) =>
-      changeEvent({
+      tableChange({
         tableMeta: tableMetaOf('entity', type),
         action: 'update',
         rowData: { organizationId: 'o1', ...rowData },
@@ -273,7 +273,7 @@ describe('the versions of channel.deleted and channel.updated (getCountDeltas)',
 
   it('moves once for a cascade, at its root: a channel deleted with an ancestor in the same flush is covered by it', () => {
     const channelDelete = (type: string, rowData: Record<string, unknown> & { id: string }) =>
-      changeEvent({ tableMeta: tableMetaOf('entity', type), action: 'delete', rowData: { organizationId: 'o1', ...rowData } });
+      tableChange({ tableMeta: tableMetaOf('entity', type), action: 'delete', rowData: { organizationId: 'o1', ...rowData } });
     const course = channelDelete('course', { id: 'c1' });
     const section = channelDelete('courseSection', { id: 's1', courseId: 'c1' });
     const project = channelDelete('project', { id: 'p1', courseId: 'c1', courseSectionId: 's1' });

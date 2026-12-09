@@ -123,7 +123,7 @@ const answered = new TTLCache<DaysBefore | null>({ maxSize: 50_000, defaultTtl: 
 /** Well above the stamp's own time: a membership write's row lock delays a day's first response at most this long. */
 const stampWaitMs = 250;
 
-interface UsageScope {
+interface UsageRequest {
   tenant: Pick<TenantModel, 'kind'>;
   organization: { id: string; timeZone: string | null };
   user?: { id: string };
@@ -138,7 +138,7 @@ interface UsageScope {
  * The days a request at `at` counts on; a stamp slower than `stampWaitMs` answers only the next request.
  * A request answered 400 or above and a background read stamp nothing: the monitor counts no user for either.
  */
-export const usageDays = async ({ tenant, organization, user, proof, status, background }: UsageScope, at: Date): Promise<UsageDays> => {
+export const usageDays = async ({ tenant, organization, user, proof, status, background }: UsageRequest, at: Date): Promise<UsageDays> => {
   const day = calendarDay(at, organization.timeZone);
   if (background || status >= 400 || !user || !proof || !personProofs.has(proof.type) || !appConfig.tenantKinds[tenant.kind].counted) {
     return { day };

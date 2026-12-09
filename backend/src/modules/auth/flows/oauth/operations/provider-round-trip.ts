@@ -75,21 +75,21 @@ export const finishOAuth = async (ctx: OAuthCallbackContext, provider: BaseOAuth
   // The route's `xEnabledBy` switch refuses a provider this app has off.
   const strategy = provider as EnabledOAuthProvider;
 
-  const cookiePayload = readOAuthCookie(ctx, state);
+  const roundTrip = readOAuthCookie(ctx, state);
 
   if (error || !code) throw new AppError(400, 'oauth_failed', 'error', { meta: { strategy } });
 
-  // The cookie must come from this provider's start and hold its verifier, which binds the code to this browser.
-  if (!cookiePayload || cookiePayload.provider !== provider || !cookiePayload.codeVerifier) {
+  // The cookie must come from this provider's start and hold its verifier, which ties the code to this browser.
+  if (!roundTrip || roundTrip.provider !== provider || !roundTrip.codeVerifier) {
     throw new AppError(401, 'invalid_state', 'error', { meta: { strategy } });
   }
 
   try {
-    const { codeVerifier, nonce } = cookiePayload;
+    const { codeVerifier, nonce } = roundTrip;
     const grant = await client.validateAuthorizationCode({ code, state, iss }, { codeVerifier, nonce });
-    const providerUser = await fetchUser(grant);
+    const profile = await fetchUser(grant);
 
-    return await runOAuthCallback(ctx, cookiePayload, providerUser, strategy);
+    return await runOAuthCallback(ctx, roundTrip, profile, strategy);
   } catch (error) {
     if (error instanceof AppError) throw error;
 

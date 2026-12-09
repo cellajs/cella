@@ -11,7 +11,7 @@ import { tenantsTable } from '#/modules/tenants/tenants-db';
 
 /**
  * API keys of an actor; only the SHA-256 hash of a key is stored, and its `scopes` only narrow what the actor can do.
- * Not under RLS: the machine guard looks a key up by hash before it knows the tenant.
+ * Not under RLS: `machineGuard` looks a key up by hash before it knows the tenant.
  */
 export const apiKeysTable = snakeCase.table(
   'api_keys',

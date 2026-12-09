@@ -1,9 +1,9 @@
 import { buildPolicyIndex, type EntityHierarchy, type EntityType, hierarchy, type PolicyMatrix, policyMatrix, resolveHierarchy } from 'shared';
 
-/** The non-zero cells a `channelType:role` grant key holds on `types`, formatted `type.action = cell`. */
-export const roleCells = (policies: PolicyMatrix, grantKey: string, types: readonly EntityType[], actions?: readonly string[]) =>
+/** The non-zero cells a `channelType:role` key holds on `types`, formatted `type.action = cell`. */
+export const roleCells = (policies: PolicyMatrix, roleKey: string, types: readonly EntityType[], actions?: readonly string[]) =>
   types.flatMap((type) =>
-    Object.entries(buildPolicyIndex(policies, type).get(grantKey) ?? {})
+    Object.entries(buildPolicyIndex(policies, type).get(roleKey) ?? {})
       .filter(([action, cell]) => cell !== 0 && (!actions || actions.includes(action)))
       .map(([action, cell]) => `${type}.${action} = ${cell}`),
   );

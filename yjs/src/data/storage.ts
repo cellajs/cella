@@ -31,28 +31,28 @@ export async function findDocument(doc: YjsDocKey): Promise<YjsDocumentRead | nu
  * Seeds the document from its entity row; concurrent seeds on any relay or the API converge on the first.
  * Null, with nothing inserted, when the entity has no live row: a deleted entity's document must not come back.
  */
-export async function seedDocument(scope: YjsDocRef, toSeed: (description: string | null) => YjsSeed): Promise<YjsDocumentRead | null> {
-  return asSystem(scope.tenantId, (tx) => seedYjsDocument({ var: { db: tx } }, { doc: scope, toSeed }));
+export async function seedDocument(doc: YjsDocRef, toSeed: (description: string | null) => YjsSeed): Promise<YjsDocumentRead | null> {
+  return asSystem(doc.tenantId, (tx) => seedYjsDocument({ var: { db: tx } }, { doc, toSeed }));
 }
 
 /**
- * Logs an update under `generation` only while that document row exists, and announces the row after the commit.
+ * Logs an update under `generation` only while that document row exists, and notifies the relays after the commit.
  * The insert commits before this resolves, ahead of any broadcast; concurrent appends never overwrite each other.
  * `onLogged` gets the row id before the commit: the session counts the row as relayed before its notice arrives.
  */
 export async function appendUpdate(
-  scope: YjsDocRef,
+  doc: YjsDocRef,
   userId: string | null,
   payload: Uint8Array,
   generation: string,
   onLogged?: (id: number) => void,
 ): Promise<AppendResult> {
-  const result = await asSystem(scope.tenantId, async (tx) => {
-    const appended = await appendYjsUpdate({ var: { db: tx } }, { doc: scope, update: payload, userId, generation, notify: false });
+  const result = await asSystem(doc.tenantId, async (tx) => {
+    const appended = await appendYjsUpdate({ var: { db: tx } }, { doc, update: payload, userId, generation, notify: false });
     if (appended.status === 'appended') onLogged?.(appended.id);
     return appended;
   });
-  if (result.status === 'appended') logNotifier.queue(scope, result.id);
+  if (result.status === 'appended') logNotifier.queue(doc, result.id);
   return result;
 }
 
@@ -154,7 +154,7 @@ async function findOrphanedLogsOfTenant(tenantId: string, olderThanMs: number): 
         and(
           eq(yjsDocumentsTable.tenantId, tenantId),
           lt(yjsDocumentsTable.updatedAt, cutoff),
-          // A log row younger than the cutoff means the session is live on another relay generation.
+          // A log row younger than the cutoff means the session is live on another relay.
           sql`EXISTS (
             SELECT 1 FROM ${yjsUpdatesTable}
             WHERE ${sameDocument}
@@ -172,10 +172,10 @@ async function findOrphanedLogsOfTenant(tenantId: string, olderThanMs: number): 
 export async function findOrphanedLogs(olderThanMs: number): Promise<YjsDocRef[]> {
   // `tenants` sits outside RLS, so the relay's role lists it without context.
   const tenantIds = (await db.select({ id: tenantsTable.id }).from(tenantsTable)).map((row) => row.id);
-  const stale: YjsDocRef[] = [];
+  const orphaned: YjsDocRef[] = [];
   for (const batch of chunks(tenantIds, sweepTenantConcurrency)) {
     const perTenant = await Promise.all(batch.map((tenantId) => findOrphanedLogsOfTenant(tenantId, olderThanMs)));
-    for (const rows of perTenant) stale.push(...rows);
+    for (const rows of perTenant) orphaned.push(...rows);
   }
-  return stale;
+  return orphaned;
 }

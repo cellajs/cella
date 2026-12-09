@@ -51,7 +51,7 @@ export const authAccountRoutes = createXRoutes(['auth', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Sign a user out everywhere',
     description:
-      'Ends every session of the user and every app they consented to, for a person locked out or whose account is compromised. The rows stay revoked for their sessions list, every stream bound to them closes, and the person is mailed. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.',
+      'Ends every session of the user and every app they consented to, for a person locked out or whose account is compromised. The rows stay revoked for their sessions list, every stream they hold closes, and the person is mailed. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.',
     request: { params: userIdParamSchema },
     responses: { 200: json('Sessions ended', sessionsRevokedSchema), ...errors(404) },
   }),

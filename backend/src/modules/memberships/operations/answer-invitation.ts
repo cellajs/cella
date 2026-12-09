@@ -35,7 +35,7 @@ interface AnswerInvitationOpts {
   viaToken?: boolean;
 }
 
-/** Reads the invitation an answer is for; `forUpdate` locks it until the caller's transaction ends. */
+/** Reads the invitation an answer is for; `forUpdate` locks it until the enclosing transaction ends. */
 type InvitationLookup = (ctx: DbContext, forUpdate: boolean) => Promise<InvitationModel | undefined>;
 
 const notFound = (id: string) => new AppError(404, 'not_found', 'warn', { meta: { resource: 'invitation', id } });
@@ -107,11 +107,11 @@ const acceptInvitation = async (ctx: InvitationAnswerContext, read: InvitationMo
 export async function answerInvitationOp(
   ctx: InvitationAnswerContext,
   invitationId: string,
-  acceptOrDecline: 'accept' | 'decline',
+  answer: 'accept' | 'decline',
   { viaToken = false }: AnswerInvitationOpts = {},
 ) {
   const userId = ctx.var.user.id;
-  if (acceptOrDecline === 'accept' && !(await isProvenAccount(ctx, { userId }))) {
+  if (answer === 'accept' && !(await isProvenAccount(ctx, { userId }))) {
     throw new AppError(403, 'anonymous_account', 'warn', { meta: { resource: 'invitation' } });
   }
 
@@ -122,7 +122,7 @@ export async function answerInvitationOp(
   const invitation = await lookup(ctx, false);
   if (!invitation) throw notFound(invitationId);
 
-  if (acceptOrDecline === 'accept') {
+  if (answer === 'accept') {
     const { session, isSystemAdmin = false } = ctx.var;
     const signIn = session && { person: { id: userId, authStrategy: session.authStrategy, connectionId: session.connectionId }, isSystemAdmin };
     const refusal = await admissionRefusal(ctx, await loadTenant(invitation.tenantId), signIn);

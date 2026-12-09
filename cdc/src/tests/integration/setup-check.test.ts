@@ -6,7 +6,7 @@ import { publishedRowFilter } from '#/db/utils/publication-filter';
 import { cdcPublicationName } from '../../constants';
 import { env } from '../../env';
 import { cdcDb } from '../../lib/db';
-import { checkReplicationSetup } from '../../services/setup-check';
+import { checkReplicationSetup } from '../../lib/setup-check';
 
 /** Restores how the migration published `table`: behind `rowFilter`, or unfiltered for null. */
 async function republish(table: string, rowFilter: string | null): Promise<void> {
@@ -65,14 +65,14 @@ describe.skipIf(!ready)('Replication setup check (integration)', () => {
     ]);
   });
 
-  it('must not accept a row filter on a table the worker reads whole: the changes it filters out would never arrive', async () => {
+  it('must not accept a row filter on a table CDC reads whole: the changes it filters out would never arrive', async () => {
     await cdcDb.execute(sql.raw(`ALTER PUBLICATION ${cdcPublicationName} DROP TABLE tenants`));
     await cdcDb.execute(sql.raw(`ALTER PUBLICATION ${cdcPublicationName} ADD TABLE tenants WHERE (name IS NOT NULL)`));
 
     expect(await checkReplicationSetup()).toEqual([expect.stringContaining('another row filter on: tenants ((name IS NOT NULL), expected none)')]);
   });
 
-  it('reports a published table the worker does not track', async () => {
+  it('reports a published table CDC does not track', async () => {
     await cdcDb.execute(sql`CREATE TABLE setup_check_stray (id int PRIMARY KEY)`);
     await cdcDb.execute(sql.raw(`ALTER PUBLICATION ${cdcPublicationName} ADD TABLE setup_check_stray`));
 
@@ -80,7 +80,7 @@ describe.skipIf(!ready)('Replication setup check (integration)', () => {
   });
 });
 
-describe.skipIf(!ready)('Replication setup check: the role of the worker (integration)', () => {
+describe.skipIf(!ready)('Replication setup check: the role of CDC (integration)', () => {
   /** Whether `admin_role` holds BYPASSRLS here: no migration asks for it, and an older setup may have it. */
   let adminBypass = false;
   let adminReplication = false;
@@ -150,8 +150,8 @@ describe.skipIf(!ready)('Replication setup check: the role of the worker (integr
   });
 });
 
-/** The worker locks the product rows it stamps: Postgres must take those locks back from a worker that hangs. */
-describe.skipIf(!ready)("The worker's database sessions (integration)", () => {
+/** CDC locks the product rows it stamps: Postgres must take those locks back from a CDC process that hangs. */
+describe.skipIf(!ready)("CDC's database sessions (integration)", () => {
   it('carries the lock, statement and idle-in-transaction limits on every session', async () => {
     const settings = await cdcDb.execute<{ lock: string; statement: string; idle: string }>(sql`
       SELECT current_setting('lock_timeout') AS lock, current_setting('statement_timeout') AS statement,
@@ -172,7 +172,7 @@ describe.skipIf(!ready)("The worker's database sessions (integration)", () => {
     await cdcDb.execute(sql`INSERT INTO tenants (id, name) VALUES (${tenantId}, 'lock-probe')`);
 
     try {
-      // A worker cut off in the middle of a flush: the lock is taken, and no statement follows.
+      // A CDC process cut off in the middle of a flush: the lock is taken, and no statement follows.
       const held = hanging.transaction(async (tx) => {
         await tx.execute(sql`SELECT 1 FROM tenants WHERE id = ${tenantId} FOR NO KEY UPDATE`);
         await new Promise((resolve) => setTimeout(resolve, 1500));

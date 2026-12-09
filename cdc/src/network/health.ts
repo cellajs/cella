@@ -3,9 +3,9 @@ import type { HealthStatus } from 'shared/health-status';
 import { eventLoopDelayLimitsMs, getEventLoopDelayMs } from 'shared/service/event-loop-monitor';
 import type { FullHealth } from 'shared/service/health-app';
 import { resourceLimits } from '../constants';
-import { type MetricsSnapshot, metrics } from '../services/cdc-metrics';
-import { type ReplicationFailure, replicationState } from '../services/replication-state';
-import { type ReplicationStatus, replicationStatus } from '../services/replication-status';
+import { type MetricsSnapshot, metrics } from '../lib/cdc-metrics';
+import { type ReplicationFailure, replicationState } from '../lib/replication-state';
+import { type ReplicationStatus, replicationStatus } from '../lib/replication-status';
 import { wsClient } from './websocket-client';
 
 const limits = resourceLimits.health;
@@ -20,7 +20,7 @@ type HealthDetails = {
   lagBytes: number | null;
   /** Time since the commit of the last source transaction read; null before the first. */
   lagMs: number | null;
-  lastEventAt: string | null;
+  lastChangeAt: string | null;
   failure: ReplicationFailure | null;
   /** What the setup check found wrong; CDC reads nothing until this is empty. */
   setupProblems: string[];
@@ -28,7 +28,7 @@ type HealthDetails = {
   eventLoopDelayMs: number;
 };
 
-/** CDC's grade of itself, which its endpoint answers and the API is pushed. */
+/** CDC's grade of itself, which its endpoint answers and its health report carries to the API. */
 export interface HealthGrade {
   status: HealthStatus;
   /** Why the status is not healthy, one identifier per rule that holds; the rules that make it unhealthy come first. */
@@ -51,11 +51,11 @@ function holding(rules: [holds: boolean, reason: string][]): string[] {
 }
 
 /**
- * One grade for the endpoint and the push to the API alike: the two never disagree.
+ * One grade for the endpoint and the health report to the API alike: the two never disagree.
  * Unhealthy needs a person or fails a deploy; degraded passes by itself, e.g. once the API comes back.
  */
 export function gradeHealth(): HealthGrade {
-  const { failure, stalled, setupProblems, subscribed } = replicationState;
+  const { failure, stuck, setupProblems, subscribed } = replicationState;
   const { lagBytes, slotActive, slotStatus } = metrics;
   const apiAwayMs = wsClient.apiAwaySince ? Date.now() - wsClient.apiAwaySince.getTime() : null;
   const eventLoopDelayMs = getEventLoopDelayMs();
@@ -63,8 +63,8 @@ export function gradeHealth(): HealthGrade {
   const unhealthy = holding([
     [setupProblems.length > 0, 'setup_problems'],
     [apiAwayMs !== null && apiAwayMs > limits.apiAwayUnhealthyMs, 'api_away'],
-    [stalled, 'reading_again'],
-    // The slot does not hold the WAL the worker needs any more, or is about to lose it.
+    [stuck, 'reading_again'],
+    // The slot does not hold the WAL CDC needs any more, or is about to lose it.
     [slotStatus === 'lost' || slotStatus === 'unreserved', 'slot_lost'],
     [lagBytes !== null && lagBytes >= limits.walLagUnhealthyBytes, 'wal_lag_critical'],
     [eventLoopDelayMs >= eventLoopDelayLimitsMs.unhealthy, 'event_loop_lag'],
@@ -72,7 +72,7 @@ export function gradeHealth(): HealthGrade {
 
   const degraded = holding([
     [apiAwayMs !== null, 'api_away'],
-    // Between two reads, and while another worker still holds the slot during a deploy.
+    // Between two reads, and while another CDC process still holds the slot during a deploy.
     [!subscribed && apiAwayMs === null && setupProblems.length === 0, 'replication_stopped'],
     [failure !== null, 'reading_again'],
     [subscribed && slotStatus !== null && slotActive === false, 'slot_inactive'],
@@ -91,7 +91,7 @@ export function gradeHealth(): HealthGrade {
       slotStatus,
       lagBytes,
       lagMs: replicationState.lagMs,
-      lastEventAt: replicationState.lastEventAt?.toISOString() ?? null,
+      lastChangeAt: replicationState.lastChangeAt?.toISOString() ?? null,
       failure,
       setupProblems,
       messagesSent: wsClient.messagesSent,

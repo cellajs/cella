@@ -2,7 +2,7 @@ import { defineBackendModule } from '#/lib/module';
 import { shareLinkHandlers } from '#/modules/share-links/share-links-handlers';
 
 defineBackendModule({
-  name: 'links',
+  name: 'share-links',
   owner: 'cella',
   scope: ['backend'],
   routes: [{ path: '/links', app: shareLinkHandlers }],

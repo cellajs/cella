@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { acceptInvitation, declineInvitation, invokeToken } from 'sdk';
+import { acceptInvitation, declineInvitation, openLinkToken } from 'sdk';
 import { afterEach, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
@@ -152,7 +152,7 @@ describe('Invitation response', async () => {
     expect(res.status).toBe(200);
 
     expect(await db.select().from(tokensTable).where(eq(tokensTable.invitationId, inactiveMembership.id))).toHaveLength(0);
-    const { response, error } = await call(invokeToken, { path: { kind: 'invitation', token: rawToken }, headers: defaultHeaders });
+    const { response, error } = await call(openLinkToken, { path: { kind: 'invitation', token: rawToken }, headers: defaultHeaders });
     await expectRefusal({ response, error }, 401, 'invitation_not_found');
   });
 

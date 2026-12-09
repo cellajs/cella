@@ -61,7 +61,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     request: { params: tenantOrgParamSchema, body: jsonBody(attachmentCreateManyStxBodySchema, mockCreateAttachmentsBody()) },
     responses: {
       200: json(
-        'Nothing created\n\nThis request inserted no row. The body returns the rows an earlier attempt created (an idempotent replay) and lists the ids it rejected.',
+        'Nothing created\n\nThis request inserted no row. The body returns the rows an earlier attempt created (an idempotent replay) and lists the ids it refused.',
         attachmentBatchResponseSchema,
         mockBatchAttachmentsResponse(),
       ),
@@ -156,7 +156,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xRateLimiter: [presignedUrlLimiter],
     summary: 'Get presigned URLs',
     description:
-      'Signs download URLs for up to 50 private attachment files in one call, referenced by id + variant. Missing and denied ids come back in a uniform refusedIds list (no 403/404 split), and the call succeeds even when every item is rejected. Public files should use the public CDN URL directly. Requires organization context.',
+      'Signs download URLs for up to 50 private attachment files in one call, referenced by id + variant. Missing and denied ids come back in a uniform refusedIds list (no 403/404 split), and the call succeeds even when every item is refused. Public files should use the public CDN URL directly. Requires organization context.',
     request: { params: tenantOrgParamSchema, body: jsonBody(attachmentPresignedUrlsBodySchema, mockPresignedUrlsBody()) },
     responses: { 200: json('Presigned URLs', batchResponseSchema(attachmentPresignedUrlSchema), mockPresignedUrlsResponse()) },
   }),

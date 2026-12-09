@@ -11,9 +11,9 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Files:**
   - `backend/src/modules/auth/core/tokens/`: `token-lifecycle.ts`, `token-policies.ts`, `tokens-queries.ts` (the compare-and-set), `tokens-db.ts`, `operations/open-link-token.ts`, tests `token-lifecycle.test.ts`, `token-policies.test.ts`.
   - Token kinds in `shared/config/config.default.ts` (and `config.template.ts`): six, `oauth-verification, invitation, confirm-mfa, magic, oauth-connect, step-up`; policies are exhaustive through `satisfies Record<TokenType, TokenPolicy>`.
-  - Issuers: `auth/magic/operations/send-magic-link.ts`, `auth/oauth/operations/send-oauth-verification-email.ts`, `auth/oauth/oauth-handlers.ts` (connect pin), `auth/mfa/operations/mfa-challenge.ts`, `auth/step-up/operations/send-step-up-code.ts`.
+  - Issuers: `auth/magic/operations/send-magic-link.ts`, `auth/oauth/operations/send-oauth-verification-email.ts`, `auth/oauth/oauth-handlers.ts` (connect token), `auth/mfa/operations/mfa-challenge.ts`, `auth/step-up/operations/send-step-up-code.ts`.
   - Invitation issuers: `modules/memberships/operations/mail-invitations.ts` (every membership invitation link), `auth/invitations/operations/{resend-invitation,confirm-invitation-address}.ts`, `modules/system/operations/invite-users.ts`.
-  - Spenders: `auth/sessions/operations/sign-out.ts`, `auth/mfa/operations/mfa-challenge.ts`, `auth/passkeys/passkeys-handlers.ts`, `auth/oauth/operations/{spend-connect-pin,handle-oauth-callback}.ts`, `auth/general/general-handlers.ts` (invitation), `auth/step-up/step-up-handlers.ts`.
+  - Spenders: `auth/sessions/operations/sign-out.ts`, `auth/mfa/operations/mfa-challenge.ts`, `auth/passkeys/passkeys-handlers.ts`, `auth/oauth/operations/{spend-connect-token,run-oauth-callback}.ts`, `auth/general/general-handlers.ts` (invitation), `auth/step-up/step-up-handlers.ts`.
   - Unsubscribe: `modules/notification/helpers/category-token.ts`, `operations/unsubscribe.ts`, routes in `notification-routes.ts`.
   - Other random sources: `auth/passkeys/operations/passkey-challenges.ts` and `auth/totps/totps-handlers.ts` (A3), `modules/service-accounts/helpers/api-key.ts` (A5), `lib/mailer.ts` (CSP nonce).
 - **Holds:**
@@ -81,8 +81,8 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Merges:** state, nonce, PKCE, id_token verification, which provider claims are trusted (`email_verified`), account linking and its 409 family, the verification mail, every `ctx.redirect` target, SAML and OIDC federation (assertion signature, audience, replay, metadata trust), the tenant sign-in policy.
 - **Advisories:** none.
 - **Files:**
-  - `backend/src/modules/auth/flows/oauth/`: `oauth-handlers.ts`, `oauth-routes.ts`, `oauth-schema.ts`, `identities-{db,queries}.ts`, `helpers/{providers,code-flow,oauth-cookie,transform-user-data}.ts`, `operations/{provider-round-trip,handle-oauth-initiation,handle-oauth-callback,handle-oauth-verification,send-oauth-verification-email,spend-connect-pin}.ts`.
-  - `backend/src/modules/auth/flows/sso/`: `sso-routes.ts`, `role-from-claims.app.ts`, `helpers/{federation-client,federations,federation-keys,transform-sso-claims}.ts`, `operations/{start-sso,sso-callback,complete-sso-sign-in,connect-sso-identity,provision-sso-user,sso-recovery,insert-sso-membership,get-sso-entry,list-sign-in-federations}.ts`.
+  - `backend/src/modules/auth/flows/oauth/`: `oauth-handlers.ts`, `oauth-routes.ts`, `oauth-schema.ts`, `identities-{db,queries}.ts`, `helpers/{providers,code-flow,oauth-cookie,provider-profile}.ts`, `operations/{provider-round-trip,redirect-to-provider,run-oauth-callback,oauth-verification-url,send-oauth-verification-email,spend-connect-token}.ts`.
+  - `backend/src/modules/auth/flows/sso/`: `sso-routes.ts`, `role-from-claims.app.ts`, `helpers/{federation-client,federations,federation-keys,transform-sso-claims}.ts`, `operations/{start-sso,sso-callback,complete-sso-sign-in,connect-sso-identity,create-sso-account,sso-recovery,insert-sso-membership,get-sso-entry,list-sign-in-federations}.ts`.
   - `backend/src/modules/connections/`: routes, queries, `operations/{create,update,delete,get,assert-claim-values-free}`.
   - Tenant strategies: no tenants strategy module; the policy field is `tenants.authStrategies` in `modules/tenants/tenants-db.ts`, enforced in `backend/src/middlewares/guard/tenant-guard.ts`.
   - Redirect: `backend/src/lib/error.ts` (redirect handling).
@@ -163,7 +163,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `backend/src/permissions/`: `get-valid-product.ts`, `get-valid-channel.ts` (re-exported by `index.ts`), `readable-rows.ts` (`listedProductsWhere`, `ownDraftsWhere`, `readableChannelsWhere`, `boundRowsWhere`), `read-grants.ts` (the grants as SQL), `split-by-permission.ts`, `view-read-status.ts` (`viewReadStatus`); the grants themselves are the engine's (`readGrants`, `channelReadGrants` in `shared/src/permissions/check-access.ts`); `backend/src/core/list-read-check.ts`.
   - `backend/src/db/tenant-transaction.ts` (`tenantRead`, `tenantWrite`).
   - `backend/src/modules/entities/entities-queries.ts`; `backend/src/modules/memberships/helpers/member-counts.ts`.
-  - `backend/src/modules/entities/helpers/dispatch-to-stream.ts` (dispatch and read decisions) and `entities/stream/` (`send-signal.ts`, `audiences.ts`, `build-change.ts`, `subscriber-manager.ts`).
+  - `backend/src/modules/entities/helpers/send-to-stream.ts` (dispatch and read decisions) and `entities/stream/` (`send-signal.ts`, `audiences.ts`, `build-change.ts`, `subscriber-manager.ts`).
   - `backend/src/modules/mcp/` (`mcp-tools.ts`, `mcp-server.ts`, `mcp-routes.ts`; no read code of its own); `backend/src/modules/yjs/operations/authorize-yjs-editor.ts` (the document-to-entity access check); `shared/src/documents/yjs-token.ts` (B5).
   - `getUsersOp` in `backend/src/modules/user/operations/get-users.ts`, query in `user-queries.ts`; `backend/src/permissions/visible-people.ts`.
   - Activities: no read route, and no API code reads the table.
@@ -175,7 +175,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `cross-org`: org B ids in a body, a query or a membership or invitation path on tenant A's path (404), a batch delete naming a foreign id, `getUser`/`listUsers` outside a shared org, a cache warmed on org A's path served on org B's.
   - `defense-in-depth`: `listOrganizations` leaking another tenant's organization. `product-existence`: 403 only for a readable row.
   - `backend/src/permissions/{get-valid-product,get-valid-channel,split-by-permission,read-scope,view-read-status}.test.ts`: foreign-tenant and foreign-organization rows read 404; a draft channel for a non-member; a bulk call acting on another author's draft; engine, SQL and dispatch agreeing on every row across random policies; a grant below the organization or a row condition proving no catchup frontier.
-  - `entities/stream/dispatch-mirror.test.ts`, `entities/helpers/dispatch-eligibility.test.ts`: a stale topic registration after membership removal, a reader of only a non-first row, a malformed membership poisoning a batch, batch against single decisions.
+  - `entities/stream/send-mirror.test.ts`, `entities/helpers/dispatch-eligibility.test.ts`: a stale topic registration after membership removal, a reader of only a non-first row, a malformed membership poisoning a batch, batch against single decisions.
   - `tests/catchup-baseline`, `tests/catchup-propagation`: a view outside memberships leaking numbers, a hint naming an unreadable row.
   - `notification-access`: inbox, instant mail and digest naming a left organization's items. `mark-seen`: confirming a deleted or hidden attachment.
   - `member-visibility`, `user-organizations`, `user-list-system-role`, `member-personal-view`, `deleted-tenant`, `tenant-access`.
@@ -189,7 +189,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - Per answer: a 403, 409, 412 or validation error comes only after the access decision.
   - Per list: the engine's filter in every query mode and for a caller with no readable channel; filters, sorts and the derived search column over served columns only; an option the caller may not use refused, never dropped; slug, code, number and search lookups under the same filter; no request query or body spread into a query; counts against row conditions; organization-wide reads over channels below where the caller holds no role.
   - Which paths reach tombstones, drafts and archived rows, for whom, and which state transitions the server orders.
-- **Not this class:** role escalation, last admin and invitations belong to B2. Which fields a reader sees (`membershipAsSeenBy`, `mfa`, system `role`, secret columns, email in user lists) belongs to B3. Stream fan-out mechanics (subscriber caps, membership refresh timing, session close, signals) belong to B4; the disclosure question stays here. Yjs token lifecycle and claims belong to B5. MCP token audience, scopes and consent belong to B6. The client-address and system-admin allowlist belong to A6. The tenant policy, tenant context and database logins belong to G2 and G1; their tests stay cited here as the backstop.
+- **Not this class:** role escalation, last admin and invitations belong to B2. Which fields a reader sees (`membershipShownTo`, `mfa`, system `role`, secret columns, email in user lists) belongs to B3. Stream fan-out mechanics (subscriber caps, membership refresh timing, session close, signals) belong to B4; the disclosure question stays here. Yjs token lifecycle and claims belong to B5. MCP token audience, scopes and consent belong to B6. The client-address and system-admin allowlist belong to A6. The tenant policy, tenant context and database logins belong to G2 and G1; their tests stay cited here as the backstop.
 
 ### B2 Roles and function-level access
 - **Gain:** escalation inside a tenant.
@@ -198,7 +198,7 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Sheets:** Authorization, Authorization_Patterns, Authorization_Decisions_And_Output_Handling, Authorization_Policy_And_Data_Distribution, Insecure_Direct_Object_Reference_Prevention.
 - **Files:**
   - `backend/src/modules/memberships/` (also holds the invitation routes in `memberships-routes.ts`).
-  - `backend/src/modules/auth/core/invitations/operations/{accept-invitation-token,confirm-invitation-address,get-token-data,may-sign-up,resend-invitation}.ts`.
+  - `backend/src/modules/auth/core/invitations/operations/{accept-invitation-token,confirm-invitation-address,get-redeemed-link,may-sign-up,resend-invitation}.ts`.
   - `backend/src/modules/service-accounts/`, `backend/src/modules/system/` (`system-schema.ts` has no role field; `system_roles` has no app writer, only seeds and migrations: `backend/scripts/seeds/00-init.seed.ts`, `backend/scripts/migrations/10-rls.migration.ts`), `backend/src/modules/tenants/`.
   - Guards in `backend/src/middlewares/guard/`: `sys-admin-guard.ts`, `tenant-guard.ts`, `user-guard.ts`, `step-up-guard.ts`.
   - `shared/config/hierarchy-config.ts`.
@@ -248,8 +248,8 @@ One class is one review iteration. The scout verifies every path below at the re
   - `backend/src/modules/entities/stream/`: audiences, build-change, change-bundles (product changes held per audience and decided when sent), helpers, send-signal, signal-registry, subscriber-manager, types, versioned-signals.
   - `backend/src/modules/entities/entities-handlers.ts` (stream handler, catchup), `backend/src/schemas/stream-schemas.ts`.
   - `sync-events.ts` is the frontend prioritizer file; the backend equivalents are `modules/entities/entities-listeners.ts` and `stream/send-signal.ts`.
-  - `cdc/src/services/api-messages.ts` (audience key, activity id), `cdc/src/services/setup-check.ts` (the publication's draft row filter, compared before every subscription).
-  - `backend/src/modules/entities/helpers/dispatch-to-stream.ts`: `accessDecisions`, `rowReadDecisions`, `readerFrames`, `dispatchChange`, `dispatchMoveOuts`.
+  - `cdc/src/lib/api-messages.ts` (audience key, activity id), `cdc/src/lib/setup-check.ts` (the publication's draft row filter, compared before every subscription).
+  - `backend/src/modules/entities/helpers/send-to-stream.ts`: `accessDecisions`, `rowReadDecisions`, `readerFrames`, `sendChange`, `sendMoveOuts`.
   - `backend/src/modules/entities/entities-listeners.ts`: bus listeners for product events, session end, membership refresh plus user signal, versioned reader signal; `backend/src/lib/cdc-socket.ts` (`noteGeneration` ends every stream on a new generation).
   - `backend/src/modules/entities/helpers/session-streams.ts` (`closeStreams`, `closeStreamsWhere`, `closeOrganizationStreams`, `resyncStreams`); `backend/src/modules/entities/operations/stream-session-recheck.ts` (60 s recheck).
   - `backend/src/modules/tenants/operations/apply-tenant-status-change.ts` (archive and restore close the streams); `backend/src/modules/auth/core/sessions/operations/revoke-sessions.ts` (emits `session.revoked`).
@@ -259,7 +259,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `session-endings`: a signed-out, revoked, evicted, replaced, MFA-superseded or deleted-account session keeps streaming.
   - `session-recheck`: a session revoked on another instance, expired, deleted outside the API, a removed system role, a gained role; a stalled reader stalls the recheck.
   - `outside-writes`: a removed member keeps reading through a cached session after a CDC membership event; the bindings version moves at every membership write.
-  - `entities/stream/dispatch-mirror.test.ts`: a removed member still receives, draft rows reach anyone, a several-row event misses its second-row reader.
+  - `entities/stream/send-mirror.test.ts`: a removed member still receives, draft rows reach anyone, a several-row event misses its second-row reader.
   - `entities/stream/send-signal.test.ts`: a signal reaching another user, a stream whose membership is gone, another organization or an undeclared type.
   - `entities/stream/move-out.test.ts`: a reparented row stays visible to who lost it. `entities/helpers/dispatch-eligibility.test.ts`: a malformed membership poisons the batch.
   - `tests/catchup-baseline`: numbers for a foreign org or a mismatched path. `tests/catchup-propagation`: a hint names an unreadable row. `tests/sync-generation`: generation read as the API role.
@@ -276,7 +276,7 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Files:**
   - `shared/src/documents/yjs-token.ts`.
   - `backend/src/modules/yjs/`: `yjs-routes.ts`, `yjs-handlers.ts`, `yjs-internal-handlers.ts`, `operations/{get-yjs-token,authorize-yjs-editor,materialize-description,record-outside-write}.ts`, `helpers/sign-yjs-token.ts`, `yjs-module.ts`, `yjs-materializers.ts`.
-  - `yjs/src/`: `server/{upgrade,ws-server,auth}.ts`, `data/permissions.ts`, `sync/{relay,materialize,sweep,compaction,session-manager}.ts`, `constants.ts`.
+  - `yjs/src/`: `server/{upgrade,ws-server,auth}.ts`, `data/permissions.ts`, `collab/{relay,materialize,sweep,compaction,sessions}.ts`, `constants.ts`.
   - `backend/src/lib/listeners.ts` (internal listener, `internalSourceRefusal`).
   - `postMaterialize` in `yjs/src/collab/materialize.ts` is the only caller of the internal route; `authorizeDocument` has one non-test caller in `yjs/src/server/upgrade.ts`; `signYjsToken` has one caller in `get-yjs-token.ts`.
   - Tests: `backend/tests/security/{yjs-token,yjs-materialize,internal-listener}.test.ts`, `backend/tests/{yjs-http,yjs-outside-write}.test.ts`, `yjs/src/tests/*.test.ts` and `yjs/src/tests/integration/*.test.ts`.
@@ -366,7 +366,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `backend/src/modules/memberships/helpers/member-counts.ts`, `backend/src/modules/entities/entities-queries.ts`, `backend/src/modules/entities/counters-queries.ts`, `backend/src/modules/yjs/yjs-queries.ts`, `backend/src/db/rls-helpers.ts`, `backend/src/db/utils/path-column.ts`.
   - Added by grep: `backend/src/modules/entities/counter-keys.ts` (`likeAny` builds `col LIKE 'prefix%'` from constant prefixes), `backend/src/db/utils/jsonb-counters.ts` (`jsonbIntRaw`, inlines a jsonb key with `'` doubled), `backend/src/utils/sql.ts` (`textSearchFilter`, the only LIKE helper), `backend/src/utils/order-column.ts` (`getOrderColumns`), `backend/src/db/tenant-transaction-opening.ts` (the `BEGIN; SELECT set_config(...)` text for the API and the relay, `yjs/src/data/db.ts`).
   - `shared/src/config-builder/entity-hierarchy.ts` (`pathColumnSql`, `homeIdSql`, the text `sql.raw` receives); `shared/src/utils/schema-naming.ts` (`toColumnName`, `toTableName`).
-  - Other raw sites: `yjs/src/data/permissions.ts`, `cdc/src/pipeline/{process-flush,verify}.ts`, `cdc/src/utils/apply-flush-deltas.ts`, `backend/src/lib/jobs-health.ts`, `backend/scripts/jobs.ts`, `backend/bench/seed-utils.ts`.
+  - Other raw sites: `yjs/src/data/permissions.ts`, `cdc/src/pipeline/{record-flush,verify}.ts`, `cdc/src/utils/apply-flush-deltas.ts`, `backend/src/lib/jobs-health.ts`, `backend/scripts/jobs.ts`, `backend/bench/seed-utils.ts`.
   - `cdc/dist/main.js` is a build artifact, not a site.
 - **Holds:**
   - Types come from hierarchy enums; `backend/src/modules/schema-contracts.test.ts` is the test the plan names.
@@ -468,7 +468,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `request-id`: a caller cannot choose the request id.
   - There is no CORS middleware; a cross-origin `fetch` with a JSON body needs a preflight that no route answers with a grant. `secureHeaders` is on every response.
 - **Asks:** a request-shape table (encoding, slashes, fragment, duplicate headers, methods) against load balancer, Node and Hono together, on staging; a cross-site post with each Content-Type; the node-server version minimum; whether every handler takes tenant, organization and ids from what the guard validated, and whether a body or query field can change the organization the guard resolves roles for; whether each decision on a path string (a guard, a public-path or CSRF exemption) is bound to the matched route under HEAD, OPTIONS, a trailing slash, an encoded segment, a stripped prefix and a custom `:verb`; what an internal route or call trusts (a marker, a header, a listener, a debug or setup route), and whether an outside request can present it.
-- **Not this class:** body sizes, HLC stamps and MCP batches belong to C1. Address trust, `X-Forwarded-For` and the internal listener's peer policy belong to A6. GET state change through `invoke-token` and OAuth callbacks belong to A1 (token spend) and A4. Output encoding and `Content-Type` of responses (`nosniff`) belong to C4. `isbot` is a mail-scanner prefetch guard (400 `maybe_bot` for a bot User-Agent on `invokeToken`, `getRedeemedLink`, `acceptInvitationToken` and similar), not an access control; spend semantics belong to A1. The separate mcp and oauth processes' own headers and body limits belong to their module classes (B6, A5).
+- **Not this class:** body sizes, HLC stamps and MCP batches belong to C1. Address trust, `X-Forwarded-For` and the internal listener's peer policy belong to A6. GET state change through `invoke-token` and OAuth callbacks belong to A1 (token spend) and A4. Output encoding and `Content-Type` of responses (`nosniff`) belong to C4. `isbot` is a mail-scanner prefetch guard (400 `maybe_bot` for a bot User-Agent on `openLinkToken`, `getRedeemedLink`, `acceptInvitationToken` and similar), not an access control; spend semantics belong to A1. The separate mcp and oauth processes' own headers and body limits belong to their module classes (B6, A5).
 
 ### C8 Caches and cross-request state
 - **Gain:** cross-user read.
@@ -490,7 +490,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - Session expiry is rechecked outside the cache (`resolve-session.ts`); the token grant is read per use (`machine-guard.ts`).
   - `points-cache.test.ts`: window and debt.
 - **Asks:** a cache inventory: key, what the answer depends on, invalidation source, TTL, test; a grep for module-level mutable state in request paths; which responses a shared HTTP, CDN or service-worker cache may keep, and for whom; what a sign-out and a membership loss remove from the browser's stores.
-- **Not this class:** who may read an entity belongs to B1. Token lifetimes and the key cache TTL belong to A5. Session lifecycle and revoke belong to A2. Yjs relay socket authorization held for a socket's life (`yjs/src/collab/session-manager.ts`) belongs to B5. SSE subscriber state (`entities/stream/subscriber-manager.ts`) belongs to B4 and A2. HLC state belongs to C1 and E2.
+- **Not this class:** who may read an entity belongs to B1. Token lifetimes and the key cache TTL belong to A5. Session lifecycle and revoke belong to A2. Yjs relay socket authorization held for a socket's life (`yjs/src/collab/sessions.ts`) belongs to B5. SSE subscriber state (`entities/stream/subscriber-manager.ts`) belongs to B4 and A2. HLC state belongs to C1 and E2.
 
 ## D. What comes out
 
@@ -506,7 +506,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `backend/src/utils/data-encryption.ts` (AES-256-GCM, HKDF per purpose); users: `modules/auth/totps/helpers/totp-secret-encryption.ts`, `modules/oauth-server/keystore.ts`, `utils/list-page.ts` (page tokens, a purpose per list and params).
   - `backend/src/utils/hash-pii.ts`, `hash-token.ts`.
   - `backend/src/env.ts`, `backend/src/env-service-secrets.ts`, `runtimeSecrets` in `cella/infra/description.yml` and an app's `description.app.yml`.
-  - CDC strip: `cdc/src/table-registry.ts` (`strippedKeys`), `cdc/src/utils/strip-row-data.ts`; activity: `cdc/src/services/create-activity.ts`, `cdc/src/utils/get-changed-fields.ts` (names only).
+  - CDC strip: `cdc/src/table-registry.ts` (`strippedKeys`), `cdc/src/utils/strip-row-data.ts`; activity: `cdc/src/lib/create-activity.ts`, `cdc/src/utils/get-changed-fields.ts` (names only).
   - Browser: `frontend/src/query/local-user-db.ts`, `frontend/src/query/local-user-storage.ts`, `frontend/src/query/idb-kv-storage.ts`, `frontend/src/lib/sw.ts`, `frontend/src/modules/auth/end-session.ts`, `frontend/src/query/on-error.ts`.
   - `.env.example` lists every secret name; no seed script reads a secret.
 - **Holds:**
@@ -596,7 +596,7 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Advisories:** none.
 - **Files:**
   - `backend/tests/security/{attachment-idempotency,embedded-ids}.test.ts`; in `backend/tests/`: `attachment-overlapping-edits.test.ts`, `attachment-seq-reads.test.ts`, `recount-sequence.test.ts`, `catchup-baseline.test.ts`, `catchup-propagation.test.ts`.
-  - Schema evolution tests: `shared/src/schema-evolution/tests/{engine,engine-empty,queued-variables}.test.ts` and `backend/src/core/schema-evolution/tests/lens-seam.test.ts`.
+  - Schema evolution tests: `shared/src/schema-evolution/tests/{engine,engine-empty,queued-variables}.test.ts` and `backend/src/core/schema-evolution/tests/body-lenses.test.ts`.
   - Immutability tests: `backend/tests/integration/rls-security.test.ts`.
   - `findReplayedRows` is used by `modules/attachment/operations/create-attachments.ts`; `insertEntityLock` by `organization-routes.ts`; `filterExistingProductIds` is defined in `modules/entities/embedding-queries.ts`; `stxWithIds` is used by the soft deletes. There is no restore route.
 - **Holds:**
@@ -605,7 +605,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `attachment-seq-reads`: seq order, tombstones, a page size above 1000 read as 1000 and a negative one refused, `afterSeq` exclusive and `untilSeq` inclusive, `channelId` narrowing, a range read with a page token or skip refused, `afterId` reading the unstamped rows first and paging over them.
   - `recalculate-sequence` (counters), `embedded-ids` (a host keeps only ids its writer reads, an unreadable create home answers 404), `catchup-propagation` (no unreadable row named).
   - `rls-security`: every immutable column, memberships, append-only activities.
-  - Lenses: `shared/src/schema-evolution/tests/engine.test.ts` (normalize), `lens-seam.test.ts` (alias accepted, missing HLC refused, an alias cannot replace canonical absence).
+  - Lenses: `shared/src/schema-evolution/tests/engine.test.ts` (normalize), `body-lenses.test.ts` (alias accepted, missing HLC refused, an alias cannot replace canonical absence).
 - **Asks:** an `stx` replayed as another actor; a create with a client-chosen id already used in another tenant; a lens that widens a shape; in delete, invite and settings handlers, the writes, mails and outbound calls that run before the permission decision.
 - **Not this class:** replay of a paused mutation by another user on the same device belongs to C8. HLC length, shape, drift and body size caps belong to C1. Tombstone content in range reads belongs to B1. The materialize writer re-check belongs to B5. Request-body key dropping belongs to B3. Tenant quota ceilings and limiter tiers as abuse belong to E1.
 
@@ -617,20 +617,20 @@ One class is one review iteration. The scout verifies every path below at the re
   - `shared/src/service/service-lifecycle.ts` (`setupGracefulShutdown`), used by `backend/src/main.api.ts`, `cdc/src/index.ts`, `yjs/src/index.ts`, `backend/src/lib/jobs-service.ts`, the mcp and oauth worker entries; not installed when `inProcess`.
   - Entries: `backend/src/main.ts` (modes, `exitOnStartFailure`), `backend/src/main.api.ts`, `cdc/src/main.ts`, `yjs/src/main.ts`, `backend/src/main.migrate.ts`.
   - `backend/src/lib/error.ts` (`toClientError`, `appErrorHandler`, pool timeout to 503).
-  - Health: `backend/src/lib/{health,health-helpers,health-probe,jobs-health}.ts`, `shared/src/service/health-app.ts`, `shared/src/health-status.ts`, `cdc/src/network/health.ts`, `yjs/src/server/ws-server.ts`, `backend/src/modules/oauth-server/server.ts`; tests `backend/tests/health.test.ts`, `backend/tests/health-helpers.test.ts`, `backend/tests/integration/jobs-store.test.ts`.
+  - Health: `backend/src/lib/{health,health-grades,health-probe,jobs-health}.ts`, `shared/src/service/health-app.ts`, `shared/src/health-status.ts`, `cdc/src/network/health.ts`, `yjs/src/server/ws-server.ts`, `backend/src/modules/oauth-server/server.ts`; tests `backend/tests/health.test.ts`, `backend/tests/health-grades.test.ts`, `backend/tests/integration/jobs-store.test.ts`.
   - Limiter store failure: `backend/src/middlewares/rate-limiter/{helpers,tiers,core}.ts`.
   - Mail: `backend/src/lib/mailer.ts` (`sendBatch`, `postToBrevo`).
   - Storage: `backend/src/lib/object-storage.ts`, `modules/attachment/helpers/stored-file.ts`, `operations/{create-attachments,link-attachment-keys}.ts`, `signed-url.ts`, `backend/src/lib/transloadit.ts`, `modules/me/operations/get-upload-token.ts`.
   - OAuth: `backend/src/modules/oauth-server/{verify-access-token,keystore,grant-policy}.ts`, `backend/src/middlewares/guard/{token-grant-cache,service-guard}.ts`.
   - Sessions: `backend/src/modules/auth/core/sessions/operations/{resolve-session,create-session}.ts`, `send-sign-in-mails.ts`.
-  - CDC: `cdc/src/pipeline/{replication,handle-message}.ts`, `cdc/src/services/{flush-buffer,replication-state,failure,setup-check,cdc-metrics,transaction-buffer}.ts`, `cdc/src/network/health-reporter.ts`. Yjs: `yjs/src/server/{upgrade,rate-limiter}.ts`, `yjs/src/data/permissions.ts`.
+  - CDC: `cdc/src/pipeline/{replication,collect-message}.ts`, `cdc/src/lib/{flush-buffer,replication-state,failure,setup-check,cdc-metrics,transaction-buffer}.ts`, `cdc/src/network/health-reporter.ts`. Yjs: `yjs/src/server/{upgrade,rate-limiter}.ts`, `yjs/src/data/permissions.ts`.
   - `shared/src/telemetry/otel.ts`, `shared/src/telemetry/pino.ts`, `backend/src/lib/tracing.ts`.
   - Migrations: `backend/scripts/migrations/{10-cdc,10-rls,10-immutability,10-unlogged,10-jobs,99-verify}.migration.ts`, `backend/tests/integration/schema-verification.test.ts`.
   - Jobs: `backend/src/lib/{jobs,pg-boss,jobs-service}.ts`; cron jobs `notification-digest`, `tenants-removal`, `deleted-storage-cleanup`, `lti.rotate-connection-keys` (in `*-module.ts`), `retryLimit: 0`. Retention is the `10-retention.migration.ts` partition procedure; no `sweepRules` job exists in this checkout.
 - **Holds:**
   - `step-up-db-failure`: an exhausted pool answers a step-up 503 `service_unavailable` and a deadlock 409 `write_conflict`, the session stays not stepped up, the same proof works after.
   - `server-error-messages`: a failed query in staging, tunnel and production answers `Internal server error` with no SQL (development shows it as control).
-  - `tests/health`: a failed job-store read puts `jobs_unreadable` in the anonymous diagnostics, never the query text; shallow is 204, full carries the components; CDC's own grade passes through. `tests/health-helpers`: only `api` and `database` reach `unhealthy`; a stale CDC report is never graded better than CDC graded it.
+  - `tests/health`: a failed job-store read puts `jobs_unreadable` in the anonymous diagnostics, never the query text; shallow is 204, full carries the components; CDC's own grade passes through. `tests/health-grades`: only `api` and `database` reach `unhealthy`; a stale CDC report is never graded better than CDC graded it.
   - `tests/integration/jobs-store`: queues and crons converge as the runtime role, a job runs, `supervise` works, health reads the store.
   - `failed-query-redaction` (D1): logs and spans carry no request value from a failed query.
   - In code: a session read failure stays the request's failure, never "signed out" (`resolve-session.ts`); the cookie is kept on a failed read. Yjs authorization failure closes the socket 4503; its connection limiter refuses on any error. CDC: an unknown flush failure never acknowledges; the setup check keeps the stream stopped while replica identity or the publication is wrong. The Matrix helper never throws; a failed mail send throws to its caller, and a request that stored its rows before the mail logs it. `@hono/node-server` answers an unparsable Host with 400, not a throw.

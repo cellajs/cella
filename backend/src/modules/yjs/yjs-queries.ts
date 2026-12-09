@@ -74,7 +74,7 @@ export const findYjsDocumentGeneration = async (ctx: DbContext, { doc }: { doc: 
 
 interface InsertYjsUpdateOpts {
   doc: YjsDocRef;
-  /** The sender, or null for a server-origin row. */
+  /** The sender, or null for an outside write. */
   userId: UserId | null;
   payload: Uint8Array;
 }
@@ -95,7 +95,7 @@ interface FindOutsideWriteOpts {
   exceptIds: readonly number[];
 }
 
-/** One server-origin row (no sender) of the document's log outside `exceptIds`; undefined when there is none. */
+/** One outside write (a row with no sender) of the document's log that `exceptIds` lacks; undefined when there is none. */
 export const findOutsideWrite = async (ctx: DbContext, { doc, exceptIds }: FindOutsideWriteOpts) => {
   const [row] = await ctx.var.db
     .select({ id: yjsUpdatesTable.id })

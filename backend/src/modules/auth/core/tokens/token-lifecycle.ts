@@ -41,7 +41,7 @@ import { isExpiredDate } from '#/utils/is-expired-date';
 import { isoDateIn } from '#/utils/iso-date';
 import { TimeSpan } from '#/utils/time-span';
 
-/** Token reads and writes without a caller's transaction run on the base pool, whatever the route's context holds. */
+/** Token reads and writes without a surrounding transaction run on the base pool, whatever the route's context holds. */
 const dbCtx = { var: { db: baseDb } };
 
 /** Draws as many digits as an authenticator code has: the client enters both kinds of code in the same input. */
@@ -212,14 +212,14 @@ export const spendRedeemedLink = (tokenId: string) => updateTokenSpent(dbCtx, { 
 
 /**
  * Deletes the held link at sign-out: the next person at a shared computer can neither confirm nor reopen it.
- * The caller deletes the `<kind>-pending` cookie once every write of the sign-out succeeded.
+ * The handler deletes the `<kind>-held` cookie once every write of the sign-out succeeded.
  */
 export const dropHeldLink = async (ctx: Context<Env>, kind: LinkTokenKind) => {
-  const rawToken = getAuthCookie(ctx, `${kind}-pending`);
+  const rawToken = getAuthCookie(ctx, `${kind}-held`);
   if (rawToken) await deleteUnredeemedLinkToken(dbCtx, { kind, rawToken });
 };
 
-/** How long a link opened on a GET waits in its `<kind>-pending` cookie for confirmation. */
+/** How long a link opened on a GET waits in its `<kind>-held` cookie for confirmation. */
 export const heldLinkLifetime = new TimeSpan(10, 'm');
 
 /**
@@ -231,7 +231,7 @@ export const holdLinkToken = async (ctx: Context<Env>, kind: HeldLinkKind, rawTo
   const { token, redeemed } = await readLinkToken(ctx, kind, rawToken);
   if (redeemed) return token;
 
-  setAuthCookie(ctx, `${kind}-pending`, rawToken, heldLinkLifetime);
+  setAuthCookie(ctx, `${kind}-held`, rawToken, heldLinkLifetime);
   return null;
 };
 
@@ -241,11 +241,11 @@ export const holdLinkToken = async (ctx: Context<Env>, kind: HeldLinkKind, rawTo
  *   sign-out cleared it), whatever state the link is in, else what `redeemToken` throws.
  */
 export const redeemHeldLink = async (ctx: Context<Env>, kind: HeldLinkKind): Promise<TokenModel> => {
-  const rawToken = getAuthCookie(ctx, `${kind}-pending`);
+  const rawToken = getAuthCookie(ctx, `${kind}-held`);
   if (!rawToken) throw new AppError(401, 'link_not_held', 'info');
 
   const token = await redeemToken(ctx, { kind, rawToken });
-  deleteAuthCookie(ctx, `${kind}-pending`);
+  deleteAuthCookie(ctx, `${kind}-held`);
   return token;
 };
 
@@ -312,7 +312,7 @@ interface SpendCodeTokenOpts {
  */
 export const spendCodeToken = async (opts: SpendCodeTokenOpts): Promise<TokenModel | null> => (await deleteSessionCodeToken(dbCtx, opts)) ?? null;
 
-/** With `after-commit` the spend runs in `txCtx` and the caller deletes the cookie once the transaction commits. */
+/** With `after-commit` the spend runs in `txCtx` and the handler deletes the cookie once the transaction commits. */
 type SpendCookieTokenOpts = { deleteCookie: 'now' } | { deleteCookie: 'after-commit'; txCtx?: DbContext };
 
 /**
@@ -391,7 +391,7 @@ export const readHandoffToken = async ({ kind, rawToken }: HandoffTokenRef) => l
 
 /**
  * Spends the handoff token and deletes a refused expired one too: of two concurrent requests, exactly one gets the row.
- * @throws AppError 401 `<kind>_not_found` for a value that names no row (never issued, spent, or bound to another
+ * @throws AppError 401 `<kind>_not_found` for a value that names no row (never issued, spent, or tied to another
  *   session or browser), 401 `<kind>_expired`.
  */
 export const spendHandoffToken = async ({

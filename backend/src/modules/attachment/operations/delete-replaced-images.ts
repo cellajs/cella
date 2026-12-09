@@ -12,7 +12,7 @@ const imageFields = ['thumbnailUrl', 'bannerUrl'] as const;
 
 type ImageValues = Partial<Record<(typeof imageFields)[number], unknown>>;
 
-interface ReleaseReplacedImagesOpts {
+interface DeleteReplacedImagesOpts {
   /** The user or organization the images belong to; an organization's channel rows also keep its images. */
   holder: { userId: string } | { organizationId: string; tenantId: string };
   before: ImageValues;
@@ -24,7 +24,7 @@ interface ReleaseReplacedImagesOpts {
  * Deletes images a committed write replaced that no row of the holder and no live attachment of the tenant names.
  * An image outside the holder's prefix is never deleted.
  */
-export async function deleteReplacedImages({ holder, before, after }: ReleaseReplacedImagesOpts): Promise<void> {
+export async function deleteReplacedImages({ holder, before, after }: DeleteReplacedImagesOpts): Promise<void> {
   if (!isObjectStorageConfigured()) return;
   const stillNamed = new Set(imageFields.map((field) => (after[field] === undefined ? before[field] : after[field])));
   // A user's uploads lie under their id the way an organization's lie under its id: one prefix rule fits both.
@@ -44,8 +44,8 @@ export async function deleteReplacedImages({ holder, before, after }: ReleaseRep
         ? tenantReadById(holder.tenantId, (db) => findLiveAttachmentKeys({ var: { db } }, { tenantId: holder.tenantId, keys }))
         : new Set<string>(),
     ]);
-    const released = keys.filter((key) => !images.has(key) && !attachments.has(key));
-    if (released.length > 0) await deleteStoredObjects(appConfig.s3.publicBucketName, released);
+    const unnamed = keys.filter((key) => !images.has(key) && !attachments.has(key));
+    if (unnamed.length > 0) await deleteStoredObjects(appConfig.s3.publicBucketName, unnamed);
   } catch (error) {
     log.error('Replaced images could not be deleted', { keys, err: error });
   }

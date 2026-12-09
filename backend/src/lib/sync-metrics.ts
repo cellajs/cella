@@ -8,7 +8,7 @@ export { backendSpanNames as syncSpanNames, eventAttributes };
 const meter = otel.meterProvider.getMeter('app-sync');
 
 const cdcMessagesReceived = meter.createCounter('sync.cdc.messages_received', {
-  description: 'Messages received from CDC Worker via WebSocket',
+  description: 'Messages received from CDC over its socket',
   unit: '{message}',
 });
 

@@ -1,5 +1,5 @@
 import type { SessionRevocationReason } from '#/modules/auth/core';
-import type { StreamSubscriber } from '#/modules/entities/helpers/dispatch-to-stream';
+import type { StreamSubscriber } from '#/modules/entities/helpers/send-to-stream';
 import { writeError } from '#/modules/entities/stream/frames';
 import { streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
 import type { StreamErrorPayload } from '#/schemas';
@@ -82,7 +82,7 @@ export async function closeOrganizationStreams(
   await closeStreamsWhere((subscriber) => organizationIds.some((id) => subscriber.organizationIds.has(id)), reason);
 }
 
-/** Closes every stream with `resync`: on reconnect, the catch-up makes each client refetch. */
+/** Closes every stream with `resync`: on reconnect, the catchup makes each client refetch. */
 export async function resyncStreams(): Promise<void> {
   const closed = await closeStreamsWhere(() => true, 'resync');
   if (closed > 0) log.info('Closed every stream for a resync', { closed });

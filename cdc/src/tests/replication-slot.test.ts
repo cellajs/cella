@@ -36,20 +36,20 @@ vi.mock('../pipeline/verify', () => ({
 }));
 
 import { cdcSlotName, resourceLimits } from '../constants';
+import { metrics } from '../lib/cdc-metrics';
 import { log } from '../lib/pino';
+import { replicationState } from '../lib/replication-state';
 import { gradeHealth } from '../network/health';
-import { runBetweenFlushes } from '../pipeline/handle-message';
+import { runBetweenFlushes } from '../pipeline/collect-message';
 import { subscribeWithReconnect } from '../pipeline/replication';
-import { metrics } from '../services/cdc-metrics';
-import { replicationState } from '../services/replication-state';
 
-const { delaysMs } = resourceLimits.reread;
+const { delaysMs } = resourceLimits.readAgain;
 const { stuckUnhealthyMs, walLagUnhealthyBytes } = resourceLimits.health;
 
 const slotIsMissing = Object.assign(new Error('replication slot "cdc_slot" does not exist'), { code: '42704' });
 
 /** Rejects `failures` subscribe() calls with `error`, then stays pending like a live subscription. */
-function makeService(failures: number, error: Error = slotIsMissing): LogicalReplicationService {
+function makeClient(failures: number, error: Error = slotIsMissing): LogicalReplicationService {
   let calls = 0;
   return {
     subscribe: vi.fn(() => {
@@ -83,18 +83,18 @@ afterEach(() => {
 });
 
 describe('subscribeWithReconnect: replication slot lifecycle', () => {
-  it('stops the service of an attempt that failed before the next one starts', async () => {
-    const service = makeService(1);
-    void subscribeWithReconnect(plugin, { createService: () => service, ...noOtherSteps });
+  it('stops the client of an attempt that failed before the next one starts', async () => {
+    const client = makeClient(1);
+    void subscribeWithReconnect(plugin, { createClient: () => client, ...noOtherSteps });
     await vi.advanceTimersByTimeAsync(delaysMs[0] + 10);
 
-    expect(service.stop).toHaveBeenCalledTimes(1);
-    expect(service.subscribe).toHaveBeenCalledTimes(2);
+    expect(client.stop).toHaveBeenCalledTimes(1);
+    expect(client.subscribe).toHaveBeenCalledTimes(2);
   });
 
   it('is subscribed from the moment it subscribes until that subscription ends', async () => {
     let endSubscription: (error: Error) => void = () => {};
-    const service = {
+    const client = {
       subscribe: vi.fn(
         () =>
           new Promise((_resolve, reject) => {
@@ -105,7 +105,7 @@ describe('subscribeWithReconnect: replication slot lifecycle', () => {
     } as unknown as LogicalReplicationService;
 
     expect(replicationState.subscribed).toBe(false);
-    void subscribeWithReconnect(plugin, { createService: () => service, ...noOtherSteps });
+    void subscribeWithReconnect(plugin, { createClient: () => client, ...noOtherSteps });
     await vi.advanceTimersByTimeAsync(0);
     expect(replicationState.subscribed).toBe(true);
 
@@ -114,38 +114,38 @@ describe('subscribeWithReconnect: replication slot lifecycle', () => {
     expect(replicationState.subscribed).toBe(false);
   });
 
-  it('must not read from a setup that does not match the worker: it reports the problem and tries again', async () => {
-    const service = makeService(0);
+  it('must not read from a setup that does not match CDC: it reports the problem and tries again', async () => {
+    const client = makeClient(0);
     let checks = 0;
     const checkSetup = async () => (++checks < 3 ? ["publication 'cdc_pub' lacks tracked tables: attachments"] : []);
 
-    void subscribeWithReconnect(plugin, { createService: () => service, checkSetup, settle: async () => {} });
+    void subscribeWithReconnect(plugin, { createClient: () => client, checkSetup, settle: async () => {} });
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(service.subscribe).not.toHaveBeenCalled();
+    expect(client.subscribe).not.toHaveBeenCalled();
     expect(replicationState.setupProblems).toEqual(["publication 'cdc_pub' lacks tracked tables: attachments"]);
 
     await vi.advanceTimersByTimeAsync(delaysMs[0] + delaysMs[1] + 10);
-    expect(service.subscribe).toHaveBeenCalledTimes(1);
+    expect(client.subscribe).toHaveBeenCalledTimes(1);
     expect(replicationState.setupProblems).toEqual([]);
   });
 
   it('must not make a slot ahead of a publication that is missing: such a slot can never be read', async () => {
     postgres.slot = false;
-    const service = makeService(0);
+    const client = makeClient(0);
     const checkSetup = async () => ["publication 'cdc_pub' lacks tracked tables: attachments, tenants"];
 
-    void subscribeWithReconnect(plugin, { createService: () => service, checkSetup, settle: async () => {} });
+    void subscribeWithReconnect(plugin, { createClient: () => client, checkSetup, settle: async () => {} });
     await vi.advanceTimersByTimeAsync(delaysMs[0] + delaysMs[1] + delaysMs[2]);
 
     expect(slotsMade()).toBe(0);
-    expect(service.subscribe).not.toHaveBeenCalled();
+    expect(client.subscribe).not.toHaveBeenCalled();
   });
 
   it('looks for the slot again before every subscribe attempt', async () => {
-    const service = makeService(3);
+    const client = makeClient(3);
 
-    void subscribeWithReconnect(plugin, { createService: () => service, ...noOtherSteps });
+    void subscribeWithReconnect(plugin, { createClient: () => client, ...noOtherSteps });
     await vi.advanceTimersByTimeAsync(0);
     expect(slotLookups()).toBe(1);
 
@@ -157,13 +157,13 @@ describe('subscribeWithReconnect: replication slot lifecycle', () => {
     expect(slotLookups()).toBe(3);
   });
 
-  it('makes the slot once the database becomes reachable (worker started while it was down)', async () => {
+  it('makes the slot once the database becomes reachable (CDC started while it was down)', async () => {
     // CDC started while the database is down never replicates if it looks for the slot at startup only.
     postgres.reachable = false;
     postgres.slot = false;
-    const service = makeService(1);
+    const client = makeClient(1);
 
-    void subscribeWithReconnect(plugin, { createService: () => service, ...noOtherSteps });
+    void subscribeWithReconnect(plugin, { createClient: () => client, ...noOtherSteps });
     await vi.advanceTimersByTimeAsync(0);
     expect(slotLookups()).toBe(1);
     expect(slotsMade()).toBe(0);
@@ -172,18 +172,18 @@ describe('subscribeWithReconnect: replication slot lifecycle', () => {
     await vi.advanceTimersByTimeAsync(delaysMs[0]);
 
     expect(slotsMade()).toBe(1);
-    expect(service.subscribe).toHaveBeenCalledTimes(2);
+    expect(client.subscribe).toHaveBeenCalledTimes(2);
   });
 
-  it('must not fight the outgoing worker for a slot that already exists', async () => {
-    // A rolling deploy keeps the slot in the outgoing worker until handoff: subscribe() rejects with 55006 meanwhile.
+  it('must not fight the outgoing CDC process for a slot that already exists', async () => {
+    // A rolling deploy keeps the slot in the outgoing CDC process until handoff: subscribe() rejects with 55006 meanwhile.
     const held = Object.assign(new Error('replication slot "cdc_slot" is active for PID 4242'), { code: '55006' });
-    const service = makeService(2, held);
+    const client = makeClient(2, held);
 
-    void subscribeWithReconnect(plugin, { createService: () => service, ...noOtherSteps });
+    void subscribeWithReconnect(plugin, { createClient: () => client, ...noOtherSteps });
     await vi.advanceTimersByTimeAsync(delaysMs[0] + delaysMs[1]);
 
-    expect(service.subscribe).toHaveBeenCalledTimes(3);
+    expect(client.subscribe).toHaveBeenCalledTimes(3);
     expect(slotsMade()).toBe(0);
     expect(slotsDropped()).toBe(0);
     expect(sent('pg_terminate_backend')).toBe(0);
@@ -191,22 +191,22 @@ describe('subscribeWithReconnect: replication slot lifecycle', () => {
 });
 
 describe('subscribeWithReconnect: between two subscriptions', () => {
-  it('must not settle the lost cases while another worker still reads the slot: its flushes go on beside a rebuild', async () => {
-    // A deploy: the outgoing worker holds the slot, so the subscribe is refused until it lets go.
+  it('must not settle the lost cases while another CDC process still reads the slot: its flushes go on beside a rebuild', async () => {
+    // A deploy: the outgoing CDC process holds the slot. The subscribe is refused until it lets go.
     const held = Object.assign(new Error('replication slot "cdc_slot" is active for PID 4242'), { code: '55006' });
-    const service = makeService(2, held);
+    const client = makeClient(2, held);
     const settle = vi.fn(async () => {});
     postgres.heldByAnother = true;
 
-    void subscribeWithReconnect(plugin, { createService: () => service, checkSetup: async () => [], settle });
+    void subscribeWithReconnect(plugin, { createClient: () => client, checkSetup: async () => [], settle });
     await vi.advanceTimersByTimeAsync(delaysMs[0] + 10);
-    expect(service.subscribe).toHaveBeenCalledTimes(2);
+    expect(client.subscribe).toHaveBeenCalledTimes(2);
     expect(settle).not.toHaveBeenCalled();
 
     postgres.heldByAnother = false;
     await vi.advanceTimersByTimeAsync(delaysMs[1]);
     expect(settle).toHaveBeenCalledTimes(1);
-    expect(service.subscribe).toHaveBeenCalledTimes(3);
+    expect(client.subscribe).toHaveBeenCalledTimes(3);
   });
 
   it('must not settle the lost cases while a flush of the subscription that ended is in flight', async () => {
@@ -219,9 +219,9 @@ describe('subscribeWithReconnect: between two subscriptions', () => {
         }),
     );
     const settle = vi.fn(async () => {});
-    const service = makeService(0);
+    const client = makeClient(0);
 
-    void subscribeWithReconnect(plugin, { createService: () => service, checkSetup: async () => [], settle });
+    void subscribeWithReconnect(plugin, { createClient: () => client, checkSetup: async () => [], settle });
     await vi.advanceTimersByTimeAsync(5000);
     const settledMeanwhile = settle.mock.calls.length;
     finish();
@@ -230,31 +230,31 @@ describe('subscribeWithReconnect: between two subscriptions', () => {
     // A rebuild beside an in-flight flush would count its changes twice.
     expect(settledMeanwhile).toBe(0);
     expect(settle).toHaveBeenCalledOnce();
-    expect(service.subscribe).toHaveBeenCalledOnce();
+    expect(client.subscribe).toHaveBeenCalledOnce();
   });
 });
 
 describe('subscribeWithReconnect: past the WAL bound', () => {
   const held = Object.assign(new Error('replication slot "cdc_slot" is active for PID 4242'), { code: '55006' });
 
-  it('must not drop a slot past the bound for a failure of a moment: a worker behind it that reads keeps its backlog', async () => {
-    // A deploy of a worker that is far behind: the outgoing one hands the slot over.
+  it('must not drop a slot past the bound for a failure of a moment: a CDC process behind it that reads keeps its backlog', async () => {
+    // A deploy of a CDC process that is far behind: the outgoing one hands the slot over.
     metrics.lagBytes = walLagUnhealthyBytes;
-    const service = makeService(2, held);
+    const client = makeClient(2, held);
 
-    void subscribeWithReconnect(plugin, { createService: () => service, ...noOtherSteps });
+    void subscribeWithReconnect(plugin, { createClient: () => client, ...noOtherSteps });
     await vi.advanceTimersByTimeAsync(delaysMs[0] + delaysMs[1]);
 
-    expect(service.subscribe).toHaveBeenCalledTimes(3);
+    expect(client.subscribe).toHaveBeenCalledTimes(3);
     expect(slotsDropped()).toBe(0);
   });
 
-  it('drops a slot past the bound once the worker has not got past its failure for ten minutes, and makes a new one as a lost case', async () => {
+  it('drops a slot past the bound once CDC has not got past its failure for ten minutes, and makes a new one as a lost case', async () => {
     metrics.lagBytes = walLagUnhealthyBytes;
-    const service = makeService(Number.POSITIVE_INFINITY, new Error('Connection terminated unexpectedly'));
+    const client = makeClient(Number.POSITIVE_INFINITY, new Error('Connection terminated unexpectedly'));
     const settle = vi.fn(async () => {});
 
-    void subscribeWithReconnect(plugin, { createService: () => service, checkSetup: async () => [], settle });
+    void subscribeWithReconnect(plugin, { createClient: () => client, checkSetup: async () => [], settle });
     await vi.advanceTimersByTimeAsync(stuckUnhealthyMs - 1000);
     expect(slotsDropped()).toBe(0);
 
@@ -269,19 +269,19 @@ describe('subscribeWithReconnect: a slot that predates its publication', () => {
   const slotPredatesPublication = Object.assign(new Error('publication "cdc_pub" does not exist'), { code: '42704' });
 
   /** A slot made by hand ahead of its publication: every stream of it fails, until the slot is made anew. */
-  const staleService = () => {
-    const service = makeService(0);
-    vi.mocked(service.subscribe).mockImplementation(() => (postgres.stale ? Promise.reject(slotPredatesPublication) : new Promise<never>(() => {})));
-    return service;
+  const staleClient = () => {
+    const client = makeClient(0);
+    vi.mocked(client.subscribe).mockImplementation(() => (postgres.stale ? Promise.reject(slotPredatesPublication) : new Promise<never>(() => {})));
+    return client;
   };
 
   it('keeps the slot and turns unhealthy, naming the slot; one an operator drops is made anew as a lost case', async () => {
     postgres.stale = true;
     vi.mocked(log.error).mockClear();
-    const service = staleService();
+    const client = staleClient();
     const settle = vi.fn(async () => {});
 
-    void subscribeWithReconnect(plugin, { createService: () => service, checkSetup: async () => [], settle });
+    void subscribeWithReconnect(plugin, { createClient: () => client, checkSetup: async () => [], settle });
     await vi.advanceTimersByTimeAsync(stuckUnhealthyMs + 60_000);
 
     expect(slotsDropped()).toBe(0);
@@ -293,11 +293,11 @@ describe('subscribeWithReconnect: a slot that predates its publication', () => {
 
     // An operator drops the slot: the next attempt makes a new one and settles the loss before it reads the stream.
     postgres.slot = false;
-    const attempts = vi.mocked(service.subscribe).mock.calls.length;
+    const attempts = vi.mocked(client.subscribe).mock.calls.length;
     await vi.advanceTimersByTimeAsync(delaysMs.at(-1) ?? 0);
 
     expect(slotsMade()).toBe(1);
     expect(settle).toHaveBeenLastCalledWith(true);
-    expect(service.subscribe).toHaveBeenCalledTimes(attempts + 1);
+    expect(client.subscribe).toHaveBeenCalledTimes(attempts + 1);
   });
 });

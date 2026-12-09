@@ -128,7 +128,7 @@ describe('normalizeCreateItem', () => {
   });
 });
 
-describe('resolveUpdateOps lens seam', () => {
+describe('resolveUpdateOps lenses', () => {
   const entity = {
     id: 'a1',
     title: 'old',

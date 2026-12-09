@@ -192,7 +192,7 @@ export function navTabRedirectTarget(
   return hidden ? resolveLandingTab(parentRouteId, options) : undefined;
 }
 
-/** @public Replace-navigates to the landing tab while `surfaces` or the channel arrangement hides the current tab. */
+/** @public Replace-navigates to the landing tab while `arrangements` or the channel arrangement hides the current tab. */
 export function useNavTabRedirect(parentRouteId: string, options: NavTabOptions = {}): void {
   const navigate = useNavigate();
   // Primitives only: the leaf match object is new on every navigation

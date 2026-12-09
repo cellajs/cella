@@ -44,7 +44,7 @@ const cdcMessageSchema = z.union([
 
 export type CdcMessage = z.infer<typeof cdcMessageSchema>;
 
-/** A message as the worker builds it, before the parse. */
+/** A message as CDC builds it, before the parse. */
 export type CdcMessageInput = z.input<typeof cdcMessageSchema>;
 
 function eventOf(message: CdcMessage): ActivityEvent {
@@ -75,14 +75,14 @@ const cdcHealthReportSchema = z.object({
   reasons: z.array(z.string()),
   /** Diagnosis for a person; `failure` is the failure CDC reads again from. */
   details: z.looseObject({ replication: z.string().optional(), failure: z.record(z.string(), z.unknown()).nullable().optional() }).optional(),
-  /** Generation of the sync books: it moves when the worker rebuilt them. */
+  /** Generation of the sync books: it moves when CDC rebuilt them. */
   generation: z.number().optional(),
 });
 
-/** The CDC worker's parsed health report. */
+/** CDC's parsed health report. */
 export type CdcHealthReport = z.infer<typeof cdcHealthReportSchema>;
 
-/** How long CDC may stop reading before clients are told; a restart, a deploy or a failed flush's reread is shorter. */
+/** How long CDC may stop reading before clients are told; a restart, a deploy or reading again after a failed flush is shorter. */
 const cdcAwayAfterMs = 60_000;
 
 /** `health` is null when the report's shape could not be read. */
@@ -96,7 +96,7 @@ class CdcSocket {
   private lastMessageAt: Date | null = null;
   private messagesReceived = 0;
   private parseErrors = 0;
-  private workerHealth: ReceivedHealthReport | null = null;
+  private cdcHealth: ReceivedHealthReport | null = null;
   private generation: number | null = null;
   /** Since when CDC has not read for this process, starting at boot; null while it reads. */
   private notReadingSince: number | null = Date.now();
@@ -112,16 +112,16 @@ class CdcSocket {
     const replaced = this.currentConnection;
     this.currentConnection = ws;
     // The health report and the reading state belong to the connection they arrived on.
-    this.workerHealth = null;
+    this.cdcHealth = null;
     this.noteReading(false);
     this.resetIdleTimer();
 
     if (replaced) {
-      log.info('Replacing existing CDC Worker connection');
+      log.info('Replacing existing CDC connection');
       replaced.close(1000, 'Replaced by new connection');
     }
 
-    log.info('CDC Worker connected via WebSocket');
+    log.info('CDC connected via WebSocket');
 
     ws.on('message', (data) => {
       if (ws !== this.currentConnection) return;
@@ -131,7 +131,7 @@ class CdcSocket {
 
     ws.on('close', (code, reason) => {
       if (ws !== this.currentConnection) return;
-      log.info('CDC Worker disconnected', { code, reason: reason.toString() });
+      log.info('CDC disconnected', { code, reason: reason.toString() });
       this.cleanup();
     });
 
@@ -191,7 +191,7 @@ class CdcSocket {
 
     const parsed = cdcHealthReportSchema.safeParse(message.payload);
     const health = parsed.success ? parsed.data : null;
-    this.workerHealth = { health, receivedAt: new Date() };
+    this.cdcHealth = { health, receivedAt: new Date() };
     // A report this process cannot read says nothing about reading: it counts as not reading.
     this.noteReading(!!health && health.status !== 'unhealthy' && health.details?.replication === 'active' && !health.details.failure);
     this.noteGeneration(isRecord(message.payload) ? message.payload.generation : undefined);
@@ -220,13 +220,13 @@ class CdcSocket {
     if (this.idleTimer) clearTimeout(this.idleTimer);
     this.idleTimer = null;
     this.currentConnection = null;
-    this.workerHealth = null;
+    this.cdcHealth = null;
     this.noteReading(false);
   }
 
-  /** The worker's latest health report on the live connection. */
+  /** CDC's latest health report on the live connection. */
   getHealthReport(): ReceivedHealthReport | null {
-    return this.workerHealth;
+    return this.cdcHealth;
   }
 
   getHealthStatus(): CdcSocketSnapshot {

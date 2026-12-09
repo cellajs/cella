@@ -4,8 +4,8 @@ import { mockCdcActivity, mockProductRow } from './factories';
 vi.mock('../network/websocket-client', () => ({ wsClient: { send: vi.fn() } }));
 vi.mock('shared/utils/nanoid', () => ({ nanoid: () => 'mock-token', nanoidTenant: () => 'mock-t' }));
 
+import { generateActivityId, sendMessageToApi, sendProductMessagesToApi } from '../lib/api-messages';
 import { wsClient } from '../network/websocket-client';
-import { generateActivityId, sendMessageToApi, sendProductMessagesToApi } from '../services/api-messages';
 
 describe('generateActivityId', () => {
   const idOf = (commitLsn: string, index = 0) => generateActivityId({ commitLsn, index });
@@ -16,7 +16,7 @@ describe('generateActivityId', () => {
     expect(idOf('1/0', 3)).toHaveLength(26);
   });
 
-  it('is the same on every delivery, for idempotent replay', () => {
+  it('is the same on every delivery: a change delivered again records nothing new', () => {
     expect(idOf('A/FF', 4)).toBe(idOf('A/FF', 4));
   });
 

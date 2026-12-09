@@ -24,12 +24,12 @@ describe('Health endpoint', () => {
     expect(text).toBe('');
   });
 
-  it('GET /health?depth=full returns the status and reason of each component alone, as a 503 while a worker is unhealthy', async () => {
+  it('GET /health?depth=full returns the status and reason of each component alone, as a 503 while a service is unhealthy', async () => {
     const res = await fetchHealth('?depth=full');
     const body = (await res.json()) as Record<string, any>;
     const components = body.components as Record<string, any>;
 
-    // No CDC worker connects in tests.
+    // No CDC connects in tests.
     expect(components.cdc).toMatchObject({ status: 'unhealthy', reason: 'cdc_disconnected' });
     expect(body.status).toBe('unhealthy');
     expect(res.status).toBe(503);
@@ -78,7 +78,7 @@ describe('Health endpoint', () => {
     }
   });
 
-  it("GET /health?depth=full passes the CDC worker's own grade and reasons on", async () => {
+  it("GET /health?depth=full passes CDC's own grade and reasons on", async () => {
     const { cdcSocket } = await import('#/lib/cdc-socket');
     const handlers: Record<string, (data: Buffer) => void> = {};
     const socket = {

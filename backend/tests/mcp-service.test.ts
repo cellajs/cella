@@ -10,17 +10,17 @@ import { createTestClient, sdk } from './test-client';
 
 type Fetch = (request: Request) => Response | Promise<Response>;
 
-const worker = vi.hoisted(() => ({ fetch: undefined as Fetch | undefined }));
+const service = vi.hoisted(() => ({ fetch: undefined as Fetch | undefined }));
 
 vi.mock('@hono/node-server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@hono/node-server')>()),
   serve: vi.fn(({ fetch }: { fetch: Fetch }) => {
-    worker.fetch = fetch;
+    service.fetch = fetch;
     return { close: () => {} };
   }),
 }));
 vi.mock('shared/service/service-lifecycle', () => ({ setupGracefulShutdown: vi.fn() }));
-// The worker starts telemetry; a test exports none.
+// The service starts telemetry; a test exports none.
 vi.mock('#/lib/tracing', async (importOriginal) => {
   const { otel } = await importOriginal<typeof import('#/lib/tracing')>();
   return {
@@ -28,8 +28,8 @@ vi.mock('#/lib/tracing', async (importOriginal) => {
   };
 });
 
-/** Hono takes no routes after its first request: under `singleVM` the MCP worker serves an app of its own. */
-describe('MCP worker folded into the API process', () => {
+/** Hono takes no routes after its first request: under `singleVM` the MCP service serves an app of its own. */
+describe('MCP service folded into the API process', () => {
   afterAll(async () => (await import('#/modules/mcp/mcp-service')).stopMcpService());
 
   it('serves the MCP routes after the API has answered a request', async () => {
@@ -38,12 +38,12 @@ describe('MCP worker folded into the API process', () => {
 
     const { startMcpService } = await import('#/modules/mcp/mcp-service');
     await startMcpService({ port: appConfig.services.mcp.port, inProcess: true });
-    // The API process owns telemetry and shutdown: a worker shutdown handler would exit the process mid-cleanup.
+    // The API process owns telemetry and shutdown: a service shutdown handler would exit the process mid-cleanup.
     expect(otel.start).not.toHaveBeenCalled();
     expect(setupGracefulShutdown).not.toHaveBeenCalled();
 
     const org = await createTestOrganization();
-    const call = sdk(createTestClient({ fetch: worker.fetch as Fetch }));
+    const call = sdk(createTestClient({ fetch: service.fetch as Fetch }));
     const { data, response } = await call(getMcpProtectedResourceMetadata, {
       path: { tenantId: org.tenantId, organizationId: org.id },
       headers: defaultHeaders,

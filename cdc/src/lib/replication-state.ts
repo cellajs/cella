@@ -2,10 +2,10 @@ import type { LogicalReplicationService } from 'pg-logical-replication';
 import { getIsoDate } from '#/utils/iso-date';
 import { resourceLimits } from '../constants';
 
-const { delaysMs } = resourceLimits.reread;
+const { delaysMs } = resourceLimits.readAgain;
 const { stuckUnhealthyMs } = resourceLimits.health;
 
-/** The failure CDC rereads the stream from; a type alias because the health report's record rejects an interface. */
+/** The failure CDC reads the stream again from; a type alias because the health report's record rejects an interface. */
 export type ReplicationFailure = {
   /** The first change of the flush that failed; null when no subscription could start and no flush failed before. */
   position: string | null;
@@ -18,19 +18,19 @@ export type ReplicationFailure = {
 class ReplicationStateManager {
   /** True while the loop holds a subscription. */
   subscribed = false;
-  /** The service of the subscription the loop holds or held last. */
-  service: LogicalReplicationService | null = null;
+  /** The replication client of the subscription the loop holds or held last. */
+  client: LogicalReplicationService | null = null;
   /** Set at shutdown: the subscription loop ends with the subscription it holds. */
   stopping = false;
 
   /** Last position acknowledged to the slot; the status timer repeats it while a flush holds the stream. */
   lastAckedLsn: string | null = null;
-  /** Position of the latest keepalive: everything committed before it was already streamed to this worker. */
+  /** Position of the latest keepalive: everything committed before it was already streamed to this CDC process. */
   lastKeepaliveLsn: string | null = null;
 
   /** Generation of the books, from `sync_state`; the API tells clients when it moves. */
   generation = 1;
-  /** What the last setup check found wrong; while it is not empty the worker does not read. */
+  /** What the last setup check found wrong; while it is not empty CDC does not read. */
   setupProblems: string[] = [];
 
   /** Null once CDC got past the failure. */
@@ -40,15 +40,15 @@ class ReplicationStateManager {
 
   /** Time since the commit of the last source transaction CDC read; null before the first one. */
   lagMs: number | null = null;
-  /** When the worker last read a change it keeps; null before the first one. */
-  lastEventAt: Date | null = null;
+  /** When CDC last read a change it keeps; null before the first one. */
+  lastChangeAt: Date | null = null;
 
-  /** When stalled, health reports CDC unhealthy and WAL is kept until the slot is dropped at the WAL bound. */
-  get stalled(): boolean {
+  /** When stuck, health reports CDC unhealthy and WAL is kept until the slot is dropped at the WAL bound. */
+  get stuck(): boolean {
     return this.failure !== null && Date.now() - Date.parse(this.failure.since) > stuckUnhealthyMs;
   }
 
-  /** Records a failed flush, or a failed subscription at the position of the failure CDC rereads from. */
+  /** Records a failed flush, or a failed subscription at the position of the failure CDC reads again from. */
   recordFailure(position: string | null, error: unknown): void {
     this.failuresInARow += 1;
     const since = this.failure?.position === position ? this.failure.since : getIsoDate();
@@ -65,7 +65,7 @@ class ReplicationStateManager {
     return delaysMs[Math.min(Math.max(this.failuresInARow, 1), delaysMs.length) - 1];
   }
 
-  /** For tests: every field as a worker that just started holds it. */
+  /** For tests: every field as a CDC process that just started holds it. */
   reset(): void {
     Object.assign(this, new ReplicationStateManager());
   }

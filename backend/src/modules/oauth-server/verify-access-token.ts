@@ -17,7 +17,7 @@ interface VerifiedToken {
   clientId: string;
 }
 
-/** A verified token; an LTI tool's `actorId` is its installation, and its `clientId` the tool's registration. */
+/** A verified token; an LTI tool's `actorId` is its installation, and its `clientId` the LTI tool's registration. */
 export type VerifiedAccessToken =
   | (VerifiedToken & { kind: 'user'; grantId: string; authStrategy: AuthStrategy | null; connectionId: string | null })
   | (VerifiedToken & { kind: 'service'; keyId: string })

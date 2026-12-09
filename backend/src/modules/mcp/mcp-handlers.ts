@@ -21,7 +21,7 @@ const insufficientScope = ({ id, scope }: InsufficientScopeError) =>
     error: { code: insufficientScopeCode, message: 'insufficient_scope', data: { scope } },
   }) satisfies JsonRpcResponse;
 
-/** The step-up challenge (RFC 6750 3.1) names the missing scopes: the client re-authorizes with them and retries. */
+/** The scope step-up challenge (RFC 6750 3.1) names the missing scopes: the client re-authorizes with them and retries. */
 const scopeChallenge = ({ tenantId, organizationId }: { tenantId: string; organizationId: string }, scopes: string[]) =>
   bearerChallenge(
     { face: 'mcp', tenantId: tenantId.toLowerCase(), organizationId },

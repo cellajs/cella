@@ -2,17 +2,17 @@ import type { EntityHierarchy } from '../../config-builder/entity-hierarchy.ts';
 import type { Binding, RowToCheck } from './types.ts';
 
 /**
- * Refuses a blank id or an entity type unknown to `entityGuards`, the engine's own hierarchy, which may be a fixture's.
+ * Refuses a blank id or an entity type unknown to `entityHierarchy`, the engine's own hierarchy, which may be a fixture's.
  * @throws Error naming `Row[index]`
  */
-export const validateRowToCheck = (row: RowToCheck, index: number | undefined, entityGuards: Pick<EntityHierarchy, 'getKind'>): void => {
+export const validateRowToCheck = (row: RowToCheck, index: number | undefined, entityHierarchy: Pick<EntityHierarchy, 'getKind'>): void => {
   const prefix = index !== undefined ? `Row[${index}]` : 'Row';
 
   if (!row.entityType) {
     throw new Error(`[Permission] ${prefix} missing entityType`);
   }
 
-  if (!entityGuards.getKind(row.entityType)) {
+  if (!entityHierarchy.getKind(row.entityType)) {
     throw new Error(`[Permission] ${prefix} has invalid entityType: ${row.entityType}`);
   }
 

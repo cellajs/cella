@@ -38,7 +38,7 @@ const bundleStatusOf = (bundle: BundleModel, volumes: BundleVolumeState[]) => {
   };
 };
 
-/** Writes as the server and skips the mutation bus: its handlers take a request's actor, and the webhook has none. */
+/** Writes as the server and skips the mutation bus: its handlers take a request's actor, and the callback has none. */
 const writeVolumes = async (ctx: DbContext, bundle: BundleModel, volumes: BundleVolumeState[]) =>
   updateBundle(ctx, { id: bundle.id, values: { volumes, ...bundleStatusOf(bundle, volumes), ...updateStamps(null) } });
 
@@ -80,7 +80,7 @@ export async function settleBundleVolume(ref: BundleRef & { volume: number }, ou
 }
 
 /**
- * Fails with `timeout` the volumes without a packing job of a building bundle unchanged for over `idleMs`.
+ * Fails with `timeout` the volumes without an Assembly of a building bundle unchanged for over `idleMs`.
  * @returns The bundle as served; undefined for a bundle that is gone.
  */
 export async function failIdleVolumes(ref: BundleRef, idleMs: number) {

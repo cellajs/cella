@@ -29,7 +29,7 @@ describe('worstStatus', () => {
 });
 
 describe('rollupStatus', () => {
-  it('lets an unhealthy worker make the rollup unhealthy, as the smoke step grades it', () => {
+  it('lets an unhealthy service make the rollup unhealthy, as the smoke step grades it', () => {
     expect(rollupStatus({ api: { status: 'healthy' }, cdc: { status: 'unhealthy' }, jobs: { status: 'degraded' } })).toBe('unhealthy');
     expect(rollupStatus({ api: { status: 'healthy' }, jobs: { status: 'degraded' } })).toBe('degraded');
   });
@@ -64,7 +64,7 @@ describe('gradeDatabase', () => {
 });
 
 describe('gradeCdc', () => {
-  it('is unhealthy when the worker socket is disconnected', () => {
+  it('is unhealthy when the CDC socket is disconnected', () => {
     const c = gradeCdc({ ...connectedSocket, cdcConnected: false, lastMessageAt: '2026-10-09T10:00:00.000Z' }, null);
 
     expect(c).toEqual({
@@ -76,7 +76,7 @@ describe('gradeCdc', () => {
     });
   });
 
-  it('degrades while a connected worker has not reported yet', () => {
+  it('degrades while a connected CDC has not reported yet', () => {
     const c = gradeCdc(connectedSocket, null);
 
     expect(c).toMatchObject({ status: 'degraded', ageMs: null, reason: 'cdc_report_stale' });
@@ -93,20 +93,20 @@ describe('gradeCdc', () => {
     expect(stale.details).toMatchObject({ lagBytes: 12 });
   });
 
-  it('must not grade a stale report better than the worker did', () => {
+  it('must not grade a stale report better than CDC did', () => {
     const c = gradeCdc(connectedSocket, report({ status: 'unhealthy', reasons: ['reading_again'] }, cdcReportStaleMs + 1));
 
     expect(c).toMatchObject({ status: 'unhealthy', reason: 'cdc_report_stale,reading_again' });
   });
 
-  it('degrades on a report it cannot read, as a worker of another release sends during a deploy', () => {
+  it('degrades on a report it cannot read, as CDC of another release sends during a deploy', () => {
     const c = gradeCdc(connectedSocket, { health: null, ageMs: 1000 });
 
     expect(c).toMatchObject({ status: 'degraded', ageMs: 1000, reason: 'cdc_report_unreadable' });
     expect(c.details).toEqual({ wsConnected: true, messages: 10, parseErrors: 0 });
   });
 
-  it("passes a healthy report on with the worker's details beside the API's own counts", () => {
+  it("passes a healthy report on with CDC's details beside the API's own counts", () => {
     const details = { replication: 'active', lastLsn: '0/1', lagBytes: 0, messages: 999 };
     const c = gradeCdc(connectedSocket, report({ details }));
 
@@ -115,27 +115,27 @@ describe('gradeCdc', () => {
       checkedVia: 'push',
       ageMs: 1000,
       reason: undefined,
-      // The API's own counts win over the worker's.
+      // The API's own counts win over CDC's.
       details: { wsConnected: true, replication: 'active', lastLsn: '0/1', lagBytes: 0, messages: 10, parseErrors: 0 },
     });
   });
 
-  it("passes a degraded report on with both of the worker's reasons", () => {
+  it("passes a degraded report on with both of CDC's reasons", () => {
     const c = gradeCdc(connectedSocket, report({ status: 'degraded', reasons: ['reading_again', 'wal_lag_high'] }));
 
     expect(c).toMatchObject({ status: 'degraded', reason: 'reading_again,wal_lag_high' });
   });
 
-  it('passes an unhealthy report of a worker that cannot get past a failure on, with the failure but not its message', () => {
+  it('passes an unhealthy report of a CDC that cannot get past a failure on, with the failure but not its message', () => {
     const failure = { position: '0/50', since: '2026-11-03T08:00:00.000Z', error: 'null value in column "organization_id"' };
     const c = gradeCdc(connectedSocket, report({ status: 'unhealthy', reasons: ['reading_again'], details: { failure } }));
 
-    // The worker turns unhealthy after `stuckUnhealthyMs`, and the backend never softens that grade.
+    // CDC turns unhealthy after `stuckUnhealthyMs`, and the backend never softens that grade.
     expect(c).toMatchObject({ status: 'unhealthy', reason: 'reading_again' });
     expect(c.details?.failure).toEqual({ position: '0/50', since: '2026-11-03T08:00:00.000Z' });
   });
 
-  it("must not grade the worker's facts a second time: the grade is the worker's alone", () => {
+  it("must not grade CDC's facts a second time: the grade is CDC's alone", () => {
     const details = { replication: 'stopped', slotActive: false, lagBytes: 2 ** 40, setupProblems: ['publication lacks a table'] };
     const c = gradeCdc(connectedSocket, report({ details }));
 

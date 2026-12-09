@@ -42,12 +42,12 @@ export const activitiesTable = snakeCase.table(
     createdAt: isoTimestampWithoutZone().defaultNow().notNull(),
     changedFields: jsonb().$type<string[]>(),
     stx: jsonb().$type<StxBase>(),
-    // The defaults mark rows recorded before these columns: the CDC worker sets each of the three.
+    // The defaults mark rows recorded before these columns: CDC sets each of the three.
     category: varchar({ enum: activityCategories }).notNull().default('content'),
     outcome: varchar({ enum: activityOutcomes }).notNull().default('success'),
     source: varchar({ enum: activitySources }).notNull().default('legacy'),
     proofType: varchar({ enum: proofTypes }),
-    /** A session id, an API key id, or an access token's grant id (a user's token) or key id (a service account's). */
+    /** A session id, an API key id, or an access token's consent id (a user's token) or key id (a service account's). */
     proofId: varchar({ length: maxLength.id }),
     /** The request's `X-Request-Id`. */
     requestId: uuid(),

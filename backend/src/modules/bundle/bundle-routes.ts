@@ -71,7 +71,7 @@ export const bundleRoutes = createXRoutes(['bundles', 'cella', 'product'], {
     xRateLimiter: [bundleLimiter],
     summary: 'Start bundle volume',
     description:
-      "Starts packing one volume of the caller's own bundle, within 12 hours of its create: checks each file's path and that the caller may read each file, then has the packer fetch the files by signed links and wait for the volume's text entries, which the client uploads to `tusUrl` with tus, one upload each with its `path` and the `assemblyUrl` as metadata. Answers the bundle as the start left it. A start sent while another start of the volume runs is refused with 409, and one sent once it uploads answers the same target. A file the caller may not read refuses the whole request without naming it; one the caller reads but the server cannot sign, such as a file not uploaded yet, is left out and counted in the volume's `filesMissing`.",
+      "Starts packing one volume of the caller's own bundle, within 12 hours of its create: checks each file's path and that the caller may read each file, then has the packer fetch the files by signed URLs and wait for the volume's text entries, which the client uploads to `tusUrl` with tus, one upload each with its `path` and the `assemblyUrl` as metadata. Answers the bundle as the start left it. A start sent while another start of the volume runs is refused with 409, and one sent once it uploads answers the same target. A file the caller may not read refuses the whole request without naming it; one the caller reads but the server cannot sign, such as a file not uploaded yet, is left out and counted in the volume's `filesMissing`.",
     request: { params: bundleParamSchema, body: jsonBody(bundleStartVolumeBodySchema, mockStartBundleVolumeBody()) },
     responses: { 200: json('Upload target', bundleUploadTargetSchema), ...errors(409) },
   }),
@@ -96,11 +96,11 @@ export const bundleRoutes = createXRoutes(['bundles', 'cella', 'product'], {
     xScope: 'bundle:read',
     xRateLimiter: [presignedUrlLimiter],
     summary: 'Download bundle volume',
-    description: 'Signs a link to one zip of a ready bundle. Each download is recorded as a security event.',
+    description: 'Signs a URL to one zip of a ready bundle. Each download is recorded as a security event.',
     request: { params: bundleParamSchema, body: jsonBody(bundleDownloadBodySchema, { volume: 1 }) },
-    responses: { 200: json('Download link', bundleDownloadSchema), ...errors(409) },
+    responses: { 200: json('Download URL', bundleDownloadSchema), ...errors(409) },
   }),
-  // On the collection: a custom method at `/{bundleId}` answers a stale If-Match with 412, and the webhook sends none.
+  // On the collection: a custom method at `/{bundleId}` answers a stale If-Match with 412, and the callback sends none.
   notifyBundle: xRoute({
     method: 'post',
     path: '/~notify',
@@ -109,7 +109,7 @@ export const bundleRoutes = createXRoutes(['bundles', 'cella', 'product'], {
     xRateLimiter: [bundleNotifyLimiter],
     summary: 'Notify bundle volume',
     description:
-      "The packer's callback once a volume's job ended, a form post without a session. It must carry the packer's signature over its `transloadit` field, and the token and job of that volume. A callback sent again changes nothing.",
+      "The packer's callback once a volume's Assembly ended, a form post without a session. It must carry the packer's signature over its `transloadit` field, and the token and Assembly of that volume. A callback sent again changes nothing.",
     request: {
       params: tenantOrgParamSchema,
       query: bundleNotifyQuerySchema,

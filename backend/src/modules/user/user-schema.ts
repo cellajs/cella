@@ -30,13 +30,13 @@ export const userSchema = createSelectSchema(usersTable, { email: z.email().null
     isAnonymous: z.boolean().openapi({
       description: 'The account has no proven address: an anonymous session alone signs it in, it binds no invitation, and `email` is null.',
     }),
-    // Activity times from the user's actors row (userSelect)
+    // Actor times from the user's actors row (userSelect)
     lastSeenAt: z.string().nullable(),
     lastSignInAt: z.string().nullable(),
   })
   .openapi('User', {
     description:
-      'A full user account: profile, preferences such as language and newsletter, the MFA setting, whether it is anonymous, and activity timestamps. Returned to the user themselves and to system admins; other users see the `UserBase` fields.',
+      'A full user account: profile, preferences such as language and newsletter, the MFA setting, whether it is anonymous, and its last-seen and sign-in times. Returned to the user themselves and to system admins; other users see the `UserBase` fields.',
     example: mockUserResponse(),
     'x-tags': schemaTags('data', 'users', 'cella'),
   });

@@ -70,7 +70,7 @@ export const passkeyCreateBodySchema = z.object({
   userHandle: userHandleString.optional(),
 });
 
-export const passkeyChallengeBodySchema = z.object({ kind: challengePurposeSchema });
+export const passkeyChallengeBodySchema = z.object({ purpose: challengePurposeSchema });
 
 /** The transports WebAuthn names (§5.8.4): a browser ignores any other. */
 export const passkeyTransportSchema = z.enum(['ble', 'cable', 'hybrid', 'internal', 'nfc', 'smart-card', 'usb']);
@@ -82,4 +82,4 @@ export const passkeyChallengeSchema = z.object({
   credentials: z.array(z.object({ id: z.string(), transports: z.array(passkeyTransportSchema).optional() })),
 });
 
-export const passkeyVerificationBodySchema = z.object({ assertion: webAuthnAssertionSchema, kind: passkeyPurposeSchema });
+export const passkeyVerificationBodySchema = z.object({ assertion: webAuthnAssertionSchema, purpose: passkeyPurposeSchema });

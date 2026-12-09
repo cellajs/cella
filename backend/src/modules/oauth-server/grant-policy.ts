@@ -56,9 +56,9 @@ export type UsedGrantRefusal = UserGrantRefusal | 'connection_inactive';
  * `grantRefusal` for a grant in use, which also ends once its connection is disabled or deleted.
  * @param connectionId - The connection stamped on the grant; null for a sign-in through none.
  */
-export async function usedGrantRefusal(subject: UserGrantRef, connectionId: string | null): Promise<UsedGrantRefusal | null> {
+export async function usedGrantRefusal(grant: UserGrantRef, connectionId: string | null): Promise<UsedGrantRefusal | null> {
   if (connectionId && !(await isActiveConnection({ var: { db: baseDb } }, { id: connectionId }))) return 'connection_inactive';
-  return grantRefusal(subject);
+  return grantRefusal(grant);
 }
 
 /**

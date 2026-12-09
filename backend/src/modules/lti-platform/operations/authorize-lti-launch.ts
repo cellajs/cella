@@ -94,9 +94,9 @@ const requireLaunchAllowed = async ({ personId, target }: { personId: string; ta
   const { resourceLink } = target;
   const { tenantId, organizationId } = resourceLink;
   const archivedChannelIds = await loadArchivedChannelIds(dbCtx, { tenantId, organizationId });
-  const closure = ltiTabRefusal({ ...target, link: resourceLink, archivedChannelIds });
-  if (closure === 'lti_installation_not_active') throw new LaunchError('unauthorized_client', 'the installation is not active');
-  if (closure) throw new LaunchError('access_denied', `the tab does not open: ${closure}`);
+  const refusal = ltiTabRefusal({ ...target, link: resourceLink, archivedChannelIds });
+  if (refusal === 'lti_installation_not_active') throw new LaunchError('unauthorized_client', 'the installation is not active');
+  if (refusal) throw new LaunchError('access_denied', `the tab does not open: ${refusal}`);
 
   const person = await findServedUserById(dbCtx, { id: personId });
   const launcher =

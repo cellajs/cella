@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createActivity } from '../services/create-activity';
+import { createActivity } from '../lib/create-activity';
 import { tableRegistry } from '../table-registry';
 import type { TableMeta } from '../types';
 

@@ -11,7 +11,7 @@ import { getYjsMaterializer } from '#/modules/yjs/yjs-materializers';
 
 /**
  * Records each description written outside the relay into its document; 403 for a row its `yjsEditable` closes.
- * A batch runs that check per row before its dispatch (`writeEachRow`) and rejects the closed row alone.
+ * A batch runs that check per row before its dispatch (`writeEachRow`) and refuses the closed row alone.
  * The relay's write records nothing for its window's row; any other row written inside the window is an outside write.
  */
 const recordOnUpdate =
@@ -49,9 +49,9 @@ defineBackendModule({
   name: 'yjs',
   owner: 'cella',
   scope: ['backend'],
-  description: `Endpoints for Yjs collaborative editing support: a short-lived token per entity for the Yjs relay
-    worker, and pull and push routes that sync a document through the API while the relay is out of reach. The relay's
-    materialize route, which writes a compacted collaborative document to its entity, is served on the internal
+  description: `Endpoints for Yjs collaborative editing support: a short-lived token per entity for the Yjs relay,
+    and pull and push routes that carry a document's updates through the API while the relay is out of reach. The
+    relay's materialize route, which saves the merged collaborative document to its entity, is served on the internal
     listener only.`,
   routes: [{ path: '/tenants/:tenantId/organizations/:organizationId/yjs', app: yjsHandlers }],
   onMutation,

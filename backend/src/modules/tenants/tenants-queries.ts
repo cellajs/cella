@@ -90,7 +90,7 @@ export const findTenantsPaginated = async (ctx: DbContext, { q, status, kinds, s
 
 interface FindTenantOpts {
   where: SQL | undefined;
-  /** Locks the tenant row until the caller's transaction ends; needs a read-write transaction. */
+  /** Locks the tenant row until the enclosing transaction ends; needs a read-write transaction. */
   forUpdate?: boolean;
 }
 
@@ -212,10 +212,10 @@ export const findDueTenants = async (ctx: DbContext, opts: DueTenantsOpts) =>
     .where(dueForRemoval(opts));
 
 /**
- * Deletes a due tenant with its organization, service accounts, API keys and connections, and queues its stored files.
+ * Removes a due tenant with its organization, service accounts, API keys and connections, and queues its stored files.
  * The tenant row is locked and dueness read again: a tenant restored or given more time since the listing stays,
- * and a restore that comes later waits for the delete, then finds no row.
- * @returns Whether the tenant was still due and is deleted.
+ * and a restore that comes later waits for the removal, then finds no row.
+ * @returns Whether the tenant was still due and is removed.
  */
 export const removeDueTenant = async (ctx: DbContext, { tenantId }: { tenantId: string }): Promise<boolean> =>
   writeTransaction(ctx, async ({ var: { db: tx } }) => {

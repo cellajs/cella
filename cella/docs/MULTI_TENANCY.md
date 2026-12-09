@@ -37,7 +37,7 @@ Any other table with a `tenant_id` column stays outside RLS by name, on a list t
 
 A table with an `organization_id`, or a foreign key to a table with a `tenant_id`, carries a `tenant_id` of its own. Migration `99-verify` refuses one without it, unless a list names it with its reason, such as a user's sign-in that spans tenants. Your app names each of its own with its reason in `appTablesWithoutTenant`.
 
-Every product row has a tenant and a channel it sits directly in: the hierarchy rejects a product without a channel parent.
+Every product row has a tenant and a channel it sits directly in: the hierarchy refuses a product without a channel parent.
 
 ## Tenant helpers
 

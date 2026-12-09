@@ -51,7 +51,7 @@ describe('createLogger', () => {
     });
   });
 
-  it('censors through the level facade the services log with', () => {
+  it('redacts through the level facade the services log with', () => {
     const { logger, parsed } = collectingLogger(['token', '*.token']);
 
     createLog(logger).warn('oauth callback failed', { token: 'facade_secret', url: '/cb?code=code_secret' });

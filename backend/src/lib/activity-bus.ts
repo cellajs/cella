@@ -67,22 +67,22 @@ export function getEventRow<T extends Exclude<TrackedType, ProductEntityType>>(e
 
 type ActivityListener<T extends TrackedEventType> = (event: ActivityEventOf<T>) => void | Promise<void>;
 
-/** Distributes the CDC events the socket receives to in-process handlers and stream subscribers. */
+/** Distributes the CDC events the socket receives to in-process listeners and stream subscribers. */
 class ActivityBus {
   private emitter = new EventEmitter().setMaxListeners(100);
 
-  on<T extends TrackedEventType>(eventType: T, handler: ActivityListener<T>): this {
-    this.emitter.on(eventType, handler);
+  on<T extends TrackedEventType>(eventType: T, listener: ActivityListener<T>): this {
+    this.emitter.on(eventType, listener);
     return this;
   }
 
-  once<T extends TrackedEventType>(eventType: T, handler: ActivityListener<T>): this {
-    this.emitter.once(eventType, handler);
+  once<T extends TrackedEventType>(eventType: T, listener: ActivityListener<T>): this {
+    this.emitter.once(eventType, listener);
     return this;
   }
 
-  off<T extends TrackedEventType>(eventType: T, handler: ActivityListener<T>): this {
-    this.emitter.off(eventType, handler);
+  off<T extends TrackedEventType>(eventType: T, listener: ActivityListener<T>): this {
+    this.emitter.off(eventType, listener);
     return this;
   }
 

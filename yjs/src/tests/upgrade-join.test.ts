@@ -22,14 +22,14 @@ import {
   until,
 } from './helpers';
 
-// Every row sits in tenant-1 / org-1; authorization is per user and returns the row's scope, never the token's.
+// Every row sits in tenant-1 / org-1; authorization is per user and returns the row's tenant and organization, never the token's.
 const gates = new Map<string, { delayMs: number; allowed: boolean }>();
 vi.mock('../data/permissions', () => ({
   authorizeDocument: vi.fn(async (userId: string, requested: YjsDocRef) => {
     const gate = gates.get(userId) ?? { delayMs: 0, allowed: true };
     if (gate.delayMs) await new Promise((resolve) => setTimeout(resolve, gate.delayMs));
     if (!gate.allowed || requested.tenantId !== 'tenant-1') return 'denied';
-    return { scope: { entityType: requested.entityType, entityId: requested.entityId, tenantId: 'tenant-1', organizationId: 'org-1' } };
+    return { doc: { entityType: requested.entityType, entityId: requested.entityId, tenantId: 'tenant-1', organizationId: 'org-1' } };
   }),
 }));
 // A test holds appends open to leave frames waiting in a socket's queue.
@@ -39,7 +39,7 @@ vi.mock('../data/storage', () => storage);
 vi.mock('../collab/materialize', () => ({ postMaterialize: vi.fn(async () => 'ok'), stateToBlocksJsonOrNull: vi.fn(() => '[]') }));
 vi.mock('../server/rate-limiter', () => ({ checkConnectionRate: vi.fn(async () => true) }));
 
-const { getCollab } = await import('../collab/session-manager');
+const { getCollab } = await import('../collab/sessions');
 
 const entityType = 'attachment';
 /** A document of tenant-1, keyed like the relay keys its session and rows. */
@@ -54,7 +54,7 @@ afterEach(() => {
 
 afterAll(() => relay.close([...usedDocs].map(docOf)));
 
-const clientCount = (entityId: string) => getCollab(docOf(entityId))?.clients.size ?? 0;
+const socketCount = (entityId: string) => getCollab(docOf(entityId))?.sockets.size ?? 0;
 
 function open(userId: string, entityId: string, tenantId = 'tenant-1') {
   usedDocs.add(entityId);
@@ -66,7 +66,7 @@ describe('upgrade: a closing socket', () => {
   it('must not drop the updates a socket sent just before it closed', async () => {
     const doc = 'doc-drain';
     const editor = await open('user-a', doc);
-    await until(() => clientCount(doc) === 1);
+    await until(() => socketCount(doc) === 1);
 
     // The first append is held, so the next two updates wait in the socket's queue when the client closes.
     appendHold = deferred();
@@ -81,7 +81,7 @@ describe('upgrade: a closing socket', () => {
 
     await until(() => storage.logs.get(storageKey(docOf(doc)))?.length === 3);
     // The socket left its session once its updates were logged.
-    await until(() => clientCount(doc) === 0);
+    await until(() => socketCount(doc) === 0);
   });
 });
 
@@ -89,7 +89,7 @@ describe('upgrade: Saved', () => {
   it('answers Step2 and update frames one by one in the order the socket sent them, each once it is handled', async () => {
     const doc = 'doc-saved-order';
     const editor = await open('user-a', doc);
-    await until(() => clientCount(doc) === 1);
+    await until(() => socketCount(doc) === 1);
     const saved = () => editor.received.filter((frame) => frame[0] === savedFrame[0]).length;
     const logged = () => storage.logs.get(storageKey(docOf(doc))) ?? [];
 
@@ -122,7 +122,7 @@ describe('upgrade: Saved', () => {
   it('must not leave a socket open without the Saved of a frame whose handling failed: it closes with 1011', async () => {
     const doc = 'doc-saved-failure';
     const editor = await open('user-a', doc);
-    await until(() => clientCount(doc) === 1);
+    await until(() => socketCount(doc) === 1);
     storage.appendUpdate.mockRejectedValueOnce(new Error('db down'));
 
     editor.ws.send(buildSyncUpdate(mapUpdate('a', 1)));
@@ -131,7 +131,7 @@ describe('upgrade: Saved', () => {
 
     // Positive control: the reconnect's update is logged and saved.
     const again = await open('user-a', doc);
-    await until(() => clientCount(doc) === 1);
+    await until(() => socketCount(doc) === 1);
     again.ws.send(buildSyncUpdate(mapUpdate('a', 1)));
     await until(() => again.received.length === 1);
     expect(again.received).toEqual([savedFrame]);
@@ -142,7 +142,7 @@ describe('upgrade: presence join', () => {
   it("shows a joining socket the presence its session holds, before its peers' next change", async () => {
     const doc = 'doc-presence-join';
     const editor = await open('user-a', doc);
-    await until(() => clientCount(doc) === 1);
+    await until(() => socketCount(doc) === 1);
     const presence = buildAwarenessMessage(awarenessUpdate({ clientId: 1 }));
     editor.ws.send(presence);
     await until(() => editor.received.length === 1);
@@ -170,7 +170,7 @@ describe('upgrade: presence leave', () => {
     try {
       await until(() => peer.synced);
       const editor = await open('user-e', doc);
-      await until(() => clientCount(doc) === 2);
+      await until(() => socketCount(doc) === 2);
       editor.ws.send(buildAwarenessMessage(awarenessUpdate({ clientId: 77, clock: 3 })));
       await until(() => peer.awareness.getStates().has(77));
 
@@ -191,7 +191,7 @@ describe('upgrade: a frame no decoder accepts', () => {
     const doc = 'doc-malformed-frame';
     const peer = await open('user-a', doc);
     const sender = await open('user-b', doc);
-    await until(() => clientCount(doc) === 2);
+    await until(() => socketCount(doc) === 2);
 
     sender.ws.send(Buffer.from([0x80, 0x80]));
     const outcome = await Promise.race([sender.closed, sleep(1000, 'still open')]);
@@ -205,11 +205,11 @@ describe('upgrade: a frame no decoder accepts', () => {
   });
 });
 
-describe('upgrade: a socket joins its document only once verified', () => {
-  it("must not relay a peer's edits to a socket still pending verification", async () => {
+describe('upgrade: a socket joins its document only once authorized', () => {
+  it("must not relay a peer's edits to a socket still pending authorization", async () => {
     const doc = 'doc-pending-edits';
     const editor = await open('user-a', doc);
-    await until(() => clientCount(doc) === 1);
+    await until(() => socketCount(doc) === 1);
 
     gates.set('user-b', { delayMs: 250, allowed: true });
     const pending = await open('user-b', doc);
@@ -218,18 +218,18 @@ describe('upgrade: a socket joins its document only once verified', () => {
     await sleep(50);
     expect(pending.received).toHaveLength(0);
 
-    // Positive control: once verified, the socket receives the next edit.
-    await until(() => clientCount(doc) === 2);
+    // Positive control: once authorized, the socket receives the next edit.
+    await until(() => socketCount(doc) === 2);
     const next = buildSyncUpdate(mapUpdate('k', 2));
     editor.ws.send(next);
     await until(() => pending.received.length === 1);
     expect(pending.received[0]).toEqual(next);
   });
 
-  it('must not relay presence from a socket pending verification, nor ever from a denied one', async () => {
+  it('must not relay presence from a socket pending authorization, nor ever from a denied one', async () => {
     const doc = 'doc-pending-presence';
     const peer = await open('user-a', doc);
-    await until(() => clientCount(doc) === 1);
+    await until(() => socketCount(doc) === 1);
 
     gates.set('user-c', { delayMs: 250, allowed: true });
     gates.set('user-x', { delayMs: 60, allowed: false });
@@ -243,8 +243,8 @@ describe('upgrade: a socket joins its document only once verified', () => {
     await sleep(50);
     expect(peer.received).toHaveLength(0);
 
-    // Positive control: once verified, the socket's latest presence reaches its peer, the denied socket's never.
-    await until(() => clientCount(doc) === 2);
+    // Positive control: once authorized, the socket's latest presence reaches its peer, the denied socket's never.
+    await until(() => socketCount(doc) === 2);
     await until(() => peer.received.length === 1);
     await sleep(50);
     expect(peer.received).toEqual([latest]);
@@ -253,12 +253,12 @@ describe('upgrade: a socket joins its document only once verified', () => {
   it('must not relay presence from a socket the server is closing', async () => {
     const doc = 'doc-closing-presence';
     const peer = await open('user-a', doc);
-    await until(() => clientCount(doc) === 1);
+    await until(() => socketCount(doc) === 1);
     await open('user-f', doc);
-    await until(() => clientCount(doc) === 2);
+    await until(() => socketCount(doc) === 2);
 
     // ws still emits frames that arrive after the server started closing; one is replayed on the closing socket.
-    const [, closing] = [...(getCollab(docOf(doc))?.clients ?? [])];
+    const [, closing] = [...(getCollab(docOf(doc))?.sockets ?? [])];
     closing.close(1000);
     expect(closing.readyState).toBe(WsWebSocket.CLOSING);
     closing.emit('message', Buffer.from(buildAwarenessMessage(awarenessUpdate({ clientId: 3 }))), false);
@@ -270,18 +270,18 @@ describe('upgrade: a socket joins its document only once verified', () => {
     const doc = 'doc-denied-first';
     gates.set('user-d', { delayMs: 120, allowed: false });
     const denied = await open('user-d', doc);
-    // The rightful editor arrives second and is verified first.
+    // The rightful editor arrives second and is authorized first.
     await open('user-v', doc);
-    await until(() => clientCount(doc) === 1);
+    await until(() => socketCount(doc) === 1);
 
     expect(await denied.closed).toEqual({ code: 4003, reason: 'Access denied' });
     const collab = getCollab(docOf(doc));
-    // The session's scope is the entity row's, with no joiner in it: compaction and materialize act as the system.
-    expect(collab?.scope).toEqual({ entityType, entityId: doc, tenantId: 'tenant-1', organizationId: 'org-1' });
-    expect(collab?.clients.size).toBe(1);
+    // The session's `doc` is the entity row's, with no joiner in it: compaction and materialize act as the system.
+    expect(collab?.doc).toEqual({ entityType, entityId: doc, tenantId: 'tenant-1', organizationId: 'org-1' });
+    expect(collab?.sockets.size).toBe(1);
   });
 
-  it("must not open a session in another tenant's scope via a token naming that tenant", async () => {
+  it('must not open a session in another tenant via a token naming that tenant', async () => {
     const doc = 'doc-forged-tenant';
     // The token names tenant-x, but the entity row is in tenant-1: authorization finds no such row in tenant-x.
     const forged = await open('user-g', doc, 'tenant-x');
@@ -294,8 +294,8 @@ describe('upgrade: a socket joins its document only once verified', () => {
 
     // Positive control: the row's own tenant opens the document, with a session keyed by that tenant.
     await open('user-h', doc);
-    await until(() => clientCount(doc) === 1);
-    expect(getCollab(docOf(doc))?.scope.tenantId).toBe('tenant-1');
+    await until(() => socketCount(doc) === 1);
+    expect(getCollab(docOf(doc))?.doc.tenantId).toBe('tenant-1');
   });
 
   it('must not open a document session for a denied socket', async () => {

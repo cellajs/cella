@@ -46,17 +46,17 @@ const readCard = async (url: string, organizationId: string): Promise<LinkCard> 
 };
 
 /**
- * A page's card, cached per tenant or read now; callers of one tenant and URL at once share a read, except on refresh.
+ * A page's card, cached per tenant or read now; reads of one tenant and URL at once share one, except on refresh.
  * @param url A URL the request schema accepted.
- * @param scope The request's tenant, whose cache answers, and organization, whose folder a read copies its images into.
+ * @param ids The request's tenant, whose cache answers, and organization, whose folder a read copies its images into.
  * @param refresh Reads the page again past a cached card or failure, and caches the new answer.
  * @throws AppError 400 `link_card_unavailable` or what `guardedFetch` throws, the same for five minutes.
  */
-export const resolveCard = async (url: string, scope: { tenantId: string; organizationId: string }, refresh = false): Promise<LinkCard> => {
+export const resolveCard = async (url: string, ids: { tenantId: string; organizationId: string }, refresh = false): Promise<LinkCard> => {
   const target = new URL(url);
   target.hash = '';
   const href = target.href;
-  const key = `${scope.tenantId}|${href}`;
+  const key = `${ids.tenantId}|${href}`;
 
   if (!refresh) {
     const cached = cards.get(key);
@@ -66,7 +66,7 @@ export const resolveCard = async (url: string, scope: { tenantId: string; organi
   }
 
   try {
-    const card = refresh ? await readCard(href, scope.organizationId) : await cards.load(key, () => readCard(href, scope.organizationId));
+    const card = refresh ? await readCard(href, ids.organizationId) : await cards.load(key, () => readCard(href, ids.organizationId));
     if (refresh) cards.set(key, card);
     return card;
   } catch (err) {

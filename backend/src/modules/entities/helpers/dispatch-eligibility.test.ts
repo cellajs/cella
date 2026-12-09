@@ -1,7 +1,7 @@
 import { type Access, appConfig, type EntityActionType, type EntityRole, type RowToCheck } from 'shared';
 import { liveRowColumns } from 'shared/testing/unbound-columns';
 import { describe, expect, it, vi } from 'vitest';
-import { canReceiveProductEvent, readerFrames, type SubscriberAccess } from '#/modules/entities/helpers/dispatch-to-stream';
+import { canReceiveProductEvent, readerFrames, type SubscriberAccess } from '#/modules/entities/helpers/send-to-stream';
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import { memberRole } from '../../../../tests/fixtures';

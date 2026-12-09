@@ -29,7 +29,7 @@ export async function buildPropagationHints(
     cursorFor.set(key, Math.min(cursorFor.get(key) ?? Number.POSITIVE_INFINITY, cursor));
   }
 
-  for (const [organizationId, scope] of Object.entries(organizations)) {
+  for (const [organizationId, summary] of Object.entries(organizations)) {
     const hints: CatchupOrganizationSummary['propagation'] = [];
     const frontiers = orgCounters.get(organizationId)?.frontiers ?? {};
 
@@ -59,6 +59,6 @@ export async function buildPropagationHints(
       else hints.push({ embeddedProductType, update: updatedIds, remove: deletedIds, untilSeq });
     }
 
-    if (hints.length > 0) scope.propagation = hints;
+    if (hints.length > 0) summary.propagation = hints;
   }
 }

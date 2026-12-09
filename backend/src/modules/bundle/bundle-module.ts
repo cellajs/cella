@@ -13,7 +13,7 @@ defineBackendModule({
   owner: 'cella',
   scope: ['frontend', 'backend'],
   description: `Endpoints for exports: zips of what a member exported, which only they read and download for a few
-    days. The browser composes the entries; Transloadit fetches the files by signed links, takes the text entries by
+    days. The browser composes the entries; Transloadit fetches the files by signed URLs, takes the text entries by
     upload and stores each zip in the private bucket: no file passes through the API.`,
   productEntity: 'bundle',
   // The creator hears once a bundle settles: the settle names no actor, and the fan-out skips nobody as its writer.

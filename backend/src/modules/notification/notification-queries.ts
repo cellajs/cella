@@ -28,7 +28,7 @@ import { pick } from '#/utils/pick';
 
 /**
  * A recipient who left the organization, unless they hold system power, sees no inbox row, digest line or mail from it.
- * Callers check per row what a member may read inside the organization.
+ * Each read checks per row what a member may read inside the organization.
  */
 const recipientStillBelongs = () => sql`(
   exists (

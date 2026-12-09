@@ -109,7 +109,7 @@ export const streamSignalSchema = z
       .int()
       .optional()
       .describe(
-        "A versioned signal's version on its organization after the change it is about, as catchup returns it; absent on any other signal, from a worker of an earlier release and on a change delivered again",
+        "A versioned signal's version on its organization after the change it is about, as catchup returns it; absent on any other signal, from CDC of an earlier release and on a change delivered again",
       ),
     spreadWindow: z
       .number()

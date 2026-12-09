@@ -20,8 +20,8 @@ function overflowOf(action: StreamChange['action'], entries: StreamChange['rows'
 }
 
 /**
- * Builds the change frame that every receiver of these rows gets; it never carries entity data.
- * @param rows - The event's rows that its receivers may read.
+ * Builds the change frame that every subscriber who may read these rows gets; it never carries row data.
+ * @param rows - The event's rows that its subscribers may read.
  */
 export function buildStreamChange(event: StreamProductEvent, rows: ActivityRow[] = event.rows): StreamChange {
   const { entityType } = event;
@@ -62,9 +62,9 @@ export function buildStreamChange(event: StreamProductEvent, rows: ActivityRow[]
 }
 
 /**
- * Builds the removal frame for subscribers who could read the rows before their move but not after it.
+ * Builds the move-out frame for subscribers who could read the rows before their move but not after it.
  * @param event - The update that moved the rows.
- * @param rows - The moved rows the receivers lost, each with `movedFrom` set to its permission fields before the move.
+ * @param rows - The moved rows the subscribers lost, each with `movedFrom` set to its permission fields before the move.
  * @returns A frame under the rows' shared old path and home channel, else under the organization with no channel.
  */
 export function buildMoveOut(event: StreamProductEvent, rows: ActivityRow[]): StreamChange {
@@ -78,7 +78,7 @@ export function buildMoveOut(event: StreamProductEvent, rows: ActivityRow[]): St
     action: 'moveOut',
     path: oldPath ?? event.organizationId,
     channelId: oldPath ? pathHomeId(oldPath) : null,
-    // The removal is the payload: no tab takes it for its own echo, and there is no range to fetch.
+    // The frame only removes: no tab takes it for its own echo, and there is no range to fetch.
     rows: base.rows.map((entry) => ({ ...entry, stx: null, actorId: null })),
     overflow: base.overflow && { ...base.overflow, afterSeq: null, untilSeq: null },
     propagation: null,

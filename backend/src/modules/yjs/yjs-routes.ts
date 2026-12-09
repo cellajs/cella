@@ -20,9 +20,9 @@ export const yjsRoutes = createXRoutes(['yjs', 'cella'], {
     xRateLimiter: [yjsTokenLimiter],
     summary: 'Get Yjs token',
     description:
-      'Returns an Ed25519-signed token for collaboratively editing one product entity the caller may update. It names the entity, its tenant and organization, and expires after 90 seconds; the Yjs relay worker verifies it with the public key alone, without a backend callback, and closes the socket when it expires. Before then the editor fetches a fresh token here and sends it on the open socket, so a caller this route refuses loses the socket within 90 seconds. Costs no API points.',
+      'Returns an Ed25519-signed token for collaboratively editing one product entity the caller may update. It names the entity, its tenant and organization, and expires after 90 seconds; the Yjs relay verifies it with the public key alone, without a backend callback, and closes the socket when it expires. Before then the editor fetches a fresh token here and sends it on the open socket, so a caller this route refuses loses the socket within 90 seconds. Costs no API points.',
     request: { params: tenantOrgParamSchema, query: yjsTokenQuerySchema },
-    responses: { 200: json('Yjs auth token', yjsTokenResponseSchema) },
+    responses: { 200: json('Yjs token', yjsTokenResponseSchema) },
   }),
   pullYjsDocument: xRoute({
     method: 'post',
@@ -44,7 +44,7 @@ export const yjsRoutes = createXRoutes(['yjs', 'cella'], {
     xRateLimiter: [yjsHttpLimiter],
     summary: 'Push Yjs update',
     description:
-      "Appends one Yjs update to a product entity's collaborative document, for a client that cannot reach the Yjs relay. The answer follows the commit, so a 200 means the server holds the update; the relay passes it to live sessions and folds it into the document. An update made in another generation than the document's answers 409 `document_reseeded` with the current one in `meta.generation`, and with null when the document has no row: pull, which seeds it, then post again. At most 512 KB of update per request, base64url-encoded. The caller must be allowed to update the entity, as for a Yjs token. Costs no API points.",
+      "Appends one Yjs update to a product entity's collaborative document, for a client that cannot reach the Yjs relay. The answer follows the commit, so a 200 means the server holds the update; the relay passes it to live collab sessions and folds it into the document. An update made in another generation than the document's answers 409 `document_reseeded` with the current one in `meta.generation`, and with null when the document has no row: pull, which seeds it, then post again. At most 512 KB of update per request, base64url-encoded. The caller must be allowed to update the entity, as for a Yjs token. Costs no API points.",
     request: { params: tenantOrgParamSchema, body: jsonBody(yjsPushBodySchema) },
     responses: { 200: json('Saved', yjsPushResponseSchema), ...errors(409) },
   }),

@@ -34,7 +34,7 @@ export function parseResource(uri: string): ResourceRef | null {
 /** Every offered read scope, which an MCP client asks for first: its first consent grants no write. */
 const readScopes = accessScopes.offered.filter((scope) => scope.endsWith(':read'));
 
-/** The read scopes, space-separated, as the MCP face's 401 challenge names them. */
+/** The read scopes, space-separated, as the MCP endpoint's 401 challenge names them. */
 export const mcpInitialScope = readScopes.join(' ');
 
 /** RFC 9728: where a protected resource publishes its metadata; the `WWW-Authenticate` challenge points here. */

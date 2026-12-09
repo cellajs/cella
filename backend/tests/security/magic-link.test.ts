@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { PgAsyncDatabase, type PgTable } from 'drizzle-orm/pg-core';
 import { nanoid } from 'nanoid';
-import { confirmMagicLink, getHeldMagicLink, invokeToken, sendMagicLink } from 'sdk';
+import { confirmMagicLink, getHeldMagicLink, openLinkToken, sendMagicLink } from 'sdk';
 import { appConfig } from 'shared';
 import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
@@ -70,7 +70,7 @@ describe('magic link replay', async () => {
     const { raw } = await magicLink(victim, { singleUse: nanoid(40) });
 
     // The attacker's own opened link hands them a validly signed `magic` cookie with another value.
-    const { error, response } = await call(invokeToken, {
+    const { error, response } = await call(openLinkToken, {
       path: { kind: 'magic', token: raw },
       headers: { ...defaultHeaders, Cookie: authCookie('magic', nanoid(40)) },
     });
@@ -83,7 +83,7 @@ describe('magic link replay', async () => {
     const { raw, row } = await magicLink(user);
     // A click in a mail client is a navigation from another site: only the Lax request marker comes along.
     const click = () =>
-      call(invokeToken, { path: { kind: 'magic', token: raw }, headers: { ...defaultHeaders, Cookie: authCookie('magic-requested', row.id) } });
+      call(openLinkToken, { path: { kind: 'magic', token: raw }, headers: { ...defaultHeaders, Cookie: authCookie('magic-requested', row.id) } });
 
     const first = await click();
     expect(first.response.status).toBe(302);
@@ -98,7 +98,7 @@ describe('magic link replay', async () => {
     const next = await magicLink(user);
     const overlapping = await Promise.all(
       [0, 1].map(() =>
-        call(invokeToken, {
+        call(openLinkToken, {
           path: { kind: 'magic', token: next.raw },
           headers: { ...defaultHeaders, Cookie: authCookie('magic-requested', next.row.id) },
         }),
@@ -116,7 +116,7 @@ describe('magic link replay', async () => {
       .set({ expiresAt: new Date(Date.now() - 1000).toISOString() })
       .where(eq(tokensTable.id, row.id));
 
-    const { error, response } = await call(invokeToken, { path: { kind: 'magic', token: raw }, headers: defaultHeaders });
+    const { error, response } = await call(openLinkToken, { path: { kind: 'magic', token: raw }, headers: defaultHeaders });
     await expectRefusal({ response, error }, 401, 'magic_expired');
     expect(cookieChange(response, 'session')).toBeUndefined();
     expect(response.headers.get('referrer-policy')).toBe('no-referrer');
@@ -127,7 +127,7 @@ describe('magic link replay', async () => {
     const singleUse = nanoid(40);
     const { raw, row } = await magicLink(user, { singleUse });
 
-    const { response } = await call(invokeToken, {
+    const { response } = await call(openLinkToken, {
       path: { kind: 'magic', token: raw },
       headers: { ...defaultHeaders, Cookie: authCookie('magic', singleUse) },
     });
@@ -156,18 +156,18 @@ describe('magic link opened in another browser', async () => {
     const user = await newUser();
     const { raw, row } = await magicLink(user);
 
-    const { response } = await call(invokeToken, { path: { kind: 'magic', token: raw }, headers: defaultHeaders });
+    const { response } = await call(openLinkToken, { path: { kind: 'magic', token: raw }, headers: defaultHeaders });
     expect(response.status).toBe(302);
     expect(response.headers.get('location')).toBe(confirmPage);
     // The link's URL holds the secret: no page after the redirect may send the URL as a Referer.
     expect(response.headers.get('referrer-policy')).toBe('no-referrer');
     expect(cookieChange(response, 'session')).toBeUndefined();
-    expect(cookieChange(response, 'magic-pending')).toBe('set');
+    expect(cookieChange(response, 'magic-held')).toBe('set');
     expect(await openedAt(row.id)).toBeNull();
 
     // A `magic-requested` marker for a different link does not count as asking for this link.
     const own = await magicLink(await newUser());
-    const planted = await call(invokeToken, {
+    const planted = await call(openLinkToken, {
       path: { kind: 'magic', token: raw },
       headers: { ...defaultHeaders, Cookie: authCookie('magic-requested', own.row.id) },
     });
@@ -181,7 +181,7 @@ describe('magic link opened in another browser', async () => {
     const { raw, row } = await magicLink(attacker);
 
     // The victim's browser holds a validly signed `magic` cookie from opening its own link minutes ago.
-    const { response } = await call(invokeToken, {
+    const { response } = await call(openLinkToken, {
       path: { kind: 'magic', token: raw },
       headers: { ...defaultHeaders, Cookie: authCookie('magic', nanoid(40)) },
     });
@@ -196,12 +196,12 @@ describe('magic link opened in another browser', async () => {
     const { raw, row } = await magicLink(user);
 
     for (let fetchByScanner = 0; fetchByScanner < 2; fetchByScanner++) {
-      const { response } = await call(invokeToken, { path: { kind: 'magic', token: raw }, headers: defaultHeaders });
+      const { response } = await call(openLinkToken, { path: { kind: 'magic', token: raw }, headers: defaultHeaders });
       expect(response.headers.get('location')).toBe(confirmPage);
     }
     expect(await openedAt(row.id)).toBeNull();
 
-    const { response } = await call(invokeToken, {
+    const { response } = await call(openLinkToken, {
       path: { kind: 'magic', token: raw },
       headers: { ...defaultHeaders, Cookie: authCookie('magic-requested', row.id) },
     });
@@ -220,7 +220,7 @@ describe('magic link opened in another browser', async () => {
     const attacker = await newUser();
     const { raw, row } = await magicLink(attacker);
 
-    const cookies = [await createTestSession(victim), authCookie('magic-pending', raw)].join('; ');
+    const cookies = [await createTestSession(victim), authCookie('magic-held', raw)].join('; ');
     const { error, response } = await call(confirmMagicLink, { headers: { ...defaultHeaders, Cookie: cookies } });
     await expectRefusal({ response, error }, 409, 'user_mismatch');
     expect(await openedAt(row.id)).toBeNull();
@@ -230,8 +230,8 @@ describe('magic link opened in another browser', async () => {
     const user = await newUser();
     const { raw, row } = await magicLink(user);
 
-    const opened = await call(invokeToken, { path: { kind: 'magic', token: raw }, headers: defaultHeaders });
-    const held = setCookiePair(opened.response, 'magic-pending');
+    const opened = await call(openLinkToken, { path: { kind: 'magic', token: raw }, headers: defaultHeaders });
+    const held = setCookiePair(opened.response, 'magic-held');
     expect(held).toBeDefined();
 
     const pending = await call(getHeldMagicLink, { headers: { ...defaultHeaders, Cookie: held! } });
@@ -278,11 +278,11 @@ describe('magic link planted in the database', async () => {
       })
       .returning();
 
-    const opened = await call(invokeToken, { path: { kind: 'magic', token: chosen }, headers: defaultHeaders });
+    const opened = await call(openLinkToken, { path: { kind: 'magic', token: chosen }, headers: defaultHeaders });
     await expectRefusal(opened, 401, 'magic_not_found');
     expect(cookieChange(opened.response, 'session')).toBeUndefined();
 
-    const confirmed = await call(confirmMagicLink, { headers: { ...defaultHeaders, Cookie: authCookie('magic-pending', chosen) } });
+    const confirmed = await call(confirmMagicLink, { headers: { ...defaultHeaders, Cookie: authCookie('magic-held', chosen) } });
     await expectRefusal(confirmed, 401, 'magic_not_found');
     expect(cookieChange(confirmed.response, 'session')).toBeUndefined();
     expect((await tokenRow(row.id))?.redeemedAt).toBeNull();
@@ -317,7 +317,7 @@ describe('magic-link sign-up', async () => {
   };
 
   const openLink = (rawToken: string, cookie: string) =>
-    call(invokeToken, { path: { kind: 'magic', token: rawToken }, headers: { ...defaultHeaders, Cookie: cookie } });
+    call(openLinkToken, { path: { kind: 'magic', token: rawToken }, headers: { ...defaultHeaders, Cookie: cookie } });
 
   const rowsFor = async (email: string) => ({
     users: await db.select().from(usersTable).where(eq(usersTable.email, email)),
@@ -424,7 +424,7 @@ describe('magic-link sign-up', async () => {
     const email = newcomer();
     const { rawToken } = await requestLink(email);
 
-    const cookies = [await createTestSession(victim), authCookie('magic-pending', rawToken)].join('; ');
+    const cookies = [await createTestSession(victim), authCookie('magic-held', rawToken)].join('; ');
     const { error, response } = await call(confirmMagicLink, { headers: { ...defaultHeaders, Cookie: cookies } });
     await expectRefusal({ response, error }, 409, 'user_mismatch');
     expect((await rowsFor(email)).users).toHaveLength(0);
@@ -435,8 +435,8 @@ describe('magic-link sign-up', async () => {
     const email = newcomer();
     const { rawToken } = await requestLink(email);
 
-    const opened = await call(invokeToken, { path: { kind: 'magic', token: rawToken }, headers: defaultHeaders });
-    const held = setCookiePair(opened.response, 'magic-pending');
+    const opened = await call(openLinkToken, { path: { kind: 'magic', token: rawToken }, headers: defaultHeaders });
+    const held = setCookiePair(opened.response, 'magic-held');
     expect((await rowsFor(email)).users).toHaveLength(0);
 
     const pending = await call(getHeldMagicLink, { headers: { ...defaultHeaders, Cookie: held } });
@@ -482,7 +482,7 @@ describe('magic link in a browser with a stale session cookie', async () => {
       const { raw, row } = await magicLink(owner);
       const cookies = [stale, authCookie('magic-requested', row.id)].join('; ');
 
-      const { response } = await call(invokeToken, { path: { kind: 'magic', token: raw }, headers: { ...defaultHeaders, Cookie: cookies } });
+      const { response } = await call(openLinkToken, { path: { kind: 'magic', token: raw }, headers: { ...defaultHeaders, Cookie: cookies } });
       expect(response.status, kind).toBe(302);
       expect(response.headers.get('location'), kind).not.toContain('/auth/error');
       expect(cookieChange(response, 'session'), kind).toBe('set');
@@ -495,7 +495,7 @@ describe('magic link in a browser with a stale session cookie', async () => {
     const { raw, row } = await magicLink(owner);
     const cookies = [await createTestSession(other), authCookie('magic-requested', row.id)].join('; ');
 
-    const { error, response } = await call(invokeToken, { path: { kind: 'magic', token: raw }, headers: { ...defaultHeaders, Cookie: cookies } });
+    const { error, response } = await call(openLinkToken, { path: { kind: 'magic', token: raw }, headers: { ...defaultHeaders, Cookie: cookies } });
     await expectRefusal({ response, error }, 409, 'user_mismatch');
     expect(cookieChange(response, 'session')).toBeUndefined();
   });
@@ -508,7 +508,7 @@ describe('magic link in a browser with a stale session cookie', async () => {
 
     // The session read fails: with the signed-in account unknown, nobody signs in.
     failNextReadOf(sessionsTable);
-    const { response } = await call(invokeToken, { path: { kind: 'magic', token: raw }, headers: { ...defaultHeaders, Cookie: cookies } });
+    const { response } = await call(openLinkToken, { path: { kind: 'magic', token: raw }, headers: { ...defaultHeaders, Cookie: cookies } });
     expect(response.status).toBe(503);
     expect(cookieChange(response, 'session')).toBeUndefined();
     expect((await tokenRow(row.id)).redeemedAt).toBeNull();

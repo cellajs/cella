@@ -15,7 +15,7 @@ const passthroughSchema = {
 
 let registryHooks: RegistryHooks<string> | undefined;
 
-/** Call once at startup, before the first migration. */
+/** Call once at boot, before the first migration. */
 export function configureLensTelemetry(hooks: RegistryHooks<string>): void {
   registryHooks = hooks;
 }
@@ -23,20 +23,20 @@ export function configureLensTelemetry(hooks: RegistryHooks<string>): void {
 /** Lens count: monotonic and append-only. */
 export const currentSchemaVersion: number = lenses.length;
 
-function lensesFor(entityType: LensEntityType): { lens: LensDefinition; ordinal: number }[] {
-  const result: { lens: LensDefinition; ordinal: number }[] = [];
+function lensesFor(entityType: LensEntityType): { lens: LensDefinition; schemaVersion: number }[] {
+  const result: { lens: LensDefinition; schemaVersion: number }[] = [];
   lenses.forEach((lens, index) => {
-    if (lens.entityType === entityType) result.push({ lens, ordinal: index + 1 });
+    if (lens.entityType === entityType) result.push({ lens, schemaVersion: index + 1 });
   });
   return result;
 }
 
-/** Version node id for a global version (latest entity ordinal ≤ version, else `v0`). */
-export function versionNodeFor(entityType: LensEntityType, globalVersion: number): string {
+/** Version node id for a schema version (the latest lens schema version of the type ≤ it, else `v0`). */
+export function versionNodeFor(entityType: LensEntityType, schemaVersion: number): string {
   const entityLenses = lensesFor(entityType);
   let node = 'v0';
-  for (const { ordinal } of entityLenses) {
-    if (ordinal <= globalVersion) node = `v${ordinal}`;
+  for (const { schemaVersion: lensVersion } of entityLenses) {
+    if (lensVersion <= schemaVersion) node = `v${lensVersion}`;
     else break;
   }
   return node;
@@ -62,12 +62,12 @@ function changeFieldTimestamps(record: AnyRecord, change: (fieldTimestamps: AnyR
   return changed === fieldTimestamps ? record : { ...record, stx: { ...stx, fieldTimestamps: changed } };
 }
 
-function renameKeyDeep(entity: AnyRecord, from: string, to: string): AnyRecord {
-  return changeFieldTimestamps(renameKey(entity, from, to), (fieldTimestamps) => renameKey(fieldTimestamps, from, to));
+function renameKeyDeep(row: AnyRecord, from: string, to: string): AnyRecord {
+  return changeFieldTimestamps(renameKey(row, from, to), (fieldTimestamps) => renameKey(fieldTimestamps, from, to));
 }
 
-function dropKeyDeep(entity: AnyRecord, field: string): AnyRecord {
-  return changeFieldTimestamps(dropKey(entity, field), (fieldTimestamps) => dropKey(fieldTimestamps, field));
+function dropKeyDeep(row: AnyRecord, field: string): AnyRecord {
+  return changeFieldTimestamps(dropKey(row, field), (fieldTimestamps) => dropKey(fieldTimestamps, field));
 }
 
 function resolveAddDefault(add: AddDelta['add'], row: AnyRecord): unknown {
@@ -76,11 +76,11 @@ function resolveAddDefault(add: AddDelta['add'], row: AnyRecord): unknown {
 
 type DobaContext = LensContext & { from: string; to: string };
 
-const unchanged = (entity: AnyRecord): AnyRecord => entity;
+const unchanged = (row: AnyRecord): AnyRecord => row;
 
-function buildEntityMigration(lens: LensDefinition): {
-  forward: (entity: AnyRecord, ctx: DobaContext) => AnyRecord;
-  backward: (entity: AnyRecord, ctx: DobaContext) => AnyRecord;
+function buildRowMigration(lens: LensDefinition): {
+  forward: (row: AnyRecord, ctx: DobaContext) => AnyRecord;
+  backward: (row: AnyRecord, ctx: DobaContext) => AnyRecord;
 } {
   const { delta, custom } = lens;
   const rename = deltaRenameMap(delta);
@@ -91,36 +91,36 @@ function buildEntityMigration(lens: LensDefinition): {
 
   if (rename) {
     return {
-      forward: (entity) => renameKeyDeep(entity, rename.from, rename.to),
-      backward: (entity) => renameKeyDeep(entity, rename.to, rename.from),
+      forward: (row) => renameKeyDeep(row, rename.from, rename.to),
+      backward: (row) => renameKeyDeep(row, rename.to, rename.from),
     };
   }
 
   if ('add' in delta) {
     const add = delta.add;
     return {
-      forward: (entity, ctx) => {
-        if (add.field in entity) return entity;
+      forward: (row, ctx) => {
+        if (add.field in row) return row;
         ctx.defaulted([add.field], `lens ${lens.id}: filled "${add.field}" with default`);
-        return { ...entity, [add.field]: resolveAddDefault(add, entity) };
+        return { ...row, [add.field]: resolveAddDefault(add, row) };
       },
-      backward: (entity) => dropKeyDeep(entity, add.field),
+      backward: (row) => dropKeyDeep(row, add.field),
     };
   }
 
   if ('drop' in delta) {
     const { field } = delta.drop;
     return {
-      forward: (entity) => dropKeyDeep(entity, field),
-      backward: (entity, ctx) => {
-        if (lens.lossyBackward) return entity;
+      forward: (row) => dropKeyDeep(row, field),
+      backward: (row, ctx) => {
+        if (lens.lossyBackward) return row;
         ctx.warn(`lens ${lens.id}: cannot restore dropped field "${field}"`);
-        return entity;
+        return row;
       },
     };
   }
 
-  // A retype without entity converters passes rows unchanged: `defineLens` requires only `custom.opsConvert`.
+  // A retype without row converters passes rows unchanged: `defineLens` requires only `custom.opsConvert`.
   return { forward: unchanged, backward: unchanged };
 }
 
@@ -138,10 +138,10 @@ function getRegistry(entityType: LensEntityType): Registry<Record<string, typeof
   const schemas: Record<string, typeof passthroughSchema> = { v0: passthroughSchema };
   const migrations: Record<string, { forward: unknown; backward: unknown }> = {};
   let previousNode = 'v0';
-  for (const { lens, ordinal } of entityLenses) {
-    const node = `v${ordinal}`;
+  for (const { lens, schemaVersion } of entityLenses) {
+    const node = `v${schemaVersion}`;
     schemas[node] = passthroughSchema;
-    migrations[`${previousNode}<->${node}`] = buildEntityMigration(lens);
+    migrations[`${previousNode}<->${node}`] = buildRowMigration(lens);
     previousNode = node;
   }
 
@@ -158,21 +158,21 @@ export function resetLensEngine(): void {
   registryCache.clear();
 }
 
-async function transformRow(entityType: LensEntityType, entity: AnyRecord, from: string, to: string): Promise<AnyRecord> {
+async function transformRow(entityType: LensEntityType, row: AnyRecord, from: string, to: string): Promise<AnyRecord> {
   const registry = getRegistry(entityType);
-  if (!registry || from === to) return entity;
-  const result = await registry.transform(entity, from, to, { validate: 'none' });
-  return result.ok && isRecord(result.value) ? result.value : entity;
+  if (!registry || from === to) return row;
+  const result = await registry.transform(row, from, to, { validate: 'none' });
+  return result.ok && isRecord(result.value) ? result.value : row;
 }
 
 /** Idempotent: re-running over already-migrated rows changes nothing. */
-export function migrateCachedRow(entityType: LensEntityType, entity: AnyRecord, fromVersion: number): Promise<AnyRecord> {
-  return transformRow(entityType, entity, versionNodeFor(entityType, fromVersion), versionNodeFor(entityType, currentSchemaVersion));
+export function migrateCachedRow(entityType: LensEntityType, row: AnyRecord, fromVersion: number): Promise<AnyRecord> {
+  return transformRow(entityType, row, versionNodeFor(entityType, fromVersion), versionNodeFor(entityType, currentSchemaVersion));
 }
 
-/** Phase 2 only. A `drop` lens without custom converters never restores its field, `lossyBackward` or not. */
-export function migrateRowBackward(entityType: LensEntityType, entity: AnyRecord, toVersion: number): Promise<AnyRecord> {
-  return transformRow(entityType, entity, versionNodeFor(entityType, currentSchemaVersion), versionNodeFor(entityType, toVersion));
+/** A `drop` lens without custom converters never restores its field, `lossyBackward` or not. */
+export function migrateRowBackward(entityType: LensEntityType, row: AnyRecord, toVersion: number): Promise<AnyRecord> {
+  return transformRow(entityType, row, versionNodeFor(entityType, currentSchemaVersion), versionNodeFor(entityType, toVersion));
 }
 
 interface StxLike {
@@ -227,7 +227,7 @@ export function normalizeOps<O extends AnyRecord, S extends StxLike>(entityType:
 
 /** Rewrites a queued mutation's variables from the version it was persisted at to the current canonical keys. */
 export function migrateQueuedMutation(entityType: LensEntityType, variables: AnyRecord, fromVersion: number): AnyRecord {
-  const pending = lensesFor(entityType).filter(({ ordinal }) => ordinal > fromVersion);
+  const pending = lensesFor(entityType).filter(({ schemaVersion }) => schemaVersion > fromVersion);
   if (pending.length === 0) return variables;
 
   /** A holder (`data` or `rows`) keeps its key even when a lens renames or drops a column of that name. */

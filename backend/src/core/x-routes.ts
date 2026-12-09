@@ -37,7 +37,7 @@ const errorPageMiddleware: MiddlewareHandler<Env> = async (ctx, next) => {
   await next();
 };
 
-/** Runs first: the error handler reads `operationId` to check the documented statuses and to key denials. */
+/** Runs first: the error handler reads `operationId` to check the documented statuses and to key refusals. */
 const operationMiddleware =
   (operationId: string): MiddlewareHandler<Env> =>
   async (ctx, next) => {

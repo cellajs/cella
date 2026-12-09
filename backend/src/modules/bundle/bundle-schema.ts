@@ -105,14 +105,14 @@ export const bundleStartVolumeBodySchema = z.object({
 
 export const bundleUploadTargetSchema = z.object({
   tusUrl: z.string().describe("Where the browser uploads the volume's text entries with tus, one upload each."),
-  assemblyUrl: z.string().describe('The packing job that takes them: each upload names it in its `assembly_url` metadata.'),
+  assemblyUrl: z.string().describe('The Assembly that takes them: each upload names it in its `assembly_url` metadata.'),
   bundle: bundleSchema.describe('The bundle as the start left it, its volume uploading.'),
 });
 
 export const bundleDownloadBodySchema = z.object({ volume: bundleVolumeNumberSchema });
 
 export const bundleDownloadSchema = z.object({
-  url: z.string().describe('A link to the zip, valid for five minutes, that saves it under a name made from the bundle name and the volume.'),
+  url: z.string().describe('A URL to the zip, valid for five minutes, that saves it under a name made from the bundle name and the volume.'),
 });
 
 /** The packer's callback form: the Assembly status as JSON text and its signature. */

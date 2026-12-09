@@ -70,42 +70,42 @@ describe('resolveRowHome', () => {
   };
   const row = { id: uuid(8), organizationId: uuid(9) };
   const seen: [string, ChannelEntityType][] = [];
-  const resolveHome = async (_ctx: OrgContext, id: string, type: ChannelEntityType) => {
+  const readHome = async (_ctx: OrgContext, id: string, type: ChannelEntityType) => {
     seen.push([id, type]);
     return channels[id] as unknown as EntityModel<ChannelEntityType>;
   };
 
   it('stamps the home and the chain above it from the home row, and nulls the levels below', async () => {
-    const section = await resolveRowHome(ctx, item, { courseSectionId: uuid(2), name: 'ignored' }, row, { hierarchy: anyDepth, resolveHome });
+    const section = await resolveRowHome(ctx, item, { courseSectionId: uuid(2), name: 'ignored' }, row, { hierarchy: anyDepth, readHome });
     expect(section.columns).toEqual({ projectId: null, courseSectionId: uuid(2), courseId: uuid(1) });
     expect(section.home?.type).toBe('courseSection');
 
-    const project = await resolveRowHome(ctx, item, { projectId: uuid(3) }, row, { hierarchy: anyDepth, resolveHome });
+    const project = await resolveRowHome(ctx, item, { projectId: uuid(3) }, row, { hierarchy: anyDepth, readHome });
     expect(project.columns).toEqual({ projectId: uuid(3), courseSectionId: uuid(2), courseId: uuid(1) });
   });
 
   it('keeps a null the home row holds for an ancestor of its own', async () => {
-    const { columns } = await resolveRowHome(ctx, item, { projectId: uuid(4) }, row, { hierarchy: anyDepth, resolveHome });
+    const { columns } = await resolveRowHome(ctx, item, { projectId: uuid(4) }, row, { hierarchy: anyDepth, readHome });
     expect(columns).toEqual({ projectId: uuid(4), courseSectionId: null, courseId: uuid(1) });
   });
 
   it('reads the chain above the home off the home row, one lookup per row', async () => {
     seen.length = 0;
-    const { columns } = await resolveRowHome(ctx, item, { projectId: uuid(3) }, row, { hierarchy: anyDepth, resolveHome });
+    const { columns } = await resolveRowHome(ctx, item, { projectId: uuid(3) }, row, { hierarchy: anyDepth, readHome });
     expect(columns).toEqual({ projectId: uuid(3), courseSectionId: uuid(2), courseId: uuid(1) });
     expect(seen).toEqual([[uuid(3), 'project']]);
   });
 
   it('refuses what the schema check refuses, so a strict column never holds a null', async () => {
-    await expect(resolveRowHome(ctx, item, {}, row, { hierarchy: strict, resolveHome })).rejects.toMatchObject({
+    await expect(resolveRowHome(ctx, item, {}, row, { hierarchy: strict, readHome })).rejects.toMatchObject({
       status: 400,
       type: 'home_required',
     });
-    await expect(resolveRowHome(ctx, item, {}, row, { hierarchy: anyDepth, requireChannel: true, resolveHome })).rejects.toMatchObject({
+    await expect(resolveRowHome(ctx, item, {}, row, { hierarchy: anyDepth, requireChannel: true, readHome })).rejects.toMatchObject({
       status: 400,
     });
     const twoIds = { courseId: uuid(1), courseSectionId: uuid(2) };
-    await expect(resolveRowHome(ctx, item, twoIds, row, { hierarchy: anyDepth, resolveHome })).rejects.toMatchObject({
+    await expect(resolveRowHome(ctx, item, twoIds, row, { hierarchy: anyDepth, readHome })).rejects.toMatchObject({
       status: 400,
       type: 'ambiguous_home',
     });
@@ -113,8 +113,8 @@ describe('resolveRowHome', () => {
 
   it('homes a row without an id in the organization: every column null, and no lookup', async () => {
     seen.length = 0;
-    const placed = await resolveRowHome(ctx, item, {}, row, { hierarchy: anyDepth, resolveHome });
-    expect(placed).toEqual({ columns: { projectId: null, courseSectionId: null, courseId: null }, home: null });
+    const resolved = await resolveRowHome(ctx, item, {}, row, { hierarchy: anyDepth, readHome });
+    expect(resolved).toEqual({ columns: { projectId: null, courseSectionId: null, courseId: null }, home: null });
     expect(seen).toEqual([]);
   });
 });

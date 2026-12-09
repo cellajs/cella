@@ -45,7 +45,7 @@ describe('splitByPermission', () => {
     engineDenies({});
   });
 
-  it('lists the rejected ids in request order, so a denied row and a missing one read alike', async () => {
+  it('lists the refused ids in request order, so a denied row and a missing one read alike', async () => {
     vi.mocked(resolveEntities).mockResolvedValue([row('own'), row('denied'), row('foreign', { organizationId: 'org-b' })] as never);
     engineDenies({ delete: ['denied'] });
 

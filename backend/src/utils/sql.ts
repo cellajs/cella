@@ -11,7 +11,7 @@ export const textSearchFilter = (column: Column, q: string): SQL =>
   sql`fold_search(${column}) like fold_search(${`%${escapeLikePattern(q.trim())}%`})`;
 
 /**
- * Substring filter on a column the app stores folded: the caller folds `term` as the column was.
+ * Substring filter on a column the app stores folded: the calling code folds `term` as the column was.
  * @public
  */
 export const foldedColumnFilter = (column: Column, term: string): SQL => sql`${column} like ${`%${escapeLikePattern(term)}%`}`;

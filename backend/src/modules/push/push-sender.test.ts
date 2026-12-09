@@ -12,20 +12,20 @@ const subscription = (endpoint: string) => ({ endpoint, p256dh: 'p', auth: 'a' }
 
 function makeDeps(overrides: Partial<PushSendDeps> = {}) {
   const sent: string[] = [];
-  const pruned: string[] = [];
+  const deleted: string[] = [];
   const deps: PushSendDeps = {
     send: async (sub) => {
       sent.push(sub.endpoint);
     },
     findSubscriptions: async (userIds) => userIds.map((id) => subscription(endpointOf(id))),
     deleteGoneEndpoints: async (endpoints) => {
-      pruned.push(...endpoints);
+      deleted.push(...endpoints);
     },
-    isOnline: () => false,
+    hasOpenStream: () => false,
     throttledServices: new Map(),
     ...overrides,
   };
-  return { deps, sent, pruned };
+  return { deps, sent, deleted };
 }
 
 const statusError = (statusCode: number, headers = {}) =>
@@ -34,27 +34,27 @@ const statusError = (statusCode: number, headers = {}) =>
 afterEach(() => vi.useRealTimers());
 
 describe('sendNotificationPush', () => {
-  it('sends to every offline subscriber', async () => {
+  it('sends to every subscriber without an open stream', async () => {
     const { deps, sent } = makeDeps();
     await sendNotificationPush(['u1', 'u2'], payload, deps);
     expect(sent).toEqual([endpointOf('u1'), endpointOf('u2')]);
   });
 
   it('skips users with a live SSE connection: their inbox refreshes off onChangeEvent', async () => {
-    const { deps, sent } = makeDeps({ isOnline: (userId) => userId === 'u1' });
+    const { deps, sent } = makeDeps({ hasOpenStream: (userId) => userId === 'u1' });
     await sendNotificationPush(['u1', 'u2'], payload, deps);
     expect(sent).toEqual([endpointOf('u2')]);
   });
 
-  it('prunes subscriptions the push service reports gone (404/410) and keeps sending the rest', async () => {
-    const { deps, sent, pruned } = makeDeps({
+  it('deletes subscriptions the push service reports gone (404/410) and keeps sending the rest', async () => {
+    const { deps, sent, deleted } = makeDeps({
       send: async (sub) => {
         if (sub.endpoint.endsWith('u1')) throw statusError(410);
         sent.push(sub.endpoint);
       },
     });
     await sendNotificationPush(['u1', 'u2'], payload, deps);
-    expect(pruned).toEqual([endpointOf('u1')]);
+    expect(deleted).toEqual([endpointOf('u1')]);
     expect(sent).toEqual([endpointOf('u2')]);
   });
 
@@ -109,8 +109,8 @@ describe('sendNotificationPush', () => {
     expect(sent).toEqual([endpointOf('u1')]);
   });
 
-  it('sends nothing when everyone is online', async () => {
-    const { deps, sent } = makeDeps({ isOnline: () => true });
+  it('sends nothing when everyone has an open stream', async () => {
+    const { deps, sent } = makeDeps({ hasOpenStream: () => true });
     await sendNotificationPush(['u1', 'u2'], payload, deps);
     expect(sent).toEqual([]);
   });

@@ -2,13 +2,13 @@ import { hierarchy } from '../config/config.default.ts';
 import type { ChannelEntityType } from '../types.ts';
 import { appConfig } from './config-builder/app-config.ts';
 import type { EntityHierarchy } from './config-builder/entity-hierarchy.ts';
-import type { ChannelSlotOf, SlotOf, SurfaceArrangement } from './config-builder/types.ts';
+import type { ChannelSlotOf, SlotArrangement, SlotOf } from './config-builder/types.ts';
 import { resolveHierarchy } from './permissions/engine/resolve-hierarchy.ts';
 
 /** A channel's settings page and tab bar: the only slots a channel row stores an arrangement for. */
 export type ChannelSlot = ChannelSlotOf<ChannelEntityType>;
 
-/** Every placement surface, the key space of `appConfig.surfaces`; the frontend maps each to a render context. */
+/** Every slot, the key space of `appConfig.arrangements`; the frontend maps each to a render context. */
 export type Slot = SlotOf<ChannelEntityType>;
 
 /**
@@ -23,5 +23,5 @@ export const storableSlots = (entityType: string, entityHierarchy: EntityHierarc
   return channelTypes.flatMap((type) => [`${type}.settings` as const, `${type}.tabs` as const]);
 };
 
-/** The app's arrangement of a surface, or undefined when it arranges none. */
-export const slotArrangement = (slot: Slot): SurfaceArrangement | undefined => appConfig.surfaces[slot];
+/** The app's arrangement of a slot, or undefined when it arranges none. */
+export const slotArrangement = (slot: Slot): SlotArrangement | undefined => appConfig.arrangements[slot];

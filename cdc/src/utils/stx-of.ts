@@ -3,7 +3,7 @@ import type { StxBase } from '#/schemas/sync-transaction-schemas';
 import type { RowData } from '../types';
 
 /** The `stx` JSONB column of a product row; null for a channel row, which has none, or a malformed value. */
-export function extractStxData(row: RowData): StxBase | null {
+export function stxOf(row: RowData): StxBase | null {
   const stx = row.stx;
 
   if (!isRecord(stx) || typeof stx.mutationId !== 'string' || typeof stx.sourceId !== 'string') return null;

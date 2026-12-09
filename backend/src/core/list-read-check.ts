@@ -4,31 +4,31 @@ import { AppError } from '#/core/error';
 import { checksAuthoringRules } from '#/core/openapi-validation';
 import { ambientRequest } from '#/utils/logger';
 
-/** The product and channel types each request read through a read builder, kept where routes are written and tested. */
-const builtTypes = new WeakMap<object, Set<string>>();
+/** The product and channel types each request read through a view, kept where routes are written and tested. */
+const viewedTypes = new WeakMap<object, Set<string>>();
 
-/** Notes that this request reads rows of `entityType` through a read builder. */
-export const recordListRead = (entityType: string): void => {
+/** Notes that this request reads rows of `entityType` through a view. */
+export const recordViewRead = (entityType: string): void => {
   const request = checksAuthoringRules ? ambientRequest() : null;
   if (!request) return;
-  builtTypes.set(request, (builtTypes.get(request) ?? new Set<string>()).add(entityType));
+  viewedTypes.set(request, (viewedTypes.get(request) ?? new Set<string>()).add(entityType));
 };
 
 /**
- * Refuses a list page with product or channel rows of a type the request read through no read builder.
- * It proves a builder ran for the type, not that the query used its SQL; a row without `entityType` goes unchecked.
- * @throws AppError 500 `server_error` naming the type and its builder.
+ * Refuses a list page with product or channel rows of a type the request read through no view.
+ * It proves a view ran for the type, not that the query used its SQL; a row without `entityType` goes unchecked.
+ * @throws AppError 500 `server_error` naming the type and its view.
  */
 export const requireReadThroughView = (items: unknown[]): void => {
   const request = ambientRequest();
   if (!request) return;
-  const built = builtTypes.get(request);
+  const viewed = viewedTypes.get(request);
   for (const item of items) {
     const entityType = isRecord(item) ? item.entityType : undefined;
-    if (typeof entityType !== 'string' || built?.has(entityType)) continue;
+    if (typeof entityType !== 'string' || viewed?.has(entityType)) continue;
     if (!hierarchy.isProduct(entityType) && !hierarchy.isChannel(entityType)) continue;
-    const builder = hierarchy.isProduct(entityType) ? 'listedProductsWhere, ownDraftsWhere or boundRowsWhere' : 'readableChannelsWhere';
-    const message = `A list answered ${entityType} rows its request read through no read builder: read them through ${builder} (backend/src/permissions/readable-rows).`;
+    const view = hierarchy.isProduct(entityType) ? 'listedProductsWhere, ownDraftsWhere or boundRowsWhere' : 'readableChannelsWhere';
+    const message = `A list answered ${entityType} rows its request read through no view: read them through ${view} (backend/src/permissions/readable-rows).`;
     throw new AppError(500, 'server_error', 'error', { entityType, message });
   }
 };

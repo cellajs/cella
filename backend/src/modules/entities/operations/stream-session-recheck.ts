@@ -1,7 +1,7 @@
 import { baseDb } from '#/db/db';
 import { admitUserMemberships, sessionMemberships } from '#/middlewares/guard/admitted-bindings';
 import { findSessionStates, findSystemPowerHolders, sessionRefusal } from '#/modules/auth/core';
-import type { StreamSubscriber } from '#/modules/entities/helpers/dispatch-to-stream';
+import type { StreamSubscriber } from '#/modules/entities/helpers/send-to-stream';
 import { closeStreams, type EndingReason } from '#/modules/entities/helpers/session-streams';
 import { streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';

@@ -134,7 +134,7 @@ describe('Secret columns in responses', async () => {
     {
       route: 'POST /auth/generate-passkey-challenge',
       tables: ['passkey_challenges'],
-      send: () => rawJsonRequest('/auth/generate-passkey-challenge', '', { method: 'POST', body: { kind: 'authentication' } }),
+      send: () => rawJsonRequest('/auth/generate-passkey-challenge', '', { method: 'POST', body: { purpose: 'authentication' } }),
       status: 200,
       shows: () => [],
     },

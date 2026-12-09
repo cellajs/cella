@@ -127,7 +127,7 @@ and the renderers.
   answer takes `servedColumns(<name>sTable)`, and a row read or written whole for the server's own use
   answers through `servedRow(<name>sTable, row)`, as attachment's create does. Both leave out the
   secret columns and `serverOnlyColumns`, and the response mock goes through `servedRow` too. In development and
-  tests an answer with a member its response schema does not declare answers 500, as a list without its read builder does.
+  tests an answer with a member its response schema does not declare answers 500, as a list without its view does.
 - `<name>-routes.ts`: `createXRoutes(['<name>s', 'app', 'product'], { … })` with attachment's paths
   and methods (`/`, `/~batch-create`, `/~batch-update`, `/~batch-delete`, `/{<name>Id}` with a `patch`
   update), the path params from `tenantOrgParamSchema.extend({ <name>Id: validIdSchema })`, every route with
@@ -237,7 +237,7 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   from the locked row (`filterNoOpFields`), the operation calls `requirePreconditionsChecked` and returns that row,
   as `updateOrganization` does.
 - **Create** (`create-organizations.ts`): normalize with `<name>Contract.normalizeBody`; check the
-  slugs with `checkSlugsAvailable(ctx, slugs, { entityType: '<name>', tenantId })` and reject a taken one as
+  slugs with `freeSlugs(ctx, slugs, { entityType: '<name>', tenantId })` and reject a taken one as
   `slug_exists` (where the server picks the slug, `generateUniqueSlugs(ctx, names, { entityType: '<name>', tenantId })`);
   apply the quota; for a parent below the organization, read it and refuse one from another organization;
   `canCreateEntity(ctx, rowToCheckFrom('<name>', { organizationId, <parent>Id }))` (the organization
@@ -260,7 +260,7 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   `declare module '~/lib/placements' { interface ChannelEntityByType { <name>: Enriched<Name> } }`.
 - `frontend/src/routes-config.app.tsx`: `<name>: { path: '/$tenantId/$organizationSlug/<name>/$slug',
   paramName: 'slug' }`.
-- `shared/config/config.default.ts`: an entry in `menuStructure`, and `surfaces['<name>.tabs']` when
+- `shared/config/config.default.ts`: an entry in `menuStructure`, and `arrangements['<name>.tabs']` when
   its tabs need an `order` other than their declared one, or a template tab is `hidden`.
 - Routes under `frontend/src/routes/_app/$tenantId.$organizationSlug/<name>.$slug/`, built like the
   `organization/` folder: `route.tsx` with `tabsSlot: '<name>.tabs'` and a `beforeLoad` that resolves

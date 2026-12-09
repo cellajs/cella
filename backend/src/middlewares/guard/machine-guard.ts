@@ -51,8 +51,8 @@ export const setServiceActor = async (
 };
 
 /** Sets the token's consenting user or `client_credentials` service account as actor, never as system admin. */
-export const setActorFromToken = async (ctx: Context<Env>, jwt: string, scope: { tenantId: string; organizationId?: string }): Promise<void> => {
-  const token = await verifyAccessToken(jwt, scope);
+export const setActorFromToken = async (ctx: Context<Env>, jwt: string, route: { tenantId: string; organizationId?: string }): Promise<void> => {
+  const token = await verifyAccessToken(jwt, route);
   if (token.kind === 'installation') throw unauthorized('lti_installation_token');
 
   if (token.kind === 'user') {

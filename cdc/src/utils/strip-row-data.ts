@@ -4,9 +4,9 @@ import type { CdcRowData, TableMeta } from '../types';
 export function stripRowData(tableMeta: TableMeta, rowData: CdcRowData): CdcRowData {
   const { strippedKeys } = tableMeta;
   if (strippedKeys.size === 0) return rowData;
-  const slim: Record<string, unknown> = {};
+  const stripped: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(rowData)) {
-    if (!strippedKeys.has(key)) slim[key] = value;
+    if (!strippedKeys.has(key)) stripped[key] = value;
   }
-  return { ...slim, id: rowData.id };
+  return { ...stripped, id: rowData.id };
 }

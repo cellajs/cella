@@ -42,7 +42,7 @@ export async function pushYjsUpdateOp(
       throw new AppError(413, 'body_too_large', 'warn', { entityType });
     case 'no-document':
       throw new AppError(409, 'document_reseeded', 'info', { entityType, meta: { generation: null } });
-    case 'stale-generation':
+    case 'reseeded':
       throw new AppError(409, 'document_reseeded', 'info', { entityType, meta: { generation: result.generation } });
   }
 }

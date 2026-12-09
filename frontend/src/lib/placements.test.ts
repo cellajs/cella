@@ -45,7 +45,7 @@ describe('arrangePlacements', () => {
 describe('isPlacementHidden', () => {
   const item = { id: 'extra', label: key('c:extra'), order: 50 };
 
-  it("lets a channel's stored config hide any placement but a locked one, and the app's surfaces entry hide any", () => {
+  it("lets a channel's stored config hide any placement but a locked one, and the app's arrangements entry hide any", () => {
     const slotConfig = { order: [], hidden: ['extra'] };
     expect(isPlacementHidden(slot, item, { slotConfig })).toBe(true);
     expect(isPlacementHidden(slot, { ...item, locked: true }, { slotConfig })).toBe(false);

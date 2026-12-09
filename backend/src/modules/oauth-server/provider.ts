@@ -251,7 +251,7 @@ export async function createProvider(): Promise<Provider> {
     renderError: async (ctx, out, error) => {
       // A client's own mistake is request noise; only the server's faults are warnings.
       const level = ctx.status >= 500 ? 'warn' : 'info';
-      log[level]('OAuth server error', { error: out.error, description: out.error_description, ...(level === 'warn' && { err: error }) });
+      log[level]('OAuth provider error', { error: out.error, description: out.error_description, ...(level === 'warn' && { err: error }) });
       ctx.type = 'json';
       ctx.body = out;
     },

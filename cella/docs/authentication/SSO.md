@@ -27,11 +27,11 @@ At the callback, the institution's assertion becomes a session of the app's own:
 
 The institution proves an address only on one of the connection's domains. A subdomain proves addresses only once it is listed as a domain of its own. It does so only where the federation vouches for its institutions' mailboxes, since the federation passes any address an identity provider releases. An eduID account, whose address can have any domain, proves none this way.
 
-With `jitProvisioning` the account becomes a member of the tenant's organization, while the tenant's member limit leaves a seat. A connect links the institution account to a signed-in user, as a provider connect does. With `jitProvisioning` it grants that membership too. A changed address the institution proves joins the account's addresses, on a connect or a later sign-in.
+With `jitProvisioning` the account becomes a member of the tenant's organization, while the tenant's member limit leaves a seat. A connect links the institution account to a signed-in user, as a provider connect does. With `jitProvisioning` it creates that membership too. A changed address the institution proves joins the account's addresses, on a connect or a later sign-in.
 
 ## The membership role
 
-You decide the role of a membership an institution sign-in grants, in `backend/src/modules/auth/flows/sso/role-from-claims.app.ts`. This pinned file maps institution claims, such as `eduperson_affiliation`, to your app's organization roles. A role that administers anything gives the highest below it that administers nothing ([Federations](../PERMISSIONS.md#the-policy-consulted)). As shipped, it gives the organization's least privileged role; the organization's `defaultRole` only preselects a form. It is asked once, when the membership is created. Later sign-ins never change a role.
+You decide the role of a membership an institution sign-in creates, in `backend/src/modules/auth/flows/sso/role-from-claims.app.ts`. This pinned file maps institution claims, such as `eduperson_affiliation`, to your app's organization roles. A role that administers anything gives the highest below it that administers nothing ([Federations](../PERMISSIONS.md#the-policy-consulted)). As shipped, it gives the organization's least privileged role; the organization's `defaultRole` only preselects a form. It is asked once, when the membership is created. Later sign-ins never change a role.
 
 ## An existing account
 

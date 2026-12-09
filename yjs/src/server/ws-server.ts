@@ -60,7 +60,7 @@ export function startWsServer(): void {
 
 /** Closes every socket with 1001, then ends the log listener, flushes the notifier and ends the pool, in that order. */
 export async function closeWsServer(): Promise<void> {
-  log.info('Yjs worker stopping...');
+  log.info('Yjs relay stopping...');
 
   if (wss) {
     for (const client of wss.clients) {
@@ -80,10 +80,10 @@ export async function closeWsServer(): Promise<void> {
   await logNotifier.flush();
   await closeDb();
 
-  log.info('Yjs worker stopped');
+  log.info('Yjs relay stopped');
 }
 
 /** Open editor sockets on this relay. */
-export function getConnectionCount(): number {
+export function getSocketCount(): number {
   return wss?.clients.size ?? 0;
 }

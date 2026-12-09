@@ -21,7 +21,7 @@ const organizationId = '50000000-0000-4000-a000-000000000001';
 const member = randomUUID();
 const attachmentId = randomUUID();
 const plan = toStrictHomePlan(buildTestEntityHierarchyPlan({ entityType: 'attachment', organizationId, makeChannelId: () => randomUUID() }));
-const scope: YjsDocRef = { entityType: 'attachment', entityId: attachmentId, tenantId, organizationId };
+const doc: YjsDocRef = { entityType: 'attachment', entityId: attachmentId, tenantId, organizationId };
 
 let admin: pg.Client;
 const relay = await startRelayServer();
@@ -39,7 +39,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await relay.close([scope]);
+  await relay.close([doc]);
   await cleanupSeed(admin, { tenantIds: [tenantId], userIds: [member], plans: [plan] });
   await admin.end();
 });
@@ -58,7 +58,7 @@ const tokenFor = (ttlMs: number, claims: { userId?: string; entityId?: string; k
 const open = (ttlMs: number) => openSocket(`${relay.baseUrl}/${attachmentId}?token=${tokenFor(ttlMs)}`);
 
 async function stored(): Promise<Record<string, unknown>> {
-  const state = await storedState(scope);
+  const state = await storedState(doc);
   return state ? readMap(state) : {};
 }
 

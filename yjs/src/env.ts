@@ -15,7 +15,7 @@ const envSchema = serviceEnvBase.extend({
     ? z.string().min(16, 'DATABASE_YJS_ROLE_PASSWORD must be at least 16 characters')
     : z.string().optional(),
 
-  // The public half of the backend's token key: verifies editor tokens, cannot sign one.
+  // The public half of the backend's token key: verifies Yjs tokens, cannot sign one.
   YJS_TOKEN_PUBLIC_KEY: z.string().refine(
     (value) => {
       try {

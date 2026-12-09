@@ -6,7 +6,7 @@ defineBackendModule({
   owner: 'cella',
   scope: ['frontend', 'backend'],
   description: `Endpoints for managing organizations, which are core channel entities and the highest ancestor
-    in the entity hierarchy. Organizations define access boundaries and are typically the primary scope for
+    in the entity hierarchy. Organizations define access boundaries and are typically the primary unit of
     permissions and resource management.`,
   routes: [
     { path: '/tenants/-/organizations', app: organizationListHandlers },

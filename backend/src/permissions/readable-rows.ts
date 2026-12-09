@@ -1,7 +1,7 @@
 import { and, eq, type SQL, sql } from 'drizzle-orm';
 import { appConfig, type ChannelEntityType, channelReadGrants, hierarchy, type ProductEntityType, readGrants, scopeAllows } from 'shared';
 import type { ActorContext, TenantOrgIdsContext } from '#/core/context';
-import { recordListRead } from '#/core/list-read-check';
+import { recordViewRead } from '#/core/list-read-check';
 import { hostColumnOf } from '#/db/host-columns';
 import { publishedWhere } from '#/db/utils/draft-rows';
 import { requestOrganization, requestOrganizationWhere } from '#/db/utils/request-organization';
@@ -20,18 +20,18 @@ type ReadContext = TenantOrgIdsContext & AccessContext;
 
 /**
  * The entity type a table registers under, read off the table: grants and table never disagree.
- * @throws Error for a table none of `types` registers: a read builder reads entity tables alone.
+ * @throws Error for a table none of `types` registers: a view reads entity tables alone.
  */
 const typeOfTable = <T extends ProductEntityType | ChannelEntityType>(types: readonly T[], table: ProductTable | ChannelTable): T => {
   const entityType = types.find((type) => getEntityTable(type) === table);
-  if (!entityType) throw new Error('[Permission] A read builder was given a table no product or channel type registers.');
+  if (!entityType) throw new Error('[Permission] A view was given a table no product or channel type registers.');
   return entityType;
 };
 
 /** The rows of a product table the caller's read grants reach, inside the request's tenant and organization. */
 const grantedProductsWhere = (ctx: ReadContext, table: ProductTable): SQL => {
   const productType = typeOfTable(hierarchy.productTypes, table);
-  recordListRead(productType);
+  recordViewRead(productType);
   const grants = readGrants(accessFrom(ctx), productType, requestOrganization(ctx, productType).organizationId);
   return and(requestOrganizationWhere(ctx, table, productType), grantsWhere(grants, table, productType, ctx.var.actor?.id)) ?? sql`false`;
 };
@@ -57,7 +57,7 @@ export const ownDraftsWhere = (ctx: ReadContext, table: ProductTable): SQL =>
  */
 export const readableChannelsWhere = (ctx: ReadContext, table: ChannelTable): SQL => {
   const channelType = typeOfTable(hierarchy.channelTypes, table);
-  recordListRead(channelType);
+  recordViewRead(channelType);
   const { tenantId } = ctx.var;
   // A route in a tenant reads only that tenant's rows, like `getValidChannel`; a list across tenants has no tenant.
   const inTenant = tenantId ? eq(table.tenantId, tenantId) : undefined;
@@ -78,7 +78,7 @@ export const boundRowsWhere = async (ctx: ActorContext, boundType: ProductEntity
   if (!binding || !hostColumn) throw new Error(`[Permission] boundRowsWhere: no product binding names "${boundType}".`);
 
   const { entity: host } = await getValidProduct(ctx, hostId, binding.hostProductType, 'read');
-  recordListRead(boundType);
+  recordViewRead(boundType);
   if (!scopeAllows(accessFrom(ctx), boundType, 'read')) return sql`false`;
   const inRequest = requestOrganizationWhere(ctx, table, boundType);
   return and(inRequest, eq(hostColumn, host.id), publishedWhere(table)) ?? inRequest;

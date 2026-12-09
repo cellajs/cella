@@ -150,7 +150,7 @@ export function readerFrames<S extends SubscriberAccess>(
 }
 
 /** Tells the streams of a product event's organization the rows each may read. */
-export async function dispatchChange(event: StreamProductEvent): Promise<void> {
+export async function sendChange(event: StreamProductEvent): Promise<void> {
   const subscribers = streamSubscriberManager.getByTopic(organizationTopic(event.organizationId));
   if (subscribers.length === 0) return;
 
@@ -158,7 +158,7 @@ export async function dispatchChange(event: StreamProductEvent): Promise<void> {
   const fetchable = event.action === 'delete' ? event.rows : event.rows.filter(({ seq }) => seq !== undefined);
   await Promise.all(
     readerFrames(subscribers, { ...event, rows: fetchable }).map(({ rows, readers }) => {
-      log.trace('Dispatching stream change', { action: event.action, rowCount: rows.length, subscriberCount: readers.length });
+      log.trace('Sending stream change', { action: event.action, rowCount: rows.length, subscriberCount: readers.length });
       return sendToSubscribers(readers, { event: 'change', data: buildStreamChange(event, rows) });
     }),
   );
@@ -168,7 +168,7 @@ export async function dispatchChange(event: StreamProductEvent): Promise<void> {
  * Sends a subscriber who lost read access to moved rows one `moveOut` frame of those rows.
  * @param event - A product update; each of its rows that moved carries `movedFrom`.
  */
-export async function dispatchMoveOuts(event: StreamProductEvent): Promise<void> {
+export async function sendMoveOuts(event: StreamProductEvent): Promise<void> {
   const moved = event.rows.filter((row): row is ActivityRow & { movedFrom: PermissionRowData } => !!row.movedFrom);
   if (moved.length === 0) return;
 

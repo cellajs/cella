@@ -80,7 +80,7 @@ export async function createAttachmentsOp(ctx: OrgContext, rawInput: CreateAttac
 
   log.info('Attachments created', { count: createdAttachments.length });
 
-  // A missing id that a concurrent attempt of this create committed is a replay; any other missing id is rejected.
+  // A missing id that a concurrent attempt of this create committed is a replay; any other missing id is refused.
   const insertedIds = new Set(createdAttachments.map((row) => row.id));
   const missingIds = fresh.map((item) => item.id).filter((id) => !insertedIds.has(id));
   const committedMeanwhile = missingIds.length > 0 ? await findReplayedRows(ctx, attachmentsTable, missingIds) : [];

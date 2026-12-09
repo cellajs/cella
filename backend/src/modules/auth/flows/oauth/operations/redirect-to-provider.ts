@@ -16,29 +16,29 @@ type ProviderRedirect = Pick<RoundTrip, 'state' | 'provider' | 'codeVerifier' | 
 /**
  * Stores a round trip's `state` and flow context in the state cookie and redirects to the provider.
  * The cookie never names a user, and each start replaces it: repeated starts cannot grow the request headers.
- * @throws AppError 401 for a connect or a verify whose pin or token this browser does not hold.
+ * @throws AppError 401 for a connect or a verify whose connect or verification token this browser does not hold.
  */
 export const redirectToProvider = async (ctx: OAuthStartContext, { provider, url, state, codeVerifier, nonce, connectionId }: ProviderRedirect) => {
   const { kind, redirectPath: requestedPath } = ctx.req.valid('query');
   // Normalized now: a raw path can percent-encode past the 4096 octets a browser keeps of a cookie.
   const redirectPath = safeRedirectPath(requestedPath, maxLength.field);
-  const cookieContent: RoundTrip = { state, provider, codeVerifier, nonce, kind, redirectPath, connectionId };
+  const roundTrip: RoundTrip = { state, provider, codeVerifier, nonce, kind, redirectPath, connectionId };
 
   if (kind === 'connect') {
     // A connect starts from the account page, which explains its refusals.
     ctx.set('errorPagePath', '/account');
-    const [pin, { user, session }] = await Promise.all([readCookieToken(ctx, 'oauth-connect'), resolveSession(ctx)]);
-    const pinOfOtherSession = pin.userId !== user.id || pin.sessionId !== session.id;
-    if (pinOfOtherSession) throw new AppError(401, 'oauth-connect_not_found', 'warn');
+    const [connectToken, { user, session }] = await Promise.all([readCookieToken(ctx, 'oauth-connect'), resolveSession(ctx)]);
+    const ofOtherSession = connectToken.userId !== user.id || connectToken.sessionId !== session.id;
+    if (ofOtherSession) throw new AppError(401, 'oauth-connect_not_found', 'warn');
   }
 
   if (kind === 'verify') {
     // The callback checks the token again; the post-auth redirect travels on the token row.
-    const tokenRecord = await readCookieToken(ctx, 'oauth-verification');
-    cookieContent.redirectPath = tokenRecord.redirectPath ?? undefined;
+    const token = await readCookieToken(ctx, 'oauth-verification');
+    roundTrip.redirectPath = token.redirectPath ?? undefined;
   }
 
-  const stringifiedContent = JSON.stringify(cookieContent);
+  const stringifiedContent = JSON.stringify(roundTrip);
 
   setAuthCookie(ctx, 'oauth-state', stringifiedContent, roundTripLifetime);
 

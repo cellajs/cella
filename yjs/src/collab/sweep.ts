@@ -2,14 +2,14 @@ import type { YjsDocRef } from 'shared';
 import { docKey, yjsFinishDelayMs } from '../constants';
 import { findOrphanedLogs } from '../data/storage';
 import { log } from '../lib/pino';
-import { finishOrphan } from './session-manager';
+import { finishOrphan } from './sessions';
 
 /** The sweep under way on this relay, if any: a run that comes due meanwhile joins it. */
 let running: Promise<void> | null = null;
 
 /**
  * Finishes the log of each document no session stamped within the finish grace, like an idle session's finish.
- * A log the backend did not write keeps its rows for a later sweep.
+ * A log the backend did not save keeps its rows for a later sweep.
  */
 export function materializeOrphanedLogs(): Promise<void> {
   running ??= sweepOnce().finally(() => {
@@ -19,19 +19,19 @@ export function materializeOrphanedLogs(): Promise<void> {
 }
 
 async function sweepOnce(): Promise<void> {
-  let stale: YjsDocRef[];
+  let orphaned: YjsDocRef[];
   try {
-    stale = await findOrphanedLogs(yjsFinishDelayMs);
+    orphaned = await findOrphanedLogs(yjsFinishDelayMs);
   } catch (err) {
-    log.warn('Orphaned logs: listing stale docs failed', { err });
+    log.warn('Orphaned logs: listing them failed', { err });
     return;
   }
-  if (stale.length === 0) return;
+  if (orphaned.length === 0) return;
 
-  log.info(`Orphaned logs: found ${stale.length} document(s) with an unwritten log`);
+  log.info(`Orphaned logs: found ${orphaned.length} document(s) with an unsaved log`);
 
-  for (const doc of stale) {
-    if ((await finishOrphan(doc)) === 'retry') log.error(`Orphaned logs: log not written for ${docKey(doc)}, keeping it`);
+  for (const doc of orphaned) {
+    if ((await finishOrphan(doc)) === 'retry') log.error(`Orphaned logs: log not saved for ${docKey(doc)}, keeping it`);
   }
 }
 

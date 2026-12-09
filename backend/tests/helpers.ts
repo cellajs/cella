@@ -1,6 +1,6 @@
 import type { z } from '@hono/zod-openapi';
 import { and, eq, like } from 'drizzle-orm';
-import { invokeToken, redeemLinkToken } from 'sdk';
+import { openLinkToken, redeemLinkToken } from 'sdk';
 import { appConfig, type EntityRole, type TenantKind, type TokenKind } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
@@ -413,9 +413,9 @@ export const cookiesAfter = (cookieHeader: string, response: Response) => new Co
 export async function openHeldLink(kind: HeldLinkKind, token: string, browser = new CookieJar()) {
   const call = await createAppClient();
   const inBrowser = () => ({ ...defaultHeaders, Cookie: browser.header() });
-  const opened = await call(invokeToken, { path: { kind, token }, headers: inBrowser() });
+  const opened = await call(openLinkToken, { path: { kind, token }, headers: inBrowser() });
   browser.absorb(opened.response);
-  if (cookieChange(opened.response, `${kind}-pending`) !== 'set') return { ...opened, redirectUrl: opened.response.headers.get('location') };
+  if (cookieChange(opened.response, `${kind}-held`) !== 'set') return { ...opened, redirectUrl: opened.response.headers.get('location') };
 
   const redeemed = await call(redeemLinkToken, { path: { kind }, headers: inBrowser() });
   browser.absorb(redeemed.response);

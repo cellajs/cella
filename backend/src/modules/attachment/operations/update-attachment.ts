@@ -17,7 +17,7 @@ import { log } from '#/utils/logger';
 type UpdateAttachmentInput = z.infer<typeof attachmentUpdateStxBodySchema>;
 
 /**
- * Writes one attachment's update in the caller's transaction, to a row the caller read locked and checked.
+ * Writes one attachment's update in the enclosing transaction, to a row it read locked and checked.
  * @throws AppError 400 for a description with media outside the organization.
  * @throws AppError 412 when another write came between the precondition check and the update.
  */
@@ -29,7 +29,7 @@ async function writeAttachmentUpdate(
   attachmentContract.requireBlockFields(rawOps, entity.organizationId);
 
   const resolved = await attachmentContract.resolveUpdateOps(txCtx, entity, rawOps, stx);
-  // A write that accepts no field leaves the row as stored: no stamps, no change for the CDC worker.
+  // A write that accepts no field leaves the row as stored: no stamps, no change for CDC.
   if (!resolved.changed) return null;
 
   const values = {

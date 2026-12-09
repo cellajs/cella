@@ -12,7 +12,7 @@ export const notificationLinkSearchSchema = z.object({
   channelType: z.enum(appConfig.channelEntityTypes),
   productType: z.enum(appConfig.productEntityTypes).optional(),
   subjectId: z.string().optional(),
-  /** The subject's grouping context (a comment's host item), which the link opens. */
+  /** The subject's grouping context (a comment's host row), which the link opens. */
   contextId: z.string().optional(),
   nid: z.string().optional(),
 });

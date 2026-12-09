@@ -52,9 +52,9 @@ const userinfoPattern = /(:\/\/)[^/?#@\s]+@/g;
 /** Redacts secret query values, token route segments and userinfo from any text; the rest stays byte for byte. */
 export const redactUrl = (input: string): string => {
   if (!input) return input;
-  let scrubbed = input.replace(userinfoPattern, `$1${redacted}@`);
-  for (const pattern of secretPathPatterns) scrubbed = scrubbed.replace(pattern, `$1${redacted}`);
-  return scrubbed.replace(sensitiveQueryPattern, `$1$2=${redacted}`);
+  let output = input.replace(userinfoPattern, `$1${redacted}@`);
+  for (const pattern of secretPathPatterns) output = output.replace(pattern, `$1${redacted}`);
+  return output.replace(sensitiveQueryPattern, `$1$2=${redacted}`);
 };
 
 /** Redacts URL secrets and the values of a quoted failed query from any text an error or a span carries. */

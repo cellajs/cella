@@ -192,12 +192,12 @@ if (merged.retention.deletedItemsDays <= syncAwayMarginDays) {
   throw new Error(`[Config] retention.deletedItemsDays must be more than ${syncAwayMarginDays}.`);
 }
 
-// A row is created before the host write that names it, and the nightly run must not fall between the two.
+// A row is created before the host write that names it, and the nightly retention job must not fall between the two.
 if (merged.retention.unreferencedItemsDays < 1) {
   throw new Error('[Config] retention.unreferencedItemsDays must be at least 1.');
 }
 
-// The nightly run would delete every row of a self-embedded owned type that no row of that type names.
+// The nightly retention job would delete every row of a self-embedded owned type that no row of that type names.
 if (merged.productEmbeddings.some((embedding) => embedding.lifecycle === 'owned' && embedding.hostProductType === embedding.embeddedProductType)) {
   throw new Error('[Config] productEmbeddings: an owned embedding cannot embed a product type in itself.');
 }

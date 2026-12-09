@@ -91,7 +91,7 @@ interface InsertSeenByOpts {
 
 /**
  * Records the rows as seen by the user and bumps the view count of each first view; returns how many were new.
- * Runs in the caller's transaction, where a lock on the user keeps two concurrent marks from counting a row twice.
+ * Runs in the enclosing transaction, where a lock on the user keeps two concurrent marks from counting a row twice.
  */
 export const insertSeenBy = async (ctx: DbContext, { userId, productType, productIds }: InsertSeenByOpts) => {
   const { db } = ctx.var;

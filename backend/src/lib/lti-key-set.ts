@@ -33,17 +33,17 @@ interface LtiSigner {
 /** `good` is the last set read whole; `read` is the last read, in flight or settled, which concurrent callers share. */
 type KeySetState = { good?: { keySet: JSONWebKeySet; readAt: number }; read?: { promise: Promise<JSONWebKeySet>; startedAt: number } };
 
-/** Per owner and address, in this process. */
+/** Per signer and address, in this process. */
 const keySets = new Map<string, KeySetState>();
 
-const keySetUnavailable = (reason: string, owner: LtiSigner) =>
-  new AppError(400, 'outbound_request_failed', 'warn', { meta: { reason, ...owner.meta } });
+const keySetUnavailable = (reason: string, signer: LtiSigner) =>
+  new AppError(400, 'outbound_request_failed', 'warn', { meta: { reason, ...signer.meta } });
 
-const fetchKeySet = async (owner: LtiSigner): Promise<JSONWebKeySet> => {
-  const response = await guardedFetch(owner.jwksUri, { headers: { Accept: 'application/json' } });
-  if (response.status !== 200) throw keySetUnavailable('key_set_status', owner);
+const fetchKeySet = async (signer: LtiSigner): Promise<JSONWebKeySet> => {
+  const response = await guardedFetch(signer.jwksUri, { headers: { Accept: 'application/json' } });
+  if (response.status !== 200) throw keySetUnavailable('key_set_status', signer);
   const parsed = keySetSchema.safeParse(parseJson(response.text));
-  if (!parsed.success) throw keySetUnavailable('key_set_members', owner);
+  if (!parsed.success) throw keySetUnavailable('key_set_members', signer);
   return { keys: parsed.data.keys.flatMap((key) => rsaSigningKeySchema.safeParse(key).data ?? []) };
 };
 
@@ -51,8 +51,8 @@ const fetchKeySet = async (owner: LtiSigner): Promise<JSONWebKeySet> => {
  * Reads the RS256 keys an LTI connection's other side publishes; a read in flight or failed never replaces a good set.
  * @throws AppError 400 `outbound_request_failed` when the key set cannot be read, and what `guardedFetch` throws.
  */
-export const readLtiKeySet = async (owner: LtiSigner, kid: string | undefined): Promise<JSONWebKeySet> => {
-  const cacheKey = `${owner.id} ${owner.jwksUri}`;
+export const readLtiKeySet = async (signer: LtiSigner, kid: string | undefined): Promise<JSONWebKeySet> => {
+  const cacheKey = `${signer.id} ${signer.jwksUri}`;
   const state = keySets.get(cacheKey) ?? {};
   keySets.set(cacheKey, state);
   const { good, read } = state;
@@ -60,7 +60,7 @@ export const readLtiKeySet = async (owner: LtiSigner, kid: string | undefined): 
   if (good && now - good.readAt < keySetMaxAgeMs && (!kid || good.keySet.keys.some((key) => key.kid === kid))) return good.keySet;
   if (read && now - read.startedAt < lastReadAnswersMs) return read.promise;
 
-  const promise = fetchKeySet(owner).then((keySet) => {
+  const promise = fetchKeySet(signer).then((keySet) => {
     state.good = { keySet, readAt: now };
     return keySet;
   });

@@ -4,7 +4,7 @@ import { type BundleFileVariant, isSafeBundlePath } from './entries.ts';
 export const bundleManifestFormat = 'bundle-manifest';
 
 /** A change within this version only adds optional fields; a rename or removal is the next version. */
-export const bundleManifestVersion = 1;
+export const bundleManifestVersion = 2;
 
 export const bundleManifestPath = 'manifest.json';
 
@@ -58,7 +58,7 @@ const bundleManifestSchema = z.object({
     )
     .max(256),
   /** Product types left out: the server refused the read, or the type registers no way to read all its rows. */
-  skipped: z.array(z.object({ entityType, reason: z.enum(['forbidden', 'unreadable']) })).max(256),
+  typesLeftOut: z.array(z.object({ entityType, reason: z.enum(['forbidden', 'unreadable']) })).max(256),
   /** Files the rows name that no export can pack, such as one not uploaded yet: the documents show them by name. */
   filesLeftOut: count.optional(),
   /** True when the export holds the records and tables alone, without documents and files. */

@@ -46,8 +46,8 @@ export const yjsMaterializeBodySchema = z.object({
   /** The log's senders, newest first; the first who may still update the entity is credited with the write. */
   editors: z.array(validUuidSchema).min(1).max(50),
   /**
-   * Server rows merged into `description`, by id; another server row of the document refuses the write (409).
-   * Absent means none: a window that holds a server row then gets 409.
+   * Outside writes merged into `description`, by id; another outside write of the document refuses the save (409).
+   * Absent means none: a window that holds an outside write then gets 409.
    */
   outsideWriteIds: z.array(z.number().int()).max(yjsMaxOutsideWriteIds).default([]),
 });

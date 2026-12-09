@@ -22,7 +22,7 @@ export const tenantWriteCount = (tenantId: string): number => committedWrites.ge
 
 /**
  * Only a read-write transaction emits its write context: a read would pay WAL for the message.
- * A read-write one counts in `tenantWriteCount` once it commits, before its caller goes on.
+ * A read-write one counts in `tenantWriteCount` once it commits, before the code that opened it goes on.
  * @throws A tenant id outside the id alphabet, before a connection is taken.
  */
 const tenantTransaction = async <T>(vars: TenantSessionVars, readOnly: boolean, fn: (tx: Tx) => Promise<T>): Promise<T> => {
@@ -75,11 +75,11 @@ const requestTransaction = async <T>(
   fn: (txCtx: ActorContext) => Promise<T>,
 ): Promise<T> => {
   const tenantId = organizationId ? await admittedTenantOf(ctx, organizationId) : ctx.var.tenantId;
-  // With `organizationId`, `fn` gets the tenant and organization ids the guards would set: read builders read them.
-  const scope = organizationId ? { tenantId, organizationId } : {};
+  // With `organizationId`, `fn` gets the tenant and organization ids the guards would set: the views read them.
+  const guardIds = organizationId ? { tenantId, organizationId } : {};
   const open = openTransactions.get(ctx.var.db);
   if (!open && !('$client' in ctx.var.db)) throw new Error('Tenant transaction refused: the context is in a transaction no tenant helper opened');
-  if (!open) return tenantTransaction({ tenantId, includeDeleted }, readOnly, (tx) => fn({ var: { ...ctx.var, ...scope, db: tx } }));
+  if (!open) return tenantTransaction({ tenantId, includeDeleted }, readOnly, (tx) => fn({ var: { ...ctx.var, ...guardIds, db: tx } }));
 
   if (open.tenantId !== tenantId) throw new Error('Tenant transaction refused: the open transaction belongs to another tenant');
   if (open.readOnly && !readOnly) throw new Error('Tenant transaction refused: the open transaction is read only');
@@ -88,14 +88,14 @@ const requestTransaction = async <T>(
     openTransactions.set(tx, { ...open, includeDeleted });
     markContextOpened(tx);
     if (open.includeDeleted !== includeDeleted) await setIncludeDeleted(tx, includeDeleted);
-    const result = await fn({ var: { ...ctx.var, ...scope, db: tx } });
+    const result = await fn({ var: { ...ctx.var, ...guardIds, db: tx } });
     // A rolled-back savepoint reverts the setting itself; a released one keeps it.
     if (open.includeDeleted !== includeDeleted) await setIncludeDeleted(tx, open.includeDeleted);
     return result;
   });
 };
 
-/** Read-only RLS transaction for code without a request; the caller applies any per-user read rule. */
+/** Read-only RLS transaction for code without a request; the calling code applies any per-user read rule. */
 export const tenantReadById = <T>(tenantId: string, fn: (tx: DbOrTx) => Promise<T>, { includeDeleted = false } = {}): Promise<T> =>
   tenantTransaction({ tenantId, includeDeleted }, true, fn);
 

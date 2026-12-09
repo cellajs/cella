@@ -193,11 +193,11 @@ export async function storedState(doc: YjsDocKey): Promise<Uint8Array | null> {
 }
 
 /** Inserts a document row holding `state`, as a seed would, and returns its generation. */
-export async function insertDocument(client: pg.Client, scope: YjsDocRef, state: Uint8Array): Promise<string> {
+export async function insertDocument(client: pg.Client, doc: YjsDocRef, state: Uint8Array): Promise<string> {
   const { rows } = await client.query<{ generation: string }>(
     `INSERT INTO yjs_documents (entity_type, entity_id, tenant_id, organization_id, state)
      VALUES ($1, $2, $3, $4, $5) RETURNING generation`,
-    [scope.entityType, scope.entityId, scope.tenantId, scope.organizationId, Buffer.from(state)],
+    [doc.entityType, doc.entityId, doc.tenantId, doc.organizationId, Buffer.from(state)],
   );
   return rows[0].generation;
 }
@@ -209,24 +209,22 @@ export function outsideUpdate(read: YjsDocumentRead, description: string): Uint8
   return update;
 }
 
-/** Appends an outside write's update as the backend does: a server-origin row, notified unless `notify` is false. */
-export function appendOutsideWrite(scope: YjsDocRef, update: Uint8Array, generation: string, notify = true): Promise<AppendResult> {
-  return asBackend(scope.tenantId, (tx) => appendYjsUpdate({ var: { db: tx } }, { doc: scope, update, userId: null, generation, notify }));
+/** Appends an outside write's update as the backend does: a row with no sender, notified unless `notify` is false. */
+export function appendOutsideWrite(doc: YjsDocRef, update: Uint8Array, generation: string, notify = true): Promise<AppendResult> {
+  return asBackend(doc.tenantId, (tx) => appendYjsUpdate({ var: { db: tx } }, { doc, update, userId: null, generation, notify }));
 }
 
 /** A push over HTTP like the API's: appended under its sender, announced after the commit unless `notice` is false. */
 export async function pushOverHttp(
-  scope: YjsDocRef,
+  doc: YjsDocRef,
   update: Uint8Array,
   generation: string,
   userId: string,
   { notice = true }: { notice?: boolean } = {},
 ): Promise<AppendResult> {
-  const result = await asBackend(scope.tenantId, (tx) =>
-    appendYjsUpdate({ var: { db: tx } }, { doc: scope, update, userId, generation, notify: false }),
-  );
+  const result = await asBackend(doc.tenantId, (tx) => appendYjsUpdate({ var: { db: tx } }, { doc, update, userId, generation, notify: false }));
   if (notice && result.status === 'appended') {
-    const { tenantId, entityType, entityId } = scope;
+    const { tenantId, entityType, entityId } = doc;
     await notifyYjsLog({ var: { db: backendDb } }, { notices: [{ tenantId, entityType, entityId, logIds: [result.id] }] });
   }
   return result;
@@ -237,20 +235,18 @@ export async function pushOverHttp(
  * @returns null when no document row exists.
  */
 export function recordOutsideWrite(
-  scope: YjsDocRef,
+  doc: YjsDocRef,
   description: string,
   { notify = true, updateEntity = false }: { notify?: boolean; updateEntity?: boolean } = {},
 ): Promise<AppendResult | null> {
-  return asBackend(scope.tenantId, async (tx) => {
+  return asBackend(doc.tenantId, async (tx) => {
     if (updateEntity) {
-      await tx.execute(
-        sql`UPDATE ${sql.raw(`"${toTableName(scope.entityType)}"`)} SET "description" = ${description} WHERE "id" = ${scope.entityId}`,
-      );
+      await tx.execute(sql`UPDATE ${sql.raw(`"${toTableName(doc.entityType)}"`)} SET "description" = ${description} WHERE "id" = ${doc.entityId}`);
     }
     const ctx = { var: { db: tx } };
-    const read = await findYjsDocument(ctx, { doc: scope });
+    const read = await findYjsDocument(ctx, { doc });
     if (!read) return null;
-    return appendYjsUpdate(ctx, { doc: scope, update: outsideUpdate(read, description), userId: null, generation: read.generation, notify });
+    return appendYjsUpdate(ctx, { doc, update: outsideUpdate(read, description), userId: null, generation: read.generation, notify });
   });
 }
 

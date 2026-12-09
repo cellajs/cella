@@ -11,14 +11,14 @@ import { log } from '#/utils/logger';
 import { invitationAddressEmail } from '../../../../../../emails';
 
 /**
- * Mails the invited address a new invitation link linked to the signed-in account; every older link stops working.
- * @throws AppError 403 `anonymous_account` for an account without a proven address, which binds no invitation.
- * @throws AppError 409 `user_mismatch` for a token linked to another account or an address another account holds.
+ * Mails the invited address a new invitation link for the signed-in account; every older link stops working.
+ * @throws AppError 403 `anonymous_account` for an account without a proven address, which claims no invitation.
+ * @throws AppError 409 `user_mismatch` for a token issued for another account or an address another account holds.
  * @throws AppError 400 `invalid_request` when the account holds the address already.
  * @throws AppError 404 `not_found` for an invitation no longer pending.
  */
-export async function confirmInvitationAddressOp(ctx: UserContext, tokenRecord: TokenModel) {
-  const { invitationId, email, userId, createdBy } = tokenRecord;
+export async function confirmInvitationAddressOp(ctx: UserContext, token: TokenModel) {
+  const { invitationId, email, userId, createdBy } = token;
   if (!invitationId) throw new AppError(400, 'invalid_request', 'warn');
 
   const user = ctx.var.user;
@@ -31,7 +31,7 @@ export async function confirmInvitationAddressOp(ctx: UserContext, tokenRecord: 
   const reissued = await ctx.var.db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
 
-    // The row lock makes a concurrent answer, rejection or resend of the invitation wait for this transaction.
+    // The row lock makes a concurrent accept, decline or resend of the invitation wait for this transaction.
     const invitation = await findPendingInvitation(txCtx, { id: invitationId, forUpdate: true });
     if (!invitation) return null;
 
@@ -42,8 +42,8 @@ export async function confirmInvitationAddressOp(ctx: UserContext, tokenRecord: 
     });
     if (!entity) return null;
 
-    const { token, rawToken } = await issueToken(txCtx, { kind: 'invitation', email, userId: user.id, invitationId, createdBy });
-    return { entityName: entity.name, tokenId: token.id, rawToken };
+    const { token: newToken, rawToken } = await issueToken(txCtx, { kind: 'invitation', email, userId: user.id, invitationId, createdBy });
+    return { entityName: entity.name, tokenId: newToken.id, rawToken };
   });
 
   if (!reissued) throw new AppError(404, 'not_found', 'warn');

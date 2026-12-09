@@ -301,7 +301,7 @@ export const zMeAuth = z.object({
 });
 
 /**
- * A full user account: profile, preferences such as language and newsletter, the MFA setting, whether it is anonymous, and activity timestamps. Returned to the user themselves and to system admins; other users see the `UserBase` fields.
+ * A full user account: profile, preferences such as language and newsletter, the MFA setting, whether it is anonymous, and its last-seen and sign-in times. Returned to the user themselves and to system admins; other users see the `UserBase` fields.
  */
 export const zUser = z.object({
   createdAt: z.string(),
@@ -1527,7 +1527,7 @@ export const zGetMfaChallengeResponse = z.object({
   email: z.string(),
 });
 
-export const zInvokeTokenPath = z.object({
+export const zOpenLinkTokenPath = z.object({
   kind: z.enum(['oauth-verification', 'invitation', 'magic']),
   token: z.string().max(255),
 });
@@ -1580,7 +1580,7 @@ export const zAcceptInvitationTokenResponse = zChannelBase;
 /**
  * Confirmation link sent
  *
- * A new link, bound to the signed-in account, went to the invited address. Every older link stops working.
+ * A new link for the signed-in account went to the invited address. Every older link stops working.
  */
 export const zConfirmInvitationAddressResponse = z.void();
 
@@ -1776,7 +1776,7 @@ export const zDeletePasskeyPath = z.object({
 export const zDeletePasskeyResponse = z.void();
 
 export const zGeneratePasskeyChallengeBody = z.object({
-  kind: z.enum(['authentication', 'mfa', 'registration']),
+  purpose: z.enum(['authentication', 'mfa', 'registration']),
 });
 
 /**
@@ -1810,7 +1810,7 @@ export const zSignInWithPasskeyBody = z.object({
     clientExtensionResults: z.unknown().optional(),
     type: z.enum(['public-key']),
   }),
-  kind: z.enum(['authentication', 'mfa']),
+  purpose: z.enum(['authentication', 'mfa']),
 });
 
 /**
@@ -1819,7 +1819,7 @@ export const zSignInWithPasskeyBody = z.object({
 export const zSignInWithPasskeyResponse = z.void();
 
 /**
- * Connect pinned
+ * Connect started
  */
 export const zStartOAuthConnectResponse = z.void();
 
@@ -2269,7 +2269,7 @@ export const zDownloadBundlePath = z.object({
 });
 
 /**
- * Download link
+ * Download URL
  */
 export const zDownloadBundleResponse = z.object({
   url: z.string(),
@@ -2334,7 +2334,7 @@ export const zCheckSlugPath = z.object({
 });
 
 /**
- * Slug is available
+ * Slug is free
  */
 export const zCheckSlugResponse = z.void();
 
@@ -2485,7 +2485,7 @@ export const zOpenLabeledShareLinkPath = z.object({
     .string()
     .max(12)
     .regex(/^[0-9][a-z0-9]*$/),
-  key: z
+  label: z
     .string()
     .max(11)
     .regex(/^[a-z][1-9][0-9]*$/),
@@ -2555,7 +2555,7 @@ export const zListLtiInstallationTabsResponse = z.object({
       channelName: z.string(),
       enabled: z.boolean(),
       audience: z.enum(['members', 'editors']),
-      closure: z
+      refusal: z
         .enum([
           'lti_tab_switched_off',
           'lti_installation_not_active',
@@ -4321,7 +4321,7 @@ export const zGetYjsTokenQuery = z.object({
 });
 
 /**
- * Yjs auth token
+ * Yjs token
  */
 export const zGetYjsTokenResponse = z.object({
   token: z.string(),

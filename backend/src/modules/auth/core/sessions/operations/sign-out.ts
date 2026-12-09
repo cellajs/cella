@@ -16,7 +16,7 @@ const signedOutCookies: CookieName[] = [
   'magic',
   'confirm-mfa',
   'invitation',
-  ...linkTokenKinds.map((kind) => `${kind}-pending` as const),
+  ...linkTokenKinds.map((kind) => `${kind}-held` as const),
 ];
 
 /** An embedded session keeps its browser key cookie: the other frames of the partition use it. */
@@ -34,7 +34,7 @@ const deleteSignedOutCookies = (ctx: Context<Env>, embedded: boolean) => {
 export const signOutOp = async (ctx: Context<Env>) => {
   const embedded = asksForEmbeddedSession(ctx);
   if (!embedded) {
-    // A held magic link goes here; a provider connect dies with the session below: its pin serves only that session.
+    // A held magic link goes here; a provider connect dies with the session below: its connect token serves only that session.
     await dropHeldLink(ctx, 'magic');
 
     if (getAuthCookie(ctx, 'confirm-mfa')) {

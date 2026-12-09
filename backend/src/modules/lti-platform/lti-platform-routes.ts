@@ -83,7 +83,7 @@ export const ltiPlatformRoutes = createXRoutes(['lti-platform', 'cella'], {
             channelName: 'Biology department',
             enabled: true,
             audience: 'members',
-            closure: null,
+            refusal: null,
             archived: false,
             isLtiContext: true,
             deletable: true,
@@ -262,7 +262,7 @@ export const ltiLaunchRoutes = createXRoutes(['lti-platform', 'cella'], {
 });
 
 /** Routes an installed LTI tool calls with its own token; each keeps the shape of the LTI service it serves. */
-const ltiToolRouteDrafts = {
+const ltiMemberRouteConfigs = {
   listLtiMembers: xRoute({
     method: 'get',
     path: '/{channelType}/{channelId}',
@@ -285,4 +285,4 @@ const ltiToolRouteDrafts = {
   }),
 };
 
-export const ltiMemberRoutes = createXRoutes(['lti-platform', 'cella'], ltiToolRouteDrafts);
+export const ltiMemberRoutes = createXRoutes(['lti-platform', 'cella'], ltiMemberRouteConfigs);

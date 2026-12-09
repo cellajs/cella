@@ -23,7 +23,7 @@ describe('empty lens list: passthrough', () => {
 });
 
 describe('defineLens validation', () => {
-  it('rejects a malformed id', () => {
+  it('refuses a malformed id', () => {
     expect(() =>
       defineLens({
         id: 'not-a-date',
@@ -58,7 +58,7 @@ describe('defineLens validation', () => {
     expect(lens.formatVersion).toBe(lensFormatVersion);
   });
 
-  it('rejects an unsupported format version', () => {
+  it('refuses an unsupported format version', () => {
     expect(() =>
       defineLens({
         id: '2026-07-01-attachment-rename',

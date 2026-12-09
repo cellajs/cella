@@ -1,7 +1,7 @@
 import { appConfig } from 'shared';
 import { setupGracefulShutdown } from 'shared/service/service-lifecycle';
 import { waitForBackend } from 'shared/service/wait-for-backend';
-import { onLogNotice, relayUnseenEverywhere } from './collab/relay';
+import { catchUpEverySession, onLogNotice } from './collab/relay';
 import { materializeOrphanedLogs, startPeriodicSweep } from './collab/sweep';
 import { startLogListener } from './data/listener';
 import { env } from './env';
@@ -14,21 +14,21 @@ let stopSweep: (() => void) | undefined;
 /** `inProcess` marks the backend's single-VM boot, where the API's cleanup calls `stopYjsRelay`. */
 export async function startYjsRelay(options: { inProcess?: boolean } = {}): Promise<void> {
   if (appConfig.services.yjs.enabled === false) {
-    log.info('Yjs server disabled by appConfig');
+    log.info('Yjs relay disabled by appConfig');
     return;
   }
 
   // Starts first so the container platform sees an open port before waitForBackend runs.
   startWsServer();
   // Outside writes and other relays' appends reach live sessions through the log listener.
-  if (!env.NODB) startLogListener(onLogNotice, relayUnseenEverywhere);
+  if (!env.NODB) startLogListener(onLogNotice, catchUpEverySession);
 
   if (!options.inProcess) {
     otel.start();
     otel.verifyConnection();
   }
 
-  // Logs no session holds (a relay crash, an HTTP post) are written at boot and every `yjsFinishDelayMs` after.
+  // Logs no session holds (a relay crash, an HTTP post) are saved at boot and every `yjsFinishDelayMs` after.
   stopSweep = env.NODB ? undefined : startPeriodicSweep();
 
   if (!options.inProcess) {

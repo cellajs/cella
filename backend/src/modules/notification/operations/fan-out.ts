@@ -32,7 +32,7 @@ interface EventIds {
 const dbCtx = { var: { db: baseDb } };
 
 /**
- * Turns one CDC event into inbox rows; a mention never reaches a user who may not read the row.
+ * Turns one activity event into inbox rows; a mention never reaches a user who may not read the row.
  * A signal and a push go only to recipients of a new inbox row, after it commits; the instant mail waits for every row.
  */
 export async function fanOutNotifications(event: ProductActivityEvent): Promise<void> {
@@ -121,7 +121,7 @@ async function fanOutRow(
   if (told.length === 0) return [];
   log.debug('Notifications created', { activityId, subjectId: row.id, recipientCount: told.length });
 
-  // An open stream hears of its inbox row at once; the push below goes only to users with no open stream (`isOnline`).
+  // An open stream hears of its inbox row at once; the push below goes only to users with no open stream (`hasOpenStream`).
   await Promise.all(told.map(({ userId }) => sendSignal('notification.created', toUser(userId), { organizationId, subjectId: row.id })));
 
   if (isPushSendConfigured()) {

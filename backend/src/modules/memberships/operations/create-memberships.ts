@@ -5,7 +5,7 @@ import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { channelIdColumnsOf, isHeldInvitation } from '#/modules/memberships/helpers/membership-helpers';
-import { membershipAsSeenBy } from '#/modules/memberships/helpers/select';
+import { membershipShownTo } from '#/modules/memberships/helpers/select';
 import type { invitationsTable } from '#/modules/memberships/invitations-db';
 import { insertInvitations, reissueInvitations } from '#/modules/memberships/invitations-queries';
 import { clearBroughtAlong } from '#/modules/memberships/memberships-queries';
@@ -36,7 +36,7 @@ const requireInviteAllowed = async (ctx: ManageMembersContext, channel: z.infer<
 
 /**
  * Invites each address as its plan says, for an inviter who may update the channel and read its people.
- * An earlier invitation at a role the inviter may not hand out is left out as rejected.
+ * An earlier invitation at a role the inviter may not hand out is left out as refused.
  * An address the tenant mailed in the last day gets no mail; past the tenant's daily mails nothing is done.
  */
 export async function createMembershipsOp(ctx: UserContext, { emails, role, channelId, channelType }: CreateMembershipsInput) {
@@ -134,5 +134,5 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
   });
 
   const outcomes = plan.filter(({ email }) => !refusedEmails.includes(email)).map(toInviteOutcome);
-  return { results: createdMemberships.map((membership) => membershipAsSeenBy(membership, user.id)), outcomes, refusedEmails, held };
+  return { results: createdMemberships.map((membership) => membershipShownTo(membership, user.id)), outcomes, refusedEmails, held };
 }

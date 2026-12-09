@@ -62,20 +62,20 @@ const verificationFor = async (props: Props) => {
   return { token, name: user.name, lng: user.languageCode, providerName: readableProviderName(identity.provider), isNewUser: false };
 };
 
-/** Mails a link proving the provider account's holder owns the mailed address; a fresh mail replaces earlier ones. */
+/** Mails a link proving whoever holds the provider account also holds the mailed address; a fresh mail replaces earlier ones. */
 export const sendOAuthVerificationEmail = async (props: Props) => {
   const { token, name, lng, providerName, isNewUser } = await verificationFor(props);
 
-  const { token: tokenRecord, rawToken } = await issueToken(dbCtx, token);
+  const { token: issued, rawToken } = await issueToken(dbCtx, token);
 
   const verificationLink = tokenLinkUrl('oauth-verification', rawToken);
 
-  const staticProps = { verificationLink, name, providerEmail: tokenRecord.email, providerName, isNewUser };
-  const recipients = [{ email: tokenRecord.email, lng }];
+  const staticProps = { verificationLink, name, providerEmail: issued.email, providerName, isNewUser };
+  const recipients = [{ email: issued.email, lng }];
 
   mailer.sendEmails(oauthVerificationEmail, staticProps, recipients).catch((err) => log.error('Failed to send OAuth verification email', { err }));
 
-  if (appConfig.mode === 'development') console.info(`[verification-link] ${tokenRecord.email} ${verificationLink}`);
+  if (appConfig.mode === 'development') console.info(`[verification-link] ${issued.email} ${verificationLink}`);
 
-  log.info('Verification email sent', { userId: tokenRecord.userId, signUp: !!tokenRecord.pendingSignUp });
+  log.info('Verification email sent', { userId: issued.userId, signUp: !!issued.pendingSignUp });
 };

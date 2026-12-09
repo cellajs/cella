@@ -103,7 +103,7 @@ export async function answerMcpMessage(ctx: Context<Env>, message: unknown, appT
       const tool = tools.find((candidate) => candidate.name === name);
       if (!tool) return fail(-32602, `Unknown tool: ${name}`);
 
-      // A missing scope is a step-up naming the scope to ask for, never a plain refusal.
+      // A missing scope is a scope step-up naming the scope to ask for, never a plain refusal.
       if (!accessScopes.allows(ctx.var.actor.scopes, tool.entity, tool.action)) throw new InsufficientScopeError(tool.scope, id);
 
       try {

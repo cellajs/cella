@@ -7,7 +7,7 @@ function isStringArray(value: AnyValue): value is (string | null | undefined)[] 
   return Array.isArray(value) && value.some((item: unknown) => typeof item === 'string');
 }
 
-/** The caller's IP address and port under both semantic conventions, removed from every span: no trace needs them. */
+/** The client's IP address and port under both semantic conventions, removed from every span: no trace needs them. */
 const ipAttributes = ['client.address', 'network.peer.address', 'network.peer.port', 'http.client_ip', 'net.peer.ip', 'net.sock.peer.addr'];
 
 /** A failed query's whole message is replaced: its values may span any number of lines. */
@@ -27,15 +27,15 @@ function redactAttributes(attributes: Attributes): void {
 function redactException(attributes: Attributes): void {
   const message = attributes['exception.message'];
   if (typeof message !== 'string') return;
-  const scrubbed = redactMessage(message);
-  attributes['exception.message'] = scrubbed;
+  const redactedMessage = redactMessage(message);
+  attributes['exception.message'] = redactedMessage;
   const stack = attributes['exception.stacktrace'];
-  if (typeof stack === 'string') attributes['exception.stacktrace'] = replaceInStack(stack, message, scrubbed);
+  if (typeof stack === 'string') attributes['exception.stacktrace'] = replaceInStack(stack, message, redactedMessage);
 }
 
 /**
  * Removes IP addresses, secrets and failed-query values from an ended span in place: its API takes no writes.
- * `createOtelSDK` registers it first: the exporter and any debug processor read only the scrubbed span.
+ * `createOtelSDK` registers it first: the exporter and any debug processor read only the redacted span.
  */
 export function createRedactingSpanProcessor(): SpanProcessor {
   return {

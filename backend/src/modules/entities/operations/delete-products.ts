@@ -22,7 +22,7 @@ interface TombstoneProductsInput<T extends TombstoneTable> {
 }
 
 /**
- * Soft-deletes the live rows among `ids` and dispatches `<entityType>.deleted`, in the caller's transaction if any.
+ * Soft-deletes the live rows among `ids` and dispatches `<entityType>.deleted`, in the enclosing transaction if any.
  * @returns The rows it tombstoned; an id already deleted or outside the request's organization is absent.
  */
 export const tombstoneProducts = <T extends TombstoneTable>(

@@ -11,10 +11,10 @@ import { organizationsTable } from '#/modules/organization/organization-db';
 import { mockOrganization } from '#/modules/organization/organization-mocks';
 import { cdcPublicationName, cdcSlotName } from '../../constants';
 import { cdcDb } from '../../lib/db';
+import { replicationState } from '../../lib/replication-state';
+import { replicationStatus } from '../../lib/replication-status';
+import { walLevelProblem } from '../../lib/setup-check';
 import { wsClient } from '../../network/websocket-client';
-import { replicationState } from '../../services/replication-state';
-import { replicationStatus } from '../../services/replication-status';
-import { walLevelProblem } from '../../services/setup-check';
 import { type AttachmentHome, type CdcPipelineHarness, seedAttachmentHome, slotActive, startCdcPipeline, waitFor } from './pipeline-harness';
 
 const wsPort = Number(new URL(process.env.BACKEND_INTERNAL_URL ?? 'http://127.0.0.1:4788').port || 4788);
@@ -59,7 +59,7 @@ interface ReceivedMessage {
 describe.skipIf(!ready)('CDC backpressure (integration)', () => {
   let WebSocketServer: any;
   let wss: any = null;
-  /** Row messages the stub API received, without health pushes. */
+  /** Row messages the stub API received, without health reports. */
   let received: ReceivedMessage[] = [];
   let harness: CdcPipelineHarness | null = null;
   const startedAt = new Date().toISOString();
@@ -184,7 +184,7 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
     await waitFor(() => slotReached(res.rows[0].target), 15_000, 'idle slot advanced past unpublished WAL');
   }, 30_000);
 
-  it('moves the slot past a source transaction whose rows the worker drops entirely, with nothing else written', async () => {
+  it('moves the slot past a source transaction whose rows CDC drops entirely, with nothing else written', async () => {
     const id = await insertTenant(`bp-dropped-${Date.now()}`);
     await waitFor(() => delivered(id), 15_000, 'the tenant recorded');
     const messages = received.length;
@@ -223,14 +223,14 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
 
   it('records nothing while the API is away: the changes stay in the WAL', async () => {
     await stopStubWs();
-    await waitFor(() => !wsClient.isConnected(), 10_000, 'worker WS disconnected');
+    await waitFor(() => !wsClient.isConnected(), 10_000, 'CDC WS disconnected');
     await waitFor(() => replicationStatus() === 'paused', 10_000, 'replication paused');
 
     const lagBefore = await slotLagBytes();
 
     for (let i = 0; i < 200; i++) burstIds.push(await insertTenant(`bp-down-${i}-${Date.now()}`));
 
-    // Long enough for a worker that still recorded to have recorded the burst.
+    // Long enough for a CDC process that still recorded to have recorded the burst.
     await new Promise((resolve) => setTimeout(resolve, 1500));
     expect(await recordedOf(burstIds)).toBe(0);
     expect(replicationState.failure).toBeNull();
@@ -244,8 +244,8 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
     received = [];
 
     await startStubWs();
-    // No nudge: the worker's own reconnect brings the socket back.
-    await waitFor(() => wsClient.isConnected(), 20_000, 'worker WS reconnected');
+    // No nudge: CDC's own reconnect brings the socket back.
+    await waitFor(() => wsClient.isConnected(), 20_000, 'CDC WS reconnected');
     await waitFor(() => replicationStatus() === 'active', 20_000, 'replication resumed');
 
     await waitFor(() => burstIds.every(delivered), 30_000, 'the whole burst delivered after reconnect');
@@ -260,7 +260,7 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
   it('reads again by itself after a flush that failed, and records every change once', async () => {
     received = [];
     const before = await counts();
-    const subscription = replicationState.service;
+    const subscription = replicationState.client;
     const tenant = { id: nanoidTenant(), name: `bp-again-${Date.now()}` };
     tenantIds.push(tenant.id);
     const attachments = [attachmentRow(), attachmentRow(), attachmentRow()];
@@ -282,12 +282,12 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
 
     const ids = attachments.map((attachment) => attachment.id);
     await waitFor(() => ids.every(delivered), 20_000, 'the attachments delivered by the second read');
-    await waitFor(() => replicationState.failure === null, 10_000, 'the failure is behind the worker');
+    await waitFor(() => replicationState.failure === null, 10_000, 'the failure is behind CDC');
     send.mockRestore();
 
     // The flush failed after it was recorded, and the loop made a new subscription without any help.
     expect(sends).toBeGreaterThanOrEqual(4);
-    expect(replicationState.service).not.toBe(subscription);
+    expect(replicationState.client).not.toBe(subscription);
 
     // Recorded once, however often delivered: one activity for each row.
     for (const id of [tenant.id, ...ids]) expect(await recordedOf([id])).toBe(1);

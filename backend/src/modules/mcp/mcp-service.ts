@@ -19,7 +19,7 @@ let server: ServerType | undefined;
 export async function startMcpService(options: { port?: number; inProcess?: boolean } = {}): Promise<void> {
   const port = options.port ?? appConfig.services.mcp.port;
   if (appConfig.services.mcp.enabled === false) {
-    baseLog.info('MCP server disabled by appConfig');
+    baseLog.info('MCP service disabled by appConfig');
     return;
   }
 

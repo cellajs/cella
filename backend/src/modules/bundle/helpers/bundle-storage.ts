@@ -8,7 +8,7 @@ type BundlePlace = Pick<BundleModel, 'id' | 'tenantId' | 'organizationId' | 'cre
 export const bundleVolumeKey = (bundle: BundlePlace, volume: number) =>
   `${bundle.organizationId}/${bundle.createdBy}/bundles/${bundle.id}/volume-${volume}.zip`;
 
-/** Where Transloadit posts a volume's outcome; the token binds the post to that volume of that bundle. */
+/** Where Transloadit posts a volume's outcome; the token ties the post to that volume of that bundle. */
 export const bundleNotifyUrl = (bundle: BundlePlace, volume: number, token: string) => {
   const url = new URL(`${appConfig.backendUrl}/tenants/${bundle.tenantId}/organizations/${bundle.organizationId}/bundles:notify`);
   url.search = new URLSearchParams({ bundleId: bundle.id, volume: String(volume), token }).toString();

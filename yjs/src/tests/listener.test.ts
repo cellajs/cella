@@ -68,7 +68,7 @@ describe('log listener', () => {
     expect(onNotice).toHaveBeenCalledExactlyOnceWith(notice);
   });
 
-  it('must not act on a notification of another channel, or a payload that is not a notice', async () => {
+  it('must not act on a notice of another channel, or a payload that is not a notice', async () => {
     startLogListener(onNotice, onListening);
     await flushMicrotasks();
 

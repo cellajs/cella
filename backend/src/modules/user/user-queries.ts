@@ -111,7 +111,7 @@ export const findUserByEmail = async (ctx: DbContext, { email }: { email: string
   return user;
 };
 
-/** The user with the activity times of its `actors` row; undefined when no user has `id`. */
+/** The user with the actor times of its `actors` row; undefined when no user has `id`. */
 export const findUserById = async (ctx: DbContext, { id }: { id: string }) => {
   const [user] = await ctx.var.db.select(userSelect).from(usersTable).innerJoin(actorsTable, userActorJoin).where(eq(usersTable.id, id)).limit(1);
   return user;

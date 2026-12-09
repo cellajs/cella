@@ -11,17 +11,17 @@ import { log } from '#/utils/logger';
 /** A row writer's answer; null when the writer accepted no field and wrote nothing. */
 export type RowWrite<M> = { updated: M; changedFields: string[] } | null;
 
-/** Updates one locked, checked row in the caller's transaction, and refuses the row by throwing a 403 `AppError`. */
+/** Updates one locked, checked row in the enclosing transaction, and refuses the row by throwing a 403 `AppError`. */
 export type RowWriter<K extends ProductEntityType, I> = (txCtx: ActorContext, row: EntityModel<K>, item: I) => Promise<RowWrite<EntityModel<K>>>;
 
 /** What became of one item of a batch update; `id` is the item's id as the request spells it. */
 export type RowOutcome<M> =
   | { outcome: 'written'; id: string; before: M; row: M; changedFields: string[] }
   | { outcome: 'unchanged'; id: string; row: M }
-  | { outcome: 'rejected'; id: string };
+  | { outcome: 'refused'; id: string };
 
 /**
- * Reads the rows of `ids` the caller may update, locked in id order until the caller's transaction ends.
+ * Reads the rows of `ids` the caller may update, locked in id order until the enclosing transaction ends.
  * @returns The rows by stored id; an id the caller may not update, or that names no live row, is absent.
  * @public
  */
@@ -31,8 +31,8 @@ export const lockUpdatableRows = async <K extends ProductEntityType>(txCtx: Acto
 };
 
 /**
- * Runs `writeRow` on each item's row in its own savepoint: a 403 rejects that row and rolls back only its writes.
- * @returns One outcome per item, in request order; an item without a locked row is rejected.
+ * Runs `writeRow` on each item's row in its own savepoint: a 403 refuses that row and rolls back only its writes.
+ * @returns One outcome per item, in request order; an item without a locked row is refused.
  * @public
  */
 export const writeEachRow = async <K extends ProductEntityType, I extends { id: string }>(
@@ -46,7 +46,7 @@ export const writeEachRow = async <K extends ProductEntityType, I extends { id: 
     const { id } = item;
     const before = rows.get(id.toLowerCase());
     if (!before) {
-      outcomes.push({ outcome: 'rejected', id });
+      outcomes.push({ outcome: 'refused', id });
       continue;
     }
     try {
@@ -62,7 +62,7 @@ export const writeEachRow = async <K extends ProductEntityType, I extends { id: 
       );
     } catch (error) {
       if (!(error instanceof AppError) || error.status !== 403) throw error;
-      outcomes.push({ outcome: 'rejected', id });
+      outcomes.push({ outcome: 'refused', id });
     }
   }
   return outcomes;
@@ -85,15 +85,15 @@ export const dispatchUpdated = async <K extends ProductEntityType>(txCtx: ActorC
 };
 
 /**
- * Answers a batch update with the stored rows and the rejected ids, both in request order.
- * @throws AppError 403 when every row was rejected.
+ * Answers a batch update with the stored rows and the refused ids, both in request order.
+ * @throws AppError 403 when every row was refused.
  * @public
  */
 export const batchUpdateAnswer = <M>(entityType: ProductEntityType, outcomes: RowOutcome<M>[]): { results: M[]; refusedIds: string[] } => {
   const results: M[] = [];
   const refusedIds: string[] = [];
   for (const outcome of outcomes) {
-    if (outcome.outcome === 'rejected') refusedIds.push(outcome.id);
+    if (outcome.outcome === 'refused') refusedIds.push(outcome.id);
     else results.push(outcome.row);
   }
   if (!results.length) throw new AppError(403, 'forbidden', 'warn', { entityType });

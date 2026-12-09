@@ -101,7 +101,7 @@ On a fresh test database, run the backend suite first: it creates and migrates t
 
 ## Conventions
 
-**Placement.** Pick by scope:
+**Location.** Pick by reach:
 
 - _Unit tests_: next to the code, or in the module's `tests/` folder when there are several, as [backend/src/lib/tests/](../../backend/src/lib/tests/).
 - _Route/API-level tests_: the package's `tests/` folder, as [backend/tests/sign-in/](../../backend/tests/sign-in/) and [backend/tests/security/](../../backend/tests/security/).

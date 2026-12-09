@@ -11,7 +11,7 @@ import { useAuthStore } from '~/modules/auth/auth-store';
 import { useOAuthAlternatives } from '~/modules/auth/oauth-strategy';
 import { usePasskeySignIn } from '~/modules/auth/passkey-strategy';
 import { resolvePostAuthRedirect } from '~/modules/auth/post-auth-redirect';
-import { authHealthQueryOptions, tokenDataQueryOptions } from '~/modules/auth/query';
+import { authHealthQueryOptions, redeemedLinkQueryOptions } from '~/modules/auth/query';
 import { ServerUnavailableAlert } from '~/modules/auth/server-unavailable-alert';
 import { useSsoAlternatives } from '~/modules/auth/sso-strategy';
 import { AcceptInvitationStep } from '~/modules/auth/steps/accept-invitation';
@@ -52,7 +52,7 @@ export function AuthenticatePage() {
   const { data: signedInUser } = useQuery({ ...meQueryOptions(), enabled: false });
 
   // A signed-in visitor gets this page's own notice for a spent token, so the global toast stays quiet for them.
-  const tokenQuery = tokenDataQueryOptions('invitation', tokenId);
+  const tokenQuery = redeemedLinkQueryOptions('invitation', tokenId);
   const {
     data: tokenData,
     isLoading: isTokenLoading,

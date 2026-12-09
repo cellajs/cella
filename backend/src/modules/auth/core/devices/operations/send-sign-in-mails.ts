@@ -28,7 +28,7 @@ const inboxStrategies: AuthStrategy[] = ['magic', 'email'];
 const newSignInMailBudget = 3;
 const newSignInMailWindow = new TimeSpan(24, 'h');
 
-/** Notices go out fire-and-forget, without a request, on the base pool. */
+/** Sign-in mails go out fire-and-forget, without a request, on the base pool. */
 const dbCtx = { var: { db: baseDb } };
 
 /** Sends the security mails of a completed sign-in; a mail failure never undoes the sign-in. */
@@ -49,7 +49,7 @@ export const sendNewSignInMail = async ({ user, strategy, newDevice }: Pick<Sign
     const sent = await countMailedDevices(dbCtx, { userId: user.id, since: isoDateAgo(newSignInMailWindow) });
 
     if (sent >= newSignInMailBudget) {
-      log.info('New sign-in notice skipped: daily budget spent', { userId: user.id });
+      log.info('New sign-in mail skipped: daily budget spent', { userId: user.id });
       return;
     }
 
@@ -58,6 +58,6 @@ export const sendNewSignInMail = async ({ user, strategy, newDevice }: Pick<Sign
     // Country, browser and time come with the mail's request details: this runs inside the sign-in's request.
     sendAccountSecurityEmail(user, 'new-sign-in', { strategy: strategyLabels[strategy] });
   } catch (err) {
-    log.error('Failed to send new sign-in notice', { userId: user.id, err });
+    log.error('Failed to send new sign-in mail', { userId: user.id, err });
   }
 };

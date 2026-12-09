@@ -32,12 +32,12 @@ function storedObjectsOf({ entityType, entityId, organizationId, storage }: Dele
       if (typeof key === 'string' && !isLocalStorageKey(key) && isSignableKey(key, bucketName, organizationId)) objects.push({ bucketName, key });
     }
   }
-  const owner = entityType === 'user' ? entityId : organizationId;
+  const prefixId = entityType === 'user' ? entityId : organizationId;
   for (const column of imageColumns) {
     const url = storage[column];
     const key = typeof url === 'string' ? publicKeyOf(url) : null;
     // `isOrganizationKey` is the prefix rule of every upload path, a user's personal prefix included.
-    if (key && owner && isOrganizationKey(key, owner)) objects.push({ bucketName: appConfig.s3.publicBucketName, key });
+    if (key && prefixId && isOrganizationKey(key, prefixId)) objects.push({ bucketName: appConfig.s3.publicBucketName, key });
   }
   return objects;
 }
@@ -83,7 +83,7 @@ async function clearTenant(tenantId: string | null, rows: DeletedStorageModel[])
 /**
  * Clears what deleted entity rows left outside their tables, from the queue their delete triggers fill.
  * @returns The number of queue rows cleared.
- * @throws After the last batch, when any tenant failed: the jobs worker records a failed run.
+ * @throws After the last batch, when any tenant failed: the jobs service records a failed run.
  */
 export async function clearDeletedStorage(): Promise<number> {
   const deadline = Date.now() + runBudgetMs;

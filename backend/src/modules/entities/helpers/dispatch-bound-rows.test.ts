@@ -1,6 +1,6 @@
 import { type Access, appConfig, type EntityActionType, type RowToCheck } from 'shared';
 import { describe, expect, it, vi } from 'vitest';
-import { readerFrames, type SubscriberAccess } from '#/modules/entities/helpers/dispatch-to-stream';
+import { readerFrames, type SubscriberAccess } from '#/modules/entities/helpers/send-to-stream';
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 

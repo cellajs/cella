@@ -17,11 +17,11 @@ export const entityRoutes = createXRoutes(['entities', 'cella'], {
     path: '/tenants/{tenantId}/~check-slug',
     xGuard: [userGuard, tenantGuard],
     xRateLimiter: [singlePointsLimiter],
-    summary: 'Check slug availability',
+    summary: 'Check slug',
     description:
-      'Checks whether a given slug is available for the specified entity type in this tenant. A channel slug is unique inside its tenant, and another tenant may hold the same one. Primarily used to prevent slug collisions before creating or updating an entity.',
+      'Checks whether a given slug is free for the specified entity type in this tenant. A channel slug is unique inside its tenant, and another tenant may hold the same one. Primarily used to prevent slug collisions before creating or updating an entity.',
     request: { params: tenantOnlyParamSchema, body: jsonBody(checkSlugBodySchema) },
-    responses: { 204: { description: 'Slug is available' }, 409: { description: 'Slug is taken' } },
+    responses: { 204: { description: 'Slug is free' }, 409: { description: 'Slug is taken' } },
   }),
 
   archiveChannel: xRoute({

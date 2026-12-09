@@ -27,27 +27,27 @@ type ServerBlock = Block<ServerSchema['blockSchema'], ServerSchema['inlineConten
  */
 export function descriptionToUpdate(state: Uint8Array | null, description: string | null): Uint8Array | null {
   const blocks = parseDescription(description);
-  const doc = new Y.Doc();
+  const yDoc = new Y.Doc();
   try {
-    if (state && state.length > 0) Y.applyUpdate(doc, state);
+    if (state && state.length > 0) Y.applyUpdate(yDoc, state);
     const updates: Uint8Array[] = [];
-    doc.on('update', (update: Uint8Array) => updates.push(update));
+    yDoc.on('update', (update: Uint8Array) => updates.push(update));
     // The fragment converter types full blocks; it fills a partial block's defaults like the seed converter.
-    doc.transact(() => blocksToYXmlFragment(editor(), blocks as ServerBlock[], doc.getXmlFragment(yjsFragmentName)));
+    yDoc.transact(() => blocksToYXmlFragment(editor(), blocks as ServerBlock[], yDoc.getXmlFragment(yjsFragmentName)));
     if (updates.length === 0) return null;
     return updates.length === 1 ? updates[0] : Y.mergeUpdates(updates);
   } finally {
-    doc.destroy();
+    yDoc.destroy();
   }
 }
 
 /** The state's blocks JSON, in the format of the entity's description; throws when the state does not parse. */
 export function stateToBlocksJson(state: Uint8Array): string {
-  const doc = new Y.Doc();
+  const yDoc = new Y.Doc();
   try {
-    Y.applyUpdate(doc, state);
-    return JSON.stringify(yDocToBlocks(editor(), doc, yjsFragmentName));
+    Y.applyUpdate(yDoc, state);
+    return JSON.stringify(yDocToBlocks(editor(), yDoc, yjsFragmentName));
   } finally {
-    doc.destroy();
+    yDoc.destroy();
   }
 }

@@ -60,7 +60,7 @@ export const grantsWhere = (grants: readonly Grant[], table: AnyPgTable, entityT
       ...notIn.map((below) => isNull(idColumn(below))),
     ),
   );
-  // A fresh SQL per call: a caller may append to the SQL it gets.
+  // A fresh SQL per call: the SQL returned may be appended to.
   return or(...clauses) ?? sql`false`;
 };
 

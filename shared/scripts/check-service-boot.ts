@@ -29,13 +29,13 @@ const database = 'service_boot_check';
 process.env.NODE_ENV = 'development';
 process.env.APP_MODE = 'development';
 const { appConfig } = await import('../src/config-builder/app-config.ts');
-const workers = processServices.filter((name): name is Exclude<ProcessService, 'api' | 'migrate'> => name !== 'api' && name !== 'migrate');
+const backendServices = processServices.filter((name): name is Exclude<ProcessService, 'api' | 'migrate'> => name !== 'api' && name !== 'migrate');
 const ports = {
   api: appConfig.services.backend.port,
   internal: appConfig.services.backend.internalPort,
   cdcHealth: appConfig.services.cdc.port,
   yjs: appConfig.services.yjs.port,
-  ...Object.fromEntries(workers.map((name) => [name, appConfig.services[name].port])),
+  ...Object.fromEntries(backendServices.map((name) => [name, appConfig.services[name].port])),
 };
 
 const serviceEnv: NodeJS.ProcessEnv = {
@@ -163,7 +163,7 @@ const resetDatabase = async (fresh: boolean) => {
   });
   const slots = `FROM pg_replication_slots WHERE database = '${database}'`;
   try {
-    // A slot stays active for a moment after its worker is killed.
+    // A slot stays active for a moment after its service is killed.
     for (let attempt = 1; ; attempt++) {
       try {
         await client.query(`SELECT pg_terminate_backend(active_pid) ${slots} AND active`);
@@ -208,23 +208,23 @@ try {
   const yjsProcess = appConfig.services.yjs.enabled === false ? undefined : start(yjs);
   if (yjsProcess) await healthy(yjsProcess, 'yjs', ports.yjs);
   else await run(yjs, 60_000);
-  // A worker whose service is off in the config has to load and exit 0.
-  const workerProcesses: [ChildProcess | undefined, string][] = [];
-  for (const name of workers) {
-    const worker: Service = { ...api, name, env: { SERVICE: name } };
-    const child = appConfig.services[name].enabled === false ? undefined : start(worker);
+  // A backend service that is off in the config has to load and exit 0.
+  const backendServiceProcesses: [ChildProcess | undefined, string][] = [];
+  for (const name of backendServices) {
+    const service: Service = { ...api, name, env: { SERVICE: name } };
+    const child = appConfig.services[name].enabled === false ? undefined : start(service);
     if (child) await healthy(child, name, appConfig.services[name].port);
-    else await run(worker, 60_000);
-    workerProcesses.push([child, name]);
+    else await run(service, 60_000);
+    backendServiceProcesses.push([child, name]);
   }
 
   // Catches a service that answers /health and then crashes, e.g. on a missing module it loads late.
   await new Promise((resolve) => setTimeout(resolve, 3000));
-  for (const [child, name] of [[apiProcess, 'api'], [cdcProcess, 'cdc'], [yjsProcess, 'yjs'], ...workerProcesses] as const)
+  for (const [child, name] of [[apiProcess, 'api'], [cdcProcess, 'cdc'], [yjsProcess, 'yjs'], ...backendServiceProcesses] as const)
     if (child && (child.exitCode !== null || child.signalCode !== null))
       throw new Error(`${name} exited (${child.exitCode ?? child.signalCode}) after answering /health`);
 
-  for (const [child, name] of workerProcesses.reverse()) if (child) await stop(child, name);
+  for (const [child, name] of backendServiceProcesses.reverse()) if (child) await stop(child, name);
   if (yjsProcess) await stop(yjsProcess, 'yjs');
   await stop(cdcProcess, 'cdc');
   await stop(apiProcess, 'api');

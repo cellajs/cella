@@ -7,7 +7,7 @@ import { organizationForeignKey } from '#/db/utils/organization-foreign-key';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 
-/** Compacted base state, one row per document, kept across sessions until the entity's deletion retires it. */
+/** Compacted base state, one row per document, kept across collab sessions until the entity's deletion retires it. */
 export const yjsDocumentsTable = snakeCase.table(
   'yjs_documents',
   {
@@ -20,7 +20,7 @@ export const yjsDocumentsTable = snakeCase.table(
     state: bytea().notNull(),
     /** Names one seed by its bytes; a client whose document has another generation rebuilds from the server state. */
     generation: uuid().defaultRandom().notNull(),
-    /** Stamped at seed, compaction and each minute of a relay session; the sweep reads a stale stamp as no session. */
+    /** Stamped at seed, compaction and each minute of a collab session; the sweep reads a stale stamp as no session. */
     updatedAt: isoTimestamp().defaultNow().notNull(),
   },
   (table) => [
@@ -43,7 +43,7 @@ export const yjsUpdatesTable = snakeCase.table(
       .notNull()
       .references(() => tenantsTable.id),
     organizationId: uuid().notNull(),
-    /** The update's author, credited with the materialized write; null for a server-origin row. */
+    /** The update's sender, credited with the materialized write; null for an outside write. */
     userId: uuid().$type<UserId>(),
     payload: bytea().notNull(),
     createdAt: isoTimestamp().defaultNow().notNull(),

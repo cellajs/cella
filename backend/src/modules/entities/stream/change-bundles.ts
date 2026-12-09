@@ -2,7 +2,7 @@ import { type ActivityAction, actionToVerb, activityActions, hierarchy, isBoundR
 import { readBudget, userReadShare } from 'shared/sync/sync-pace';
 import { asRecord } from 'shared/utils/as-record';
 import type { ActivityRow } from '#/lib/activity-bus';
-import { dispatchChange, dispatchMoveOuts } from '#/modules/entities/helpers/dispatch-to-stream';
+import { sendChange, sendMoveOuts } from '#/modules/entities/helpers/send-to-stream';
 import { maxStreamChangeRows } from '#/modules/entities/stream/frames';
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
 import { log } from '#/utils/logger';
@@ -10,7 +10,7 @@ import { log } from '#/utils/logger';
 /** Sends an audience may start at once after a quiet spell: a few quick edits reach readers without a wait. */
 export const changeBurst = 3;
 
-/** Shortest time between sends to one audience: a busy audience leaves a viewer `userReadShare` of the read budget. */
+/** Shortest time between sends to one audience: a busy audience leaves a reader `userReadShare` of the read budget. */
 export const changeBundleMs = Math.ceil((readBudget.duration * 1000) / (readBudget.points * (1 - userReadShare) - changeBurst));
 
 /** Held rows across all audiences at which everything held is sent: about 5 MB at about 1 KB a row. */
@@ -41,17 +41,17 @@ function bundlesBefore(event: StreamProductEvent): Bundle[] {
 }
 
 /** Sends the change frames and an update's move-outs side by side: a stalled reader delays neither. */
-async function dispatch(event: StreamProductEvent): Promise<void> {
+async function sendFrames(event: StreamProductEvent): Promise<void> {
   try {
-    await Promise.all([dispatchChange(event), event.action === 'update' && dispatchMoveOuts(event)]);
+    await Promise.all([sendChange(event), event.action === 'update' && sendMoveOuts(event)]);
   } catch (error) {
-    log.error('Failed to dispatch entity change event', { error, activityIds: event.rows.map((row) => row.activityId) });
+    log.error('Failed to send entity change event', { error, activityIds: event.rows.map((row) => row.activityId) });
   }
 }
 
 /**
- * Dispatches held rows per action in commit order, at most `maxStreamChangeRows` an event: every frame names its rows,
- * and a writer knows its change. Dispatches start in turn and each writes before it awaits, which keeps stream order.
+ * Sends held rows per action in commit order, at most `maxStreamChangeRows` an event: every frame names its rows,
+ * and a writer knows its change. Sends start in turn and each writes before it awaits, which keeps stream order.
  */
 function sendHeld(bundle: Bundle): Promise<void>[] {
   const held = [...bundle.rows.values()];
@@ -63,11 +63,11 @@ function sendHeld(bundle: Bundle): Promise<void>[] {
       .map(({ row }) => row)
       .sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
     const type = `${bundle.event.entityType}.${actionToVerb(action)}` as const;
-    const events: Promise<void>[] = [];
+    const sends: Promise<void>[] = [];
     for (let from = 0; from < rows.length; from += maxStreamChangeRows) {
-      events.push(dispatch({ ...bundle.event, type, action, rows: rows.slice(from, from + maxStreamChangeRows) }));
+      sends.push(sendFrames({ ...bundle.event, type, action, rows: rows.slice(from, from + maxStreamChangeRows) }));
     }
-    return events;
+    return sends;
   });
 }
 
@@ -108,7 +108,7 @@ export async function bundleChange(streamed: StreamProductEvent): Promise<void> 
   const event = { ...streamed, rows: streamed.rows.filter(({ rowData }) => !isBoundRow(streamed.entityType, rowData)) };
   if (event.rows.length === 0) return;
   if (closing || event.rows.length > maxStreamChangeRows || event.rows.some(({ movedFrom }) => movedFrom)) {
-    await Promise.all([...bundlesBefore(event).flatMap(sendHeld), dispatch(event)]);
+    await Promise.all([...bundlesBefore(event).flatMap(sendHeld), sendFrames(event)]);
     return;
   }
 
@@ -117,12 +117,12 @@ export async function bundleChange(streamed: StreamProductEvent): Promise<void> 
   if (!bundle) {
     const opened: Bundle = { event, rows: new Map(), sendsLeft: changeBurst - 1, timer: setTimeout(() => endInterval(key, opened), changeBundleMs) };
     bundles.set(key, opened);
-    await dispatch(event);
+    await sendFrames(event);
     return;
   }
   if (bundle.sendsLeft > 0 && bundle.rows.size === 0) {
     bundle.sendsLeft--;
-    await dispatch(event);
+    await sendFrames(event);
     return;
   }
 

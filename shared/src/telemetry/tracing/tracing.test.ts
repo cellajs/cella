@@ -199,7 +199,7 @@ describe('remoteParentContext', () => {
   });
 
   // A browser SDK that records no traces flags every API request's trace not sampled.
-  it('records a request whose caller flags its trace not sampled: a caller cannot switch its records off', async () => {
+  it('records a request whose client flags its trace not sampled: a client cannot switch its records off', async () => {
     const exported = await exportSpansOf(SpanKind.SERVER, [{ ...sender, traceFlags: 0 }]);
 
     expect(exported.map((span) => span.spanContext().traceId)).toEqual([sender.traceId]);

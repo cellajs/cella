@@ -33,7 +33,7 @@ describe('the deepest non-null ancestor rule of EntityHierarchy', () => {
       expect(h.resolveHomeId('item', fullDepthRow)).toBe('p1');
     });
 
-    it('falls through nullable ancestors to the effective home', () => {
+    it('falls through nullable ancestors to the home', () => {
       expect(h.resolveHomeId('item', { ...fullDepthRow, projectId: null })).toBe('s1');
       expect(h.resolveHomeId('item', { ...fullDepthRow, projectId: null, courseSectionId: null })).toBe('c1');
     });

@@ -99,7 +99,7 @@ A create replayed after a lost answer applies once: a product's create takes the
 
 ### The MCP endpoint
 
-Each organization has an MCP endpoint that accepts only access tokens ([MCP](./MCP.md)). A client with no token is told where the metadata lives and to start with the read scopes. A person consents through the OAuth server, and the client comes back. An MCP tool is a route you opted in.
+Each organization has an MCP endpoint that accepts only access tokens ([MCP](./MCP.md)). A client with no token is told where the metadata lives and to start with the read scopes. A person consents through the OAuth service, and the client comes back. An MCP tool is a route you opted in.
 
 ### Changes to the API
 

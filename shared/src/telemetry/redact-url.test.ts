@@ -41,8 +41,8 @@ describe('redactUrl', () => {
 
   describe('sensitive query keys', () => {
     it('redacts OAuth code and state', () => {
-      const scrubbed = redactUrl('/auth/github/callback?code=authz_code_123&state=state_456');
-      expect(scrubbed).toBe('/auth/github/callback?code=[REDACTED]&state=[REDACTED]');
+      const redacted = redactUrl('/auth/github/callback?code=authz_code_123&state=state_456');
+      expect(redacted).toBe('/auth/github/callback?code=[REDACTED]&state=[REDACTED]');
     });
 
     it('redacts an unsubscribe token in the query', () => {
@@ -50,16 +50,16 @@ describe('redactUrl', () => {
     });
 
     it('redacts provider and OIDC token query keys', () => {
-      const scrubbed = redactUrl('/x?access_token=a1&id_token=b1&refresh_token=c1&code_verifier=d1&id_token_hint=e1&client_secret=f1');
-      for (const secret of ['a1', 'b1', 'c1', 'd1', 'e1', 'f1']) expect(scrubbed).not.toContain(secret);
+      const redacted = redactUrl('/x?access_token=a1&id_token=b1&refresh_token=c1&code_verifier=d1&id_token_hint=e1&client_secret=f1');
+      for (const secret of ['a1', 'b1', 'c1', 'd1', 'e1', 'f1']) expect(redacted).not.toContain(secret);
     });
 
     it("redacts OpenTelemetry's default keys: signed storage URL parameters", () => {
-      const scrubbed = redactUrl(
+      const redacted = redactUrl(
         'https://bucket.s3.example.com/k?X-Amz-Credential=cred1&X-Amz-Signature=sig1&X-Amz-Security-Token=st1&X-Amz-Expires=900&AWSAccessKeyId=ak1&Signature=sig2&sig=sig3&X-Goog-Signature=sig4',
       );
-      for (const secret of ['cred1', 'sig1', 'st1', 'ak1', 'sig2', 'sig3', 'sig4']) expect(scrubbed).not.toContain(secret);
-      expect(scrubbed).toContain('X-Amz-Expires=900');
+      for (const secret of ['cred1', 'sig1', 'st1', 'ak1', 'sig2', 'sig3', 'sig4']) expect(redacted).not.toContain(secret);
+      expect(redacted).toContain('X-Amz-Expires=900');
     });
 
     it('redacts sensitive keys case-insensitively', () => {

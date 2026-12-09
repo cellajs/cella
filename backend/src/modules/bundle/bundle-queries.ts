@@ -15,7 +15,7 @@ import { searchFilter } from '#/utils/sql';
 export const insertBundle = async (ctx: DbContext, bundle: InsertBundleModel) =>
   ctx.var.db.insert(bundlesTable).values(bundle).onConflictDoNothing().returning();
 
-/** The live bundle with its secret column, locked until the caller's transaction ends; access is not checked. */
+/** The live bundle with its secret column, locked until the enclosing transaction ends; access is not checked. */
 export const lockBundle = async (ctx: DbContext, { id, tenantId, organizationId }: { id: string; tenantId: string; organizationId: string }) => {
   const rows = await ctx.var.db
     .select()
@@ -51,7 +51,7 @@ export const countLiveBundlesOf = async (ctx: ActorContext, createdBy: string) =
 };
 
 /**
- * Writes `values` to the bundle the caller holds locked; undefined when `where` holds for no row.
+ * Writes `values` to the bundle the enclosing transaction holds locked; undefined when `where` holds for no row.
  * The row comes back whole, secret column included: pass it through `servedRow` before it answers.
  */
 export const updateBundle = async (

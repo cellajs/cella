@@ -2,9 +2,9 @@ import { getTableName, sql } from 'drizzle-orm';
 import { publicationRowFilter } from '#/db/utils/publication-filter';
 import { syncBulkMarkersTable } from '#/modules/entities/sync-state-db';
 import { cdcPublicationName } from '../constants';
-import { cdcDb, type Executor } from '../lib/db';
-import { log } from '../lib/pino';
 import { tableRegistry } from '../table-registry';
+import { cdcDb, type Executor } from './db';
+import { log } from './pino';
 
 /** The row filter the CDC migration gives a tracked table, as `pg_publication_tables` shows it; null for none. */
 function expectedRowFilter(table: string): string | null {
@@ -54,7 +54,7 @@ export async function checkReplicationSetup(db: Executor = cdcDb): Promise<strin
   const extra = published.filter((table) => !expected.includes(table));
   const misfiltered = tracked.filter((table) => publishedFilters.has(table) && publishedFilters.get(table) !== expectedRowFilter(table));
   if (missing.length) problems.push(`publication '${cdcPublicationName}' lacks tracked tables: ${missing.join(', ')}. Run the CDC migration`);
-  if (extra.length) problems.push(`publication '${cdcPublicationName}' holds tables the worker does not track: ${extra.sort().join(', ')}`);
+  if (extra.length) problems.push(`publication '${cdcPublicationName}' holds tables CDC does not track: ${extra.sort().join(', ')}`);
   if (misfiltered.length) {
     const found = misfiltered.map((table) => `${table} (${publishedFilters.get(table) ?? 'none'}, expected ${expectedRowFilter(table) ?? 'none'})`);
     problems.push(`publication '${cdcPublicationName}' has another row filter on: ${found.join(', ')}. Run the CDC migration`);
@@ -94,9 +94,9 @@ export async function checkReplicationSetup(db: Executor = cdcDb): Promise<strin
     }
   }
 
-  // A slot without a cap keeps WAL for as long as nothing reads it: a stopped worker would fill the disk.
+  // A slot without a cap keeps WAL for as long as nothing reads it: a stopped CDC process would fill the disk.
   const keepSize = (await db.execute<{ max_slot_wal_keep_size: string }>(sql`SHOW max_slot_wal_keep_size`)).rows[0]?.max_slot_wal_keep_size;
-  if (keepSize === '-1') log.warn('max_slot_wal_keep_size is unlimited: a worker that is down keeps WAL until the disk is full. Set a limit');
+  if (keepSize === '-1') log.warn('max_slot_wal_keep_size is unlimited: a CDC process that is down keeps WAL until the disk is full. Set a limit');
 
   return problems;
 }

@@ -47,7 +47,7 @@ type OAuthFlowResult =
     };
 
 interface BaseCallbackProps {
-  providerUser: ProviderProfile;
+  profile: ProviderProfile;
   provider: EnabledOAuthProvider;
   identity?: IdentityModel | null;
 }
@@ -55,14 +55,14 @@ interface BaseCallbackProps {
 /** Runs the callback's auth, connect, invite or verify flow, then signs in or sends a verification mail. */
 export const runOAuthCallback = async (
   ctx: Context<Env>,
-  oauthPayload: RoundTrip,
-  providerUser: ProviderProfile,
+  roundTrip: RoundTrip,
+  profile: ProviderProfile,
   provider: EnabledOAuthProvider,
 ): Promise<Response> => {
-  const { kind, redirectPath } = oauthPayload;
+  const { kind, redirectPath } = roundTrip;
 
-  // The provider's subject is the identity; the asserted address is a snapshot that may have changed since linking.
-  const identity = await findIdentityBySubject(dbCtx, { provider, subject: providerUser.id });
+  // The provider's subject is the identity; the asserted address is a snapshot that may have changed since connecting.
+  const identity = await findIdentityBySubject(dbCtx, { provider, subject: profile.id });
 
   const flows: Record<RoundTrip['kind'], (props: { ctx: Context<Env> } & BaseCallbackProps) => Promise<OAuthFlowResult>> = {
     auth: authCallbackFlow,
@@ -70,16 +70,16 @@ export const runOAuthCallback = async (
     invite: inviteCallbackFlow,
     verify: verifyCallbackFlow,
   };
-  const result = await flows[kind]({ ctx, providerUser, provider, identity });
+  const result = await flows[kind]({ ctx, profile, provider, identity });
 
   return answerFlowResult({ ctx, redirectPath, provider, ...result });
 };
 
 /** Sign-in or sign-up: yields a verified identity, an unverified identity or a pending sign-up. */
-const authCallbackFlow = async ({ providerUser, provider, identity = null }: BaseCallbackProps): Promise<OAuthFlowResult> => {
+const authCallbackFlow = async ({ profile, provider, identity = null }: BaseCallbackProps): Promise<OAuthFlowResult> => {
   if (identity && identity.verifiedAt !== null) {
     const user = await findUserById(dbCtx, { id: identity.userId });
-    await touchIdentity(identity, providerUser);
+    await touchIdentity(identity, profile);
     return { type: 'verified', user, identity };
   }
 
@@ -87,39 +87,39 @@ const authCallbackFlow = async ({ providerUser, provider, identity = null }: Bas
   if (identity) {
     const user = await findUserById(dbCtx, { id: identity.userId });
     // Signed out, the mail never goes to another inbox: its click would sign that inbox's holder in to this account.
-    if (providerUser.email !== user.email) throw new AppError(409, 'oauth_conflict', 'warn');
-    await refreshIdentityEmail(identity, providerUser);
+    if (profile.email !== user.email) throw new AppError(409, 'oauth_conflict', 'warn');
+    await refreshIdentityEmail(identity, profile);
     return { type: 'unverified', identity };
   }
 
   // An unverified address gets one answer whether or not an account holds it; sign-up completion refuses a held one.
-  if (!providerUser.emailVerified) {
+  if (!profile.emailVerified) {
     if (!appConfig.has.selfRegistration) throw new AppError(403, 'sign_up_restricted', 'info');
-    return pendingSignUp(providerUser, provider);
+    return pendingSignUp(profile, provider);
   }
 
   // An account holds the address: its holder signs in to it, then connects the provider.
-  const holder = await findUserByEmail(dbCtx, { email: providerUser.email });
+  const holder = await findUserByEmail(dbCtx, { email: profile.email });
   if (holder) throw new AppError(409, 'oauth_email_exists', 'warn');
 
   // Open registration or an invitation to the address; the sign-up's completion checks it again.
-  const signUpAllowed = await maySignUp(dbCtx, { email: providerUser.email });
+  const signUpAllowed = await maySignUp(dbCtx, { email: profile.email });
   if (!signUpAllowed) throw new AppError(403, 'sign_up_restricted', 'info');
 
-  return pendingSignUp(providerUser, provider);
+  return pendingSignUp(profile, provider);
 };
 
 /** No account until the provider's address is proven: the sign-up waits on its verification mail. */
-const pendingSignUp = (providerUser: ProviderProfile, provider: EnabledOAuthProvider): OAuthFlowResult => {
-  const { name, slug, givenName, familyName } = providerUser;
-  const signUp = { provider, subject: providerUser.id, name, slug, givenName, familyName: familyName || undefined };
-  return { type: 'pending', signUp, email: providerUser.email };
+const pendingSignUp = (profile: ProviderProfile, provider: EnabledOAuthProvider): OAuthFlowResult => {
+  const { name, slug, givenName, familyName } = profile;
+  const signUp = { provider, subject: profile.id, name, slug, givenName, familyName: familyName || undefined };
+  return { type: 'pending', signUp, email: profile.email };
 };
 
-/** Connects a provider to the `oauth-connect` pin's account: the callback carries no SameSite=Strict session cookie. */
+/** Connects a provider to the `oauth-connect` token's account: the callback carries no SameSite=Strict session cookie. */
 const connectCallbackFlow = async ({
   ctx,
-  providerUser,
+  profile,
   provider,
   identity = null,
 }: { ctx: Context<Env> } & BaseCallbackProps): Promise<OAuthFlowResult> => {
@@ -129,22 +129,22 @@ const connectCallbackFlow = async ({
     if (identity.userId !== user.id) throw new AppError(409, 'oauth_conflict', 'warn');
 
     if (identity.verifiedAt !== null) {
-      await touchIdentity(identity, providerUser);
+      await touchIdentity(identity, profile);
       return { type: 'verified', user, identity };
     }
 
-    await refreshIdentityEmail(identity, providerUser);
+    await refreshIdentityEmail(identity, profile);
     return { type: 'unverified', identity };
   }
 
   // An unverified address gets one answer whether or not an account holds it; verifying refuses a held one.
-  if (providerUser.emailVerified) {
-    const holder = await findUserByEmail(dbCtx, { email: providerUser.email });
+  if (profile.emailVerified) {
+    const holder = await findUserByEmail(dbCtx, { email: profile.email });
     if (holder && holder.id !== user.id) throw new AppError(409, 'oauth_conflict', 'warn');
   }
 
   const newIdentity = await insertIdentity(dbCtx, {
-    values: { userId: user.id, provider, subject: providerUser.id, email: providerUser.email },
+    values: { userId: user.id, provider, subject: profile.id, email: profile.email },
   });
   sendAccountSecurityEmail(user, 'provider-connected', { provider: strategyLabels[provider] });
   return { type: 'unverified', identity: newIdentity };
@@ -153,7 +153,7 @@ const connectCallbackFlow = async ({
 /** An invitation link can be forwarded: only a provider that hosts the address (`provesAddress`) skips the mail. */
 const inviteCallbackFlow = async ({
   ctx,
-  providerUser,
+  profile,
   provider,
   identity = null,
 }: { ctx: Context<Env> } & BaseCallbackProps): Promise<OAuthFlowResult> => {
@@ -161,21 +161,21 @@ const inviteCallbackFlow = async ({
   // The error page resumes the invitation by its token id, so another sign-in method can be taken.
   const meta = { tokenId: invitationToken.id };
 
-  if (invitationToken.email !== providerUser.email) throw new AppError(409, 'oauth_wrong_email', 'warn', { meta });
+  if (invitationToken.email !== profile.email) throw new AppError(409, 'oauth_wrong_email', 'warn', { meta });
 
   if (identity) throw new AppError(409, 'oauth_conflict', 'warn', { meta });
 
   // Every sign-up writes its email row: this lookup finds a held address, verified or not.
-  const holder = await findUserByEmail(dbCtx, { email: providerUser.email });
+  const holder = await findUserByEmail(dbCtx, { email: profile.email });
   if (holder) throw new AppError(409, 'oauth_email_exists', 'warn', { meta });
 
-  if (!providerUser.provesAddress) return pendingSignUp(providerUser, provider);
+  if (!profile.provesAddress) return pendingSignUp(profile, provider);
 
   const { email } = invitationToken;
   const created = await baseDb.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
-    const user = await createAccount(txCtx, { newUser: providerUser, via: provider });
-    const values = { userId: user.id, provider, subject: providerUser.id, email };
+    const user = await createAccount(txCtx, { newUser: profile, via: provider });
+    const values = { userId: user.id, provider, subject: profile.id, email };
     const identity = await insertIdentity(txCtx, { values, verified: true });
     return { userId: user.id, identity };
   });
@@ -183,25 +183,25 @@ const inviteCallbackFlow = async ({
   const user = await findUserById(dbCtx, { id: created.userId });
   const { invitationId } = invitationToken;
   const followed = invitationId ? { invitationId, email } : null;
-  const joined = await acceptFollowedInvitation(user, { provenEmail: providerUser.email, followed });
+  const joined = await acceptFollowedInvitation(user, { provenEmail: profile.email, followed });
   return { type: 'verified', user, identity: created.identity, joined };
 };
 
 /** Completes this browser's verification link after the same provider account signs in again; a link signs in once. */
 const verifyCallbackFlow = async ({
   ctx,
-  providerUser,
+  profile,
   provider,
   identity = null,
 }: { ctx: Context<Env> } & BaseCallbackProps): Promise<OAuthFlowResult> => {
   const verifyToken = await readCookieToken(ctx, 'oauth-verification');
 
   const { pendingSignUp } = verifyToken;
-  if (pendingSignUp) return completeSignUp({ ctx, verifyToken, signUp: pendingSignUp, providerUser, provider, identity });
+  if (pendingSignUp) return completeSignUp({ ctx, verifyToken, signUp: pendingSignUp, profile, provider, identity });
 
   if (!identity) throw new AppError(400, 'oauth_failed', 'error');
 
-  if (verifyToken.email !== providerUser.email || verifyToken.identityId !== identity.id || identity.provider !== provider) {
+  if (verifyToken.email !== profile.email || verifyToken.identityId !== identity.id || identity.provider !== provider) {
     throw new AppError(400, 'oauth_failed', 'error');
   }
 
@@ -235,19 +235,19 @@ const completeSignUp = async ({
   ctx,
   verifyToken,
   signUp,
-  providerUser,
+  profile,
   provider,
   identity,
 }: {
   ctx: Context<Env>;
   verifyToken: TokenModel;
   signUp: PendingSignUp;
-  providerUser: ProviderProfile;
+  profile: ProviderProfile;
   provider: EnabledOAuthProvider;
   identity: IdentityModel | null;
 }): Promise<OAuthFlowResult> => {
   const { email } = verifyToken;
-  if (signUp.provider !== provider || signUp.subject !== providerUser.id || email !== providerUser.email) {
+  if (signUp.provider !== provider || signUp.subject !== profile.id || email !== profile.email) {
     throw new AppError(400, 'oauth_failed', 'error');
   }
 
@@ -279,7 +279,7 @@ const completeSignUp = async ({
 
 /**
  * Of two concurrent completions, only the one whose transaction spends the verification writes anything.
- * The caller deletes the cookie after its transaction commits.
+ * The flow deletes the cookie after its transaction commits.
  * @throws AppError 401 `oauth-verification_expired` when it was spent or expired meanwhile.
  */
 const spendVerification = async (ctx: Context<Env>, txCtx: DbContext, verifyToken: TokenModel) => {
@@ -288,31 +288,32 @@ const spendVerification = async (ctx: Context<Env>, txCtx: DbContext, verifyToke
 };
 
 /** The verify click compares the identity's address with the provider's: a stale address could never verify. */
-const refreshIdentityEmail = async (identity: IdentityModel, providerUser: ProviderProfile) => {
-  if (identity.email === providerUser.email) return;
-  await updateIdentity(dbCtx, { id: identity.id, values: { email: providerUser.email } });
+const refreshIdentityEmail = async (identity: IdentityModel, profile: ProviderProfile) => {
+  if (identity.email === profile.email) return;
+  await updateIdentity(dbCtx, { id: identity.id, values: { email: profile.email } });
 };
 
-const touchIdentity = async (identity: IdentityModel, providerUser: ProviderProfile) => {
-  await updateIdentity(dbCtx, { id: identity.id, values: { lastSignInAt: getIsoDate(), email: providerUser.email } });
+const touchIdentity = async (identity: IdentityModel, profile: ProviderProfile) => {
+  await updateIdentity(dbCtx, { id: identity.id, values: { lastSignInAt: getIsoDate(), email: profile.email } });
 };
 
-const answerFlowResult = async (info: OAuthFlowResult & { ctx: Context<Env>; provider: EnabledOAuthProvider; redirectPath?: string }) => {
-  const { ctx, provider, redirectPath } = info;
+const answerFlowResult = async (result: OAuthFlowResult & { ctx: Context<Env>; provider: EnabledOAuthProvider; redirectPath?: string }) => {
+  const { ctx, provider, redirectPath } = result;
 
-  if (info.type === 'verified') return finishSignIn(ctx, info.user, provider, redirectPath ?? (info.joined && buildNotificationPath(info.joined)));
+  if (result.type === 'verified')
+    return finishSignIn(ctx, result.user, provider, redirectPath ?? (result.joined && buildNotificationPath(result.joined)));
 
   // Stored on the verification token; null means "use the default path" at the final hop.
   const tokenRedirectPath = safeRedirectPath(redirectPath, maxLength.field);
 
   // Awaited so the verification token is persisted before the redirect to the "check your email" page.
-  if (info.type === 'pending') {
-    await sendOAuthVerificationEmail({ signUp: info.signUp, email: info.email, redirectPath: tokenRedirectPath });
+  if (result.type === 'pending') {
+    await sendOAuthVerificationEmail({ signUp: result.signUp, email: result.email, redirectPath: tokenRedirectPath });
   } else {
-    await sendOAuthVerificationEmail({ userId: info.identity.userId, identityId: info.identity.id, redirectPath: tokenRedirectPath });
+    await sendOAuthVerificationEmail({ userId: result.identity.userId, identityId: result.identity.id, redirectPath: tokenRedirectPath });
   }
 
-  const reason = info.type === 'pending' ? 'signup' : 'connect';
+  const reason = result.type === 'pending' ? 'signup' : 'connect';
   const verificationPage = new URL(`/auth/email-verification/${reason}?provider=${provider}`, appConfig.frontendUrl);
   return ctx.redirect(verificationPage, 302);
 };

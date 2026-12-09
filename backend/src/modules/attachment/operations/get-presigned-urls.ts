@@ -67,7 +67,7 @@ async function signFiles(
   const ids = idsOf(items);
   const rowById = new Map(rows.map((row) => [row.id, row]));
 
-  // An id with any requested variant key outside its organization's storage is rejected whole, like a denied id.
+  // An id with any requested variant key outside its organization's storage is refused whole, like a denied id.
   const unsignableIds = new Set(
     [...pairs.values()]
       .filter(({ attachmentId, variant }) => {

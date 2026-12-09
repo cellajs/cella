@@ -13,10 +13,10 @@ let keyCheckTimer: NodeJS.Timeout | undefined;
 
 const keyCheckMs = 60 * 60 * 1000;
 
-/** Starts the authorization server; the reverse proxy on the same public origin routes `/oauth/*` to it. */
+/** Starts the OAuth service; the reverse proxy on the same public origin routes `/oauth/*` to it. */
 export async function startOauthService(options: { port?: number; inProcess?: boolean } = {}): Promise<void> {
   if (appConfig.services.oauth.enabled === false) {
-    baseLog.info('OAuth server disabled by appConfig');
+    baseLog.info('OAuth service disabled by appConfig');
     return;
   }
   const port = options.port ?? appConfig.services.oauth.port;
@@ -27,7 +27,7 @@ export async function startOauthService(options: { port?: number; inProcess?: bo
     if (env.NODE_ENV === 'development') await waitForBackend();
   }
 
-  // Loaded here so an app with the server off never loads oidc-provider, which warns about the Node version on import.
+  // Loaded here so an app with the service off never loads oidc-provider, which warns about the Node version on import.
   const [{ currentSigningKeyId, mintMissingSigningKeys, rotateSigningKeys }, { createProvider }, { createOauthListener }] = await Promise.all([
     import('#/modules/oauth-server/keystore'),
     import('#/modules/oauth-server/provider'),
@@ -57,7 +57,7 @@ export async function startOauthService(options: { port?: number; inProcess?: bo
   }, keyCheckMs);
   keyCheckTimer.unref();
 
-  server.listen(port, listenHost(), () => baseLog.info(`OAuth server listening on port ${port} for ${appConfig.oauthUrl}`));
+  server.listen(port, listenHost(), () => baseLog.info(`OAuth service listening on port ${port} for ${appConfig.oauthUrl}`));
 
   if (!options.inProcess) {
     setupGracefulShutdown({
@@ -72,7 +72,7 @@ export async function startOauthService(options: { port?: number; inProcess?: bo
   }
 }
 
-/** Stops the key check and closes the authorization server's listener. */
+/** Stops the key check and closes the OAuth service's listener. */
 export function stopOauthService(): void {
   clearInterval(keyCheckTimer);
   server?.close();

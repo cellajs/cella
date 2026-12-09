@@ -72,15 +72,15 @@ export const sessionsTable = snakeCase.table(
 );
 
 // `revokedBy` stays in the table for the audit trail: a response names no writer by its raw id.
-const { revokedBy: _revokedBy, ...servedSessionColumns } = servedColumns(sessionsTable);
+const { revokedBy: _revokedBy, ...responseColumns } = servedColumns(sessionsTable);
 /** Every column but the secrets and `revokedBy`: what any response may carry. */
-export const sessionSafeColumns = servedSessionColumns;
+export const servedSessionColumns = responseColumns;
 
-const { id, userId, kind, authStrategy, connectionId, createdAt, expiresAt } = sessionSafeColumns;
+const { id, userId, kind, authStrategy, connectionId, createdAt, expiresAt } = servedSessionColumns;
 /** The columns of {@link SessionFacts}. */
 export const sessionFactColumns = { id, userId, kind, authStrategy, connectionId, createdAt, expiresAt };
 
-/** A session row as {@link sessionSafeColumns} reads it. */
+/** A session row as {@link servedSessionColumns} reads it. */
 export type SessionModel = Omit<typeof sessionsTable.$inferSelect, 'secretHash' | 'steppedUpSecretHash' | 'browserKeyHash' | 'revokedBy'>;
 
 /** What the guards know about a session: fixed when it was created, so the auth cache may hold them until it ends. */

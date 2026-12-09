@@ -29,7 +29,7 @@ function dispositionOf(type: 'inline' | 'attachment', filename: string | null): 
  * Presigns a download URL with the response type and the filename pinned in the signature.
  * A page the client declared as an image opens as a broken image, never as a page on the bucket's host.
  * @param filename - The name a browser saves the file under; null saves it under its key.
- * @param expiresIn - Seconds the link lives from `signingDate`.
+ * @param expiresIn - Seconds the URL lives from `signingDate`.
  * @param signingDate - The moment its lifetime counts from; now when absent.
  * @throws AppError 500 `server_error` for a `blob:` key, which names no stored object.
  */

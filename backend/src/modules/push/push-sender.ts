@@ -85,7 +85,7 @@ export interface PushSendDeps {
   send: (subscription: SendableSubscription, payload: string, topic: string) => Promise<void>;
   findSubscriptions: (userIds: string[]) => Promise<SendableSubscription[]>;
   deleteGoneEndpoints: (endpoints: string[]) => Promise<void>;
-  isOnline: (userId: string) => boolean;
+  hasOpenStream: (userId: string) => boolean;
   /** Throttled hosts, each with the epoch ms its `Retry-After` ends; send passes skip a host until that moment. */
   throttledServices: Map<string, number>;
 }
@@ -102,21 +102,21 @@ const defaultDeps: PushSendDeps = {
   findSubscriptions: (userIds) => findSubscriptionsByUserIds(dbCtx, { userIds }),
   deleteGoneEndpoints: (endpoints) => deleteSubscriptionsByEndpoints(dbCtx, { endpoints }),
   // A live SSE connection keeps the inbox current: a push would only spend the browser's silent-push budget.
-  isOnline: (userId) => streamSubscriberManager.getByTopic(userTopic(userId)).length > 0,
+  hasOpenStream: (userId) => streamSubscriberManager.getByTopic(userTopic(userId)).length > 0,
   throttledServices: new Map(),
 };
 
 /**
- * Pushes one payload to every offline subscriber among `userIds`; never throws: the inbox row is the durable copy.
+ * Pushes one payload to every subscriber among `userIds` without an open stream; never throws: the inbox row is the durable copy.
  * A subscription answered 403 stays stored: a VAPID key deployed by mistake answers 403 for every subscription.
  */
 export async function sendNotificationPush(userIds: string[], payload: NotificationPushPayload, deps: PushSendDeps = defaultDeps): Promise<void> {
   try {
-    const offline = userIds.filter((userId) => !deps.isOnline(userId));
-    if (offline.length === 0) return;
+    const withoutStream = userIds.filter((userId) => !deps.hasOpenStream(userId));
+    if (withoutStream.length === 0) return;
 
     // Never sends to a host outside `pushServiceHosts`, also for rows stored under an earlier host list or check.
-    const stored = await deps.findSubscriptions(offline);
+    const stored = await deps.findSubscriptions(withoutStream);
     const subscriptions = stored.filter((row) => isPushServiceEndpoint(row.endpoint));
     const skipped = stored.length - subscriptions.length;
     if (skipped > 0) {
@@ -132,7 +132,7 @@ export async function sendNotificationPush(userIds: string[], payload: Notificat
     const throttled = new Set<string>();
     const dropped = new Map<string, number>();
     const drop = (service: string) => dropped.set(service, (dropped.get(service) ?? 0) + 1);
-    const isPaused = (service: string) => {
+    const isThrottled = (service: string) => {
       const end = deps.throttledServices.get(service);
       if (end !== undefined && end <= Date.now()) deps.throttledServices.delete(service);
       return throttled.has(service) || deps.throttledServices.has(service);
@@ -142,7 +142,7 @@ export async function sendNotificationPush(userIds: string[], payload: Notificat
       await Promise.all(
         batch.map(async (subscription) => {
           const service = serviceOf(subscription.endpoint);
-          if (isPaused(service)) {
+          if (isThrottled(service)) {
             drop(service);
             return;
           }

@@ -3,8 +3,8 @@ import { filterWithRefusal, takeWithRestriction } from '#/utils/batch-refusals';
 
 const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
 
-describe('rejection utils', () => {
-  it('records each rejected id under its reason', () => {
+describe('batch refusals', () => {
+  it('records each refused id under its reason', () => {
     const filtered = filterWithRefusal(items, (item) => item.id !== 'b', 'slug_exists');
     const limited = takeWithRestriction(filtered.items, 1, 'org_limit_reached', filtered.refusalState);
 
@@ -22,7 +22,7 @@ describe('rejection utils', () => {
     expect(limited.refusalState.refusedIds).toEqual(['a', 'b', 'c']);
   });
 
-  it('adds no reason when nothing is rejected for it', () => {
+  it('adds no reason when nothing is refused for it', () => {
     const filtered = filterWithRefusal(items, () => false, 'slug_exists');
     const limited = takeWithRestriction(filtered.items, 1, 'org_limit_reached', filtered.refusalState);
 

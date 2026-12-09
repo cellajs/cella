@@ -1,4 +1,4 @@
-/** The live rows of a type in a channel's subtree: `e:c:{type}`. */
+/** The live rows of a type at or below a channel: `e:c:{type}`. */
 export const entityCountPrefix = 'e:c:';
 /** The live rows of a type homed at the channel itself: `e:c:h:{type}`. */
 export const entityCountHomePrefix = 'e:c:h:';
@@ -20,7 +20,7 @@ const likeAny = (column: string, prefixes: string[]) => prefixes.map((prefix) =>
 /** Whether a key is a plain count (`e:c:`, `m:c:`): its deltas add up, and only plain counts must equal the tables. */
 export const isPlainCountKey = (key: string): boolean => startsWithAny(key, plainCountPrefixes);
 
-/** Whether a key keeps the highest value it was given: a frontier (`e:f:`) or an activity stamp (`e:li:`, `e:lu:`). */
+/** Whether a key keeps the highest value it was given: a frontier (`e:f:`) or a newest stamp (`e:li:`, `e:lu:`). */
 export const isMaxMergeKey = (key: string): boolean => startsWithAny(key, maxMergePrefixes);
 
 /** Whether a recount may never lower a key: values handed out may belong to changes in flight or to deleted rows. */

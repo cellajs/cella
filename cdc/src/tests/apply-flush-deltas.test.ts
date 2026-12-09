@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Executor } from '../lib/db';
 import type { CounterDeltas } from '../types';
 import type { FlushDeltaPlan } from '../utils/plan-flush-deltas';
-import { changeEvent, tableMetaOf } from './factories';
+import { tableChange, tableMetaOf } from './factories';
 
 interface DbOp {
   type: 'upsert' | 'execute';
@@ -31,16 +31,16 @@ beforeEach(() => {
 });
 
 describe('applyFlushDeltas', () => {
-  const mockEvent = (id: string) =>
-    changeEvent({ tableMeta: tableMetaOf('entity', 'task'), action: 'create', rowData: { id, projectId: 'proj-1', organizationId: 'org-1' } });
+  const mockChange = (id: string) =>
+    tableChange({ tableMeta: tableMetaOf('entity', 'task'), action: 'create', rowData: { id, projectId: 'proj-1', organizationId: 'org-1' } });
 
-  it('assigns sequential org-sequence values to events from the reserved range', async () => {
+  it('assigns sequential org-sequence values to changes from the reserved range', async () => {
     upsertReturnValue = { sequence: 5 }; // highSeq = 5, count = 3, baseSeq = 2
 
-    const events = [mockEvent('t1'), mockEvent('t2'), mockEvent('t3')];
+    const changes = [mockChange('t1'), mockChange('t2'), mockChange('t3')];
 
     const plan: FlushDeltaPlan = {
-      orgSequenceGroups: [{ orgKey: 'org-1', events }],
+      organizationSequenceGroups: [{ orgKey: 'org-1', changes }],
       countDeltasByChannelKey: new Map([
         ['org-1', { 'e:c:task': 3 }],
         ['proj-1', { 'e:c:task': 3 }],
@@ -49,18 +49,18 @@ describe('applyFlushDeltas', () => {
 
     await applyFlushDeltas(plan, db);
 
-    expect(events[0].seq).toBe(3);
-    expect(events[1].seq).toBe(4);
-    expect(events[2].seq).toBe(5);
+    expect(changes[0].seq).toBe(3);
+    expect(changes[1].seq).toBe(4);
+    expect(changes[2].seq).toBe(5);
   });
 
   it('phase 1 merges sequence + org counts; phase 2 writes the org frontier, the other counts and the stamp-back', async () => {
     upsertReturnValue = { sequence: 2, 'e:c:task': 2 };
 
-    const events = [mockEvent('t1'), mockEvent('t2')];
+    const changes = [mockChange('t1'), mockChange('t2')];
 
     const plan: FlushDeltaPlan = {
-      orgSequenceGroups: [{ orgKey: 'org-1', events }],
+      organizationSequenceGroups: [{ orgKey: 'org-1', changes }],
       countDeltasByChannelKey: new Map([
         ['org-1', { 'e:c:task': 2 }],
         ['proj-1', { 'e:c:task': 2 }],
@@ -79,26 +79,26 @@ describe('applyFlushDeltas', () => {
     expect(executes[1].sql).toContain('UPDATE');
   });
 
-  it('every stamped event bumps the frontier: tombstones of published rows included', async () => {
+  it('every stamped change bumps the frontier: tombstones of published rows included', async () => {
     // Drafts never reach apply: the publication row filter and the parse-message guard remove them.
     upsertReturnValue = { sequence: 2 };
 
-    const tombstoneEvent = (id: string) => {
-      const event = mockEvent(id);
-      (event.result.rowData as Record<string, unknown>).deletedAt = '2026-07-05T10:00:00.000Z';
-      return event;
+    const tombstoneChange = (id: string) => {
+      const change = mockChange(id);
+      (change.result.rowData as Record<string, unknown>).deletedAt = '2026-07-05T10:00:00.000Z';
+      return change;
     };
-    const events = [mockEvent('t1'), tombstoneEvent('t2')];
+    const changes = [mockChange('t1'), tombstoneChange('t2')];
 
     const plan: FlushDeltaPlan = {
-      orgSequenceGroups: [{ orgKey: 'org-1', events }],
+      organizationSequenceGroups: [{ orgKey: 'org-1', changes }],
       countDeltasByChannelKey: new Map(),
     };
 
     await applyFlushDeltas(plan, db);
 
-    expect(events[0].seq).toBe(1);
-    expect(events[1].seq).toBe(2);
+    expect(changes[0].seq).toBe(1);
+    expect(changes[1].seq).toBe(2);
     // Phase-1 org reservation and one phase-2 frontier write on the org; no channel below it.
     expect(dbOps.filter((op) => op.type === 'upsert')).toHaveLength(2);
     expect(dbOps.filter((op) => op.type === 'execute')).toHaveLength(2);
@@ -106,12 +106,12 @@ describe('applyFlushDeltas', () => {
 
   it('stamps a row that changed twice in one flush once, with its last position', async () => {
     upsertReturnValue = { sequence: 3 };
-    const events = [mockEvent('t1'), mockEvent('t2'), mockEvent('t1')];
+    const changes = [mockChange('t1'), mockChange('t2'), mockChange('t1')];
 
-    await applyFlushDeltas({ orgSequenceGroups: [{ orgKey: 'org-1', events }], countDeltasByChannelKey: new Map() }, db);
+    await applyFlushDeltas({ organizationSequenceGroups: [{ orgKey: 'org-1', changes }], countDeltasByChannelKey: new Map() }, db);
 
-    // Each event keeps the position it was given, for its notification.
-    expect(events.map((event) => event.seq)).toEqual([1, 2, 3]);
+    // Each change keeps the position it was given, for its notification.
+    expect(changes.map((change) => change.seq)).toEqual([1, 2, 3]);
     const stamp = vi.mocked(db.execute).mock.calls.at(-1)?.[0] as unknown as { queryChunks: unknown[] };
     const params = JSON.stringify(stamp.queryChunks);
     expect(params.match(/"t1"/g)).toHaveLength(1);
@@ -119,7 +119,7 @@ describe('applyFlushDeltas', () => {
   });
 
   it('handles empty plan', async () => {
-    const plan: FlushDeltaPlan = { orgSequenceGroups: [], countDeltasByChannelKey: new Map() };
+    const plan: FlushDeltaPlan = { organizationSequenceGroups: [], countDeltasByChannelKey: new Map() };
 
     await applyFlushDeltas(plan, db);
     expect(dbOps).toHaveLength(0);

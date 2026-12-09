@@ -1,7 +1,7 @@
 import type { Pgoutput } from 'pg-logical-replication';
 import { hierarchy, isProduct } from 'shared';
 import { isReferenceStripWrite } from '../embeddings/embedding-strip';
-import { createActivity } from '../services/create-activity';
+import { createActivity } from '../lib/create-activity';
 import type { TableMeta } from '../types';
 import { changesOf } from '../utils/audited-changes';
 import { convertRowKeys } from '../utils/convert-row-keys';
@@ -39,7 +39,7 @@ export function parseUpdate(tableMeta: TableMeta, message: Pgoutput.MessageUpdat
     return { activity, rowData: stripRowData(tableMeta, rowData), oldRowData: stripRowData(tableMeta, oldRowData), movedFrom: null, tableMeta };
   }
 
-  // The worker's own strip of an embedding column carries no user mutation.
+  // CDC's own strip of an embedding column carries no user mutation.
   if (isReferenceStripWrite(tableMeta.type, changedFields)) return null;
 
   const activity = createActivity(tableMeta, rowData, 'update', changedFields);
@@ -51,7 +51,7 @@ export function parseUpdate(tableMeta: TableMeta, message: Pgoutput.MessageUpdat
   const moved = oldLocation !== null && newLocation !== null && oldLocation !== newLocation;
   const movedFrom = moved ? pickPermissionRowData(oldRowData) : null;
 
-  // Compacted after the diff: nothing downstream reads the large columns.
+  // Stripped after the diff: nothing downstream reads the large columns.
   return {
     activity,
     rowData: stripRowData(tableMeta, rowData),

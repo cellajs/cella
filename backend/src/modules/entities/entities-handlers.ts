@@ -7,7 +7,7 @@ import { AppError } from '#/core/error';
 import { cdcSocket } from '#/lib/cdc-socket';
 import '#/modules/entities/entities-listeners';
 import { entityRoutes } from '#/modules/entities/entities-routes';
-import type { StreamSubscriber } from '#/modules/entities/helpers/dispatch-to-stream';
+import type { StreamSubscriber } from '#/modules/entities/helpers/send-to-stream';
 import { closeStreams } from '#/modules/entities/helpers/session-streams';
 import { archiveChannelOp } from '#/modules/entities/operations/archive-channel';
 import { checkSlugOp } from '#/modules/entities/operations/check-slug';
@@ -23,7 +23,7 @@ const app = new OpenAPIHono<Env>();
 app.openapi(entityRoutes.checkSlug, async (ctx) => {
   const { slug, entityType } = ctx.req.valid('json');
   const result = await checkSlugOp(ctx, slug, entityType);
-  return result.available ? ctx.body(null, 204) : ctx.body(null, 409);
+  return result.free ? ctx.body(null, 204) : ctx.body(null, 409);
 });
 
 app.openapi(entityRoutes.archiveChannel, async (ctx) => {
@@ -39,7 +39,7 @@ const maxStreamsPerUser = 10;
 const maxStreamSubscribers = 5000;
 /** Cap on outsider streams (anonymous or memberless): accounts anyone can make never crowd out a member's stream. */
 const maxOutsiderStreamSubscribers = maxStreamSubscribers / 10;
-/** Retry-After in seconds: the client's first reconnect delay, since a cap frees no slot at a known time. */
+/** Retry-After in seconds: the client's first reconnect delay, since a cap frees no place at a known time. */
 const streamCapRetryAfter = 5;
 
 /** Admitted but unregistered streams per user id: the per-user cap counts them, or parallel connects all pass it. */
@@ -92,7 +92,7 @@ app.openapi(entityRoutes.getMyStream, async (ctx) => {
       memberships,
     };
 
-    // The user topic carries self-membership events for any organization: a new membership makes the client reconnect.
+    // The user topic carries the user's own membership signals for any organization: a new membership makes the client reconnect.
     streamSubscriberManager.register(subscriber, [...organizationIds].map(organizationTopic));
     startStreamSessionRecheck();
     log.debug('Stream subscriber registered', { subscriberId: subscriber.id, orgCount: organizationIds.size });

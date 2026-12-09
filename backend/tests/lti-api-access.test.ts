@@ -577,7 +577,7 @@ describe('LTI installation API access', async () => {
           channelName: org.org.name,
           enabled: true,
           audience: 'members',
-          closure: null,
+          refusal: null,
           archived: false,
           isLtiContext: true,
           deletable: true,
@@ -618,7 +618,7 @@ describe('LTI installation API access', async () => {
       expect(await bar()).toEqual([]);
       await expectRefusal(await call(startLtiLaunch, { path: linkPath, headers: org.headers }), 409, 'lti_tab_type_not_allowed');
       const installationTabs = await call(listLtiInstallationTabs, { path, headers: org.headers });
-      expect((installationTabs.data as { results: unknown[] }).results).toEqual([expect.objectContaining({ closure: 'lti_tab_type_not_allowed' })]);
+      expect((installationTabs.data as { results: unknown[] }).results).toEqual([expect.objectContaining({ refusal: 'lti_tab_type_not_allowed' })]);
       const launchToken = new URL((started.data as { url: string }).url).searchParams.get('token') ?? '';
       expect(await authorizeLaunch(launchToken, org.admin.sessionCookie)).toMatchObject({ error: 'access_denied' });
       expect(await tabs()).toEqual([

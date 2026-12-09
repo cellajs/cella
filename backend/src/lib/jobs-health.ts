@@ -40,7 +40,7 @@ interface QueueRow extends Record<string, unknown> {
   oldest_queued_on: Date | null;
 }
 
-/** Reads the job store without the jobs worker; a schema absent before the first migrate reads as not installed. */
+/** Reads the job store without the jobs service; a schema absent before the first migrate reads as not installed. */
 export async function readJobsHealth(): Promise<JobsHealthSnapshot> {
   const schema = sql.raw(jobsSchema);
   const empty: JobsHealthSnapshot = { installed: false, schema: jobsSchema, cronOn: null, cronAgeMs: null, queues: [] };

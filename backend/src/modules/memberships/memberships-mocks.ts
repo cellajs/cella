@@ -142,7 +142,7 @@ const mockInvitation = (key = 'invitation:default', options: MockMembershipBaseO
     } as InvitationModel;
   });
 
-/** An invitation as its invitee lists it, with its writers hydrated. */
+/** An invitation as its invitee lists it, with its writers as references. */
 export const mockInviteeInvitationResponse = (key = 'invitation:default', options: MockMembershipBaseOptions = {}) => {
   const membership = mockInvitation(key, options);
   return { ...membership, createdBy: mockActorRef(`${key}:created-by`, membership.createdBy), updatedBy: null };

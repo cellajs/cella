@@ -12,7 +12,7 @@ import {
   approveLtiInstallation,
   findLtiInstallationByClient,
   insertLtiResourceLink,
-  updateLtiInstallationGrant,
+  updateLtiInstallation,
 } from '#/modules/lti-platform/lti-platform-queries';
 import { registerLtiToolOp } from '#/modules/lti-platform/operations/register-lti-tool';
 import { channelIdColumnsOf } from '#/modules/memberships/helpers/membership-helpers';
@@ -79,7 +79,7 @@ export const ltiSeed = async () => {
   await db.transaction(async (tx) => {
     await approveLtiInstallation({ var: { db: tx } }, { id: installationId, tenantId, by: createdBy });
     const grants = { releasedFields: ['name' as const], grantedScopes: [ltiNrps.accessScope], channelTypes: ['organization' as const] };
-    await updateLtiInstallationGrant({ var: { db: tx } }, { id: installationId, ...grants, by: createdBy });
+    await updateLtiInstallation({ var: { db: tx } }, { id: installationId, ...grants, by: createdBy });
   });
 
   await insertLtiResourceLink(dbCtx, {

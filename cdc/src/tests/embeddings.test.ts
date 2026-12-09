@@ -89,8 +89,8 @@ vi.mock('../lib/db', () => {
 const { getEntityTable } = (await import('#/tables')) as unknown as { getEntityTable: (type: string) => AnyPgTable };
 const { stripEmbeddingReferences } = await import('../embeddings/embedding-strip');
 const { parseUpdate } = await import('../pipeline/parse-update');
-const { createActivity } = await import('../services/create-activity');
-const { TransactionBuffer } = await import('../services/transaction-buffer');
+const { createActivity } = await import('../lib/create-activity');
+const { TransactionBuffer } = await import('../lib/transaction-buffer');
 const { planFlushDeltas } = await import('../utils/plan-flush-deltas');
 
 type SyntheticProduct = 'task' | 'item';
@@ -120,17 +120,17 @@ function change(type: SyntheticProduct | SyntheticChannel, action: ActivityActio
   return { activity: createActivity(metaOf(type), rowData, action), rowData, oldRowData, tableMeta: metaOf(type) };
 }
 
-async function commitEvents(changes: ParseMessageResult[]): Promise<PendingChange[]> {
-  const surviving: PendingChange[] = [];
-  const buffer = new TransactionBuffer(async (events) => {
-    surviving.push(...events);
+async function commitChanges(changes: ParseMessageResult[]): Promise<PendingChange[]> {
+  const kept: PendingChange[] = [];
+  const buffer = new TransactionBuffer(async (keptChanges) => {
+    kept.push(...keptChanges);
   });
 
   buffer.onBegin({ tag: 'begin', xid: 1, commitLsn: '0/10', commitTime: BigInt(0) });
-  for (const [index, result] of changes.entries()) await buffer.onEvent(`0/${index + 1}`, result, index);
+  for (const [index, result] of changes.entries()) await buffer.onChange(`0/${index + 1}`, result, index);
   await buffer.onCommit('0/18');
 
-  return surviving;
+  return kept;
 }
 
 const dialect = new PgDialect();
@@ -263,7 +263,7 @@ describe('a channel delete that takes rows with it', () => {
   const counts = (event: PendingChange) => Object.fromEntries(event.cascadeCounts ?? []);
 
   it('must not lose those rows from the counts of the channels above: their deletes are suppressed, and the channel delete carries the numbers', async () => {
-    const [channelDelete, ...others] = await commitEvents([
+    const [channelDelete, ...others] = await commitChanges([
       change('project', 'delete', projectRow),
       change('item', 'delete', itemRow('i1')),
       change('item', 'delete', itemRow('i2')),
@@ -280,13 +280,13 @@ describe('a channel delete that takes rows with it', () => {
   });
 
   it('counts a row whose delete arrived before the delete of its channel', async () => {
-    const [channelDelete] = await commitEvents([change('item', 'delete', itemRow('i1')), change('project', 'delete', projectRow)]);
+    const [channelDelete] = await commitChanges([change('item', 'delete', itemRow('i1')), change('project', 'delete', projectRow)]);
 
     expect(counts(channelDelete).o1).toEqual({ 'e:c:item': -1 });
   });
 
   it('must not take a soft-deleted row off a second time', async () => {
-    const [channelDelete] = await commitEvents([
+    const [channelDelete] = await commitChanges([
       change('project', 'delete', projectRow),
       change('item', 'delete', itemRow('i1', { deletedAt: '2026-10-01T10:00:00.000Z' })),
     ]);
@@ -295,22 +295,22 @@ describe('a channel delete that takes rows with it', () => {
   });
 
   it('gives the numbers to one change when channels go together: a row is taken off each channel above once', async () => {
-    const survivors = await commitEvents([
+    const kept = await commitChanges([
       change('course', 'delete', { id: 'c1', organizationId: 'o1' }),
       change('courseSection', 'delete', { id: 's1', organizationId: 'o1', courseId: 'c1' }),
       change('project', 'delete', projectRow),
       change('item', 'delete', itemRow('i1')),
     ]);
 
-    expect(survivors.map(({ result: { activity } }) => activity.entityType)).toEqual(['course', 'courseSection', 'project']);
+    expect(kept.map(({ result: { activity } }) => activity.entityType)).toEqual(['course', 'courseSection', 'project']);
     // Only the organization remains above: the three channels are gone, and so are their books.
-    expect(survivors.map(counts)).toEqual([{ o1: { 'e:c:item': -1 } }, {}, {}]);
+    expect(kept.map(counts)).toEqual([{ o1: { 'e:c:item': -1 } }, {}, {}]);
   });
 
   it('reaches the counter deltas of the flush through the channel delete', async () => {
-    const survivors = await commitEvents([change('project', 'delete', projectRow), change('item', 'delete', itemRow('i1'))]);
+    const kept = await commitChanges([change('project', 'delete', projectRow), change('item', 'delete', itemRow('i1'))]);
 
-    const { countDeltasByChannelKey } = planFlushDeltas(survivors);
+    const { countDeltasByChannelKey } = planFlushDeltas(kept);
 
     // The project, its item and the signal version that tells readers the item went; `s1` was the project's home.
     expect(countDeltasByChannelKey.get('o1')).toEqual({ 'e:c:project': -1, 'e:c:item': -1, 's:channel.deleted': 1 });

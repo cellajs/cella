@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
-import { acceptInvitationToken, confirmInvitationAddress, getMe, invokeToken, sendMagicLink } from 'sdk';
+import { acceptInvitationToken, confirmInvitationAddress, getMe, openLinkToken, sendMagicLink } from 'sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
@@ -47,7 +47,7 @@ describe('invitation address handover', async () => {
     expect(asked.response.status).toBe(204);
     attackerBrowser.absorb(asked.response);
     const { token } = await vi.waitFor(() => mailedLink('magicLinkUrl'));
-    const opened = await call(invokeToken, { path: { kind: 'magic', token }, headers: { ...defaultHeaders, Cookie: attackerBrowser.header() } });
+    const opened = await call(openLinkToken, { path: { kind: 'magic', token }, headers: { ...defaultHeaders, Cookie: attackerBrowser.header() } });
     attackerBrowser.absorb(opened.response);
 
     const me = await call(getMe, { headers: { ...defaultHeaders, Cookie: attackerBrowser.header() } });

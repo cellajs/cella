@@ -1,6 +1,6 @@
 import type { SSEStreamingApi } from 'hono/streaming';
 import { streamPingMs } from 'shared/sync/sync-pace';
-import type { StreamSubscriber } from '#/modules/entities/helpers/dispatch-to-stream';
+import type { StreamSubscriber } from '#/modules/entities/helpers/send-to-stream';
 import { streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
 import type { StreamChange, StreamErrorPayload, StreamSignal } from '#/schemas';
 import { log } from '#/utils/logger';
@@ -49,12 +49,12 @@ export async function sendToSubscribers(subscribers: readonly StreamSubscriber[]
   );
 }
 
-/** The `offset` event, once after connect and empty: the client's cue to post its catchup. */
+/** The `offset` frame, once after connect and empty: the client's cue to post its catchup. */
 export async function writeOffset(stream: SSEStreamingApi): Promise<void> {
   await stream.writeSSE({ event: 'offset', data: '' });
 }
 
-/** The `error` event that tells the client why its stream ends; the caller ends the stream after it. */
+/** The `error` frame that tells the client why its stream ends; the caller ends the stream after it. */
 export async function writeError(stream: SSEStreamingApi, payload: StreamErrorPayload): Promise<void> {
   await stream.writeSSE({ event: 'error', data: JSON.stringify(payload) });
 }

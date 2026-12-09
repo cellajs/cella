@@ -8,7 +8,7 @@ import { jsonbIntRaw } from '#/db/utils/jsonb-counters';
 import { servedColumns } from '#/db/utils/served-columns';
 import { channelCountersTable } from '#/modules/entities/channel-counters-db';
 import { zeroChannelCounts } from '#/modules/entities/helpers/build-zero-counts';
-import { type ChannelCounts, countsAsSeenBy } from '#/modules/entities/helpers/channel-counts';
+import { type ChannelCounts, countsReadableBy } from '#/modules/entities/helpers/channel-counts';
 import { productCountersTable } from '#/modules/entities/product-counters-db';
 import { syncStateTable } from '#/modules/entities/sync-state-db';
 import { accessFrom } from '#/permissions/access';
@@ -77,7 +77,7 @@ export const readChannelCounts = async (ctx: ActorContext, channelType: ChannelE
   const stored = new Map(rows.map(({ channelKey, ...counts }) => [channelKey, counts]));
   const access = accessFrom(ctx);
   return new Map(
-    channels.map((channel) => [channel.id, countsAsSeenBy(access, channelType, channel, stored.get(channel.id) ?? zeroChannelCounts(channelType))]),
+    channels.map((channel) => [channel.id, countsReadableBy(access, channelType, channel, stored.get(channel.id) ?? zeroChannelCounts(channelType))]),
   );
 };
 

@@ -2,7 +2,7 @@ import type { z } from '@hono/zod-openapi';
 import type { UserContext } from '#/core/context';
 import { tenantRead } from '#/db/tenant-transaction';
 import { memberCountReads } from '#/modules/memberships/helpers/member-counts';
-import { membershipAsSeenBy } from '#/modules/memberships/helpers/select';
+import { membershipShownTo } from '#/modules/memberships/helpers/select';
 import { findMembersPaginated } from '#/modules/memberships/memberships-queries';
 import type { memberListQuerySchema } from '#/modules/memberships/memberships-schema';
 import { accessFrom } from '#/permissions/access';
@@ -36,7 +36,7 @@ export async function getMembersOp(ctx: UserContext, input: GetMembersInput, { o
     organizationId: ctx.var.organization.id,
     channel: entity,
     access: accessFrom(ctx),
-    statReads: memberCountReads(ctx),
+    countReads: memberCountReads(ctx),
     includeCounts,
     includeMfa,
   };
@@ -47,6 +47,6 @@ export async function getMembersOp(ctx: UserContext, input: GetMembersInput, { o
       ? await tenantRead(ctx, (readCtx) => findMembersPaginated(readCtx, listOpts))
       : await findMembersPaginated(ctx, listOpts);
 
-  const membersAsSeen = items.map((item) => ({ ...item, membership: membershipAsSeenBy(item.membership, ctx.var.user.id) }));
-  return { items: membersAsSeen, total };
+  const membersShown = items.map((item) => ({ ...item, membership: membershipShownTo(item.membership, ctx.var.user.id) }));
+  return { items: membersShown, total };
 }

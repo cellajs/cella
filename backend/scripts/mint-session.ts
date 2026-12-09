@@ -4,7 +4,7 @@ import { generateId } from 'shared/utils/entity-id';
 import { baseDb as db } from '#/db/db';
 import { authCookieName, sealAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
-import { liveSession } from '#/modules/auth/core/sessions/sessions-queries';
+import { liveSessionWhere } from '#/modules/auth/core/sessions/sessions-queries';
 import { countingFactorMethods } from '#/modules/auth/core/step-up/helpers/step-up';
 import { findHeldFactors } from '#/modules/auth/flows/mfa/mfa-queries';
 import { emailsTable } from '#/modules/user/emails-db';
@@ -37,7 +37,9 @@ const deviceName = 'session:mint';
 const now = getIsoDate();
 
 // Ended mints of earlier runs would otherwise fill the user's sessions list for the retention period
-await db.delete(sessionsTable).where(and(eq(sessionsTable.userId, owner.userId), eq(sessionsTable.deviceName, deviceName), not(liveSession(now))));
+await db
+  .delete(sessionsTable)
+  .where(and(eq(sessionsTable.userId, owner.userId), eq(sessionsTable.deviceName, deviceName), not(liveSessionWhere(now))));
 
 const hours = Number(hoursArg ?? 24);
 const { raw: sessionToken, hash: secretHash } = newHashedToken();

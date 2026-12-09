@@ -165,7 +165,7 @@ const startBudgetText = () => {
 };
 
 /**
- * Tenant-scoped points capped at the hourly ceiling; a missing budget takes the default, and `unlimited` the ceiling.
+ * Points per tenant, capped at the hourly ceiling; a missing budget takes the default, and `unlimited` the ceiling.
  * @param cost Static request cost, or zero to derive it from the request.
  * @public
  */
@@ -184,7 +184,7 @@ export const pointsLimiter = (cost = 1) =>
     },
   });
 
-/** Charged per metadata fetch by `chargeLimiter`: an uncached client id may be a URL on a host the requester picks. */
+/** Charged per metadata fetch by `chargeLimiter`: an uncached client id may be a URL on a host the caller picks. */
 export const clientMetadataFetchLimiter = rateLimiter('limit', 'clientMetadataFetch', ['ip'], {
   limits: { points: 60, duration: 60 },
   name: 'Client metadata fetches',
@@ -220,7 +220,7 @@ export const ltiLaunchLimiter = rateLimiter('limit', 'ltiLaunch', ['ip'], {
 });
 
 /** Per-second ceiling for machine callers: a runaway integration hits it long before the hourly points budget. */
-export const machineBurstLimiter = rateLimiter('limit', 'serviceBurst', ['actorId'], {
+export const machineBurstLimiter = rateLimiter('limit', 'machineBurst', ['actorId'], {
   limits: { points: 30, duration: 1 },
   name: 'Request burst',
   description: 'Requests for each user or service account using an API key or access token.',

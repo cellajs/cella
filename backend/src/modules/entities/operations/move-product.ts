@@ -22,9 +22,9 @@ type UpdatableTable = PgTable & Record<'id' | 'tenantId' | 'organizationId' | 'u
 type ProductWrite = { entityType: ProductEntityType; table: UpdatableTable; entity: EntityModel<ProductEntityType> };
 
 /**
- * Writes `ops` to a product row the caller holds locked; `columns` go beside `ops`, outside the field clock.
+ * Writes `ops` to a product row the enclosing transaction holds locked; `columns` go beside `ops`, outside the field clock.
  * @returns The row as written, or as stored when nothing changed, and whether it wrote.
- * @throws AppError 404 when the row left the request scope; 412 when a write landed after the precondition check.
+ * @throws AppError 404 when the row left the request's tenant and organization; 412 when a write landed after the precondition check.
  */
 export async function writeServerUpdate(
   txCtx: ActorContext,

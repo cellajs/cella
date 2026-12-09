@@ -28,11 +28,11 @@ export const authMagicLinkRoutes = createXRoutes(['auth', 'cella'], {
   }),
   getHeldMagicLink: xRoute({
     method: 'get',
-    path: '/pending-magic-link',
+    path: '/held-magic-link',
     xEnabledBy: { strategy: 'magic' },
     xGuard: [publicGuard],
     xRateLimiter: [tokenLimiter('magic')],
-    summary: 'Get pending magic link',
+    summary: 'Get held magic link',
     description:
       'For a magic link opened in a browser that did not request it: the address it signs in, so the holder can recognize the account before confirming.',
     responses: {

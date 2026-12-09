@@ -12,14 +12,14 @@ import { getEntityTable } from '#/tables';
 
 const tableNameOf = (entityType: EntityType) => getTableName(getEntityTable(entityType));
 
-/** CDC decrements e:c: counters on soft-delete, so recalculation must exclude tombstones to agree. */
+/** CDC decrements e:c: counters on soft-delete, so the recount must exclude tombstones to agree. */
 const andLive = (entityType: EntityType, alias: string) => (hasDeletedAt(getEntityTable(entityType)) ? ` AND ${alias}.deleted_at IS NULL` : '');
 
-/** CDC never counts drafts, so recalculation must exclude them from the table to agree. */
+/** CDC never counts drafts, so the recount must exclude them from the table to agree. */
 const andPublished = (entityType: EntityType, alias: string) =>
   hasPublishedAt(getEntityTable(entityType)) ? ` AND ${alias}.published_at IS NOT NULL` : '';
 
-/** CDC never counts or stamps a bound row: recalculation must exclude bound rows to agree. */
+/** CDC never counts or stamps a bound row: the recount must exclude bound rows to agree. */
 const andUnbound = (entityType: EntityType, alias: string) => {
   const hostColumn = hostColumnOf(getEntityTable(entityType));
   return hostColumn ? ` AND ${alias}.${hostColumn.name} IS NULL` : '';
@@ -88,7 +88,7 @@ const channelCounterSelects = (): string[] => {
 
   for (const entityType of appConfig.productEntityTypes) {
     const tableName = tableNameOf(entityType);
-    // The organization's frontier, as in CDC: drafts are not delta-fetchable and stay out; tombstones stay in.
+    // The organization's frontier, as in CDC: drafts are not range-fetchable and stay out; tombstones stay in.
     selects.push(`
       SELECT t.organization_id, jsonb_build_object('e:f:${entityType}', COALESCE(MAX(t.seq), 0)), NOW()
       FROM ${tableName} t

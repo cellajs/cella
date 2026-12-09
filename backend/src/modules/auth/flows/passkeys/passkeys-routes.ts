@@ -20,7 +20,7 @@ export const authPasskeysRoutes = createXRoutes(['auth', 'cella'], {
     xGuard: [publicGuard],
     xRateLimiter: [passkeyChallengeLimiter],
     summary: 'Generate passkey challenge',
-    description: 'Initiates the passkey registration or authentication flow by generating a device bound challenge.',
+    description: 'Starts the passkey registration or authentication flow by generating a challenge tied to this device.',
     request: { body: jsonBody(passkeyChallengeBodySchema) },
     responses: { 200: json('Challenge generated', passkeyChallengeSchema, mockPasskeyChallengeResponse()), ...errors(401, 404) },
   }),

@@ -27,7 +27,7 @@ export const readOpenableMagicLink = async (rawToken: string) => {
  * @throws AppError 401 `magic_expired` when it holds none.
  */
 export const readHeldMagicLink = (ctx: Context<Env>) => {
-  const rawToken = getAuthCookie(ctx, 'magic-pending');
+  const rawToken = getAuthCookie(ctx, 'magic-held');
   if (!rawToken) throw new AppError(401, 'magic_expired', 'warn');
   return rawToken;
 };
@@ -43,6 +43,6 @@ export const holdMagicLinkOutsideItsBrowser = async (ctx: Context<Env>, rawToken
   if (isMagicLinkRequestedHere(ctx, token.id)) return null;
 
   requireRedeemable('magic', token);
-  setAuthCookie(ctx, 'magic-pending', rawToken, heldLinkLifetime);
+  setAuthCookie(ctx, 'magic-held', rawToken, heldLinkLifetime);
   return ctx.redirect(new URL(confirmSignInPath, appConfig.frontendUrl), 302);
 };

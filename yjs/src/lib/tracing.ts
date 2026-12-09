@@ -15,22 +15,22 @@ export const otel: OtelSDK = createOtelSDK({
 const meter = otel.meterProvider.getMeter('yjs-health');
 
 meter
-  .createObservableGauge('yjs.connections.active', { description: 'Active WebSocket connections to YJS server', unit: '{connection}' })
+  .createObservableGauge('yjs.connections.active', { description: 'Open sockets on the Yjs relay', unit: '{connection}' })
   .addCallback(async (result) => {
-    const { getConnectionCount } = await import('../server/ws-server');
-    result.observe(getConnectionCount());
+    const { getSocketCount } = await import('../server/ws-server');
+    result.observe(getSocketCount());
   });
 
 meter
   .createObservableGauge('yjs.documents.active', { description: 'Active collaborative document sessions', unit: '{document}' })
   .addCallback(async (result) => {
-    const { getSessionCount } = await import('../collab/session-manager');
+    const { getSessionCount } = await import('../collab/sessions');
     result.observe(getSessionCount());
   });
 
 meter
-  .createObservableGauge('yjs.clients.active', { description: 'Total clients across all document sessions', unit: '{client}' })
+  .createObservableGauge('yjs.clients.active', { description: 'Total sockets across all document sessions', unit: '{client}' })
   .addCallback(async (result) => {
-    const { getJoinedSocketCount } = await import('../collab/session-manager');
+    const { getJoinedSocketCount } = await import('../collab/sessions');
     result.observe(getJoinedSocketCount());
   });

@@ -51,8 +51,8 @@ const deleteDialogId = (installation: LtiInstallation) => `delete-lti-tool-${ins
 type LtiInstallationTab = ListLtiInstallationTabsResponse['results'][number];
 
 /** Why a tab that is on does not open, in the Tabs card's words; null for a tab that opens or is off. */
-const closureText = (t: TFunction, { closure, channelType }: LtiInstallationTab) =>
-  closure && closure !== 'lti_tab_switched_off' ? t(`error:${closure}.text`, { resource: t(`c:${channelType}`) }) : null;
+const refusalText = (t: TFunction, { refusal, channelType }: LtiInstallationTab) =>
+  refusal && refusal !== 'lti_tab_switched_off' ? t(`error:${refusal}.text`, { resource: t(`c:${channelType}`) }) : null;
 
 function FieldList({ fields }: { fields: PersonalField[] }) {
   const { t } = useTranslation();
@@ -172,7 +172,7 @@ function InstallationTabs({ installation, path }: { installation: LtiInstallatio
                 {!tab.enabled && <span className="text-faint-foreground">{t('c:lti_tab_off')}</span>}
               </div>
               <span className="text-muted-foreground text-xs">{t(`c:lti_audience.${tab.audience}`)}</span>
-              {closureText(t, tab) && <span className="text-muted-foreground text-xs">{closureText(t, tab)}</span>}
+              {refusalText(t, tab) && <span className="text-muted-foreground text-xs">{refusalText(t, tab)}</span>}
             </div>
             {tab.deletable && (
               <Button
@@ -290,7 +290,7 @@ function InstallationChannelTypes({ installation, path }: { installation: LtiIns
   const tabs = data?.results ?? [];
 
   const openWithdrawConfirm = (event: MouseEvent<HTMLButtonElement>, channelType: TabChannelType) => {
-    const count = tabs.filter((tab) => !tab.closure && tab.channelType === channelType).length;
+    const count = tabs.filter((tab) => !tab.refusal && tab.channelType === channelType).length;
     const i18nKey =
       count > 1
         ? 'c:confirm.withdraw_lti_channel_type_tab_counted'

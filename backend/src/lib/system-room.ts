@@ -112,7 +112,7 @@ export async function sendToSystemRoom<TStatic extends DeliveryNoteStatic>(
   await mail({ ...statics, deliveryNote: i18n.t('backend:email.delivery_note', { reason, lng }) });
 }
 
-/** Connects at start-up, logging early whether the room takes messages; never throws. */
+/** Connects at boot, logging early whether the room takes messages; never throws. */
 export async function connectSystemRoom(): Promise<void> {
   const room = systemRoom();
   if (!room) return;

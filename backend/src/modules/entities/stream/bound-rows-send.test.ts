@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { dispatchChange } from '#/modules/entities/helpers/dispatch-to-stream';
+import { sendChange } from '#/modules/entities/helpers/send-to-stream';
 import { bundleChange, closeChangeBundles } from '#/modules/entities/stream/change-bundles';
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
 
@@ -9,7 +9,7 @@ vi.mock('shared', async (importOriginal) => {
   const productBindings = [{ boundProductType: 'attachment', hostProductType: 'bundle', column: 'bundleId' }];
   return { ...shared, isBoundRow: (entityType: string, row: Record<string, unknown>) => shared.isBoundRow(entityType, row, productBindings) };
 });
-vi.mock('#/modules/entities/helpers/dispatch-to-stream', () => ({ dispatchChange: vi.fn(async () => {}), dispatchMoveOuts: vi.fn(async () => {}) }));
+vi.mock('#/modules/entities/helpers/send-to-stream', () => ({ sendChange: vi.fn(async () => {}), sendMoveOuts: vi.fn(async () => {}) }));
 
 /** A soft delete as the bus delivers it; cast: the event holds only the fields the bundler reads. */
 const deleteEvent = (organizationId: string, rows: Record<string, unknown>[]) =>
@@ -30,9 +30,9 @@ describe('a bound row on the stream', () => {
     const unbound = { id: 'att-unbound', organizationId: 'org-2', bundleId: null, deletedAt: '2026-12-01T00:00:00.000Z' };
 
     await bundleChange(deleteEvent('org-1', [bound]));
-    expect(dispatchChange).not.toHaveBeenCalled();
+    expect(sendChange).not.toHaveBeenCalled();
 
     await bundleChange(deleteEvent('org-2', [{ ...bound, organizationId: 'org-2' }, unbound]));
-    expect(vi.mocked(dispatchChange).mock.calls.map(([event]) => event.rows.map(({ rowData }) => rowData.id))).toEqual([['att-unbound']]);
+    expect(vi.mocked(sendChange).mock.calls.map(([event]) => event.rows.map(({ rowData }) => rowData.id))).toEqual([['att-unbound']]);
   });
 });

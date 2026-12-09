@@ -36,7 +36,7 @@ interface PulledYjsDocument {
 
 /**
  * Answers a client that cannot reach the relay with what its document lacks; a document never opened is seeded first.
- * Appends and stamps nothing: the relay's sweep still sees a document edited over HTTP alone as one no session holds.
+ * Appends and stamps nothing: the relay's sweep still sees a document edited over HTTP alone as one no collab session holds.
  * @throws AppError 403 or 404 from `authorizeYjsEditor`, or 404 when the entity was deleted before the seed.
  * @throws AppError 400 for a state vector Yjs cannot decode.
  */

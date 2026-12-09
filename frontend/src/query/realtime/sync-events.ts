@@ -43,12 +43,12 @@ function createEmitter<T>(name: string) {
   return { publish, subscribe };
 }
 
-const changeEvent = createEmitter<AnnouncedChange>('AnnouncedChange');
+const tableChange = createEmitter<AnnouncedChange>('AnnouncedChange');
 const syncedRows = createEmitter<SyncedRows>('SyncedRows');
 
 /** Fires for each row a change frame names, before any tier decision, muted and hidden channels included. */
-export const onChangeEvent = changeEvent.subscribe;
-export const publishChangeEvent = changeEvent.publish;
+export const onChangeEvent = tableChange.subscribe;
+export const publishChangeEvent = tableChange.publish;
 
 /** Fires with the rows of each fetched range; a muted scope's announced ranges arrive when it is opened. */
 export const onSyncedRows = syncedRows.subscribe;

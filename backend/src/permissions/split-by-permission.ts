@@ -9,7 +9,7 @@ import { findBoundHosts, lockBoundHostsOf } from '#/permissions/bound-hosts';
 
 /**
  * Splits `ids` into `allowedIds` and `refusedIds`: the batch twin of `getValidProduct` and `getValidChannel`.
- * Rejects an id whose row is missing, outside the request's tenant or organization, unreadable, refused `action`, or
+ * Refuses an id whose row is missing, outside the request's tenant or organization, unreadable, denied `action`, or
  * closed to `action` by an archived channel. The answer never tells these apart: `refusedIds` keeps the request order.
  * @throws AppError 403 if no entities are allowed.
  */

@@ -314,8 +314,8 @@ A channel's tabs ask the same question before a tab loads: `guardNavTabs` sends 
 | Guard chain | [Guards](#guards) | Who acts, and whether they are in the tenant and the organization. Never consults the policy matrix. | 4xx before the handler ([Refusals](#refusals)) |
 | Single row | `getValidProduct`, `getValidChannel` | Loads the row, checks it is in the request's tenant and organization, runs the permission engine | 404 for a row the caller may not read, 403 for a denied action on one it reads |
 | Create and move | `resolveRowHome` | No row exists in the home yet. The home channel is read as the caller's actor, past a key's access scopes, and the create check runs on the row as placed there | 404 for a home the caller may not read, 403 for a denied create in one it reads |
-| Bulk | `splitByPermission` | The single-row checks for every id | Rejected ids listed, a row a batch update's write refuses with 403 among them. 403 only when nothing is allowed |
-| Product list | `listedProductsWhere`, `ownDraftsWhere` | The engine's read grants as SQL, inside the request's tenant and organization and bound to no host ([The grants a list reads](#the-grants-a-list-reads)). Never loads rows to reject them | An empty list |
+| Bulk | `splitByPermission` | The single-row checks for every id | Refused ids listed, a row a batch update's write refuses with 403 among them. 403 only when nothing is allowed |
+| Product list | `listedProductsWhere`, `ownDraftsWhere` | The engine's read grants as SQL, inside the request's tenant and organization and bound to no host ([The grants a list reads](#the-grants-a-list-reads)). Never loads rows to filter them | An empty list |
 | Channel list | `readableChannelsWhere` | The engine's read grants as SQL, inside the request's tenant where it has one, published or a draft the caller reads | An empty list |
 | Rows of one host | `boundRowsWhere` | The host's single-row read, then the published rows bound to it | 404 for a host the caller may not read |
 | SSE dispatch | `accessDecisions` | One `checkAccessPerActor` per change or signal over the organization's subscribers | No frame. A change sent too wide leaks data because announced rows are fetchable |
@@ -362,7 +362,7 @@ The members an answer names beside its type, such as `resource`, are top-level m
 | --- | --- | --- |
 | The tenant: missing, inactive, none of the actor's, or not an API key's tenant | 403 `forbidden`, `resource: 'tenant'` | A tenant id is no secret: every member knows it, and the one answer only says "not yours" |
 | Anything under a tenant the caller may not read, missing and unreadable alike: an organization the tenant does not hold, a channel or product, a home channel named in a list query or a create, an invitation | 404 `not_found` with `entityType` | A 403 would confirm the id. A key or token without the scope of a type the route reaches beyond its own reads it as missing too, except the home a create names |
-| An action denied on a row the caller reads, a create the placement denies, or a bulk call where nothing is allowed | 403 `forbidden`, `entityType` | The caller already knows the row |
+| An action denied on a row the caller reads, a create its home denies, or a bulk call where nothing is allowed | 403 `forbidden`, `entityType` | The caller already knows the row |
 | A key or token whose scopes cover none of those the route declares | 403 `forbidden`, `reason: 'insufficient_scope'`, `scope` | The answer confirms no id: the refusal comes before any row is read |
 | A channel's members or invitations, or an invite, for a caller whose roles do not read that channel's people | 403 `forbidden`, `entityType: 'user'` | The caller reads the channel: the answer names what it may not read |
 | A write in an archived channel, or into one | 403 `channel_archived` with `entityType` | The caller reads the channel, so the answer names the state that refuses, not the id |

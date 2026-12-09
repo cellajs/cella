@@ -13,7 +13,7 @@ const refuseMany = (refusalState: RefusalState, ids: string[], reason: string): 
   };
 };
 
-/** Keeps the items `accepts` accepts and rejects the rest under `reason`. */
+/** Keeps the items `accepts` accepts and refuses the rest under `reason`. */
 export const filterWithRefusal = <T extends { id: string }>(
   items: T[],
   accepts: (item: T) => boolean,
@@ -30,7 +30,7 @@ export const filterWithRefusal = <T extends { id: string }>(
   return { items: passed, refusalState: refuseMany(refusalState, refusedIds, reason) };
 };
 
-/** Takes the first `restriction` items and rejects the rest; a restriction below zero takes none. */
+/** Takes the first `restriction` items and refuses the rest; a restriction below zero takes none. */
 export const takeWithRestriction = <T extends { id: string }>(
   items: T[],
   restriction: number,

@@ -13,10 +13,10 @@ import { safeEqual } from '#/utils/safe-equal';
 export const readOAuthCookie = (ctx: Context<Env>, state: string): RoundTrip | null => {
   if (!state) return null;
 
-  const payload = readJsonCookie(ctx, 'oauth-state', roundTripSchema);
-  if (!payload || !safeEqual(payload.state, state)) return null;
+  const roundTrip = readJsonCookie(ctx, 'oauth-state', roundTripSchema);
+  if (!roundTrip || !safeEqual(roundTrip.state, state)) return null;
 
   deleteAuthCookie(ctx, 'oauth-state');
-  if (payload.kind === 'connect') ctx.set('errorPagePath', '/account');
-  return payload;
+  if (roundTrip.kind === 'connect') ctx.set('errorPagePath', '/account');
+  return roundTrip;
 };

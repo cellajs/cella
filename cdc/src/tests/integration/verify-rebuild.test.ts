@@ -11,14 +11,14 @@ import { type SyncCorrection, syncIncidentsTable, syncStateTable } from '#/modul
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { mockOrganization } from '#/modules/organization/organization-mocks';
 import { cdcPublicationName, cdcSlotName, resourceLimits } from '../../constants';
+import { metrics } from '../../lib/cdc-metrics';
 import { cdcDb } from '../../lib/db';
+import { fence } from '../../lib/fence';
+import { replicationState } from '../../lib/replication-state';
+import { walLevelProblem } from '../../lib/setup-check';
 import { gradeHealth } from '../../network/health';
 import { provisionReplicationSlot, settleLostCases } from '../../pipeline/replication';
 import { answerBooksRequests, readSyncState, rebuildBooks, startBooksSchedule, stopBooksSchedule, verifyBooks } from '../../pipeline/verify';
-import { metrics } from '../../services/cdc-metrics';
-import { fence } from '../../services/fence';
-import { replicationState } from '../../services/replication-state';
-import { walLevelProblem } from '../../services/setup-check';
 import { type AttachmentHome, type CdcPipelineHarness, seedAttachmentHome, startCdcPipeline, waitFor } from './pipeline-harness';
 
 const wsPort = Number(new URL(process.env.BACKEND_INTERNAL_URL ?? 'http://127.0.0.1:4788').port || 4788);
@@ -297,9 +297,9 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
   });
 
   describe('rebuild', () => {
-    it('must not count a row twice when the books are rebuilt while the worker reads and rows are written', async () => {
+    it('must not count a row twice when the books are rebuilt while CDC reads and rows are written', async () => {
       await readingWithNoFence();
-      const service = replicationState.service;
+      const replicationClient = replicationState.client;
       // Rows arrive faster than a flush records them: a flush is in flight whenever the rebuild starts.
       const written: string[] = [];
 
@@ -312,7 +312,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       expect((await counts())['e:c:attachment']).toBe(await liveAttachments());
       expect((await counts()).sequence).toBe(await highestSeq());
       // The rebuild ran beside the same subscription, which still reads.
-      expect(replicationState.service).toBe(service);
+      expect(replicationState.client).toBe(replicationClient);
       expect(await verifyBooks()).toEqual([]);
     }, 120_000);
 
@@ -369,7 +369,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       expect(await rebuildsSince(since)).toEqual(['requested']);
     }, 60_000);
 
-    it('rebuilds again at its start when the worker ended inside the fence of a rebuild', async () => {
+    it('rebuilds again at its start when CDC ended inside the fence of a rebuild', async () => {
       await readingWithNoFence();
       await stopReading();
       // Committed and still ahead in the stream: the rebuild's recount sees them, and its fence leaves them out.
@@ -480,7 +480,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       expect(await rebuildsSince(since)).toEqual([]);
     }, 60_000);
 
-    it('must not give up the backlog of a worker stuck on a change: it keeps its position, reports unhealthy and reads the backlog once the change passes', async () => {
+    it('must not give up the backlog of a CDC process stuck on a change: it keeps its position, reports unhealthy and reads the backlog once the change passes', async () => {
       await readingWithNoFence();
       await stopReading();
       const backlog = await insertAttachments(2);
@@ -501,10 +501,10 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       // The change passes: the slot still holds the backlog, and the first acknowledgement ends the failure.
       await readAgain();
       await recorded(backlog);
-      await waitFor(() => replicationState.failure === null, 10_000, 'the failure behind the worker');
+      await waitFor(() => replicationState.failure === null, 10_000, 'the failure behind CDC');
     }, 90_000);
 
-    it('drops the slot of a worker stuck on a change once the WAL reaches its bound, and rebuilds the books as for a lost slot', async () => {
+    it('drops the slot of a CDC process stuck on a change once the WAL reaches its bound, and rebuilds the books as for a lost slot', async () => {
       await readingWithNoFence();
       await stopReading();
       const backlog = await insertAttachments(2);
@@ -516,7 +516,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
         await settleLostCases(true);
       });
 
-      // The incident keeps the failure: where the worker stood, and why.
+      // The incident keeps the failure: where CDC stood, and why.
       const [incident, ...others] = await incidentsSince(since);
       expect(others).toEqual([]);
       expect(incident).toMatchObject({ reason: 'lost_slot', positionFrom: '0/AB', error: refused.message });
@@ -539,7 +539,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       await stopReading();
       await cdcDb.execute(sql`SELECT pg_drop_replication_slot(${cdcSlotName})`);
 
-      // Asked for before the slot exists: a worker that dies right after making it finds the request.
+      // Asked for before the slot exists: a CDC process that dies right after making it finds the request.
       expect(await provisionReplicationSlot()).toBe('created');
       expect(await findBooksRequest(cdcDb)).toBe('rebuild');
 
@@ -568,7 +568,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
     }, 60_000);
   });
 
-  describe('requests, answered while the worker reads', () => {
+  describe('requests, answered while CDC reads', () => {
     it('verifies when asked through the sync state, as `pnpm sync:verify` does', async () => {
       await readingWithNoFence();
       const before = await dbNow();
@@ -606,7 +606,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
 
     it('rebuilds when asked through the sync state, as `pnpm sync:rebuild` does, and must not end the subscription for it', async () => {
       await readingWithNoFence();
-      const service = replicationState.service;
+      const replicationClient = replicationState.client;
       const since = await requestBooks(cdcDb, 'rebuild');
 
       await answerBooksRequests();
@@ -614,7 +614,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       expect(await awaitBooksAnswer(cdcDb, 'rebuild', since, 5)).toEqual({ answered: true, differences: [], generation: await generation() });
       expect(await rebuildsSince(since)).toEqual(['requested']);
       expect(await findBooksRequest(cdcDb)).toBeNull();
-      expect(replicationState.service).toBe(service);
+      expect(replicationState.client).toBe(replicationClient);
       expect(replicationState.subscribed).toBe(true);
       await fencePassed();
       expect(await verifyBooks()).toEqual([]);
@@ -644,7 +644,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       expect(await findBooksRequest(cdcDb)).toBeNull();
     }, 60_000);
 
-    it('must not skip the daily verify on a day the worker could not read at its hour', async () => {
+    it('must not skip the daily verify on a day CDC could not read at its hour', async () => {
       await readingWithNoFence();
       await stopReading();
       const since = await dbNow();
@@ -716,7 +716,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       await clearBooksRequest(cdcDb, 'verify');
     }, 60_000);
 
-    it('takes a request back that no worker answered in time', async () => {
+    it('takes a request back that no CDC process answered in time', async () => {
       await stopReading();
       const since = await requestBooks(cdcDb, 'verify');
 

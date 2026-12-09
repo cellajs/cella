@@ -99,7 +99,7 @@ export const meRoutes = createXRoutes(['me', 'cella'], {
     xRateLimiter: [uploadTokenLimiter],
     summary: 'Get upload token',
     description:
-      "Generates and returns an upload token for uploading files or images, scoped to the current user and organization. The upload template decides the bucket: avatars, covers and newsletter images are public, attachments private. An attachment token needs an organization the user may create attachments in, and is refused at its tenant's attachment quota before any file is stored. Only a system admin gets a newsletter image token.",
+      "Generates and returns an upload token for uploading files or images, for the current user and organization. The upload template decides the bucket: avatars, covers and newsletter images are public, attachments private. An attachment token needs an organization the user may create attachments in, and is refused at its tenant's attachment quota before any file is stored. Only a system admin gets a newsletter image token.",
     request: { query: uploadTokenQuerySchema },
     responses: {
       200: json(
@@ -135,7 +135,7 @@ export const meRoutes = createXRoutes(['me', 'cella'], {
     xGuard: [userGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Revoke connected app',
-    description: 'Revokes a consent: the grant and every token issued under it are deleted.',
+    description: 'Revokes a consent and deletes every token issued under it.',
     request: { params: connectedAppParamSchema },
     responses: { 204: { description: 'Consent revoked' }, ...errors(404) },
   }),

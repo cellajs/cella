@@ -14,7 +14,7 @@ const stripColumnLength = 10_000;
 
 /**
  * The audited columns of a tracked table.
- * @throws For an entry on a product table, a column the table lacks, or a secret column: the worker does not start.
+ * @throws For an entry on a product table, a column the table lacks, or a secret column: CDC does not start.
  */
 function auditedColumnsOf(type: string, tableName: string, columnKeys: string[]): readonly string[] {
   const declared: readonly string[] = (auditedColumns as Record<string, readonly string[]>)[tableName] ?? [];
@@ -44,7 +44,7 @@ function buildTableRegistry(): Map<string, TableMeta> {
     const audited = auditedColumnsOf(meta.type, tableName, [...columnNameMap.values()]);
     registry.set(tableName, { ...meta, columnNameMap, strippedKeys, auditedColumns: audited });
   }
-  // An entry naming no tracked table would record nothing: the worker does not start either.
+  // An entry naming no tracked table would record nothing: CDC does not start either.
   for (const tableName of Object.keys(auditedColumns)) {
     if (!registry.has(tableName)) throw new Error(`auditedColumns: ${tableName} is no tracked table`);
   }

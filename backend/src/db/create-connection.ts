@@ -13,7 +13,7 @@ import { appConfig } from 'shared';
 import { verifiedPostgresConnection } from 'shared/service/postgres-tls';
 import { DriverClient, type DriverClientConfig } from '#/db/driver-client';
 
-// No `#/env` import and no pool opened at module load, so the cdc and yjs workers can import this.
+// CDC and the Yjs relay import this: it imports no `#/env` and opens no pool at module load.
 
 /** A drizzle client on a node-postgres pool. */
 export type DB = NodePgDatabase & { $client: NodePgClient };

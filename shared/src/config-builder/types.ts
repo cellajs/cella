@@ -126,11 +126,11 @@ export interface DemoConfig {
 export interface AppServiceConfig {
   enabled: boolean;
   port: number;
-  /** A second listener only the private network reaches: on the backend, CDC and the Yjs relay dial it. */
+  /** A second listener only the private network reaches: on the API, CDC and the Yjs relay dial it. */
   internalPort?: number;
 }
 
-/** A worker of the backend's bundle that the app runs (`appBackendServices`). */
+/** A service of the backend's bundle that the app runs (`appBackendServices`). */
 export interface AppBackendService {
   /** The path it serves under the origin; absent when it serves only its health check. */
   path?: `/${string}`;
@@ -257,7 +257,7 @@ export interface BrandOutput {
   mail: ThemeEmailConfig;
   /** The colors a user picks from for `--brand`, by name; empty offers none. */
   themes: Readonly<Record<string, string>>;
-  /** Startup banner in the browser console and the API log, one string per line; empty prints none. */
+  /** Boot banner in the browser console and the API log, one string per line; empty prints none. */
   asciiArt: readonly string[];
   manifestIcons: readonly ManifestIcon[];
 }
@@ -353,17 +353,17 @@ const singletonSlots = ['account.settings', 'account.preferences', 'home.section
 
 export type SingletonSlot = (typeof singletonSlots)[number];
 
-/** A channel's own placement surfaces; the only ones a channel row can store an arrangement for. */
+/** A channel's own slots; the only ones a channel row can store an arrangement for. */
 export type ChannelSlotOf<C extends string> = `${C}.settings` | `${C}.tabs`;
 
-/** Every placement surface of an app whose channel types are `C`. */
+/** Every slot of an app whose channel types are `C`. */
 export type SlotOf<C extends string> = ChannelSlotOf<C> | SingletonSlot;
 
-/** A surface's arrangement by placement id; a misspelled or renamed id is skipped and leaves its placement in view. */
-export interface SurfaceArrangement {
+/** A slot's arrangement by placement id; a misspelled or renamed id is skipped and leaves its placement in view. */
+export interface SlotArrangement {
   /** Shown first, in this sequence; the other placements follow in their declared `order`. */
   readonly order?: readonly string[];
-  /** Left off the surface, `locked` ones included. */
+  /** Left off the slot, `locked` ones included. */
   readonly hidden?: readonly string[];
 }
 
@@ -410,7 +410,7 @@ export interface RequiredConfig<T extends ConfigStringArrays = ConfigStringArray
   productBindings?: readonly ProductBinding<T['productEntityTypes'][number] & string>[];
   menuStructure: readonly MenuStructureItem<T['channelEntityTypes'][number] & string>[];
   navigation: NavigationConfig<T['channelEntityTypes'][number] & string>;
-  surfaces: Partial<Record<SlotOf<T['channelEntityTypes'][number] & string>, SurfaceArrangement>>;
+  arrangements: Partial<Record<SlotOf<T['channelEntityTypes'][number] & string>, SlotArrangement>>;
   attachmentUploadTargets: readonly (T['channelEntityTypes'][number] & string)[];
   memberCountProductTypes: readonly (T['productEntityTypes'][number] & string)[];
   /** Product types the app does not offer: a route that names one in `xEnabledBy` answers 404. */

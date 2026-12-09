@@ -16,7 +16,7 @@ const manifest = (): BundleManifest => ({
     { entityType: 'attachment', version: 1, count: 2, data: ['data/attachment.jsonl'] },
     { entityType: 'task', version: 1, count: 90_000, data: ['data/task-1.jsonl', 'data/task-2.jsonl'], failedRows: 1 },
   ],
-  skipped: [{ entityType: 'label', reason: 'forbidden' }],
+  typesLeftOut: [{ entityType: 'label', reason: 'forbidden' }],
   fileList: bundleFileListPath,
   fileCount: 2,
   volumeCount: 1,

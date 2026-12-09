@@ -9,7 +9,7 @@ import type { BundleScope, BundleVolumeState } from '#/modules/bundle/bundle-sch
 
 const bundleStatuses = ['draft', 'building', 'ready', 'failed'] as const;
 
-/** `starting` while a start holds the claim and creates the packing job; a second start meanwhile is refused. */
+/** `starting` while a start holds the claim and creates the Assembly; a second start meanwhile is refused. */
 export const bundleVolumeStates = ['pending', 'starting', 'uploading', 'stored', 'failed'] as const;
 
 /** Why a volume failed; the bundle keeps the failure of its first volume that failed. */
@@ -26,7 +26,7 @@ export const pendingVolume: BundleVolumeState = {
   startedAt: null,
 };
 
-/** One volume's packing job, never served: whoever holds its status URL reads every signed file link. */
+/** One volume's Assembly, never served: whoever holds its status URL reads every signed file URL. */
 export interface BundleAssembly {
   /** `hashToken` of the token in the volume's callback URL. */
   tokenHash: string;

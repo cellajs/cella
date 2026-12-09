@@ -11,7 +11,7 @@ vi.mock('#/modules/auth/core/devices/operations/record-device', () => ({
 
 afterEach(async () => await clearDatabase());
 
-describe('sign-in when device enrollment fails', () => {
+describe('sign-in when recording the device fails', () => {
   it('still creates the session and reports no new device', async () => {
     const user = await createTestUser(signUpUser.email);
     const context = {

@@ -69,10 +69,10 @@ export const timeZoneSchema = z
 
 export const tenantOnlyParamSchema = z.object({ tenantId: validIdSchema });
 
-/** Tenant- and organization-scoped params, for RLS-enabled routes. */
+/** Tenant and organization params, for RLS-enabled routes. */
 export const tenantOrgParamSchema = z.object({ tenantId: validIdSchema, organizationId: validIdSchema });
 
-/** The path of one user, across tenants: a relatability check or system admin access decides. */
+/** The path of one user, across tenants: a check that the caller sees the user or system admin access decides. */
 export const userIdParamSchema = z.object({ userId: validIdSchema });
 
 /** A channel entity by type and id. */

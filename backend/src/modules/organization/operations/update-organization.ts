@@ -36,8 +36,8 @@ export async function updateOrganizationOp(ctx: ActorContext, id: string, rawInp
 
       const { slug } = input;
       if (slug && slug !== organization.slug) {
-        const slugAvailable = await checkSlugAvailable(txCtx, slug, { entityType: 'organization', tenantId: organization.tenantId });
-        if (!slugAvailable) throw new AppError(409, 'slug_exists', 'warn', { entityType: 'organization', meta: { slug } });
+        const isFree = await checkSlugAvailable(txCtx, slug, { entityType: 'organization', tenantId: organization.tenantId });
+        if (!isFree) throw new AppError(409, 'slug_exists', 'warn', { entityType: 'organization', meta: { slug } });
       }
 
       // A row already inconsistent stays saveable while neither field is sent.

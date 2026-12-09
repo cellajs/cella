@@ -8,7 +8,7 @@ import { type UserModel, usersTable } from '#/modules/user/user-db';
 import { userBaseSchema } from '#/schemas/user-schema-base';
 import { pick } from '#/utils/pick';
 
-/** User with the activity times its `actors` row holds and its userFlags merged with the defaults. */
+/** User with the actor times its `actors` row holds and its userFlags merged with the defaults. */
 export type UserWithActorTimes = UserModel & { userFlags: UserFlags; lastSeenAt: string | null; lastSignInAt: string | null };
 
 /** User as the API serves it: the proven address or null, `isAnonymous`, and no `updatedBy`. */

@@ -25,7 +25,7 @@ export const auditOnlyColumns = {
   details: true,
 } as const;
 
-/** An activity row as the CDC worker sends it to the API: a row change, never a security event. */
+/** An activity row as CDC sends it to the API: a row change, never a security event. */
 export const activitySchema = z.object({
   ...createSelectSchema(activitiesTable).omit(auditOnlyColumns).shape,
   // Explicit enum and jsonb schemas type the parse of messages from CDC.

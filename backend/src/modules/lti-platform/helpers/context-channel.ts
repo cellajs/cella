@@ -36,7 +36,7 @@ export const ltiTabRefusals = [
 
 /**
  * Why a tab does not open now, or null when it opens.
- * No closure is stored: a tab closed by a disabled LTI tool, a withdrawn type or an archive reopens once undone.
+ * No refusal is stored: a tab closed by a disabled LTI tool, a withdrawn type or an archive reopens once undone.
  */
 export const ltiTabRefusal = ({ link, account, installation, archivedChannelIds }: LtiTabFacts): (typeof ltiTabRefusals)[number] | null => {
   if (!link.enabled) return 'lti_tab_switched_off';
@@ -48,9 +48,9 @@ export const ltiTabRefusal = ({ link, account, installation, archivedChannelIds 
 
 /**
  * Refuses a tab that does not open, with its channel's type.
- * @throws AppError 403 `lti_tab_channel_archived`, 409 with any other closure.
+ * @throws AppError 403 `lti_tab_channel_archived`, 409 with any other refusal.
  */
 export const requireLtiTabOpens = (facts: LtiTabFacts, meta: Record<string, string>) => {
-  const closure = ltiTabRefusal(facts);
-  if (closure) throw new AppError(closure === 'lti_tab_channel_archived' ? 403 : 409, closure, 'warn', { entityType: facts.link.channelType, meta });
+  const refusal = ltiTabRefusal(facts);
+  if (refusal) throw new AppError(refusal === 'lti_tab_channel_archived' ? 403 : 409, refusal, 'warn', { entityType: facts.link.channelType, meta });
 };

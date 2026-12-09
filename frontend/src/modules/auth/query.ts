@@ -22,8 +22,8 @@ type TokenKind = GetRedeemedLinkData['path']['kind'];
 const authKeys = {
   health: ['auth', 'health'] as const,
   token: (kind: TokenKind, tokenId?: string) => ['auth', 'token', kind, tokenId] as const,
-  pendingMagicLink: ['auth', 'magic', 'pending'] as const,
-  pendingMfa: ['auth', 'mfa', 'pending'] as const,
+  heldMagicLink: ['auth', 'magic', 'held'] as const,
+  mfaChallenge: ['auth', 'mfa', 'challenge'] as const,
   ssoEntry: (connectionId?: string) => ['auth', 'sso-entry', connectionId] as const,
   consent: { details: (uid: string) => ['auth', 'consent', uid] as const, decide: ['auth', 'consent', 'decide'] as const },
   redeemLink: ['auth', 'redeem-link'] as const,
@@ -44,7 +44,7 @@ export const authHealthQueryOptions = queryOptions({
 });
 
 /** Never persisted: the token may name another address than the one signed in here. */
-export const tokenDataQueryOptions = (kind: TokenKind, tokenId?: string) =>
+export const redeemedLinkQueryOptions = (kind: TokenKind, tokenId?: string) =>
   queryOptions({
     queryKey: authKeys.token(kind, tokenId),
     queryFn: tokenId ? ({ signal }) => getRedeemedLink({ path: { kind, id: tokenId }, signal }) : skipToken,
@@ -52,16 +52,16 @@ export const tokenDataQueryOptions = (kind: TokenKind, tokenId?: string) =>
     meta: { persist: false },
   });
 
-/** Never persisted: the pending link may sign in to another account than the one signed in here. */
-export const pendingMagicLinkQueryOptions = queryOptions({
-  queryKey: authKeys.pendingMagicLink,
+/** Never persisted: the held link may sign in to another account than the one signed in here. */
+export const heldMagicLinkQueryOptions = queryOptions({
+  queryKey: authKeys.heldMagicLink,
   queryFn: ({ signal }) => getHeldMagicLink({ signal }),
   meta: { persist: false, suppressGlobalErrorToast: isNotRateLimit },
 });
 
 /** The MFA route refetches this per visit and redirects when no challenge is pending, hence no toast. */
-export const pendingMfaQueryOptions = queryOptions({
-  queryKey: authKeys.pendingMfa,
+export const mfaChallengeQueryOptions = queryOptions({
+  queryKey: authKeys.mfaChallenge,
   queryFn: ({ signal }) => getMfaChallenge({ signal }),
   staleTime: Number.POSITIVE_INFINITY,
   meta: { persist: false, suppressGlobalErrorToast: true },

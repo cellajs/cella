@@ -10,13 +10,13 @@ import { answerBooksRequest, findBooksRequest, requestBooks } from '#/modules/en
 import { type SyncCorrection, type SyncFence, syncIncidentsTable, syncStateId, syncStateTable } from '#/modules/entities/sync-state-db';
 import { resourceLimits } from '../constants';
 import { cdcDb, type Executor } from '../lib/db';
+import { fence, fenceMarkerPrefix } from '../lib/fence';
 import { log } from '../lib/pino';
-import { pushHealth } from '../network/health-reporter';
-import { fence, fenceMarkerPrefix } from '../services/fence';
-import { replicationState } from '../services/replication-state';
-import { replicationStatus } from '../services/replication-status';
+import { replicationState } from '../lib/replication-state';
+import { replicationStatus } from '../lib/replication-status';
+import { sendHealthReport } from '../network/health-reporter';
 import type { CounterDeltas } from '../types';
-import { runBetweenFlushes } from './handle-message';
+import { runBetweenFlushes } from './collect-message';
 
 const { countTimeoutMs, verifyTimeoutMs, verifyRetryMs, verifyHourUtc, requestPollMs } = resourceLimits.books;
 
@@ -90,7 +90,7 @@ const isExpectedRebuild = (reason: IncidentReason, details: IncidentDetails): bo
 /** Runs after the rebuild commits: health carries the new generation to the API at once. */
 function reportRebuild(reason: IncidentReason, generation: number, details: IncidentDetails): void {
   replicationState.generation = generation;
-  pushHealth();
+  sendHealthReport();
   log[isExpectedRebuild(reason, details) ? 'info' : 'error']('Sync books rebuilt from the tables: clients refetch', {
     reason,
     generation,

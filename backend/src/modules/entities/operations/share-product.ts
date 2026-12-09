@@ -46,7 +46,7 @@ const shareStx = (stx: Pick<StxBase, 'mutationId' | 'sourceId'> | undefined): St
 
 const textOrNull = (value: unknown): string | null => (typeof value === 'string' ? value : null);
 
-/** The stored share of a row the caller holds locked, its code and sharer included, which no served read carries. */
+/** The stored share of a row the enclosing transaction holds locked, its code and sharer included, which no served read carries. */
 const storedShare = async (txCtx: ActorContext, table: ShareTable, id: string) => {
   const [stored] = await txCtx.var.db
     .select({ shareCode: table.shareCode, sharedBy: table.sharedBy, shareEndsAt: table.shareEndsAt })

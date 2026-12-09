@@ -108,7 +108,7 @@ describe('getPresignedUrlsOp: fail-closed batch signing', () => {
     expect(res.refusedIds).toEqual(['att-b', 'att-missing']);
   });
 
-  it('rejects a whole id when a requested variant names storage outside its organization, never signing it', async () => {
+  it('refuses a whole id when a requested variant names storage outside its organization, never signing it', async () => {
     const planted = { ...attachmentB, keys: { original: attachmentB.keys.original, preview: 'org-2/user-9/secret.jpg' } };
     const foreignBucket = { ...attachmentA, id: 'att-c', bucketName: 'another-apps-bucket' };
     allow([attachmentA, planted, foreignBucket]);
@@ -127,7 +127,7 @@ describe('getPresignedUrlsOp: fail-closed batch signing', () => {
     expect(res.refusedIds).toEqual(['att-b', 'att-c']);
   });
 
-  it('succeeds with empty data when every item is rejected', async () => {
+  it('succeeds with empty data when every item is refused', async () => {
     allow([]);
 
     const res = await getPresignedUrlsOp(ctx, { items: [{ attachmentId: 'att-missing', variant: 'original' }] });

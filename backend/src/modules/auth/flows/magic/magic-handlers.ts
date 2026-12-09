@@ -43,10 +43,10 @@ app.openapi(authMagicLinkRoutes.confirmMagicLink, async (ctx) => {
 
   const followed = await findFollowedInvitation(ctx);
   // Redeemed like opening the link in its own browser, including the refusal while signed in as someone else.
-  const tokenRecord = await redeemToken(ctx, { kind: 'magic', rawToken, resolveAccount: resolveMagicLinkAccount });
-  deleteAuthCookie(ctx, 'magic-pending');
+  const token = await redeemToken(ctx, { kind: 'magic', rawToken, resolveAccount: resolveMagicLinkAccount });
+  deleteAuthCookie(ctx, 'magic-held');
 
-  return signInWithMagicLink(ctx, tokenRecord, followed);
+  return signInWithMagicLink(ctx, token, followed);
 });
 
 export const authMagicLinkHandlers = app;

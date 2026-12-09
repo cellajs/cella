@@ -42,7 +42,7 @@ interface AuthorizeYjsEditorOpts {
 }
 
 /**
- * Returns the document scope of an entity the caller may collaboratively edit, read from the row and never the request.
+ * Returns the document reference of an entity the caller may collaboratively edit, read from the row and never the request.
  * @throws AppError 404 for a missing or soft-deleted row, or a row outside the request's tenant and organization.
  * @throws AppError 403 for a row the caller may read but not update, or one its module's `yjsEditable` closes.
  * @throws AppError 403 for a system admin whose memberships do not grant update: the relay has no admin bypass either.

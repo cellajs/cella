@@ -12,24 +12,24 @@ import { findUserById } from '#/modules/user/user-queries';
 type RedeemedLink = z.infer<typeof redeemedLinkSchema>;
 
 /** What a validated single-use token stands for, including an invitation's sender, channel and role. */
-export async function getRedeemedLinkOp(ctx: DbContext, tokenRecord: TokenModel): Promise<RedeemedLink> {
+export async function getRedeemedLinkOp(ctx: DbContext, token: TokenModel): Promise<RedeemedLink> {
   // An absent id is left out of the answer: JSON drops an undefined field.
-  const tokenData: RedeemedLink = {
-    email: tokenRecord.email,
-    userId: tokenRecord.userId ?? undefined,
-    invitationId: tokenRecord.invitationId ?? undefined,
+  const link: RedeemedLink = {
+    email: token.email,
+    userId: token.userId ?? undefined,
+    invitationId: token.invitationId ?? undefined,
   };
 
-  if (tokenRecord.kind === 'invitation' && tokenRecord.createdBy) {
-    const sender = await findUserById(ctx, { id: tokenRecord.createdBy });
-    if (sender) tokenData.inviterName = sender.name;
+  if (token.kind === 'invitation' && token.createdBy) {
+    const sender = await findUserById(ctx, { id: token.createdBy });
+    if (sender) link.inviterName = sender.name;
   }
 
-  if (!tokenRecord.invitationId) return tokenData;
+  if (!token.invitationId) return link;
 
-  const inactiveMembership = await findInvitationById(ctx, { id: tokenRecord.invitationId });
-  if (inactiveMembership) {
-    const { channelType, channelId, organizationId, tenantId } = inactiveMembership;
+  const invitation = await findInvitationById(ctx, { id: token.invitationId });
+  if (invitation) {
+    const { channelType, channelId, organizationId, tenantId } = invitation;
     const [entity, organization, connection] = await Promise.all([
       resolveEntity(ctx, { entityType: channelType, identifier: channelId, tenantId }),
       channelType === 'organization' ? null : resolveEntity(ctx, { entityType: 'organization', identifier: organizationId, tenantId }),
@@ -42,20 +42,20 @@ export async function getRedeemedLinkOp(ctx: DbContext, tokenRecord: TokenModel)
       isFederationKey(connection.federation) &&
       isFederationConfigured(connection.federation)
     ) {
-      tokenData.ssoConnectionId = connection.id;
+      link.ssoConnectionId = connection.id;
     }
     if (entity) {
-      tokenData.invitation = {
+      link.invitation = {
         channelType,
-        tenantId: inactiveMembership.tenantId,
+        tenantId: invitation.tenantId,
         organizationId,
         channelId,
         channelName: entity.name,
         organizationName: organization?.name,
-        role: inactiveMembership.role,
+        role: invitation.role,
       };
     }
   }
 
-  return tokenData;
+  return link;
 }

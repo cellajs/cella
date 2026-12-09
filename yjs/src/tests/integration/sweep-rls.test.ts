@@ -11,12 +11,12 @@ const entityType = appConfig.productEntityTypes[0];
 const tenants = { a: 'yjs-sweep-tenant-a', b: 'yjs-sweep-tenant-b' };
 const orgs = { a: '00000000-0000-4000-a000-000000000021', b: '00000000-0000-4000-a000-000000000022' };
 const docs = {
-  /** Unstamped for a day, with a log row as old: the log a crash left unwritten. */
+  /** Unstamped for a day, with a log row as old: the log a crash left unsaved. */
   staleA: '30000000-0000-4000-a000-000000000001',
   staleB: '30000000-0000-4000-a000-000000000002',
   /** Stamped just now, with an old log row: a live session that has not compacted yet. */
   freshA: '30000000-0000-4000-a000-000000000003',
-  /** Old session row, but a log row younger than the grace period: a live session on another relay generation. */
+  /** Old session row, but a log row younger than the grace period: a live session on another relay. */
   liveLogA: '30000000-0000-4000-a000-000000000004',
   /** Unstamped for a day with nothing logged: a document at rest, its base outliving its sessions. */
   idleA: '30000000-0000-4000-a000-000000000005',
@@ -64,9 +64,9 @@ describe('startup sweep under RLS (yjs_role)', () => {
     await admin.end();
   });
 
-  it('lists documents with an unwritten log from every tenant through tenant-scoped reads, skipping stamped rows, live logs and rows with nothing logged', async () => {
-    const stale = await findOrphanedLogs(60_000);
-    const ours = stale.filter((doc) => Object.values(tenants).includes(doc.tenantId));
+  it('lists documents with an unsaved log from every tenant through tenant-scoped reads, skipping stamped rows, live logs and rows with nothing logged', async () => {
+    const orphaned = await findOrphanedLogs(60_000);
+    const ours = orphaned.filter((doc) => Object.values(tenants).includes(doc.tenantId));
     expect(ours.map((doc) => doc.entityId).sort()).toEqual([docs.staleA, docs.staleB].sort());
     expect(ours.find((doc) => doc.entityId === docs.staleB)?.organizationId).toBe(orgs.b);
   });

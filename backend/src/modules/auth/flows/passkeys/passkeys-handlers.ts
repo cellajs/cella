@@ -69,18 +69,18 @@ app.openapi(authPasskeysRoutes.deletePasskey, async (ctx) => {
 });
 
 app.openapi(authPasskeysRoutes.generatePasskeyChallenge, async (ctx) => {
-  const { kind } = ctx.req.valid('json');
+  const { purpose } = ctx.req.valid('json');
 
   // A sign-in challenge names no account: the account comes from the passkey the browser picks.
-  const user = kind === 'mfa' ? (await readMfaChallenge(ctx)).user : kind === 'registration' ? (await findSession(ctx))?.user : undefined;
+  const user = purpose === 'mfa' ? (await readMfaChallenge(ctx)).user : purpose === 'registration' ? (await findSession(ctx))?.user : undefined;
 
-  return ctx.json(await issuePasskeyChallenge(ctx, { purpose: kind, userId: user?.id }), 200);
+  return ctx.json(await issuePasskeyChallenge(ctx, { purpose, userId: user?.id }), 200);
 });
 
 app.openapi(authPasskeysRoutes.signInWithPasskey, async (ctx) => {
-  const { kind, assertion } = ctx.req.valid('json');
+  const { purpose, assertion } = ctx.req.valid('json');
 
-  if (kind === 'mfa') {
+  if (purpose === 'mfa') {
     await completeMfaChallenge(ctx, { strategy: 'passkey', assertion });
     return ctx.body(null, 204);
   }

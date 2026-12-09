@@ -50,9 +50,9 @@ vi.mock('#/modules/yjs/yjs-queries', async (importOriginal) => {
   };
 });
 
-const { onLogNotice, relayUnseenEverywhere, runCompaction } = await import('../../collab/relay');
+const { onLogNotice, catchUpEverySession, runCompaction } = await import('../../collab/relay');
 const { postMaterialize } = await import('../../collab/materialize');
-const { getCollab } = await import('../../collab/session-manager');
+const { getCollab } = await import('../../collab/sessions');
 const { logListenerStatus, startLogListener, stopLogListener } = await import('../../data/listener');
 const { listenerApplicationName } = await import('../../data/db');
 const { findDocument } = await import('../../data/storage');
@@ -79,32 +79,32 @@ beforeAll(async () => {
   await seedMembership(admin, tenantId, organizationId, userId, hierarchy.getMostPrivilegedRole('organization'));
   startLogListener(onLogNotice, () => {
     listens++;
-    relayUnseenEverywhere();
+    catchUpEverySession();
   });
   await until(() => logListenerStatus() === 'listening');
 });
 
 afterAll(async () => {
   await stopLogListener();
-  await relay.close(entityIds.map((entityId) => scopeOf(entityId)));
+  await relay.close(entityIds.map((entityId) => docOf(entityId)));
   await cleanupSeed(admin, { tenantIds: [tenantId], userIds: [userId], plans: [plan] });
   await admin.end();
 });
 
-const scopeOf = (entityId: string): YjsDocRef => ({ entityType: 'attachment', entityId, tenantId, organizationId });
+const docOf = (entityId: string): YjsDocRef => ({ entityType: 'attachment', entityId, tenantId, organizationId });
 
 async function attachment(description: string | null): Promise<YjsDocRef> {
   const entityId = randomUUID();
   entityIds.push(entityId);
   await seedAttachment(admin, entityId, tenantId, plan, userId);
   await admin.query('UPDATE attachments SET description = $2 WHERE id = $1', [entityId, description]);
-  return scopeOf(entityId);
+  return docOf(entityId);
 }
 
-function openClient(baseUrl: string, scope: YjsDocRef, doc = new Y.Doc()) {
-  const token = createSignedToken({ userId, entityType: scope.entityType, entityId: scope.entityId, tenantId, organizationId });
-  const provider = new WebsocketProvider(baseUrl, scope.entityId, doc, {
-    params: { token, entityType: scope.entityType, tenantId },
+function openClient(baseUrl: string, doc: YjsDocRef, yDoc = new Y.Doc()) {
+  const token = createSignedToken({ userId, entityType: doc.entityType, entityId: doc.entityId, tenantId, organizationId });
+  const provider = new WebsocketProvider(baseUrl, doc.entityId, yDoc, {
+    params: { token, entityType: doc.entityType, tenantId },
     WebSocketPolyfill: WsWebSocket as never,
     disableBc: true,
   });
@@ -115,11 +115,11 @@ function openClient(baseUrl: string, scope: YjsDocRef, doc = new Y.Doc()) {
     if (event) closes.push(event.code);
   });
   const synced = new Promise<void>((resolve) => provider.once('sync', () => resolve()));
-  return { doc, provider, generations, closes, synced };
+  return { yDoc, provider, generations, closes, synced };
 }
 
-async function connectClient(baseUrl: string, scope: YjsDocRef) {
-  const client = openClient(baseUrl, scope);
+async function connectClient(baseUrl: string, doc: YjsDocRef) {
+  const client = openClient(baseUrl, doc);
   await client.synced;
   return client;
 }
@@ -153,24 +153,24 @@ const stillPending = async (promise: Promise<unknown>, ms = 300) =>
 
 describe('outside writes reach live sessions', () => {
   it('relays an outside write to a live client at once, without a reconnect, in the same generation', async () => {
-    const scope = await attachment(paragraphs('first', 'second'));
-    const client = await connectClient(relay.baseUrl, scope);
+    const doc = await attachment(paragraphs('first', 'second'));
+    const client = await connectClient(relay.baseUrl, doc);
 
-    const appended = await recordOutsideWrite(scope, paragraphs('first, rewritten', 'second'), { updateEntity: true });
+    const appended = await recordOutsideWrite(doc, paragraphs('first, rewritten', 'second'), { updateEntity: true });
     expect(appended?.status).toBe('appended');
 
-    await until(() => textsOf(client.doc).join('|') === 'first, rewritten|second', 2000);
+    await until(() => textsOf(client.yDoc).join('|') === 'first, rewritten|second', 2000);
     expect(client.closes).toEqual([]);
     expect(client.generations).toHaveLength(1);
-    expect(blockGroups(client.doc)).toBe(1);
-    // The stored row is server-origin: no editor is credited for it.
-    expect((await findDocument(scope))!.rows.map((row) => row.userId)).toEqual([null]);
+    expect(blockGroups(client.yDoc)).toBe(1);
+    // The stored row is an outside write: no editor is credited for it.
+    expect((await findDocument(doc))!.rows.map((row) => row.userId)).toEqual([null]);
     client.provider.destroy();
   });
 
   it('catches up what was notified while the listener was down, once it reconnects', async () => {
-    const scope = await attachment(paragraphs('before'));
-    const client = await connectClient(relay.baseUrl, scope);
+    const doc = await attachment(paragraphs('before'));
+    const client = await connectClient(relay.baseUrl, doc);
     const before = listens;
 
     const { rowCount } = await admin.query('SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = $1', [
@@ -178,35 +178,35 @@ describe('outside writes reach live sessions', () => {
     ]);
     expect(rowCount).toBe(1);
     await until(() => logListenerStatus() === 'connecting');
-    // Notified while no connection listens: this notification is never delivered.
-    await recordOutsideWrite(scope, paragraphs('while down'), { updateEntity: true });
+    // Notified while no connection listens: this notice is never delivered.
+    await recordOutsideWrite(doc, paragraphs('while down'), { updateEntity: true });
 
     await until(() => logListenerStatus() === 'listening', 5000);
     expect(listens).toBe(before + 1);
-    await until(() => textsOf(client.doc)[0] === 'while down', 2000);
+    await until(() => textsOf(client.yDoc)[0] === 'while down', 2000);
     expect(client.closes).toEqual([]);
     client.provider.destroy();
   });
 });
 
 describe('a push over HTTP', () => {
-  it('reaches a live client without a reconnect: appended with no notification in its transaction, announced after its commit', async () => {
-    const scope = await attachment(paragraphs('typed in the editor'));
-    const client = await connectClient(relay.baseUrl, scope);
-    const read = (await findDocument(scope))!;
+  it('reaches a live client without a reconnect: appended with no notice in its transaction, announced after its commit', async () => {
+    const doc = await attachment(paragraphs('typed in the editor'));
+    const client = await connectClient(relay.baseUrl, doc);
+    const read = (await findDocument(doc))!;
     // Another user's client, which cannot reach the relay.
     const pusher = randomUUID();
 
-    const pushed = await pushOverHttp(scope, outsideUpdate(read, paragraphs('pushed over HTTP')), read.generation, pusher);
+    const pushed = await pushOverHttp(doc, outsideUpdate(read, paragraphs('pushed over HTTP')), read.generation, pusher);
     expect(pushed.status).toBe('appended');
-    await until(() => textsOf(client.doc)[0] === 'pushed over HTTP', 2000);
+    await until(() => textsOf(client.yDoc)[0] === 'pushed over HTTP', 2000);
     expect(client.closes).toEqual([]);
     expect(client.generations).toHaveLength(1);
-    expect(blockGroups(client.doc)).toBe(1);
+    expect(blockGroups(client.yDoc)).toBe(1);
 
-    expect(await runCompaction(getCollab(scope)!)).toBe('ok');
+    expect(await runCompaction(getCollab(doc)!)).toBe('ok');
     const [materialized, editors, description] = vi.mocked(postMaterialize).mock.calls.at(-1)!;
-    expect(materialized).toEqual(scope);
+    expect(materialized).toEqual(doc);
     expect(editors).toEqual([pusher]);
     expect(description).toContain('pushed over HTTP');
     client.provider.destroy();
@@ -215,11 +215,11 @@ describe('a push over HTTP', () => {
 
 describe('the seed transaction', () => {
   it('must not lose a write committing as the first client connects: the seed waits for it and reads it', async () => {
-    const scope = await attachment(paragraphs('old'));
+    const doc = await attachment(paragraphs('old'));
     // The outside write holds the entity row; with no document row yet, it appends nothing.
     await admin.query('BEGIN');
-    await admin.query('UPDATE attachments SET description = $2 WHERE id = $1', [scope.entityId, paragraphs('written')]);
-    const client = openClient(relay.baseUrl, scope);
+    await admin.query('UPDATE attachments SET description = $2 WHERE id = $1', [doc.entityId, paragraphs('written')]);
+    const client = openClient(relay.baseUrl, doc);
     try {
       expect(await stillPending(client.synced)).toBe(true);
     } finally {
@@ -227,22 +227,22 @@ describe('the seed transaction', () => {
     }
 
     await client.synced;
-    expect(textsOf(client.doc)).toEqual(['written']);
+    expect(textsOf(client.yDoc)).toEqual(['written']);
     client.provider.destroy();
   });
 
   it('must not lose a write that waits for a seed: it finds the document row the seed made and appends into it', async () => {
-    const scope = await attachment(paragraphs('old'));
+    const doc = await attachment(paragraphs('old'));
     const reached = deferred();
     const release = deferred();
     seedHold = { reached: reached.release, release: release.promise };
-    const client = openClient(relay.baseUrl, scope);
+    const client = openClient(relay.baseUrl, doc);
     let write: Promise<unknown> | undefined;
     try {
       await reached.promise;
       seedHold = null;
       // The seed holds the entity row FOR SHARE: the write's UPDATE waits for the seed's commit.
-      write = recordOutsideWrite(scope, paragraphs('written'), { updateEntity: true });
+      write = recordOutsideWrite(doc, paragraphs('written'), { updateEntity: true });
       expect(await stillPending(write)).toBe(true);
     } finally {
       seedHold = null;
@@ -251,25 +251,25 @@ describe('the seed transaction', () => {
 
     expect(await write).toMatchObject({ status: 'appended' });
     await client.synced;
-    await until(() => textsOf(client.doc)[0] === 'written', 2000);
-    expect(blockGroups(client.doc)).toBe(1);
+    await until(() => textsOf(client.yDoc)[0] === 'written', 2000);
+    expect(blockGroups(client.yDoc)).toBe(1);
     client.provider.destroy();
   });
 
   it('seeds a document with no description as one empty paragraph: two first clients and an outside write keep one block group', async () => {
-    const scope = await attachment(null);
-    const [one, two] = await Promise.all([connectClient(relay.baseUrl, scope), connectClient(relay.baseUrl, scope)]);
-    expect(blockGroups(one.doc)).toBe(1);
-    expect(textsOf(one.doc)).toEqual(['']);
+    const doc = await attachment(null);
+    const [one, two] = await Promise.all([connectClient(relay.baseUrl, doc), connectClient(relay.baseUrl, doc)]);
+    expect(blockGroups(one.yDoc)).toBe(1);
+    expect(textsOf(one.yDoc)).toEqual(['']);
 
-    firstParagraph(one.doc).insert(0, [new Y.XmlText('one ')]);
-    firstParagraph(two.doc).insert(0, [new Y.XmlText('two ')]);
-    await until(async () => (await findDocument(scope))!.rows.length >= 2, 2000);
-    await recordOutsideWrite(scope, paragraphs('written'), { updateEntity: true });
+    firstParagraph(one.yDoc).insert(0, [new Y.XmlText('one ')]);
+    firstParagraph(two.yDoc).insert(0, [new Y.XmlText('two ')]);
+    await until(async () => (await findDocument(doc))!.rows.length >= 2, 2000);
+    await recordOutsideWrite(doc, paragraphs('written'), { updateEntity: true });
 
     for (const client of [one, two]) {
-      await until(() => textsOf(client.doc).join('|') === 'written', 2000);
-      expect(blockGroups(client.doc)).toBe(1);
+      await until(() => textsOf(client.yDoc).join('|') === 'written', 2000);
+      expect(blockGroups(client.yDoc)).toBe(1);
       client.provider.destroy();
     }
   });
@@ -277,15 +277,15 @@ describe('the seed transaction', () => {
 
 describe('a deleted entity', () => {
   it('ends the session at once with 1013, and the reconnect is closed with 4410', async () => {
-    const scope = await attachment(paragraphs('doomed'));
-    const client = await connectClient(relay.baseUrl, scope);
+    const doc = await attachment(paragraphs('doomed'));
+    const client = await connectClient(relay.baseUrl, doc);
 
     // The backend's delete: a soft delete and the `.deleted` handler's retirement, which notifies `retired`.
     await asBackend(
       tenantId,
       async (tx) => {
-        await tx.execute(sql`UPDATE attachments SET deleted_at = now(), deleted_by = ${userId} WHERE id = ${scope.entityId}`);
-        await retireYjsDocuments({ var: { db: tx } }, { entityType: 'attachment', entityIds: [scope.entityId] });
+        await tx.execute(sql`UPDATE attachments SET deleted_at = now(), deleted_by = ${userId} WHERE id = ${doc.entityId}`);
+        await retireYjsDocuments({ var: { db: tx } }, { entityType: 'attachment', entityIds: [doc.entityId] });
       },
       { includeDeleted: true },
     );
@@ -293,8 +293,8 @@ describe('a deleted entity', () => {
     await until(() => client.closes.includes(4410), 3000);
     client.provider.destroy();
     expect(client.closes[0]).toBe(1013);
-    expect(getCollab(scope)).toBeUndefined();
-    expect(await findDocument(scope)).toBeNull();
+    expect(getCollab(doc)).toBeUndefined();
+    expect(await findDocument(doc)).toBeNull();
   });
 });
 
@@ -312,14 +312,14 @@ describe('two relays on one database', () => {
       import { WebSocketServer } from 'ws';
       const { setupConnectionHandler, setupUpgradeHandler } = await import('./src/server/upgrade.ts');
       const { startLogListener } = await import('./src/data/listener.ts');
-      const { onLogNotice, relayUnseenEverywhere } = await import('./src/collab/relay.ts');
+      const { onLogNotice, catchUpEverySession } = await import('./src/collab/relay.ts');
       const server = createServer((_req, res) => res.writeHead(404).end());
       const wss = new WebSocketServer({ noServer: true });
       server.on('upgrade', setupUpgradeHandler(wss));
       setupConnectionHandler(wss);
       await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
       startLogListener(onLogNotice, () => {
-        relayUnseenEverywhere();
+        catchUpEverySession();
         process.send({ port: server.address().port });
       });
       process.on('disconnect', () => process.exit(0));
@@ -353,19 +353,19 @@ describe('two relays on one database', () => {
 
   it('relays an outside write to the clients of both, and each relays the other one’s appends', { timeout: 60_000 }, async () => {
     const secondUrl = await startSecondRelay();
-    const scope = await attachment(paragraphs('shared'));
-    const here = await connectClient(relay.baseUrl, scope);
-    const there = await connectClient(secondUrl, scope);
+    const doc = await attachment(paragraphs('shared'));
+    const here = await connectClient(relay.baseUrl, doc);
+    const there = await connectClient(secondUrl, doc);
     expect(there.generations).toEqual(here.generations);
 
-    await recordOutsideWrite(scope, paragraphs('written once'), { updateEntity: true });
-    for (const client of [here, there]) await until(() => textsOf(client.doc)[0] === 'written once', 3000);
+    await recordOutsideWrite(doc, paragraphs('written once'), { updateEntity: true });
+    for (const client of [here, there]) await until(() => textsOf(client.yDoc)[0] === 'written once', 3000);
 
     // Each relay process announces its own appends after commit: an edit reaches the other relay's client both ways.
-    firstParagraph(here.doc).insert(0, [new Y.XmlText('typed ')]);
-    await until(() => textsOf(there.doc)[0] === 'typed written once', 3000);
-    firstParagraph(there.doc).insert(0, [new Y.XmlText('back ')]);
-    await until(() => textsOf(here.doc)[0] === 'back typed written once', 3000);
+    firstParagraph(here.yDoc).insert(0, [new Y.XmlText('typed ')]);
+    await until(() => textsOf(there.yDoc)[0] === 'typed written once', 3000);
+    firstParagraph(there.yDoc).insert(0, [new Y.XmlText('back ')]);
+    await until(() => textsOf(here.yDoc)[0] === 'back typed written once', 3000);
     expect(here.closes).toEqual([]);
     expect(there.closes).toEqual([]);
     for (const client of [here, there]) client.provider.destroy();

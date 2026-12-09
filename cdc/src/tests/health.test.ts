@@ -21,7 +21,7 @@ vi.mock('../network/websocket-client', () => ({
   },
 }));
 
-vi.mock('../services/cdc-metrics', () => ({
+vi.mock('../lib/cdc-metrics', () => ({
   metrics: {
     get slotActive() {
       return world.slotActive;
@@ -42,9 +42,9 @@ vi.mock('shared/service/event-loop-monitor', async (importOriginal) => ({
 }));
 
 import { resourceLimits } from '../constants';
+import { replicationState } from '../lib/replication-state';
+import { replicationStatus } from '../lib/replication-status';
 import { getHealthResponse, gradeHealth } from '../network/health';
-import { replicationState } from '../services/replication-state';
-import { replicationStatus } from '../services/replication-status';
 
 const limits = resourceLimits.health;
 const mb = 1024 * 1024;
@@ -62,11 +62,11 @@ const grade = () => {
 beforeEach(() => {
   replicationState.reset();
   Object.assign(world, { apiAwaySince: null, slotActive: true, slotStatus: 'reserved', lagBytes: 0, eventLoopDelayMs: 0 });
-  // A worker that reads: every case below takes one thing away from it.
+  // A CDC process that reads: every case below takes one thing away from it.
   replicationState.subscribed = true;
 });
 
-describe('replicationStatus: the status the worker publishes', () => {
+describe('replicationStatus: the status CDC publishes', () => {
   it.each([
     { subscribed: true, away: false, status: 'active' },
     { subscribed: false, away: false, status: 'stopped' },
@@ -187,12 +187,12 @@ describe('gradeHealth', () => {
     it('reports replication stopped when not subscribed with the API reachable, and a subscription that keeps failing as unhealthy after ten minutes', () => {
       vi.useFakeTimers();
       try {
-        // The worker waits between two reads: no attempt failed.
+        // CDC waits between two reads: no attempt failed.
         replicationState.subscribed = false;
         vi.advanceTimersByTime(60 * 60_000);
         expect(grade()).toEqual({ status: 'degraded', reasons: ['replication_stopped'] });
 
-        // Another worker still holds the slot: a deploy hands it over within seconds.
+        // Another CDC process still holds the slot: a deploy hands it over within seconds.
         const held = Object.assign(new Error('replication slot "cdc_slot" is active for PID 4242'), { code: '55006' });
         replicationState.recordFailure(null, held);
         expect(grade()).toEqual({ status: 'degraded', reasons: ['replication_stopped', 'reading_again'] });
@@ -217,7 +217,7 @@ describe('gradeHealth', () => {
       expect(gradeHealth().details.failure).toEqual({ position: '0/50', since: expect.any(String), error: refused.message });
     });
 
-    it('reports a slot Postgres shows as inactive while the worker is subscribed', () => {
+    it('reports a slot Postgres shows as inactive while CDC is subscribed', () => {
       world.slotActive = false;
 
       expect(grade()).toEqual({ status: 'degraded', reasons: ['slot_inactive'] });
@@ -263,7 +263,7 @@ describe('gradeHealth', () => {
   it('carries what a person needs in its details', () => {
     replicationState.lastAckedLsn = '0/AB';
     replicationState.lagMs = 1200;
-    replicationState.lastEventAt = new Date('2026-10-09T08:00:00.000Z');
+    replicationState.lastChangeAt = new Date('2026-10-09T08:00:00.000Z');
     world.lagBytes = 4096;
 
     expect(gradeHealth().details).toEqual({
@@ -274,7 +274,7 @@ describe('gradeHealth', () => {
       slotStatus: 'reserved',
       lagBytes: 4096,
       lagMs: 1200,
-      lastEventAt: '2026-10-09T08:00:00.000Z',
+      lastChangeAt: '2026-10-09T08:00:00.000Z',
       failure: null,
       setupProblems: [],
       messagesSent: 7,

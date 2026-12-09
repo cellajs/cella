@@ -24,23 +24,18 @@ const problemType = (res: Response): Promise<unknown> =>
 /**
  * Posts blocks JSON to the backend's materialize route; a 400 is `too-deep` only when its body names the depth.
  * @param editors The window's senders, newest first.
- * @param outsideWriteIds Server rows the merge holds; a 409 (a retry) means an outside write committed during the POST.
+ * @param outsideWriteIds Outside writes the merge holds; a 409 (a retry) means an outside write committed during the POST.
  */
-export async function postMaterialize(
-  scope: YjsDocRef,
-  editors: string[],
-  description: string,
-  outsideWriteIds: number[],
-): Promise<MaterializeResult> {
+export async function postMaterialize(doc: YjsDocRef, editors: string[], description: string, outsideWriteIds: number[]): Promise<MaterializeResult> {
   try {
     const res = await fetch(`${env.BACKEND_INTERNAL_URL}/internal/yjs/materialize`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-yjs-relay-secret': env.YJS_RELAY_SECRET },
       body: JSON.stringify({
-        entityType: scope.entityType,
-        entityId: scope.entityId,
-        tenantId: scope.tenantId,
-        organizationId: scope.organizationId,
+        entityType: doc.entityType,
+        entityId: doc.entityId,
+        tenantId: doc.tenantId,
+        organizationId: doc.organizationId,
         editors,
         outsideWriteIds,
         description,
@@ -49,16 +44,16 @@ export async function postMaterialize(
     });
     if (res.ok) return 'ok';
     if (res.status === 410) {
-      log.warn(`Materialize: ${docKey(scope)} no longer exists, dropping its log`);
+      log.warn(`Materialize: ${docKey(doc)} no longer exists, dropping its log`);
       return 'gone';
     }
 
     const refusal: YjsRefusal | null =
       res.status === 413 ? 'too-large' : res.status === 400 && (await problemType(res)) === 'nested_too_deep' ? 'too-deep' : null;
-    log.warn(`Materialize refused for ${docKey(scope)}`, { status: res.status, refusal });
+    log.warn(`Materialize refused for ${docKey(doc)}`, { status: res.status, refusal });
     return refusal ?? 'retry';
   } catch (err) {
-    log.warn(`Materialize unreachable for ${docKey(scope)}`, { err });
+    log.warn(`Materialize unreachable for ${docKey(doc)}`, { err });
     return 'retry';
   }
 }

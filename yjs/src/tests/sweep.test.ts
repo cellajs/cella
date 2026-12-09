@@ -1,7 +1,7 @@
 import type { YjsDocRef } from 'shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { yjsFinishDelayMs } from '../constants';
-import { deferred, flushMicrotasks, mockScope, mockWebSocket, storageMock } from './helpers';
+import { deferred, flushMicrotasks, mockDocRef, mockWebSocket, storageMock } from './helpers';
 
 vi.mock('../data/storage', () => storageMock());
 vi.mock('../collab/compaction', () => ({ compactDocument: vi.fn().mockResolvedValue('ok') }));
@@ -9,7 +9,7 @@ vi.mock('../collab/compaction', () => ({ compactDocument: vi.fn().mockResolvedVa
 const { materializeOrphanedLogs, startPeriodicSweep } = await import('../collab/sweep');
 const { findOrphanedLogs, retireDocument } = await import('../data/storage');
 const { compactDocument } = await import('../collab/compaction');
-const { getCollab, joinCollab, withDocumentLock } = await import('../collab/session-manager');
+const { getCollab, joinCollab, withDocumentLock } = await import('../collab/sessions');
 
 const staleRow = (overrides: Partial<YjsDocRef> = {}): YjsDocRef => ({
   entityType: 'attachment',
@@ -24,13 +24,13 @@ beforeEach(() => {
 });
 
 describe('materializeOrphanedLogs', () => {
-  it('must not delete the document rows it writes: every unwritten log goes through the shared routine, and the rows stay', async () => {
+  it('must not delete the document rows it writes: every unsaved log goes through the shared routine, and the rows stay', async () => {
     vi.mocked(findOrphanedLogs).mockResolvedValueOnce([staleRow(), staleRow({ entityId: 'entity-2', organizationId: 'org-2' })]);
 
     await materializeOrphanedLogs();
 
     expect(compactDocument).toHaveBeenCalledTimes(2);
-    // Compacted by the system in the scope the row stored: no user context.
+    // Compacted by the system in the tenant the row stored: no user context.
     expect(compactDocument).toHaveBeenCalledWith(staleRow(), null, expect.anything());
     expect(compactDocument).toHaveBeenCalledWith(staleRow({ entityId: 'entity-2', organizationId: 'org-2' }), null, expect.anything());
     expect(retireDocument).not.toHaveBeenCalled();
@@ -44,7 +44,7 @@ describe('materializeOrphanedLogs', () => {
     expect(retireDocument).toHaveBeenCalledWith(staleRow());
   });
 
-  it('keeps the log when it was not written or compaction throws', async () => {
+  it('keeps the log when it was not saved or compaction throws', async () => {
     vi.mocked(findOrphanedLogs).mockResolvedValueOnce([staleRow(), staleRow({ entityId: 'entity-2' })]);
     vi.mocked(compactDocument).mockResolvedValueOnce('retry').mockRejectedValueOnce(new Error('db down'));
     await materializeOrphanedLogs();
@@ -52,7 +52,7 @@ describe('materializeOrphanedLogs', () => {
   });
 
   it('skips a document that has a live session in this process', async () => {
-    const live = mockScope({ entityId: 'entity-live' });
+    const live = mockDocRef({ entityId: 'entity-live' });
     joinCollab(live, mockWebSocket() as never);
     vi.mocked(findOrphanedLogs).mockResolvedValueOnce([staleRow({ entityId: 'entity-live' })]);
     await materializeOrphanedLogs();
@@ -74,7 +74,7 @@ describe('materializeOrphanedLogs', () => {
 
     // A socket joins after the listing, while the sweep's compaction writes; its handshake takes the document lock.
     const joiner = mockWebSocket();
-    const session = joinCollab(mockScope({ entityId: 'entity-joining' }), joiner as never);
+    const session = joinCollab(mockDocRef({ entityId: 'entity-joining' }), joiner as never);
     const handshake = vi.fn();
     const handshakeDone = withDocumentLock(session, async () => handshake());
     await flushMicrotasks();
@@ -86,7 +86,7 @@ describe('materializeOrphanedLogs', () => {
 
     expect(handshake).toHaveBeenCalledTimes(1);
     expect(getCollab(doc)).toBe(session);
-    expect(session.clients.has(joiner as never)).toBe(true);
+    expect(session.sockets.has(joiner as never)).toBe(true);
   });
 
   it('a listing failure is logged and the sweep returns', async () => {

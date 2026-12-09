@@ -196,10 +196,10 @@ export async function* channelBundleEntries(
     (entityType) => entityType !== 'bundle' && isSwitchOn({ product: entityType }) && hierarchy.hasAncestor(entityType, scope.entityType),
   );
   const rowsByType = new Map<ProductEntityType, ItemData[]>();
-  const skipped: BundleManifestContent['skipped'] = [];
+  const typesLeftOut: BundleManifestContent['typesLeftOut'] = [];
   for (const entityType of productTypes) {
     if (!getEntityRangeFetch(entityType)) {
-      skipped.push({ entityType, reason: 'unreadable' });
+      typesLeftOut.push({ entityType, reason: 'unreadable' });
       continue;
     }
     try {
@@ -211,18 +211,18 @@ export async function* channelBundleEntries(
       rowsByType.set(entityType, rows);
     } catch (error) {
       if (!isForbidden(error)) throw error;
-      skipped.push({ entityType, reason: 'forbidden' });
+      typesLeftOut.push({ entityType, reason: 'forbidden' });
       onProgress?.({ entityType, rows: 0 });
     }
   }
-  return yield* rowsBundleEntries(scope, rowsByType, { createdAt, skipped, includeFiles, includeDocuments, signal });
+  return yield* rowsBundleEntries(scope, rowsByType, { createdAt, typesLeftOut, includeFiles, includeDocuments, signal });
 }
 
 interface RowsBundleOptions {
   /** The manifest's channels, scope first, written without rows; when absent, `manifestChannels` reads them. */
   channels?: BundleManifestChannel[];
   /** Product types the caller left out of `rowsByType`, and why. */
-  skipped?: BundleManifestContent['skipped'];
+  typesLeftOut?: BundleManifestContent['typesLeftOut'];
   /** False leaves every file out, and documents show a file by its name. */
   includeFiles?: boolean;
   /** False writes the records and tables alone: no documents, and no files. */
@@ -262,7 +262,7 @@ export async function* rowsBundleEntries(
   givenRows: ReadonlyMap<ProductEntityType, readonly ItemData[]>,
   {
     channels: givenChannels,
-    skipped = [],
+    typesLeftOut = [],
     includeFiles: filesAsked = true,
     includeDocuments = true,
     createdAt = new Date().toISOString(),
@@ -398,7 +398,7 @@ export async function* rowsBundleEntries(
     channels,
     people: [...people.values()],
     sections,
-    skipped,
+    typesLeftOut,
     ...(leftOut.size > 0 && { filesLeftOut: leftOut.size }),
     ...(!includeDocuments && { dataOnly: true }),
   };

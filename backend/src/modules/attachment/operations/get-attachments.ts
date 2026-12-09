@@ -25,7 +25,7 @@ export async function getAttachmentsOp(ctx: OrgContext, input: GetAttachmentsInp
   // Only a reader of every attachment in the organization gets the total from the organization's counter.
   const readsWhole = readsWholeChannel(readGrants(accessFrom(ctx), 'attachment', organizationId), { organization: organizationId });
 
-  // A `channelId` narrows the read to its subtree, besides the read grants; the organization's own id narrows nothing.
+  // A `channelId` narrows the read to rows at or below it, besides the read grants; the organization's own id narrows nothing.
   const narrowed = !!channelId && channelId !== organizationId;
   const belowWhere = narrowed ? rowsBelowWhere(attachmentsTable, 'attachment', channelId) : undefined;
   if (belowWhere) filters.push(belowWhere);

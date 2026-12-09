@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { acceptInvitationToken, confirmInvitationAddress, invokeToken } from 'sdk';
+import { acceptInvitationToken, confirmInvitationAddress, openLinkToken } from 'sdk';
 import { appConfig } from 'shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
@@ -256,7 +256,10 @@ describe('Opening a token link while signed in', async () => {
     const { raw, row: link } = await insertTestToken('magic', owner);
 
     // Opened in the browser that asked for it: the link is redeemed directly.
-    await call(invokeToken, { path: { kind: 'magic', token: raw }, headers: { ...defaultHeaders, Cookie: authCookie('magic-requested', link.id) } });
+    await call(openLinkToken, {
+      path: { kind: 'magic', token: raw },
+      headers: { ...defaultHeaders, Cookie: authCookie('magic-requested', link.id) },
+    });
 
     const [opened] = await db.select().from(tokensTable).where(eq(tokensTable.email, owner.email));
     const minutesLeft = (new Date(opened.expiresAt).getTime() - Date.now()) / 60_000;
@@ -268,7 +271,7 @@ describe('Opening a token link while signed in', async () => {
     const me = await createTestUser('my-account@example.com');
     const { rawToken: raw } = await freshInvitation({ email: owner.email, boundTo: owner.id });
 
-    const { response } = await call(invokeToken, {
+    const { response } = await call(openLinkToken, {
       path: { kind: 'invitation', token: raw },
       headers: { ...defaultHeaders, Cookie: await createTestSession(me) },
     });
@@ -282,7 +285,7 @@ describe('Opening a token link while signed in', async () => {
     const { raw, row: link } = await insertTestToken('magic', owner);
 
     const cookies = [await createTestSession(me), authCookie('magic-requested', link.id)].join('; ');
-    const { response } = await call(invokeToken, { path: { kind: 'magic', token: raw }, headers: { ...defaultHeaders, Cookie: cookies } });
+    const { response } = await call(openLinkToken, { path: { kind: 'magic', token: raw }, headers: { ...defaultHeaders, Cookie: cookies } });
 
     expect(response.status).toBe(409);
   });

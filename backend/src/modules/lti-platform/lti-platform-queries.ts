@@ -111,7 +111,7 @@ export async function insertLtiToolRegistration(ctx: DbContext, { client, organi
 }
 
 /**
- * Approves an installation inside the caller's transaction; its grants stay empty until `updateLtiInstallationGrant`.
+ * Approves an installation inside the caller's transaction; its grants stay empty until `updateLtiInstallation`.
  * @returns What the two rows were set to.
  */
 export async function approveLtiInstallation(ctx: DbContext, { id, tenantId, by }: { id: string; tenantId: string; by: ActorId }) {
@@ -133,7 +133,7 @@ export interface UpdateLtiInstallationInput {
  * Replaces the given grants of an installation; its tabs in a channel type taken away stay but stop opening.
  * @returns What the side row was set to.
  */
-export async function updateLtiInstallationGrant(
+export async function updateLtiInstallation(
   ctx: DbContext,
   { id, releasedFields, grantedScopes, channelTypes, by }: UpdateLtiInstallationInput & { id: string; by: ActorId },
 ) {

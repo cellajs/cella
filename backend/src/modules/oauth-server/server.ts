@@ -57,7 +57,7 @@ function withAmbientRequest(handle: (req: IncomingMessage, res: ServerResponse) 
   return (req, res) => void listener(req, res);
 }
 
-/** One Node request listener for the whole authorization server process. */
+/** One Node request listener for the whole OAuth service. */
 export function createOauthListener(provider: Provider): Listener {
   const oidc = withAmbientRequest(provider.callback());
   const interactions = getRequestListener(createInteractionsApp(provider).fetch);

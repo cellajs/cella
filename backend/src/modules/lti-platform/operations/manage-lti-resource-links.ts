@@ -125,10 +125,10 @@ export async function getLtiInstallationTabsOp(
     const { id, channelType, channelId, enabled, audience } = link;
     const channelName = names.get(channelId);
     if (channelName === undefined) return [];
-    const closure = ltiTabRefusal({ link, account: found.account, installation: found.installation, archivedChannelIds });
+    const refusal = ltiTabRefusal({ link, account: found.account, installation: found.installation, archivedChannelIds });
     const archived = archivedChannelIds.has(channelId);
     const isLtiContext = !!linkContext(link);
-    return [{ id, channelType, channelId, channelName, enabled, audience, closure, archived, isLtiContext, deletable: deletable.has(channelId) }];
+    return [{ id, channelType, channelId, channelName, enabled, audience, refusal, archived, isLtiContext, deletable: deletable.has(channelId) }];
   });
 }
 
@@ -141,7 +141,7 @@ interface CreateLtiResourceLinkInput {
 
 /**
  * Places an installation in a channel as a tab that is on; in an LTI context its token then reads the channel's people.
- * @throws AppError 404 `not_found` for no LTI installation of the tenant, the closure the tab would have
+ * @throws AppError 404 `not_found` for no LTI installation of the tenant, the refusal the tab would have
  *   (`requireLtiTabOpens`), 409 `resource_already_exists` for one placed in the channel before, and what
  *   `getValidChannel` throws.
  */
@@ -173,7 +173,7 @@ export async function createLtiResourceLinkOp(
 
 /**
  * Changes whom a resource link's tab opens for, or switches the tab on or off.
- * @throws AppError 404 `not_found` once its installation is gone, the closure for switching on, and what
+ * @throws AppError 404 `not_found` once its installation is gone, the refusal for switching on, and what
  *   `getUpdatableLtiResourceLink` throws.
  */
 export async function updateLtiResourceLinkOp(ctx: UserContext, id: string, changes: { enabled?: boolean; audience?: LtiAudience }) {

@@ -25,7 +25,7 @@ Each row names its answers per level ([Sync engine](../../../../cella/docs/sync-
 | A mentioned or resolved user names no user, may not read the row, or is outside its organization | Left out before the insert (`filterByReadAccess`) | | |
 | The recipient leaves the organization afterwards | Every inbox, count and digest read requires the membership, or the system role on an account with a second factor (`recipientStillBelongs`) | | |
 | The recipient's tenant is deleted, suspended or past its end | The inbox, its count and the digest leave its rows out (`inboxRows`, `undigestedRows`) | | |
-| The tenant's sign-in policy refuses the session | The inbox and its count leave its rows out (`inboxRows`) | | None for the digest, which reads no session: it names the tenant's items (`undigestedRows`) |
+| The tenant's sign-in policy refuses the session | The inbox and its count leave its rows out (`inboxRows`) | | None for the digest, which reads no session: it names the tenant's rows (`undigestedRows`) |
 | The subject is deleted or unpublished, or the recipient may no longer read it | The inbox blanks its names and the digest leaves it out (`findReadableSubjectIds`) | | |
 | One row's fan-out throws | Logged and skipped, per row and per change (`fanOutNotifications`) | | |
 | The API stops after CDC's message reached it and before the fan-out wrote | | | None: no inbox row, mail or digest line (`fanOutNotifications`) |
@@ -60,7 +60,7 @@ Each row names its answers per level ([Sync engine](../../../../cella/docs/sync-
 - [notification-seed-subjects.app.ts](./notification-seed-subjects.app.ts): the products the seed mentions the admin in (app-owned).
 - [operations/fan-out.ts](./operations/fan-out.ts): turns one change into inbox rows, signals and pushes, then hands the rows to the instant mail.
 - [operations/send-instant-emails.ts](./operations/send-instant-emails.ts): mails the rows of a mail category and stamps each row sent.
-- [operations/run-digest.ts](./operations/run-digest.ts): the hourly digest pass over the recipients who are due.
+- [operations/run-digest.ts](./operations/run-digest.ts): the hourly digest run over the recipients who are due.
 - [operations/build-digest.ts](./operations/build-digest.ts): one recipient's digest sections for their window.
 - [operations/readable-subjects.ts](./operations/readable-subjects.ts): the subjects a recipient may still read, asked by the inbox and the digest.
 - [operations/get-notifications.ts](./operations/get-notifications.ts): an inbox page with its unread count and the names its cards show.

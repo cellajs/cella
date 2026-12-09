@@ -6,7 +6,7 @@ import { createListenerClient } from './db';
 const reconnectMinMs = 1000;
 const reconnectMaxMs = 30_000;
 
-/** `listening`: notifications arrive. `connecting`: started, and (re)connecting. `off`: never started, or stopped. */
+/** `listening`: notices arrive. `connecting`: started, and (re)connecting. `off`: never started, or stopped. */
 export type LogListenerStatus = 'listening' | 'connecting' | 'off';
 
 interface ListenerHandlers {

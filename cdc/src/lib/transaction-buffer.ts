@@ -4,13 +4,13 @@ import { isChannel } from 'shared';
 import type { WriteContext } from '#/modules/activities/activity-messages';
 import { entityCountPrefix } from '#/modules/entities/counter-keys';
 import { resourceLimits } from '../constants';
-import { log } from '../lib/pino';
 import type { CdcActivity, ParseMessageResult } from '../pipeline/parse-message';
 import type { CounterDeltas, PendingChange } from '../types';
 import { channelIdColumnKeys } from '../utils/channel-columns';
 import { commitTimeMs } from '../utils/commit-time';
 import { getCountDeltas } from '../utils/count-deltas';
 import { mergeDelta } from '../utils/plan-flush-deltas';
+import { log } from './pino';
 
 /** What the COMMIT of a discarded transaction reports. */
 export interface DiscardedTransaction {
@@ -41,13 +41,13 @@ function applyContext(activity: CdcActivity, { actorId, ...recorded }: WriteCont
 
 /**
  * Buffers the changes of one source transaction and suppresses deletes cascaded from a deleted channel.
- * A transaction leaves the buffer whole at its COMMIT: a part of one is never emitted.
+ * A transaction leaves the buffer whole at its COMMIT: a part of one is never handed on.
  */
 export class TransactionBuffer {
   /** The source transaction being buffered; null between two. */
   private transaction: OpenTransaction | null = null;
   /** Kept changes; each takes `commitEndLsn` at the COMMIT. */
-  private pendingEvents: Omit<PendingChange, 'commitEndLsn'>[] = [];
+  private keptChanges: Omit<PendingChange, 'commitEndLsn'>[] = [];
 
   private deletedChannelIds = new Set<string>();
 
@@ -62,16 +62,16 @@ export class TransactionBuffer {
   /** Set while the current transaction is discarded. */
   private discarded: DiscardedTransaction | null = null;
 
-  private onKeptChanges: (events: PendingChange[]) => Promise<void>;
+  private onKeptChanges: (changes: PendingChange[]) => Promise<void>;
 
-  private maxEvents: number;
+  private maxChanges: number;
 
   constructor(
-    onKeptChanges: (events: PendingChange[]) => Promise<void>,
-    { maxEvents = resourceLimits.buffers.maxTransactionChanges }: { maxEvents?: number } = {},
+    onKeptChanges: (changes: PendingChange[]) => Promise<void>,
+    { maxChanges = resourceLimits.buffers.maxTransactionChanges }: { maxChanges?: number } = {},
   ) {
     this.onKeptChanges = onKeptChanges;
-    this.maxEvents = maxEvents;
+    this.maxChanges = maxChanges;
   }
 
   /**
@@ -86,8 +86,8 @@ export class TransactionBuffer {
     return committedAt;
   }
 
-  /** Drops cascaded child deletes inline once the parent channel entity delete has been seen. */
-  async onEvent(lsn: string, result: ParseMessageResult, index: number): Promise<void> {
+  /** Suppresses cascaded child deletes inline once the parent channel entity delete has been seen. */
+  async onChange(lsn: string, result: ParseMessageResult, index: number): Promise<void> {
     const { transaction } = this;
     if (!transaction) throw new Error(`The change at ${lsn} arrived outside a transaction`);
     const table = getTableName(result.tableMeta.table);
@@ -106,13 +106,13 @@ export class TransactionBuffer {
       return;
     }
 
-    this.pendingEvents.push({ lsn, commitLsn: transaction.commitLsn, index, xid: transaction.xid, result });
+    this.keptChanges.push({ lsn, commitLsn: transaction.commitLsn, index, xid: transaction.xid, result });
 
     // The transaction is held whole until its commit: past the limit it would exhaust the process's memory.
-    if (this.pendingEvents.length > this.maxEvents) {
-      log.error('Transaction holds more changes than the worker buffers: it is discarded and the books rebuilt at its commit', {
+    if (this.keptChanges.length > this.maxChanges) {
+      log.error('Transaction holds more changes than CDC buffers: it is discarded and the books rebuilt at its commit', {
         xid: transaction.xid,
-        maxEvents: this.maxEvents,
+        maxChanges: this.maxChanges,
       });
       this.discard('oversized');
     }
@@ -124,7 +124,7 @@ export class TransactionBuffer {
     if (!transaction) throw new Error(`A ${label} marker arrived outside a transaction`);
     if (this.discarded) return;
     this.discarded = { label, xid: transaction.xid, changes: Object.fromEntries(this.tableCounts), committedAt: transaction.commitTime };
-    this.pendingEvents = [];
+    this.keptChanges = [];
     this.deletedChannelIds.clear();
     this.cascadeCounts = new Map();
   }
@@ -146,9 +146,9 @@ export class TransactionBuffer {
   }
 
   /**
-   * Emits the surviving buffered changes; a second pass catches child deletes that preceded their parent.
+   * Hands on the kept changes; a second pass catches child deletes that preceded their parent.
    * @param commitEndLsn - The commit record's end, from the COMMIT: the position a flush of these changes acknowledges.
-   * @returns What a discarded transaction had, for the rebuild that replaces its flush; null when it was emitted.
+   * @returns What a discarded transaction had, for the rebuild that replaces its flush; null when it was handed on.
    */
   async onCommit(commitEndLsn: string | null): Promise<DiscardedTransaction | null> {
     if (commitEndLsn === null) throw new Error('COMMIT carries no end position');
@@ -159,13 +159,13 @@ export class TransactionBuffer {
     }
     // Children that preceded their parent delete in WAL order; the parent-first case is already gone.
     const kept: PendingChange[] = [];
-    for (const event of this.pendingEvents) {
-      if (this.isCascadedDelete(event.result)) this.countCascadedDelete(event.result);
-      else kept.push({ ...event, commitEndLsn });
+    for (const change of this.keptChanges) {
+      if (this.isCascadedDelete(change.result)) this.countCascadedDelete(change.result);
+      else kept.push({ ...change, commitEndLsn });
     }
-    const suppressedCount = this.suppressedCount + this.pendingEvents.length - kept.length;
+    const suppressedCount = this.suppressedCount + this.keptChanges.length - kept.length;
     if (suppressedCount > 0) {
-      log.info('Suppressed cascaded delete events', { suppressedCount, processedCount: kept.length, deletedChannelIds: [...this.deletedChannelIds] });
+      log.info('Suppressed cascaded deletes', { suppressedCount, keptCount: kept.length, deletedChannelIds: [...this.deletedChannelIds] });
     }
     this.attachCascadeCounts(kept);
     const context = this.transaction?.context;
@@ -183,7 +183,7 @@ export class TransactionBuffer {
   /** Forgets the transaction being buffered: the replication stream starts over and delivers it again. */
   reset(): void {
     this.transaction = null;
-    this.pendingEvents = [];
+    this.keptChanges = [];
     this.deletedChannelIds.clear();
     this.suppressedCount = 0;
     this.tableCounts.clear();

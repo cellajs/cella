@@ -8,7 +8,7 @@ import { env } from './env';
 import { log } from './lib/pino';
 import { otel } from './lib/tracing';
 import { getHealthResponse } from './network/health';
-import { startCdcWorker, stopCdcWorker } from './pipeline/worker';
+import { startCdc, stopCdc } from './pipeline/start';
 
 let healthServer: ServerType | null = null;
 
@@ -47,11 +47,11 @@ export async function runCdcService(options: { inProcess?: boolean } = {}): Prom
     });
   }
 
-  await startCdcWorker();
+  await startCdc();
 }
 
 /** Closes the health server and stops CDC. */
 export async function stopCdcService(): Promise<void> {
   healthServer?.close();
-  await stopCdcWorker();
+  await stopCdc();
 }

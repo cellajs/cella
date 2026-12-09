@@ -23,7 +23,7 @@ import { entityTables, getEntityTable } from '#/tables';
 
 type MemberCountProductType = (typeof appConfig.memberCountProductTypes)[number];
 
-/** Columns every stat product table carries; only a table with drafts has `publishedAt`. */
+/** Columns every counted product table carries; only a table with drafts has `publishedAt`. */
 type MemberCountTable = AnyPgTable & {
   createdBy: PgColumn;
   deletedAt: PgColumn;
@@ -36,11 +36,11 @@ const memberCountTable = (productType: MemberCountProductType): MemberCountTable
 
 const memberCountChannelTypes = hierarchy.getOrderedDescendants('organization').filter(isChannel);
 
-/** Per stat product type, the rows the caller may list in the request's organization. */
+/** Per counted product type, the rows the caller may list in the request's organization. */
 export type MemberCountReads = Record<MemberCountProductType, SQL>;
 
 /**
- * List filters per stat product type: a member stat counts only rows the caller may list.
+ * List filters per counted product type: a member count takes only rows the caller may list.
  * @throws AppError 500 on a route without `tenantGuard` and `orgGuard`.
  */
 export const memberCountReads = (ctx: TenantOrgIdsContext & AccessContext): MemberCountReads =>
@@ -57,10 +57,10 @@ const liveAuthoredWhere = (productType: MemberCountProductType, channelType: Cha
   );
 };
 
-const activityStamp = (t: MemberCountTable): PgColumn => t.publishedAt ?? t.createdAt;
+const newestStamp = (t: MemberCountTable): PgColumn => t.publishedAt ?? t.createdAt;
 
 /**
- * Select fragment, to run under `tenantRead`; a product stat counts only rows the caller may list (`reads`).
+ * Select fragment, to run under `tenantRead`; a product count takes only rows the caller may list (`reads`).
  * A membership count shows only if the caller reads all channels of its type and every person below the viewed channel.
  */
 export const memberCountsSelect = (access: Access<ActorBinding>, channelType: ChannelEntityType, channel: ChannelRow, reads: MemberCountReads) => {
@@ -87,7 +87,7 @@ export const memberCountsSelect = (access: Access<ActorBinding>, channelType: Ch
   const activityPairs = appConfig.memberCountProductTypes.map((type) => {
     const table = memberCountTable(type);
     const where = liveAuthoredWhere(type, channelType, channelId, reads[type]);
-    return sql`${sql.raw(`'${type}'`)}, (SELECT (extract(epoch from max(${activityStamp(table)})) * 1000)::bigint
+    return sql`${sql.raw(`'${type}'`)}, (SELECT (extract(epoch from max(${newestStamp(table)})) * 1000)::bigint
       FROM ${table} WHERE ${where})`;
   });
 
@@ -106,7 +106,7 @@ export const lastPostedAtOrder = (channelType: ChannelEntityType, channelId: str
   const primary = appConfig.memberCountProductTypes[0];
   if (!primary) return sql`'-infinity'`;
   const table = memberCountTable(primary);
-  return sql`coalesce((SELECT max(${activityStamp(table)}) FROM ${table}
+  return sql`coalesce((SELECT max(${newestStamp(table)}) FROM ${table}
     WHERE ${liveAuthoredWhere(primary, channelType, channelId, reads[primary])}), '-infinity')`;
 };
 

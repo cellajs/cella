@@ -231,7 +231,7 @@ export const ltiInstallationTabSchema = z.object({
   channelName: z.string(),
   enabled: z.boolean().describe('Whether the tab is on'),
   audience: ltiAudienceSchema,
-  closure: z
+  refusal: z
     .enum(ltiTabRefusals)
     .nullable()
     .describe(

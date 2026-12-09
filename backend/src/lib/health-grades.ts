@@ -4,7 +4,7 @@ import type { CdcHealthReport } from '#/lib/cdc-socket';
 
 export { type HealthComponent, type HealthResponse, type HealthStatus, worstStatus } from 'shared/health-status';
 
-/** The worst status among the components: one unhealthy component, a worker's included, makes the rollup unhealthy. */
+/** The worst status among the components: one unhealthy component, a service's included, makes the rollup unhealthy. */
 export const rollupStatus = (components: Record<string, HealthComponent>): HealthStatus =>
   Object.values(components).reduce<HealthStatus>((status, component) => worstStatus(status, component.status), 'healthy');
 
@@ -33,10 +33,10 @@ export const gradeDatabase = (connected: boolean, latencyMs: number | null): Hea
     ? { status: 'healthy', checkedVia: 'local', latencyMs }
     : { status: 'unhealthy', checkedVia: 'local', latencyMs: null, reason: 'database_unreachable' };
 
-/** Age at which a worker report counts as stale, which degrades the component. */
+/** Age at which a CDC report counts as stale, which degrades the component. */
 export const cdcReportStaleMs = 45_000;
 
-/** The worker socket as the API holds it. */
+/** The CDC socket as the API holds it. */
 export interface CdcSocketSnapshot {
   cdcConnected: boolean;
   lastMessageAt: string | null;
@@ -44,32 +44,32 @@ export interface CdcSocketSnapshot {
   parseErrors: number;
 }
 
-/** The worker's latest health push and its age; `health` is null when the push had a shape the API cannot read. */
+/** CDC's latest health report and its age; `health` is null when the report had a shape the API cannot read. */
 export interface CdcReport {
   health: CdcHealthReport | null;
   ageMs: number;
 }
 
 /**
- * The `cdc` component: the worker's own grade and reasons unchanged, plus what only the API can tell.
- * @param worker - The worker's latest report, or null when none arrived on this connection.
+ * The `cdc` component: CDC's own grade and reasons unchanged, plus what only the API can tell.
+ * @param report - CDC's latest report, or null when none arrived on this connection.
  */
-export function gradeCdc(socket: CdcSocketSnapshot, worker: CdcReport | null): HealthComponent {
+export function gradeCdc(socket: CdcSocketSnapshot, report: CdcReport | null): HealthComponent {
   const counts = { messages: socket.messagesReceived, parseErrors: socket.parseErrors };
-  const ageMs = worker?.ageMs ?? null;
+  const ageMs = report?.ageMs ?? null;
 
   if (!socket.cdcConnected) {
     const details = { wsConnected: false, lastMessageAt: socket.lastMessageAt, ...counts };
     return { status: 'unhealthy', checkedVia: 'push', ageMs, reason: 'cdc_disconnected', details };
   }
 
-  const health = worker?.health ?? null;
-  const stale = !worker || worker.ageMs > cdcReportStaleMs;
+  const health = report?.health ?? null;
+  const stale = !report || report.ageMs > cdcReportStaleMs;
   const ownReason = stale ? 'cdc_report_stale' : health ? null : 'cdc_report_unreadable';
   const reasons = [...(ownReason ? [ownReason] : []), ...(health?.reasons ?? [])];
 
-  // The diagnostics are public, and a flush failure's message carries the failed SQL: the worker's log keeps it.
-  const { failure, ...workerDetails } = health?.details ?? {};
+  // The diagnostics are public, and a flush failure's message carries the failed SQL: CDC's log keeps it.
+  const { failure, ...cdcDetails } = health?.details ?? {};
   const publicFailure = failure ? { failure: Object.fromEntries(Object.entries(failure).filter(([key]) => key !== 'error')) } : {};
 
   return {
@@ -77,14 +77,14 @@ export function gradeCdc(socket: CdcSocketSnapshot, worker: CdcReport | null): H
     checkedVia: 'push',
     ageMs,
     reason: reasons.length ? reasons.join(',') : undefined,
-    details: { wsConnected: true, ...workerDetails, ...publicFailure, ...counts },
+    details: { wsConnected: true, ...cdcDetails, ...publicFailure, ...counts },
   };
 }
 
-/** A probe that reached the worker carries its health body; a failed probe carries its reason. */
+/** A probe that reached the service carries its health body; a failed probe carries its reason. */
 export type ProbeResult = { ok: true; latencyMs: number; body: Record<string, unknown> } | { ok: false; latencyMs: number; reason: string };
 
-/** Maps an active probe of a worker's `/health?depth=full`; an unreachable worker is `unhealthy` here. */
+/** Grades an active probe of a service's `/health?depth=full`; an unreachable service is `unhealthy` here. */
 export function gradeProbe(result: ProbeResult, extractDetails: (body: Record<string, unknown>) => Record<string, unknown>): HealthComponent {
   if (!result.ok) return { status: 'unhealthy', checkedVia: 'probe', latencyMs: result.latencyMs, reason: result.reason };
   const reported = result.body.status;

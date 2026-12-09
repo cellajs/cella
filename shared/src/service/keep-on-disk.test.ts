@@ -16,7 +16,7 @@ describe('keepOnDisk', () => {
     expect(() => keepOnDisk(['@napi-rs/canvas'], { pg: '^8', 'pino-pretty': '^13', '@napi-rs/canvas': '^0.1' })).not.toThrow();
   });
 
-  it('rejects a dependency the bundle inlines, since the --prod image install would carry it unused', () => {
+  it('refuses a dependency the bundle inlines, since the --prod image install would carry it unused', () => {
     expect(() => keepOnDisk([], { pg: '^8', jose: '^6', 'web-push': '^3' })).toThrow(/devDependencies.*jose, web-push/);
   });
 });

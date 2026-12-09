@@ -67,8 +67,8 @@ async function findLtiTokenClient(id: string, assertion: string): Promise<Provid
   const found = await findLtiInstallationByClient({ var: { db: baseDb } }, { clientId: id });
   if (found?.account.status !== 'active' || !found.client.requestedScopes?.length) return undefined;
 
-  const owner = { id, jwksUri: found.client.jwksUri, meta: { clientId: id } };
-  const jwks: JSONWebKeySet = await readLtiKeySet(owner, kidOf(assertion)).catch((err) => {
+  const signer = { id, jwksUri: found.client.jwksUri, meta: { clientId: id } };
+  const jwks: JSONWebKeySet = await readLtiKeySet(signer, kidOf(assertion)).catch((err) => {
     if (!(err instanceof AppError)) throw err;
     log.info('LTI key set unreadable at the token endpoint', { clientId: id, reason: err.meta?.reason });
     return { keys: [] };

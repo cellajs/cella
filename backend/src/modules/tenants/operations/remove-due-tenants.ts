@@ -36,7 +36,7 @@ async function countTenantRows(tenantId: string): Promise<string[]> {
  * A member with no proven address and no membership left goes too, an app's fixture account included.
  * A tenant that fails stays due: the next run tries it again.
  * @returns The number of tenants removed.
- * @throws After every tenant ran, when any of them failed, so the jobs worker records a failed run.
+ * @throws After every tenant ran, when any of them failed: the jobs service records a failed run.
  */
 export async function removeDueTenants(): Promise<number> {
   const due = { deletedBefore: isoDateAgo(new TimeSpan(appConfig.retention.deletedTenantDays, 'd')), now: getIsoDate() };
@@ -54,7 +54,7 @@ export async function removeDueTenants(): Promise<number> {
       if (!deleted) continue;
       removed += 1;
       const orphaned = await findOrphanedAnonymousUserIds(dbCtx, { ids: memberIds });
-      if (orphaned.length > 0) await deleteAccounts(dbCtx, { userIds: orphaned, by: null, dropActors: true });
+      if (orphaned.length > 0) await deleteAccounts(dbCtx, { userIds: orphaned, by: null, deleteActors: true });
       log.info('Tenant removed', { tenantId: tenant.id, kind: tenant.kind, counts, orphanedAccounts: orphaned.length });
       if (!operatorMails) continue;
       const deletedAt = tenant.status === 'deleted' ? tenant.statusChangedAt : (tenant.expiresAt ?? due.now);

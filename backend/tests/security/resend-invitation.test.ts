@@ -1,5 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { inviteMembers, invokeToken, resendInvitation, resendInvitationWithToken } from 'sdk';
+import { inviteMembers, openLinkToken, resendInvitation, resendInvitationWithToken } from 'sdk';
 import { appConfig, type Language } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -70,7 +70,7 @@ describe('Resend an invitation', async () => {
 
   const resend = (body: { tokenId: string }) => call(resendInvitationWithToken, { body, headers: defaultHeaders });
 
-  const invoke = (token: string) => call(invokeToken, { path: { kind: 'invitation', token }, headers: defaultHeaders });
+  const invoke = (token: string) => call(openLinkToken, { path: { kind: 'invitation', token }, headers: defaultHeaders });
 
   it('re-sends a pending invitation with one fresh link that works, and retires the old link', async () => {
     const { token, rawToken, inactiveMembership } = await expiredInvitation();

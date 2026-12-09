@@ -17,7 +17,7 @@ export type TableMeta = (
 ) & {
   /** camelCase key per database column name. */
   columnNameMap: Map<string, string>;
-  /** camelCase keys the parser drops from row images: long-text and unserved columns (`unservedColumnsOf`). */
+  /** camelCase keys the parser strips from row images: long-text and unserved columns (`unservedColumnsOf`). */
   strippedKeys: ReadonlySet<string>;
   /** camelCase keys whose old and new value an activity records in `changes`. */
   auditedColumns: readonly string[];
@@ -26,7 +26,7 @@ export type TableMeta = (
 /** Counter values per channel key: the deltas a flush adds, or the counts a counter row holds. */
 export type CounterDeltas = Map<string, Record<string, number>>;
 
-/** A change the worker keeps, on its way from its source transaction to a flush. */
+/** A change CDC keeps, on its way from its source transaction to a flush. */
 export interface PendingChange {
   /** Position of the change itself. */
   lsn: string;

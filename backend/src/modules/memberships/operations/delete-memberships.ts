@@ -20,7 +20,7 @@ export const afterMembershipsRemoved = (removed: { id: string; userId: string }[
 };
 
 /**
- * Deletes the channel's memberships of these users; a user id without a membership comes back rejected.
+ * Deletes the channel's memberships of these users; a user id without a membership comes back refused.
  * @throws AppError 403 `forbidden` (`entityType: 'user'`) when the actor's roles do not read the channel's people.
  * @throws AppError 403 `role_exceeds_actor` when one outranks the actor: nobody is removed.
  * @throws AppError 409 `write_conflict` when one changed role or left after the checks read them: nobody is removed.
@@ -38,7 +38,7 @@ export async function deleteMembershipsOp(ctx: UserContext, { userIds, channelId
       'delete',
       { ignoreArchive: true, userIds: targets.map((target) => target.userId) },
     );
-    return deleteMembershipsByIds(txCtx, { rows: targets.map((target) => ({ id: target.id, heldRole: target.role })) });
+    return deleteMembershipsByIds(txCtx, { rows: targets.map((target) => ({ id: target.id, checkedRole: target.role })) });
   });
 
   if (deleted.length) {

@@ -17,7 +17,7 @@ import { authCookie, createMfaToken, createTestSession, createTestUser, createTo
 import { createAppClient } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 
-// New-device notices are under test, not authenticator codes: every TOTP check passes.
+// New-device mails are under test, not authenticator codes: every TOTP check passes.
 vi.mock('#/modules/auth/flows/totps/operations/verify-totp', () => ({ verifyTotp: vi.fn().mockResolvedValue(0) }));
 
 setTestConfig({ enabledAuthStrategies: ['passkey', 'totp'] });
@@ -41,7 +41,7 @@ const seedEarlierSignIn = (userId: string) =>
 
 const devicesOf = (userId: string) => db.select().from(devicesTable).where(eq(devicesTable.userId, userId));
 
-const notices = () =>
+const newSignInMails = () =>
   sentMails()
     .map(({ statics }) => statics as { type: string; details: Record<string, string> })
     .filter((statics) => statics.type === 'new-sign-in');
@@ -93,15 +93,15 @@ describe('recordDevice', () => {
   });
 });
 
-describe('new sign-in notice', () => {
+describe('new sign-in mail', () => {
   it('goes out for an unseen browser on an account that signed in before', async () => {
     const user = await createTestUser(signUpUser.email);
     await seedEarlierSignIn(user.id);
 
     await signIn(user, browser());
 
-    expect(notices()).toHaveLength(1);
-    expect(notices()[0].details).toEqual({ strategy: 'Passkey' });
+    expect(newSignInMails()).toHaveLength(1);
+    expect(newSignInMails()[0].details).toEqual({ strategy: 'Passkey' });
 
     const [row] = await devicesOf(user.id);
     expect(row.mailedAt).toBeTruthy();
@@ -116,31 +116,31 @@ describe('new sign-in notice', () => {
 
     expect(first).toMatchObject({ previousSignInAt: null });
     expect(second).toBeNull();
-    expect(notices()).toHaveLength(0);
+    expect(newSignInMails()).toHaveLength(0);
     expect(await devicesOf(user.id)).toHaveLength(1);
   });
 
-  it.each(['magic', 'email'] as const)('enrolls but does not mail a %s sign-in, which went through the inbox', async (strategy) => {
+  it.each(['magic', 'email'] as const)('records but does not mail a %s sign-in, which went through the inbox', async (strategy) => {
     const user = await createTestUser(signUpUser.email);
     await seedEarlierSignIn(user.id);
     const context = browser();
 
     await signIn(user, context, strategy);
-    // The inbox sign-in enrolls the browser: a later passkey sign-in from the same browser is not new.
+    // The inbox sign-in records the browser: a later passkey sign-in from the same browser is not new.
     const later = await signIn(user, context, 'passkey');
 
     expect(later).toBeNull();
-    expect(notices()).toHaveLength(0);
+    expect(newSignInMails()).toHaveLength(0);
     expect(await devicesOf(user.id)).toHaveLength(1);
   });
 
-  it('stops after three notices in a day while still enrolling the browser', async () => {
+  it('stops after three mails in a day while still recording the browser', async () => {
     const user = await createTestUser(signUpUser.email);
     await seedEarlierSignIn(user.id);
 
     for (let i = 0; i < 4; i++) await signIn(user, browser());
 
-    expect(notices()).toHaveLength(3);
+    expect(newSignInMails()).toHaveLength(3);
     const rows = await devicesOf(user.id);
     expect(rows).toHaveLength(4);
     expect(rows.filter((row) => row.mailedAt)).toHaveLength(3);
@@ -155,10 +155,10 @@ describe('new sign-in notice', () => {
   });
 });
 
-describe('new sign-in notice through the sign-in endpoint', async () => {
+describe('new sign-in mail through the sign-in endpoint', async () => {
   const call = await createAppClient();
 
-  // A GitHub sign-in through its MFA challenge: a sign-in through the inbox would send no notice.
+  // A GitHub sign-in through its MFA challenge: a sign-in through the inbox would send no mail.
   const signInWithMfa = async (user: { id: string; email: string }, deviceCookie?: string) => {
     const mfaToken = await createMfaToken(user, 'github');
     const cookies = [authCookie('confirm-mfa', mfaToken), deviceCookie].filter(Boolean).join('; ');
@@ -172,14 +172,14 @@ describe('new sign-in notice through the sign-in endpoint', async () => {
     await seedEarlierSignIn(user.id);
 
     const deviceCookie = await signInWithMfa(user);
-    await vi.waitFor(() => expect(notices()).toHaveLength(1));
-    expect(notices()[0].details.strategy).toBe('GitHub');
+    await vi.waitFor(() => expect(newSignInMails()).toHaveLength(1));
+    expect(newSignInMails()[0].details.strategy).toBe('GitHub');
 
     await signInWithMfa(user, deviceCookie);
-    // Wait for a wrongly sent second notice to arrive before asserting there is none.
+    // Wait for a wrongly sent second mail to arrive before asserting there is none.
     await new Promise((resolve) => setTimeout(resolve, 100));
 
-    expect(notices()).toHaveLength(1);
+    expect(newSignInMails()).toHaveLength(1);
     expect(await devicesOf(user.id)).toHaveLength(1);
   });
 });

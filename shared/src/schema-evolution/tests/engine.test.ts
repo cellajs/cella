@@ -4,7 +4,7 @@ import { defineLens } from '../define.ts';
 
 const doc = 'doc' as ProductEntityType;
 
-// Synthetic lenses (ordinal = index + 1): shipping a real lens would break the wire schema.
+// Synthetic lenses (schema version = index + 1): shipping a real lens would break the wire schema.
 vi.mock('../lens-list', () => ({
   lenses: [
     defineLens({
@@ -49,10 +49,10 @@ describe('currentSchemaVersion + versionNodeFor', () => {
     expect(currentSchemaVersion).toBe(3);
   });
 
-  it('maps a global version to the latest entity node ≤ it', () => {
+  it('maps a schema version to the latest node of the type ≤ it', () => {
     expect(versionNodeFor('attachment', 0)).toBe('v0');
     expect(versionNodeFor('attachment', 1)).toBe('v1');
-    expect(versionNodeFor('attachment', 3)).toBe('v1'); // doc lenses at ordinals 2/3 add no attachment node
+    expect(versionNodeFor('attachment', 3)).toBe('v1'); // doc lenses at schema versions 2/3 add no attachment node
     expect(versionNodeFor(doc, 1)).toBe('v0');
     expect(versionNodeFor(doc, 2)).toBe('v2');
     expect(versionNodeFor(doc, 3)).toBe('v3');
@@ -98,7 +98,7 @@ describe('migrateCachedRow (client boot)', () => {
   });
 });
 
-describe('migrateRowBackward (Phase 2)', () => {
+describe('migrateRowBackward', () => {
   it('round-trips a rename back to the old shape', async () => {
     const forward = await migrateCachedRow('attachment', { id: '1', name: 'pic' }, 0);
     const back = await migrateRowBackward('attachment', forward, 0);

@@ -4,7 +4,7 @@ export const yjsMessageTypes = {
   Awareness: 1,
   Generation: 4,
   /**
-   * Empty body to the sender alone, after each of its Step2 or Update frames the relay logs, finds empty or drops
+   * Empty body to the sender alone, after each of its Step2 or Update messages the relay logs, finds empty or drops
    * as covered by a pending reply.
    */
   Saved: 5,

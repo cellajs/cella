@@ -36,7 +36,7 @@ export const attachmentsTable = snakeCase.table(
     // The list's default order, read backward: `.desc()` would emit NULLS LAST, which `ORDER BY ... DESC` cannot use.
     index('attachments_organization_id_created_at_index').on(table.organizationId, table.createdAt, table.id),
     index('attachments_group_id_index').on(table.groupId),
-    // An index and a tenant-bound key per sub-organization ancestor column; none for org-homed rows.
+    // An index and a tenant-checked key per sub-organization ancestor column; none for org-homed rows.
     ...channelRelationConstraints('attachments', table, 'attachment'),
     homeNumberIndex('attachments', table, 'attachment'),
     ...shareConstraints('attachments', table),

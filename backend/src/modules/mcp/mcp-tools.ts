@@ -81,9 +81,9 @@ function toInputSchema(schema: z.ZodType): Record<string, unknown> {
 
 /** The route's answer as a tool outcome; the model never sees a server error's internals, in any mode. */
 async function toOutcome(response: Response): Promise<McpToolOutcome> {
-  const payload: unknown = response.status === 204 ? null : await response.json().catch(() => null);
-  if (response.ok) return { ok: true, output: payload };
-  const error = (payload ?? {}) as { type?: string; detail?: string };
+  const body: unknown = response.status === 204 ? null : await response.json().catch(() => null);
+  if (response.ok) return { ok: true, output: body };
+  const error = (body ?? {}) as { type?: string; detail?: string };
   if (response.status >= 500) return { ok: false, type: error.type ?? 'server_error', detail: 'Internal server error' };
   return { ok: false, type: error.type ?? 'error', detail: error.detail ?? response.statusText };
 }

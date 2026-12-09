@@ -103,7 +103,7 @@ export const preconditionWhere = (ctx: PreconditionContext, table: { id: PgColum
 };
 
 /**
- * For a single-entity write of row `id` that matched no row; any other cause of the miss is the caller's to answer.
+ * For a single-entity write of row `id` that matched no row; the operation answers any other cause of the miss.
  * @throws AppError 412 `precondition_failed` when another write came between the precondition check and this one.
  * @throws AppError 412 `precondition_failed` when no read compared the preconditions.
  */

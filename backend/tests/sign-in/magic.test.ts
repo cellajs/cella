@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { getMfaChallenge, invokeToken, sendMagicLink } from 'sdk';
+import { getMfaChallenge, openLinkToken, sendMagicLink } from 'sdk';
 import { appConfig } from 'shared';
 import { nanoid } from 'shared/utils/nanoid';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -80,7 +80,7 @@ describe('Magic link authentication', async () => {
       await markReturning(user.id);
       const { rawToken, requestedHere } = await createMagicToken(user, '/orgs/acme?tab=files');
 
-      const { response: res } = await call(invokeToken, {
+      const { response: res } = await call(openLinkToken, {
         path: { kind: 'magic', token: rawToken },
         headers: { ...defaultHeaders, Cookie: requestedHere },
       });
@@ -93,7 +93,7 @@ describe('Magic link authentication', async () => {
       const user = await createTestUser(signUpUser.email);
       const { rawToken, requestedHere } = await createMagicToken(user);
 
-      const { response: res } = await call(invokeToken, {
+      const { response: res } = await call(openLinkToken, {
         path: { kind: 'magic', token: rawToken },
         headers: { ...defaultHeaders, Cookie: requestedHere },
       });
@@ -107,7 +107,7 @@ describe('Magic link authentication', async () => {
       const user = await createTestUser(signUpUser.email);
       const { rawToken, requestedHere } = await createMagicToken(user, '/orgs/acme');
 
-      const { response: res } = await call(invokeToken, {
+      const { response: res } = await call(openLinkToken, {
         path: { kind: 'magic', token: rawToken },
         headers: { ...defaultHeaders, Cookie: requestedHere },
       });
@@ -120,7 +120,7 @@ describe('Magic link authentication', async () => {
       const user = await createTestUser(signUpUser.email);
       const { rawToken, requestedHere } = await createMagicToken(user);
 
-      const { response: res } = await call(invokeToken, {
+      const { response: res } = await call(openLinkToken, {
         path: { kind: 'magic', token: rawToken },
         headers: { ...defaultHeaders, Cookie: requestedHere },
       });
@@ -134,7 +134,7 @@ describe('Magic link authentication', async () => {
       const user = await createTestUser(signUpUser.email);
       const { rawToken, requestedHere } = await createMagicToken(user, 'https://evil.example/phish');
 
-      const { response: res } = await call(invokeToken, {
+      const { response: res } = await call(openLinkToken, {
         path: { kind: 'magic', token: rawToken },
         headers: { ...defaultHeaders, Cookie: requestedHere },
       });
@@ -150,7 +150,7 @@ describe('Magic link authentication', async () => {
       await enableMFAForUser(user.id);
       const { rawToken, requestedHere } = await createMagicToken(user, '/orgs/acme');
 
-      const { response: res } = await call(invokeToken, {
+      const { response: res } = await call(openLinkToken, {
         path: { kind: 'magic', token: rawToken },
         headers: { ...defaultHeaders, Cookie: requestedHere },
       });
@@ -172,7 +172,7 @@ describe('Magic link authentication', async () => {
       const resumePath = '/auth/authenticate?tokenId=00000000-0000-4000-8000-000000000001';
       const { rawToken, requestedHere } = await createMagicToken(user, resumePath);
 
-      const { response: res } = await call(invokeToken, {
+      const { response: res } = await call(openLinkToken, {
         path: { kind: 'magic', token: rawToken },
         headers: { ...defaultHeaders, Cookie: requestedHere },
       });

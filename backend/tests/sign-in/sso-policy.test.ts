@@ -12,9 +12,9 @@ import {
   getMyAuth,
   getOrganization,
   getRedeemedLink,
-  invokeToken,
   listMyMemberships,
   listUsers,
+  openLinkToken,
   sendMagicLink,
   updateTenant,
 } from 'sdk';
@@ -315,7 +315,7 @@ describe("the tenant's sign-in policy", async () => {
     await expectRefusal(await call(sendMagicLink, { body: { email }, headers: ownBrowser }), 403, 'sso_required');
 
     await setStatus('suspended');
-    const signedIn = await call(invokeToken, { path: { kind: 'magic', token }, headers: { ...defaultHeaders, Cookie: browser.header() } });
+    const signedIn = await call(openLinkToken, { path: { kind: 'magic', token }, headers: { ...defaultHeaders, Cookie: browser.header() } });
     expect(signedIn.response.status).toBe(302);
     browser.absorb(signedIn.response);
     const { data } = await call(listMyMemberships, { headers: { ...defaultHeaders, Cookie: browser.header() } });

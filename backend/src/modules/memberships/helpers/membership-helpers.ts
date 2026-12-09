@@ -33,7 +33,7 @@ export const resolveOrganizationMembershipRole = (
   if (explicit === undefined) {
     throw new Error(
       `insertMemberships: channel "${sourceChannelType}" declares no organizationRoles mapping for role "${invitedRole}"; ` +
-        'explicit escalation is required to auto-create the organization membership row.',
+        'every role must name the organization role it brings along.',
     );
   }
   return explicit;

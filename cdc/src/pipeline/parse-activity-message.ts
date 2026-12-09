@@ -3,16 +3,16 @@ import { activityContextPrefix, securityEventPrefix } from 'shared/sync/replicat
 import type { z } from 'zod';
 import { securityEventMessageSchema, type WriteContext, writeContextSchema } from '#/modules/activities/activity-messages';
 import { entityTables } from '#/tables';
+import { metrics } from '../lib/cdc-metrics';
+import { nullChannelIds } from '../lib/create-activity';
 import { cdcDb } from '../lib/db';
 import { log } from '../lib/pino';
-import { metrics } from '../services/cdc-metrics';
-import { nullChannelIds } from '../services/create-activity';
 import type { SecurityActivity } from '../types';
 
-/** Drops, counts and logs a message CDC cannot record: a throw would end the subscription and replay the message. */
+/** Drops, counts and logs a message CDC cannot record: a throw would end the subscription and read the message again. */
 export function dropMessage(prefix: string, reason: string): void {
   metrics.droppedMessages += 1;
-  log.warn('A logical message was refused', { prefix, reason });
+  log.warn('A logical message was dropped', { prefix, reason });
 }
 
 function parseBody<T>(prefix: string, content: Uint8Array, schema: z.ZodType<T>): T | null {

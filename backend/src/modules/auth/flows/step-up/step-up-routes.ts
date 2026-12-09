@@ -24,7 +24,7 @@ export const authStepUpRoutes = createXRoutes(['auth', 'cella'], {
     xRateLimiter: [passkeyChallengeLimiter],
     summary: 'Get a step-up passkey challenge',
     description:
-      "Issues a passkey challenge for a step-up of this session, bound to the current user, with the user's passkeys to offer. Only a step-up answers it.",
+      "Issues a passkey challenge for a step-up of this session, tied to the current user, with the user's passkeys to offer. Only a step-up answers it.",
     responses: { 200: json('Challenge issued', passkeyChallengeSchema) },
   }),
   stepUp: xRoute({

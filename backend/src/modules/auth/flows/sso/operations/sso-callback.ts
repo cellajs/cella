@@ -13,16 +13,16 @@ import { completeSsoSignIn } from '#/modules/auth/flows/sso/operations/complete-
 export const finishSso = async (ctx: OAuthCallbackContext) => {
   const { code, state, iss, error } = ctx.req.valid('query');
 
-  const payload = readOAuthCookie(ctx, state);
-  const strategy = payload?.provider ?? 'sso';
+  const roundTrip = readOAuthCookie(ctx, state);
+  const strategy = roundTrip?.provider ?? 'sso';
 
   if (error || !code) throw new AppError(400, 'oauth_failed', 'error', { meta: { strategy, error: error ?? null } });
-  if (!payload || !isFederationKey(payload.provider) || !payload.codeVerifier || !payload.nonce) {
+  if (!roundTrip || !isFederationKey(roundTrip.provider) || !roundTrip.codeVerifier || !roundTrip.nonce) {
     throw new AppError(401, 'invalid_state', 'error', { meta: { strategy } });
   }
 
-  const federation = getFederation(payload.provider);
-  const claims = await exchangeFederationCode(federation, { code, state, iss, codeVerifier: payload.codeVerifier, nonce: payload.nonce });
+  const federation = getFederation(roundTrip.provider);
+  const claims = await exchangeFederationCode(federation, { code, state, iss, codeVerifier: roundTrip.codeVerifier, nonce: roundTrip.nonce });
 
-  return completeSsoSignIn(ctx, { federation, claims, payload });
+  return completeSsoSignIn(ctx, { federation, claims, roundTrip });
 };

@@ -4,7 +4,7 @@ import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { liveRowColumns } from 'shared/testing/unbound-columns';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ActivityRow } from '#/lib/activity-bus';
-import { dispatchChange } from '#/modules/entities/helpers/dispatch-to-stream';
+import { sendChange } from '#/modules/entities/helpers/send-to-stream';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import { mockMembershipBase } from '#/modules/memberships/memberships-mocks';
 import type { StreamChange } from '#/schemas';
@@ -13,7 +13,7 @@ import { streamSubscriberManager } from './subscriber-manager';
 import { streamSubscriber } from './tests/stream-subscriber';
 import type { StreamProductEvent } from './types';
 
-// The dispatcher must notify exactly the subscribers permitted to read each event row.
+// Sending must notify exactly the subscribers permitted to read each event row.
 const orgA = 'org-dispatch-a';
 const orgB = 'org-dispatch-b';
 
@@ -75,7 +75,7 @@ afterEach(() => {
   }
 });
 
-describe('dispatch mirror: org membership, live snapshots, events of several rows', () => {
+describe('send mirror: org membership, live snapshots, events of several rows', () => {
   assumeMemberAttachmentPolicy({ read: 'own' });
 
   it('pings org members; a subscriber whose membership is gone gets nothing despite its topic registration', async () => {
@@ -89,7 +89,7 @@ describe('dispatch mirror: org membership, live snapshots, events of several row
     }
 
     // Authored by the org member, so read stays granted under a row-conditional read:'own' grant.
-    await dispatchChange(attachmentEvent(orgA, [{ seq: 7, rowData: attachmentRow('attachment-1', orgA, { createdBy: 'member-user' }) }]));
+    await sendChange(attachmentEvent(orgA, [{ seq: 7, rowData: attachmentRow('attachment-1', orgA, { createdBy: 'member-user' }) }]));
 
     expect(member.received).toHaveLength(1);
     expect(admin.received).toHaveLength(1);
@@ -98,13 +98,13 @@ describe('dispatch mirror: org membership, live snapshots, events of several row
   });
 
   it('names to each reader the rows it may read, also when that is not the first', async () => {
-    // A stale topic registration after membership removal: dispatch must still evaluate each row.
+    // A stale topic registration after membership removal: sending must still evaluate each row.
     const moved = fakeSubscriber([membership(orgA, memberRole, 'moved-user')], 'moved-user', [orgA, orgB], orgB);
     const adminB = fakeSubscriber([membership(orgB, 'admin', 'admin-b')], 'admin-b', [orgB], orgB);
     for (const { subscriber } of [moved, adminB]) streamSubscriberManager.register(subscriber);
 
     // Each may read one row only: judging the first row alone skips the moved user, and naming every row leaks one.
-    await dispatchChange(
+    await sendChange(
       attachmentEvent(orgB, [
         { seq: 20, rowData: attachmentRow('attachment-a', orgB) },
         // Authored by the subscriber, so readable under both read:1 and read:'own'.
@@ -121,7 +121,7 @@ describe('dispatch mirror: org membership, live snapshots, events of several row
     streamSubscriberManager.register(member.subscriber);
     const stx = { mutationId: 'mut-1', sourceId: 'tab-a', fieldTimestamps: {} };
 
-    await dispatchChange(attachmentEvent(orgA, [{ seq: 7, stx, actorId: 'writer-user', rowData: attachmentRow('attachment-1', orgA) }]));
+    await sendChange(attachmentEvent(orgA, [{ seq: 7, stx, actorId: 'writer-user', rowData: attachmentRow('attachment-1', orgA) }]));
 
     // The tab that wrote the row recognises its own write by the stx and fetches nothing.
     expect(member.received).toEqual([
@@ -137,7 +137,7 @@ describe('dispatch mirror: org membership, live snapshots, events of several row
 
     // Sequence values of one audience need not be contiguous or in order: 21 belongs to another audience.
     const rows = [22, 20, 23].map((seq) => ({ seq, actorId: `writer-${seq}`, rowData: attachmentRow(`attachment-${seq}`, orgA) }));
-    await dispatchChange(attachmentEvent(orgA, rows));
+    await sendChange(attachmentEvent(orgA, rows));
 
     expect(member.received).toHaveLength(1);
     expect(member.received[0].rows).toEqual(
@@ -150,9 +150,9 @@ describe('dispatch mirror: org membership, live snapshots, events of several row
     streamSubscriberManager.register(member.subscriber);
     const deleted = { type: 'attachment.deleted', action: 'delete' };
 
-    await dispatchChange(attachmentEvent(orgA, [{ rowData: attachmentRow('attachment-1', orgA) }], deleted));
+    await sendChange(attachmentEvent(orgA, [{ rowData: attachmentRow('attachment-1', orgA) }], deleted));
     const rows = ['attachment-2', 'attachment-3'].map((id) => ({ rowData: attachmentRow(id, orgA) }));
-    await dispatchChange(attachmentEvent(orgA, rows, deleted));
+    await sendChange(attachmentEvent(orgA, rows, deleted));
 
     expect(member.received.map(({ action, rows }) => [action, rows.map(({ subjectId, seq }) => [subjectId, seq])])).toEqual([
       ['delete', [['attachment-1', null]]],
@@ -169,12 +169,12 @@ describe('dispatch mirror: org membership, live snapshots, events of several row
   it('names a created or updated row only with its seq, which the client fetches it by, and a deleted row without one', async () => {
     const member = fakeSubscriber([membership(orgA, 'admin', 'admin-user')], 'admin-user', [orgA], orgA);
     streamSubscriberManager.register(member.subscriber);
-    // A change delivered again after its row left the table: the worker finds no seq to read back.
+    // A change delivered again after its row left the table: CDC finds no seq to read back.
     const gone = { rowData: attachmentRow('attachment-gone', orgA) };
 
-    await dispatchChange(attachmentEvent(orgA, [gone, { seq: 9, rowData: attachmentRow('attachment-1', orgA) }]));
-    await dispatchChange(attachmentEvent(orgA, [gone], { type: 'attachment.updated', action: 'update' }));
-    await dispatchChange(attachmentEvent(orgA, [gone], { type: 'attachment.deleted', action: 'delete' }));
+    await sendChange(attachmentEvent(orgA, [gone, { seq: 9, rowData: attachmentRow('attachment-1', orgA) }]));
+    await sendChange(attachmentEvent(orgA, [gone], { type: 'attachment.updated', action: 'update' }));
+    await sendChange(attachmentEvent(orgA, [gone], { type: 'attachment.deleted', action: 'delete' }));
 
     expect(member.received.map(({ action, rows }) => [action, rows.map(({ subjectId, seq }) => [subjectId, seq])])).toEqual([
       ['create', [['attachment-1', 9]]],
@@ -190,7 +190,7 @@ describe('dispatch mirror: org membership, live snapshots, events of several row
       streamSubscriberManager.register(subscriber);
     }
 
-    await dispatchChange(
+    await sendChange(
       attachmentEvent(orgA, [{ seq: 7, rowData: attachmentRow('attachment-draft', orgA, { createdBy: 'author-user', publishedAt: null }) }]),
     );
 
@@ -206,19 +206,19 @@ describe('dispatch mirror: org membership, live snapshots, events of several row
     }
 
     const unpublished = attachmentRow('attachment-unpublished', orgA, { createdBy: 'member-user', publishedAt: '2026-07-04T09:00:00.000Z' });
-    await dispatchChange(attachmentEvent(orgA, [{ rowData: unpublished }], { type: 'attachment.deleted', action: 'delete' }));
+    await sendChange(attachmentEvent(orgA, [{ rowData: unpublished }], { type: 'attachment.deleted', action: 'delete' }));
 
     expect(member.received).toHaveLength(1);
     expect(member.received[0]).toMatchObject({ action: 'delete', productType: 'attachment' });
     expect(otherOrg.received).toHaveLength(0);
   });
 
-  it('a published row (publishedAt set) dispatches normally: the veto only hits null', async () => {
+  it('a published row (publishedAt set) is sent normally: the veto only hits null', async () => {
     const member = fakeSubscriber([membership(orgA, memberRole, 'member-user')], 'member-user', [orgA], orgA);
     streamSubscriberManager.register(member.subscriber);
 
     const published = attachmentRow('attachment-published', orgA, { createdBy: 'member-user', publishedAt: '2026-07-04T09:00:00.000Z' });
-    await dispatchChange(attachmentEvent(orgA, [{ seq: 7, rowData: published }]));
+    await sendChange(attachmentEvent(orgA, [{ seq: 7, rowData: published }]));
 
     expect(member.received).toHaveLength(1);
   });
@@ -227,7 +227,7 @@ describe('dispatch mirror: org membership, live snapshots, events of several row
     const { subscriber, received } = fakeSubscriber([membership(orgA, memberRole, 'moved-user')], 'moved-user', [orgA, orgB], orgB);
     streamSubscriberManager.register(subscriber);
 
-    await dispatchChange(
+    await sendChange(
       attachmentEvent(orgB, [
         { seq: 30, rowData: attachmentRow('attachment-a', orgB) },
         { seq: 31, rowData: attachmentRow('attachment-b', orgB) },

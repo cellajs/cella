@@ -9,11 +9,11 @@ import { bundleRequestRefused, bundleStateRefused, bundleUnavailable } from '#/m
 import { bundleVolumeFileName } from '#/modules/bundle/helpers/bundle-storage';
 import { getOwnBundle } from '#/modules/bundle/operations/get-bundle';
 
-/** Long enough to start the download; a browser that needs the link again asks for a new one. */
+/** Long enough to start the download; a browser that needs the URL again asks for a new one. */
 const downloadUrlSeconds = 5 * 60;
 
 /**
- * Signs a link to one volume's zip of a ready bundle.
+ * Signs a URL to one volume's zip of a ready bundle.
  * @throws AppError 404 for a bundle that is not the caller's.
  * @throws AppError 409 `bundle_state` for a bundle not ready, or past `expiresAt` while the nightly expiry has not run.
  * @throws AppError 400 `invalid_request` for a volume the bundle does not have.

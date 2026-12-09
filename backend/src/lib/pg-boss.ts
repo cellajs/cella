@@ -11,7 +11,7 @@ type JobsRole = 'producer' | 'consumer' | 'maintainer';
 /** pg-boss schema; tests use their own so the shared test database never touches a development store. */
 export const jobsSchema = appConfig.mode === 'test' ? 'pgboss_test' : 'pgboss';
 
-/** A process that listens holds one connection beyond this pool: the DB-DEV-S budget is 5 + 1 per worker. */
+/** A process that listens holds one connection beyond this pool: the DB-DEV-S budget is 5 + 1 per listening process. */
 const poolMax: Record<JobsRole, number> = { producer: 2, consumer: 5, maintainer: 5 };
 
 /**

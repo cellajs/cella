@@ -4,6 +4,7 @@ import { isRecord } from 'shared/utils/as-record';
 import { AppError } from '#/core/error';
 import { requireReadThroughView } from '#/core/list-read-check';
 import { checksAuthoringRules } from '#/core/openapi-validation';
+import type { WindowRows } from '#/db/utils/list-total';
 import { decryptData, encryptData } from '#/utils/data-encryption';
 import { seqRangeOf } from '#/utils/seq-range';
 
@@ -22,12 +23,6 @@ interface PageQuery {
   include?: readonly string[];
   afterSeq?: number;
   untilSeq?: number;
-}
-
-/** A window's rows, and the total of the whole list. */
-interface WindowRows<T> {
-  items: T[];
-  total: number;
 }
 
 /** Rows before a token's position a page rereads, to find the previous page's last rows after earlier rows left. */
@@ -81,7 +76,7 @@ const openPageToken = (token: string, purpose: string): PagePosition => {
  * live rows may have been skipped.
  * @param ctx the request, whose path a token is bound to
  * @throws AppError 400 `invalid_page_token`
- * @throws AppError 500 in development and tests for entity rows read through no read builder (`requireReadThroughView`)
+ * @throws AppError 500 in development and tests for entity rows read through no view (`requireReadThroughView`)
  */
 export async function readListPage<T, E extends object = object>(
   ctx: { req: { path: string } },

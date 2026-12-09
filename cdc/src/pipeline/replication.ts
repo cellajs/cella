@@ -6,14 +6,14 @@ import { findBooksRequest, requestBooks } from '#/modules/entities/sync-requests
 import { getIsoDate } from '#/utils/iso-date';
 import { cdcSlotName, resourceLimits } from '../constants';
 import { env } from '../env';
+import { metrics } from '../lib/cdc-metrics';
 import { cdcDb, sslCa } from '../lib/db';
 import { log } from '../lib/pino';
-import { pushHealth } from '../network/health-reporter';
+import { replicationState } from '../lib/replication-state';
+import { checkReplicationSetup } from '../lib/setup-check';
+import { sendHealthReport } from '../network/health-reporter';
 import { wsClient } from '../network/websocket-client';
-import { metrics } from '../services/cdc-metrics';
-import { replicationState } from '../services/replication-state';
-import { checkReplicationSetup } from '../services/setup-check';
-import { collectMessage, flushHasFailed, resetBuffers, scheduleIdleCheck } from './handle-message';
+import { collectMessage, flushHasFailed, resetBuffers, scheduleIdleCheck } from './collect-message';
 import { readLostCaseFacts, readSyncStateIfMissing, rebuildBooks, rebuildWasInterrupted } from './verify';
 
 const { runtime } = resourceLimits;
@@ -29,9 +29,9 @@ function replicationConnection() {
   return { connectionString: replicationUrl.toString(), ssl };
 }
 
-/** The service of one subscription: the reconnect loop creates a new service for every subscription. */
+/** The replication client of one subscription: the reconnect loop creates a new client for every subscription. */
 export function createReplicationClient(): LogicalReplicationService {
-  const service = new LogicalReplicationService(
+  const client = new LogicalReplicationService(
     {
       // Certificate identity is pinned to the dialed host in production.
       ...replicationConnection(),
@@ -44,24 +44,24 @@ export function createReplicationClient(): LogicalReplicationService {
   );
 
   // Flow control waits for the returned promise before the next message: a CDC that is behind holds the stream.
-  // Queued messages of a replaced service are skipped: the next subscription reads their stream again.
-  service.on('data', (lsn: string, message: Pgoutput.Message) => (replicationState.service === service ? collectMessage(lsn, message) : undefined));
+  // Queued messages of a replaced client are skipped: the next subscription reads their stream again.
+  client.on('data', (lsn: string, message: Pgoutput.Message) => (replicationState.client === client ? collectMessage(lsn, message) : undefined));
 
-  // The API learns at once that CDC reads the stream: the next scheduled health push is up to 15 seconds away.
-  service.on('start', () => {
+  // The API learns at once that CDC reads the stream: the next scheduled health report is up to 15 seconds away.
+  client.on('start', () => {
     void metrics
       .pollLag()
-      .then(pushHealth)
+      .then(sendHealthReport)
       .catch(() => {});
   });
 
   // The loop logs what ends a subscription, once. An emitter without a listener for `error` would throw it.
-  service.on('error', (error: Error) => {
+  client.on('error', (error: Error) => {
     log.debug('Replication connection error', { err: error });
   });
 
   // The idle check runs after this turn: data messages from the same socket read reach their handlers first.
-  service.on('heartbeat', (lsn: string) => {
+  client.on('heartbeat', (lsn: string) => {
     replicationState.lastKeepaliveLsn = lsn;
     scheduleIdleCheck();
   });
@@ -69,17 +69,17 @@ export function createReplicationClient(): LogicalReplicationService {
   // Postgres drops a connection silent for `wal_sender_timeout`, and nothing is sent while a flush holds the stream.
   // The timer never acknowledges a new position; before the first acknowledgement, 0/0 leaves the slot in place.
   const statusTimer = setInterval(() => {
-    if (replicationState.service !== service) return clearInterval(statusTimer);
-    void service.acknowledge(replicationState.lastAckedLsn ?? '0/00000000').catch(() => {});
+    if (replicationState.client !== client) return clearInterval(statusTimer);
+    void client.acknowledge(replicationState.lastAckedLsn ?? '0/00000000').catch(() => {});
   }, runtime.statusIntervalMs);
   statusTimer.unref?.();
 
-  return service;
+  return client;
 }
 
 /**
- * Makes sure a readable slot exists: an invalidated slot or one stalled at the WAL bound is dropped and made anew.
- * @returns `held` while another CDC instance reads the slot, `created` for a new slot, `unknown` if the lookup failed.
+ * Makes sure a readable slot exists: an invalidated slot or one stuck at the WAL bound is dropped and made anew.
+ * @returns `held` while another CDC process reads the slot, `created` for a new slot, `unknown` if the lookup failed.
  * @throws When a slot could not be made: the attempt fails, and nothing is settled while there is no slot.
  */
 export async function provisionReplicationSlot(): Promise<'present' | 'held' | 'created' | 'unknown'> {
@@ -90,22 +90,22 @@ export async function provisionReplicationSlot(): Promise<'present' | 'held' | '
       )
     ).rows[0];
     if (slot?.active) return 'held';
-    const { failure, stalled } = replicationState;
-    const atWalBound = stalled && metrics.lagBytes !== null && metrics.lagBytes >= walLagUnhealthyBytes;
+    const { failure, stuck } = replicationState;
+    const atWalBound = stuck && metrics.lagBytes !== null && metrics.lagBytes >= walLagUnhealthyBytes;
     if (slot && slot.wal_status !== 'lost' && !atWalBound) return 'present';
     if (!slot) {
       log.info(`Replication slot '${cdcSlotName}' not found, creating...`);
     } else if (slot.wal_status === 'lost') {
       log.error(`Replication slot '${cdcSlotName}' was invalidated: Postgres removed WAL it still needed`);
     } else {
-      log.error(`Replication slot '${cdcSlotName}' reached the WAL bound while the worker failed: it is dropped`, {
+      log.error(`Replication slot '${cdcSlotName}' reached the WAL bound while CDC failed: it is dropped`, {
         ...failure,
         lagBytes: metrics.lagBytes,
       });
     }
     if (slot) await cdcDb.execute(sql`SELECT pg_drop_replication_slot(${cdcSlotName})`);
   } catch (error) {
-    log.warn('Could not verify/create replication slot', { err: error, slotName: cdcSlotName });
+    log.warn('Could not look up or create the replication slot', { err: error, slotName: cdcSlotName });
     return 'unknown';
   }
 
@@ -121,7 +121,7 @@ export async function provisionReplicationSlot(): Promise<'present' | 'held' | '
 }
 
 interface SubscriptionSteps {
-  createService: () => LogicalReplicationService;
+  createClient: () => LogicalReplicationService;
   checkSetup: () => Promise<string[]>;
   settle: (slotCreated: boolean) => Promise<void>;
 }
@@ -148,10 +148,10 @@ export async function settleLostCases(slotCreated: boolean): Promise<void> {
  */
 export async function subscribeWithReconnect(
   plugin: PgoutputPlugin,
-  { createService = createReplicationClient, checkSetup = checkReplicationSetup, settle = settleLostCases }: Partial<SubscriptionSteps> = {},
+  { createClient = createReplicationClient, checkSetup = checkReplicationSetup, settle = settleLostCases }: Partial<SubscriptionSteps> = {},
 ): Promise<void> {
   while (!replicationState.stopping) {
-    let service: LogicalReplicationService | null = null;
+    let client: LogicalReplicationService | null = null;
     try {
       // A subscription takes the slot: it waits for an API to hand the changes to.
       await wsClient.whenConnected();
@@ -159,7 +159,7 @@ export async function subscribeWithReconnect(
       // Checked before the slot: a slot created before its publication exists can never be read.
       replicationState.setupProblems = await checkSetup();
       if (replicationState.setupProblems.length)
-        throw new Error(`Replication setup does not match the worker: ${replicationState.setupProblems.join('; ')}`);
+        throw new Error(`Replication setup does not match CDC: ${replicationState.setupProblems.join('; ')}`);
 
       // Checked every attempt: dropping the database removes its slots, and an unreachable database gets no slot.
       const slot = await provisionReplicationSlot();
@@ -169,33 +169,33 @@ export async function subscribeWithReconnect(
       await resetBuffers();
       if (slot !== 'held') await settle(slot === 'created');
 
-      // No service is created after a shutdown: a shutdown during this attempt stopped the previous service.
+      // No client is created after a shutdown: a shutdown during this attempt stopped the previous client.
       if (replicationState.stopping) break;
-      service = createService();
-      replicationState.service = service;
+      client = createClient();
+      replicationState.client = client;
 
       log.info('Subscribing to replication slot...');
       replicationState.subscribed = true;
       try {
-        await service.subscribe(plugin, cdcSlotName);
+        await client.subscribe(plugin, cdcSlotName);
       } finally {
         replicationState.subscribed = false;
       }
 
       // A failed flush ends the subscription without an error: wait before the same changes are read again.
       if (flushHasFailed() && !replicationState.stopping) {
-        const { failure, readAgainDelayMs, stalled } = replicationState;
-        log[stalled ? 'error' : 'warn']('Reading again after a failed flush', { ...failure, readAgainDelayMs });
+        const { failure, readAgainDelayMs, stuck } = replicationState;
+        log[stuck ? 'error' : 'warn']('Reading again after a failed flush', { ...failure, readAgainDelayMs });
         await new Promise((resolve) => setTimeout(resolve, readAgainDelayMs));
       }
     } catch (error) {
       if (replicationState.stopping) break;
-      // The stream of this attempt is over, but its service can still hold a connection and queued messages.
-      await service?.stop().catch(() => {});
+      // The stream of this attempt is over, but its client can still hold a connection and queued messages.
+      await client?.stop().catch(() => {});
       // Recorded like a failed flush, with the same waits; a failure the stream had shown keeps its position.
       replicationState.recordFailure(replicationState.failure?.position ?? null, error);
-      const { readAgainDelayMs, stalled } = replicationState;
-      log[stalled ? 'error' : 'warn'](`Subscription to replication slot '${cdcSlotName}' failed, next attempt in ${readAgainDelayMs / 1000}s`, {
+      const { readAgainDelayMs, stuck } = replicationState;
+      log[stuck ? 'error' : 'warn'](`Subscription to replication slot '${cdcSlotName}' failed, next attempt in ${readAgainDelayMs / 1000}s`, {
         err: error,
       });
       await new Promise((resolve) => setTimeout(resolve, readAgainDelayMs));

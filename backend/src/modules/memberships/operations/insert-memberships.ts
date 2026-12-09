@@ -40,7 +40,7 @@ interface MembershipToInsert<T> {
 }
 
 /**
- * Inserts memberships in the caller's transaction; `items` must be deduped, normalized and valid.
+ * Inserts memberships in the enclosing transaction; `items` must be deduped, normalized and valid.
  * Locks the users' memberships first, like `endBroughtAlongMemberships`: none commits without the rows it brings along.
  * A caller that locks other users' memberships first locks these in the same statement.
  */

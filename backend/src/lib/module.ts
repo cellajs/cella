@@ -18,8 +18,8 @@ import type { YjsMaterializer } from '#/modules/yjs/yjs-materializers';
 import type { EntityModel } from '#/tables';
 
 /**
- * A job on a singleton queue named after it, run once per period by the jobs worker; a throw is not retried.
- * Two runs overlap only when a run outlives `expireInSeconds` and a second jobs worker starts the next run.
+ * A job on a singleton queue named after it, run once per period by the jobs service; a throw is not retried.
+ * Two runs overlap only when a run outlives `expireInSeconds` and a second jobs service starts the next run.
  */
 export interface BackendJob {
   /** Queue and schedule name, unique across jobs and queues. */
@@ -35,7 +35,7 @@ export interface BackendJob {
 export type BackendQueueHandler = (jobs: Job<Record<string, unknown>>[]) => Promise<unknown>;
 
 /**
- * A module's queue, worked by the jobs worker when it has a `handler`, else by another service.
+ * A module's queue, worked by the jobs service when it has a `handler`, else by another service.
  * A dead-letter queue named here must be declared as a queue too.
  */
 export interface BackendQueue extends Omit<Queue, 'name' | 'notify'> {
@@ -52,7 +52,7 @@ type DaemonStop = () => unknown;
  * `start` imports its code lazily: every process loads every module.
  */
 export interface BackendDaemon {
-  /** `api` runs it in every API process, `jobs` in the one jobs worker, which `singleVM` folds into the API. */
+  /** `api` runs it in every API process, `jobs` in the one jobs service, which `singleVM` folds into the API. */
   service: 'api' | 'jobs';
   start: () => DaemonStop | Promise<DaemonStop>;
 }
@@ -120,11 +120,11 @@ export type MembershipModuleColumns = Partial<
 
 /**
  * A module's columns on a membership, resolved in the caller's transaction before the insert; undefined adds none.
- * Skipped for an item whose caller gave `extraFields`.
+ * Skipped for a membership whose caller gave `extraFields`.
  */
 export type MembershipColumnsResolver = (
   ctx: DbContext,
-  item: { userId: string; role: InsertMembershipModel['role']; entity: MembershipChannel },
+  membership: { userId: string; role: InsertMembershipModel['role']; entity: MembershipChannel },
 ) => Promise<MembershipModuleColumns | undefined>;
 
 /** Rows `createDemo` wrote before the hooks run; the demo account administers `organization`. */
@@ -141,8 +141,8 @@ export interface DemoCreated {
 export type DemoCreatedHook = (ctx: DbContext, demo: DemoCreated) => Promise<void>;
 
 /**
- * An app's worker (`appBackendServices`), run in its own process when `SERVICE` names it, in the API process under `singleVM`.
- * `start` imports the worker's code lazily: every process loads the module file.
+ * An app's service (`appBackendServices`), run in its own process when `SERVICE` names it, in the API process under `singleVM`.
+ * `start` imports the service's code lazily: every process loads the module file.
  */
 export interface BackendService {
   name: AppBackendServiceName;
@@ -172,7 +172,7 @@ export interface BackendModule extends ModuleConfig {
   /** Security events this module records as activities. */
   securityEvents?: SecurityEventDeclaration[];
   routes?: BackendRoute[];
-  worker?: BackendService;
+  service?: BackendService;
   crossSiteRequests?: CrossSiteRequest[];
 }
 
@@ -201,7 +201,7 @@ export function defineBackendModule(module: BackendModule): void {
     notifications: _notifications,
     signals: _signals,
     securityEvents: _securityEvents,
-    worker,
+    service,
     ...metadata
   } = module;
   registerModule(metadata);
@@ -209,7 +209,7 @@ export function defineBackendModule(module: BackendModule): void {
   backendJobs.push(...jobs);
   backendQueues.push(...queues);
   backendRoutes.push(...routes);
-  if (worker) backendServices.push(worker);
+  if (service) backendServices.push(service);
   backendCrossSiteRequests.push(...crossSiteRequests);
   for (const listener of listeners) listener(module);
 }
@@ -226,7 +226,7 @@ export const getBackendJobs = (): readonly BackendJob[] => backendJobs;
 /** Queues from every module definition, in registration order. */
 export const getBackendQueues = (): readonly BackendQueue[] => backendQueues;
 
-/** The app's workers from every module definition, in registration order. */
+/** The app's services from every module definition, in registration order. */
 export const getBackendServices = (): readonly BackendService[] => backendServices;
 
 /** Starts the daemons every module declares for `service`, one after another; resolves to the stop of them all. */

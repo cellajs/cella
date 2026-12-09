@@ -4,8 +4,9 @@
  */
 export type ListTotalSource = { kind: 'pageLength' } | { kind: 'counter' | 'exact'; getTotal: () => Promise<number> };
 
-interface PaginatedResult<TItem> {
-  items: TItem[];
+/** A window's rows, and the total of the whole list. */
+export interface WindowRows<T> {
+  items: T[];
   total: number;
 }
 
@@ -16,7 +17,7 @@ export const exactTotal = (countQuery: PromiseLike<{ total: number }[]>): ListTo
 });
 
 /** Runs the items query and the total source in parallel. */
-export async function resolveListTotal<TItem>(itemsQuery: PromiseLike<TItem[]>, source: ListTotalSource): Promise<PaginatedResult<TItem>> {
+export async function resolveListTotal<TItem>(itemsQuery: PromiseLike<TItem[]>, source: ListTotalSource): Promise<WindowRows<TItem>> {
   if (source.kind === 'pageLength') {
     const items = await itemsQuery;
     return { items, total: items.length };

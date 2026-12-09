@@ -16,7 +16,7 @@ interface CreateLoggerOptions {
   level?: Severity | 'silent';
   isProduction: boolean;
   isTest: boolean;
-  /** fast-redact paths censored in every line (secret columns, transport keys); required for every logger. */
+  /** fast-redact paths redacted in every line (secret columns, transport keys); required for every logger. */
   redactPaths: readonly string[];
   /** Merged over the level formatter. */
   formatters?: pino.LoggerOptions['formatters'];
@@ -84,7 +84,7 @@ const resolvable = (name: string) => {
   }
 };
 
-/** A service's pino logger: errors and URLs are scrubbed and `redactPaths` censored. */
+/** A service's pino logger: errors, URLs and `redactPaths` are redacted. */
 export const createLogger = ({
   level,
   isProduction,
@@ -221,7 +221,7 @@ export const createLog = (logger: pino.Logger): Log => {
 
 type ServiceLogEnv = Pick<z.infer<typeof serviceEnvBase>, 'NODE_ENV' | 'PINO_LOG_LEVEL' | 'RELEASE_SHA'> & OtlpSinkEnv;
 
-/** A service's `Log`; pass the backend's `redactPaths` export so that the service censors the keys the API does. */
+/** A service's `Log`; pass the backend's `redactPaths` export so that the service redacts the keys the API does. */
 export const createServiceLog = (serviceSuffix: string, env: ServiceLogEnv, redactPaths: readonly string[]): Log =>
   createLog(
     createLogger({

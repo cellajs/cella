@@ -13,7 +13,7 @@ export interface SlotToolsConfig {
 }
 
 /**
- * Per-slot tool arrangement a channel row stores; a missing slot key falls back to the channels above and `surfaces`.
+ * Per-slot tool arrangement a channel row stores; a missing slot key falls back to the channels above and `arrangements`.
  * Unknown tool ids are dropped, never widened, and a slot key the row may not store is refused at the wire.
  */
 export type ToolsConfig = Partial<Record<ChannelSlot, SlotToolsConfig>>;

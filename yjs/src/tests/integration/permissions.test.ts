@@ -73,9 +73,9 @@ describe('Local entity authorization (authorizeDocument)', () => {
     await admin.end();
   });
 
-  it("returns the entity row's scope to an org admin editing in their organization (positive control)", async () => {
+  it("returns the entity row's tenant and organization to an org admin editing in their organization (positive control)", async () => {
     await expect(authorizeDocument(userA, requested({ entityId: attachmentA }))).resolves.toEqual({
-      scope: { entityType: 'attachment', entityId: attachmentA, tenantId: tenantA, organizationId: orgA },
+      doc: { entityType: 'attachment', entityId: attachmentA, tenantId: tenantA, organizationId: orgA },
     });
   });
 
@@ -99,7 +99,7 @@ describe('Local entity authorization (authorizeDocument)', () => {
       const { authorizeDocument: authorizeUnbound } = await import('../../data/permissions');
       await expect(authorizeUnbound(userA, requested({ tenantId: tenantB, organizationId: orgA }))).resolves.toBe('denied');
       // Positive control on the same pool: the token naming the row's own tenant is authorized.
-      await expect(authorizeUnbound(userA, requested({}))).resolves.toMatchObject({ scope: { tenantId: tenantA, organizationId: orgA } });
+      await expect(authorizeUnbound(userA, requested({}))).resolves.toMatchObject({ doc: { tenantId: tenantA, organizationId: orgA } });
     } finally {
       vi.doUnmock('../../data/db');
       vi.resetModules();
@@ -115,7 +115,7 @@ describe('Local entity authorization (authorizeDocument)', () => {
     await expect(authorizeDocument(memberA, requested({ entityId: attachmentA }))).resolves.toBe('denied');
     // Positive control: the member's own attachment.
     await expect(authorizeDocument(memberA, requested({ entityId: attachmentM }))).resolves.toEqual({
-      scope: { entityType: 'attachment', entityId: attachmentM, tenantId: tenantA, organizationId: orgA },
+      doc: { entityType: 'attachment', entityId: attachmentM, tenantId: tenantA, organizationId: orgA },
     });
   });
 

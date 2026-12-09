@@ -21,7 +21,7 @@ export interface MutationRows<E extends TrackedEventType = TrackedEventType> {
 }
 
 /** A module's reaction to one event, awaited inside the request that dispatched it. */
-export type MutationHandler<E extends TrackedEventType = TrackedEventType> = (ctx: ActorContext, payload: MutationRows<E>) => Promise<void>;
+export type MutationHandler<E extends TrackedEventType = TrackedEventType> = (ctx: ActorContext, rows: MutationRows<E>) => Promise<void>;
 
 const handlers = new Map<TrackedEventType, MutationHandler[]>();
 
@@ -46,13 +46,13 @@ const tableOf = (event: TrackedEventType): Table => {
  * Awaits handlers in registration order and rejects on the first error; a transactional ctx joins the write.
  * A channel's `.updated` runs in the write's `includeDeleted` transaction: a handler reaches soft-deleted rows too.
  */
-export async function dispatchMutation<E extends TrackedEventType>(ctx: ActorContext, event: E, payload: MutationRows<E> = {}): Promise<void> {
+export async function dispatchMutation<E extends TrackedEventType>(ctx: ActorContext, event: E, rows: MutationRows<E> = {}): Promise<void> {
   const eventHandlers = handlers.get(event);
   if (!eventHandlers) return;
   const table = tableOf(event);
   // Cast: a row loses only the columns its `HandedRow` type already leaves out.
-  const hand = (rows: HandedRow<SubjectOf<E>>[]) => rows.map((row) => withoutSecretColumns(table, row)) as HandedRow<SubjectOf<E>>[];
-  const { before, after } = payload;
-  const handed = { ...payload, ...(before && { before: hand(before) }), ...(after && { after: hand(after) }) };
+  const hand = (side: HandedRow<SubjectOf<E>>[]) => side.map((row) => withoutSecretColumns(table, row)) as HandedRow<SubjectOf<E>>[];
+  const { before, after } = rows;
+  const handed = { ...rows, ...(before && { before: hand(before) }), ...(after && { after: hand(after) }) };
   for (const handler of eventHandlers) await handler(ctx, handed);
 }

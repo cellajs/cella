@@ -25,7 +25,7 @@ function toSentActivity(activity: RecordedActivity): SentActivity {
 /** Activity columns each product row carries, typed as CDC records them. */
 type RowActivityColumns = 'actorId' | 'changedFields' | 'stx';
 
-/** A product row of a message; `movedFrom` lets dispatch tell who lost access after a move. */
+/** A product row of a message; `movedFrom` lets the stream tell who lost access after a move. */
 type CdcMessageRow = Omit<ProductMessageInput['rows'][number], RowActivityColumns> & Pick<CdcActivity, RowActivityColumns>;
 
 /** The message of a non-product row, sent whole; a change delivered again carries no `signalVersions`. */
@@ -50,7 +50,7 @@ function padLsn(lsn: string): string {
 }
 
 /**
- * Activity id of a change, equal on every delivery: a replay is idempotent.
+ * Activity id of a change, equal on every delivery: a change delivered again records nothing new.
  * @returns Zero-padded commit LSN and index: unique, and in commit order under string comparison.
  */
 export function generateActivityId({ commitLsn, index }: Pick<PendingChange, 'commitLsn' | 'index'>): string {

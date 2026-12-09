@@ -7,7 +7,7 @@ import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
-import { dispatchChange } from '#/modules/entities/helpers/dispatch-to-stream';
+import { sendChange } from '#/modules/entities/helpers/send-to-stream';
 import { streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
 import { streamSubscriber } from '#/modules/entities/stream/tests/stream-subscriber';
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
@@ -235,7 +235,7 @@ describe('Share visitor read', async () => {
         ],
         trace: null,
       } as unknown as StreamProductEvent;
-      await dispatchChange(event);
+      await sendChange(event);
 
       expect(received.length).toBeGreaterThan(0);
       for (const frame of received) expect(frame).not.toContain(code);

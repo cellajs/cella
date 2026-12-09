@@ -19,7 +19,7 @@ interface InTenantOpts {
   tenantId: string;
 }
 
-/** A service account with the activity time its `actors` row holds. */
+/** A service account with the last-seen time its `actors` row holds. */
 export type ServiceAccountWithLastSeen = ServiceAccountModel & { lastSeenAt: string | null };
 
 /** `lastSeenAt` comes from the `actors` row, outside CDC. */
@@ -139,7 +139,7 @@ interface FindApiKeyWithAccountOpts {
 
 /**
  * A key with its service account, the account's organizations and the issuer's memberships in them.
- * The row includes the hash: for the machine guard and the token endpoint only.
+ * The row includes the hash: for `machineGuard` and the token endpoint only.
  * @returns Undefined when no such key exists; no memberships once the issuer is gone.
  */
 export async function findApiKeyWithAccount(ctx: DbContext, { key, actorId }: FindApiKeyWithAccountOpts) {

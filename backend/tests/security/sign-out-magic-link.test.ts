@@ -1,4 +1,4 @@
-import { confirmMagicLink, getHeldMagicLink, getRedeemedLink, invokeToken, revokeMySessions, signOut } from 'sdk';
+import { confirmMagicLink, getHeldMagicLink, getRedeemedLink, openLinkToken, revokeMySessions, signOut } from 'sdk';
 import { nanoid } from 'shared/utils/nanoid';
 import { afterEach, describe, expect, it } from 'vitest';
 import { authCookieName } from '#/modules/auth/core/general/helpers/cookie';
@@ -24,7 +24,7 @@ describe('Sign-out after a magic-link sign-in', async () => {
   const call = await createAppClient();
 
   const openLink = (raw: string, cookie: string) =>
-    call(invokeToken, { path: { kind: 'magic', token: raw }, headers: { ...defaultHeaders, Cookie: cookie } });
+    call(openLinkToken, { path: { kind: 'magic', token: raw }, headers: { ...defaultHeaders, Cookie: cookie } });
 
   it("must not sign the next person in as the owner via the owner's opened magic link after sign-out", async () => {
     const owner = await createTestUser(`shared-computer-${nanoid(6)}@security-test.com`.toLowerCase());
@@ -110,7 +110,7 @@ describe('Sign-out after a magic-link sign-in', async () => {
     const session = await insertSession(owner);
     const signedOut = await call(signOut, { headers: { ...defaultHeaders, Cookie: `${heldCookie}; ${session.cookie}` } });
     expect(signedOut.response.status).toBe(204);
-    expect(cookieChange(signedOut.response, 'magic-pending')).toBe('cleared');
+    expect(cookieChange(signedOut.response, 'magic-held')).toBe('cleared');
     expect(await tokenRow(row.id)).toBeUndefined();
 
     // The next person tries the confirmation page, with the held cookie as it was, and the link from the history.

@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { invokeToken, sendMagicLink } from 'sdk';
+import { openLinkToken, sendMagicLink } from 'sdk';
 import { buildNotificationPath } from 'shared/notification-link';
 import { nanoid } from 'shared/utils/nanoid';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -43,7 +43,7 @@ describe('Accept the followed invitation at the magic-link sign-in', async () =>
 
   const openMagicLink = async (owner: { id?: string | null; email: string }, cookies: string[] = []) => {
     const { raw, row } = await insertTestToken('magic', owner);
-    const { response } = await call(invokeToken, {
+    const { response } = await call(openLinkToken, {
       path: { kind: 'magic', token: raw },
       headers: { ...defaultHeaders, Cookie: [authCookie('magic-requested', row.id), ...cookies].join('; ') },
     });
@@ -90,7 +90,7 @@ describe('Accept the followed invitation at the magic-link sign-in', async () =>
     const { inactiveMembership } = await createInvitation({ organization, email: invitedEmail, createdBy: inviter.id });
     const { raw, row } = await insertTestToken('magic', { email: invitedEmail }, { followedInvitationId: inactiveMembership.id });
 
-    const { response } = await call(invokeToken, {
+    const { response } = await call(openLinkToken, {
       path: { kind: 'magic', token: raw },
       headers: { ...defaultHeaders, Cookie: authCookie('magic-requested', row.id) },
     });

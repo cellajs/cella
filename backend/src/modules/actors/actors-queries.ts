@@ -25,7 +25,7 @@ export async function deleteActorsByIds(ctx: DbContext, { ids }: { ids: string[]
   if (ids.length > 0) await ctx.var.db.delete(actorsTable).where(inArray(actorsTable.id, ids));
 }
 
-/** Clears the activity times of actors whose kind row is gone, so a deleted account leaves a bare id. */
+/** Clears the actor times of actors whose kind row is gone. A deleted account leaves a bare id. */
 export async function clearActorTimes(ctx: DbContext, { ids }: { ids: string[] }): Promise<void> {
   if (ids.length > 0)
     await ctx.var.db

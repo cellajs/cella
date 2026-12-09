@@ -137,10 +137,10 @@ export function applyLeaves(source: string, leaves: readonly TemplateLeaf[], fil
 /** Edits that give `config.default.ts` an app's shape for `check-config-shape.ts`. */
 export const appShapeLeaves: readonly TemplateLeaf[] = [
   {
-    path: 'surfaces',
+    path: 'arrangements',
     replace: [
-      'surfaces: {} as',
-      "surfaces: { 'organization.tabs': { order: ['members', 'settings'], hidden: ['attachments'] }, 'user.profile': { order: ['organizations'] } } as",
+      'arrangements: {} as',
+      "arrangements: { 'organization.tabs': { order: ['members', 'settings'], hidden: ['attachments'] }, 'user.profile': { order: ['organizations'] } } as",
     ],
   },
   { path: 'has.commentEmails', replace: ['commentEmails: false', 'commentEmails: true'] },

@@ -3,7 +3,7 @@ import type { ChannelIdColumns } from 'shared';
 import type { PermissionRowData } from 'shared/sync/permission-row-data';
 import type { ActivityModel } from '#/modules/activities/activities-db';
 import type { auditOnlyColumns, WireActivity } from '#/modules/activities/activities-schema';
-import { createActivity } from '../services/create-activity';
+import { createActivity } from '../lib/create-activity';
 import { tableRegistry } from '../table-registry';
 import type { CdcRowData, RowData, TableMeta } from '../types';
 import { changesOf } from '../utils/audited-changes';
@@ -23,7 +23,7 @@ export interface ParseMessageResult {
   activity: CdcActivity;
   rowData: CdcRowData;
   oldRowData: CdcRowData | null;
-  /** For a row that moved: the permission fields it had, so dispatch can drop subscribers who lost access. */
+  /** For a row that moved: the permission fields it had, so the stream can drop subscribers who lost access. */
   movedFrom?: PermissionRowData | null;
   tableMeta: TableMeta;
 }
@@ -36,7 +36,7 @@ function parseWholeRow(tableMeta: TableMeta, row: RowData | null, action: 'creat
 }
 
 /**
- * The change a row message describes, as the worker records it.
+ * The change a row message describes, as CDC records it.
  * @returns null for an untracked table, the removal of a tombstone and an update that changed nothing a client holds.
  */
 export function parseMessage(message: DmlMessage): ParseMessageResult | null {

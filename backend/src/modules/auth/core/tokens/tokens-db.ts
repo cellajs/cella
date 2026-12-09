@@ -33,7 +33,7 @@ export const tokensTable = snakeCase.table(
   {
     id: uuid().primaryKey().$defaultFn(generateId),
     secretHash: varchar({ length: maxLength.field }).notNull(),
-    /** Hash of the browser-binding cookie: a redeemed link's single-use value, or an `lti-handoff`'s browser key. */
+    /** Hash of the cookie that ties the token to one browser: a redeemed link's single-use value, or an `lti-handoff`'s browser key. */
     singleUseToken: varchar({ length: maxLength.field }),
     kind: varchar({ enum: appConfig.tokenKinds }).notNull(),
     /** Null on a handoff token, which goes to another system. */
@@ -70,7 +70,7 @@ export const tokensTable = snakeCase.table(
     index('tokens_user_id_idx').on(table.userId),
     index('tokens_created_by_idx').on(table.createdBy),
     index('tokens_single_use_token_idx').on(table.kind, table.singleUseToken),
-    // Tokens are found by session when it is deleted or a session-bound token is replaced; most hold null.
+    // Tokens are found by session when it is deleted or a token issued for a session is replaced; most hold null.
     index('tokens_session_id_idx').on(table.sessionId).where(sql`${table.sessionId} is not null`),
     // An invitation's tokens are found when its row is deleted or a new link replaces them; most hold null.
     index('tokens_invitation_id_idx').on(table.invitationId).where(sql`${table.invitationId} is not null`),

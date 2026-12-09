@@ -82,7 +82,7 @@ const content: BundleManifestContent = {
   channels: [],
   people: [],
   sections: [],
-  skipped: [],
+  typesLeftOut: [],
 };
 
 /** Two folders whose files together exceed one volume's byte cap: the plan gives each folder its own volume. */

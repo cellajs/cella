@@ -84,7 +84,7 @@ export const sharedRangeAnswers = (entityType: ProductEntityType) =>
         if (waits === maxWaits) return next();
         const body = await running.body;
         if (body === undefined) return next();
-        // A write that committed since the read began may be the requester's own, which that read missed.
+        // A write that committed since the read began may be the caller's own, which that read missed.
         if (tenantWriteCount(tenantId) === running.writes) return kept(ctx, body);
       }
 

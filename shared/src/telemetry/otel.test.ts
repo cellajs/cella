@@ -175,7 +175,7 @@ describe('createOtelSDK', () => {
     expect(redacted?.attributes['url.query']).toBe('token=[REDACTED]&page=2');
   });
 
-  it("must not export the caller's IP address", async () => {
+  it("must not export the client's IP address", async () => {
     const exported: ReadableSpan[] = [];
     const otel = createOtelSDK({
       serviceName: 'test-service',
