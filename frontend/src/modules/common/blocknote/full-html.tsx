@@ -7,7 +7,7 @@ import { createPortal, flushSync } from 'react-dom';
 import type { MediaRefContext } from 'shared/documents/media-ref';
 import { attachmentIdOf } from 'shared/documents/text-from-block';
 import { childNodes, isDocumentNode, isRefusedMediaBlock } from 'shared/documents/validate-block-media-urls';
-import type { CarouselItemData } from '~/modules/attachment/attachments-carousel';
+import type { CarouselItemData } from '~/modules/attachment/attachment-viewer';
 import { updateAttachmentDialog } from '~/modules/attachment/dialog/open-attachment-dialog';
 import { getBlockPendingUpload, subscribePendingUploads } from '~/modules/attachment/helpers/pending-uploads';
 import { type RefContext, resolveBlockNoteFileRef, resolvePreviewImageUrl } from '~/modules/attachment/helpers/resolve-url';

@@ -20,13 +20,16 @@ import type { Member, MembersRouteSearchParams } from '~/modules/memberships/typ
 
 export interface MembersTableProps {
   channel: EnrichedChannel;
-  isSheet?: boolean;
-  inviteOnOpen?: boolean;
+  /**
+   * False when the table shares its page, as in a sheet: its search stays out of the URL, and it shows no export, focus
+   * view, floating action or join date.
+   */
+  ownsPage?: boolean;
 }
 
-export function MembersTable({ channel, isSheet = false, inviteOnOpen }: MembersTableProps) {
+export function MembersTable({ channel, ownsPage = true }: MembersTableProps) {
   const { t } = useTranslation();
-  const { search, setSearch } = useSearchParams<MembersRouteSearchParams>({ saveDataInSearch: !isSheet, defaults: membersSearchDefaults });
+  const { search, setSearch } = useSearchParams<MembersRouteSearchParams>({ saveDataInSearch: ownsPage, defaults: membersSearchDefaults });
 
   const { mutate: updateMembership } = useMemberUpdateMutation();
 
@@ -40,7 +43,7 @@ export function MembersTable({ channel, isSheet = false, inviteOnOpen }: Members
 
   const { q, role, orderBy } = search;
 
-  const [columns, setColumns] = useColumns(canUpdate, canRemove, isSheet, channelType);
+  const [columns, setColumns] = useColumns({ canUpdate, canRemove, ownsPage, entityType: channelType });
   const { sortColumns, setSortColumns: onSortColumnsChange } = useSortColumns(orderBy, setSearch);
 
   // `counts` and `mfa` feed the insight and MFA columns
@@ -66,7 +69,7 @@ export function MembersTable({ channel, isSheet = false, inviteOnOpen }: Members
   return (
     <>
       <MembersTableBar
-        {...{ channel, selected, setSearch, columns, setColumns, clearSelection, isSheet, inviteOnOpen, canUpdate }}
+        {...{ channel, selected, setSearch, columns, setColumns, clearSelection, ownsPage, canUpdate }}
         searchVars={{ q, role, orderBy }}
         queryKey={queryOptions.queryKey}
       />

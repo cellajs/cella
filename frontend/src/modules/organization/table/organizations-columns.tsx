@@ -36,7 +36,7 @@ export const openUpdateOrganizationSheet = (organization: Organization, triggerR
     id: 'update-organization',
     resource: 'c:organization',
     triggerRef,
-    children: <UpdateOrganizationForm organization={organization} sheet />,
+    children: <UpdateOrganizationForm organization={organization} />,
   });
 
 export const useColumns = () => {

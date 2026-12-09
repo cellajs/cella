@@ -1,6 +1,6 @@
 import { onlineManager } from '@tanstack/react-query';
 import { TrashIcon, UserRoundPlusIcon } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import { TableBarButton } from '~/modules/common/data-table/table-bar-button';
@@ -21,7 +21,7 @@ import { openInviteDialog } from '~/modules/user/invite-users';
 import type { PageRequest } from '~/query/lists/fetch-all-pages';
 import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
-interface MembersTableBarProps extends MembersTableProps, BaseTableBarProps<Member, MembersRouteSearchParams> {
+interface MembersTableBarProps extends Required<MembersTableProps>, BaseTableBarProps<Member, MembersRouteSearchParams> {
   canUpdate: boolean;
 }
 
@@ -33,8 +33,7 @@ export function MembersTableBar({
   queryKey,
   columns,
   setColumns,
-  isSheet,
-  inviteOnOpen,
+  ownsPage,
   canUpdate,
   clearSelection,
 }: MembersTableBarProps) {
@@ -82,10 +81,6 @@ export function MembersTableBar({
     openInviteDialog({ channel, description, triggerRef, containerRef: inviteContainerRef });
   };
 
-  useEffect(() => {
-    if (inviteOnOpen && canUpdate) openInvite({ current: null });
-  }, []);
-
   const fetchExport = (page: PageRequest) => {
     const { id: channelId, entityType: channelType, tenantId } = channel;
     return fetchMembersForExport({ q, orderBy, role, channelId, channelType, tenantId, organizationId }, page);
@@ -98,13 +93,13 @@ export function MembersTableBar({
       label="c:member"
       searchName="memberSearch"
       action={canUpdate ? { icon: UserRoundPlusIcon, label: t('c:invite'), onClick: openInvite } : undefined}
-      floatAction={!isSheet}
+      floatAction={ownsPage}
       countExtra={canUpdate && !barFilters.isFiltered && <ChannelInvitationsCount channel={channel} />}
       searchFilters={searchFilters}
       export={
-        !isSheet && canUpdate ? { filename: `${appConfig.slug}-${channel.slug}-members`, selectedRows: selected, fetchRows: fetchExport } : undefined
+        ownsPage && canUpdate ? { filename: `${appConfig.slug}-${channel.slug}-members`, selectedRows: selected, fetchRows: fetchExport } : undefined
       }
-      focusView={!isSheet}
+      focusView={ownsPage}
       selection={{
         count: selected.length,
         onClear: clearSelection,

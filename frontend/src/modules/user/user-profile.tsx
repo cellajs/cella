@@ -16,10 +16,9 @@ const UserProfileContent = lazyNamed(() => import('~/modules/user/user-profile-c
 interface UserProfileProps {
   user: GetUserResponse;
   organizationId?: string;
-  isSheet?: boolean;
 }
 
-export function UserProfile({ user, organizationId, isSheet }: UserProfileProps) {
+export function UserProfile({ user, organizationId }: UserProfileProps) {
   const { t } = useTranslation();
   const isSelf = useUserStore((state) => state.user?.id === user.id);
 
@@ -63,7 +62,7 @@ export function UserProfile({ user, organizationId, isSheet }: UserProfileProps)
       />
       <Suspense>
         {/* No wrapper: each tool brings its own container, and may run a full-width tab nav */}
-        <UserProfileContent user={user} organizationId={organizationId} isSheet={isSheet} />
+        <UserProfileContent user={user} organizationId={organizationId} />
       </Suspense>
     </>
   );

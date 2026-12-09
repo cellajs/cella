@@ -11,7 +11,14 @@ import { useColumnVisibility } from '~/modules/common/data-table/use-column-visi
 import type { Member } from '~/modules/memberships/types';
 import { UserCell } from '~/modules/user/user-cell';
 
-export const useColumns = (canUpdate: boolean, canRemove: boolean, isSheet: boolean, entityType: ChannelEntityType) => {
+interface MembersColumnsOptions {
+  canUpdate: boolean;
+  canRemove: boolean;
+  ownsPage: boolean;
+  entityType: ChannelEntityType;
+}
+
+export const useColumns = ({ canUpdate, canRemove, ownsPage, entityType }: MembersColumnsOptions) => {
   const { t } = useTranslation();
 
   const [primaryStatType] = appConfig.memberCountProductTypes;
@@ -75,7 +82,7 @@ export const useColumns = (canUpdate: boolean, canRemove: boolean, isSheet: bool
           } satisfies ColumnOrColumnGroup<Member>,
         ]
       : []),
-    dateColumn('createdAt', { name: t('c:created_at'), hidden: isSheet }),
+    dateColumn('createdAt', { name: t('c:created_at'), hidden: !ownsPage }),
     dateColumn('lastSeenAt', { name: t('c:last_seen_at') }),
     // From `include=counts`: the member's last post in this channel, authored counts and sub-channel memberships
     ...(statTypes.includes(primaryStatType)

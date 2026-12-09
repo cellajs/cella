@@ -6,7 +6,7 @@ import type { TKey } from '~/lib/i18n-locales';
 import { contactFormHandler } from '~/modules/common/contact-form/contact-form-handler';
 import { dialoger } from '~/modules/common/dialoger/use-dialoger';
 import { pricingPlans } from '~/modules/marketing/marketing-config';
-import { WaitlistForm, waitlistDialogId } from '~/modules/requests/waitlist-form';
+import { WaitlistForm } from '~/modules/requests/waitlist-form';
 import { Badge } from '~/modules/ui/badge';
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
@@ -57,8 +57,8 @@ function PricingPlanCard({ plan: { id, className, featureCount, popular, discoun
     contact_us: () => contactFormHandler(buttonRef),
     sign_in: () => navigate({ to: '/auth/authenticate', replace: true }),
     waitlist_request: () =>
-      dialoger.getState().create(<WaitlistForm dialog />, {
-        id: waitlistDialogId,
+      dialoger.getState().create(<WaitlistForm />, {
+        id: 'waitlist-form',
         triggerRef: buttonRef,
         className: 'sm:max-w-2xl',
         title: t('c:waitlist_request'),

@@ -12,7 +12,7 @@ import { InputFormField } from '~/modules/common/form-fields/input';
 import { SelectLanguage } from '~/modules/common/form-fields/select-language';
 import { SlugFormField } from '~/modules/common/form-fields/slug';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
-import { sheeter } from '~/modules/common/sheeter/use-sheeter';
+import { useOverlayClose } from '~/modules/common/overlay-close';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { Checkbox } from '~/modules/ui/checkbox';
 import { Form, FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/field';
@@ -30,11 +30,11 @@ type FormUser = Pick<User, 'id'> & Partial<FormValues>;
 
 interface UpdateUserFormProps {
   user: FormUser;
-  sheet?: boolean;
 }
 
-export function UpdateUserForm({ user, sheet: isSheet }: UpdateUserFormProps) {
+export function UpdateUserForm({ user }: UpdateUserFormProps) {
   const { t } = useTranslation();
+  const overlay = useOverlayClose();
   const currentUser = useCurrentUser();
   const isSelf = currentUser.id === user.id;
 
@@ -54,7 +54,7 @@ export function UpdateUserForm({ user, sheet: isSheet }: UpdateUserFormProps) {
         toaster.success(message);
 
         form.reset(formValuesOf(formSchema, updatedUser));
-        if (isSheet) sheeter.getState().remove(formContainerId);
+        overlay?.close();
       },
     });
   };

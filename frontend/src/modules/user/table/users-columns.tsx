@@ -21,7 +21,7 @@ export const openUpdateUserSheet = (user: BaseUser, triggerRef: TriggerRef) =>
     triggerRef,
     children: (
       <div className="flex flex-col gap-8">
-        <UpdateUserForm user={user} sheet />
+        <UpdateUserForm user={user} />
         <AccountRecovery user={user} />
       </div>
     ),

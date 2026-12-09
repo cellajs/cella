@@ -7,6 +7,7 @@ import { totpKeyQueryOptions, useCreateTotpMutation } from '~/modules/auth/accou
 import { TotpConfirmationForm } from '~/modules/auth/totp-confirmation-form';
 import { dialoger } from '~/modules/common/dialoger/use-dialoger';
 import { InlineLinkButton } from '~/modules/common/inline-link-button';
+import { useOverlayClose } from '~/modules/common/overlay-close';
 import { SecretBox } from '~/modules/common/secret-box';
 import { Button } from '~/modules/ui/button';
 
@@ -18,8 +19,10 @@ interface TotpSetupProps {
   onCancel?: () => void;
 }
 
+/** Without `onDone` or `onCancel`, the setup closes the overlay that holds it. */
 export function TotpSetup({ onDone, onCancel }: TotpSetupProps) {
   const { t } = useTranslation();
+  const overlay = useOverlayClose();
 
   const [formVersion, setFormVersion] = useState(0);
   const [expiredUri, setExpiredUri] = useState<string | null>(null);
@@ -33,7 +36,7 @@ export function TotpSetup({ onDone, onCancel }: TotpSetupProps) {
     return () => clearTimeout(timer);
   }, [data.totpUri]);
 
-  const closeSetup = () => dialoger.getState().remove('totp-setup');
+  const closeSetup = () => overlay?.close();
 
   // A wrong code remounts the form, so the code must be entered again.
   const onSubmit = (body: { code: string }) =>

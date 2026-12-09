@@ -57,9 +57,9 @@ defineFrontendModule({
       id: 'organizations',
       label: 'c:organization_other',
       slot: 'user.profile',
-      render: ({ user, isSheet }) => (
+      render: ({ user }) => (
         <div className="container pt-4">
-          <OrganizationsGrid fixedQuery={{ memberUserId: user.id }} saveDataInSearch={!isSheet} focusView={!isSheet} />
+          <OrganizationsGrid memberUserId={user.id} />
         </div>
       ),
     },

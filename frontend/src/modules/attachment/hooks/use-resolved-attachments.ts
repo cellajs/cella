@@ -1,6 +1,6 @@
 import i18n from 'i18next';
 import { useEffect, useRef, useState } from 'react';
-import type { CarouselItemData } from '~/modules/attachment/attachments-carousel';
+import type { CarouselItemData } from '~/modules/attachment/attachment-viewer';
 import { getPendingUpload, PendingUploadError } from '~/modules/attachment/helpers/pending-uploads';
 import { type AttachmentMeta, resolveAttachmentUrl } from '~/modules/attachment/helpers/resolve-url';
 import { PresignRejectedError } from '~/modules/attachment/presign-batch';

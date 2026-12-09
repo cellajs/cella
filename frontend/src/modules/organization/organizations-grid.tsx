@@ -10,19 +10,13 @@ type OrgGridSearch = { q?: string; orderBy: NonNullable<OrgSearch['orderBy']> };
 
 const sortOptions = [gridSortOptions.name, gridSortOptions.createdAt] as const;
 
-interface OrganizationsGridProps {
-  fixedQuery?: Partial<OrgSearch>;
-  focusView?: boolean;
-  saveDataInSearch?: boolean;
-}
+/** A user's organizations on their profile, which keeps its search out of the URL. */
+export function OrganizationsGrid({ memberUserId }: { memberUserId: string }) {
+  const ofAnotherUser = useUserStore((state) => memberUserId !== state.user?.id);
 
-export function OrganizationsGrid({ fixedQuery, saveDataInSearch, focusView }: OrganizationsGridProps) {
-  const memberUserId = fixedQuery?.memberUserId;
-  const ofAnotherUser = useUserStore((state) => !!memberUserId && memberUserId !== state.user?.id);
+  const { search: baseSearch, setSearch } = useSearchParams<OrgGridSearch>({ saveDataInSearch: false, defaults: gridSortDefaults(sortOptions) });
 
-  const { search: baseSearch, setSearch } = useSearchParams<OrgGridSearch>({ saveDataInSearch, defaults: gridSortDefaults(sortOptions) });
-
-  const search: OrgSearch = { ...baseSearch, ...fixedQuery };
+  const search: OrgSearch = { ...baseSearch, memberUserId };
 
   const queryOptions = organizationsListQueryOptions({ ...search, include: 'counts,members' });
 
@@ -41,7 +35,6 @@ export function OrganizationsGrid({ fixedQuery, saveDataInSearch, focusView }: O
         alwaysShow
         setSearch={setSearch}
         sortOptions={sortOptions}
-        focusView={focusView}
       />
 
       <SearchScope q={search.q}>

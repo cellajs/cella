@@ -17,7 +17,7 @@ function UserSheet({ id, organizationId }: { id: string; organizationId: string 
   const { data: user, isLoading, isError } = useQuery(userQueryOptions(id));
 
   // A failed refetch keeps the profile it had.
-  if (user) return <UserProfile user={user} organizationId={isSelf ? undefined : organizationId} isSheet />;
+  if (user) return <UserProfile user={user} organizationId={isSelf ? undefined : organizationId} />;
   if (isLoading) return <PageSpinner />;
   if (isError) return <ContentPlaceholder icon={ServerCrashIcon} title="error:request_failed" />;
 

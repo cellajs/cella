@@ -14,6 +14,7 @@ import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import type { IconComponent } from '~/modules/common/icons/types';
 import { fadeMotion, scaleInMotion } from '~/modules/common/motion-presets';
 import { NamedText } from '~/modules/common/named-text';
+import { useOverlayClose } from '~/modules/common/overlay-close';
 import { UnsavedBadge } from '~/modules/common/unsaved-badge';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { Alert, AlertDescription } from '~/modules/ui/alert';
@@ -42,17 +43,17 @@ interface OpenInviteDialogOptions {
   channel?: EnrichedChannel;
   description: ReactNode;
   triggerRef: TriggerRef;
-  /** The element under the table bar the dialog renders into. */
-  containerRef: RefObject<HTMLDivElement | null>;
+  /** The element under the table bar the dialog renders into; without it the dialog opens over the page. */
+  containerRef?: RefObject<HTMLDivElement | null>;
 }
 
 export function openInviteDialog({ channel, description, triggerRef, containerRef }: OpenInviteDialogOptions) {
-  dialoger.getState().create(<InviteUsers channel={channel} dialog />, {
+  dialoger.getState().create(<InviteUsers channel={channel} />, {
     id: inviteDialogId,
     triggerRef,
     drawerOnMobile: false,
     className: tw('w-auto max-w-4xl border shadow-none'),
-    container: { ref: containerRef, overlay: true },
+    container: containerRef && { ref: containerRef, overlay: true },
     title: <UnsavedBadge title={i18n.t('c:invite')} />,
     description,
   });
@@ -163,13 +164,15 @@ function InviteRoleField({ form, channel, held }: InviteRoleFieldProps) {
 
 interface InviteUsersProps {
   channel?: EnrichedChannel;
-  /** Rendered in the `invite-users` dialog, which a send closes once nothing is left to send again. */
-  dialog?: boolean;
 }
 
-/** A mode switch swaps only the field: the form, its draft and a running send survive the switch. */
-export function InviteUsers({ channel, dialog }: InviteUsersProps) {
+/**
+ * A mode switch swaps only the field: the form, its draft and a running send survive the switch.
+ * A send closes its overlay once nothing is left to send again.
+ */
+export function InviteUsers({ channel }: InviteUsersProps) {
   const { t } = useTranslation();
+  const overlay = useOverlayClose();
   const formRef = useRef<HTMLFormElement>(null);
 
   const [inviteMode, setInviteMode] = useState<InviteMode | null>(null);
@@ -182,16 +185,12 @@ export function InviteUsers({ channel, dialog }: InviteUsersProps) {
   const held = !!channel && isUnpublishedDraft(channel) && !hierarchy.getPrepareRoles(channel.entityType).includes(role);
   const check = useInviteCheck(channel, list.emails, list.unparsed, held, list.people, role);
 
-  const close = () => {
-    if (dialog) dialoger.getState().remove(inviteDialogId);
-  };
-
   const { onSubmit, isPending } = useInviteSubmit({
     channel,
     shownOut: check.groups.out,
     onDone: () => {
       list.reset();
-      close();
+      overlay?.close();
     },
     onPartial: (next) => {
       list.keep(next.unsent);
@@ -203,7 +202,7 @@ export function InviteUsers({ channel, dialog }: InviteUsersProps) {
   const chooseMode = (mode: InviteMode | null) => {
     list.leaveField();
     setInviteMode(mode);
-    if (dialog) dialoger.getState().update(inviteDialogId, { title: <InviteTitle mode={mode} onBack={() => chooseMode(null)} /> });
+    dialoger.getState().update(inviteDialogId, { title: <InviteTitle mode={mode} onBack={() => chooseMode(null)} /> });
   };
 
   // Searching people needs a channel to check them against.

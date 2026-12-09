@@ -2,7 +2,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import type * as React from 'react';
 import { Button } from '~/modules/ui/button';
 import { Input } from '~/modules/ui/input';
-import { Textarea } from '~/modules/ui/textarea';
+import { Textarea, type TextareaProps } from '~/modules/ui/textarea';
 import { cn } from '~/utils/cn';
 
 export function InputGroup({ className, ...props }: React.ComponentProps<'div'>) {
@@ -102,7 +102,7 @@ export function InputGroupInput({ className, ...props }: React.ComponentProps<'i
   );
 }
 
-export function InputGroupTextarea({ className, ...props }: React.ComponentProps<'textarea'>) {
+export function InputGroupTextarea({ className, ...props }: TextareaProps) {
   return (
     <Textarea
       data-slot="input-group-control"

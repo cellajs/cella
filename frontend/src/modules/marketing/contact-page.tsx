@@ -1,18 +1,26 @@
 import { useTranslation } from 'react-i18next';
-import { ContactForm } from '~/modules/common/contact-form/contact-form';
+import { ContactForm, ContactMap, useShowContactMap } from '~/modules/common/contact-form/contact-form';
 import { ContactMethodRows, cancelSelectingClick, contactMethods, isWebPage } from '~/modules/common/contact-form/contact-methods';
 import { ExternalArrow } from '~/modules/common/external-arrow';
 import { MarketingLayout } from '~/modules/marketing/layout';
 
 export function ContactPage() {
   const { t } = useTranslation();
+  const showMap = useShowContactMap();
 
   return (
     <MarketingLayout title="c:contact_us">
       <div className="container pt-20 pb-16">
         <h2 className="mb-4 text-2xl font-semibold sm:text-3xl md:text-4xl">{t('c:leave_message')}</h2>
         <p className="text-muted-foreground mb-8 sm:text-lg">{t('c:contact_us.text')}</p>
-        <ContactForm />
+        <div className="flex w-full gap-10">
+          <ContactForm />
+          {showMap && (
+            <div className="bg-accent w-full overflow-hidden rounded-md">
+              <ContactMap />
+            </div>
+          )}
+        </div>
       </div>
       <div className="container mb-12">
         <ContactMethodRows className="sm:hidden" />

@@ -42,7 +42,7 @@ type BarArgs = {
   q?: string;
   role?: string;
   selected?: typeof rows;
-  isSheet?: boolean;
+  ownsPage?: boolean;
   canUpdate?: boolean;
   setSearch: (values: Record<string, unknown>) => void;
   clearSelection: () => void;
@@ -59,7 +59,7 @@ function Bar(args: BarArgs) {
   );
 }
 
-function BarFor({ bar, q, role, selected = [], isSheet, canUpdate = true, setSearch, clearSelection }: BarArgs): ReactNode {
+function BarFor({ bar, q, role, selected = [], ownsPage = true, canUpdate = true, setSearch, clearSelection }: BarArgs): ReactNode {
   // The bars take generated row types; the stand-in rows carry only what the bars read.
   const common = {
     queryKey: listKey,
@@ -76,7 +76,7 @@ function BarFor({ bar, q, role, selected = [], isSheet, canUpdate = true, setSea
   if (bar === 'organizations') return <OrganizationsTableBar {...common} searchVars={searchVars} />;
   if (bar === 'tenants') return <TenantsTableBar {...common} searchVars={searchVars} />;
   if (bar === 'requests') return <RequestsTableBar {...common} searchVars={searchVars} />;
-  if (bar === 'members') return <MembersTableBar {...common} searchVars={searchVars} channel={channel} isSheet={isSheet} canUpdate={canUpdate} />;
+  if (bar === 'members') return <MembersTableBar {...common} searchVars={searchVars} channel={channel} ownsPage={ownsPage} canUpdate={canUpdate} />;
   if (bar === 'attachments') return <AttachmentsTableBar {...common} searchVars={searchVars} channel={channel} canUpload />;
   return <PagesTableBar total={2} searchVars={{ q }} setSearch={setSearch} columns={[]} setColumns={() => {}} />;
 }
@@ -217,7 +217,7 @@ export const MembersPage: Story = {
 };
 
 export const MembersSheet: Story = {
-  args: { bar: 'members', isSheet: true },
+  args: { bar: 'members', ownsPage: false },
   play: async ({ canvasElement }) => {
     await expect(hasIcon(canvasElement, 'sliders-horizontal')).toBe(false);
     await expect(hasIcon(canvasElement, 'expand')).toBe(false);

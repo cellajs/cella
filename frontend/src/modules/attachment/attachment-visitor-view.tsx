@@ -94,14 +94,14 @@ function SharedFile({ file, share }: { file: OpenAttachmentShareResponse; share:
           </ContentPlaceholder>
         ) : (
           <AttachmentRender
-            containerClassName="relative flex h-full items-center justify-center overflow-hidden"
-            itemClassName="object-contain"
-            type={(shown === 'converted' && file.convertedContentType) || file.contentType}
-            url={heldUrl ?? ''}
-            filename={file.filename}
-            alt={file.name || file.filename}
-            imagePanZoom
-            showButtons
+            item={{
+              id: file.id,
+              url: heldUrl ?? '',
+              name: file.name,
+              filename: file.filename,
+              contentType: (shown === 'converted' && file.convertedContentType) || file.contentType,
+            }}
+            active
           />
         )}
       </div>

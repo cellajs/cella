@@ -3,9 +3,9 @@ import { type MouseEvent, Suspense } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
 import { useDownloader } from '~/hooks/use-downloader';
-import type { CarouselItemData } from '~/modules/attachment/attachments-carousel';
+import type { CarouselItemData } from '~/modules/attachment/attachment-viewer';
 import { getFileIcon, isTextFile } from '~/modules/attachment/file-placeholder';
-import { type PendingUpload, pendingUploadMessage } from '~/modules/attachment/helpers/pending-uploads';
+import { pendingUploadMessage } from '~/modules/attachment/helpers/pending-uploads';
 import { resolveOriginalFileUrl } from '~/modules/attachment/helpers/resolve-url';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import { PageSpinner, Spinner } from '~/modules/common/spinner';
@@ -27,36 +27,23 @@ export interface MediaPlayerProps {
   className?: string;
 }
 
-interface AttachmentRenderProps extends Pick<CarouselItemData, 'original'> {
-  type: string;
-  url: string;
-  pendingUpload?: PendingUpload;
-  filename?: string;
-  alt?: string;
-  imagePanZoom?: boolean;
-  showButtons?: boolean;
-  itemClassName?: string;
-  containerClassName?: string;
-  /** Called on a click on the empty letterbox; also sizes the media to its content. */
+interface AttachmentRenderProps {
+  item: CarouselItemData;
+  /** The shown slide: it shows the zoom controls and pans with the arrow keys. */
+  active?: boolean;
+  className?: string;
+  /** Called on a click on the empty letterbox. */
   onBackdropClick?: () => void;
 }
 
 /** Presentational only: expects an already-resolved URL. */
-export function AttachmentRender({
-  url,
-  pendingUpload,
-  type,
-  filename,
-  original,
-  alt,
-  showButtons,
-  imagePanZoom,
-  itemClassName,
-  containerClassName,
-  onBackdropClick,
-}: AttachmentRenderProps) {
+export function AttachmentRender({ item, active, className, onBackdropClick }: AttachmentRenderProps) {
   const { t } = useTranslation();
   const { download, isInProgress } = useDownloader();
+
+  const { url, pendingUpload, filename, original } = item;
+  const type = item.convertedContentType || item.contentType || 'image';
+  const containerClassName = cn('relative flex h-full items-center justify-center overflow-hidden', className);
 
   if (pendingUpload) {
     const { key, params } = pendingUploadMessage(pendingUpload);
@@ -80,7 +67,7 @@ export function AttachmentRender({
 
   const downloadPlaceholder = (
     // With `size-auto`, a click beside the placeholder in a dialog reaches the backdrop, like a click beside an image.
-    <ContentPlaceholder icon={getFileIcon(type)} title="c:download_to_view" className={onBackdropClick ? 'size-auto' : undefined}>
+    <ContentPlaceholder icon={getFileIcon(type)} title="c:download_to_view" className="size-auto">
       <Button
         variant="secondary"
         className="mt-4"
@@ -99,12 +86,9 @@ export function AttachmentRender({
       {/* A renderer that cannot load its file throws during render: this boundary keeps the failure in the viewer. */}
       <ErrorBoundary fallback={downloadPlaceholder} resetKeys={[url]}>
         <Suspense fallback={<Spinner size="lg" />}>
-          {kind === 'image' &&
-            (imagePanZoom ? (
-              <RenderImage image={url} alt={alt} imageClassName={itemClassName} showButtons={showButtons} onBackdropClick={onBackdropClick} />
-            ) : (
-              <img src={url} alt={alt} className={cn(onBackdropClick ? 'max-h-full max-w-full' : 'size-full', itemClassName)} />
-            ))}
+          {kind === 'image' && (
+            <RenderImage image={url} alt={item.name || filename || t('c:attachment')} active={active} onBackdropClick={onBackdropClick} />
+          )}
           {kind === 'audio' && <RenderAudio src={url} className="mx-auto -mt-48 h-20 w-[80vw]" />}
           {kind === 'video' && <RenderVideo src={url} className="mx-auto max-h-full max-w-7xl" />}
           {kind === 'pdf' && <RenderPDF file={url} className="m-auto h-full w-[95vw] max-w-280 overflow-auto" />}
