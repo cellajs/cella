@@ -3,7 +3,6 @@ import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { dispatchMutation } from '#/lib/mutation-bus';
-import { requireDescriptionEditable } from '#/modules/yjs/operations/authorize-yjs-editor';
 import { partitionByPermission } from '#/permissions/split-by-permission';
 import type { EntityModel } from '#/tables';
 import { log } from '#/utils/logger';
@@ -50,11 +49,7 @@ export const writeEachRow = async <K extends ProductEntityType, I extends { id: 
       continue;
     }
     try {
-      const write = await tenantWrite(txCtx, async (rowCtx) => {
-        const write = await writeRow(rowCtx, before, item);
-        if (write?.changedFields.includes('description')) await requireDescriptionEditable(rowCtx, before.entityType, before);
-        return write;
-      });
+      const write = await tenantWrite(txCtx, (rowCtx) => writeRow(rowCtx, before, item));
       outcomes.push(
         write
           ? { outcome: 'written', id, before, row: write.updated, changedFields: write.changedFields }

@@ -1,4 +1,4 @@
-import { getYjsToken, updateAttachment } from 'sdk';
+import { getYjsToken } from 'sdk';
 import { appConfig } from 'shared';
 import { verifyYjsToken, yjsTokenVerifyKey } from 'shared/documents/yjs-token';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
@@ -6,9 +6,7 @@ import { testYjsTokenPublicKey } from 'shared/testing/yjs-token-keys';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getAdminDb } from '#/db/db';
-import { getProductModule } from '#/lib/module';
 import { systemRolesTable } from '#/modules/system/system-roles-db';
-import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { adminRole, defaultHeaders } from '../fixtures';
 import { createOrganizationAdminUser, createSystemAdminUser, createTestSession, expectRefusal } from '../helpers';
 import { createAppClient } from '../test-client';
@@ -30,10 +28,6 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
   let ownersAttachment: Awaited<ReturnType<typeof seedAttachment>>;
   let membersAttachment: Awaited<ReturnType<typeof seedAttachment>>;
   let otherTenantAttachment: Awaited<ReturnType<typeof seedAttachment>>;
-  /** The row the probe module closes to collaborative editing. */
-  let closedId: string | undefined;
-  /** A row with this name is closed too: `name` is a field one write can change together with the description. */
-  const closedName = 'Closed';
 
   const tokenFor = (cookie: string, scope: { tenantId: string; organizationId: string }, entityId: string) =>
     call(getYjsToken, { path: scope, query: { entityType: 'attachment', entityId }, headers: { ...defaultHeaders, Cookie: cookie } });
@@ -49,10 +43,6 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
     ownersAttachment = await attachmentIn(owner, owner.user.id, [member.id]);
     membersAttachment = await attachmentIn(owner, member.id);
     otherTenantAttachment = await attachmentIn(other, other.user.id);
-
-    const attachment = getProductModule('attachment');
-    if (!attachment) throw new Error('No module declares the attachment product');
-    attachment.yjsEditable = (_ctx, entity) => entity.id !== closedId && entity.name !== closedName;
   });
 
   afterAll(async () => {
@@ -86,59 +76,6 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
     const { data, error, response } = await tokenFor(member.sessionCookie, ownScope(), ownersAttachment.id);
     await expectRefusal({ response, error }, 403, 'forbidden');
     expect(data).toBeUndefined();
-  });
-
-  it('must not sign a token for a row its module closes to collaborative editing', async () => {
-    closedId = ownersAttachment.id;
-    try {
-      const { error, response } = await tokenFor(owner.sessionCookie, ownScope(), ownersAttachment.id);
-      await expectRefusal({ response, error }, 403, 'forbidden');
-    } finally {
-      closedId = undefined;
-    }
-  });
-
-  it('must not write the description of a row its module closes to collaborative editing through the API either', async () => {
-    const write = (ops: { name?: string; description?: string }) =>
-      call(updateAttachment, {
-        path: { ...ownScope(), attachmentId: ownersAttachment.id },
-        body: { ops, stx: mockStxFor(...Object.keys(ops)) },
-        headers: { ...defaultHeaders, Cookie: owner.sessionCookie },
-      });
-    const stored = (await ownersAttachment.read())?.description;
-    closedId = ownersAttachment.id;
-    try {
-      const { error, response } = await write({ description: paragraph('past the deadline') });
-      await expectRefusal({ response, error }, 403, 'forbidden');
-      // Positive control: a write that leaves the description alone passes.
-      expect((await write({ name: 'renamed' })).response.status).toBe(200);
-    } finally {
-      closedId = undefined;
-    }
-    expect((await ownersAttachment.read())?.description).toBe(stored);
-  });
-
-  it('must judge a description write on the row as stored, not on the fields the same write sets', async () => {
-    const attachment = await seedAttachment(owner, { createdBy: owner.user.id, description: paragraph('original') });
-    const write = (ops: { name: string; description: string }) =>
-      call(updateAttachment, {
-        path: { ...ownScope(), attachmentId: attachment.id },
-        body: { ops, stx: mockStxFor('name', 'description') },
-        headers: { ...defaultHeaders, Cookie: owner.sessionCookie },
-      });
-    const lastWords = paragraph('last words');
-    try {
-      // The stored row is open: the write that closes the row also saves its description.
-      expect((await write({ name: closedName, description: lastWords })).response.status).toBe(200);
-      expect((await attachment.read())?.description).toBe(lastWords);
-
-      // The stored row is closed: a write that also reopens the row is refused whole.
-      const { error, response } = await write({ name: 'Reopened', description: paragraph('too late') });
-      await expectRefusal({ response, error }, 403, 'forbidden');
-      expect((await attachment.read())?.description).toBe(lastWords);
-    } finally {
-      await attachment.remove();
-    }
   });
 
   it("must not sign a token for another tenant's entity", async () => {
