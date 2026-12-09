@@ -41,6 +41,7 @@ export DEV_PORT_OFFSET=50 ADMIN_EMAIL=admin-test@cellajs.com SYSTEM_ADMIN_IP_ALL
 export DATABASE_URL=postgres://runtime_role:dev_password@0.0.0.0:5440/postgres
 export DATABASE_ADMIN_URL=postgres://postgres:postgres@0.0.0.0:5440/postgres
 export DATABASE_CDC_URL=postgres://admin_role:dev_password@0.0.0.0:5440/postgres
+export DATABASE_YJS_URL=postgres://yjs_role:dev_password@0.0.0.0:5440/postgres
 
 pnpm seed                                                                  # migrates, then seeds
 (cd backend && NODE_ENV=development pnpm exec tsx src/main.ts) &            # the API, 50 ports up

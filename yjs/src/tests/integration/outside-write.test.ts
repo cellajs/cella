@@ -6,7 +6,7 @@ import * as decoding from 'lib0/decoding';
 import pg from 'pg';
 import { hierarchy, type YjsDocRef } from 'shared';
 import { buildTestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/entity-hierarchy';
-import { testDatabaseUrl, testRuntimeDatabaseUrl } from 'shared/testing/test-db';
+import { testDatabaseUrl, testYjsDatabaseUrl } from 'shared/testing/test-db';
 import { testYjsTokenPublicKey } from 'shared/testing/yjs-token-keys';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket as WsWebSocket } from 'ws';
@@ -330,7 +330,7 @@ describe('two relays on one database', () => {
       env: {
         ...process.env,
         NODE_ENV: 'test',
-        DATABASE_URL: testRuntimeDatabaseUrl,
+        DATABASE_YJS_URL: testYjsDatabaseUrl,
         YJS_TOKEN_PUBLIC_KEY: testYjsTokenPublicKey,
         YJS_RELAY_SECRET: 'test-yjs-relay-secret-for-unit-tests',
         // Port 9 answers nothing: the second relay's compactions keep the log and retry.

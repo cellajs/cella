@@ -9,19 +9,8 @@ import { env } from '../env';
 // A deployed mode requires the provisioned RDB CA, so the TLS connection is always verified.
 const sslCa = resolvePostgresSslCa(env.DATABASE_SSL_CA, appConfig.isDeployed && !env.NODB);
 
-/** The relay's own login, `yjs_role`; a local stack without its password uses the runtime role. */
-function relayDatabaseUrl(): string {
-  if (!env.DATABASE_YJS_ROLE_PASSWORD) return env.DATABASE_URL;
-  const url = new URL(env.DATABASE_URL);
-  url.username = 'yjs_role';
-  url.password = env.DATABASE_YJS_ROLE_PASSWORD;
-  return url.toString();
-}
-
-const databaseUrl = relayDatabaseUrl();
-
 /** The pool opens lazily on first query, so unconditional construction is safe under NODB. */
-export const db = createPgConnection(databaseUrl, { name: 'yjs', max: env.YJS_DATABASE_POOL_MAX, sslCa, debug: env.DEBUG });
+export const db = createPgConnection(env.DATABASE_YJS_URL, { name: 'yjs', max: env.YJS_DATABASE_POOL_MAX, sslCa, debug: env.DEBUG });
 
 /** `includeDeleted` lets RLS show soft-deleted rows too. */
 interface RlsOptions {
@@ -42,11 +31,13 @@ export const listenerApplicationName = `yjs-log-listener:${process.pid}`;
 /** A connection outside the pool for the log listener: LISTEN belongs to one session. */
 export function createListenerClient(): pg.Client {
   return new pg.Client({
-    ...verifiedPostgresConnection(databaseUrl, sslCa),
+    ...verifiedPostgresConnection(env.DATABASE_YJS_URL, sslCa),
     connectionTimeoutMillis: 10_000,
     keepAlive: true,
     keepAliveInitialDelayMillis: 30_000,
     application_name: listenerApplicationName,
+    // As the pool pins it: a provider's login takes no default of its own from a release.
+    options: '-c search_path=public,pg_temp',
   });
 }
 

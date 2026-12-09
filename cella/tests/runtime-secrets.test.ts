@@ -23,6 +23,7 @@ describe('runtime secret registry', () => {
     expect(deliveredTo('cdc').has('YJS_RELAY_SECRET')).toBe(false);
     expect(deliveredTo('yjs').has('CDC_SECRET')).toBe(false);
     expect(deliveredTo('backend').has('DATABASE_CDC_URL')).toBe(false);
+    expect(deliveredTo('yjs').has('DATABASE_URL')).toBe(false);
     expect(runtimeSecretsForConsumer('frontend')).toEqual([]);
   });
 

@@ -8,12 +8,8 @@ import { z } from 'zod';
 loadRootEnv(import.meta.url);
 
 const envSchema = serviceEnvBase.extend({
-  // A deployed relay receives `DATABASE_URL` as a runtime secret.
-  DATABASE_URL: appConfig.isLocal ? z.url().default(localDatabaseUrl('dev', 'runtime_role')) : z.url(),
-  // The password of `yjs_role`, which the release sets; without it, a local relay logs in as the runtime role.
-  DATABASE_YJS_ROLE_PASSWORD: appConfig.isDeployed
-    ? z.string().min(16, 'DATABASE_YJS_ROLE_PASSWORD must be at least 16 characters')
-    : z.string().optional(),
+  // The relay's own login, `yjs_role`; a deployed relay receives the connection string as a runtime secret.
+  DATABASE_YJS_URL: appConfig.isLocal ? z.url().default(localDatabaseUrl('dev', 'yjs_role')) : z.url(),
 
   // The public half of the backend's token key: verifies Yjs tokens, cannot sign one.
   YJS_TOKEN_PUBLIC_KEY: z.string().refine(
