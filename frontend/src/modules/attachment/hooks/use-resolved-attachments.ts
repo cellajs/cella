@@ -86,7 +86,7 @@ export function useResolvedAttachments(items: ResolvableItem[]): ResolvedAttachm
           const meta = cachedMeta ?? itemWithKey;
 
           try {
-            const result = await resolveAttachmentUrl(item.id, meta, { preferredVariant: 'converted' });
+            const result = await resolveAttachmentUrl(item.id, meta, 'converted');
             if (result) {
               if (result.isLocal) newBlobUrls.set(item.id, result.url);
               return { data: buildItemData(item, result.url, result.isLocal) };

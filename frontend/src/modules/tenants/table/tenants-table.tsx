@@ -46,14 +46,13 @@ export function TenantsTable() {
             rowKeyGetter: rowKeyById,
             onRowsChange,
             columns: columnState.columns,
-            enableVirtualization: true,
             isFiltered: !!q || kind.length > 0,
             onResetFilters: () => setSearch({ q: '', kind: [] }),
             selectedRows: selectedRowIds,
             onSelectedRowsChange,
             sortColumns,
             onSortColumnsChange,
-            NoRowsComponent: <ContentPlaceholder icon={BuildingIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:tenant_other') }} />,
+            emptyContent: <ContentPlaceholder icon={BuildingIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:tenant_other') }} />,
           }}
         />
       </SearchScope>

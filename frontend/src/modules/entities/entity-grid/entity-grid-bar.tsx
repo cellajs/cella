@@ -31,8 +31,6 @@ export const gridSortDefaults = <TOrderBy extends string>([first]: readonly [Gri
 interface EntityGridBarProps<TOrderBy extends string> {
   queryKey: QueryKey;
   label: TKey;
-  /** Scopes the role filter to this entity's roles. */
-  entityType: ChannelEntityType;
   searchVars: EntityGridBarSearch<TOrderBy>;
   setSearch: (search: Partial<EntityGridBarSearch<TOrderBy>>) => void;
   /** The first is the default (`gridSortDefaults`). */
@@ -41,21 +39,22 @@ interface EntityGridBarProps<TOrderBy extends string> {
   /** A floating button on a phone. */
   action?: TableBarAction;
   viewToggle?: ReactNode;
-  /** A discovery grid passes false: a role narrows the backend scope to member rows. */
-  roleFilter?: boolean;
-  alwaysShow?: boolean;
+  /** Filters by this channel entity's roles. A discovery grid has none: a role narrows the backend scope to member rows. */
+  roleFilter?: ChannelEntityType;
+  /** At or below `gridPreviewLimit` rows and unfiltered, only the action shows. */
+  hideWhenFew?: boolean;
 }
 
 export function EntityGridBar<TOrderBy extends string>(props: EntityGridBarProps<TOrderBy>) {
-  const { searchVars, setSearch, sortOptions, focusView = false, action, roleFilter = true, alwaysShow = false } = props;
+  const { searchVars, setSearch, sortOptions, focusView = false, action, roleFilter, hideWhenFew = false } = props;
   const { orderBy, role } = searchVars;
   const isMobile = useBreakpointBelow('sm');
 
   const total = useListQueryTotal(props.queryKey);
   const barFilters = useTableBarFilters({ searchVars, setSearch, reset: { q: '', role: undefined } });
-  const searchFilters = useRoleSearchFilter({ entityType: props.entityType, value: role, onChange: (role) => setSearch({ role }) });
+  const searchFilters = useRoleSearchFilter({ entityType: roleFilter, value: role, onChange: (role) => setSearch({ role }) });
 
-  if (!alwaysShow && !barFilters.isFiltered && (total ?? 0) <= gridPreviewLimit) {
+  if (hideWhenFew && !barFilters.isFiltered && (total ?? 0) <= gridPreviewLimit) {
     if (!action) return null;
     if (isMobile) return <FloatingAction {...action} />;
     return (

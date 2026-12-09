@@ -22,9 +22,9 @@ const tooltipSideOffset = 8;
 const navItemIconClass = tw('size-6 shrink-0 transition-transform group-hover:scale-110 sm:size-5');
 
 function NavItemIcon({ navItem }: { navItem: NavItem }) {
-  if (navItem.iconOverride) {
-    const IconOverride = navItem.iconOverride;
-    return <IconOverride className={navItemIconClass} icon={navItem.icon} />;
+  if (navItem.iconComponent) {
+    const ItemIcon = navItem.iconComponent;
+    return <ItemIcon className={navItemIconClass} icon={navItem.icon} />;
   }
 
   const Icon = navItem.icon;

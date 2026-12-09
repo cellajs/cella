@@ -93,7 +93,7 @@ export function MarketingNav() {
           <div className="flex items-center gap-2 px-2">
             {/* <UserLanguage /> */}
 
-            <UserTheme buttonClassName={hasDrawer ? 'max-xs:hidden mr-2' : 'mr-2'} />
+            <UserTheme className={hasDrawer ? 'max-xs:hidden mr-2' : 'mr-2'} />
 
             {appConfig.repositoryUrl && (
               <Button
@@ -119,7 +119,7 @@ export function MarketingNav() {
           <DrawerContent className="pb-8 sm:hidden">
             <DrawerTitle className="sr-only">{t('c:menu')}</DrawerTitle>
             <div className="flex flex-col gap-2 px-4">
-              <UserTheme buttonClassName="xs:hidden m-1 self-end" />
+              <UserTheme className="xs:hidden m-1 self-end" />
               <Button variant="ghost" size="lg" render={<Link to="/about" hash="" replace={isAboutPage} onClick={closeDrawer} />}>
                 {t('c:about')}
               </Button>

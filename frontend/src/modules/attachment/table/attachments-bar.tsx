@@ -37,7 +37,7 @@ export function AttachmentsTableBar({ channel, selected, searchVars, setSearch, 
       triggerRef: deleteButtonRef,
       resource: 'c:attachment',
       count: deletable.length,
-      content: <DeleteAttachments attachments={deletable} callback={clearSelection} />,
+      content: <DeleteAttachments attachments={deletable} onDeleted={clearSelection} />,
     });
 
   return (

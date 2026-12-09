@@ -37,8 +37,7 @@ export const openUpdateTenantSheet = (tenant: Tenant, triggerRef: TriggerRef) =>
 
   sheeter.getState().create(
     <div className="container w-full">
-      {/* The section's unsaved badge tracks the form whose `formContainerId` is the card's id */}
-      <ToolCard label="c:general" unsaved id="update-tenant-general" className={hasConnections ? 'mb-4' : 'mb-20'}>
+      <ToolCard label="c:general" formContainerId="update-tenant-general" className={hasConnections ? 'mb-4' : 'mb-20'}>
         <UpdateTenantForm tenant={tenant} />
       </ToolCard>
       {hasConnections && <ConnectionsCard tenant={tenant} className="mb-20" />}

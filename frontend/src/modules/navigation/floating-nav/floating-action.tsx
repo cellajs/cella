@@ -33,7 +33,7 @@ export function FloatingAction({ icon, label, ariaLabel, onClick }: FloatingActi
       id="floating-action"
       icon={icon}
       label={label}
-      ariaLabel={ariaLabel}
+      ariaLabel={ariaLabel ?? label}
       labelVisible={isAtTop}
       variant="default"
       onClick={() => onClick(buttonRef)}

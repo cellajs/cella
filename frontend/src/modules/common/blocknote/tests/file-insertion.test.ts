@@ -778,7 +778,6 @@ describe("the form's document while a paste waits for its upload", () => {
         updateData: write,
         files: media,
         upload: media.upload,
-        trailingBlock: false,
         contentApiRef: contentApi,
       });
     }

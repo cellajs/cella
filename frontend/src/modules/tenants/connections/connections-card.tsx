@@ -105,7 +105,7 @@ export function ConnectionsCard({ tenant, className }: { tenant: Tenant; classNa
   const ssoConnections = (connections?.results ?? []).filter((connection) => connection.kind === 'sso');
 
   return (
-    <ToolCard label="c:connection_other" description={t('c:connections.text')} unsaved id={formContainerId} className={className}>
+    <ToolCard label="c:connection_other" description={t('c:connections.text')} formContainerId={formContainerId} className={className}>
       {/* A failed first read shows the failure: an empty list would offer to create the tenant's first connection. */}
       {!connections && (isPending ? <Spinner /> : <ContentPlaceholder icon={ServerCrashIcon} title="error:request_failed" />)}
       {connections && (

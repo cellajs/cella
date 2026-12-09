@@ -106,7 +106,6 @@ export function UpdateOrganizationDetailsForm({ organization, callback }: Update
             contentApiRef={editorApiRef}
             baseBlockNoteProps={{
               id: `${appConfig.name}-blocknote-welcome`,
-              trailingBlock: false,
               excludeBlockTypes: ['checklistItem', 'notify'],
               className: 'max-h-[50vh] overflow-auto',
               files: { tenantId: organization.tenantId, organizationId: organization.id },

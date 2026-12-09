@@ -79,7 +79,6 @@ export function OperationsTable() {
               isFiltered={!!q || !!filter}
               onResetFilters={() => setSearch({ q: '', filter: undefined })}
               rowHeight={42}
-              enableVirtualization
               resetWidthsKey={focusView ? 'focus' : 'normal'}
               sortColumns={sortColumns}
               onSortColumnsChange={setSortColumns}

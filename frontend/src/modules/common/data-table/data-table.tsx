@@ -50,10 +50,11 @@ interface DataTableProps<TData> extends ForwardedGridProps<TData> {
   isFiltered?: boolean;
   onResetFilters?: () => void;
   /** Empty state while nothing is filtered. */
-  NoRowsComponent?: ReactNode;
+  emptyContent?: ReactNode;
   /** A column resize applies only while this key has the value it had at the resize. */
   resetWidthsKey?: string | number | boolean;
   className?: string;
+  /** Default true; false renders every row, for a short table inside a page. */
   enableVirtualization?: boolean;
 
   selectedRows?: Set<string>;
@@ -79,10 +80,10 @@ export function DataTable<TData>({
   paging,
   isFiltered,
   onResetFilters,
-  NoRowsComponent,
+  emptyContent,
   resetWidthsKey,
   className,
-  enableVirtualization,
+  enableVirtualization = true,
   selectedRows,
   onSelectedRowsChange,
   currentRowKey,
@@ -107,7 +108,7 @@ export function DataTable<TData>({
 
   // A virtualized table fetches more when the grid nears its end; others fetch through `InfiniteLoader`.
   const [nearEnd, setNearEnd] = useState(false);
-  useFetchMoreOnDemand({ demand: !!enableVirtualization && nearEnd, paging });
+  useFetchMoreOnDemand({ demand: enableVirtualization && nearEnd, paging });
 
   const handleSelectedRowsChange = (newSelectedRows: Set<string>) => {
     if (!onSelectedRowsChange) return;
@@ -148,7 +149,7 @@ export function DataTable<TData>({
             <p className="text-destructive text-sm">{isNetworkError(error) ? t('error:network_error.text') : error.message}</p>
           </ContentPlaceholder>
         ) : (
-          <NoRows isFiltered={isFiltered} onResetFilters={onResetFilters} isFetching={isFetching} emptyContent={NoRowsComponent} />
+          <NoRows isFiltered={isFiltered} onResetFilters={onResetFilters} isFetching={isFetching} emptyContent={emptyContent} />
         )}
       </div>
     );

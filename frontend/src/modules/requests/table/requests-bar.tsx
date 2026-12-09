@@ -30,7 +30,7 @@ export function RequestsTableBar({ selected, queryKey, searchVars, setSearch, co
       triggerRef: deleteButtonRef,
       resource: 'c:request',
       count: selected.length,
-      content: <DeleteRequests requests={selected} callback={clearSelection} />,
+      content: <DeleteRequests requests={selected} onDeleted={clearSelection} />,
     });
 
   const inviteSelected = () => invite(uninvited, { onSuccess: clearSelection });

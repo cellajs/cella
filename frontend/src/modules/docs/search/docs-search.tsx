@@ -223,7 +223,7 @@ function DocsSearchRow({ item }: { item: DocsSearchResult }) {
           </span>
         )}
         <span className="truncate font-medium">
-          <StruckText struck={item.deprecated || item.switchedOff}>
+          <StruckText struck={!!(item.deprecated || item.switchedOff)}>
             <HighlightText text={item.title} />
           </StruckText>
         </span>
@@ -231,7 +231,7 @@ function DocsSearchRow({ item }: { item: DocsSearchResult }) {
       {/* After the title: the method label's width varies, and the titles stay in one column */}
       {item.method && (
         <span className="flex h-5 items-center">
-          <MethodLabel method={item.method} off={item.switchedOff} />
+          <MethodLabel method={item.method} off={!!item.switchedOff} />
         </span>
       )}
     </div>

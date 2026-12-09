@@ -30,9 +30,6 @@ export function OrganizationsGrid({ memberUserId }: { memberUserId: string }) {
         queryKey={queryOptions.queryKey}
         searchVars={baseSearch}
         label="c:organization"
-        entityType="organization"
-        roleFilter={false}
-        alwaysShow
         setSearch={setSearch}
         sortOptions={sortOptions}
       />

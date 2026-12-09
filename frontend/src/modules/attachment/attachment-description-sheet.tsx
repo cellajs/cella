@@ -64,6 +64,7 @@ function AttachmentDescriptionForm({ attachment: openedRow }: { attachment: Atta
         description={attachment.description}
         autoFocus={canEdit && !isTouchInteraction()}
         className="min-h-40"
+        trailingBlock
         {...{ tenantId, organizationId, canEdit, updateData, members, waitingFallback }}
       />
     </Suspense>

@@ -188,7 +188,7 @@ export function TableBarShell<TRow extends object>({
               {viewMenuRows}
             </ViewMenu>
             {controls}
-            {focusView && <FocusView iconOnly />}
+            {focusView && <FocusView />}
           </>
         }
       />

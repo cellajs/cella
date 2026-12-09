@@ -120,7 +120,7 @@ export function DocsSidebar() {
               <SearchIcon className="size-5" />
             </Button>
           </TooltipButton>
-          <UserTheme buttonClassName="size-9" tooltip />
+          <UserTheme className="size-9" />
         </div>
       </div>
 

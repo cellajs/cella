@@ -9,14 +9,15 @@ const heights = { sm: 1.25, md: 1.75, lg: 2, xl: 2.25 } as const;
 interface LogoProps {
   className?: string;
   size?: keyof typeof heights;
-  iconColor?: string;
-  textColor?: string;
   /** Hover text and accessible name; null when the link around it has a tooltip. */
   title?: string | null;
 }
 
-/** For the mark alone, or to place mark and text on a layout's columns, use `LogoMark` and `LogoText`. */
-export function Logo({ className, size = 'md', iconColor, textColor, title = appConfig.name }: LogoProps) {
+/**
+ * Recolours through `--logo-ink` on `className`, and the mark alone through `[&>svg:first-child]:[--logo-ink:…]`.
+ * For the mark alone, or to place mark and text on a layout's columns, use `LogoMark` and `LogoText`.
+ */
+export function Logo({ className, size = 'md', title = appConfig.name }: LogoProps) {
   const labelProps = title ? { role: 'img', 'aria-label': title, title } : { 'aria-hidden': true };
   const height = heights[size];
 
@@ -26,8 +27,8 @@ export function Logo({ className, size = 'md', iconColor, textColor, title = app
       className={cn('flex w-fit items-center', className)}
       style={{ height: `${height}rem`, columnGap: `${height * brand.lockupGap}rem` }}
     >
-      <LogoMark color={iconColor} className="aspect-square h-full shrink-0" />
-      <LogoText color={textColor} className="h-full w-auto shrink-0" />
+      <LogoMark className="aspect-square h-full shrink-0" />
+      <LogoText className="h-full w-auto shrink-0" />
     </span>
   );
 }

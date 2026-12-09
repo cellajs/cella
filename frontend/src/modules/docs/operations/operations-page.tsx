@@ -97,7 +97,7 @@ function OperationTagSection({ tag, operations, isOpen }: OperationTagSectionPro
 
   return (
     <TagSectionCard
-      scope="operations"
+      reference="operations"
       name={tag.name}
       sectionId={`tag/${tag.name}`}
       description={tag.description}

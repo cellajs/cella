@@ -26,8 +26,8 @@ export type NavItem = {
   sheet?: () => ReactNode;
   action?: (ref: RefObject<HTMLButtonElement | null>) => void;
   href?: string;
-  /** Replaces the default `icon` rendering; `className` holds the base icon classes. */
-  iconOverride?: ComponentType<{ className?: string; icon: IconComponent }>;
+  /** Draws the icon in place of `icon` alone, which it receives; `className` holds the base icon classes. */
+  iconComponent?: ComponentType<{ className?: string; icon: IconComponent }>;
   /** Renders over the button. */
   badge?: ComponentType<NavBadgeProps>;
   /** Renders at the button's bottom right; `className` positions it per bar. */

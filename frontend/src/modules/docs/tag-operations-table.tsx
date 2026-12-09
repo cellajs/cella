@@ -24,7 +24,7 @@ const operationColumns = (tagName: string): ColumnOrColumnGroup<GenOperationSumm
     minWidth: 200,
     renderCell: ({ row, tabIndex }) => (
       <>
-        <TagHashLink tagParam="operationTag" tagName={tagName} hash={row.hash} tabIndex={tabIndex} title={row.path} dir="rtl">
+        <TagHashLink reference="operations" tagName={tagName} hash={row.hash} tabIndex={tabIndex} title={row.path} dir="rtl">
           <StruckText struck={isSwitchedOff(row.enabledBy)}>
             <ShortPath path={row.path} />
           </StruckText>

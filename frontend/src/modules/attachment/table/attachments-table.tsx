@@ -71,7 +71,7 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
     }
   };
 
-  const NoRowsComponent = <ContentPlaceholder icon={PaperclipIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:attachment_other') }} />;
+  const emptyContent = <ContentPlaceholder icon={PaperclipIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:attachment_other') }} />;
 
   return (
     <>
@@ -87,7 +87,6 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
             onRowsChange,
             rowKeyGetter: rowKeyById,
             columns: columnState.columns,
-            enableVirtualization: true,
             paging,
             isFiltered: !!q,
             onResetFilters: () => setSearch({ q: '' }),
@@ -95,7 +94,7 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
             onSelectedRowsChange,
             sortColumns,
             onSortColumnsChange,
-            NoRowsComponent,
+            emptyContent,
           }}
         />
       </SearchScope>

@@ -2,23 +2,17 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { memo, type ReactNode } from 'react';
 import { scrollToSectionById } from '~/hooks/scroll-spy-store';
 import { expandRowLinkClass, handleExpandKeys, RowExpandToggle } from '~/modules/common/row-expand-toggle';
+import { type DocsReference, docsReferences } from '~/modules/docs/helpers/reference-links';
 import { ActiveIndicator } from '~/modules/docs/sidebar/active-indicator';
 import { SidebarRail } from '~/modules/docs/sidebar/docs-sidebar-section';
 import { Collapsible, CollapsibleContent } from '~/modules/ui/collapsible';
 import { SidebarMenuItem } from '~/modules/ui/sidebar';
 import { cn } from '~/utils/cn';
 
-/** The page a tag row links to and the search param that opens the tag there. */
-export interface TagRowLink {
-  to: '/docs/operations' | '/docs/schemas';
-  tagParam: 'operationTag' | 'schemaTag';
-  /** Search the link clears, for a tag the page's search hides */
-  clearSearch?: Record<string, undefined>;
-}
-
 interface CollapsibleTagItemProps<T> {
-  /** A module constant: the row's `memo` compares it by identity. */
-  link: TagRowLink;
+  reference: DocsReference;
+  /** Search the link clears, for a tag the page's search hides. A module constant: the row's `memo` compares it by identity. */
+  clearSearch?: Record<string, undefined>;
   /** The tag's name as the row shows it. */
   label: ReactNode;
   tag: { name: string; count: number };
@@ -39,7 +33,8 @@ interface CollapsibleTagItemProps<T> {
 }
 
 function CollapsibleTagItemBase<T>({
-  link,
+  reference,
+  clearSearch,
   label,
   tag,
   items,
@@ -54,7 +49,8 @@ function CollapsibleTagItemBase<T>({
   onPrerender,
 }: CollapsibleTagItemProps<T>) {
   const navigate = useNavigate();
-  const tagSearch = (collapse: boolean) => ({ [link.tagParam]: collapse ? undefined : tag.name });
+  const { route, tagParam } = docsReferences[reference];
+  const tagSearch = (collapse: boolean) => ({ [tagParam]: collapse ? undefined : tag.name });
   const hash = `tag/${tag.name}`;
   // A click collapses the tag only at the tag itself; elsewhere the click scrolls to the tag and keeps it open
   const collapseOnClick = isExpanded && isAtTag;
@@ -67,8 +63,8 @@ function CollapsibleTagItemBase<T>({
     <Collapsible open={isExpanded} render={<SidebarMenuItem className="group/tag" data-expanded={isExpanded} data-active={isActive} />}>
       <div className="group/expand-row relative" onMouseEnter={!isExpanded ? onPrerender : undefined}>
         <Link
-          to={link.to}
-          search={(prev) => ({ ...prev, ...tagSearch(collapseOnClick), ...link.clearSearch })}
+          to={route}
+          search={(prev) => ({ ...prev, ...tagSearch(collapseOnClick), ...clearSearch })}
           hash={hash}
           replace
           resetScroll={false}
@@ -104,7 +100,8 @@ function CollapsibleTagItemBase<T>({
 }
 
 const collapsibleTagItemEqual = <T,>(prev: CollapsibleTagItemProps<T>, next: CollapsibleTagItemProps<T>) =>
-  prev.link === next.link &&
+  prev.reference === next.reference &&
+  prev.clearSearch === next.clearSearch &&
   prev.label === next.label &&
   prev.isActive === next.isActive &&
   prev.isAtTag === next.isAtTag &&

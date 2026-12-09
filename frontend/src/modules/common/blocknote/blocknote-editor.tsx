@@ -156,7 +156,7 @@ export function BlockNote({
   id,
   className,
   defaultValue = '',
-  trailingBlock = true,
+  trailingBlock = false,
   dense = false,
   headingLevels = [1, 2, 3],
   editable = true,
@@ -165,7 +165,6 @@ export function BlockNote({
   slashMenu = true,
   formattingToolbar = true,
   excludeBlockTypes,
-  excludeMediaBlockTypes,
   titlePlaceholder,
   ariaLabel,
   extensions,
@@ -194,10 +193,8 @@ export function BlockNote({
     files && upload ? { organizationId: files.organizationId, tenantId: files.tenantId, upload } : undefined;
   // A boolean, not `upload`: a host builds its upload anew per render, and a new object would rebuild the menus' items.
   const canUpload = !!upload;
-  const allowedBlockTypes = blockTypes.filter((type) =>
-    isMediaBlockType(type)
-      ? canUpload && !excludeMediaBlockTypes?.includes(type)
-      : (type !== 'linkCard' || appConfig.has.linkCards) && !excludeBlockTypes?.includes(type),
+  const allowedBlockTypes = blockTypes.filter(
+    (type) => !excludeBlockTypes?.includes(type) && (isMediaBlockType(type) ? canUpload : type !== 'linkCard' || appConfig.has.linkCards),
   );
 
   // Pasted or dropped files and long pastes become attachment rows; a mode without rows leaves files to the dialog.

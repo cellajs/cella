@@ -63,7 +63,7 @@ export function MembersTableBar({
       triggerRef: deleteButtonRef,
       resource: 'c:member',
       count: selected.length,
-      content: <DeleteMemberships channel={channel} members={selected} callback={clearSelection} />,
+      content: <DeleteMemberships channel={channel} members={selected} onDeleted={clearSelection} />,
       title: t('c:remove_resource', { resource: t('c:member_other') }),
       description: (
         <NamedText

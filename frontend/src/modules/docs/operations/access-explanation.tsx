@@ -58,13 +58,14 @@ function Explanations({ items }: { items: AccessValue[] }) {
 
 interface ExplainedValueProps {
   item: AccessValue;
-  enabled?: boolean;
+  /** False shows the value alone, while the row's help shows every explanation. */
+  enabled: boolean;
   className?: string;
   children: ReactNode;
 }
 
 /** A value in an Access row that opens its explanation. */
-export function ExplainedValue({ item, enabled = true, className, children }: ExplainedValueProps) {
+export function ExplainedValue({ item, enabled, className, children }: ExplainedValueProps) {
   if (!enabled || !item.description) return children;
 
   return (

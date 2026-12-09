@@ -3,20 +3,21 @@ import type { ComponentProps } from 'react';
 import { scrollToSectionById } from '~/hooks/scroll-spy-store';
 import { DataTable } from '~/modules/common/data-table/data-table';
 import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
+import { type DocsReference, docsReferences } from '~/modules/docs/helpers/reference-links';
 import { Badge } from '~/modules/ui/badge';
 import { isModifiedClick } from '~/utils/is-modified-click';
 
 interface TagHashLinkProps extends Pick<ComponentProps<'a'>, 'title' | 'dir' | 'children'> {
-  tagParam: 'operationTag' | 'schemaTag';
+  reference: DocsReference;
   tagName: string;
   hash: string;
   tabIndex: number;
 }
 
 /** Queues the scroll before navigating: the scroll store retries until the section is laid out. */
-export function TagHashLink({ tagParam, tagName, hash, tabIndex, title, dir, children }: TagHashLinkProps) {
+export function TagHashLink({ reference, tagName, hash, tabIndex, title, dir, children }: TagHashLinkProps) {
   const navigate = useNavigate();
-  const search = (prev: Record<string, unknown>) => ({ ...prev, [tagParam]: tagName });
+  const search = (prev: Record<string, unknown>) => ({ ...prev, [docsReferences[reference].tagParam]: tagName });
 
   return (
     <Link

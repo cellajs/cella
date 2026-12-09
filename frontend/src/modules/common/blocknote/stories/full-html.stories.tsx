@@ -223,7 +223,7 @@ export const ToggleFollowsEditor: Story = {
   render: () => (
     <div className="flex items-start gap-4">
       <div data-testid="editor" className="w-md rounded-md border p-3">
-        <BlockNote id="toggles-editor" defaultValue={toggleDocument} updateData={() => {}} sideMenu={false} trailingBlock={false} dense />
+        <BlockNote id="toggles-editor" defaultValue={toggleDocument} updateData={() => {}} sideMenu={false} dense />
       </div>
       <div data-testid="toggles" className="w-md rounded-md border p-3">
         <BlockNoteFullHtml id="toggles" defaultValue={toggleDocument} dense />

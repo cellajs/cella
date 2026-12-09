@@ -17,7 +17,7 @@ export function AccountGeneralCard() {
   const user = useCurrentUser();
 
   return (
-    <ToolCard label="c:general" unsaved id="update-user">
+    <ToolCard label="c:general" formContainerId="update-user">
       <UpdateUserForm user={user} />
     </ToolCard>
   );

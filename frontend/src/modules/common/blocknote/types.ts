@@ -72,12 +72,12 @@ export type CommonBlockNoteProps = {
   slashMenu?: boolean;
   /** The selection toolbar, on desktop only; default true. */
   formattingToolbar?: boolean;
-  /** Keeps an empty paragraph after the last block, default true. */
+  /** Keeps an empty paragraph after the last block, default false. */
   trailingBlock?: boolean;
   /** Tighter line height (`bn-dense`), default false. */
   dense?: boolean;
-  excludeBlockTypes?: Exclude<CustomBlockTypes, CustomBlockMediaTypes>[];
-  excludeMediaBlockTypes?: CustomBlockMediaTypes[];
+  /** Blocks the menus leave out, media blocks included. */
+  excludeBlockTypes?: CustomBlockTypes[];
   /** Labels an empty heading in block 0, the title of a title document (helpers/title-document). */
   titlePlaceholder?: string;
   ariaLabel?: string;

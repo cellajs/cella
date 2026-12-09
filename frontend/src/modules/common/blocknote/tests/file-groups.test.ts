@@ -136,7 +136,7 @@ describe('tile spans', () => {
     }
   });
 
-  it('lays out a lone document two tiles wide, and leaves a lone picture or video its own shape', () => {
+  it('lays out a lone document two tiles wide, and leaves a lone picture or video its natural shape', () => {
     const [document] = fileGroupsOf([pdf('d')]);
     expect(document.spans).toEqual({ 2: [2], 3: [2], 4: [2] });
     expect(fileGroupMemberAttributes(document, 0)).toEqual({
@@ -148,7 +148,7 @@ describe('tile spans', () => {
     });
     for (const [member] of [fileGroupsOf([image('i', 1170, 2532)]), fileGroupsOf([video('v', 1920, 1080)])]) {
       expect(member.spans).toBeNull();
-      expect(fileGroupMemberAttributes(member, 0)).toEqual({ 'data-file-group': member.id, 'data-own-shape': '' });
+      expect(fileGroupMemberAttributes(member, 0)).toEqual({ 'data-file-group': member.id, 'data-natural-shape': '' });
     }
   });
 });

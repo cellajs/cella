@@ -2,7 +2,7 @@ import type { Request } from 'sdk';
 import { DeleteItems, type DeleteItemsProps } from '~/modules/common/delete-items';
 import { useDeleteRequestMutation } from '~/modules/requests/query';
 
-interface DeleteRequestsProps extends Pick<DeleteItemsProps<Request, Request[]>, 'callback'> {
+interface DeleteRequestsProps extends Pick<DeleteItemsProps<Request, Request[]>, 'onDeleted'> {
   requests: Request[];
 }
 

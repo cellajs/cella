@@ -32,16 +32,16 @@ const isCloseMessage = (data: unknown) =>
 
 interface LtiRegistrationFrameProps {
   url: string;
-  path: QueryOrgContext;
+  context: QueryOrgContext;
   onClose: () => void;
 }
 
 /** Accepts the close message only from the frame's window, from any origin its page has. */
-function LtiRegistrationFrame({ url, path, onClose }: LtiRegistrationFrameProps) {
+function LtiRegistrationFrame({ url, context, onClose }: LtiRegistrationFrameProps) {
   const { t } = useTranslation();
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [unregistered, setUnregistered] = useState(false);
-  const listOptions = ltiInstallationsQueryOptions(path);
+  const listOptions = ltiInstallationsQueryOptions(context);
   const [knownIds] = useState(() => new Set(queryClient.getQueryData(listOptions.queryKey)?.results.map(({ id }) => id)));
 
   useEffect(() => {
@@ -81,7 +81,7 @@ function LtiRegistrationFrame({ url, path, onClose }: LtiRegistrationFrameProps)
   );
 }
 
-function AddLtiToolForm({ path }: { path: QueryOrgContext }) {
+function AddLtiToolForm({ context }: { context: QueryOrgContext }) {
   const { t } = useTranslation();
   const { mutate: start, isPending } = useStartLtiToolRegistrationMutation();
   const form = useForm<FormValues>({ resolver: formResolver(formSchema), defaultValues: { registrationUrl: '' } });
@@ -91,19 +91,19 @@ function AddLtiToolForm({ path }: { path: QueryOrgContext }) {
     // Focus returns to the submitter when the dialog closes, also after an Enter in the field
     const submitter = event?.nativeEvent instanceof SubmitEvent ? event.nativeEvent.submitter : null;
     start(
-      { path, body: { registrationUrl } },
+      { path: context, body: { registrationUrl } },
       {
         onSuccess: ({ url }) => {
           form.reset();
           const close = () => dialoger.getState().remove(registrationDialogId);
           // Any close, by the LTI tool or by hand, refetches the list to show what the registration stored
-          dialoger.getState().create(<LtiRegistrationFrame url={url} path={path} onClose={close} />, {
+          dialoger.getState().create(<LtiRegistrationFrame url={url} context={context} onClose={close} />, {
             id: registrationDialogId,
             triggerRef: { current: submitter },
             className: 'md:max-w-3xl',
             title: t('c:add_resource', { resource: t('c:lti_tool') }),
             description: t('c:lti_registration_frame.text'),
-            onClose: () => queryClient.invalidateQueries({ queryKey: ltiInstallationsQueryOptions(path).queryKey }),
+            onClose: () => queryClient.invalidateQueries({ queryKey: ltiInstallationsQueryOptions(context).queryKey }),
           });
         },
       },
@@ -133,13 +133,13 @@ function AddLtiToolForm({ path }: { path: QueryOrgContext }) {
 /** The LTI tools installed in the organization's tenant. */
 export function LtiToolsCard({ organization }: { organization: EnrichedOrganization }) {
   const { t } = useTranslation();
-  const path = { tenantId: organization.tenantId, organizationId: organization.id };
-  const installations = useSuspenseQuery(ltiInstallationsQueryOptions(path)).data.results;
+  const context = { tenantId: organization.tenantId, organizationId: organization.id };
+  const installations = useSuspenseQuery(ltiInstallationsQueryOptions(context)).data.results;
   const [openTile, setOpenTile] = useState<string[]>([]);
 
   return (
     <ToolCard label="c:lti_tools" description={t('c:lti_tools.text')}>
-      <AddLtiToolForm path={path} />
+      <AddLtiToolForm context={context} />
       {installations.length > 0 && (
         <Accordion value={openTile} onValueChange={setOpenTile} className="mt-6 flex flex-col gap-2">
           {installations.map((installation) => (

@@ -2,13 +2,14 @@ import { type ReactNode, Suspense } from 'react';
 import { usePrerenderSection, usePrerenderTrigger } from '~/hooks/use-prerender';
 import { HashUrlButton } from '~/modules/common/hash-url-button';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
+import type { DocsReference } from '~/modules/docs/helpers/reference-links';
 import { SpecText } from '~/modules/docs/spec-text';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/modules/ui/card';
 import { Collapsible, CollapsibleContent } from '~/modules/ui/collapsible';
 import { cn } from '~/utils/cn';
 
 interface TagSectionCardProps {
-  scope: 'operations' | 'schemas';
+  reference: DocsReference;
   name: string;
   /** Scroll-spy id; the copied link points to it. */
   sectionId: string;
@@ -19,9 +20,9 @@ interface TagSectionCardProps {
   details: ReactNode;
 }
 
-export function TagSectionCard({ scope, name, sectionId, description, isOpen, children, details }: TagSectionCardProps) {
-  const { shouldMount, style } = usePrerenderSection(scope, name, isOpen);
-  const { prerender } = usePrerenderTrigger(scope);
+export function TagSectionCard({ reference, name, sectionId, description, isOpen, children, details }: TagSectionCardProps) {
+  const { shouldMount, style } = usePrerenderSection(reference, name, isOpen);
+  const { prerender } = usePrerenderTrigger(reference);
   const prerenderDetails = () => prerender(name);
 
   return (

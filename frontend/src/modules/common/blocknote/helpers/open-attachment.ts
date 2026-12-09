@@ -44,7 +44,7 @@ export const openAttachment = async (editor: CustomBlockNoteEditor, blockId?: st
   const resolved = await Promise.all(
     slides.map(async ({ attachmentId, ...slide }): Promise<CarouselItemData> => {
       try {
-        const fullSize = attachmentId ? (await resolveAttachmentUrl(attachmentId, null, { preferredVariant: 'converted' }))?.url : undefined;
+        const fullSize = attachmentId ? (await resolveAttachmentUrl(attachmentId, null, 'converted'))?.url : undefined;
         const url = fullSize ?? (editor.resolveFileUrl ? await editor.resolveFileUrl(slide.url) : slide.url);
         return { ...slide, url };
       } catch (error) {

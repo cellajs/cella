@@ -57,7 +57,7 @@ export function UsersTableBar({ selected, queryKey, searchVars, setSearch, colum
       triggerRef: deleteButtonRef,
       resource: 'c:user',
       count: selected.length,
-      content: <DeleteUsers users={selected} callback={clearSelection} />,
+      content: <DeleteUsers users={selected} onDeleted={clearSelection} />,
       description: (
         <NamedText
           i18nKey="c:confirm.delete_resource"

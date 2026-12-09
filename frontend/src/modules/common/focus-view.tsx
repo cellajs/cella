@@ -16,7 +16,7 @@ interface FocusViewContainerProps {
 }
 
 /** Toggles focus view mode, which hides non-essential UI. */
-export function FocusView({ className = '', iconOnly }: { className?: string; iconOnly?: boolean }) {
+export function FocusView({ className = '' }: { className?: string }) {
   const { t } = useTranslation();
   const focusView = useUIStore((state) => state.focusView);
   const setFocusView = useUIStore((state) => state.setFocusView);
@@ -31,10 +31,9 @@ export function FocusView({ className = '', iconOnly }: { className?: string; ic
   };
 
   return (
-    <TooltipButton toolTipContent={t('c:focus_view')} disabled={!iconOnly} className="max-lg:hidden">
+    <TooltipButton toolTipContent={focusView ? t('c:leave_focus_view') : t('c:focus_view')} className="max-lg:hidden">
       <Button variant="outline" className={cn('flex', className)} onClick={toggleFocusView}>
         {focusView ? <ShrinkIcon /> : <ExpandIcon />}
-        {!iconOnly && <span>{focusView ? t('c:leave_focus_view') : t('c:focus_view')}</span>}
       </Button>
     </TooltipButton>
   );

@@ -77,7 +77,7 @@ const document = JSON.stringify([
 // The last of the ten: past two rows at every column count
 const hiddenImageId = JSON.parse(document)[13].props.url;
 
-const tileAttribute = /^data-(file-group|span-|row-end-|own-shape)/;
+const tileAttribute = /^data-(file-group|span-|row-end-|natural-shape)/;
 
 /** Each block's tile attributes by id, and each group's footer: the editor's widget or the static placeholder. */
 const groupMarks = (root: Element) => {
@@ -114,9 +114,7 @@ describe('file groups', () => {
     // Behind the "+N" tile nothing is signed or loaded
     expect(signed).not.toHaveBeenCalledWith(hiddenImageId);
     expect(rendered.container.querySelectorAll('[data-file-group-hidden-4] img[src], [data-file-group-hidden-4] video[src]')).toHaveLength(0);
-    const editor = await mount(
-      <BlockNote id="editor" defaultValue={document} updateData={() => {}} files={{ tenantId, organizationId }} trailingBlock={false} />,
-    );
+    const editor = await mount(<BlockNote id="editor" defaultValue={document} updateData={() => {}} files={{ tenantId, organizationId }} />);
 
     const marks = groupMarks(editor.container);
     expect(marks).toEqual(groupMarks(rendered.container));
@@ -139,7 +137,7 @@ describe('file groups', () => {
       'block-14 data-file-group=block-5 data-span-2=1 data-row-end-2= data-file-group-hidden-2= data-span-3=1 data-file-group-hidden-3= data-span-4=1 data-file-group-hidden-4=',
       'footer:block-5',
       'block-15',
-      'block-16 data-file-group=block-16 data-own-shape=',
+      'block-16 data-file-group=block-16 data-natural-shape=',
       'footer:block-16',
       'block-17',
       'block-18 data-file-group=block-18 data-span-2=2 data-row-end-2= data-span-3=2 data-span-4=2',
@@ -156,7 +154,7 @@ describe('file groups', () => {
 
   it('signs and loads nothing behind the "+N" tile of a read-only editor, and every tile once it is editable', async () => {
     signed.mockClear();
-    const props = { id: 'read-only', defaultValue: document, updateData: () => {}, files: { tenantId, organizationId }, trailingBlock: false };
+    const props = { id: 'read-only', defaultValue: document, updateData: () => {}, files: { tenantId, organizationId } };
     const readOnly = await mount(<BlockNote {...props} editable={false} />);
     await vi.waitFor(() => expect(readOnly.container.querySelector('img[src^="https://signed.example.test/"]')).not.toBeNull());
     expect(signed).not.toHaveBeenCalledWith(hiddenImageId);

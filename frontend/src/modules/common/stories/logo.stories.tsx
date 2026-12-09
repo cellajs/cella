@@ -15,7 +15,7 @@ export const Large: Story = { args: { size: 'lg' } };
 
 export const ExtraLarge: Story = { args: { size: 'xl' } };
 
-export const CustomColors: Story = { args: { iconColor: '#FF6B00', textColor: '#1a1a1a' } };
+export const CustomColors: Story = { args: { className: '[--logo-ink:#1a1a1a] [&>svg:first-child]:[--logo-ink:#FF6B00]' } };
 
 /** The mark's long side touches its square box, and the text touches its box left and right. */
 export const ArtBoxes: Story = {

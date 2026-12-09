@@ -12,7 +12,7 @@ import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 
-/** Tiles a `preview` shows; {@link EntityGridBar} hides itself at or below this count when unfiltered. */
+/** Tiles a `preview` shows; an {@link EntityGridBar} with `hideWhenFew` hides itself at or below this count when unfiltered. */
 export const gridPreviewLimit = 3;
 
 const entityGridClass = tw('grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-6 lg:grid-cols-[repeat(auto-fill,minmax(330px,1fr))]');

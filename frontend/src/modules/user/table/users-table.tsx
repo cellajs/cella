@@ -34,7 +34,6 @@ export function UsersTable() {
             ...list,
             rowKeyGetter: rowKeyById,
             columns: columnState.columns,
-            enableVirtualization: true,
             isFiltered: role !== undefined || accounts.length > 0 || !!q,
             onResetFilters: () => setSearch({ q: '', role: undefined, accounts: [] }),
             selectedRows: selectedRowIds,

@@ -43,7 +43,7 @@ export function SchemasPage() {
           return (
             <TagSectionCard
               key={tag.name}
-              scope="schemas"
+              reference="schemas"
               name={tag.name}
               sectionId={`tag/${tag.name}`}
               description={tag.description}

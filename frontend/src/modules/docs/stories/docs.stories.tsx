@@ -213,7 +213,7 @@ export const TagItemReclick: Story = {
       {(['me', 'users'] as const).map((name) => (
         <CollapsibleTagItem
           key={name}
-          link={{ to: '/docs/operations', tagParam: 'operationTag' }}
+          reference="operations"
           label={name}
           tag={{ name, count: operations.length }}
           items={operations}

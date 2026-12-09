@@ -2,7 +2,7 @@
 import type * as React from 'react';
 import { act, createRef, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import type { OrganizationRole } from 'shared';
+import { hierarchy, type OrganizationRole } from 'shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
@@ -21,7 +21,7 @@ const { Combobox, ComboboxInput, ComboboxItem, ComboboxList } = await import('~/
 const { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } = await import('~/modules/ui/select');
 const { Tabs, TabsList, TabsTrigger } = await import('~/modules/ui/tabs');
 const { Textarea } = await import('~/modules/ui/textarea');
-const { Form, FormField, FormItem } = await import('~/modules/ui/field');
+const { Form, FormField, FormItem, FormLabel } = await import('~/modules/ui/field');
 const { SelectRoleRadio } = await import('~/modules/common/form-fields/select-role-radio');
 const { SelectRoles } = await import('~/modules/common/form-fields/select-roles');
 const { OneTimeCodeForm } = await import('~/modules/auth/one-time-code-form');
@@ -258,7 +258,8 @@ describe('role selectors in a form field', () => {
           name="role"
           render={({ field: { value, onChange } }) => (
             <FormItem name="role">
-              <SelectRoleRadio value={value} onChange={onChange} label="Role" />
+              <FormLabel nativeLabel={false}>Role</FormLabel>
+              <SelectRoleRadio value={value} onChange={onChange} options={hierarchy.getRoles('organization')} />
             </FormItem>
           )}
         />
@@ -273,7 +274,7 @@ describe('role selectors in a form field', () => {
       .join(' ')
       .trim();
 
-  it('names the group by its legend and each option by its own label', async () => {
+  it('names the group by its field label and each option by its own label', async () => {
     const el = await render(<RoleForm />);
     const group = el.querySelector('[role="radiogroup"]') as HTMLElement;
     const radios = [...el.querySelectorAll('[role="radio"]')];

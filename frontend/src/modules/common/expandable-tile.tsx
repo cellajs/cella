@@ -16,33 +16,31 @@ export const tileTones = {
 
 export type TileTone = keyof typeof tileTones;
 
+/** A small icon on a tile icon's corner, where a status dot sits; the `bg-card` fill cuts it out of the icon. */
+export function TileIconBadge({ icon: Icon }: { icon: IconComponent }) {
+  return (
+    <span className="bg-card absolute -right-1.25 -bottom-0.25 flex size-4 items-center justify-center rounded-full">
+      <Icon className="size-3" />
+    </span>
+  );
+}
+
 interface TileHeadProps {
-  /** Sized by the tile. */
+  /** Sized by the tile, and decorative: a `TileIconBadge` beside it sits on its corner. */
   icon: ReactNode;
-  /** Without a label, the icon is decorative. */
-  iconLabel?: string;
   title: ReactNode;
   badges?: ReactNode;
-  /** A small icon on the icon's corner, where a status dot sits. */
-  iconBadge?: IconComponent;
   /** A new `pulse` value ripples the dot. */
   status?: { tone: TileTone; label: string; pulse?: number };
   meta: ReactNode;
   wrapMeta?: boolean;
 }
 
-function TileHead({ icon, iconLabel, iconBadge: IconBadge, title, badges, status, meta, wrapMeta }: TileHeadProps) {
+function TileHead({ icon, title, badges, status, meta, wrapMeta }: TileHeadProps) {
   return (
     <>
-      {iconLabel && <span className="sr-only">{iconLabel}</span>}
       <span className="relative shrink-0 [&>img]:size-6 [&>svg]:size-6" aria-hidden="true">
         {icon}
-        {/* Centered where the status dot is; the `bg-card` fill cuts the badge out of the icon */}
-        {IconBadge && (
-          <span className="bg-card absolute -right-1.25 -bottom-0.25 flex size-4 items-center justify-center rounded-full">
-            <IconBadge className="size-3" />
-          </span>
-        )}
         {status && (
           <span className={cn('ring-card absolute -right-0.5 bottom-0.5 size-2.5 rounded-full ring-2', tileTones[status.tone].dot)}>
             {/* Inside the dot: the ripple leaves the dot's ring in place */}

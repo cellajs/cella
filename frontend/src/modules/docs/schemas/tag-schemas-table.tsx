@@ -32,7 +32,7 @@ function useColumns(tagName: string, tagKinds: string[]): ColumnOrColumnGroup<Ge
       name: t('c:name'),
       minWidth: 200,
       renderCell: ({ row, tabIndex }) => (
-        <TagHashLink tagParam="schemaTag" tagName={tagName} hash={schemaAnchor(row)} tabIndex={tabIndex}>
+        <TagHashLink reference="schemas" tagName={tagName} hash={schemaAnchor(row)} tabIndex={tabIndex}>
           {row.name}
         </TagHashLink>
       ),

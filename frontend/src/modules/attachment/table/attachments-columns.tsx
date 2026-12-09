@@ -171,7 +171,7 @@ export const useColumns = (): ColumnOrColumnGroup<Attachment>[] => {
       hidden: true,
       minWidth: 160,
       placeholderValue: '-',
-      renderCell: ({ row, tabIndex }) => row.createdBy && <ActorCell compactable actor={row.createdBy} tabIndex={tabIndex} />,
+      renderCell: ({ row, tabIndex }) => row.createdBy && <ActorCell actor={row.createdBy} tabIndex={tabIndex} />,
     },
     dateColumn('updatedAt', { name: t('c:updated'), hidden: true, sortable: false, minBreakpoint: null }),
     {
@@ -180,7 +180,7 @@ export const useColumns = (): ColumnOrColumnGroup<Attachment>[] => {
       hidden: true,
       width: 160,
       placeholderValue: '-',
-      renderCell: ({ row, tabIndex }) => row.updatedBy && <ActorCell compactable actor={row.updatedBy} tabIndex={tabIndex} />,
+      renderCell: ({ row, tabIndex }) => row.updatedBy && <ActorCell actor={row.updatedBy} tabIndex={tabIndex} />,
     },
   ];
 };

@@ -68,7 +68,7 @@ const renderableBlocks = (nodes: unknown, ctx: MediaRefContext): CustomBlock[] =
         if (!isDocumentNode(node)) return [];
         const children = renderableBlocks(childNodes(node), ctx);
         if (typeof node.type !== 'string' || !isSchemaBlockType(node.type) || isRefusedMediaBlock(node, ctx)) return children;
-        // A node of a schema type keeps its own shape; BlockNote reads it as the block it names.
+        // A node of a schema type keeps its natural shape; BlockNote reads it as the block it names.
         return [{ ...node, children } as CustomBlock];
       })
     : [];
@@ -429,7 +429,7 @@ function usePlayingInPlace(containerRef: RefObject<HTMLDivElement | null>, html:
     for (const [blockId, playing] of playingRef.current) {
       const { video } = playing;
       if (video.isConnected) continue;
-      const tile = containerRef.current?.querySelector(`[data-id="${CSS.escape(blockId)}"] .bn-file-tile[data-own-shape]`);
+      const tile = containerRef.current?.querySelector(`[data-id="${CSS.escape(blockId)}"] .bn-file-tile[data-natural-shape]`);
       if (!tile || video.ended) {
         video.pause();
         playingRef.current.delete(blockId);

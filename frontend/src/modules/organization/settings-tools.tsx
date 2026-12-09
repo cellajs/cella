@@ -35,7 +35,7 @@ function useSlugChangeCallback(organization: EnrichedOrganization) {
 export function OrganizationGeneralCard({ organization }: OrganizationCardProps) {
   const callback = useSlugChangeCallback(organization);
   return (
-    <ToolCard label="c:general" unsaved id="update-organization">
+    <ToolCard label="c:general" formContainerId="update-organization">
       <UpdateOrganizationForm organization={organization} callback={callback} />
     </ToolCard>
   );
@@ -44,7 +44,7 @@ export function OrganizationGeneralCard({ organization }: OrganizationCardProps)
 export function OrganizationDetailsCard({ organization }: OrganizationCardProps) {
   const callback = useSlugChangeCallback(organization);
   return (
-    <ToolCard label="c:details" unsaved id="update-organization-details">
+    <ToolCard label="c:details" formContainerId="update-organization-details">
       <UpdateOrganizationDetailsForm organization={organization} callback={callback} />
     </ToolCard>
   );
@@ -72,9 +72,7 @@ export function OrganizationDeleteCard({ organization }: OrganizationCardProps) 
         <DeleteChannels
           channels={[organization]}
           send={deleteOrganizations}
-          callback={({ status }) => {
-            if (status === 'success') navigate({ to: appConfig.defaultRedirectPath, replace: true });
-          }}
+          onDeleted={() => navigate({ to: appConfig.defaultRedirectPath, replace: true })}
         />
       )}
     >

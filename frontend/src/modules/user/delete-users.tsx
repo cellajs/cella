@@ -2,7 +2,7 @@ import { DeleteItems, type DeleteItemsProps } from '~/modules/common/delete-item
 import { useUserDeleteMutation } from '~/modules/user/query';
 import type { BaseUser } from '~/modules/user/types';
 
-interface DeleteUsersProps extends Pick<DeleteItemsProps<BaseUser, BaseUser[]>, 'callback'> {
+interface DeleteUsersProps extends Pick<DeleteItemsProps<BaseUser, BaseUser[]>, 'onDeleted'> {
   users: BaseUser[];
 }
 

@@ -8,7 +8,7 @@ import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 
 type ChannelRow = { id: string; entityType: ChannelEntityType };
 
-interface DeleteChannelsProps<TRow extends ChannelRow> extends Pick<DeleteItemsProps<TRow, TRow[]>, 'callback'> {
+interface DeleteChannelsProps<TRow extends ChannelRow> extends Pick<DeleteItemsProps<TRow, TRow[]>, 'onDeleted'> {
   /** Channels of one type, at least one. */
   channels: TRow[];
   /** Deletes rows that share one organization, or one tenant when they are organizations. */

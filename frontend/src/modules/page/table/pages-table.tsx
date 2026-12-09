@@ -116,11 +116,10 @@ export function PagesTable() {
             rows={rows}
             rowKeyGetter={rowKeyById}
             columns={columnState.columns}
-            enableVirtualization
             isFiltered={!!q}
             onResetFilters={() => setSearch({ q: '' })}
             {...(canEditDocs && { enableDragAutoScroll: true, onRowsChange, renderRowDragPreview })}
-            NoRowsComponent={<ContentPlaceholder icon={BirdIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:page_other') }} />}
+            emptyContent={<ContentPlaceholder icon={BirdIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:page_other') }} />}
           />
         </SearchScope>
       </TreeProvider>

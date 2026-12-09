@@ -35,14 +35,13 @@ export function RequestsTable() {
             ...list,
             rowKeyGetter: rowKeyById,
             columns: columnState.columns,
-            enableVirtualization: true,
             isFiltered: !!q,
             onResetFilters: () => setSearch({ q: '' }),
             selectedRows: selectedRowIds,
             onSelectedRowsChange,
             sortColumns,
             onSortColumnsChange,
-            NoRowsComponent: <ContentPlaceholder icon={BirdIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:request_other') }} />,
+            emptyContent: <ContentPlaceholder icon={BirdIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:request_other') }} />,
           }}
         />
       </SearchScope>

@@ -87,14 +87,14 @@ function LtiToolPageLinks({ pages }: { pages: ReturnType<typeof ltiToolPages> })
 const ltiScopeLabel = (t: TFunction, scope: AccessScope) => (scope === 'user:read' ? t('c:lti_scope_user_read') : scopeLabel(t, scope));
 
 /** Shows what an approval trusts; the tile sets personal fields, access scopes and channel types after approval. */
-function ApproveLtiToolDialog({ installation, path }: { installation: LtiInstallation; path: QueryOrgContext }) {
+function ApproveLtiToolDialog({ installation, context }: { installation: LtiInstallation; context: QueryOrgContext }) {
   const { t } = useTranslation();
   const pages = ltiToolPages(t, installation);
   const { mutate: approve, isPending } = useApproveLtiInstallationMutation();
 
   const onApprove = () =>
     approve(
-      { path: { ...path, ltiInstallationId: installation.id } },
+      { path: { ...context, ltiInstallationId: installation.id } },
       { onSuccess: () => dialoger.getState().remove(approveDialogId(installation)) },
     );
 
@@ -141,9 +141,9 @@ function ApproveLtiToolDialog({ installation, path }: { installation: LtiInstall
 }
 
 /** A tab is `deletable` for whoever may update its channel; channels switch tabs on and off in their own Tabs card. */
-function InstallationTabs({ installation, path }: { installation: LtiInstallation; path: QueryOrgContext }) {
+function InstallationTabs({ installation, context }: { installation: LtiInstallation; context: QueryOrgContext }) {
   const { t } = useTranslation();
-  const { data } = useQuery(ltiInstallationTabsQueryOptions(path, installation.id));
+  const { data } = useQuery(ltiInstallationTabsQueryOptions(context, installation.id));
   const { mutate: remove } = useDeleteLtiResourceLinkMutation();
   const tabs = data?.results ?? [];
 
@@ -154,14 +154,14 @@ function InstallationTabs({ installation, path }: { installation: LtiInstallatio
       label: 'c:remove',
       variant: 'destructive',
       icon: XIcon,
-      onConfirm: () => remove({ path: { ...path, ltiResourceLinkId: tab.id }, channelId: tab.channelId }),
+      onConfirm: () => remove({ path: { ...context, ltiResourceLinkId: tab.id }, channelId: tab.channelId }),
     });
 
   return (
     <div className="flex flex-col gap-2">
       <span className="group-label text-xs">{t('c:tabs')}</span>
       {tabs.map((tab) => {
-        const route: EntityRoute = getChannelPageRoute({ ...path, channelType: tab.channelType, channelId: tab.channelId });
+        const route: EntityRoute = getChannelPageRoute({ ...context, channelType: tab.channelType, channelId: tab.channelId });
         return (
           <div key={tab.id} className="flex min-h-10 items-center gap-2 rounded-md border py-1 pr-1 pl-3 text-sm">
             <div className="flex min-w-0 grow flex-col">
@@ -194,18 +194,19 @@ function InstallationTabs({ installation, path }: { installation: LtiInstallatio
   );
 }
 
-function GrantRow({
+/** One consent the organization gives an LTI tool: a field shared, an access scope or a channel type allowed. */
+function ConsentRow({
   label,
-  granted,
+  on,
   disabled,
-  grantLabel,
+  offLabel,
   onChange,
 }: {
   label: string;
-  granted: boolean;
+  on: boolean;
   disabled: boolean;
-  /** The button's label while not granted. */
-  grantLabel: 'c:grant' | 'c:allow' | 'c:share';
+  /** The button's label while off. */
+  offLabel: 'c:grant' | 'c:allow' | 'c:share';
   onChange: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
   const { t } = useTranslation();
@@ -213,24 +214,24 @@ function GrantRow({
 
   return (
     <div className="flex items-center gap-2 rounded-md border py-1 pr-1 pl-3 text-sm">
-      {granted && <CheckIcon className="text-success size-4 shrink-0" />}
-      <span id={labelId} className={granted ? 'min-w-0 grow' : 'text-muted-foreground min-w-0 grow pl-6'}>
+      {on && <CheckIcon className="text-success size-4 shrink-0" />}
+      <span id={labelId} className={on ? 'min-w-0 grow' : 'text-muted-foreground min-w-0 grow pl-6'}>
         {label}
       </span>
-      <Button variant={granted ? 'ghost' : 'secondary'} size="sm" disabled={disabled} aria-labelledby={`${actionId} ${labelId}`} onClick={onChange}>
-        {!granted && <KeyRoundIcon />}
-        <span id={actionId}>{t(granted ? 'c:withdraw' : grantLabel)}</span>
+      <Button variant={on ? 'ghost' : 'secondary'} size="sm" disabled={disabled} aria-labelledby={`${actionId} ${labelId}`} onClick={onChange}>
+        {!on && <KeyRoundIcon />}
+        <span id={actionId}>{t(on ? 'c:withdraw' : offLabel)}</span>
       </Button>
     </div>
   );
 }
 
 /** Only a released field is sent with the LTI tool's launches and member rows. */
-function InstallationReleasedFields({ installation, path }: { installation: LtiInstallation; path: QueryOrgContext }) {
+function InstallationReleasedFields({ installation, context }: { installation: LtiInstallation; context: QueryOrgContext }) {
   const { t } = useTranslation();
   const { mutate, isPending } = useUpdateLtiInstallationMutation();
 
-  const update = (releasedFields: PersonalField[]) => mutate({ path: { ...path, ltiInstallationId: installation.id }, body: { releasedFields } });
+  const update = (releasedFields: PersonalField[]) => mutate({ path: { ...context, ltiInstallationId: installation.id }, body: { releasedFields } });
 
   return (
     <div className="flex flex-col gap-2">
@@ -239,20 +240,18 @@ function InstallationReleasedFields({ installation, path }: { installation: LtiI
         const released = installation.releasedFields.includes(field);
         const onChange = () =>
           update(released ? installation.releasedFields.filter((kept) => kept !== field) : [...installation.releasedFields, field]);
-        return (
-          <GrantRow key={field} label={t(fieldLabels[field])} granted={released} grantLabel="c:share" disabled={isPending} onChange={onChange} />
-        );
+        return <ConsentRow key={field} label={t(fieldLabels[field])} on={released} offLabel="c:share" disabled={isPending} onChange={onChange} />;
       })}
       <p className="text-muted-foreground text-sm">{t('c:released_fields.text')}</p>
     </div>
   );
 }
 
-function InstallationApiAccess({ installation, path }: { installation: LtiInstallation; path: QueryOrgContext }) {
+function InstallationApiAccess({ installation, context }: { installation: LtiInstallation; context: QueryOrgContext }) {
   const { t } = useTranslation();
   const { mutate, isPending } = useUpdateLtiInstallationMutation();
 
-  const update = (grantedScopes: AccessScope[]) => mutate({ path: { ...path, ltiInstallationId: installation.id }, body: { grantedScopes } });
+  const update = (grantedScopes: AccessScope[]) => mutate({ path: { ...context, ltiInstallationId: installation.id }, body: { grantedScopes } });
   const grant = (scope: AccessScope) => update([...installation.grantedScopes, scope]);
   const withdraw = (scope: AccessScope) => update(installation.grantedScopes.filter((granted) => granted !== scope));
 
@@ -272,9 +271,7 @@ function InstallationApiAccess({ installation, path }: { installation: LtiInstal
       {installation.requestedScopes.map((scope) => {
         const granted = installation.grantedScopes.includes(scope);
         const onChange = (event: MouseEvent<HTMLButtonElement>) => (granted ? openWithdrawConfirm(event, scope) : grant(scope));
-        return (
-          <GrantRow key={scope} label={ltiScopeLabel(t, scope)} granted={granted} grantLabel="c:grant" disabled={isPending} onChange={onChange} />
-        );
+        return <ConsentRow key={scope} label={ltiScopeLabel(t, scope)} on={granted} offLabel="c:grant" disabled={isPending} onChange={onChange} />;
       })}
       <p className="text-muted-foreground text-sm">{t('c:api_access.text')}</p>
     </div>
@@ -282,12 +279,12 @@ function InstallationApiAccess({ installation, path }: { installation: LtiInstal
 }
 
 /** Withdrawing a channel type names how many tabs of that type stop opening. */
-function InstallationChannelTypes({ installation, path }: { installation: LtiInstallation; path: QueryOrgContext }) {
+function InstallationChannelTypes({ installation, context }: { installation: LtiInstallation; context: QueryOrgContext }) {
   const { t } = useTranslation();
   const { mutate, isPending } = useUpdateLtiInstallationMutation();
-  const { data } = useQuery(ltiInstallationTabsQueryOptions(path, installation.id));
+  const { data } = useQuery(ltiInstallationTabsQueryOptions(context, installation.id));
 
-  const update = (channelTypes: TabChannelType[]) => mutate({ path: { ...path, ltiInstallationId: installation.id }, body: { channelTypes } });
+  const update = (channelTypes: TabChannelType[]) => mutate({ path: { ...context, ltiInstallationId: installation.id }, body: { channelTypes } });
 
   const tabs = data?.results ?? [];
 
@@ -326,7 +323,7 @@ function InstallationChannelTypes({ installation, path }: { installation: LtiIns
         const onChange = (event: MouseEvent<HTMLButtonElement>) =>
           allowed ? openWithdrawConfirm(event, channelType) : openAllowConfirm(event, channelType);
         return (
-          <GrantRow key={channelType} label={t(`c:${channelType}`)} granted={allowed} grantLabel="c:allow" disabled={isPending} onChange={onChange} />
+          <ConsentRow key={channelType} label={t(`c:${channelType}`)} on={allowed} offLabel="c:allow" disabled={isPending} onChange={onChange} />
         );
       })}
       {!installation.channelTypes.length && (
@@ -362,9 +359,9 @@ function DeletedTabs({ tabs }: { tabs: LtiInstallationTab[] }) {
 }
 
 /** Deleting an LTI tool takes along its tabs and what it was shared or granted. */
-function DeleteLtiToolForm({ installation, path }: { installation: LtiInstallation; path: QueryOrgContext }) {
+function DeleteLtiToolForm({ installation, context }: { installation: LtiInstallation; context: QueryOrgContext }) {
   const { t } = useTranslation();
-  const { data } = useQuery(ltiInstallationTabsQueryOptions(path, installation.id));
+  const { data } = useQuery(ltiInstallationTabsQueryOptions(context, installation.id));
   const { mutate: remove, isPending } = useDeleteLtiInstallationMutation();
   const close = () => dialoger.getState().remove(deleteDialogId(installation));
 
@@ -378,7 +375,7 @@ function DeleteLtiToolForm({ installation, path }: { installation: LtiInstallati
         onCancel={close}
         onDelete={() =>
           remove(
-            { path: { ...path, ltiInstallationId: installation.id } },
+            { path: { ...context, ltiInstallationId: installation.id } },
             {
               onSuccess: () => {
                 close();
@@ -398,12 +395,12 @@ export function LtiInstallationTile({ installation, organization }: { installati
   const deleteRef = useRef<HTMLButtonElement>(null);
   const { mutate: reject } = useDeleteLtiInstallationMutation();
   const { mutate: setStatus, isPending: settingStatus } = useSetLtiInstallationStatusMutation();
-  const path = { tenantId: organization.tenantId, organizationId: organization.id };
+  const context = { tenantId: organization.tenantId, organizationId: organization.id };
   const isPending = installation.status === 'pending';
   const pages = ltiToolPages(t, installation);
 
   const openApproveDialog = () =>
-    dialoger.getState().create(<ApproveLtiToolDialog installation={installation} path={path} />, {
+    dialoger.getState().create(<ApproveLtiToolDialog installation={installation} context={context} />, {
       id: approveDialogId(installation),
       triggerRef: approveRef,
       className: 'md:max-w-xl',
@@ -419,14 +416,14 @@ export function LtiInstallationTile({ installation, organization }: { installati
       icon: XIcon,
       onConfirm: () =>
         reject(
-          { path: { ...path, ltiInstallationId: installation.id } },
+          { path: { ...context, ltiInstallationId: installation.id } },
           { onSuccess: () => toaster.success(t('c:success.reject_lti_tool', { name: installation.name })) },
         ),
     });
 
   const toggleStatus = (event: MouseEvent<HTMLButtonElement>) => {
     const status = installation.status === 'active' ? 'disabled' : 'active';
-    const setTo = () => setStatus({ path: { ...path, serviceAccountId: installation.id }, body: { status } });
+    const setTo = () => setStatus({ path: { ...context, serviceAccountId: installation.id }, body: { status } });
     if (status === 'disabled') return setTo();
     openConfirm(event.currentTarget, {
       id: `enable-lti-tool-${installation.id}`,
@@ -438,7 +435,7 @@ export function LtiInstallationTile({ installation, organization }: { installati
   };
 
   const openDeleteDialog = () =>
-    dialoger.getState().create(<DeleteLtiToolForm installation={installation} path={path} />, {
+    dialoger.getState().create(<DeleteLtiToolForm installation={installation} context={context} />, {
       id: deleteDialogId(installation),
       triggerRef: deleteRef,
       className: 'md:max-w-xl',
@@ -457,10 +454,10 @@ export function LtiInstallationTile({ installation, organization }: { installati
       lead={
         !isPending && (
           <>
-            <InstallationTabs installation={installation} path={path} />
-            <InstallationChannelTypes installation={installation} path={path} />
-            {installation.requestedFields.length > 0 && <InstallationReleasedFields installation={installation} path={path} />}
-            {installation.requestedScopes.length > 0 && <InstallationApiAccess installation={installation} path={path} />}
+            <InstallationTabs installation={installation} context={context} />
+            <InstallationChannelTypes installation={installation} context={context} />
+            {installation.requestedFields.length > 0 && <InstallationReleasedFields installation={installation} context={context} />}
+            {installation.requestedScopes.length > 0 && <InstallationApiAccess installation={installation} context={context} />}
           </>
         )
       }

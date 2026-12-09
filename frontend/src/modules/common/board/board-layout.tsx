@@ -43,10 +43,8 @@ interface BoardLayoutProps {
   defaultLayout: Record<string, number>;
   onLayoutChanged?: (layout: Record<string, number>) => void;
   children: (panelId: string, index: number) => ReactNode;
-  reorderable?: boolean;
+  /** Makes the panels reorderable; without it a panel stays in its place. */
   onPanelReorder?: (newOrder: string[], sourcePanelId: string) => void;
-  /** `marked` when panel content carries `hintFadeOut`, so frames and avatars stay solid through a collapse hint */
-  panelFade?: 'all' | 'marked';
   /** The row always fits its parent, for a parent that cannot scroll: see the F rules in resizable-panels.md. */
   mustFit?: boolean;
   ref?: React.Ref<BoardLayoutHandle>;
@@ -73,18 +71,8 @@ function reorderPanels(currentOrder: string[], sourceId: string, targetId: strin
 }
 
 // Panel widths are in pixels, not percentages.
-export function BoardLayout({
-  boardId,
-  panels,
-  defaultLayout,
-  onLayoutChanged,
-  children,
-  reorderable,
-  onPanelReorder,
-  panelFade,
-  mustFit,
-  ref,
-}: BoardLayoutProps) {
+export function BoardLayout({ boardId, panels, defaultLayout, onLayoutChanged, children, onPanelReorder, mustFit, ref }: BoardLayoutProps) {
+  const reorderable = !!onPanelReorder;
   const setPanelCollapsed = useBoardStore((state) => state.setPanelCollapsed);
   const panelGroupApiRef = useRef<PanelGroupApi | null>(null);
 
@@ -128,7 +116,7 @@ export function BoardLayout({
   };
 
   useEffect(() => {
-    if (!reorderable) return;
+    if (!onPanelReorder) return;
     return monitorForElements({
       canMonitor: ({ source }) => isPanelReorderDragData(source.data),
       onDrop: ({ source, location }) => {
@@ -142,10 +130,10 @@ export function BoardLayout({
         const newOrder = reorderPanels(currentOrder, source.data.panelId, target.data.panelId, edge);
         if (!newOrder) return;
 
-        onPanelReorder?.(newOrder, source.data.panelId);
+        onPanelReorder(newOrder, source.data.panelId);
       },
     });
-  }, [reorderable, onPanelReorder]);
+  }, [onPanelReorder]);
 
   const panelGroup = (
     <ResizablePanelGroup
@@ -166,9 +154,10 @@ export function BoardLayout({
           {reorderable && dropIndicator?.panelId === panelId && dropIndicator.edge === 'left' && (
             <DropIndicator edge="left" gap={i === 0 ? 0 : 0.6} />
           )}
-          <ResizablePanel id={panelId} minWidth={panelMinWidth} collapsedWidth={collapsedPanelMinWidth} fade={panelFade} label={label}>
+          {/* Panel content marks what fades with `hintFadeOut`: frames and avatars stay solid through a collapse hint. */}
+          <ResizablePanel id={panelId} minWidth={panelMinWidth} collapsedWidth={collapsedPanelMinWidth} fade="marked" label={label}>
             <PanelCollapseScope panelId={panelId} onToggle={handlePanelToggle}>
-              {reorderable ? (
+              {onPanelReorder ? (
                 <PanelDragWrapper
                   {...{ panelId, panelIdsRef, onPanelReorder }}
                   index={i}
@@ -229,7 +218,7 @@ function PanelDragWrapper({
   panelIdsRef: React.RefObject<string[]>;
   onEdgeChange: (indicator: { panelId: string; edge: Edge } | null) => void;
   onPanelToggle: (panelId: string) => void;
-  onPanelReorder?: (newOrder: string[], sourcePanelId: string) => void;
+  onPanelReorder: (newOrder: string[], sourcePanelId: string) => void;
   children: ReactNode;
 }) {
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -244,7 +233,7 @@ function PanelDragWrapper({
 
     const newOrder = [...currentOrder];
     [newOrder[currentIdx], newOrder[targetIdx]] = [newOrder[targetIdx], newOrder[currentIdx]];
-    onPanelReorder?.(newOrder, panelId);
+    onPanelReorder(newOrder, panelId);
   };
 
   const ctxValue = {

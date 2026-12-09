@@ -13,7 +13,7 @@ import { UnseenNavBadge } from '~/modules/seen/unseen-nav-badge';
 
 export const navItems = [
   // Heads the bar only beside organization buttons; elsewhere the menu header links home
-  { id: 'home', type: 'base', icon: AppIcon, href: '/home', iconOverride: AppNavLoader },
+  { id: 'home', type: 'base', icon: AppIcon, href: '/home', iconComponent: AppNavLoader },
   // No bar lists it: the rail draws it after the organization buttons
   { id: 'organizations', type: 'hidden', icon: EllipsisIcon, href: '/organizations' },
   // A menu per organization shows one organization: a count across all of them would not match it
@@ -22,7 +22,7 @@ export const navItems = [
     type: 'base',
     icon: MenuIcon,
     sheet: () => <MenuSheet />,
-    iconOverride: AppNavLoader,
+    iconComponent: AppNavLoader,
     badge: appConfig.navigation.menu === 'all' ? UnseenNavBadge : undefined,
     mark: OfflineNavMark,
   },
@@ -34,7 +34,7 @@ export const navItems = [
     type: 'base',
     icon: UserIcon,
     sheet: () => <AccountSheet />,
-    iconOverride: AccountNavIcon,
+    iconComponent: AccountNavIcon,
   },
 ] as const;
 
@@ -46,7 +46,7 @@ export const barItemIds: readonly NavItemId[] =
 export const barNavItemsFor = (ids: readonly NavItemId[], lead: boolean): NavItem[] =>
   ids.map((id, index) => {
     const navItem: NavItem = navItems.find((item) => item.id === id)!;
-    const loads = navItem.iconOverride === AppNavLoader;
-    const iconOverride = lead && index === 0 ? (navItem.iconOverride ?? AppNavLoader) : loads ? undefined : navItem.iconOverride;
-    return { ...navItem, icon: id === 'home' ? HomeIcon : navItem.icon, iconOverride };
+    const loads = navItem.iconComponent === AppNavLoader;
+    const iconComponent = lead && index === 0 ? (navItem.iconComponent ?? AppNavLoader) : loads ? undefined : navItem.iconComponent;
+    return { ...navItem, icon: id === 'home' ? HomeIcon : navItem.icon, iconComponent };
   });

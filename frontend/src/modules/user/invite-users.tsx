@@ -142,7 +142,7 @@ function InviteRoleField({ form, channel, held }: InviteRoleFieldProps) {
           <FormLabel nativeLabel={false} help={<RoleHelp entityType={channel.entityType} />}>
             {t('c:join_as')}
           </FormLabel>
-          <SelectRoleRadio value={value} onChange={onChange} entityType={channel.entityType} />
+          <SelectRoleRadio value={value} onChange={onChange} options={hierarchy.getRoles(channel.entityType)} />
           {isUnpublishedDraft(channel) && (
             <Alert variant="info">
               <ClockIcon />

@@ -80,14 +80,13 @@ export function MembersTable({ channel, ownsPage = true }: MembersTableProps) {
             onRowsChange,
             rowKeyGetter: rowKeyById,
             columns: columnState.columns,
-            enableVirtualization: true,
             isFiltered: role !== undefined || !!q,
             onResetFilters: () => setSearch({ q: '', role: undefined }),
             selectedRows: selectedRowIds,
             onSelectedRowsChange,
             sortColumns,
             onSortColumnsChange,
-            NoRowsComponent: <ContentPlaceholder icon={UsersIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:member_other') }} />,
+            emptyContent: <ContentPlaceholder icon={UsersIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:member_other') }} />,
           }}
         />
       </SearchScope>
