@@ -64,12 +64,12 @@ export const insertYjsDocument = async (ctx: DbContext, { doc, state, generation
 export const findYjsDocumentGeneration = async (ctx: DbContext, { doc }: { doc: YjsDocKey }) => {
   // `octet_length` reads a stored size without loading the value; the subquery's bare columns name the log's own.
   const logBytes = sql`(SELECT coalesce(sum(octet_length(${yjsUpdatesTable.payload})), 0) FROM ${yjsUpdatesTable} WHERE ${logWhere(doc)})`;
-  const [document] = await ctx.var.db
+  const rows = await ctx.var.db
     .select({ generation: yjsDocumentsTable.generation, bytes: sql<number>`octet_length(${yjsDocumentsTable.state}) + ${logBytes}`.mapWith(Number) })
     .from(yjsDocumentsTable)
     .where(docWhere(doc))
     .for('key share');
-  return document;
+  return rows.at(0);
 };
 
 interface InsertYjsUpdateOpts {
@@ -97,12 +97,12 @@ interface FindOutsideWriteOpts {
 
 /** One outside write (a row with no sender) of the document's log that `exceptIds` lacks; undefined when there is none. */
 export const findOutsideWrite = async (ctx: DbContext, { doc, exceptIds }: FindOutsideWriteOpts) => {
-  const [row] = await ctx.var.db
+  const rows = await ctx.var.db
     .select({ id: yjsUpdatesTable.id })
     .from(yjsUpdatesTable)
     .where(and(logWhere(doc), isNull(yjsUpdatesTable.userId), exceptIds.length > 0 ? notInArray(yjsUpdatesTable.id, [...exceptIds]) : undefined))
     .limit(1);
-  return row;
+  return rows.at(0);
 };
 
 /** Deletes the document rows of these entities. */
@@ -158,5 +158,5 @@ export const findEntityDescription = async (ctx: DbContext, { doc }: { doc: YjsD
   const { rows } = await ctx.var.db.execute<{ description: string | null }>(
     sql`SELECT ${description} AS "description" FROM ${sql.raw(`"${table}"`)} WHERE "id" = ${doc.entityId}${inTenant}${live} FOR SHARE`,
   );
-  return rows[0] ?? null;
+  return rows.at(0) ?? null;
 };

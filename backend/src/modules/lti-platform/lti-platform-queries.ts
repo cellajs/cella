@@ -59,26 +59,26 @@ export async function findLtiInstallations(ctx: DbContext, { tenantId, order }: 
  * `service_accounts_oauth_client_idx` holds one installation per client and tenant.
  */
 export async function findLtiInstallationByClient(ctx: DbContext, { clientId }: { clientId: string }) {
-  const [found] = await installationJoin(ctx).where(
+  const rows = await installationJoin(ctx).where(
     and(eq(oauthClientsTable.id, clientId), eq(serviceAccountsTable.tenantId, oauthClientsTable.tenantId), isNotNull(ltiToolConfig)),
   );
-  return found;
+  return rows.at(0);
 }
 
 /** One installation of the tenant with its registration; undefined when the tenant has no such installation. */
 export async function findLtiInstallation(ctx: DbContext, { id, tenantId }: { id: string; tenantId: string }) {
-  const [found] = await installationJoin(ctx).where(
+  const rows = await installationJoin(ctx).where(
     and(eq(serviceAccountsTable.id, id), eq(serviceAccountsTable.tenantId, tenantId), isNotNull(ltiToolConfig)),
   );
-  return found;
+  return rows.at(0);
 }
 
 /** Locks the installation's service account row: its approval, update and delete run one after the other. */
 export async function lockLtiInstallation(ctx: DbContext, { id, tenantId }: { id: string; tenantId: string }) {
-  const [found] = await installationJoin(ctx)
+  const rows = await installationJoin(ctx)
     .where(and(eq(serviceAccountsTable.id, id), eq(serviceAccountsTable.tenantId, tenantId), isNotNull(ltiToolConfig)))
     .for('update', { of: serviceAccountsTable });
-  return found;
+  return rows.at(0);
 }
 
 interface InsertLtiToolRegistrationOpts {
@@ -206,11 +206,11 @@ export async function findLtiChannelTabs(
 
 /** One resource link of the organization; undefined when it has none of that id. */
 export async function findLtiResourceLink(ctx: DbContext, { id, organizationId }: { id: string; organizationId: string }) {
-  const [found] = await ctx.var.db
+  const rows = await ctx.var.db
     .select()
     .from(ltiResourceLinksTable)
     .where(and(eq(ltiResourceLinksTable.id, id), eq(ltiResourceLinksTable.organizationId, organizationId)));
-  return found;
+  return rows.at(0);
 }
 
 interface FindLtiMembersOpts extends ChannelRef {
@@ -258,12 +258,12 @@ export async function updateLtiResourceLink(
   ctx: DbContext,
   { id, values, by }: { id: string; values: Partial<Pick<typeof ltiResourceLinksTable.$inferInsert, 'enabled' | 'audience'>>; by: ActorId },
 ) {
-  const [updated] = await ctx.var.db
+  const rows = await ctx.var.db
     .update(ltiResourceLinksTable)
     .set({ ...values, ...updateStamps(by) })
     .where(eq(ltiResourceLinksTable.id, id))
     .returning();
-  return updated;
+  return rows.at(0);
 }
 
 export async function deleteLtiResourceLink(ctx: DbContext, { id }: { id: string }) {
@@ -275,7 +275,7 @@ export async function deleteLtiResourceLink(ctx: DbContext, { id }: { id: string
  * undefined when the link or its installation is gone.
  */
 export async function findLtiLaunchTarget(ctx: DbContext, { resourceLinkId, organizationId }: { resourceLinkId: string; organizationId?: string }) {
-  const [found] = await ctx.var.db
+  const rows = await ctx.var.db
     .select({ resourceLink: ltiResourceLinksTable, ...installationSelect })
     .from(ltiResourceLinksTable)
     .innerJoin(
@@ -291,14 +291,14 @@ export async function findLtiLaunchTarget(ctx: DbContext, { resourceLinkId, orga
         isNotNull(ltiToolConfig),
       ),
     );
-  return found;
+  return rows.at(0);
 }
 
 /** An LTI registration by its `client_id`, with the addresses a launch may go to; undefined for any other client. */
 export async function findLtiRegistration(ctx: DbContext, { clientId }: { clientId: string }) {
-  const [found] = await ctx.var.db
+  const rows = await ctx.var.db
     .select(installationSelect.client)
     .from(oauthClientsTable)
     .where(and(eq(oauthClientsTable.id, clientId), isNotNull(ltiToolConfig)));
-  return found;
+  return rows.at(0);
 }

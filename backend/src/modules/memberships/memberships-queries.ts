@@ -101,12 +101,12 @@ export const findAccountNamesAndLanguages = async (ctx: DbContext, { userIds }: 
 /** A membership of the request's organization by id; one of another organization reads as missing. */
 export const findMembershipByIdInOrg = async (ctx: OrgContext, { membershipId }: { membershipId: string }) => {
   const { db, organizationId } = ctx.var;
-  const [membership] = await db
+  const rows = await db
     .select(membershipBaseSelect)
     .from(membershipsTable)
     .where(and(eq(membershipsTable.id, membershipId), eq(membershipsTable.organizationId, organizationId)))
     .limit(1);
-  return membership;
+  return rows.at(0);
 };
 
 /** The channel's memberships of these users, as `MembershipBase`; a user without one has no row. */
@@ -314,7 +314,7 @@ export const updateMembership = async (
   ctx: OrgContext,
   { id, values, checkedRole }: { id: string; values: Partial<typeof membershipsTable.$inferInsert>; checkedRole?: EntityRole },
 ) => {
-  const [updated] = await writeTransaction(ctx, ({ var: { db, organizationId } }) =>
+  const rows = await writeTransaction(ctx, ({ var: { db, organizationId } }) =>
     db
       .update(membershipsTable)
       .set(values)
@@ -327,7 +327,7 @@ export const updateMembership = async (
       )
       .returning(),
   );
-  return updated ?? null;
+  return rows.at(0) ?? null;
 };
 
 interface FindMembersPageOpts extends Pick<z.infer<typeof memberListQuerySchema>['orderBy'], 'sort' | 'order'> {

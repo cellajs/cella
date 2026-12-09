@@ -19,8 +19,11 @@ type UpdateUserInput = z.infer<typeof systemUserUpdateBodySchema>;
 export async function updateUserOp(ctx: UserContext, id: string, input: UpdateUserInput) {
   const user = ctx.var.user;
 
+  // Also answers a user deleted while this request runs: the update or the last read then matches no row.
+  const missing = () => new AppError(404, 'not_found', 'warn', { entityType: 'user', meta: { user: id } });
+
   const targetUser = await findUserById(ctx, { id });
-  if (!targetUser) throw new AppError(404, 'not_found', 'warn', { entityType: 'user', meta: { user: id } });
+  if (!targetUser) throw missing();
 
   const { bannerUrl, description, givenName, familyName, thumbnailUrl, slug } = input;
 
@@ -39,11 +42,13 @@ export async function updateUserOp(ctx: UserContext, id: string, input: UpdateUs
     name: nameAfterUpdate(targetUser, { givenName, familyName, slug }),
     ...updateStamps(user.id),
   };
-  const updatedUser = await updateUser(ctx, { id: targetUser.id, values });
-  invalidateCache.user(updatedUser.id);
+  if (!(await updateUser(ctx, { id: targetUser.id, values }))) throw missing();
+  invalidateCache.user(targetUser.id);
   await deleteReplacedImages({ holder: { userId: targetUser.id }, before: targetUser, after: { thumbnailUrl, bannerUrl } });
-  log.info('User updated', { userId: updatedUser.id });
+  log.info('User updated', { userId: targetUser.id });
 
   // Re-select to include the activity times of the user's actors row
-  return findServedUserById(ctx, { id: updatedUser.id });
+  const served = await findServedUserById(ctx, { id: targetUser.id });
+  if (!served) throw missing();
+  return served;
 }

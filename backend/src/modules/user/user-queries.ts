@@ -96,31 +96,26 @@ export const findUsersPage = async (ctx: DbContext, opts: FindUsersPageOpts) => 
 
 /** Matches proven addresses only: every `emailsTable` row is a proven, unique address. */
 export const findUserByEmail = async (ctx: DbContext, { email }: { email: string }) => {
-  const [user] = await ctx.var.db
+  const rows = await ctx.var.db
     .select(userSelect)
     .from(usersTable)
     .innerJoin(actorsTable, userActorJoin)
     .innerJoin(emailsTable, eq(usersTable.id, emailsTable.userId))
     .where(eq(emailsTable.email, email))
     .limit(1);
-  return user;
+  return rows.at(0);
 };
 
 /** The user with the actor times of its `actors` row; undefined when no user has `id`. */
 export const findUserById = async (ctx: DbContext, { id }: { id: string }) => {
-  const [user] = await ctx.var.db.select(userSelect).from(usersTable).innerJoin(actorsTable, userActorJoin).where(eq(usersTable.id, id)).limit(1);
-  return user;
+  const rows = await ctx.var.db.select(userSelect).from(usersTable).innerJoin(actorsTable, userActorJoin).where(eq(usersTable.id, id)).limit(1);
+  return rows.at(0);
 };
 
 /** The user as served in `User`: `email` is a proven address or null; undefined when no user has `id`. */
 export const findServedUserById = async (ctx: DbContext, { id }: { id: string }) => {
-  const [user] = await ctx.var.db
-    .select(servedUserSelect)
-    .from(usersTable)
-    .innerJoin(actorsTable, userActorJoin)
-    .where(eq(usersTable.id, id))
-    .limit(1);
-  return user;
+  const rows = await ctx.var.db.select(servedUserSelect).from(usersTable).innerJoin(actorsTable, userActorJoin).where(eq(usersTable.id, id)).limit(1);
+  return rows.at(0);
 };
 
 interface FindMemberUserOpts {
@@ -133,29 +128,29 @@ interface FindMemberUserOpts {
 /** A user as members see them; undefined when none matches, which includes a user `visibleTo` does not see. */
 export const findMemberUser = async (ctx: DbContext, { identifier, bySlug = false, visibleTo }: FindMemberUserOpts) => {
   const filters = [bySlug ? eq(usersTable.slug, identifier) : eq(usersTable.id, identifier), visibleUsersWhere(ctx, visibleTo)];
-  const [user] = await ctx.var.db
+  const rows = await ctx.var.db
     .select(memberSelect)
     .from(usersTable)
     .innerJoin(actorsTable, userActorJoin)
     .where(and(...filters))
     .limit(1);
-  return user;
+  return rows.at(0);
 };
 
 /** Locks the user's row until the transaction ends; the factor rules read `mfaRequired` under that lock. */
 export const findUserForUpdate = async (ctx: DbContext, { id }: { id: string }) => {
-  const [user] = await ctx.var.db
+  const rows = await ctx.var.db
     .select({ id: usersTable.id, mfaRequired: usersTable.mfaRequired })
     .from(usersTable)
     .where(eq(usersTable.id, id))
     .for('update');
-  return user;
+  return rows.at(0);
 };
 
 /** The time of the user's last sign-in, null for a user who never signed in; undefined when no actor row exists. */
 export const findLastSignInAt = async (ctx: DbContext, { userId }: { userId: string }) => {
-  const [actor] = await ctx.var.db.select({ lastSignInAt: actorsTable.lastSignInAt }).from(actorsTable).where(eq(actorsTable.id, userId));
-  return actor?.lastSignInAt;
+  const rows = await ctx.var.db.select({ lastSignInAt: actorsTable.lastSignInAt }).from(actorsTable).where(eq(actorsTable.id, userId));
+  return rows.at(0)?.lastSignInAt;
 };
 
 /** Stamps the sign-in on the user's `actors` row, outside the CDC publication that carries `users`. */
@@ -191,8 +186,8 @@ export const insertUsers = async (ctx: DbContext, { users, onConflictDoNothing =
 
 /** The email row of an address, of any account; undefined when no account holds the address. */
 export const findEmail = async (ctx: DbContext, { email }: { email: string }) => {
-  const [row] = await ctx.var.db.select().from(emailsTable).where(eq(emailsTable.email, email)).limit(1);
-  return row;
+  const rows = await ctx.var.db.select().from(emailsTable).where(eq(emailsTable.email, email)).limit(1);
+  return rows.at(0);
 };
 
 export interface EmailProofOpts {
@@ -222,23 +217,23 @@ export const insertEmail = async (ctx: DbContext, opts: EmailProofOpts) => {
 
 /** Stamps a proof on the user's own row for the address; undefined when the user has no row for it. */
 export const updateEmailProof = async (ctx: DbContext, { userId, email, via }: EmailProofOpts) => {
-  const [stamped] = await ctx.var.db
+  const rows = await ctx.var.db
     .update(emailsTable)
     .set(proofStamps(via, getIsoDate()))
     .where(and(eq(emailsTable.email, email), eq(emailsTable.userId, userId)))
     .returning({ id: emailsTable.id });
-  return stamped;
+  return rows.at(0);
 };
 
 /** Inserts a proven address or stamps the user's own row for it; undefined when another account holds the address. */
 export const upsertProvenEmail = async (ctx: DbContext, opts: EmailProofOpts) => {
   const now = getIsoDate();
-  const [row] = await ctx.var.db
+  const rows = await ctx.var.db
     .insert(emailsTable)
     .values(provenEmailRow(opts, now))
     .onConflictDoUpdate({ target: emailsTable.email, set: proofStamps(opts.via, now), setWhere: eq(emailsTable.userId, opts.userId) })
     .returning({ id: emailsTable.id });
-  return row;
+  return rows.at(0);
 };
 
 interface FindMfaRequiredOpts {
@@ -251,12 +246,12 @@ interface FindMfaRequiredOpts {
 export const findMfaRequired = async (ctx: DbContext, { userId, memberOfAny }: FindMfaRequiredOpts) => {
   const filters: SQL[] = [eq(usersTable.id, userId)];
   if (memberOfAny !== 'any') filters.push(sharesOrgFilter(ctx, memberOfAny));
-  const [user] = await ctx.var.db
+  const rows = await ctx.var.db
     .select({ mfaRequired: usersTable.mfaRequired })
     .from(usersTable)
     .where(and(...filters))
     .limit(1);
-  return user?.mfaRequired;
+  return rows.at(0)?.mfaRequired;
 };
 
 interface UserIdsOpts {
@@ -303,14 +298,14 @@ interface UpdateUserOpts {
  */
 export const updateUser = async (ctx: DbContext, { id, values }: UpdateUserOpts) => {
   const { userFlags, ...rest } = values;
-  const [updated] = await writeTransaction(ctx, (txCtx) =>
+  const rows = await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
       .update(usersTable)
       .set({ ...rest, ...(userFlags && { userFlags: sql`jsonb_strip_nulls(${usersTable.userFlags} || ${JSON.stringify(userFlags)}::jsonb)` }) })
       .where(eq(usersTable.id, id))
       .returning(),
   );
-  return updated;
+  return rows.at(0);
 };
 
 /** Sets the user's MFA switch as their own write; the caller ends the sessions that turning it on replaces. */

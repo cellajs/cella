@@ -100,8 +100,8 @@ export async function markNotificationsRead(ctx: DbContext, { userId, scope }: {
 
 /** The user's preferences row; undefined for a user who never saved one, whose preferences are `defaultPreferences`. */
 export async function findPreferences(ctx: DbContext, { userId }: { userId: string }) {
-  const [row] = await ctx.var.db.select().from(notificationPreferencesTable).where(eq(notificationPreferencesTable.userId, userId)).limit(1);
-  return row;
+  const rows = await ctx.var.db.select().from(notificationPreferencesTable).where(eq(notificationPreferencesTable.userId, userId)).limit(1);
+  return rows.at(0);
 }
 
 interface UpdatePreferencesOpts {

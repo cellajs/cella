@@ -9,7 +9,8 @@ import { setUserSession } from '#/modules/auth/core/sessions/operations/create-s
 import { revokeSessions } from '#/modules/auth/core/sessions/operations/revoke-sessions';
 import { readStepUp } from '#/modules/auth/core/step-up/operations/read-step-up';
 import { mfaFactorRules } from '#/modules/auth/flows/mfa/operations/factor-rules';
-import { findMfaRequired, findServedUserById, updateUserMfa } from '#/modules/user/user-queries';
+import { readSignedInUser } from '#/modules/user/operations/read-signed-in-user';
+import { findMfaRequired, updateUserMfa } from '#/modules/user/user-queries';
 
 /**
  * Turns MFA on or off; turning it on ends the other regular sessions and replaces this session with an mfa session.
@@ -30,6 +31,8 @@ export async function toggleMfaOp(ctx: Context<Env>, mfaRequired: boolean) {
     // Read under the lock. The account's user is emailed only for a switch this request flipped.
     const changed = (await findMfaRequired(txCtx, { userId: user.id, memberOfAny: 'any' })) !== mfaRequired;
     const updated = await updateUserMfa(txCtx, { id: user.id, mfaRequired });
+    // The account was deleted while this request ran, and its sessions with it.
+    if (!updated) throw new AppError(401, 'no_session', 'warn');
     if (updated.mfaRequired) {
       await revokeSessions(txCtx, { userId: user.id, sessionIds: [ctx.var.session.id], reason: 'replaced', by: user.id });
       await revokeSessions(txCtx, { userId: user.id, all: true, kind: 'regular', reason: 'mfa_enabled', by: user.id });
@@ -57,5 +60,5 @@ export async function toggleMfaOp(ctx: Context<Env>, mfaRequired: boolean) {
     });
   }
 
-  return findServedUserById(ctx, { id: user.id });
+  return readSignedInUser(ctx);
 }

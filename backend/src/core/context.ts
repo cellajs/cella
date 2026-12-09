@@ -54,7 +54,7 @@ export type ActorContext = {
 };
 
 /** An actor inside a resolved organization: what `orgGuard` guarantees. */
-export type OrgContext = { var: ActorContext['var'] & Pick<Env['Variables'], 'organization' | 'organizationId'> };
+export type OrgContext = { var: ActorContext['var'] & Pick<Env['Variables'], 'organization' | 'organizationId' | 'archivedChannelIds'> };
 
 /** A signed-in user; the tenant and organization fields are set only behind `tenantGuard` and `orgGuard`. */
 export type UserContext = { var: Omit<Env['Variables'], 'requestId'> };
@@ -71,7 +71,7 @@ export type Env = {
     organization: OrganizationModel & { organizationFlags: OrganizationFlags; membership: MembershipBaseModel | null };
     organizationId: string;
     /** The organization's archived channel ids (`orgGuard`), which refuse a write in them (`requireUnarchived`). */
-    archivedChannelIds?: ReadonlySet<string>;
+    archivedChannelIds: ReadonlySet<string>;
     /** The membership rows `actor.bindings` holds, in the tenants serving this request; a service actor has none. */
     memberships: (MembershipBaseModel & { createdAt: string; createdBy: string | null })[];
     /** Set only behind `userGuard`. */

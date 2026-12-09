@@ -52,7 +52,7 @@ export async function startLtiLaunchOp(ctx: UserContext, id: string) {
   if (!target) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiResourceLink' } });
   const link = target.resourceLink;
   await readAsLauncher(ctx.var.user.id, link);
-  requireLtiTabOpens({ ...target, link, archivedChannelIds: ctx.var.archivedChannelIds ?? new Set<string>() }, { resourceLinkId: link.id });
+  requireLtiTabOpens({ ...target, link, archivedChannelIds: ctx.var.archivedChannelIds }, { resourceLinkId: link.id });
 
   const { rawToken, expiresAt } = await issueHandoffToken(ctx, {
     kind: 'lti-launch',

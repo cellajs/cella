@@ -63,8 +63,8 @@ const lockLtiPerson = async (ctx: DbContext, { connection, organization, person 
   const key = { kind: 'lti', tenantId: connection.tenantId, provider: connection.issuer, subject: person.sub } as const;
   await lockIdentityKey(ctx, key);
   const identity = await findIdentityBySubject(ctx, key);
-  const [seat] = identity ? await findMembershipsByUserIdsAndChannel(ctx, { userIds: [identity.userId], channelId: organization.id }) : [];
-  return { identity, seat };
+  const seats = identity ? await findMembershipsByUserIdsAndChannel(ctx, { userIds: [identity.userId], channelId: organization.id }) : [];
+  return { identity, seat: seats.at(0) };
 };
 
 type LtiIdentity = NonNullable<Awaited<ReturnType<typeof lockLtiPerson>>['identity']>;

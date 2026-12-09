@@ -48,12 +48,12 @@ interface FindConnectionByIdOpts {
 
 /** A connection by id, also when it is pending or disabled; undefined when none matches. */
 export const findConnectionById = async (ctx: DbContext, { id, tenantId }: FindConnectionByIdOpts) => {
-  const [row] = await ctx.var.db
+  const rows = await ctx.var.db
     .select()
     .from(connectionsTable)
     .where(and(eq(connectionsTable.id, id), tenantId ? eq(connectionsTable.tenantId, tenantId) : undefined))
     .limit(1);
-  return row;
+  return rows.at(0);
 };
 
 /** Whether the connection exists and is active; a session or an OAuth grant that came through it needs both. */
@@ -68,13 +68,13 @@ export const isActiveConnection = async (ctx: DbContext, { id }: { id: string })
 
 /** A connection with its tenant's organization, null before the organization exists. */
 export const findConnectionWithOrganization = async (ctx: DbContext, { id }: { id: string }) => {
-  const [row] = await ctx.var.db
+  const rows = await ctx.var.db
     .select({ connection: connectionsTable, organization: pick(organizationsTable, ['id', 'name', 'slug', 'thumbnailUrl']) })
     .from(connectionsTable)
     .leftJoin(organizationsTable, eq(organizationsTable.tenantId, connectionsTable.tenantId))
     .where(eq(connectionsTable.id, id))
     .limit(1);
-  return row;
+  return rows.at(0);
 };
 
 interface FindActiveSsoConnectionByClaimOpts {
@@ -85,7 +85,7 @@ interface FindActiveSsoConnectionByClaimOpts {
 
 /** The active SSO connection of a serving tenant that accepts the asserted claim value. */
 export const findActiveSsoConnectionByClaim = async (ctx: DbContext, { federation, claimValue }: FindActiveSsoConnectionByClaimOpts) => {
-  const [row] = await ctx.var.db
+  const rows = await ctx.var.db
     .select()
     .from(connectionsTable)
     .where(
@@ -98,7 +98,7 @@ export const findActiveSsoConnectionByClaim = async (ctx: DbContext, { federatio
       ),
     )
     .limit(1);
-  return row;
+  return rows.at(0);
 };
 
 export interface FindConnectionsClaimingOpts {
@@ -155,12 +155,12 @@ export const holdConnection = async (ctx: DbContext, { id }: { id: string }) => 
  * @returns Undefined when the tenant holds no such connection.
  */
 export const lockConnectionForDelete = async (ctx: DbContext, { id, tenantId }: { id: string; tenantId: string }) => {
-  const [row] = await ctx.var.db
+  const rows = await ctx.var.db
     .select()
     .from(connectionsTable)
     .where(and(eq(connectionsTable.id, id), eq(connectionsTable.tenantId, tenantId)))
     .for('update');
-  return row;
+  return rows.at(0);
 };
 
 interface UpdateConnectionOpts {
@@ -173,12 +173,12 @@ interface UpdateConnectionOpts {
 
 /** Updates a tenant's connection with the stamps; returns it without its private key, or undefined when none matches. */
 export const updateConnection = async (ctx: DbContext, { id, tenantId, values, by }: UpdateConnectionOpts) => {
-  const [row] = await ctx.var.db
+  const rows = await ctx.var.db
     .update(connectionsTable)
     .set({ ...values, ...updateStamps(by) })
     .where(and(eq(connectionsTable.id, id), eq(connectionsTable.tenantId, tenantId)))
     .returning(connectionColumns);
-  return row;
+  return rows.at(0);
 };
 
 /** The ids of the registered LTI connections across all tenants. */
@@ -199,21 +199,21 @@ export const updateConnectionKeys = (ctx: DbContext, { id, privateJwk, by }: { i
 
 /** Deletes one tenant's connection; the deleted row, or undefined when the tenant holds no such connection. */
 export const deleteConnection = async (ctx: DbContext, { id, tenantId }: { id: string; tenantId: string }) => {
-  const [row] = await ctx.var.db
+  const rows = await ctx.var.db
     .delete(connectionsTable)
     .where(and(eq(connectionsTable.id, id), eq(connectionsTable.tenantId, tenantId)))
     .returning();
-  return row;
+  return rows.at(0);
 };
 
 /** The tenant's SSO connection in any status; undefined when none. */
 export const findSsoConnectionByTenant = async (ctx: DbContext, { tenantId }: { tenantId: string }) => {
-  const [row] = await ctx.var.db
+  const rows = await ctx.var.db
     .select()
     .from(connectionsTable)
     .where(and(eq(connectionsTable.tenantId, tenantId), eq(connectionsTable.kind, 'sso')))
     .limit(1);
-  return row;
+  return rows.at(0);
 };
 
 /** The active SSO connections of serving tenants, matched by `tenantIds` or by `connectionIds`. */
@@ -243,13 +243,13 @@ export const findActiveSsoFederations = async (ctx: DbContext) => {
 
 /** The tenant's connection behind the user's SSO identity; only such users fall under the tenant's sign-in policy. */
 export const findUserSsoConnection = async (ctx: DbContext, { userId, tenantId }: { userId: string; tenantId: string }) => {
-  const [row] = await ctx.var.db
+  const rows = await ctx.var.db
     .select({ id: connectionsTable.id })
     .from(identitiesTable)
     .innerJoin(connectionsTable, eq(connectionsTable.id, identitiesTable.connectionId))
     .where(and(eq(identitiesTable.userId, userId), eq(identitiesTable.kind, 'sso'), eq(connectionsTable.tenantId, tenantId)))
     .limit(1);
-  return row;
+  return rows.at(0);
 };
 
 /**
@@ -257,7 +257,7 @@ export const findUserSsoConnection = async (ctx: DbContext, { userId, tenantId }
  * @returns Undefined for an address proven another way, an inactive connection or a tenant that serves no one.
  */
 export const findAddressGovernance = async (ctx: DbContext, { email }: { email: string }) => {
-  const [row] = await ctx.var.db
+  const rows = await ctx.var.db
     .select({ connectionId: connectionsTable.id, name: connectionsTable.name, authMethods: tenantsTable.authMethods })
     .from(emailsTable)
     .innerJoin(
@@ -268,7 +268,7 @@ export const findAddressGovernance = async (ctx: DbContext, { email }: { email: 
     .innerJoin(tenantsTable, eq(tenantsTable.id, connectionsTable.tenantId))
     .where(and(eq(emailsTable.email, email), eq(connectionsTable.status, 'active'), tenantServesWhere()))
     .limit(1);
-  return row;
+  return rows.at(0);
 };
 
 interface FindActiveLtiConnectionsOpts {
@@ -297,9 +297,9 @@ export const findActiveLtiConnections = async (ctx: DbContext, { issuer, clientI
 
 /** The LTI connection of a platform's issuer and client id in any tenant; undefined when none matches. */
 export const findLtiConnectionByClient = async (ctx: DbContext, { issuer, clientId }: { issuer: string; clientId: string }) => {
-  const [row] = await ctx.var.db
+  const rows = await ctx.var.db
     .select({ id: connectionsTable.id, tenantId: connectionsTable.tenantId })
     .from(connectionsTable)
     .where(and(eq(connectionsTable.kind, 'lti'), eq(connectionsTable.issuer, issuer), eq(connectionsTable.clientId, clientId)));
-  return row;
+  return rows.at(0);
 };

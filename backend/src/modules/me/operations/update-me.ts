@@ -6,7 +6,8 @@ import { deleteReplacedImages } from '#/modules/attachment/operations/delete-rep
 import { slugIsFree } from '#/modules/entities/operations/check-slug';
 import type { UpdateMeInput } from '#/modules/me/me-schema';
 import { nameAfterUpdate } from '#/modules/user/helpers/name-after-update';
-import { findServedUserById, updateUser } from '#/modules/user/user-queries';
+import { readSignedInUser } from '#/modules/user/operations/read-signed-in-user';
+import { updateUser } from '#/modules/user/user-queries';
 
 /**
  * Updates the user's own profile and preferences, merging `userFlags` into the stored flags.
@@ -27,5 +28,5 @@ export async function updateMeOp(ctx: UserContext, input: UpdateMeInput) {
   invalidateCache.user(user.id);
   await deleteReplacedImages({ holder: { userId: user.id }, before: user, after: input });
 
-  return findServedUserById(ctx, { id: user.id });
+  return readSignedInUser(ctx);
 }

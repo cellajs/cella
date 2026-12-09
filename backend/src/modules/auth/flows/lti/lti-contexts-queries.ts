@@ -32,18 +32,18 @@ interface LtiContextKey {
 
 /** A platform's LTI context row in a tenant, of any connection; undefined before a launch mapped the context. */
 export const findLtiContext = async (ctx: DbContext, { tenantId, issuer, contextId }: LtiContextKey) => {
-  const [row] = await ctx.var.db
+  const rows = await ctx.var.db
     .select()
     .from(ltiContextsTable)
     .where(and(eq(ltiContextsTable.tenantId, tenantId), eq(ltiContextsTable.issuer, issuer), eq(ltiContextsTable.contextId, contextId)))
     .limit(1);
-  return row;
+  return rows.at(0);
 };
 
 /** An LTI context row by its own id; undefined once its channel went. */
 export const findLtiContextById = async (ctx: DbContext, { id }: { id: string }) => {
-  const [row] = await ctx.var.db.select().from(ltiContextsTable).where(eq(ltiContextsTable.id, id)).limit(1);
-  return row;
+  const rows = await ctx.var.db.select().from(ltiContextsTable).where(eq(ltiContextsTable.id, id)).limit(1);
+  return rows.at(0);
 };
 
 /**
@@ -55,7 +55,7 @@ export const upsertLtiContext = async (ctx: DbContext, { values, by }: { values:
   const { connectionId, label, title } = values;
   const { connectionId: heldBy, membershipsUrl: heldAddress } = ltiContextsTable;
   const free = sql`${heldBy} IS NULL`;
-  const [row] = await ctx.var.db
+  const rows = await ctx.var.db
     .insert(ltiContextsTable)
     .values({ ...values, createdBy: by })
     .onConflictDoUpdate({
@@ -70,7 +70,7 @@ export const upsertLtiContext = async (ctx: DbContext, { values, by }: { values:
       setWhere: sql`${free} OR ${heldBy} = ${connectionId}`,
     })
     .returning();
-  return row;
+  return rows.at(0);
 };
 
 /** A membership a launch or an import of an LTI context gave or found. */

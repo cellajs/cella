@@ -35,6 +35,8 @@ export async function updateConnectionOp(
     values: { name, claimValues, status, jitProvisioning, config },
     by: ctx.var.user.id,
   });
+  // The connection was deleted while this request ran.
+  if (!updated) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'connection' } });
 
   log.info('Connection updated', { connectionId: id, tenantId, status });
 

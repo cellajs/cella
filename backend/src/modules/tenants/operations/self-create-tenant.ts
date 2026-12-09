@@ -28,7 +28,10 @@ export async function selfCreateTenantOp(ctx: UserContext, input: SelfCreateTena
     // Reuse this user's tenant that holds no organization yet: retries pile up no empty tenants.
     const orphanTenant = await findOrphanTenant(txCtx, { createdBy });
     if (orphanTenant?.name === input.name) return orphanTenant.id;
-    if (orphanTenant) return (await updateTenant(txCtx, { id: orphanTenant.id, values: { name: input.name }, by: createdBy })).id;
+    if (orphanTenant) {
+      await updateTenant(txCtx, { id: orphanTenant.id, values: { name: input.name }, by: createdBy });
+      return orphanTenant.id;
+    }
 
     const quota = appConfig.selfServiceTenantsPerUser;
     if (!isSystemAdmin && (await countTenantsCreatedBy(txCtx, { createdBy })) >= quota) {

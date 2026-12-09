@@ -25,14 +25,14 @@ export const lockIdentityKey = async (ctx: DbContext, { provider, subject, kind 
 
 /** The identity of an external account, by its key and never by its address. */
 export const findIdentityBySubject = async (ctx: DbContext, key: IdentityKey) => {
-  const [identity] = await ctx.var.db.select().from(identitiesTable).where(identityKeyWhere(key));
-  return identity;
+  const rows = await ctx.var.db.select().from(identitiesTable).where(identityKeyWhere(key));
+  return rows.at(0);
 };
 
 /** The identity with this id, of any kind; undefined when it is gone. */
 export const findIdentityById = async (ctx: DbContext, { id }: { id: string }) => {
-  const [identity] = await ctx.var.db.select().from(identitiesTable).where(eq(identitiesTable.id, id)).limit(1);
-  return identity;
+  const rows = await ctx.var.db.select().from(identitiesTable).where(eq(identitiesTable.id, id)).limit(1);
+  return rows.at(0);
 };
 
 /** How many external accounts, of any kind, link to the user. */

@@ -183,14 +183,14 @@ export const updateTenant = async (ctx: DbContext, { id, values, by }: UpdateTen
       : {
           statusChangedAt: sql<string>`CASE WHEN ${tenantsTable.status} IS DISTINCT FROM ${values.status} THEN ${at} ELSE ${tenantsTable.statusChangedAt} END`,
         };
-  const [updated] = await writeTransaction(ctx, (txCtx) =>
+  const rows = await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
       .update(tenantsTable)
       .set({ ...values, ...statusChangedAt, ...updateStamps(by, at) })
       .where(eq(tenantsTable.id, id))
       .returning(tenantColumns),
   );
-  return updated;
+  return rows.at(0);
 };
 
 interface DueTenantsOpts {

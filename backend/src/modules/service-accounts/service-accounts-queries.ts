@@ -33,13 +33,13 @@ const managedInTenant = (tenantId: string) => and(eq(serviceAccountsTable.tenant
 
 /** The account by id in a tenant; undefined when missing or when an LTI connection writes as it. */
 export async function findServiceAccountInTenant(ctx: DbContext, { id, tenantId }: InTenantOpts & { id: string }) {
-  const [account] = await ctx.var.db
+  const rows = await ctx.var.db
     .select(serviceAccountSelect)
     .from(serviceAccountsTable)
     .innerJoin(actorsTable, serviceAccountActorJoin)
     .where(and(eq(serviceAccountsTable.id, id), managedInTenant(tenantId)))
     .limit(1);
-  return account;
+  return rows.at(0);
 }
 
 interface FindServiceAccountsPageOpts extends InTenantOpts {
@@ -92,14 +92,14 @@ interface UpdateServiceAccountOpts extends InTenantOpts {
 
 /** The account updated with the stamps, or undefined when no such account exists in the tenant. */
 export async function updateServiceAccount(ctx: DbContext, { id, tenantId, values, by, at }: UpdateServiceAccountOpts) {
-  const [account] = await writeTransaction(ctx, (txCtx) =>
+  const rows = await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
       .update(serviceAccountsTable)
       .set({ ...values, ...updateStamps(by, at) })
       .where(and(eq(serviceAccountsTable.id, id), eq(serviceAccountsTable.tenantId, tenantId)))
       .returning(),
   );
-  return account;
+  return rows.at(0);
 }
 
 /** Disables, never deletes, the account an LTI connection writes as; its `connectionId` stays: no admin manages it. */
@@ -225,12 +225,12 @@ interface RevokeApiKeyOpts {
 
 /** Revokes a live key now; a second call finds nothing, so the first `revokedAt` stays as the audit timestamp. */
 export async function revokeApiKey(ctx: DbContext, { actorId, id, revokedBy }: RevokeApiKeyOpts) {
-  const [row] = await writeTransaction(ctx, (txCtx) =>
+  const rows = await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
       .update(apiKeysTable)
       .set({ revokedAt: getIsoDate(), revokedBy })
       .where(and(eq(apiKeysTable.id, id), eq(apiKeysTable.actorId, actorId), isNull(apiKeysTable.revokedAt)))
       .returning(servedApiKeyColumns),
   );
-  return row ?? null;
+  return rows.at(0) ?? null;
 }

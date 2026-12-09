@@ -60,7 +60,7 @@ interface FindSessionBySecretOpts {
 
 /** The session a token's hash names, also when revoked or expired, with its user; undefined for an unknown hash. */
 export const findSessionBySecret = async (ctx: DbContext, { secretHash }: FindSessionBySecretOpts) => {
-  const [result] = await ctx.var.db
+  const rows = await ctx.var.db
     .select({
       session: sessionFactColumns,
       browserKeyHash: sessionsTable.browserKeyHash,
@@ -78,7 +78,7 @@ export const findSessionBySecret = async (ctx: DbContext, { secretHash }: FindSe
     .leftJoin(connectionsTable, eq(connectionsTable.id, sessionsTable.connectionId))
     .where(eq(sessionsTable.secretHash, secretHash))
     .limit(1);
-  return result;
+  return rows.at(0);
 };
 
 /** What decides whether these sessions still back a stream and which memberships they admit. */
@@ -95,12 +95,12 @@ export const findSessionStates = async (ctx: DbContext, { ids }: { ids: string[]
 
 /** The session while it is live; undefined otherwise. */
 export const findLiveSession = async (ctx: DbContext, { id }: { id: string }) => {
-  const [live] = await ctx.var.db
+  const rows = await ctx.var.db
     .select({ id: sessionsTable.id })
     .from(sessionsTable)
     .where(and(eq(sessionsTable.id, id), liveSessionWhere(getIsoDate())))
     .limit(1);
-  return live;
+  return rows.at(0);
 };
 
 /** Stores a session; its `secretHash` is the hash of the session token, never the token. */
@@ -153,7 +153,7 @@ export const findStepUpFacts = async (ctx: DbContext, { sessionId, userId, since
   // A select field renders a column without its table: `sessions.user_id` here would read the subquery's `user_id`.
   const held = heldFactorsSql(userId);
   const stampHeld = presentedSecret ? eq(sessionsTable.steppedUpSecretHash, presentedSecret) : sql`false`;
-  const [row] = await ctx.var.db
+  const rows = await ctx.var.db
     .select({
       stampedVia: sql<StepUpProof | null>`case when ${sessionsTable.steppedUpAt} > ${since} and ${stampHeld} then ${sessionsTable.steppedUpVia} end`,
       steppedUpAt: sessionsTable.steppedUpAt,
@@ -167,7 +167,7 @@ export const findStepUpFacts = async (ctx: DbContext, { sessionId, userId, since
     })
     .from(sessionsTable)
     .where(eq(sessionsTable.id, sessionId));
-  return row;
+  return rows.at(0);
 };
 
 interface UpdateSessionSteppedUpOpts {
@@ -181,10 +181,10 @@ interface UpdateSessionSteppedUpOpts {
 /** Stamps the user's live session as stepped up now; undefined when the session ended or belongs to another user. */
 export const updateSessionSteppedUp = async (ctx: DbContext, { id, userId, via, secretHash }: UpdateSessionSteppedUpOpts) => {
   const now = getIsoDate();
-  const [stamped] = await ctx.var.db
+  const rows = await ctx.var.db
     .update(sessionsTable)
     .set({ steppedUpAt: now, steppedUpVia: via, steppedUpSecretHash: secretHash })
     .where(and(eq(sessionsTable.id, id), eq(sessionsTable.userId, userId), liveSessionWhere(now)))
     .returning({ id: sessionsTable.id });
-  return stamped;
+  return rows.at(0);
 };
