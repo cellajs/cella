@@ -103,7 +103,8 @@ const enterLtiContext = async (
   { connection, organization, memberQuota, person, signedInAt, membershipsUrl, entry }: EnterLtiContextOpts,
 ) => {
   const { context, plan, role } = entry;
-  const admitted = await admitLtiPerson(txCtx, { connection, organization, memberQuota, person, signedInAt });
+  const admission = { via: 'launch', signedInAt } as const;
+  const admitted = await admitLtiPerson(txCtx, { connection, organization, memberQuota, person, admission });
   if (!admitted) throw new AppError(403, 'lti_member_limit', 'warn', { meta: { connectionId: connection.id } });
   const { userId, seat } = admitted;
   const channel =
@@ -138,7 +139,7 @@ const enterLtiContext = async (
     // A context row another registration of the platform holds still records the memberships this launch gives.
     const heldRow = contextRow ?? (await findLtiContext(txCtx, { tenantId: connection.tenantId, issuer: connection.issuer, contextId }));
     if (!heldRow) throw new AppError(409, 'write_conflict', 'warn', { meta: { contextId } });
-    await applyLtiRole(txCtx, { organization, contextId: heldRow.id, listed: false, channel, userId, seat, role, by: userId });
+    await applyLtiRole(txCtx, { organization, contextId: heldRow.id, channel, userId, seat, role, admission });
   }
   return { userId, channel, contextRow };
 };

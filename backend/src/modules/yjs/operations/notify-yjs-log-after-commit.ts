@@ -4,7 +4,7 @@ import { notifyYjsLog } from '#/modules/yjs/operations/notify-yjs-log';
 import { log } from '#/utils/logger';
 
 /**
- * Notifies the relays once a `notify: false` append commits: Postgres runs notifying commits one at a time.
+ * Notifies the relays once an append commits: Postgres runs notifying commits one at a time.
  * Never throws: the row is committed, and a live collab session gets the row at its next live stamp, compaction or handshake.
  */
 export async function notifyYjsLogAfterCommit(notice: LogNotice): Promise<void> {

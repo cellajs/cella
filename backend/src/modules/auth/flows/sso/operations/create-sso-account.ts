@@ -14,6 +14,7 @@ import type { UserWithActorTimes } from '#/modules/user/helpers/select';
 import { insertIdentity } from '#/modules/user/identities-queries';
 import { createAccount } from '#/modules/user/operations/create-account';
 import { findUserByEmail, findUserById } from '#/modules/user/user-queries';
+import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 
 const dbCtx = { var: { db: baseDb } };
@@ -54,9 +55,19 @@ export const createSsoAccount = async (
     const txCtx = { var: { db: tx } };
     const user = await createAccount(txCtx, { newUser: newUserFromProfile({ ...profile, email }), via: federation.key });
 
+    const at = getIsoDate();
     await insertIdentity(txCtx, {
-      values: { userId: user.id, kind: 'sso', provider: federation.key, subject, email, connectionId: connection.id, data: snapshot },
-      verified: true,
+      values: {
+        userId: user.id,
+        kind: 'sso',
+        provider: federation.key,
+        subject,
+        email,
+        connectionId: connection.id,
+        data: snapshot,
+        provenAt: at,
+        lastSignInAt: at,
+      },
     });
 
     if (connection.jitProvisioning && organization && !(await findOpenOrganizationInvitation(txCtx, { email, organizationId: organization.id }))) {

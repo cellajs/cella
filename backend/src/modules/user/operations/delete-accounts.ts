@@ -9,14 +9,6 @@ import { markTenantDeleted } from '#/modules/tenants/operations/mark-tenant-dele
 import { deleteUsersByIds } from '#/modules/user/user-queries';
 import { log } from '#/utils/logger';
 
-interface DeleteAccountsOpts {
-  userIds: string[];
-  /** Who deletes them: the user themselves, a system admin, or null for the removal sweep. */
-  by: ActorId | null;
-  /** Also delete the actor rows, for accounts that credit nothing any more. */
-  deleteActors?: boolean;
-}
-
 /** Marks deleted the tenant of each organization no one would be left to manage, like an organization delete. */
 async function deleteOrganizationsHeldOnlyBy(ctx: DbContext, { userIds, by }: { userIds: string[]; by: ActorId }) {
   const organizations = await findOrganizationsHeldOnlyBy(ctx, { userIds });
@@ -24,29 +16,37 @@ async function deleteOrganizationsHeldOnlyBy(ctx: DbContext, { userIds, by }: { 
   return organizations;
 }
 
+/** The delete took the session rows along: the cache drop and the stream close follow its commit. */
+const closeDeletedSessions = (userIds: string[]) => {
+  for (const userId of userIds) closeSessions(userId, 'all', 'user_deleted');
+};
+
 /**
- * Deletes the users with their authorization server rows and sessions and, when `by` is set, each organization only
- * they could manage. The commit fails (`last_admin`) for an organization left without an admin while another member
- * could become one.
+ * Deletes the users with their authorization server rows and sessions, and each organization only they could manage.
+ * The commit fails (`last_admin`) for an organization left without an admin while another member could become one.
  */
-export async function deleteAccounts(ctx: DbContext, { userIds, by, deleteActors = false }: DeleteAccountsOpts): Promise<void> {
+export async function deleteAccounts(ctx: DbContext, { userIds, by }: { userIds: string[]; by: ActorId }): Promise<void> {
   const deleted = await ctx.var.db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
-    const organizations = by ? await deleteOrganizationsHeldOnlyBy(txCtx, { userIds, by }) : [];
-    if (deleteActors) {
-      // The user rows cascade from their actor rows.
-      await deleteActorsByIds(txCtx, { ids: userIds });
-    } else {
-      await deleteUsersByIds(txCtx, { ids: userIds });
-      await clearActorTimes(txCtx, { ids: userIds });
-    }
+    const organizations = await deleteOrganizationsHeldOnlyBy(txCtx, { userIds, by });
+    await deleteUsersByIds(txCtx, { ids: userIds });
+    await clearActorTimes(txCtx, { ids: userIds });
     await deleteProviderRowsByUsers(txCtx, { userIds });
     return organizations;
   });
 
   for (const { tenantId } of deleted) await applyTenantStatusChange(ctx, tenantId);
   if (deleted.length > 0) log.info('Organizations deleted with their last accounts', { ids: deleted.map(({ id }) => id) });
+  closeDeletedSessions(userIds);
+}
 
-  // The delete took the session rows along: the cache drop and the stream close follow its commit.
-  for (const userId of userIds) closeSessions(userId, 'all', 'user_deleted');
+/** Deletes accounts that credit nothing any more, for the removal sweep: their actor rows go too, and no organization. */
+export async function deleteOrphanedAccounts(ctx: DbContext, { userIds }: { userIds: string[] }): Promise<void> {
+  await ctx.var.db.transaction(async (tx) => {
+    const txCtx = { var: { db: tx } };
+    // The user rows cascade from their actor rows.
+    await deleteActorsByIds(txCtx, { ids: userIds });
+    await deleteProviderRowsByUsers(txCtx, { userIds });
+  });
+  closeDeletedSessions(userIds);
 }

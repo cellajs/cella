@@ -1,7 +1,7 @@
 import { type EntityRole, hierarchy } from 'shared';
 import { EmailMessage } from '../components';
 import { i18n, plainText } from '../i18n';
-import { organizationScope, senderEndingFor, senderHtml } from '../shared-texts';
+import { endingFor, organizationScope, replyToSenderText, senderHtml } from '../shared-texts';
 import { defineEmailTemplate, type EmailRecipient, plainParam } from '../types';
 
 interface MemberInviteStatic {
@@ -41,7 +41,7 @@ export const memberInviteEmail = defineEmailTemplate<MemberInviteStatic, MemberI
         role: i18n.t(`c:${role}`, { lng }),
       }),
       buttonText: i18n.t('c:accept', { lng }),
-      endingHtml: senderEndingFor(lng, { senderName, senderEmail, ignorable: true }),
+      endingHtml: `${endingFor(lng, 'invitation')} ${replyToSenderText(lng, { senderName, senderEmail })}`,
       supportText: i18n.t('backend:email.support_email', { lng }),
       senderName,
     };

@@ -34,28 +34,11 @@ type ProviderSetup = {
   redirectUri: string;
   /** OIDC providers get id_token validation: nonce binding, claim checks, and a JWKS signature check */
   oidc: boolean;
-  /** Multi-tenant Entra aliases issue id_tokens whose `iss` embeds the user's tenant; resolve it before validation */
-  resolveIssuerFromIdToken?: boolean;
+  /** For an alias that is no real issuer: the issuer the token response names, which the callback's `iss` must match. */
+  issuerFromTokenResponse?: (response: Response, as: oauth.AuthorizationServer) => Promise<oauth.AuthorizationServer>;
 };
 
-/** Entra's multi-tenant aliases are not real issuers: the id_token's `iss` embeds the user's tenant id. */
-const resolveEntraIssuer = async (response: Response, as: oauth.AuthorizationServer): Promise<oauth.AuthorizationServer> => {
-  const body = (await response
-    .clone()
-    .json()
-    .catch(() => null)) as { id_token?: unknown } | null;
-  if (!body || typeof body.id_token !== 'string') return as;
-
-  try {
-    const payload = JSON.parse(Buffer.from(body.id_token.split('.')[1], 'base64url').toString()) as { tid?: unknown };
-    if (typeof payload.tid !== 'string' || !/^[a-zA-Z0-9-]+$/.test(payload.tid)) return as;
-    return { ...as, issuer: `https://login.microsoftonline.com/${payload.tid}/v2.0` };
-  } catch {
-    return as;
-  }
-};
-
-const createProviderClient = ({ as, clientId, clientSecret, redirectUri, oidc, resolveIssuerFromIdToken }: ProviderSetup) => {
+const createProviderClient = ({ as, clientId, clientSecret, redirectUri, oidc, issuerFromTokenResponse }: ProviderSetup) => {
   const client: oauth.Client = { client_id: clientId };
 
   return {
@@ -73,14 +56,14 @@ const createProviderClient = ({ as, clientId, clientSecret, redirectUri, oidc, r
       try {
         // Created lazily: `ClientSecretPost` rejects an empty secret, which a deployment without this provider has.
         const clientAuth = oauth.ClientSecretPost(clientSecret);
-        // A multi-tenant alias learns its issuer from the id_token: the callback's `iss` is checked after the exchange.
-        const params = authorizationResponseParams({ ...response, iss: resolveIssuerFromIdToken ? undefined : response.iss });
+        // An alias learns its issuer from the token response: the callback's `iss` is checked after the exchange.
+        const params = authorizationResponseParams({ ...response, iss: issuerFromTokenResponse ? undefined : response.iss });
         const callbackParams = oauth.validateAuthResponse(as, client, params, response.state);
         const tokenResponse = await oauth.authorizationCodeGrantRequest(as, client, clientAuth, callbackParams, redirectUri, codeVerifier, {
           signal: providerDeadline(),
         });
 
-        const effectiveAs = resolveIssuerFromIdToken ? await resolveEntraIssuer(tokenResponse, as) : as;
+        const effectiveAs = issuerFromTokenResponse ? await issuerFromTokenResponse(tokenResponse, as) : as;
         if (response.iss && response.iss !== effectiveAs.issuer) {
           throw new OAuthCodeExchangeError(new Error('unexpected "iss" (issuer) response parameter value'));
         }
@@ -137,6 +120,23 @@ export const googleAuth = createProviderClient({
 const entraTenant = env.MICROSOFT_TENANT_ID || 'common';
 const entraIsMultiTenant = ['common', 'organizations', 'consumers'].includes(entraTenant);
 
+/** Entra's multi-tenant aliases are not real issuers: the id_token's `iss` embeds the user's tenant id. */
+const resolveEntraIssuer = async (response: Response, as: oauth.AuthorizationServer): Promise<oauth.AuthorizationServer> => {
+  const body = (await response
+    .clone()
+    .json()
+    .catch(() => null)) as { id_token?: unknown } | null;
+  if (!body || typeof body.id_token !== 'string') return as;
+
+  try {
+    const payload = JSON.parse(Buffer.from(body.id_token.split('.')[1], 'base64url').toString()) as { tid?: unknown };
+    if (typeof payload.tid !== 'string' || !/^[a-zA-Z0-9-]+$/.test(payload.tid)) return as;
+    return { ...as, issuer: `https://login.microsoftonline.com/${payload.tid}/v2.0` };
+  } catch {
+    return as;
+  }
+};
+
 export const microsoftAuth = createProviderClient({
   as: {
     issuer: `https://login.microsoftonline.com/${entraTenant}/v2.0`,
@@ -149,7 +149,7 @@ export const microsoftAuth = createProviderClient({
   clientSecret: env.MICROSOFT_CLIENT_SECRET || '',
   redirectUri: `${appConfig.apiAuthUrl}/microsoft/callback`,
   oidc: true,
-  resolveIssuerFromIdToken: entraIsMultiTenant,
+  issuerFromTokenResponse: entraIsMultiTenant ? resolveEntraIssuer : undefined,
 });
 
 // The profile fields the app reads, per provider; each provider sends more.

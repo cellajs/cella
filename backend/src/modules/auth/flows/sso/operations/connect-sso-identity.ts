@@ -51,6 +51,7 @@ export const connectSsoIdentity = async (
 
   await baseDb.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
+    const at = getIsoDate();
     await insertIdentity(txCtx, {
       values: {
         userId: user.id,
@@ -60,8 +61,9 @@ export const connectSsoIdentity = async (
         email: profile.email ?? null,
         connectionId: connection.id,
         data: snapshot,
+        provenAt: at,
+        lastSignInAt: at,
       },
-      verified: true,
     });
 
     if (profile.email && profile.email !== user.email && provesAddress(federation, connection, profile.email)) {

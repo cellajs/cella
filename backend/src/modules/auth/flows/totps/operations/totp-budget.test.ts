@@ -12,7 +12,7 @@ vi.mock('#/middlewares/rate-limiter/buckets', async (importOriginal) =>
 );
 vi.mock('#/modules/auth/core/general/helpers/send-account-security-email', () => ({ sendAccountSecurityEmail: vi.fn() }));
 
-const { verifyTotp } = await import('#/modules/auth/flows/totps/operations/verify-totp');
+const { confirmTotpSetup } = await import('#/modules/auth/flows/totps/operations/verify-totp');
 const { sendAccountSecurityEmail } = await import('#/modules/auth/core/general/helpers/send-account-security-email');
 const { appErrorHandler } = await import('#/lib/error');
 
@@ -22,7 +22,7 @@ function accountChecks() {
   const app = new Hono<Env>();
   app.onError(appErrorHandler);
   app.post('/check', async (ctx) => {
-    await verifyTotp({ user, code: await ctx.req.text(), pendingSecret: testTotpSecret });
+    await confirmTotpSetup({ user, code: await ctx.req.text(), secret: testTotpSecret });
     return ctx.body(null, 204);
   });
   const check = async (code: string) => (await app.request('http://localhost/check', { method: 'POST', body: code })).status;

@@ -8,8 +8,10 @@ import { isUuid } from 'shared/utils/entity-id';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { readLtiKeySet } from '#/lib/lti-key-set';
+import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { findLtiInstallationByClient } from '#/modules/lti-platform/lti-platform-queries';
 import { oauthClientsTable } from '#/modules/oauth-server/oauth-clients-db';
+import { deleteGrant } from '#/modules/oauth-server/oauth-server-queries';
 import { oidcPayloadsTable } from '#/modules/oauth-server/oidc-payloads-db';
 import { revokeGrant } from '#/modules/oauth-server/revoke-grant';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
@@ -227,7 +229,11 @@ export class DrizzleAdapter implements Adapter {
 
   /** A grant the provider deletes also clears its tokens' cached verdicts in the guards. */
   async destroy(id: string): Promise<void> {
-    if (this.name === 'Grant') return revokeGrant({ var: { db: baseDb } }, { grantId: id, withTokens: false });
+    if (this.name === 'Grant') {
+      const accountId = await deleteGrant({ var: { db: baseDb } }, { grantId: id });
+      if (accountId) invalidateCache.grant(accountId, id);
+      return;
+    }
     await baseDb.delete(oidcPayloadsTable).where(this.modelRows(eq(oidcPayloadsTable.id, this.rowId(id))));
   }
 

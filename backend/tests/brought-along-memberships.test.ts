@@ -8,6 +8,7 @@ import { applyLtiRole } from '#/modules/auth/flows/lti/operations/admit-lti-pers
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { endBroughtAlongMemberships } from '#/modules/memberships/operations/end-brought-along-memberships';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
+import { getIsoDate } from '#/utils/iso-date';
 import { adminRole, memberRole } from './fixtures';
 import { adminDb, createOrganizationAdminUser, createTestOrganization, createTestSession, createTestUser } from './helpers';
 import { inviteToOrganization } from './invitations/helpers';
@@ -116,7 +117,15 @@ describe('endBroughtAlongMemberships', () => {
     const seat = { id: seatId, role: memberRole, broughtAlong: true };
     await applyLtiRole(
       { var: { db } },
-      { organization: org, contextId: context.id, listed: false, channel: org, userId, seat, role: memberRole, by: userId },
+      {
+        organization: org,
+        contextId: context.id,
+        channel: org,
+        userId,
+        seat,
+        role: memberRole,
+        admission: { via: 'launch', signedInAt: getIsoDate() },
+      },
     );
     expect(await isMarked(seatId)).toBe(false);
     const records = await db.select().from(ltiContextMembershipsTable).where(eq(ltiContextMembershipsTable.membershipId, seatId));

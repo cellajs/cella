@@ -175,8 +175,9 @@ const inviteCallbackFlow = async ({
   const created = await baseDb.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
     const user = await createAccount(txCtx, { newUser: profile, via: provider });
-    const values = { userId: user.id, provider, subject: profile.id, email };
-    const identity = await insertIdentity(txCtx, { values, verified: true });
+    const at = getIsoDate();
+    const values = { userId: user.id, provider, subject: profile.id, email, provenAt: at, lastSignInAt: at };
+    const identity = await insertIdentity(txCtx, { values });
     return { userId: user.id, identity };
   });
 
@@ -265,8 +266,9 @@ const completeSignUp = async ({
 
     const { name, slug, givenName, familyName } = signUp;
     const user = await createAccount(txCtx, { newUser: { email, name, slug, givenName, familyName }, via: provider });
-    const values = { userId: user.id, provider, subject: signUp.subject, email };
-    const identity = await insertIdentity(txCtx, { values, verified: true });
+    const at = getIsoDate();
+    const values = { userId: user.id, provider, subject: signUp.subject, email, provenAt: at, lastSignInAt: at };
+    const identity = await insertIdentity(txCtx, { values });
     return { userId: user.id, identity };
   });
   // The spend is committed: the cookie that named the verification goes with it.

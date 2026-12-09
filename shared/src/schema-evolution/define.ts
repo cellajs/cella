@@ -15,8 +15,8 @@ export type RenameDelta = { rename: { from: string; to: string } };
  */
 export type AddDelta = { add: { field: string; default: unknown } };
 
-/** Backward migration cannot restore a dropped field's value. */
-export type DropDelta = { drop: { field: string } };
+/** Backward migration cannot restore a dropped field's value; `lossy` silences the warning that says so. */
+export type DropDelta = { drop: { field: string; lossy?: true } };
 
 /** Change a field's type; requires `custom` converters. */
 export type RetypeDelta = { retype: { field: string } };
@@ -55,8 +55,6 @@ export interface LensDefinition {
   delta: LensDelta;
   /** For what `delta` cannot express; required for `retype`. */
   custom?: LensCustom;
-  /** Silences a drop's "cannot restore" warning going backward; the dropped field stays absent either way. */
-  lossyBackward?: boolean;
 }
 
 const idPattern = /^\d{4}-\d{2}-\d{2}-[a-z0-9-]+$/;

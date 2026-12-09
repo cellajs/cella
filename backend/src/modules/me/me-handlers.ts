@@ -10,7 +10,7 @@ import { leaveMembershipOp } from '#/modules/me/operations/leave-membership';
 import { revokeConnectedAppOp } from '#/modules/me/operations/revoke-connected-app';
 import { updateMeOp } from '#/modules/me/operations/update-me';
 import { toMembershipBase } from '#/modules/memberships/helpers/select';
-import { answerInvitationOp } from '#/modules/memberships/operations/answer-invitation';
+import { acceptInvitationOp, declineInvitationOp } from '#/modules/memberships/operations/answer-invitation';
 import { deleteAccounts } from '#/modules/user/operations/delete-accounts';
 import { readListPage, windowOf } from '#/utils/list-page';
 import { log } from '#/utils/logger';
@@ -25,11 +25,11 @@ app.openapi(meRoutes.listMyInvitations, async (ctx) => {
 });
 
 app.openapi(meRoutes.acceptInvitation, async (ctx) => {
-  return ctx.json(await answerInvitationOp(ctx, ctx.req.valid('param').invitationId, 'accept'), 200);
+  return ctx.json(await acceptInvitationOp(ctx, ctx.req.valid('param').invitationId), 200);
 });
 
 app.openapi(meRoutes.declineInvitation, async (ctx) => {
-  return ctx.json(await answerInvitationOp(ctx, ctx.req.valid('param').invitationId, 'decline'), 200);
+  return ctx.json(await declineInvitationOp(ctx, ctx.req.valid('param').invitationId), 200);
 });
 
 app.openapi(meRoutes.updateMe, async (ctx) => ctx.json(await updateMeOp(ctx, ctx.req.valid('json')), 200));

@@ -12,6 +12,7 @@ import {
   insertMissingMembershipRows,
   lockMembershipsOfUsers,
 } from '#/modules/memberships/memberships-queries';
+import { capFederationRole } from '#/permissions/federation-roles';
 import { log } from '#/utils/logger';
 
 const columnResolvers: MembershipColumnsResolver[] = [];
@@ -35,8 +36,8 @@ interface MembershipToInsert<T> {
   entity: T;
   createdBy: ActorId;
   extraFields?: MembershipModuleColumns;
-  /** Caps the role of each brought-along membership when no inviter's rank checks the write, e.g. a federation's. */
-  capBroughtAlong?: (channelType: string, role: string) => MembershipModel['role'];
+  /** A federation's membership, which no inviter's rank checks: each brought-along role is capped. */
+  federated?: true;
 }
 
 /**
@@ -67,7 +68,7 @@ export const insertMemberships = async <T extends MembershipChannel>(
 
   const assignedCounts = new Map<string, number>();
 
-  const prepared = items.map(({ userId, role, entity, createdBy, extraFields, capBroughtAlong }) => {
+  const prepared = items.map(({ userId, role, entity, createdBy, extraFields, federated }) => {
     const channelIdColumns = channelIdColumnsOf(entity);
 
     // Continues after the user's highest order across all memberships; a first membership takes `defaultOrder`.
@@ -80,11 +81,11 @@ export const insertMemberships = async <T extends MembershipChannel>(
 
     const baseMembership = { userId, role, createdBy, displayOrder: nextOrder } as const;
 
-    return { channelIdColumns, baseMembership, entity, extraFields, capBroughtAlong };
+    return { channelIdColumns, baseMembership, entity, extraFields, federated };
   });
 
   // Inserted marked only when missing: a membership the user holds already keeps its own `broughtAlong` value.
-  const broughtAlongRows = prepared.flatMap(({ baseMembership, channelIdColumns, entity, capBroughtAlong }) => {
+  const broughtAlongRows = prepared.flatMap(({ baseMembership, channelIdColumns, entity, federated }) => {
     const { [appConfig.entityIdColumnKeys[entity.entityType]]: _, ...parentIdColumns } = channelIdColumns;
     return membershipsBroughtAlong(entity, baseMembership.role, findMenuParent(entity.entityType)).map(
       ({ channelType, channelId, role }): InsertMembershipModel => ({
@@ -92,7 +93,7 @@ export const insertMemberships = async <T extends MembershipChannel>(
         ...(channelType === 'organization' ? {} : parentIdColumns),
         organizationId: channelIdColumns.organizationId,
         tenantId: entity.tenantId,
-        role: capBroughtAlong ? capBroughtAlong(channelType, role) : role,
+        role: federated ? capFederationRole(channelType, role) : role,
         channelType,
         channelId,
         broughtAlong: true,

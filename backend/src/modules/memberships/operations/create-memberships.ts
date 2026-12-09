@@ -14,7 +14,7 @@ import { emailWithinCaps } from '#/modules/memberships/operations/email-invitati
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
 import { hasFreeSeats } from '#/modules/memberships/operations/organization-seats';
 import { type PlannedAddress, planInvites, toInviteOutcome } from '#/modules/memberships/operations/plan-invites';
-import { sendInvitationEmails } from '#/modules/memberships/operations/send-invitation-emails';
+import { sendMemberAddedEmails } from '#/modules/memberships/operations/send-invitation-emails';
 import { refundInvitationEmails, takeInvitationEmails } from '#/modules/memberships/operations/take-invitation-emails';
 import { requireTenantInvites } from '#/modules/tenants/tenant-restrictions';
 import { accessFrom } from '#/permissions/access';
@@ -121,7 +121,7 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
 
     if (adds.length) {
       const channel = { channelType, channelId: entity.id, tenantId, organizationId: organization.id, name: entity.name, role };
-      await sendInvitationEmails(ctx, { sender: user, channel, organization, invited: [], added: adds });
+      await sendMemberAddedEmails(ctx, { sender: user, channel, organization, added: adds });
     }
   }
 

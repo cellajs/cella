@@ -50,7 +50,7 @@ export const signOutOp = async (ctx: Context<Env>) => {
   }
 
   try {
-    const { session } = await resolveSession(ctx, { embedded });
+    const { session } = await resolveSession(ctx);
     if (session.authMethod === 'anonymous') await deleteAccounts(ctx, { userIds: [session.userId], by: session.userId });
     else await revokeSessions(ctx, { userId: session.userId, sessionIds: [session.id], reason: 'sign_out', by: session.userId });
     log.info('User signed out', { userId: session.userId, anonymous: session.authMethod === 'anonymous' });
