@@ -7,7 +7,7 @@ import { getEntityTable } from '#/tables';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
 export const assignNumberFunctionName = 'assign_product_number';
-export const numberTriggerName = (tableName: string) => `${tableName}_number_trigger`;
+const numberTriggerName = (tableName: string) => `${tableName}_number_trigger`;
 
 /**
  * The runtime role may not read or write the counter rows: a number comes only from an insert, a publish or a move.

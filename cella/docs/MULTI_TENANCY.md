@@ -94,7 +94,7 @@ A tenant's `kind` says what it is for, and you set in `appConfig.tenantKinds` wh
 - **`test`:** staff and automated runs, kept out of public counts and behind a filter in admin lists.
 - **`demo`:** a visitor's throwaway, which only `createDemo` makes while `has.demos` is on.
 
-A tenant keeps the kind it was created with: the database refuses a change. Self-serve creation makes a `live` tenant, and a seed or a test run inserts a `test` one.
+A tenant keeps the kind it was created with: the database refuses a change. Self-serve creation and the seeds make a `live` tenant, and a test run inserts a `test` one.
 
 A demo holds one [anonymous account](./ANONYMOUS_SESSIONS.md), admin of the tenant's organization. Your app fills it with content through its `onDemoCreated` hooks. It expires after `retention.demoTenantDays`. A demo invites no one: an invitation would email third parties.
 

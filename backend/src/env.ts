@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import process from 'node:process';
 import { parseEnv as parseDotenv } from 'node:util';
 import { appConfig, severityLevels } from 'shared';
+import { yjsTokenPublicKey } from 'shared/documents/yjs-token';
 import { localDatabaseUrl } from 'shared/local-database';
 import { checkoutRelease } from 'shared/service/checkout-release';
 import { loadRootEnv, nodeEnvs } from 'shared/service/service-env';
@@ -17,8 +18,8 @@ const exampleEnvFile = new URL('../../.env.example', import.meta.url);
 /** Minimum length of a signing or authenticating secret; CDC and the Yjs relay apply it to their copies too. */
 const minSecretLength = 16;
 
-/** Secrets in the schema, plus the relay's public key: a relay started beside the backend reads the same `.env`. */
-const secretNames = new Set(['COOKIE_SECRET', 'YJS_TOKEN_PUBLIC_KEY']);
+/** The schema's secrets: the cookie secret list, and each one `secretString` adds. */
+const secretNames = new Set(['COOKIE_SECRET']);
 
 const secretString = (name: string, min = minSecretLength) => {
   secretNames.add(name);
@@ -42,6 +43,19 @@ const publishedSecrets = (): string[] => {
     // biome-ignore lint/style/noProcessEnv: this file IS the env loader.
     return !!published && !!process.env[name]?.split(',').some((entry) => entry.trim() === published);
   });
+};
+
+/**
+ * The relay's key that matches the signing key, when the relay's differs: a relay started beside the backend reads
+ * the same `.env`, and with another key it refuses every editor token.
+ * @returns Undefined when the pair matches or either half is absent, as on a deployed API.
+ */
+const matchingYjsPublicKey = (privateKey: string | undefined): string | undefined => {
+  // biome-ignore lint/style/noProcessEnv: this file IS the env loader.
+  const publicKey = process.env.YJS_TOKEN_PUBLIC_KEY;
+  if (!privateKey || !publicKey) return;
+  const matching = yjsTokenPublicKey(privateKey);
+  return matching === publicKey ? undefined : matching;
 };
 
 /** Each federation's client id and secret, optional: a federation is live only once both are set. */
@@ -171,12 +185,13 @@ const envSchema = z
     }
     for (const [name, message] of appEnvIssues(values)) ctx.addIssue({ code: 'custom', path: [name], message });
     for (const name of publishedSecrets()) {
-      const fix =
-        name === 'YJS_TOKEN_PUBLIC_KEY'
-          ? 'set the key `pnpm --filter backend yjs:public-key` prints for a fresh YJS_TOKEN_PRIVATE_KEY'
-          : 'set a fresh value in .env, for example from `openssl rand -hex 32`';
-      const message = `${name} equals its public value in .env.example, which tunnel mode refuses: ${fix}`;
+      const message = `${name} equals its public value in .env.example, which tunnel mode refuses: set a fresh value in .env, for example from \`openssl rand -hex 32\``;
       ctx.addIssue({ code: 'custom', path: [name], message });
+    }
+    const publicKey = matchingYjsPublicKey(values.YJS_TOKEN_PRIVATE_KEY);
+    if (publicKey) {
+      const message = `YJS_TOKEN_PUBLIC_KEY does not match YJS_TOKEN_PRIVATE_KEY: set YJS_TOKEN_PUBLIC_KEY=${publicKey} in .env`;
+      ctx.addIssue({ code: 'custom', path: ['YJS_TOKEN_PUBLIC_KEY'], message });
     }
   });
 

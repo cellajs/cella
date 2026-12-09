@@ -1,10 +1,10 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
-import { HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { appConfig } from 'shared';
-import { env } from '#/env';
+import { getS3Client, isObjectStorageConfigured, storedObjectSize } from '#/lib/object-storage';
 import { checkMark, crossMark, startSpinner, succeedSpinner, warnSpinner } from '#/utils/console';
-import { type SeedAsset, seedAssetsPrefix } from './seeds/seed-assets';
+import { type SeedAsset, seedAssets, seedAssetsPrefix } from './seeds/seed-assets';
 
 /**
  * Publishes the seed assets to the public bucket and writes the manifest `pnpm seed` reads.
@@ -95,37 +95,29 @@ async function verifyPublished(files: LocalFile[]): Promise<string[]> {
 }
 
 async function upload(files: LocalFile[]): Promise<void> {
-  if (!env.S3_ACCESS_KEY_ID || !env.S3_ACCESS_KEY_SECRET) {
+  if (!isObjectStorageConfigured()) {
     console.error(`${crossMark} S3_ACCESS_KEY_ID / S3_ACCESS_KEY_SECRET are not set in .env`);
     process.exit(1);
   }
 
   const bucket = appConfig.s3.publicBucketName;
-  const s3Client = new S3Client({
-    region: appConfig.s3.region,
-    endpoint: `https://${appConfig.s3.host}`,
-    credentials: { accessKeyId: env.S3_ACCESS_KEY_ID, secretAccessKey: env.S3_ACCESS_KEY_SECRET },
-  });
-
   let uploaded = 0;
   let conflicts = 0;
 
   for (const file of files) {
     startSpinner(`${file.key}`);
-    try {
-      const head = await s3Client.send(new HeadObjectCommand({ Bucket: bucket, Key: file.key }));
-      if (head.ContentLength === file.size) {
-        succeedSpinner(`${file.key} already published`);
-        continue;
-      }
-      conflicts++;
-      warnSpinner(`${crossMark} ${file.key} exists with ${head.ContentLength} bytes (local ${file.size}); bump the version prefix`);
+    const storedSize = await storedObjectSize(bucket, file.key);
+    if (storedSize === file.size) {
+      succeedSpinner(`${file.key} already published`);
       continue;
-    } catch (err) {
-      if (!(err instanceof Error) || err.name !== 'NotFound') throw err;
+    }
+    if (storedSize !== null) {
+      conflicts++;
+      warnSpinner(`${file.key} exists with ${storedSize} bytes (local ${file.size}); bump the version prefix`);
+      continue;
     }
 
-    await s3Client.send(
+    await getS3Client().send(
       new PutObjectCommand({
         Bucket: bucket,
         Key: file.key,
@@ -148,10 +140,9 @@ async function main(): Promise<void> {
   const manifest = `${JSON.stringify(assets, null, 2)}\n`;
 
   if (checkOnly) {
-    // Parsed comparison, so formatter whitespace in the committed file does not count as drift.
-    const current = existsSync(manifestPath) ? JSON.stringify(JSON.parse(readFileSync(manifestPath, 'utf8'))) : '';
-    const stale = current !== JSON.stringify(assets);
-    if (stale) console.warn(`${crossMark} seeds/seed-assets.json is stale; run pnpm seed:assets`);
+    // The imported manifest is parsed: formatter whitespace in the committed file is no drift.
+    const stale = JSON.stringify(seedAssets) !== JSON.stringify(assets);
+    if (stale) console.warn(`${crossMark} seeds/seed-assets.json is stale; run pnpm --filter backend seed:assets`);
     const problems = await verifyPublished(files);
     for (const problem of problems) console.error(`${crossMark} ${problem}`);
     if (problems.length || stale) process.exit(1);

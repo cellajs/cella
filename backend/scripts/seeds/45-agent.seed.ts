@@ -13,7 +13,6 @@ import { defaultAdminUser, defaultAgentUser } from '../fixtures';
 import type { SeedScript } from '../types';
 import { toBatches } from './seed-volume';
 
-// Seed scripts use admin connection for privileged operations
 const db = getSeedDb();
 
 /**

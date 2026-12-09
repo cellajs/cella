@@ -2,22 +2,18 @@ import pc from 'picocolors';
 import { appConfig } from 'shared';
 import { getSeedDb } from '#/db/db';
 import { env } from '#/env';
-import { setMockContext } from '#/mocks';
 import { systemRolesTable } from '#/modules/system/system-roles-db';
 import { emailsTable } from '#/modules/user/emails-db';
 import { usersTable } from '#/modules/user/user-db';
 import { mockAdmin, mockEmail } from '#/modules/user/user-mocks';
 import { insertUsers } from '#/modules/user/user-queries';
 import { checkMark, durationSuffix } from '#/utils/console';
+import { getIsoDate } from '#/utils/iso-date';
 import { defaultAdminUser } from '../fixtures';
 import type { SeedScript } from '../types';
 
-// UUIDs get a '00000000-' prefix and nanoids a 'gen-' prefix
-setMockContext('script');
-
 const isProduction = appConfig.mode === 'production';
 
-// Seed scripts use admin connection for privileged operations
 const db = getSeedDb();
 
 const isUserSeeded = async () => {
@@ -41,13 +37,13 @@ export const initSeed = async () => {
   if (await isUserSeeded()) return console.warn('Users table is not empty → skip seeding');
 
   const adminId = isProduction ? undefined : defaultAdminUser.id;
-  const adminRecord = mockAdmin(adminId, adminEmail);
+  const adminRecord = { ...mockAdmin(adminId, adminEmail), createdAt: getIsoDate() };
 
   const [adminUser] = await insertUsers({ var: { db } }, { users: [adminRecord], onConflictDoNothing: true });
 
   await db.insert(systemRolesTable).values({ userId: adminUser.id, role: 'admin' }).onConflictDoNothing();
 
-  const emailRecord = mockEmail(adminUser);
+  const emailRecord = { ...mockEmail(adminUser), provenAt: getIsoDate() };
   await db.insert(emailsTable).values(emailRecord).onConflictDoNothing();
 
   console.info(

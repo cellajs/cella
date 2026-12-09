@@ -5,11 +5,10 @@ import { faker } from '@faker-js/faker';
 import { desc, eq, inArray, sql } from 'drizzle-orm';
 import { appConfig, hierarchy, isSeenTracked, seenWindowMs } from 'shared';
 import { localDatabaseUrl } from 'shared/local-database';
-import slugify from 'slugify';
 import { getSeedDb } from '#/db/db';
 import { updateStamps } from '#/db/utils/stamps';
 import { env } from '#/env';
-import { mockUuid, setMockContext, withFakerSeed } from '#/mocks';
+import { mockUuid, withFakerSeed } from '#/mocks';
 import { actorsTable } from '#/modules/actors/actors-db';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { type AttachmentSeedHome, seedAttachmentHomes } from '#/modules/attachment/attachment-seed-homes.app';
@@ -27,6 +26,7 @@ import { mockEmail, mockUser } from '#/modules/user/user-mocks';
 import { insertUsers, updateUser } from '#/modules/user/user-queries';
 import { encodeBase32 } from '#/utils/base32';
 import { checkMark, startSpinner, succeedSpinner } from '#/utils/console';
+import { slugFromName } from '#/utils/slug';
 import { defaultAdminUser } from '../fixtures';
 import type { SeedScript } from '../types';
 import { initSeed } from './00-init.seed';
@@ -37,8 +37,6 @@ import { textDocument } from './description-document';
 import { seedAssets } from './seed-assets';
 import { seedAppShowcase } from './showcase.app';
 import showcaseJson from './showcase.app.json' with { type: 'json' };
-
-setMockContext('script');
 
 const db = getSeedDb();
 const ctx = { var: { db } };
@@ -104,8 +102,6 @@ const organizationRole = (role: string) => {
   return match;
 };
 
-const slug = (text: string) => slugify(text, { lower: true, strict: true });
-
 /** Refuses a database someone works in: its admin would get factors nobody holds, and showcase rows would mix in. */
 const refuseOwnDatabase = () => {
   const envFile = new URL('../../../.env', import.meta.url);
@@ -151,7 +147,14 @@ const planOrganization = (org: ShowcaseOrganization, adminOrder: number) =>
       const mock = { ...mockUser({ email: overrides.email }), ...overrides };
       // Given and family name only: faker's full names carry titles such as "Miss" or "PhD"
       const name = [mock.givenName, mock.familyName].filter(Boolean).join(' ');
-      const user = { ...mock, name, slug: overrides.givenName ? slug(name) : mock.slug, id: mockUuid(), createdAt: joinedAt, updatedAt: joinedAt };
+      const user = {
+        ...mock,
+        name,
+        slug: overrides.givenName ? slugFromName(name) : mock.slug,
+        id: mockUuid(),
+        createdAt: joinedAt,
+        updatedAt: joinedAt,
+      };
       const membership = { ...mockChannelMembership('organization', channel, user), role: takeSeat(role), createdAt: joinedAt };
       return { user, membership, lastSeenAt };
     };
@@ -168,7 +171,7 @@ const planOrganization = (org: ShowcaseOrganization, adminOrder: number) =>
       const [givenName, ...rest] = name.split(' ');
       if (!org.domain) throw new Error(`showcase.app.json: ${org.name} names people without a domain`);
       return newMember(
-        { givenName, familyName: rest.join(' '), email: `${slug(givenName)}@${org.domain}`, mfaRequired: mfa },
+        { givenName, familyName: rest.join(' '), email: `${slugFromName(givenName)}@${org.domain}`, mfaRequired: mfa },
         role,
         lastSeen && timeAgo(lastSeen),
       );

@@ -1,7 +1,7 @@
 import { faker } from '@faker-js/faker';
 import { chunks } from 'shared/utils/chunks';
 
-/** Multiplies seeded channel and product counts; raise it and reseed to stress-test. */
+/** Multiplies the counts an app seed passes through `vary`; raise it and reseed to stress-test. */
 const SEED_MULTIPLIER = 1;
 
 /**

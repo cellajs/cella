@@ -54,7 +54,7 @@
     "testbed": "cella testbed",
     "offline": "pnpm -r --parallel --stream --filter backend --filter cdc --filter frontend offline",
     "story": "pnpm --filter frontend storybook",
-    "studio": "pnpm --filter backend studio",
+    "studio": "pnpm --filter backend dev:studio",
     "deps:bundle:analyze": "cross-env ANALYZE=true pnpm --filter frontend build",
     "unused": "knip --dependencies --include files,exports,nsExports"
   },

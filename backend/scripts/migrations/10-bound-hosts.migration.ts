@@ -79,13 +79,14 @@ ${createTriggers.join('\n')}`;
 }
 
 async function run(): Promise<SideEffectBlock> {
-  if (boundHostTriggers.length === 0) return { tag: 'bound_hosts', title: 'Host touch of bound rows', sql: '' };
   return {
     tag: 'bound_hosts',
     title: 'Host touch of bound rows',
-    sql: `-- Bound hosts: a write of a bound row moves its host's bound version, which the host's readers hear of.
+    sql: boundHostTriggers.length
+      ? `-- Bound hosts: a write of a bound row moves its host's bound version, which the host's readers hear of.
 ${boundHostTriggers.map(boundHostTriggerSql).join('\n\n')}
-`,
+`
+      : '',
     notes: boundHostTriggers.map(({ tableName, hostTableName }) => `${tableName} touches ${hostTableName}`),
   };
 }

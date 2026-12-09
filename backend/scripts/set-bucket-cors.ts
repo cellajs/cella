@@ -1,7 +1,7 @@
-import { GetBucketCorsCommand, PutBucketCorsCommand, S3Client } from '@aws-sdk/client-s3';
+import { GetBucketCorsCommand, PutBucketCorsCommand } from '@aws-sdk/client-s3';
 import { appConfig } from 'shared';
-import { env } from '#/env';
-import { checkMark, crossMark, startSpinner, succeedSpinner, warnSpinner } from '#/utils/console';
+import { getS3Client, isObjectStorageConfigured } from '#/lib/object-storage';
+import { crossMark, startSpinner, succeedSpinner, warnSpinner } from '#/utils/console';
 
 // Origins from a comma-separated argument, else the frontend URL, which includes any dev port offset.
 const originArg = process.argv[2];
@@ -18,17 +18,12 @@ const corsRule = (origins: string[]) => ({
   MaxAgeSeconds: 3600,
 });
 
-const { S3_ACCESS_KEY_ID: accessKeyId, S3_ACCESS_KEY_SECRET: secretAccessKey } = env;
-if (!accessKeyId || !secretAccessKey) {
+if (!isObjectStorageConfigured()) {
   console.error(`${crossMark} S3_ACCESS_KEY_ID / S3_ACCESS_KEY_SECRET are not set in .env`);
   process.exit(1);
 }
 
-const s3Client = new S3Client({
-  region: appConfig.s3.region,
-  endpoint: `https://${appConfig.s3.host}`,
-  credentials: { accessKeyId, secretAccessKey },
-});
+const s3Client = getS3Client();
 
 async function readOrigins(bucket: string): Promise<string[]> {
   try {
@@ -51,7 +46,7 @@ async function addOrigins(bucket: string): Promise<void> {
   }
 
   const after = await readOrigins(bucket);
-  succeedSpinner(`${checkMark} ${bucket}: ${added.length ? `added ${added.join(', ')}` : 'nothing to add'}. Allowed origins:`);
+  succeedSpinner(`${bucket}: ${added.length ? `added ${added.join(', ')}` : 'nothing to add'}. Allowed origins:`);
   for (const origin of after.toSorted((a, b) => a.localeCompare(b, 'en', { numeric: true }))) {
     console.info(`    ${origin}${added.includes(origin) ? '  (added)' : ''}`);
   }
@@ -64,7 +59,7 @@ async function main(): Promise<void> {
     try {
       await addOrigins(bucket);
     } catch (err) {
-      warnSpinner(`${crossMark} ${bucket}: ${err instanceof Error ? err.message : String(err)}`);
+      warnSpinner(`${bucket}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 }
