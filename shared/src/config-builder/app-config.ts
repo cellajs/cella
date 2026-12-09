@@ -45,8 +45,8 @@ type Config = Omit<BaseConfig, 's3' | 'services' | 'company' | 'repositoryUrl' |
   appSlug: string;
   devPortOffset: number;
   frontendUrl: string;
-  backendUrl: string;
-  backendAuthUrl: string;
+  apiUrl: string;
+  apiAuthUrl: string;
   yjsUrl: string;
   mcpUrl: string;
   oauthUrl: string;
@@ -164,7 +164,7 @@ if (process.env[originEnvName]) merged.origin = process.env[originEnvName];
 const { origin } = merged;
 const publicUrl = (slug: UrlBearingService) =>
   slug === 'frontend' ? origin : `${slug === 'yjs' ? origin.replace(/^http/, 'ws') : origin}${servicePaths[slug]}`;
-const backendAuthUrl = `${origin}${authPath}`;
+const apiAuthUrl = `${origin}${authPath}`;
 
 // `services.<slug>.publicUrl` is derived, never authored: infra reads one map of flags, ports and URLs.
 const urlBearingServices: UrlBearingService[] = ['frontend', ...typedEntries(servicePaths).map(([slug]) => slug)];
@@ -240,8 +240,8 @@ export const appConfig = {
   isDeployed,
   appSlug: defaultConfig.slug,
   frontendUrl: services.frontend.publicUrl,
-  backendUrl: services.backend.publicUrl,
-  backendAuthUrl,
+  apiUrl: services.backend.publicUrl,
+  apiAuthUrl,
   yjsUrl: services.yjs.publicUrl,
   mcpUrl: services.mcp.publicUrl,
   oauthUrl: services.oauth.publicUrl,

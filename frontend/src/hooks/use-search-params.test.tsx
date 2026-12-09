@@ -11,7 +11,7 @@ import { defineFrontendModule } from '~/lib/module';
 // Overlay keys come from the registered deep-link params: this registers `attachmentDialogId`
 defineFrontendModule({
   name: 'attachments',
-  owner: 'cella',
+  maintainer: 'cella',
   packages: ['frontend'],
   description: 'test',
   product: { entityType: 'attachment', deepLinkParam: 'attachmentDialogId' },

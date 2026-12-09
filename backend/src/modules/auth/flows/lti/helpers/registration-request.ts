@@ -1,13 +1,13 @@
 import { appConfig } from 'shared';
 import { canvasMembers, ltiNrps, ltiToolConfigurationMember } from '#/lib/lti-vocabulary';
 
-const ltiLoginUrl = () => `${appConfig.backendAuthUrl}/lti/login`;
+const ltiLoginUrl = () => `${appConfig.apiAuthUrl}/lti/login`;
 
 /** Where a platform posts a launch: the one `redirect_uri` the app registers. */
-export const ltiLaunchUrl = () => `${appConfig.backendAuthUrl}/lti/launch`;
+export const ltiLaunchUrl = () => `${appConfig.apiAuthUrl}/lti/launch`;
 
 /** The URL of one LTI connection's key set, which verifies its client assertions. */
-export const ltiKeySetUrl = (connectionId: string) => `${appConfig.backendAuthUrl}/lti/connections/${connectionId}/jwks`;
+export const ltiKeySetUrl = (connectionId: string) => `${appConfig.apiAuthUrl}/lti/connections/${connectionId}/jwks`;
 
 /**
  * The app as an LTI tool in a Dynamic Registration request; its `jwks_uri` serves this connection's keys alone.
@@ -28,7 +28,7 @@ export const ltiRegistrationRequest = (connectionId: string, productFamilyCode: 
     jwks_uri: ltiKeySetUrl(connectionId),
     scope: ltiNrps.scope,
     [ltiToolConfigurationMember]: {
-      domain: new URL(appConfig.backendUrl).host,
+      domain: new URL(appConfig.apiUrl).host,
       target_link_uri: ltiLaunchUrl(),
       claims: ['iss', 'sub', 'name', 'given_name', 'family_name', ...(appConfig.ltiAsksEmail ? ['email'] : [])],
       messages: [

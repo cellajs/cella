@@ -55,7 +55,7 @@ describe('Product shares', async () => {
     await insertAttachmentIn(home, { id: ownRowId, tenantId: live.tenantId, createdBy: live.user.id, publishedAt: getIsoDate() });
     defineBackendModule({
       name: 'product-shares-probe',
-      owner: 'app',
+      maintainer: 'app',
       packages: ['backend'],
       description: 'Records what a write of a shared row hands its handlers',
       onMutation: { 'attachment.updated': async (_ctx, payload) => void handled.push(payload) },

@@ -6,7 +6,7 @@ const LtiConnectionsCard = lazyNamed(() => import('~/modules/connections/lti-con
 
 defineFrontendModule({
   name: 'connections',
-  owner: 'cella',
+  maintainer: 'cella',
   packages: ['frontend', 'backend'],
   description:
     "An organization's LTI connections: the LTI platforms the app is registered at as an LTI tool, connected by a one-use registration link from organization settings.",

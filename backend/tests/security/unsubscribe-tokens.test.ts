@@ -41,14 +41,14 @@ const emailSettings = async (userId: string) => {
 /** Opens an unsubscribe link the way a reader, a mail scanner or a link preview does. */
 const openLink = async (link: string) => {
   const { baseApp } = await import('#/routes');
-  const response = await baseApp.request(link.replace(appConfig.backendUrl, ''), { headers: defaultHeaders });
+  const response = await baseApp.request(link.replace(appConfig.apiUrl, ''), { headers: defaultHeaders });
   return { status: response.status, location: new URL(response.headers.get('location') ?? '', appConfig.frontendUrl) };
 };
 
 /** Posts a link the way one-click unsubscribe does (RFC 8058): a form post with no Origin or session. */
 const postLink = async (link: string, action: 'unsubscribe' | 'resubscribe' = 'unsubscribe', ip = defaultHeaders['x-forwarded-for']) => {
   const { baseApp } = await import('#/routes');
-  const path = link.replace(appConfig.backendUrl, '');
+  const path = link.replace(appConfig.apiUrl, '');
   const target = action === 'unsubscribe' ? path : path.replace('/notifications/unsubscribe', '/notifications:resubscribe');
   const oneClick = { 'content-type': 'application/x-www-form-urlencoded', 'x-forwarded-for': ip };
   const init = action === 'unsubscribe' ? { headers: oneClick, body: 'List-Unsubscribe=One-Click' } : { headers: defaultHeaders };

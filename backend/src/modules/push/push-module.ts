@@ -3,7 +3,7 @@ import { pushHandlers } from '#/modules/push/push-handlers';
 
 defineBackendModule({
   name: 'push',
-  owner: 'cella',
+  maintainer: 'cella',
   packages: ['frontend', 'backend'],
   description: `Web Push delivery for the notification inbox: per-device subscriptions, VAPID key
     exposure and the sender that turns fresh notification rows into pushes for subscribers without an open

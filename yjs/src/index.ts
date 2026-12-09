@@ -1,6 +1,6 @@
 import { appConfig } from 'shared';
 import { setupGracefulShutdown } from 'shared/service/service-lifecycle';
-import { waitForBackend } from 'shared/service/wait-for-backend';
+import { waitForApi } from 'shared/service/wait-for-api';
 import { catchUpEverySession, onLogNotice } from './collab/relay';
 import { materializeOrphanedLogs, startPeriodicSweep } from './collab/sweep';
 import { startLogListener } from './data/listener';
@@ -18,7 +18,7 @@ export async function startYjsRelay(options: { inProcess?: boolean } = {}): Prom
     return;
   }
 
-  // Starts first so the container platform sees an open port before waitForBackend runs.
+  // Starts first so the container platform sees an open port before waitForApi runs.
   startWsServer();
   // Outside writes and other relays' appends reach live sessions through the log listener.
   if (!env.NODB) startLogListener(onLogNotice, catchUpEverySession);
@@ -46,7 +46,7 @@ export async function startYjsRelay(options: { inProcess?: boolean } = {}): Prom
   if (env.NODB) return;
   if (env.NODE_ENV === 'development' && !options.inProcess) {
     // A timeout here must not crash the process: the server already listens and serves once the backend is up.
-    waitForBackend()
+    waitForApi()
       .then(() => materializeOrphanedLogs())
       .catch((err) => {
         log.warn('Backend not ready: orphaned logs wait for the periodic run', { err });

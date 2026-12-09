@@ -1011,7 +1011,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
       platformSide.admin.sessionCookie,
     );
 
-    expect(initiation.action).toBe(`${appConfig.backendAuthUrl}/lti/login?lti_storage_target=_parent`);
+    expect(initiation.action).toBe(`${appConfig.apiAuthUrl}/lti/login?lti_storage_target=_parent`);
     expect(loginPage.headers.get('Content-Security-Policy')).toContain(`frame-ancestors ${new URL(appConfig.oauthUrl).origin}`);
     expect(put).toMatchObject({ subject: 'lti.put_data', origin: new URL(appConfig.oauthUrl).origin });
     expect(answer.action).toBe(ltiLaunchUrl());

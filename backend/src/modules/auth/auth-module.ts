@@ -15,7 +15,7 @@ const ltiProtocolPosts = new Set(['/auth/lti/login', '/auth/lti/launch']);
 
 defineBackendModule({
   name: 'auth',
-  owner: 'cella',
+  maintainer: 'cella',
   packages: ['frontend', 'backend'],
   description: `Endpoints for authentication, supporting sign-in by magic link, passkey (WebAuthn), OAuth (Google,
     Microsoft, GitHub) and institutional SSO through a federation (SURFconext), with TOTP as a second factor. They cover

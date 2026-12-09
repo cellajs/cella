@@ -94,7 +94,7 @@ services:
   jobs:
     port: 4006
     startPeriod: 15s
-    # One pg-boss maintainer per deployment: it never overlaps its predecessor.
+    # One pg-boss supervisor per deployment: it never overlaps its predecessor.
     replacementStrategy: stop-first
     reusesImageOf: backend
     # The hourly cleanup deletes the stored files of deleted rows.
@@ -165,7 +165,7 @@ runtimeSecrets:
     services: [backend, yjs]
   # This and the next are not rotatable: a new value would leave the stored data they protect unreadable or unmatched.
   DATA_HASH_SECRET:
-    # The store name predates the rename and stays: a deployed value carries over.
+    # Pulumi names the store by it. Another name mints a new value and leaves every stored hash unmatched.
     secretName: pii-hash-secret
     description: HMAC pepper for PII-derived pseudonyms and stored token hashes
     generation: random

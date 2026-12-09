@@ -6,7 +6,7 @@ import { syncStore } from '~/query/realtime/sync-store';
 
 defineFrontendModule({
   name: 'memberships',
-  owner: 'cella',
+  maintainer: 'cella',
   packages: ['frontend', 'backend'],
   description: 'UI for managing user memberships in channels.',
   signals: {

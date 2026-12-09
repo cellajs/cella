@@ -367,7 +367,7 @@ const viteConfig = {
       keywords: appConfig.keywords,
       author: appConfig.company.name,
       url: appConfig.frontendUrl,
-      apiUrl: appConfig.backendUrl,
+      apiUrl: appConfig.apiUrl,
       thumbnailUrl,
       thumbnailAlt: `${appConfig.name}: ${tagline}`,
     }),
@@ -401,7 +401,7 @@ const viteConfig = {
       ),
       ...(appConfig.devPortOffset ? { DEV_PORT_OFFSET: String(appConfig.devPortOffset) } : {}),
     },
-    __BACKEND_URL__: JSON.stringify(appConfig.backendUrl),
+    __BACKEND_URL__: JSON.stringify(appConfig.apiUrl),
     // The service worker serves this origin alone and leaves any other host it finds itself on.
     __FRONTEND_URL__: JSON.stringify(appConfig.frontendUrl),
     __APP_MODE__: JSON.stringify(appConfig.mode),

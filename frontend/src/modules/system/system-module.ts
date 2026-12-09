@@ -1,3 +1,8 @@
 import { defineFrontendModule } from '~/lib/module';
 
-defineFrontendModule({ name: 'system', owner: 'cella', packages: ['frontend'], description: 'System administration UI for platform-wide settings.' });
+defineFrontendModule({
+  name: 'system',
+  maintainer: 'cella',
+  packages: ['frontend'],
+  description: 'System administration UI for platform-wide settings.',
+});

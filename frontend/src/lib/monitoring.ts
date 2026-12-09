@@ -136,7 +136,7 @@ if (monitoringEnabled) {
       fetchTracingIntegration(),
     ],
     // The authorization server too: the consent page's requests go there.
-    tracePropagationTargets: [appConfig.backendUrl, appConfig.oauthUrl].map((url) => new RegExp(`^${escapeRegExp(url)}(/|$)`)),
+    tracePropagationTargets: [appConfig.apiUrl, appConfig.oauthUrl].map((url) => new RegExp(`^${escapeRegExp(url)}(/|$)`)),
     propagateTraceparent: true,
     // No address is inferred and no cookie read; the user is the id `identify` sets.
     dataCollection: { userInfo: false, cookies: false },

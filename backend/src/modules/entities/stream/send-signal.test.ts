@@ -18,7 +18,7 @@ const testSignalType = 'signal-test.changed' as StreamSignalType;
 
 defineBackendModule({
   name: 'send-signal-test',
-  owner: 'cella',
+  maintainer: 'cella',
   description: 'Declares the signal type the tests send',
   packages: ['backend'],
   signals: [{ type: testSignalType, audiences: ['user', 'readers'] }],

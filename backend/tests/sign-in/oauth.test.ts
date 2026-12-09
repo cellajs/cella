@@ -881,11 +881,11 @@ describe('OAuth Authentication', async () => {
     it('creates the account once the mailed link and the same provider account prove it (positive control)', async () => {
       await signUpCallback();
       const { url, token } = mailedLink('verificationLink');
-      expect(url).toBe(`${appConfig.backendAuthUrl}/invoke-token/oauth-verification/${token}`);
+      expect(url).toBe(`${appConfig.apiAuthUrl}/invoke-token/oauth-verification/${token}`);
       const opened = await openVerificationLink(token);
       expect(opened.response.status).toBe(200);
       const verifyStart = new URL(opened.redirectUrl ?? '');
-      expect(`${verifyStart.origin}${verifyStart.pathname}`).toBe(`${appConfig.backendAuthUrl}/github`);
+      expect(`${verifyStart.origin}${verifyStart.pathname}`).toBe(`${appConfig.apiAuthUrl}/github`);
       expect(verifyStart.searchParams.get('kind')).toBe('verify');
       expect(await accountsFor(providerEmail)).toHaveLength(0);
 

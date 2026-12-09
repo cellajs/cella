@@ -112,7 +112,7 @@ const launchRules: LaunchRule[] = [
     rule: 'target_link_uri',
     holds: ({ claims }) => {
       const target = claims[ltiClaims.targetLinkUri];
-      return typeof target === 'string' && URL.canParse(target) && new URL(target).origin === new URL(appConfig.backendUrl).origin;
+      return typeof target === 'string' && URL.canParse(target) && new URL(target).origin === new URL(appConfig.apiUrl).origin;
     },
   },
   {

@@ -3,7 +3,7 @@ import { appConfig } from 'shared';
 import type { HealthResponse } from 'shared/health-status';
 import { isRecord } from 'shared/utils/as-record';
 
-const healthUrl = `${appConfig.backendUrl}/health?depth=full`;
+const healthUrl = `${appConfig.apiUrl}/health?depth=full`;
 const healthPollMs = 30_000;
 const healthTimeoutMs = 8000;
 

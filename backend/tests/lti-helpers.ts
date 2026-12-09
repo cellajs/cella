@@ -144,7 +144,7 @@ export async function installFakeLtiTool(issuer: string, side: LtiSide, { approv
  */
 export function ltiPlatformOptions(issuer: string) {
   const transport: GuardedTransport = async ({ url, method, headers, body }) => {
-    if (url.href.startsWith(appConfig.backendUrl))
+    if (url.href.startsWith(appConfig.apiUrl))
       return (await import('#/routes')).baseApp.request(`${url.pathname}${url.search}`, { method, headers, body });
     const publicAddress = new URL(appConfig.oauthUrl);
     const forwarded: Record<string, string> = url.pathname.endsWith('/token')

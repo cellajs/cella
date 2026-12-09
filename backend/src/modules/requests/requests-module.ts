@@ -3,7 +3,7 @@ import { requestHandlers } from '#/modules/requests/requests-handlers';
 
 defineBackendModule({
   name: 'requests',
-  owner: 'cella',
+  maintainer: 'cella',
   packages: ['frontend', 'backend'],
   description: `Endpoints for handling incoming requests such as contact form submissions, info requests
     and waitlist entries.`,

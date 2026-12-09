@@ -189,7 +189,7 @@ export const config = {
 
   /**
    * The app's one origin. Every service is a path under it (`servicePaths`): the builder derives `frontendUrl`,
-   * `backendUrl`, `yjsUrl`, `mcpUrl` and `oauthUrl`, and `services.<slug>.publicUrl`, from it. Same-origin keeps cookies
+   * `apiUrl`, `yjsUrl`, `mcpUrl` and `oauthUrl`, and `services.<slug>.publicUrl`, from it. Same-origin keeps cookies
    * first-party (`__Host-`, SameSite=Strict), needs no CORS and collapses the CSP to 'self'. A mode file sets its own.
    */
   origin: 'https://www.cellajs.com',
@@ -218,7 +218,7 @@ export const config = {
     mcp: { enabled: false, port: 4003 },
     /** The OAuth authorization server (issuer). Same origin under `/oauth`, so the session cookie reaches its consent screen. */
     oauth: { enabled: false, port: 4004 },
-    // The job store's maintainer (cron and queue supervision); off means no sweeps or queues run anywhere.
+    // The job store's supervisor (cron and queue supervision); off means no sweeps or queues run anywhere.
     jobs: { enabled: true, port: 4006 },
   },
 

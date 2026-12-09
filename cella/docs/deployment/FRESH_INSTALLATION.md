@@ -82,4 +82,4 @@ The install stores the email you gave it as the **required** `admin-email` runti
 1. Open the app and request a magic link for the admin email.
 2. Sign in. If magic links do not arrive, store the API key of Brevo or your own email provider in **env**. **env-import**, under **more**, sets several values at once, such as a file exported from another host.
 
-For GitHub sign-in, you register a GitHub OAuth app whose callback is exactly `<backendAuthUrl>/github/callback`. Turn wildcard matching off in its settings. An app whose single callback dates from before 3 August 2026 also accepts every path below it. GitHub could then send a code to another path of the API host.
+For GitHub sign-in, you register a GitHub OAuth app whose callback is exactly `<apiAuthUrl>/github/callback`. Turn wildcard matching off in its settings. An app whose single callback dates from before 3 August 2026 also accepts every path below it. GitHub could then send a code to another path of the API host.

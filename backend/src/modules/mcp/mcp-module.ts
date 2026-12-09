@@ -4,7 +4,7 @@ import { mcpMountPath } from '#/modules/mcp/mcp-routes';
 
 defineBackendModule({
   name: 'mcp',
-  owner: 'cella',
+  maintainer: 'cella',
   packages: ['backend'],
   description: `Endpoints exposing the AI capability layer, which is a server-side MCP tool registry exposed to
     external clients through a Model Context Protocol (MCP) endpoint. It ships no LLM transport or agent of its

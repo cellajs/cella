@@ -2,7 +2,7 @@ import { defineFrontendModule } from '~/lib/module';
 
 defineFrontendModule({
   name: 'marketing',
-  owner: 'app',
+  maintainer: 'app',
   packages: ['frontend'],
   description: 'Public about page.',
 });

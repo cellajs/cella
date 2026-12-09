@@ -3,7 +3,7 @@ import { linkCardHandlers } from '#/modules/link-cards/link-cards-handlers';
 
 defineBackendModule({
   name: 'link-cards',
-  owner: 'cella',
+  maintainer: 'cella',
   packages: ['backend'],
   routes: [{ path: '/tenants/:tenantId/organizations/:organizationId/link-cards', app: linkCardHandlers }],
   description: `Link cards: a member pastes a URL, the API reads the page once and answers a card with copies of its

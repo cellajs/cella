@@ -17,5 +17,5 @@ export async function createLtiRegistrationLinkOp(ctx: UserContext) {
   const { rawToken, expiresAt } = await issueHandoffToken(ctx, { kind: 'lti-registration', tenantId, createdBy: ctx.var.user.id });
 
   log.info('LTI registration link created', { tenantId, organizationId });
-  return { url: `${appConfig.backendAuthUrl}/lti/register?link=${rawToken}`, expiresAt };
+  return { url: `${appConfig.apiAuthUrl}/lti/register?link=${rawToken}`, expiresAt };
 }

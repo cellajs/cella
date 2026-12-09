@@ -20,7 +20,7 @@ export default defineConfig({
   // Paths the app owns whole: never merged, whether existing or new.
   // Three kinds of path need no entry. A file with `.app.` in its name, such as each file of brand/, is pinned: the
   // template ships a stub, the app fills it. Generated output (a `gen` folder, a `.gen.` name, the images
-  // `pnpm cella brand` writes) and a module with `owner: 'app'`, with its static assets, are ignored. The CLI manages
+  // `pnpm cella brand` writes) and a module with `maintainer: 'app'`, with its static assets, are ignored. The CLI manages
   // package.jsons, the lockfile and this file.
   ignored: [
     // The repository's own docs and release files

@@ -116,7 +116,7 @@ export const githubAuth = createProviderClient({
   },
   clientId: env.GITHUB_CLIENT_ID || '',
   clientSecret: env.GITHUB_CLIENT_SECRET || '',
-  redirectUri: `${appConfig.backendAuthUrl}/github/callback`,
+  redirectUri: `${appConfig.apiAuthUrl}/github/callback`,
   oidc: false,
 });
 
@@ -130,7 +130,7 @@ export const googleAuth = createProviderClient({
   },
   clientId: env.GOOGLE_CLIENT_ID || '',
   clientSecret: env.GOOGLE_CLIENT_SECRET || '',
-  redirectUri: `${appConfig.backendAuthUrl}/google/callback`,
+  redirectUri: `${appConfig.apiAuthUrl}/google/callback`,
   oidc: true,
 });
 
@@ -147,7 +147,7 @@ export const microsoftAuth = createProviderClient({
   },
   clientId: env.MICROSOFT_CLIENT_ID || '',
   clientSecret: env.MICROSOFT_CLIENT_SECRET || '',
-  redirectUri: `${appConfig.backendAuthUrl}/microsoft/callback`,
+  redirectUri: `${appConfig.apiAuthUrl}/microsoft/callback`,
   oidc: true,
   resolveIssuerFromIdToken: entraIsMultiTenant,
 });

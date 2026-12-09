@@ -10,9 +10,9 @@ interface WaitForBackendOptions {
   timeout?: number;
 }
 
-/** Waits for the API to answer, locally on its own port: `backendUrl` may point at a dev server not yet up. */
-export async function waitForBackend({ interval = 2000, timeout = 60_000 }: WaitForBackendOptions = {}): Promise<void> {
-  const healthUrl = appConfig.isLocal ? `http://localhost:${appConfig.services.backend.port}/health` : `${appConfig.backendUrl}/health`;
+/** Waits for the API to answer, locally on its own port: `apiUrl` may point at a dev server not yet up. */
+export async function waitForApi({ interval = 2000, timeout = 60_000 }: WaitForBackendOptions = {}): Promise<void> {
+  const healthUrl = appConfig.isLocal ? `http://localhost:${appConfig.services.backend.port}/health` : `${appConfig.apiUrl}/health`;
   const start = Date.now();
 
   while (Date.now() - start < timeout) {

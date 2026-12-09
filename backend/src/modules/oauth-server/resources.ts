@@ -12,14 +12,14 @@ export function resourceUri(ref: ResourceRef): string {
   const tenantId = encodeURIComponent(ref.tenantId);
   return ref.face === 'mcp'
     ? `${appConfig.mcpUrl}/tenants/${tenantId}/organizations/${encodeURIComponent(ref.organizationId)}/mcp`
-    : `${appConfig.backendUrl}/tenants/${tenantId}`;
+    : `${appConfig.apiUrl}/tenants/${tenantId}`;
 }
 
 /** Lowercases scheme and host, which compare case-insensitively (RFC 3986 §6.2.2.1); the path keeps its case. */
 const withLowercaseOrigin = (uri: string) => uri.replace(/^[^:/?#]+:\/\/[^/?#]*/, (origin) => origin.toLowerCase());
 
 const mcpResource = new RegExp(`^${escapeRegExp(withLowercaseOrigin(appConfig.mcpUrl))}/tenants/([^/]+)/organizations/([^/]+)/mcp$`);
-const apiResource = new RegExp(`^${escapeRegExp(withLowercaseOrigin(appConfig.backendUrl))}/tenants/([^/]+)$`);
+const apiResource = new RegExp(`^${escapeRegExp(withLowercaseOrigin(appConfig.apiUrl))}/tenants/([^/]+)$`);
 
 /** Null for a URI outside this deployment's resources; the tenant id is lowercased to match `routeTarget`. */
 export function parseResource(uri: string): ResourceRef | null {

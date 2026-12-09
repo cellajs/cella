@@ -312,7 +312,7 @@ describe('magic-link sign-up', async () => {
     // The link goes out after the answer.
     await vi.waitFor(() => expect(mailsTo(email)).toHaveLength(mailed + 1));
     const { url, token: rawToken } = mailedLink('magicLinkUrl');
-    expect(url).toBe(`${appConfig.backendAuthUrl}/invoke-token/magic/${rawToken}`);
+    expect(url).toBe(`${appConfig.apiAuthUrl}/invoke-token/magic/${rawToken}`);
     return { rawToken, requestedHere: setCookiePair(response, 'magic-requested') };
   };
 

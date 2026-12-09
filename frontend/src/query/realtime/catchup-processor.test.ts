@@ -81,7 +81,7 @@ const { defineFrontendModule } = await import('~/lib/module');
 const channelDeleted = vi.fn();
 defineFrontendModule({
   name: 'catchup-test',
-  owner: 'cella',
+  maintainer: 'cella',
   packages: ['frontend'],
   description: 'Hears channel.deleted',
   signals: { 'channel.deleted': channelDeleted },

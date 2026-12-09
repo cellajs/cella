@@ -3,7 +3,7 @@ import { seenHandlers, unseenHandlers } from '#/modules/seen/seen-handlers';
 
 defineBackendModule({
   name: 'seen',
-  owner: 'cella',
+  maintainer: 'cella',
   packages: ['frontend', 'backend'],
   description: 'Endpoints for tracking entity view counts and marking entities as seen by the current user.',
   routes: [

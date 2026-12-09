@@ -139,7 +139,7 @@ export function AccountAuthenticationCard() {
                     variant="secondary"
                     className="sm:self-start"
                     loading={connecting === id}
-                    onClick={() => connectTo(id, (search) => `${appConfig.backendAuthUrl}/${id}?${new URLSearchParams(search)}`)}
+                    onClick={() => connectTo(id, (search) => `${appConfig.apiAuthUrl}/${id}?${new URLSearchParams(search)}`)}
                   >
                     <OAuthProviderIcon id={id} />
                     {t('c:add_provider_account', { provider: name })}

@@ -38,7 +38,7 @@ const streamName = 'Stream';
  * The URL stays out of history and logs, and the token counts only beside the browser key cookie.
  */
 const streamUrl = () =>
-  `${appConfig.backendUrl}/me/stream${isEmbedded ? `?${new URLSearchParams({ [embeddedSessionParam]: embeddedSessionToken() })}` : ''}`;
+  `${appConfig.apiUrl}/me/stream${isEmbedded ? `?${new URLSearchParams({ [embeddedSessionParam]: embeddedSessionToken() })}` : ''}`;
 const maxFailures = 3;
 const circuitCooldownMs = 60_000;
 const initialBackoffMs = 5_000;
@@ -48,7 +48,7 @@ const backoffFactor = 2;
 const reconnectJitterMs = 2_000;
 /** Uptime after which a failure resets the backoff: a flapping connection keeps backing off. */
 const minUptimeMs = 10_000;
-const healthUrl = `${appConfig.backendUrl}/auth/health`;
+const healthUrl = `${appConfig.apiUrl}/auth/health`;
 const changeBufferCap = 500;
 /** Covers a catchup's request and processing together: a slower catchup fails. */
 const catchupTimeoutMs = 60_000;

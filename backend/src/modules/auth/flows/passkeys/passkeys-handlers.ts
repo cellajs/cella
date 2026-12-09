@@ -44,7 +44,7 @@ app.openapi(authPasskeysRoutes.createPasskey, async (ctx) => {
     details: { factor: 'passkey' },
   });
 
-  return ctx.json(newPasskey, 201, { Location: `${appConfig.backendAuthUrl}/passkeys/${newPasskey.id}` });
+  return ctx.json(newPasskey, 201, { Location: `${appConfig.apiAuthUrl}/passkeys/${newPasskey.id}` });
 });
 
 app.openapi(authPasskeysRoutes.deletePasskey, async (ctx) => {

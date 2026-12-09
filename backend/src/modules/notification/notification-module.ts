@@ -4,7 +4,7 @@ import { runDigest } from '#/modules/notification/operations/run-digest';
 
 defineBackendModule({
   name: 'notifications',
-  owner: 'cella',
+  maintainer: 'cella',
   packages: ['frontend', 'backend'],
   description: `Per-recipient inbox for mentions and addressed activity, plus the daily/weekly
     email digest. Product modules opt in by declaring a notifications source on their own

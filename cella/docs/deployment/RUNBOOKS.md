@@ -241,7 +241,7 @@ It keeps these, with their contents:
 - the two upload buckets
 - the boot-diag bucket with the run records and the rotations
 - the state bucket
-- the `data-encryption-key` and `pii-hash-secret` containers in `/runtime/`
+- the `data-encryption-key` and `pii-hash-secret` (`DATA_HASH_SECRET`) containers in `/runtime/`
 
 Each kept bucket keeps its policy. Without the two kept keys, the dump's encrypted and hashed fields no longer read. The live record goes with the machines it named. A new install asks for third-party keys, since they go with the other secrets.
 

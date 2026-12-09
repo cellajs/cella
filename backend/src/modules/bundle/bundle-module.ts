@@ -10,7 +10,7 @@ type BundleSubjectRow = NotificationSubjectRow & Pick<BundleModel, 'status'>;
 
 defineBackendModule({
   name: 'bundles',
-  owner: 'cella',
+  maintainer: 'cella',
   packages: ['frontend', 'backend'],
   description: `Endpoints for exports: zips of what a member exported, which only they read and download for a few
     days. The browser composes the entries; Transloadit fetches the files by signed URLs, takes the text entries by

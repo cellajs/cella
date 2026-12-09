@@ -16,8 +16,8 @@ export const ssoStartUrl = (
 ) => {
   const base =
     'connectionId' in target
-      ? `${appConfig.backendAuthUrl}/sso/connections/${target.connectionId}/start`
-      : `${appConfig.backendAuthUrl}/sso/federations/${target.federation}/start`;
+      ? `${appConfig.apiAuthUrl}/sso/connections/${target.connectionId}/start`
+      : `${appConfig.apiAuthUrl}/sso/federations/${target.federation}/start`;
   const params = new URLSearchParams({ kind });
   if (redirectPath) params.set('redirectPath', redirectPath);
   return `${base}?${params}`;

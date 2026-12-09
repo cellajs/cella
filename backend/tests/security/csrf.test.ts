@@ -62,7 +62,7 @@ describe('cross-site form posts', async () => {
   it("examines every cross-site request the template's modules declare: a new one is examined here before it ships", () => {
     const declared: Record<string, number> = {};
     onBackendModuleRegister((module) => {
-      if (module.owner === 'cella' && module.crossSiteRequests?.length) declared[module.name] = module.crossSiteRequests.length;
+      if (module.maintainer === 'cella' && module.crossSiteRequests?.length) declared[module.name] = module.crossSiteRequests.length;
     });
     expect(declared).toEqual(Object.fromEntries(Object.entries(examined).map(([name, entries]) => [name, entries.length])));
   });

@@ -86,7 +86,7 @@ export const organizationConnectionRoutes = createXRoutes(['connections', 'cella
     request: { params: tenantOrgParamSchema },
     responses: {
       200: json('Registration link', ltiRegistrationLinkSchema, {
-        url: `${appConfig.backendAuthUrl}/lti/register?link=example-registration-link`,
+        url: `${appConfig.apiAuthUrl}/lti/register?link=example-registration-link`,
         expiresAt: '2026-11-18T13:00:00.000Z',
       }),
     },

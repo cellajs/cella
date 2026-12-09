@@ -3,7 +3,7 @@ import { baseDb } from '#/db/db';
 import type { HealthComponent } from '#/lib/health-grades';
 import { jobsSchema } from '#/lib/pg-boss';
 
-/** The maintainer stamps `cron_on` every half minute; older than this and no process is scheduling. */
+/** The supervisor stamps `cron_on` every half minute; older than this and no process is scheduling. */
 const cronStaleMs = 5 * 60 * 1000;
 
 interface JobsQueueHealth {
@@ -15,7 +15,7 @@ interface JobsQueueHealth {
   failedLastHour: number;
   /** Age in ms of the oldest job still waiting, null when nothing waits. */
   oldestQueuedAgeMs: number | null;
-  /** Queued jobs the maintainer warns above; 0 when the queue sets none and pg-boss's default applies. */
+  /** Queued jobs the supervisor warns above; 0 when the queue sets none and pg-boss's default applies. */
   warningQueueSize: number | null;
   /** Depth of this queue's dead-letter queue, null when it has none. */
   deadLetterDepth: number | null;

@@ -5,14 +5,14 @@ import { sslCa } from '#/db/db';
 import { env } from '#/env';
 import { baseLog } from '#/lib/pino';
 
-/** `producer` enqueues, `consumer` also runs handlers, and the one `maintainer` per deployment also runs cron. */
-type JobsRole = 'producer' | 'consumer' | 'maintainer';
+/** `producer` enqueues, `consumer` also runs handlers, and the one `supervisor` per deployment also runs cron. */
+type JobsRole = 'producer' | 'consumer' | 'supervisor';
 
 /** pg-boss schema; tests use their own so the shared test database never touches a development store. */
 export const jobsSchema = appConfig.mode === 'test' ? 'pgboss_test' : 'pgboss';
 
 /** A process that listens holds one connection beyond this pool: the DB-DEV-S budget is 5 + 1 per listening process. */
-const poolMax: Record<JobsRole, number> = { producer: 2, consumer: 5, maintainer: 5 };
+const poolMax: Record<JobsRole, number> = { producer: 2, consumer: 5, supervisor: 5 };
 
 /**
  * pg-boss options on the runtime DSN; the migrate companion installs and upgrades the job store on the admin DSN.
@@ -26,8 +26,8 @@ export function jobsOptions(role: JobsRole, overrides: Partial<ConstructorOption
     max: poolMax[role],
     migrate: false,
     createSchema: false,
-    supervise: role === 'maintainer',
-    schedule: role === 'maintainer',
+    supervise: role === 'supervisor',
+    schedule: role === 'supervisor',
     useListenNotify: role !== 'producer',
     reindex: false,
     ...overrides,

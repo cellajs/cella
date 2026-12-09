@@ -47,7 +47,7 @@ for (const entityType of appConfig.productEntityTypes) {
 
 defineBackendModule({
   name: 'yjs',
-  owner: 'cella',
+  maintainer: 'cella',
   packages: ['backend'],
   description: `Endpoints for Yjs collaborative editing support: a short-lived token per entity for the Yjs relay,
     and pull and push routes that carry a document's updates through the API while the relay is out of reach. The

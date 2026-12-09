@@ -44,7 +44,7 @@ const invitationTokensOf = (email: string) =>
 
 const mailedRawToken = () => {
   const { url, token } = mailedLink('inviteLink');
-  expect(url.startsWith(`${appConfig.backendAuthUrl}/invoke-token/invitation/`)).toBe(true);
+  expect(url.startsWith(`${appConfig.apiAuthUrl}/invoke-token/invitation/`)).toBe(true);
   return token;
 };
 

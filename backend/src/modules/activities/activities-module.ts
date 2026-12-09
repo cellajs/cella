@@ -2,7 +2,7 @@ import { defineBackendModule } from '#/lib/module';
 
 defineBackendModule({
   name: 'activities',
-  owner: 'cella',
+  maintainer: 'cella',
   packages: ['frontend', 'backend'],
   hidden: true,
   description: `Audit entries written by CDC: each create, update and delete of a tracked row, with who

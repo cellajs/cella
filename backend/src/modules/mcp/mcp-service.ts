@@ -3,7 +3,7 @@ import { type ServerType, serve } from '@hono/node-server';
 import { appConfig } from 'shared';
 import { listenHost } from 'shared/service/listen-host';
 import { setupGracefulShutdown } from 'shared/service/service-lifecycle';
-import { waitForBackend } from 'shared/service/wait-for-backend';
+import { waitForApi } from 'shared/service/wait-for-api';
 import { env } from '#/env';
 import { baseLog } from '#/lib/pino';
 import { otel } from '#/lib/tracing';
@@ -27,7 +27,7 @@ export async function startMcpService(options: { port?: number; inProcess?: bool
     otel.start();
     otel.verifyConnection();
     // Wait for the API to be ready (it owns migrations)
-    if (env.NODE_ENV === 'development') await waitForBackend();
+    if (env.NODE_ENV === 'development') await waitForApi();
   }
 
   // A separate app: inside the API process, the API's app takes no routes once it has answered a request.

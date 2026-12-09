@@ -394,12 +394,12 @@
     {
       "name": "cella",
       "description": "Core modules provided by the template.",
-      "x-kind": "owner"
+      "x-kind": "maintainer"
     },
     {
       "name": "app",
       "description": "Application-specific modules.",
-      "x-kind": "owner"
+      "x-kind": "maintainer"
     },
     {
       "name": "data",

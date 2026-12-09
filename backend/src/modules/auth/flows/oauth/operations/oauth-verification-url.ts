@@ -17,7 +17,7 @@ const verificationProvider = async (token: TokenModel) => {
 
 /** Where a redeemed verification link goes: the provider, to sign in again with the account under verification. */
 export const oauthVerificationUrl = async (token: TokenModel) => {
-  const verificationURL = new URL(`${appConfig.backendAuthUrl}/${await verificationProvider(token)}`);
+  const verificationURL = new URL(`${appConfig.apiAuthUrl}/${await verificationProvider(token)}`);
   verificationURL.searchParams.set('kind', 'verify');
 
   // The post-auth redirect stays on the token row, where the verify initiation reads it.

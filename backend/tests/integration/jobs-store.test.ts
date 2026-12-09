@@ -27,7 +27,7 @@ describe('job store as runtime_role', () => {
     owner = new PgBoss(jobsOptions('producer', { connectionString: testDatabaseUrl }));
     owner.on('error', () => {});
     await owner.start();
-    boss = new PgBoss(jobsOptions('maintainer', { connectionString: testRuntimeDatabaseUrl }));
+    boss = new PgBoss(jobsOptions('supervisor', { connectionString: testRuntimeDatabaseUrl }));
     boss.on('error', () => {});
     await boss.start();
     // A queue left behind by an aborted run keeps its policy (createQueue never alters one), so start clean.

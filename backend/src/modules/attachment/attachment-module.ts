@@ -8,7 +8,7 @@ import { shareHandlers, visitorHandlers } from '#/modules/entities/share-handler
 
 defineBackendModule({
   name: 'attachments',
-  owner: 'cella',
+  maintainer: 'cella',
   packages: ['frontend', 'backend'],
   description: `Endpoints for managing file based attachments (such as images, PDFs, and documents) in an
     organization or one of its channels. Files are uploaded directly by the client, while the API registers their

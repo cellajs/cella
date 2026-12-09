@@ -15,7 +15,7 @@ describe('Yjs materializers', () => {
     const materializer: YjsMaterializer = async () => undefined;
     defineBackendModule({
       name: 'yjs-materializer-test',
-      owner: 'cella',
+      maintainer: 'cella',
       description: 'Registration round-trip stub',
       packages: ['backend'],
       productEntity: productType,

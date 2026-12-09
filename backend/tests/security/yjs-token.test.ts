@@ -52,7 +52,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
 
     defineBackendModule({
       name: 'yjs-editable-probe',
-      owner: 'app',
+      maintainer: 'app',
       packages: ['backend'],
       description: 'Closes one attachment to collaborative editing',
       productEntity: 'attachment',

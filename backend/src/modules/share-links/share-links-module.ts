@@ -3,7 +3,7 @@ import { shareLinkHandlers } from '#/modules/share-links/share-links-handlers';
 
 defineBackendModule({
   name: 'share-links',
-  owner: 'cella',
+  maintainer: 'cella',
   packages: ['backend'],
   routes: [{ path: '/links', app: shareLinkHandlers }],
   description: `Share links: a 12-character \`/{code}\` opens the one product row shared under it, and \`/{code}/a7\`

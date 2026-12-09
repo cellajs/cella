@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('shared', () => ({ appConfig: { backendUrl: 'https://test.example.com' } }));
+vi.mock('shared', () => ({ appConfig: { apiUrl: 'https://test.example.com' } }));
 
 const unreachable = new TypeError('Failed to fetch');
 const answered = new Response(null, { status: 204 });

@@ -3,7 +3,7 @@ import { userHandlers } from '#/modules/user/user-handlers';
 
 defineBackendModule({
   name: 'users',
-  owner: 'cella',
+  maintainer: 'cella',
   packages: ['frontend', 'backend'],
   description: `Endpoints for reading other users: the users the requesting user's roles let it see,
     or every user for a system admin. Unlike channel entities such as organizations, a user is a global entity that

@@ -2,7 +2,7 @@ import { defineBackendModule } from '#/lib/module';
 
 defineBackendModule({
   name: 'actors',
-  owner: 'cella',
+  maintainer: 'cella',
   packages: ['backend'],
   description: 'Who writes rows: users and service accounts.',
 });

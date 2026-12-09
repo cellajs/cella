@@ -13,7 +13,7 @@ const AttachmentVisitorView = lazyNamed(() => import('~/modules/attachment/attac
 
 defineFrontendModule({
   name: 'attachments',
-  owner: 'cella',
+  maintainer: 'cella',
   packages: ['frontend', 'backend'],
   description: 'UI for managing file attachments, images, PDFs, and documents linked to entities.',
   // `appConfig.memberCountProductTypes` decides which products get a per-member stat column; this sets its icon.

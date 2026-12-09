@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http';
 import { appConfig } from 'shared';
 import { listenHost } from 'shared/service/listen-host';
 import { setupGracefulShutdown } from 'shared/service/service-lifecycle';
-import { waitForBackend } from 'shared/service/wait-for-backend';
+import { waitForApi } from 'shared/service/wait-for-api';
 import { env } from '#/env';
 import { baseLog } from '#/lib/pino';
 import { otel } from '#/lib/tracing';
@@ -24,7 +24,7 @@ export async function startOauthService(options: { port?: number; inProcess?: bo
   if (!options.inProcess) {
     otel.start();
     otel.verifyConnection();
-    if (env.NODE_ENV === 'development') await waitForBackend();
+    if (env.NODE_ENV === 'development') await waitForApi();
   }
 
   // Loaded here so an app with the service off never loads oidc-provider, which warns about the Node version on import.

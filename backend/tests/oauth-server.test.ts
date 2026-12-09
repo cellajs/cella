@@ -74,7 +74,7 @@ describe('OAuth authorization server', async () => {
     expect(token).toMatchObject({ kind: 'service', actorId: client.clientId, tenantId: client.org.tenantId, scopes: ['attachment:read'] });
 
     // Scheme, host and tenant id in capitals name the same resource; the token carries the audience the guards build.
-    const shouted = `${appConfig.backendUrl.replace(/^[^/]+\/\/[^/]+/, (origin) => origin.toUpperCase())}/tenants/${client.org.tenantId.toUpperCase()}`;
+    const shouted = `${appConfig.apiUrl.replace(/^[^/]+\/\/[^/]+/, (origin) => origin.toUpperCase())}/tenants/${client.org.tenantId.toUpperCase()}`;
     const capitals = await clientCredentials(client, { scope: 'attachment:read', resource: shouted });
     expect(capitals.status).toBe(200);
     await expect(verifyAccessToken(String(capitals.body.access_token), { tenantId: client.org.tenantId })).resolves.toMatchObject({

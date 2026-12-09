@@ -99,7 +99,7 @@ const main = async () => {
 
     console.info(`${pc.bold(pc.greenBright(appConfig.name))} 
 Frontend: ${pc.bold(pc.cyanBright(appConfig.frontendUrl))} 
-Backend: ${pc.bold(pc.cyanBright(appConfig.backendUrl))} 
+Backend: ${pc.bold(pc.cyanBright(appConfig.apiUrl))} 
 Tunnel: ${pc.bold(pc.magentaBright(tunnelUrl || '-'))}`);
 
     console.info(' ');

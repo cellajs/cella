@@ -13,7 +13,7 @@ const OrganizationsGrid = lazyNamed(() => import('~/modules/organization/organiz
 
 defineFrontendModule({
   name: 'organizations',
-  owner: 'cella',
+  maintainer: 'cella',
   packages: ['frontend', 'backend'],
   description: 'UI for managing organizations, the highest ancestor in the entity hierarchy.',
   channel: {

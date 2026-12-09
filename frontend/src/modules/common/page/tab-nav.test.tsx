@@ -22,7 +22,7 @@ assumeNoArrangements();
 // Tools register once (the registry is process-global); tests re-seed only the routes.
 defineFrontendModule({
   name: 'test-tabs',
-  owner: 'app',
+  maintainer: 'app',
   packages: ['frontend'],
   description: 'Registry tab test module.',
   tools: [{ slot: 'organization.tabs', id: 'reports', label: key('c:reports'), order: 15, render: () => null }],

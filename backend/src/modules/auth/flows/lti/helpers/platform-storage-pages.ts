@@ -6,7 +6,7 @@ import { i18n } from '#/lib/i18n';
 import { anyFrameAncestor, protocolPage, refusalPage } from '#/lib/protocol-page';
 
 /** Where the launch page posts the launch and the stored value, same-origin. */
-const ltiFinishUrl = () => `${appConfig.backendAuthUrl}/lti/finish`;
+const ltiFinishUrl = () => `${appConfig.apiAuthUrl}/lti/finish`;
 
 /** A put or get of the launch value: `sessionStorage` first, then platform storage (LTI postMessage Storage 0.1). */
 export interface StorageExchange {

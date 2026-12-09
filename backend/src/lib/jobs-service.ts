@@ -3,7 +3,7 @@ import { serve } from '@hono/node-server';
 import { appConfig } from 'shared';
 import { listenHost } from 'shared/service/listen-host';
 import { setupGracefulShutdown } from 'shared/service/service-lifecycle';
-import { waitForBackend } from 'shared/service/wait-for-backend';
+import { waitForApi } from 'shared/service/wait-for-api';
 import { sleep } from 'shared/utils/sleep';
 import { env } from '#/env';
 import { registerAppCountMetrics } from '#/lib/app-count-metrics';
@@ -27,12 +27,12 @@ function timeUntil(at: Date): string {
   return hours ? `${hours}h ${mins}m` : `${mins}m`;
 }
 
-/** Starts the maintainer instance, retrying while a companion still installs or upgrades the job store. */
-async function startMaintainer() {
+/** Starts the supervisor instance, retrying while a companion still installs or upgrades the job store. */
+async function startSupervisor() {
   const deadline = Date.now() + installWaitMs;
   for (;;) {
     try {
-      return await getPgBoss('maintainer');
+      return await getPgBoss('supervisor');
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       const installing = message.includes('not installed') || message.includes('requires migrations');
@@ -59,10 +59,10 @@ export async function startJobsService(options: { port?: number; inProcess?: boo
     otel.start();
     otel.verifyConnection();
     // The API installs the job store at boot in development; production installs it from the migrate companion.
-    if (env.NODE_ENV === 'development') await waitForBackend();
+    if (env.NODE_ENV === 'development') await waitForApi();
   }
 
-  const boss = await startMaintainer();
+  const boss = await startSupervisor();
   validateJobDeclarations((cron) => boss.previewSchedule(cron, { count: 1 }));
   await scheduleJobs(boss);
   await workDeclared(boss);

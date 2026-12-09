@@ -57,7 +57,7 @@ describe('invitation and verification links fetched by a scanner', () => {
     // Positive control: the owner's confirmation redeems the link and goes on to the provider.
     const opened = await openHeldLink('oauth-verification', raw);
     expect(opened.response.status).toBe(200);
-    expect(new URL(opened.redirectUrl ?? '').pathname).toBe(new URL(`${appConfig.backendAuthUrl}/github`).pathname);
+    expect(new URL(opened.redirectUrl ?? '').pathname).toBe(new URL(`${appConfig.apiAuthUrl}/github`).pathname);
     expect(cookieChange(opened.response, 'oauth-verification')).toBe('set');
   });
 });

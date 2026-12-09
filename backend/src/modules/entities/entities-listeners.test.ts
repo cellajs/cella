@@ -17,7 +17,7 @@ const org = 'org-listeners';
 // The memberships module declares the signal; this file loads the listeners alone.
 defineBackendModule({
   name: 'entities-listeners-test',
-  owner: 'cella',
+  maintainer: 'cella',
   description: 'Declares the membership signal the listeners send',
   packages: ['backend'],
   signals: [{ type: 'membership.changed', audiences: ['user', 'readers'] }],

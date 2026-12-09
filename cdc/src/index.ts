@@ -3,7 +3,7 @@ import { appConfig } from 'shared';
 import { createHealthApp } from 'shared/service/health-app';
 import { listenHost } from 'shared/service/listen-host';
 import { setupGracefulShutdown } from 'shared/service/service-lifecycle';
-import { waitForBackend } from 'shared/service/wait-for-backend';
+import { waitForApi } from 'shared/service/wait-for-api';
 import { env } from './env';
 import { log } from './lib/pino';
 import { otel } from './lib/tracing';
@@ -15,7 +15,7 @@ let healthServer: ServerType | null = null;
 /** Resolves once CDC stops; with `inProcess` (under `singleVM`) the API's cleanup calls `stopCdcService`. */
 export async function runCdcService(options: { inProcess?: boolean } = {}): Promise<void> {
   if (!options.inProcess) {
-    if (env.NODE_ENV === 'development') await waitForBackend();
+    if (env.NODE_ENV === 'development') await waitForApi();
     otel.start();
     otel.verifyConnection();
   }

@@ -52,7 +52,7 @@ const envSchema = z.object({
 const env = parseEnv(envSchema, process.env);
 
 // Targets the backend port directly: the Vite proxy serializes requests and resets connections.
-const backendMountPath = new URL(appConfig.backendUrl).pathname.replace(/\/$/, '');
+const backendMountPath = new URL(appConfig.apiUrl).pathname.replace(/\/$/, '');
 export const BACKEND_PORT = appConfig.services.backend.port;
 export const BASE_URL = `http://localhost:${BACKEND_PORT}${backendMountPath}`;
 

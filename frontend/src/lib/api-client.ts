@@ -98,7 +98,7 @@ export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => 
 /** Runtime config the generated SDK client reads: {@link https://heyapi.dev/openapi-ts/get-started} */
 export const createClientConfig: CreateClientConfig = (baseConfig) => ({
   ...baseConfig,
-  baseUrl: appConfig.backendUrl,
+  baseUrl: appConfig.apiUrl,
   responseStyle: 'data',
   throwOnError: true,
   fetch: apiFetch,

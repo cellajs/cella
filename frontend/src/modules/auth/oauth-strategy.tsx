@@ -59,7 +59,7 @@ export function useOAuthAlternatives(authStep: AuthStep): AuthAlternative[] {
       params.set('kind', 'auth');
     }
 
-    window.location.assign(`${appConfig.backendAuthUrl}/${provider}?${params}`);
+    window.location.assign(`${appConfig.apiAuthUrl}/${provider}?${params}`);
   };
 
   if (!isStrategyEnabled('oauth')) return [];

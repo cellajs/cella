@@ -58,5 +58,5 @@ await db.insert(sessionsTable).values({
 
 const value = encodeURIComponent(sealAuthCookie('session', sessionToken, hours * 60 * 60));
 console.info(`${authCookieName('session')}=${value}`);
-console.info(`\ncurl ${appConfig.backendUrl}/me -H 'cookie: ${authCookieName('session')}=${value}'`);
+console.info(`\ncurl ${appConfig.apiUrl}/me -H 'cookie: ${authCookieName('session')}=${value}'`);
 process.exit(0);
