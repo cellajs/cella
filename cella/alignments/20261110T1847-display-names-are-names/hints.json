@@ -1,3 +1,0 @@
-[
-  { "type": "rename", "kind": "column", "from": ["public", "connections", "display_name"], "to": ["public", "connections", "name"] }
-]

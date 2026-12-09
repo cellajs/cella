@@ -16,6 +16,9 @@ the upgrade never copies this folder into an app, and apps read them with `pnpm 
   an app finds its leftovers; the title and the paragraph under it are the summary. The codemod is
   the one non-test `.ts` file in the folder. There is no central index, so two PRs that each add
   an alignment never conflict. `pnpm style` checks the shape.
+- **A folder goes once every app has upgraded past it and handled it.** A few stay as examples,
+  named in the authoring steps below. Deleted alignments stay readable in the git history, those
+  up to December 2026 at [the tree before that cleanup](https://github.com/cellajs/cella/tree/cd510d62e38528a32e53c7d65cbf7c00358f99d9/cella/alignments).
 
 ### Frontmatter
 
@@ -55,22 +58,27 @@ Ship the alignment in the same PR as the breaking change:
    CLI's contract: it runs the codemod with `pnpm exec tsx` from the app root, passing
    `<inventory|rewrite> <roots…>` (`align run <id>` alone passes `inventory`), so those are the mode names.
    Apps run an extracted copy, so it imports only `node:*` and the root devDependencies, never
-   another folder of this repo. The shipped copies of 2026-10 show the shape to copy.
+   another folder of this repo. [plain-names](./20261208T1026-plain-names/plain-names.ts) shows the shape to copy.
 4. A schema change sets `generate: true` and ships what a combined generate needs: `hints.json`,
    the `--hints` array that answers drizzle's rename-or-create questions (a `create` hint for every
    new table or column in a diff that also drops one), and `data.sql`, the hand-written
    statements, each under a comment that says where it goes in the generated migration.
+   [activity-actor-id](./20261110T1835-activity-actor-id/README.md) is a rename with hints alone;
+   [share-links-replace-public](./20261207T2103-share-links-replace-public/README.md) adds `data.sql` and
+   the hints an app writes for its own tables.
 5. A change to an app-owned path that template code reads from (a pinned file, an output of
    `pnpm cella brand`, `backend/drizzle`) is a breaking change for apps even when nothing else moves: the app's copy
    never updates. `pnpm style` asks for the alignment; `Alignment: none, <reason>` in a commit
    message answers it when apps have nothing to do.
 6. A reference module (attachment, organization) that starts to call a shared helper another way
-   gets a `breaking: false` alignment too: apps copied the old call into their own modules.
+   gets a `breaking: false` alignment too: apps copied the old call into their own modules, as in
+   [filter-builders](./20261208T0607-filter-builders/README.md).
 7. In a security, permission or API-contract change, prefer one that leaves the app no step: the
    primitive enforces it, a check at load refuses the old form, or a test the app inherits fails.
-   A README step is the last choice.
+   A README step is the last choice. [route-scope-gate](./20261207T2201-route-scope-gate/README.md) refuses at load.
 8. A `caughtBy: nothing` alignment's **Verify** states the result to expect, such as a request and
    its status or a count that must be zero: a green `pnpm check` proves nothing there.
+   [invitation-sender-check](./20261208T0124-invitation-sender-check/README.md) names both.
 9. Each half of a change is its own step with its own expected result: "the schema omits the
    field" and "every answer goes through `withActorRefs`" are two steps.
 
