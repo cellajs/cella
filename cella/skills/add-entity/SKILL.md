@@ -49,12 +49,14 @@ decides whether an upgrade touches it: a file with `.app.` in its name is the ap
 1. `shared/config/hierarchy-config.ts`: `.product('<name>', { parent: '<channel>' })` or
    `.channel('<name>', { parent, roles, organizationRoles })`, after its parent. Roles come from the
    `roles` registry at the top of the file, listed most privileged first: that order decides who may grant
-   what, since nobody hands out a role above their own, directly or through `organizationRoles` and `carryRole`.
+   what, since nobody hands out a role above their own, directly or through `organizationRoles`.
 2. `shared/config/permissions-config.ts`: a `case '<name>'` with one line per channel and role (`1`
    allow, `0` deny, `'own'` creator only). A type without a case is denied to every role, and nothing
    reports it. The model: [Permissions](../../docs/PERMISSIONS.md).
 3. `shared/config/config.default.ts`: the opt-ins of step 6; a channel also goes in `menuStructure`, with
-   `hideable: false` when it only groups others and has no life of its own for a member to hide.
+   `hideable: false` when it only groups others and has no life of its own for a member to hide. A
+   channel nested under another there takes only members of that parent: settle with the user that
+   people join the parent first.
 4. `pnpm --filter backend ts`. The registries typed `satisfies Record<…EntityType, …>` fail on the
    new type: `channel-tables.app.ts` or `product-tables.app.ts`, and the product mock registry (filled in
    `product-mocks.app.ts`). The other backend errors follow from those and close with them. The

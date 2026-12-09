@@ -322,15 +322,13 @@ export interface ProductBinding<P extends string = string> {
   readonly column: string;
 }
 
-/** Lists type `C` with type `S` under each item; a nested type's own section lists its memberships under no parent. */
+/**
+ * Lists type `C` with type `S` under each item; a nested type's own section lists its memberships under no parent.
+ * A membership in an `S` row that names its `C` row requires one in that row.
+ */
 export interface MenuStructureItem<C extends string = string, S extends string = C> {
   entityType: C;
   nestedType: S | null;
-  /**
-   * The auto-created parent membership takes the invited role if the parent has it; unset, the least-privileged role.
-   * An invitation whose carried role outranks the inviter's own on the parent is refused.
-   */
-  carryRole?: boolean;
   /** `false`: nobody hides a membership of `entityType`, for a channel that only groups others. On by default. */
   hideable?: boolean;
 }

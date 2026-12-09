@@ -1,9 +1,10 @@
-import { appConfig, type EntityIdColumnKey, type EntityType } from 'shared';
+import type { EntityIdColumnKey, EntityType } from 'shared';
 import { defaultOrder, orderGap } from 'shared/utils/display-order';
 import type { DbContext } from '#/core/context';
+import { AppError } from '#/core/error';
 import type { ActorId } from '#/db/utils/ids';
 import type { MembershipChannel } from '#/lib/module';
-import { channelIdColumnsOf, findMenuParent, membershipsBroughtAlong } from '#/modules/memberships/helpers/membership-helpers';
+import { channelIdColumnsOf, menuParentOf, organizationMembershipBroughtAlong } from '#/modules/memberships/helpers/membership-helpers';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import type { InsertMembershipModel, MembershipModel } from '#/modules/memberships/memberships-db';
 import {
@@ -51,14 +52,32 @@ interface MembershipToInsert<T> {
   entity: T;
   createdBy: ActorId;
   extraFields?: MembershipModuleColumns;
-  /** A federation's membership, which no inviter's rank checks: each brought-along role is capped. */
+  /** A federation's membership, which no inviter's rank checks: the organization role it brings along is capped. */
   federated?: true;
 }
 
 /**
+ * Refuses a membership in a channel nested in `menuStructure` for a user who holds none in the menu parent its row names.
+ * @param held - The users' memberships in the organization, as their lock read them.
+ * @throws AppError 403 `parent_membership_required`, named by the menu parent's type.
+ */
+const requireMenuParentMembership = (
+  items: Array<{ userId: string; entity: MembershipChannel }>,
+  held: Array<{ userId: string; channelId: string }>,
+) => {
+  for (const { userId, entity } of items) {
+    const parent = menuParentOf(entity);
+    if (parent && !held.some((membership) => membership.userId === userId && membership.channelId === parent.channelId))
+      throw new AppError(403, 'parent_membership_required', 'warn', { entityType: parent.channelType });
+  }
+};
+
+/**
  * Inserts memberships in the enclosing transaction; `items` must be deduped, normalized and valid.
- * Locks the users' memberships first, like `endBroughtAlongMemberships`: none commits without the rows it brings along.
+ * Locks the users' memberships first, like `endBroughtAlongMemberships`: none commits without the rows it brings along,
+ * and a menu parent's membership it requires stays until the commit.
  * A caller that locks other users' memberships first locks these in the same statement.
+ * @throws AppError 403 `parent_membership_required` from `requireMenuParentMembership`.
  */
 export const insertMemberships = async <T extends MembershipChannel>(
   ctx: DbContext,
@@ -66,8 +85,9 @@ export const insertMemberships = async <T extends MembershipChannel>(
 ): Promise<Array<MembershipBaseModel>> => {
   if (!givenItems.length) return [];
 
-  for (const [organizationId, held] of Map.groupBy(givenItems, ({ entity }) => channelIdColumnsOf(entity).organizationId)) {
-    await lockMembershipsOfUsers(ctx, { userIds: held.map(({ userId }) => userId), organizationId });
+  for (const [organizationId, inOrganization] of Map.groupBy(givenItems, ({ entity }) => channelIdColumnsOf(entity).organizationId)) {
+    const held = await lockMembershipsOfUsers(ctx, { userIds: inOrganization.map(({ userId }) => userId), organizationId });
+    requireMenuParentMembership(inOrganization, held);
   }
 
   // Before the order baseline is read: a resolver may insert memberships, and this run's order continues after them.
@@ -100,20 +120,22 @@ export const insertMemberships = async <T extends MembershipChannel>(
   });
 
   // Inserted marked only when missing: a membership the user holds already keeps its own `broughtAlong` value.
-  const broughtAlongRows = prepared.flatMap(({ baseMembership, channelIdColumns, entity, federated }) => {
-    const { [appConfig.entityIdColumnKeys[entity.entityType]]: _, ...parentIdColumns } = channelIdColumns;
-    return membershipsBroughtAlong(entity, baseMembership.role, findMenuParent(entity.entityType)).map(
-      ({ channelType, channelId, role }): InsertMembershipModel => ({
+  const broughtAlongRows = prepared.flatMap(({ baseMembership, channelIdColumns, entity, federated }): InsertMembershipModel[] => {
+    const along = organizationMembershipBroughtAlong(entity, baseMembership.role);
+    if (!along) return [];
+    const role = federated ? capFederationRole('organization', along.role) : along.role;
+    const { organizationId } = channelIdColumns;
+    return [
+      {
         ...baseMembership,
-        ...(channelType === 'organization' ? {} : parentIdColumns),
-        organizationId: channelIdColumns.organizationId,
+        organizationId,
         tenantId: entity.tenantId,
-        role: federated ? capFederationRole(channelType, role) : role,
-        channelType,
-        channelId,
+        role,
+        channelType: 'organization',
+        channelId: along.channelId,
         broughtAlong: true,
-      }),
-    );
+      },
+    ];
   });
 
   const targetRows: InsertMembershipModel[] = prepared.map(({ baseMembership, channelIdColumns, entity, extraFields }) => ({
