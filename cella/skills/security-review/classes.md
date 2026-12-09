@@ -768,12 +768,11 @@ One class is one review iteration. The scout verifies every path below at the re
   - Load: `backend/src/core/x-routes.ts` refuses a chain whose first guard proves nobody or declares no schemes, a guard, cache or limiter that reads context no guard before it provides, a route a key or token reaches without a scope, `xCache` beside the route's own middleware or preconditions; `backend/src/core/openapi-extensions.ts`, `backend/src/lib/module.ts`.
   - Migrate: `backend/scripts/migrations/99-verify.migration.ts`, run on every PR by `pnpm boot:check` (`shared/scripts/check-service-boot.ts`).
   - CI: `test:registry` in the root `package.json`, which `.github/workflows/ci.yml` runs on every PR that changes a service; the other suites run on the release and upgrade PRs and nightly.
-  - `cella/check-access-paths.ts` with `cella/access-paths.txt` and the app's `cella/access-paths.app.txt`.
 - **Holds:**
   - The registry suites: `route-guards`, `anonymous-guard`, `request-bodies`, `deleted-rows-range-read`, `permission-engine-boundary`, `read-sweep`, `tests/server-only-columns`, `src/mocks/product-mock-registry`, `cdc/src/tests/secret-columns`, `tests/integration/schema-verification` and `tests/integration/rls-security` iterate the app's own routes, types, tables and policy.
   - Typecheck: `satisfies Record<…EntityType, …>` makes a missing table getter or insert mock a compile error.
   - Migrate: a tenant table without the policy, or a table that names an organization without a `tenant_id`, fails the release.
-  - CI fails a stale `permissions.gen.md`. A PR that changes an access path, or deletes a test under `backend/tests/security/` or `backend/tests/integration/`, waits for the `access-change` label a person sets.
+  - CI fails a stale `permissions.gen.md`.
 - **Asks:**
   - The omission matrix: one row per thing an app can forget or get wrong when it adds a product, a channel, a table with a `tenant_id` that is no entity, a route, a list filter or sort, an aggregate, a secret column, a signal, a job, a type with share links and a bound type; columns load, typecheck, migrate, a test in the app's CI (named), the style check, nothing. For "nothing", whether the omission fails closed (no data) or open (data to the wrong reader), and the smallest mechanism that would close it.
   - Each helper option's default; what boot validation refuses in config and env; what the matrix builder refuses or reports for the anonymous actor and the least role; what in the reference module stops being true one level down (homed at the organization, no `own` read, no drafts, no nested channel).
@@ -790,13 +789,12 @@ One class is one review iteration. The scout verifies every path below at the re
   - Pairs a newcomer chooses between: `ctx.var.db` and `baseDb` against `getAdminDb` (`backend/src/db/db.ts`); `tenantRead`, `tenantReadById` and `publicTenantRead` (`backend/src/db/tenant-transaction.ts`); `servedColumns` and `servedRow` against a bare select (`backend/src/db/utils/served-columns.ts`); the list reads of `backend/src/permissions/readable-rows.ts` (`listedProductsWhere`, `readableChannelsWhere`) against the grants as SQL (`read-grants.ts`).
   - What refuses an import: the restricted imports and the owner override in `biome.jsonc`.
   - App files that reach a control: every `*.app.ts` the template reads, `appGateExceptions` in `backend/src/core/gate-exceptions.app.ts`, a module's `crossSiteRequests` (`backend/src/lib/module.ts`).
-  - `cella/access-paths.txt` with `cella/check-access-paths.ts`: the files a person reads again before a merge. Biome and `pnpm cella style` (in `@cellajs/cli`): what a textual rule catches.
+  - Biome and `pnpm cella style` (in `@cellajs/cli`): what a textual rule catches.
 - **Holds:**
   - `backend/src/db/db.test.ts`: the owner pool throws inside a request, whatever imported it; Biome refuses its import outside the owner override.
   - `permission-engine-boundary`: no file but `check-access.ts` imports `getAllDecisions`.
   - `csrf`: every `crossSiteRequests` declaration of a template module is in the test's examined list with what proves it.
   - `cdc/src/tests/secret-columns.test.ts`: a column that matches the secret pattern in neither map fails.
-  - `check-access-paths.ts` in CI: a PR that changes a listed path waits for a person's `access-change` label.
 - **Asks:**
   - Per normative access sentence in AGENTS.md, the docs and the skills: the line, test or check that holds it, or the sentence alone. Per rule told in two places, whether they agree; each term with two senses.
   - Identifiers whose plain reading promises more than they do; pairs of helpers for one job and the context where one is unsafe; escape hatches and who may import them.

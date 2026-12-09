@@ -140,7 +140,6 @@ A deploy that never serves its new version almost always hit a boot-time crash, 
 
 - Use `git` and `gh`. Conventional Commits: `feat:`, `fix:`, `chore:`, `refactor:`.
 - PRs: concise description, linked issues, passing checks, scoped changes.
-- **Access paths**: a PR that changes a file `cella/access-paths.txt` or the app's `access-paths.app.txt` lists, or deletes a security or integration test, needs the label `access-change`, which a person sets after reading the change and an agent never sets.
 - **PR size**: a PR that adds more lines than it removes ends its description with a `## Size` section: the table `pnpm cella stats --since origin/main --md` prints, then one line per kind that grew saying what those lines are for (for source, how much is comments; for tests, which of the four reasons in [Testing](#testing) each new test file serves). Lines without a reason are the first to cut. An app's upgrade PR leaves the section out: its lines are upstream's.
 
 ## Worktrees

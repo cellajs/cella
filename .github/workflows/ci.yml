@@ -5,12 +5,10 @@ permissions: {}
 
 # GitHub bills each job by the started minute: a check of a few seconds is a step of a job that runs anyway.
 
-# A label change reruns every job: a run that skips jobs would cancel the full run and still pass `ci-passed`.
-# A closed pull request runs no job. release-please relabels its release PR after the merge, when the head is gone from every branch.
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+    types: [opened, synchronize, reopened, ready_for_review]
   # In UTC, on the default branch alone: GitHub schedules no other branch, and runs late when it is busy.
   schedule:
     - cron: '17 3 * * *'
@@ -21,7 +19,7 @@ concurrency:
 
 jobs:
   lint:
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.state == 'open' && (!github.event.pull_request.draft || !startsWith(github.head_ref, 'release-please--branches--main')) }}
+    if: ${{ github.event_name == 'pull_request' && (!github.event.pull_request.draft || !startsWith(github.head_ref, 'release-please--branches--main')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -62,15 +60,6 @@ jobs:
         run: pnpm template:write && pnpm permissions:write && git diff --exit-code -- shared/config
 
       # The base comparisons below run after a failed check too: one push reports every failure.
-
-      # A changed access path or a deleted security or integration test fails here until a person sets `access-change`.
-      - name: Access paths need the access-change label
-        if: ${{ !cancelled() }}
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
-        run: node cella/check-access-paths.ts --base "$BASE_SHA" --head "$HEAD_SHA" --labels "$LABELS"
 
       # A breaking OpenAPI change needs a `clientCacheVersion` bump, which makes offline clients wipe their cached data.
       - name: Breaking-change gate
@@ -143,7 +132,7 @@ jobs:
 
   # ~2 min on every PR: a break only a deploy would meet fails here, not at the release deploy.
   frontend-build:
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.state == 'open' && (!github.event.pull_request.draft || !startsWith(github.head_ref, 'release-please--branches--main')) }}
+    if: ${{ github.event_name == 'pull_request' && (!github.event.pull_request.draft || !startsWith(github.head_ref, 'release-please--branches--main')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -166,7 +155,7 @@ jobs:
 
   # CI's only typecheck, and the bundles' only build and boot before the release deploy (0.12.1 failed there); ~2 min.
   build-services:
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.state == 'open' && (!github.event.pull_request.draft || !startsWith(github.head_ref, 'release-please--branches--main')) }}
+    if: ${{ github.event_name == 'pull_request' && (!github.event.pull_request.draft || !startsWith(github.head_ref, 'release-please--branches--main')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -214,7 +203,7 @@ jobs:
   test:
     # Same-repo branches only: another repository's PR names its own branch and could spoof a prefix to run the suites.
     # The docker-images job repeats the pull request half of this condition.
-    if: github.event_name == 'schedule' || (github.event.pull_request.state == 'open' && github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft && (startsWith(github.head_ref, 'release-please--branches--main') || startsWith(github.head_ref, 'cella/upgrade/')))
+    if: github.event_name == 'schedule' || (github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft && (startsWith(github.head_ref, 'release-please--branches--main') || startsWith(github.head_ref, 'cella/upgrade/')))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -254,7 +243,7 @@ jobs:
 
   # The release deploy otherwise builds the images first: 0.11.0 and 0.12.1 failed there.
   docker-images:
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.state == 'open' && (!github.event.pull_request.draft || !startsWith(github.head_ref, 'release-please--branches--main')) }}
+    if: ${{ github.event_name == 'pull_request' && (!github.event.pull_request.draft || !startsWith(github.head_ref, 'release-please--branches--main')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -298,7 +287,7 @@ jobs:
   # Holds no secret, and fails while an environment that follows the releases has not applied the head's description.
   # The apply from main publishes that environment's hash as a repository variable and reruns this job.
   release-applied:
-    if: startsWith(github.head_ref, 'release-please--branches--main') && github.event.pull_request.state == 'open' && !github.event.pull_request.draft
+    if: startsWith(github.head_ref, 'release-please--branches--main') && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

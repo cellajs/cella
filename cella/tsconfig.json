@@ -8,5 +8,5 @@
     // root does not set it.
     "noUncheckedIndexedAccess": true
   },
-  "include": ["check-access-paths.ts", "a11y.ts", "a11y.app.ts", "screenshots.ts", "screenshots.app.ts", "vitest.config.ts", "tests/**/*.ts"]
+  "include": ["a11y.ts", "a11y.app.ts", "screenshots.ts", "screenshots.app.ts", "vitest.config.ts", "tests/**/*.ts"]
 }

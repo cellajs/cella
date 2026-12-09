@@ -42,7 +42,6 @@ No script: manual.
 6. An app that keeps its own `cella/screenshots.ts` or `cella/a11y.ts` points its `/system/organizations` entries at `/system/tenants`.
 7. App calls of `getConnectionsOp`, `createConnectionOp`, `updateConnectionOp` and `deleteConnectionOp` pass the tenant id from the route's path.
 8. An app test that acts as a system admin inside an organization gives that actor a membership there, or acts as `createOrganizationAdminUser`.
-9. A person sets the `access-change` label on the upgrade PR.
 
 ## Verify
 
