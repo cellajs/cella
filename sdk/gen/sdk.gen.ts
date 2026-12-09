@@ -854,7 +854,7 @@ export const linkAttachmentKeys = <ThrowOnError extends boolean = true>(
 /**
  * Delete attachments
  *
- * Deletes one or more attachments by ID. Their stored files are kept for the deleted-items period, then deleted when the retention procedure removes the rows.
+ * Deletes one or more attachments by ID. Their stored files are kept for the deleted-items period, then deleted when the nightly retention job removes the rows.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments:batch-delete** ·· [batchDeleteAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments:batch-delete) ·· _attachments · cella · product_
  *
@@ -3522,7 +3522,7 @@ export const getPublicCounts = <ThrowOnError extends boolean = true>(
 /**
  * List notifications
  *
- * Returns the current user notification inbox, newest first, with the unread count. Ambient posts are not included: those are covered by unseen counts. Rows older than the retention window are removed with their partition.
+ * Returns the current user notification inbox, newest first, with the unread count. Ambient posts are not included: those are covered by unseen counts. Rows older than the retention window are removed nightly.
  *
  * **GET /notifications** ·· [listNotifications](https://www.cellajs.com/docs/operations?operationTag=notifications#tag/notifications/GET/notifications) ·· _notifications · cella_
  *

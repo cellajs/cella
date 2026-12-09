@@ -70,31 +70,13 @@ export function getEntityTable<T extends keyof typeof entityTables>(entityType: 
   return entityTables[entityType];
 }
 
-/** A table the retention side-effect migration converts to native range partitions. */
-export interface PartitionConfig {
-  name: string;
-  /** What the rows are, as the retention schedule names them. */
-  what: string;
-  /** Column to partition by; must be NOT NULL and part of the primary key. */
-  partitionColumn: string;
-  /** In days, weeks or months ('1 week'); a partition drops whole: a row outlives its period by up to one interval. */
-  interval: string;
-  /** The `appConfig.retention` key after which a partition drops; null keeps every partition. */
-  period: RetentionKey | null;
-  /** What `partitionColumn` holds. */
-  anchor: RetentionAnchor;
-}
-
-/** App partition entry (`appPartitionConfigs` in product-tables.app.ts): the Drizzle table stands in for `name`. */
-export type AppPartitionConfig = Omit<PartitionConfig, 'name'> & { table: AnyPgTable };
-
 /** A table privilege the runtime role's grant map (`classifyRlsTables` in the RLS migration) gives. */
 export type RuntimePrivilege = 'SELECT' | 'INSERT' | 'UPDATE' | 'DELETE';
 
 /** A per-user cap of `appConfig`. */
 export type RetentionCap = Extract<keyof typeof appConfig, `max${string}PerUser`>;
 
-/** A plain table the retention procedure sweeps row by row; `after` in `aged` is an interval literal. */
+/** Rows of one table the nightly retention run deletes; `after` in `aged` is an interval literal. */
 export interface SweepRule {
   table: string;
   /** What the rows are, as the retention schedule names them. */
@@ -107,7 +89,7 @@ export interface SweepRule {
   aged: (limits: { after: string; cap: number }) => string;
 }
 
-/** Product rows that age out: the retention procedure soft-deletes them and queues their stored files for cleanup. */
+/** Product rows that age out: the nightly retention run soft-deletes them and queues their stored files for cleanup. */
 export interface ExpiryRule {
   entityType: ProductEntityType;
   what: string;
@@ -116,7 +98,7 @@ export interface ExpiryRule {
   aged: (limits: { after: string }) => string;
 }
 
-/** SQL the retention procedure runs before anything ages out; `what` names the work in the retention schedule. */
+/** SQL the nightly retention run executes before anything ages out; `what` names the work in the retention schedule. */
 export interface RetentionStep {
   what: string;
   sql: string;

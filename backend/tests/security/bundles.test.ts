@@ -21,6 +21,7 @@ import { appConfig, buildPolicyIndex, type PolicyIndex, policyMatrix } from 'sha
 import { bundleLimits, liveBundlesPerCreator } from 'shared/bundle/limits';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { expiryBatchSql } from '#/db/retention-batches';
 import { expiryRules } from '#/db/retention-rules';
 import { env } from '#/env';
 import type { ActivityRow, ProductActivityEvent } from '#/lib/activity-bus';
@@ -31,7 +32,6 @@ import { bundlesTable } from '#/modules/bundle/bundle-db';
 import { deletedStorageTable } from '#/modules/entities/deleted-storage-db';
 import { notificationsTable } from '#/modules/notification/notification-db';
 import { fanOutNotifications } from '#/modules/notification/operations/fan-out';
-import { expiryBatchSql } from '../../scripts/migrations/10-retention.migration';
 import { adminRole, assemblyCreatedAnswer, defaultHeaders, memberRole, overrideConfig, transloaditTestKeys } from '../fixtures';
 import { adminDb, createSystemAdminUser, createTestOrganization, createTestSession, expectRefusal } from '../helpers';
 import { insertAttachmentIn, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
@@ -614,7 +614,7 @@ describe('Bundles', async () => {
     // buildInsertableProduct returns a config-derived Record, so the insert type needs a cast.
     await adminDb.insert(bundlesTable).values(Object.values(rows) as (typeof bundlesTable.$inferInsert)[]);
 
-    // Runs only the expiry batches of `apply_retention()`: the whole procedure would age out this suite's files too.
+    // Runs one expiry batch per rule: a whole `runRetention()` would age out this suite's files too.
     for (const rule of expiryRules) await adminDb.execute(sql.raw(expiryBatchSql(rule)));
 
     const stored = await adminDb

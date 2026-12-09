@@ -500,7 +500,7 @@
     },
     {
       "name": "oauth-server",
-      "description": "The authorization server: node-oidc-provider on the app origin under /oauth, issuing the access tokens the API and the MCP endpoint accept. Runs as its own process (SERVICE=oauth) or folded into the API under singleVM; the store it writes is swept nightly by the database's retention procedure.",
+      "description": "The authorization server: node-oidc-provider on the app origin under /oauth, issuing the access tokens the API and the MCP endpoint accept. Runs as its own process (SERVICE=oauth) or folded into the API under singleVM; the nightly retention job sweeps the store it writes.",
       "x-parent": "cella",
       "x-kind": "module"
     },
@@ -518,7 +518,7 @@
     },
     {
       "name": "notifications",
-      "description": "Per-recipient inbox for mentions and addressed activity, plus the daily/weekly email digest. Product modules opt in by declaring a notifications source on their own defineBackendModule call (who counts as a recipient is the only app-specific part); with no source declared the whole module is dormant. Rows are partitioned by createdAt so retention is automatic, and excluded from CDC because they are per-user state, not synced content.",
+      "description": "Per-recipient inbox for mentions and addressed activity, plus the daily/weekly email digest. Product modules opt in by declaring a notifications source on their own defineBackendModule call (who counts as a recipient is the only app-specific part); with no source declared the whole module is dormant. The nightly retention run deletes rows by createdAt, and CDC excludes them because they are per-user state, not synced content.",
       "x-parent": "cella",
       "x-kind": "module"
     },
@@ -653,33 +653,6 @@
     ],
     "records": [
       {
-        "table": "activities",
-        "what": "Activity history",
-        "period": "activityDays",
-        "days": 90,
-        "anchor": "creation",
-        "job": "retention",
-        "granularityDays": 7
-      },
-      {
-        "table": "seen_by",
-        "what": "Seen marks",
-        "period": "activityDays",
-        "days": 90,
-        "anchor": "creation",
-        "job": "retention",
-        "granularityDays": 7
-      },
-      {
-        "table": "notifications",
-        "what": "Notifications",
-        "period": "activityDays",
-        "days": 90,
-        "anchor": "creation",
-        "job": "retention",
-        "granularityDays": 7
-      },
-      {
         "table": "bundles",
         "what": "Exports and their zips",
         "period": "bundleDaysAfterReady",
@@ -693,6 +666,30 @@
         "period": "unfinishedBundleDays",
         "days": 1,
         "anchor": "lastChange",
+        "job": "retention"
+      },
+      {
+        "table": "activities",
+        "what": "Activity history",
+        "period": "activityDays",
+        "days": 90,
+        "anchor": "creation",
+        "job": "retention"
+      },
+      {
+        "table": "seen_by",
+        "what": "Seen marks",
+        "period": "activityDays",
+        "days": 90,
+        "anchor": "creation",
+        "job": "retention"
+      },
+      {
+        "table": "notifications",
+        "what": "Notifications",
+        "period": "activityDays",
+        "days": 90,
+        "anchor": "creation",
         "job": "retention"
       },
       {
@@ -7385,7 +7382,7 @@
         "operationId": "batchDeleteAttachments",
         "tags": ["attachments", "cella", "product"],
         "summary": "Delete attachments",
-        "description": "Deletes one or more attachments by ID. Their stored files are kept for the deleted-items period, then deleted when the retention procedure removes the rows.",
+        "description": "Deletes one or more attachments by ID. Their stored files are kept for the deleted-items period, then deleted when the nightly retention job removes the rows.",
         "x-enabled-by": {
           "product": "attachment"
         },
@@ -18698,7 +18695,7 @@
         "operationId": "listNotifications",
         "tags": ["notifications", "cella"],
         "summary": "List notifications",
-        "description": "Returns the current user notification inbox, newest first, with the unread count. Ambient posts are not included: those are covered by unseen counts. Rows older than the retention window are removed with their partition.",
+        "description": "Returns the current user notification inbox, newest first, with the unread count. Ambient posts are not included: those are covered by unseen counts. Rows older than the retention window are removed nightly.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["readLimiter"],

@@ -18,8 +18,8 @@ The backend's commands, and the database release code the migrate service runs. 
 
 ## Release code
 
-- **db/** - What the migrate service runs at every release, and `pnpm seed` before its seeds: `migrate-database.ts` checks the server version, makes the local logins (`create-db-roles.ts`), applies the migrations, installs the job store (`install-jobs-schema.ts`), then grants the roles and verifies the database
-- **migrations/** - One producer per `*.migration.ts` of the raw SQL drizzle-kit cannot express (RLS, CDC publication, triggers, retention, grants), in filename order, closed by `99-verify`, which asserts the end state. `combine-side-effects.ts` writes them into one folder
+- **db/** - What the migrate service runs at every release, and `pnpm seed` before its seeds: `migrate-database.ts` checks the server version, makes the local logins (`create-db-roles.ts`), applies the migrations, installs the job store (`install-jobs-schema.ts`), then grants the roles and checks the end state (`verify-database.ts`)
+- **migrations/** - One producer per `*.migration.ts` of the raw SQL drizzle-kit cannot express (RLS, CDC publication, triggers, grants), in filename order. `combine-side-effects.ts` writes them into one folder
 - **start-tunnel.ts** - Opens the ngrok tunnel the API starts in tunnel mode
 
 ## Shared files

@@ -1,11 +1,11 @@
 import type { z } from '@hono/zod-openapi';
-import { boolean, foreignKey, index, primaryKey, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
+import { boolean, foreignKey, index, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
 import type { ActorId, UserId } from '#/db/utils/ids';
-import { isoTimestamp, isoTimestampWithoutZone } from '#/db/utils/timestamp-columns';
+import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import { notificationKinds } from '#/modules/notification/notification-kinds';
 import type { preferencesSchema } from '#/modules/notification/notification-schema';
 import { usersTable } from '#/modules/user/user-db';
@@ -19,15 +19,12 @@ export const defaultPreferences = { mentionEmails: true, commentEmails: false, d
   typeof preferencesSchema
 >;
 
-/**
- * Per-recipient inbox rows for mentions and addressed activity; per-user state that CDC excludes.
- * Partitioned weekly by `created_at`: the primary key must include it, and no other unique constraint may exist.
- */
+/** Per-recipient inbox rows for mentions and addressed activity; per-user state that CDC excludes. */
 export const notificationsTable = snakeCase.table(
   'notifications',
   {
-    id: uuid().notNull().$defaultFn(generateId),
-    createdAt: isoTimestampWithoutZone().defaultNow().notNull(),
+    id: uuid().primaryKey().$defaultFn(generateId),
+    createdAt: isoTimestamp().defaultNow().notNull(),
     userId: uuid().notNull().$type<UserId>(),
     /** Who caused the notification: the event's user, else the row's creator; null when neither is known. */
     actorId: uuid().$type<ActorId>(),
@@ -49,7 +46,7 @@ export const notificationsTable = snakeCase.table(
     emailedAt: isoTimestamp(),
   },
   (table) => [
-    primaryKey({ columns: [table.id, table.createdAt] }),
+    index('notifications_created_at_index').on(table.createdAt),
     index('notifications_user_unread_index').on(table.userId, table.readAt),
     index('notifications_user_created_index').on(table.userId, table.createdAt.desc()),
     index('notifications_subject_index').on(table.subjectId),
@@ -57,7 +54,7 @@ export const notificationsTable = snakeCase.table(
   ],
 );
 
-/** Per-user delivery preferences, not partitioned: losing `lastDigestAt` would reset everyone's digest cadence. */
+/** Per-user delivery preferences and digest state. */
 export const notificationPreferencesTable = snakeCase.table('notification_preferences', {
   userId: uuid()
     .primaryKey()

@@ -208,7 +208,7 @@ stores:
     kind: postgres-managed
     secretConsumers:
       runtime: [backend, mcp, oauth, jobs]
-      # Migrations and the nightly apply_retention() run as the table owner.
+      # Migrations and the nightly retention job run as the table owner.
       admin: [backend, jobs]
       cdc: [cdc]
       # The relay connects as its own login, yjs_role, and holds no other role's password.

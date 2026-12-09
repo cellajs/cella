@@ -42,8 +42,6 @@ export interface RetentionRule extends RetentionPeriod {
 export interface RetentionRecord extends RetentionRule {
   table: string;
   what: string;
-  /** A partition drops whole: a row outlives its period by up to this many days. */
-  granularityDays?: number;
   /** For anchor `cap`: the `appConfig` key and its count per user. */
   cap?: { key: string; count: number };
 }

@@ -144,7 +144,7 @@ export type WrittenNotification = NotificationInsert & { id: string };
 
 /**
  * Skips a recipient already notified of the subject: a CDC redelivery, an edit or a republish tells nobody twice.
- * Partitioning leaves no unique constraint for `ON CONFLICT`: a lock per subject makes overlapping deliveries wait.
+ * No unique constraint backs an `ON CONFLICT`: a lock per subject makes overlapping deliveries wait.
  * @returns The rows written, none for a recipient told before.
  */
 export async function insertNotificationsIgnoringDuplicates(

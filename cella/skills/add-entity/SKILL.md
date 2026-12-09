@@ -347,8 +347,8 @@ exist need a data migration that gives them the new id column.
   role then reads and writes it under that policy. Only a table that holds no tenant's rows goes in the other
   lists there: `appRuntimeGrants` with the privileges the runtime role's code uses, and `appTablesWithoutTenant`
   with its reason when it still has an `organization_id` or a key to a tenant table. Either kind may also take
-  `appPartitionConfigs` for a time-partitioned table with retention (its period from `appConfig.retention`),
-  `appSweepRules` for plain rows that age out, and `appUnloggedTables` for one a crash may empty.
+  `appSweepRules` for rows that age out (each period from `appConfig.retention`), and `appUnloggedTables` for one a
+  crash may empty.
   The RLS migration revokes the runtime role's grants on every table first: a table outside
   `appRlsTables` and `appRuntimeGrants` is closed to it, and a privilege beyond the map fails the release.
 - **Rows that come with another entity** (default labels in each new project):

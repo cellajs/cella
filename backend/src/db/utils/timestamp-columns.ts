@@ -1,6 +1,6 @@
 import { type AnyPgTable, PgTimestampString, PgTimestampStringBuilder } from 'drizzle-orm/pg-core';
 
-/** Driver text of `timestamptz` or of a zone-less `timestamp`, which holds UTC: every connection runs in UTC. */
+/** Driver text of `timestamptz`; text without a zone reads as UTC, the zone every connection runs in. */
 const driverTimestamp = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(?:\.(\d+))?(?:([+-]\d{2})(?::?(\d{2}))?)?$/;
 
 /** The app's one timestamp text, UTC to the millisecond; text that is no instant passes through: the row still maps. */
@@ -25,9 +25,6 @@ class IsoTimestampStringBuilder extends PgTimestampStringBuilder {
 
 /** A moment in time: `timestamptz` in Postgres, ISO UTC text on both sides of the driver. */
 export const isoTimestamp = () => new IsoTimestampStringBuilder('', true, undefined);
-
-/** ISO UTC text over a zone-less `timestamp`, for partition keys: Postgres cannot retype a partition key. */
-export const isoTimestampWithoutZone = () => new IsoTimestampStringBuilder('', false, undefined);
 
 /** The stamps of rows without a writer (sessions, tokens, proofs); rows with a writer spread `auditColumns()`. */
 export const timestampColumns = {

@@ -80,7 +80,7 @@ export const createPgConnection = (
       // Long-lived pooled connections (the job lock) sit idle for minutes.
       keepAlive: true,
       keepAliveInitialDelayMillis: keepAliveIdleMs,
-      // Zone-less columns (the partition keys) and a migration's casts read as UTC wherever the server runs.
+      // A zone-less value, such as one a migration casts to `timestamptz`, reads as UTC wherever the server runs.
       // Names resolve in `public`, then in the session's temporary tables, and never in a schema named after the login.
       options: '-c TimeZone=UTC -c search_path=public,pg_temp',
       // Sent as startup parameters, so the server enforces them even after the client is gone.

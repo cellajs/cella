@@ -33,9 +33,9 @@ RLS guards the tables that hold a tenant's content. The RLS migration enables it
 | Memberships | No RLS | Membership operations and permissions |
 | Resources | RLS only when they hold tenant data and the migration lists them | Their module and guards |
 
-Any other table with a `tenant_id` column stays outside RLS by name, on a list that gives each one's reason. Migration `99-verify` refuses a tenant table on neither list, and your app names each of its own with its reason in `appTenantTablesOutsideRls` of `backend/src/db/product-tables.app.ts`.
+Any other table with a `tenant_id` column stays outside RLS by name, on a list that gives each one's reason. The release verify refuses a tenant table on neither list, and your app names each of its own with its reason in `appTenantTablesOutsideRls` of `backend/src/db/product-tables.app.ts`.
 
-A table with an `organization_id`, or a foreign key to a table with a `tenant_id`, carries a `tenant_id` of its own. Migration `99-verify` refuses one without it, unless a list names it with its reason, such as a user's sign-in that spans tenants. Your app names each of its own with its reason in `appTablesWithoutTenant`.
+A table with an `organization_id`, or a foreign key to a table with a `tenant_id`, carries a `tenant_id` of its own. The release verify refuses one without it, unless a list names it with its reason, such as a user's sign-in that spans tenants. Your app names each of its own with its reason in `appTablesWithoutTenant`.
 
 Every product row has a tenant and a channel it sits directly in: the hierarchy refuses a product without a channel parent.
 
@@ -64,11 +64,11 @@ The policy works beside guards, foreign keys and triggers:
 | Actor may perform the action | Guards and the permission engine | Every mutation path must call them |
 | Initial tenant and organization | The server derives them from the guarded context, and the policy refuses a row of another tenant | The policy trusts the tenant the transaction names |
 | Update or delete targets | The operation's query uses guarded ids and channel filters, and the policy keeps the statement inside its tenant | Which channels inside a tenant it reaches is the application's to decide |
-| Tenant and organization agree | A composite `(tenant_id, organization_id)` foreign key on product and membership tables. A tenant holds one organization, for good: RLS keeps organizations apart only through it, and `99-verify` refuses a database without the unique key on `organizations.tenant_id`. | Does not authorize the actor |
+| Tenant and organization agree | A composite `(tenant_id, organization_id)` foreign key on product and membership tables. A tenant holds one organization, for good: RLS keeps organizations apart only through it, and the release verify refuses a database without the unique key on `organizations.tenant_id`. | Does not authorize the actor |
 | A channel reference stays in its tenant | A composite `(tenant_id, <channel>_id)` foreign key on every column that names a channel below the organization: product ancestors, a channel's own ancestors, and the membership, invitation and LTI channel columns. On those four tables a check ties `channel_id` to the id column of its `channel_type`. | Host id arrays and other polymorphic ids (`entity_id`, the `channel_id` of a notification) are not covered. A null id is not checked. |
 | Product identity cannot move | A trigger makes `tenant_id` and `organization_id` immutable after insert, keeps a tombstone once it is written, and keeps the bucket and every stored file key of a row that stores files | Does not validate the insert. An ancestor below the organization may change, inside the tenant. |
 | Sign-in and machine access keep their meaning | Immutability triggers on the columns that say what a row is, whose it is or what it proves: a tenant's kind, a session's account, an identity's provider and subject, a key's hash and scopes, the channel of an LTI context or tab. A revocation is written once, and an expiry only moves earlier. | Does not validate the insert. The runtime role can still delete a row and insert another. |
-| Membership identity, history | Immutability triggers on membership identity columns. A trigger admits only the owner, `admin_role`, to write or truncate `system_roles`, `activities`, `sync_state` and `sync_incidents`, whatever another login's grants. | `admin_role` can delete activities. A login with TRUNCATE on a partition of `activities` empties it by name. |
+| Membership identity, history | Immutability triggers on membership identity columns. A trigger admits only the owner, `admin_role`, to write or truncate `system_roles`, `activities`, `sync_state` and `sync_incidents`, whatever another login's grants. | `admin_role` can delete activities. |
 
 ## Database roles
 
@@ -111,7 +111,7 @@ A system admin restores a tenant by setting it active again, and gives it an end
 The migrations set the boundary up and assert it, and the tests inspect and attack it:
 
 - Migration `10-rls`: sets the boundary up, and every release grants the runtime role and the relay's role again, per table, only the privileges their code uses.
-- Migration `99-verify`: asserts the state `10-rls` leaves and that neither the runtime role nor the relay's role holds an attribute, membership, object or privilege beyond its grants. Every release asserts it again, and a failed assertion fails the release.
+- The release verify (`verify-database.ts`): checks the state `10-rls` leaves and that neither the runtime role nor the relay's role holds an attribute, membership, object or privilege beyond its grants. Every release runs it after the migrations, and a finding fails the release.
 - `rls-security.test.ts` and `schema-verification.test.ts`: inspect the migrated catalog, never repair it.
 - `backend/tests/security/read-sweep.test.ts`, `cross-tenant.test.ts` and `cross-org.test.ts`: attack the boundary.
 - `pnpm test:core:runtime`: the runtime-role run.

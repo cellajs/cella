@@ -3,27 +3,13 @@ import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';
 import type { RetentionAnchor, RetentionKey } from 'shared/retention-schedule';
 import { channelTables } from '#/db/channel-tables.app';
-import { appPartitionConfigs, appSweepRules, productTables } from '#/db/product-tables.app';
-import type { ExpiryRule, PartitionConfig, SweepRule } from '#/tables';
+import { appSweepRules, productTables } from '#/db/product-tables.app';
+import type { ExpiryRule, SweepRule } from '#/tables';
 
 type PeriodOf = { period: RetentionKey; anchor: RetentionAnchor };
 
 /** A period of `appConfig.retention` as a SQL interval literal; 0 days for none. */
 export const intervalOf = (period: RetentionKey | null) => `interval '${period ? appConfig.retention[period] : 0} days'`;
-
-// The migration clones each table from the catalog, and a parity test checks each entry against Drizzle metadata.
-const cellaPartitionConfigs: PartitionConfig[] = [
-  { name: 'activities', what: 'Activity history', partitionColumn: 'created_at', interval: '1 week', period: 'activityDays', anchor: 'creation' },
-  { name: 'seen_by', what: 'Seen marks', partitionColumn: 'created_at', interval: '1 week', period: 'activityDays', anchor: 'creation' },
-  // Partitioned like `seen_by`: its retention needs no sweep job.
-  { name: 'notifications', what: 'Notifications', partitionColumn: 'created_at', interval: '1 week', period: 'activityDays', anchor: 'creation' },
-];
-
-/** Partitioned tables with their retention: the template's, then the app's. */
-export const partitionConfigs: PartitionConfig[] = [
-  ...cellaPartitionConfigs,
-  ...appPartitionConfigs.map(({ table, ...config }) => ({ name: getTableName(table), ...config })),
-];
 
 /** The condition under which `column` of the swept table names no row of any of `tables`; true without a table. */
 const namesNoRowOf = (tables: string[], column: string, cast = ''): string =>
@@ -49,8 +35,11 @@ export const copyRules = [
   { what: 'Earlier versions of uploaded files', period: 'backupDays', anchor: 'replacement' },
 ] as const satisfies (PeriodOf & { what: string })[];
 
-/** Tables swept row by row: too small for partitions, and a plain `id` primary key keeps them referenceable. */
+/** Rows the nightly run deletes, the template's, then the app's. */
 export const sweepRules: SweepRule[] = [
+  { table: 'activities', what: 'Activity history', period: 'activityDays', anchor: 'creation', aged: ({ after }) => `created_at < now() - ${after}` },
+  { table: 'seen_by', what: 'Seen marks', period: 'activityDays', anchor: 'creation', aged: ({ after }) => `created_at < now() - ${after}` },
+  { table: 'notifications', what: 'Notifications', period: 'activityDays', anchor: 'creation', aged: ({ after }) => `created_at < now() - ${after}` },
   {
     table: 'sessions',
     what: 'Sessions',

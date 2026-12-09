@@ -71,7 +71,7 @@ BEGIN
   WHERE host.id IN (${hostIds}) AND host.deleted_at IS NULL ORDER BY host.id FOR NO KEY UPDATE;
   UPDATE public.${hostTableName} host
   SET ${boundVersionColumn} = host.${boundVersionColumn} + 1,
-    stx = COALESCE(host.stx, '{}'::jsonb) || jsonb_build_object('mutationId', gen_random_uuid()::text, 'sourceId', 'server')
+    stx = host.stx || jsonb_build_object('mutationId', gen_random_uuid()::text, 'sourceId', 'server')
   WHERE host.id IN (${hostIds}) AND host.deleted_at IS NULL;
   RETURN NULL;
 END $fn$;

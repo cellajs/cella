@@ -5,7 +5,7 @@ import type { SideEffectBlock, SideEffectProducer } from '../types';
 async function run(): Promise<SideEffectBlock> {
   const migrationSql = `-- Counter Functions Setup
 -- PL/pgSQL helper for JSONB counter delta merging.
--- Used by the CDC worker for prepared-statement-compatible counter upserts.
+-- Used by CDC for prepared-statement-compatible counter upserts.
 
 CREATE OR REPLACE FUNCTION apply_count_deltas(existing jsonb, deltas jsonb)
 RETURNS jsonb

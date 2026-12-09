@@ -93,7 +93,7 @@ export function classifyRlsTables(): {
   // FOR SHARE in a seed needs UPDATE on a column: the relay gets `id`, which the immutable-keys trigger keeps fixed.
   const relayLockedTables = productTableNames;
 
-  // Tables with a tenant_id and no tenant policy; the verify block refuses any other.
+  // Tables with a tenant_id and no tenant policy; the release verify refuses any other.
   const tenantTablesOutsideRls: Record<string, string> = {
     ...Object.fromEntries(channelTableNames.map((t) => [t, "a user's menu reads their channels across tenants"])),
     [getTableName(membershipsTable)]: "a user's menu and stream read their memberships across tenants",
@@ -107,12 +107,12 @@ export function classifyRlsTables(): {
     service_accounts: 'read before a tenant is known: a machine guard finds the tenant through the account',
     api_keys: 'read before a tenant is known: the API key guard finds the tenant through the key',
     oauth_clients: 'read before a tenant is known: an OAuth endpoint finds the tenant through its client',
-    activities: 'written only by the CDC worker, never by a request',
+    activities: 'written only by CDC, never by a request',
     ...Object.fromEntries(definerFedTables.map((t) => [t, 'written only by a definer trigger, never by a request'])),
     ...appTenantTablesOutsideRls,
   };
 
-  // Tables without a tenant_id that name an organization or key to a tenant table; the verify block refuses any other.
+  // Tables without a tenant_id that name an organization or key to a tenant table; the release verify refuses any other.
   // A table that holds a tenant's rows carries a tenant_id.
   const tablesWithoutTenant: Record<string, string> = {
     active_days: "a user's own: the pair outlives a membership and goes with the user row as much as with the organization",
@@ -157,7 +157,7 @@ const grantStatements = (grants: Record<string, RuntimePrivilege[]>, login: stri
 
 /**
  * Grants `runtime_role`, `yjs_role` and `admin_role` their privileges in `public` from none.
- * Runs after every block that creates a table or function, and again at every release (`migrate-database.ts`).
+ * Runs after the migrations at every release (`migrate-database.ts`) and in the test setup.
  * A grant made outside the migrations ends at the next release, and a `search_path` a restore dropped comes back.
  * It alters no login but the owner's own: a provider's user is the provider's to alter.
  */
@@ -169,7 +169,6 @@ DECLARE
 BEGIN
   -- A provider's permission level or a restore can leave a login CREATE. Where the owner granted it, it ends here.
   EXECUTE format('REVOKE CREATE ON DATABASE %I FROM runtime_role, yjs_role', current_database());
-  EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM yjs_role', current_database());
   FOR schema_name IN
     SELECT nspname FROM pg_namespace
     WHERE (has_schema_privilege('runtime_role', oid, 'CREATE') OR has_schema_privilege('yjs_role', oid, 'CREATE'))
@@ -193,7 +192,7 @@ ${relayLockedTables.map((table) => `  GRANT UPDATE (id) ON ${table} TO yjs_role;
   ALTER DEFAULT PRIVILEGES FOR ROLE admin_role REVOKE EXECUTE ON ROUTINES FROM PUBLIC;
   GRANT EXECUTE ON ROUTINE ${runtimeFunctions.map(({ name }) => `public.${name}`).join(', ')} TO runtime_role;
 
-  -- Grants: admin_role (full access; also used by the CDC worker)
+  -- Grants: admin_role (full access; also used by CDC)
   GRANT ALL ON ALL TABLES IN SCHEMA public TO admin_role;
   GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO admin_role;
   GRANT EXECUTE ON ALL ROUTINES IN SCHEMA public TO admin_role;
@@ -209,39 +208,14 @@ END $$;
 async function run(): Promise<SideEffectBlock> {
   const { rlsTables } = classifyRlsTables();
 
-  const migrationSql = `-- RLS (Row-Level Security) Setup
--- Configures table ownership and enabled (not forced) RLS; the grants run in the verify block, after every table.
--- Policies are defined in Drizzle schema files using pgPolicy().
--- admin_role owns every RLS table and RLS is never forced, so the owner bypasses the policies
--- natively (migrations, seeds, maintenance, CDC seq stamping) without the BYPASSRLS attribute,
--- which managed providers such as Scaleway do not grant. runtime_role stays RLS-subject.
--- RLS enforces tenant-level isolation only; org-level isolation is application-layer (orgGuard).
--- Requires runtime_role, yjs_role and admin_role: a database migrated without them would run with no
--- ownership, no RLS and no grants, so their absence aborts the migration.
-
-DO $$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'runtime_role')
-     OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'yjs_role')
-     OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'admin_role') THEN
-    RAISE EXCEPTION 'RLS setup: runtime_role, yjs_role and admin_role must exist before migrations run (create-db-roles, or provider-managed users)';
-  END IF;
-
-  BEGIN
-    -- Table ownership and enabled (not forced) RLS
-${rlsTables.map((t) => `    ALTER TABLE ${t} OWNER TO admin_role;`).join('\n')}
-    -- The admin-only write guard admits the owner of these.
-${allAdminOnlyWriteTables.map(({ tableName }) => `    ALTER TABLE ${tableName} OWNER TO admin_role;`).join('\n')}
-
-${rlsTables.map((t) => `    ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY;\n    ALTER TABLE ${t} NO FORCE ROW LEVEL SECURITY;`).join('\n')}
-
-    RAISE NOTICE 'RLS setup complete.';
-  EXCEPTION WHEN OTHERS THEN
-    -- Fail LOUDLY: swallowing this rolled back ownership and RLS in one silent NOTICE: the app
-    -- then boots without enforced RLS.
-    RAISE EXCEPTION 'RLS setup failed: % (SQLSTATE: %)', SQLERRM, SQLSTATE;
-  END;
-END $$;
+  const migrationSql = `-- Ownership and enabled, never forced RLS; the policies live in the Drizzle schema files (pgPolicy()).
+-- As the owner, admin_role bypasses the policies (migrations, seeds, maintenance, CDC's sequence stamps) without
+-- BYPASSRLS, which managed providers such as Scaleway do not grant. runtime_role stays subject to RLS.
+-- RLS isolates tenants only; orgGuard isolates organizations in the application.
+${rlsTables.map((t) => `ALTER TABLE ${t} OWNER TO admin_role;`).join('\n')}
+-- The admin-only write guard admits the owner of these.
+${allAdminOnlyWriteTables.map(({ tableName }) => `ALTER TABLE ${tableName} OWNER TO admin_role;`).join('\n')}
+${rlsTables.map((t) => `ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY;\nALTER TABLE ${t} NO FORCE ROW LEVEL SECURITY;`).join('\n')}
 `;
 
   return {

@@ -1,6 +1,6 @@
 import { retentionSchedule } from 'virtual:retention-schedule';
 import { appConfig } from 'shared';
-import type { RetentionAnchor, RetentionEntity, RetentionKey, RetentionRecord, RetentionRule } from 'shared/retention-schedule';
+import type { RetentionAnchor, RetentionEntity, RetentionKey, RetentionRule } from 'shared/retention-schedule';
 import type { TKey } from '~/lib/i18n-locales';
 
 export { retentionSchedule };
@@ -29,8 +29,7 @@ export const retentionAnchorLabels: Record<RetentionAnchor, TKey> = {
 export const copyDays = Math.max(0, ...copies.map(({ days }) => days));
 
 /** Hours from a rule's anchor until its row is gone. */
-export const hoursUntilRemoved = ({ days, job, granularityDays = 0 }: RetentionRule & Pick<RetentionRecord, 'granularityDays'>) =>
-  (days + granularityDays) * 24 + jobs[job].everyHours;
+export const hoursUntilRemoved = ({ days, job }: RetentionRule) => days * 24 + jobs[job].everyHours;
 
 /** Hours from a delete until the entity's row is gone. */
 export const entityRemovedHours = ({ hold }: RetentionEntity) => (hold ? hoursUntilRemoved(hold) : 0);

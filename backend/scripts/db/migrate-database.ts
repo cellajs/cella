@@ -6,30 +6,28 @@ import { serverVersionRefusal } from '#/db/server-version';
 import { syncBulkMarkersTable } from '#/modules/entities/sync-state-db';
 import { createDbRoles } from './create-db-roles';
 
+/** Tags the closing block an older side-effects folder ends with: its grants and its verify. */
+const closingTag = '[verify_side_effects]';
+
 /**
- * The generated migrations, of which the newest side-effects folder alone runs its closing block: the grants and the
- * verify. Each side-effects folder restates every side effect and closes with the rules of its day. An older close
- * would judge the database before the folder that brings it to those rules has run, and its failure would keep every
- * later folder from running.
+ * The generated migrations, each side-effects folder cut before its closing block: the grants and the verify run once,
+ * at the end of a release, with the rules of that release.
  */
-async function readMigrations() {
-  const { verifyTag } = await import('../migrations/99-verify.migration');
-  const migrations = readMigrationFiles(migrateConfig);
-  const closes = (statement: string) => statement.includes(`[${verifyTag}]`);
-  const newest = migrations.findLast((migration) => migration.sql.some(closes));
-  return migrations.map((migration) => {
-    const close = migration === newest ? -1 : migration.sql.findIndex(closes);
+function readMigrations(migrationsFolder: string) {
+  return readMigrationFiles({ ...migrateConfig, migrationsFolder }).map((migration) => {
+    const close = migration.sql.findIndex((statement) => statement.includes(closingTag));
     return close === -1 ? migration : { ...migration, sql: migration.sql.slice(0, close) };
   });
 }
 
 /**
- * Opens each migration with a bulk marker row once that table exists: CDC skips a marker-led transaction's writes.
+ * Applies the migrations, each opened with a bulk marker row once that table exists: CDC skips a marker-led transaction's writes.
  * @param db - The admin connection: the migrations grant to the roles it owns.
+ * @param migrationsFolder - Absolute, or relative to the working directory.
  */
-async function runMigrations(db: DB): Promise<void> {
+export async function runMigrations(db: DB, migrationsFolder = migrateConfig.migrationsFolder): Promise<void> {
   const markers = `public.${getTableName(syncBulkMarkersTable)}`;
-  const migrations = (await readMigrations()).map((migration) => ({
+  const migrations = readMigrations(migrationsFolder).map((migration) => ({
     ...migration,
     sql: [
       `DO $$ BEGIN IF to_regclass('${markers}') IS NOT NULL THEN INSERT INTO ${markers} (label) VALUES ('migrate:${migration.name}'); END IF; END $$`,
@@ -37,6 +35,18 @@ async function runMigrations(db: DB): Promise<void> {
     ],
   }));
   await migrate(migrations, db, migrateConfig);
+}
+
+/**
+ * Grants the logins their privileges from none, then reads the catalog against this release's rules.
+ * @throws Naming every finding of `verifyDatabase`.
+ */
+export async function grantAndVerify(db: DB): Promise<void> {
+  const { runtimeGrantsSql } = await import('../migrations/10-rls.migration');
+  const { verifyDatabase } = await import('./verify-database');
+  await db.execute(sql.raw(runtimeGrantsSql()));
+  const findings = await verifyDatabase(db);
+  if (findings.length) throw new Error(`Database verification failed: ${findings.join(', ')}`);
 }
 
 /** Brings the database to this release; every step is idempotent. */
@@ -54,14 +64,12 @@ export async function migrateDatabase(announce: (step: string) => void = () => {
   announce('Running migrations...');
   await runMigrations(migrationDb);
 
-  // Imported here: a module the installer fails to load fails this step, inside the caller's error handling.
+  // Imported at the step, as `grantAndVerify` does: a module that fails to load fails its step, inside the caller's error handling.
   announce('Installing job store...');
   const { installJobsSchema } = await import('./install-jobs-schema');
   await installJobsSchema();
 
   // A restore or the provider can widen the runtime role: reset its grants and fail by name on what grants cannot undo.
   announce('Granting roles and verifying the database...');
-  const { runtimeGrantsSql } = await import('../migrations/10-rls.migration');
-  const { verifyBlock } = await import('../migrations/99-verify.migration');
-  await migrationDb.execute(sql.raw(`${runtimeGrantsSql()}\n${verifyBlock().sql}`));
+  await grantAndVerify(migrationDb);
 }

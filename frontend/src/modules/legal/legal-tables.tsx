@@ -130,12 +130,7 @@ export function RetentionSummary() {
       )}
       {history && (
         <li>
-          <Trans
-            t={t}
-            i18nKey="c:retention.summary_history"
-            values={{ from: history.days, to: history.days + (history.granularityDays ?? 0) }}
-            components={subject}
-          />
+          <Trans t={t} i18nKey="c:retention.summary_history" values={{ days: history.days }} components={subject} />
         </li>
       )}
       {requests && (
@@ -166,8 +161,7 @@ export function RetentionSchedule() {
   const removed = (record: RetentionRecord) => {
     if (record.cap) return t('c:retention.beyond_cap', { count: record.cap.count });
     if (!record.period) return t('c:retention.at_anchor', { anchor: anchor(record.anchor) });
-    if (!record.granularityDays) return daysAfter(record.days, record.anchor);
-    return t('c:retention.days_range_after', { from: record.days, to: record.days + record.granularityDays, anchor: anchor(record.anchor) });
+    return daysAfter(record.days, record.anchor);
   };
 
   const rows: RetentionRow[] = [];
@@ -221,7 +215,7 @@ export function RetentionSchedule() {
   const groups = retentionRows.flatMap(({ label, rule, records: whats, notes = {} }) => {
     const records = whats.flatMap((what) => recordOf(what) ?? []);
     const [first] = records;
-    const onePeriod = records.every((record) => record.days === first?.days && record.granularityDays === first.granularityDays);
+    const onePeriod = records.every((record) => record.days === first?.days);
     if (!first || records.length < whats.length || !onePeriod) return [];
     const noted = Object.entries(notes).flatMap(([what, note]) => {
       const record = recordOf(what);
