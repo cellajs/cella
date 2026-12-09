@@ -9,10 +9,9 @@
       "ignoreDependencies": ["tsx"]
     },
     "cella": {
-      // Nothing imports these: the CLI, Pulumi.yaml and the CI lint job load them by path.
+      // Nothing imports these: the CLI and Pulumi.yaml load them by path.
       "entry": [
         "cella.config.ts",
-        "check-access-paths.ts",
         "a11y*.ts",
         "screenshots*.ts",
         "pentest*.ts",
