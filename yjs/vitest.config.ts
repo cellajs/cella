@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { defineProject } from 'vitest/config';
-import { testRuntimeDatabaseUrl } from 'shared/testing/test-db';
+import { testYjsDatabaseUrl } from 'shared/testing/test-db';
 import { testYjsTokenPublicKey } from 'shared/testing/yjs-token-keys';
 
 const testMode = process.env.TEST_MODE || 'core';
@@ -27,9 +27,8 @@ export default defineProject({
       NODE_ENV: 'test',
       YJS_TOKEN_PUBLIC_KEY: testYjsTokenPublicKey,
       YJS_RELAY_SECRET: 'test-yjs-relay-secret-for-unit-tests',
-      DATABASE_URL: testRuntimeDatabaseUrl,
       // The relay logs in as its own RLS-subject role, yjs_role, as in production.
-      DATABASE_YJS_ROLE_PASSWORD: 'dev_password',
+      DATABASE_YJS_URL: testYjsDatabaseUrl,
     },
   },
 });

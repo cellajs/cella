@@ -8,8 +8,8 @@ generate: true
 
 # The Yjs relay logs in as its own role, `yjs_role`
 
-Run `pnpm generate` after the upgrade. A deployed relay and release companion now need
-`DATABASE_YJS_ROLE_PASSWORD`, which `cella/infra/description.yml` declares and the engine generates. Relay code of the
+Run `pnpm generate` after the upgrade. A deployed relay needs a connection string of its own, which
+`20261209T1034-database-logins` covers. Relay code of the
 app that reads or writes a table beyond the relay's map fails with 42501, and a relay test that plays the API through
 the relay's `withRlsTx` moves to a runtime-role transaction.
 
@@ -34,8 +34,8 @@ No script: manual.
 ## Manual steps
 
 1. Run `pnpm generate` and commit the new `backend/drizzle/<timestamp>_side_effects` folder.
-2. If the app pins `cella/infra/description.yml`, copy the `DATABASE_YJS_ROLE_PASSWORD` entry of `runtimeSecrets` into it.
-3. On a managed database whose admin login cannot create a role, create `yjs_role` with `LOGIN` and that password by hand before the deploy.
+2. Skip: `20261209T1034-database-logins` replaces this step.
+3. Skip: `20261209T1034-database-logins` replaces this step, and the deploy engine makes `yjs_role`.
 4. Give an app table the app's relay code uses an entry in `relayGrants`, with only the privileges that code uses.
 5. In relay tests, run the API's writes in a runtime-role transaction (`asBackend` in `yjs/src/tests/integration/seed.ts`), never through the relay's `withRlsTx`.
 

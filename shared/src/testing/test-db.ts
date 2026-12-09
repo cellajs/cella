@@ -22,4 +22,5 @@ export const cdcTestDatabase = 'cdc_integration';
 export const testCdcDatabaseUrl = localDatabaseUrl('test', 'postgres', cdcTestDatabase);
 export const testDatabaseUrl = localDatabaseUrl('test', 'postgres', testDatabaseName);
 export const testRuntimeDatabaseUrl = localDatabaseUrl('test', 'runtime_role', testDatabaseName);
+export const testYjsDatabaseUrl = localDatabaseUrl('test', 'yjs_role', testDatabaseName);
 export const testAdminRoleDatabaseUrl = localDatabaseUrl('test', 'admin_role', testDatabaseName);

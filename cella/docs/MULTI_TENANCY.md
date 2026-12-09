@@ -82,6 +82,8 @@ Requests run as a role that RLS binds. Work that must see every tenant, such as 
 
 A system admin of the app is not `admin_role`: their requests use the runtime connection like any other request.
 
+A local database gets the three roles from `pnpm migrate`. A deployed database gets them from the deploy engine, as users of the provider: `admin_role` at the provider's widest level, the other two at its narrowest. Every release then takes back what the owner can and grants each role its own tables, and it refuses to finish while a role holds more.
+
 The admin connection serves no request: `getAdminDb()` throws inside one, and Biome refuses its import in `backend/src` outside the files `biome.jsonc` lists. A public read runs under `publicTenantRead` on the runtime connection. You can leave the admin connection out of an API that runs no migrations, seeds or retention.
 
 ## Tenant kinds
