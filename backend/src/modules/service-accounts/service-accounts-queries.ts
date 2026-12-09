@@ -84,15 +84,18 @@ export async function insertServiceAccount(ctx: DbContext, { values }: { values:
 
 interface UpdateServiceAccountOpts extends InTenantOpts {
   id: string;
-  values: Partial<Pick<InsertServiceAccountModel, 'name' | 'status' | 'updatedAt' | 'updatedBy'>>;
+  values: Partial<Pick<InsertServiceAccountModel, 'name' | 'status'>>;
+  by: ActorId;
+  /** Defaults to now; a decision that stamps two rows passes its one moment. */
+  at?: string;
 }
 
-/** The updated account, or undefined when no such account exists in the tenant. */
-export async function updateServiceAccount(ctx: DbContext, { id, tenantId, values }: UpdateServiceAccountOpts) {
+/** The account updated with the stamps, or undefined when no such account exists in the tenant. */
+export async function updateServiceAccount(ctx: DbContext, { id, tenantId, values, by, at }: UpdateServiceAccountOpts) {
   const [account] = await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
       .update(serviceAccountsTable)
-      .set(values)
+      .set({ ...values, ...updateStamps(by, at) })
       .where(and(eq(serviceAccountsTable.id, id), eq(serviceAccountsTable.tenantId, tenantId)))
       .returning(),
   );

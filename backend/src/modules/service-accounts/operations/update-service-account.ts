@@ -1,6 +1,5 @@
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { updateStamps } from '#/db/utils/stamps';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { requireStepUp } from '#/modules/auth/core';
@@ -21,7 +20,8 @@ export async function updateServiceAccountOp(ctx: UserContext, serviceAccountId:
   const updated = await updateServiceAccount(ctx, {
     id: serviceAccountId,
     tenantId: ctx.var.tenantId,
-    values: { ...input, ...updateStamps(ctx.var.actor.id) },
+    values: input,
+    by: ctx.var.actor.id,
   });
   if (!updated) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'serviceAccount' } });
   invalidateCache.serviceAccount(updated);

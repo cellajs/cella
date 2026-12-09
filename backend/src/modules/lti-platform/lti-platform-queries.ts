@@ -117,7 +117,7 @@ export async function insertLtiToolRegistration(ctx: DbContext, { client, organi
 export async function approveLtiInstallation(ctx: DbContext, { id, tenantId, by }: { id: string; tenantId: string; by: ActorId }) {
   const stamps = updateStamps(by);
   const decision = { approvedAt: stamps.updatedAt, approvedBy: stamps.updatedBy, ...stamps };
-  await updateServiceAccount(ctx, { id, tenantId, values: { status: 'active', ...stamps } });
+  await updateServiceAccount(ctx, { id, tenantId, values: { status: 'active' }, by, at: stamps.updatedAt });
   await ctx.var.db.update(ltiInstallationsTable).set(decision).where(eq(ltiInstallationsTable.serviceAccountId, id));
   return { stamps, decision };
 }
@@ -256,15 +256,13 @@ export async function insertLtiResourceLink(ctx: DbContext, { values }: { values
 
 export async function updateLtiResourceLink(
   ctx: DbContext,
-  {
-    id,
-    values,
-  }: {
-    id: string;
-    values: Partial<Pick<typeof ltiResourceLinksTable.$inferInsert, 'enabled' | 'audience' | 'updatedAt' | 'updatedBy'>>;
-  },
+  { id, values, by }: { id: string; values: Partial<Pick<typeof ltiResourceLinksTable.$inferInsert, 'enabled' | 'audience'>>; by: ActorId },
 ) {
-  const [updated] = await ctx.var.db.update(ltiResourceLinksTable).set(values).where(eq(ltiResourceLinksTable.id, id)).returning();
+  const [updated] = await ctx.var.db
+    .update(ltiResourceLinksTable)
+    .set({ ...values, ...updateStamps(by) })
+    .where(eq(ltiResourceLinksTable.id, id))
+    .returning();
   return updated;
 }
 
