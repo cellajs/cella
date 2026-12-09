@@ -2721,6 +2721,10 @@ export type SignOutErrors = {
    * Unauthorized
    */
   401: UnauthorizedError;
+  /**
+   * Conflict
+   */
+  409: ConflictError;
 };
 
 export type SignOutError = SignOutErrors[keyof SignOutErrors];

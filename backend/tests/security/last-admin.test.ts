@@ -83,14 +83,16 @@ describe('last organization admin', async () => {
     expect(await db.select().from(usersTable).where(eq(usersTable.id, admin.id))).toHaveLength(0);
   });
 
-  it('deletes an organization with the account of its only admin when no other member has a proven address', async () => {
+  it('must not delete an organization via deleting the account of its only admin, also when no other member has a proven address', async () => {
     const { org, admin, member, headers } = await orgWithOneAdmin();
     await db.delete(emailsTable).where(eq(emailsTable.userId, member.id));
 
-    expect((await call(deleteMe, { headers: headers(admin) })).response.status).toBe(204);
+    const refused = await call(deleteMe, { headers: headers(admin) });
+    await expectLastAdmin(refused);
+    expect(refused.error).toMatchObject({ organizationIds: [org.id], organizationNames: [org.name] });
     const [tenant] = await db.select({ status: tenantsTable.status }).from(tenantsTable).where(eq(tenantsTable.id, org.tenantId));
-    expect(tenant.status).toBe('deleted');
-    expect(await db.select().from(usersTable).where(eq(usersTable.id, member.id))).toHaveLength(1);
+    expect(tenant.status).toBe('active');
+    expect(await db.select().from(usersTable).where(eq(usersTable.id, admin.id))).toHaveLength(1);
   });
 
   it('must not leave an organization without an admin via its two admins removed in concurrent transactions', async () => {

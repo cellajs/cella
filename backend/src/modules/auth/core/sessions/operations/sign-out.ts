@@ -7,6 +7,7 @@ import { asksForEmbeddedSession, resolveSession } from '#/modules/auth/core/sess
 import { revokeSessions } from '#/modules/auth/core/sessions/operations/revoke-sessions';
 import { dropHeldLink, spendCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { linkTokenKinds } from '#/modules/auth/core/tokens/token-policies';
+import { endDemosOf } from '#/modules/tenants/operations/end-demo';
 import { deleteAccounts } from '#/modules/user/operations/delete-accounts';
 import { log } from '#/utils/logger';
 
@@ -27,9 +28,11 @@ const deleteSignedOutCookies = (ctx: Context<Env>, embedded: boolean) => {
 };
 
 /**
- * Signs this browser out of the session the request asks for; signing out an anonymous session deletes its account.
+ * Signs this browser out of the session the request asks for; signing out an anonymous session ends the demo it is the
+ * admin of, then deletes its account.
  * Every write, a token spend included, runs before any cookie is deleted: a retry after a failure finishes the job.
- * @throws AppError 401 when the browser holds no such session and no second-factor challenge.
+ * @throws AppError 401 when the browser holds no such session and no second-factor challenge; 409 `last_admin` when an
+ * anonymous account is the last admin of an organization that is no demo.
  */
 export const signOutOp = async (ctx: Context<Env>) => {
   const embedded = asksForEmbeddedSession(ctx);
@@ -50,9 +53,12 @@ export const signOutOp = async (ctx: Context<Env>) => {
   }
 
   try {
-    const { session } = await resolveSession(ctx);
-    if (session.authMethod === 'anonymous') await deleteAccounts(ctx, { userIds: [session.userId], by: session.userId });
-    else await revokeSessions(ctx, { userId: session.userId, sessionIds: [session.id], reason: 'sign_out', by: session.userId });
+    const { session, user } = await resolveSession(ctx);
+    if (session.authMethod === 'anonymous') {
+      // Nothing could sign the account in again: the demo it holds ends with it.
+      await endDemosOf(ctx, { user });
+      await deleteAccounts(ctx, { userIds: [session.userId] });
+    } else await revokeSessions(ctx, { userId: session.userId, sessionIds: [session.id], reason: 'sign_out', by: session.userId });
     log.info('User signed out', { userId: session.userId, anonymous: session.authMethod === 'anonymous' });
     await recordSecurityEvent('auth.sign_out', { outcome: 'success', actorId: session.userId, subject: { entityType: 'user', id: session.userId } });
   } catch (err) {

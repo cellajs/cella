@@ -237,7 +237,7 @@ describe('Ending a session closes its stream and its cached entry', async () => 
 
   it('keeps the sessions of an account whose deletion was refused (positive control)', async () => {
     const org = await createTestOrganization();
-    // The only admin of an organization with another member: the database refuses to delete the account.
+    // The only admin of an organization: deleting the account is refused.
     const soleAdmin = await createOrganizationAdminUser('sole-admin@security-test.com', org.id, adminRole, org.tenantId);
     await createOrganizationAdminUser('sole-admin-member@security-test.com', org.id, memberRole, org.tenantId);
     const session = await insertSession(soleAdmin);

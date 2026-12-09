@@ -255,16 +255,17 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   (`memberUserId`) keeps to the organizations in which the caller sees them, as `getOrganizationsOp` does.
   The update query adds `preconditionWhere` and its operation `requireNoWriteBetween`. When no sent value differs
   from the locked row (`filterNoOpFields`), the operation calls `requirePreconditionsChecked` and returns that row,
-  as `updateOrganization` does.
+  as `updateOrganization` does. A written update dispatches `<name>.updated` in its transaction, and a delete
+  `<name>.deleted`, as the organization's do.
 - **Create** (`create-organizations.ts`): normalize with `<name>Contract.normalizeBody`; check the
   slugs with `freeSlugs(ctx, slugs, { entityType: '<name>', tenantId })` and reject a taken one as
   `slug_exists` (where the server picks the slug, `generateUniqueSlugs(ctx, names, { entityType: '<name>', tenantId })`);
   apply the quota; for a parent below the organization, read it and refuse one from another organization;
   `canCreateEntity(ctx, rowToCheckFrom('<name>', { organizationId, <parent>Id }))` (the organization
-  skips it). One transaction inserts the rows, dispatches `<name>.created` and inserts the creator's
-  membership with `insertMemberships` (role `hierarchy.getMostPrivilegedRole('<name>')`). Run it in
-  `tenantWrite` when a `<name>.created` handler writes product rows, whose tenant policy hides every
-  row and refuses every write outside a tenant transaction. Then `invalidateCache.user(user.id)`. A channel that
+  skips it). One `tenantWrite` inserts the rows and the creator's membership with `insertMemberships`
+  (role `hierarchy.getMostPrivilegedRole('<name>')`), then dispatches `<name>.created`: a handler that
+  writes product rows needs the tenant transaction, whose tenant policy hides every row and refuses every
+  write outside one. Then `invalidateCache.user(user.id)`. A channel that
   declares `drafts` accepts `draft` and creates with `publishedAt: null`, as the organization does
   ([Drafts](../../docs/PERMISSIONS.md#drafts)).
 - The policy case needs elevation and self lines ([Permissions](../../docs/PERMISSIONS.md#the-policy-consulted)).
@@ -353,9 +354,6 @@ exist need a data migration that gives them the new id column.
 - **Rows that come with another entity** (default labels in each new project):
   `onMutation('<type>.created', handler)` in the module that owns the rows; the handler runs inside the
   create's transaction.
-- **Columns of its own on a membership** (a column the app adds to `memberships`, never an entity's
-  id column, which places the membership in the hierarchy): `registerMembershipColumns(resolve)` in the module;
-  it runs before the insert, inside the caller's transaction, for an item its caller gave no `extraFields`.
 - **Scheduled jobs and queues**: `jobs` and `queues` in `defineBackendModule`; the jobs service
   creates and runs them ([Jobs](../../docs/JOBS.md)).
 - **A per-user client store** (recent picks): `idbKvStorage('<base>')` with `skipHydration: true`,

@@ -77,7 +77,7 @@ export const meRoutes = createXRoutes(['me', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Delete self',
     description:
-      "Deletes the current user. This also removes the user's memberships (cascade) and sets references to the user to null where applicable.",
+      "Deletes the current user. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. No organization goes along: while the user is an organization's last admin the delete is refused, until another member is its admin or the organization is deleted.",
     responses: { 204: { description: 'User deleted' }, ...errors(409) },
   }),
   leaveMembership: xRoute({

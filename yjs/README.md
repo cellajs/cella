@@ -59,10 +59,6 @@ Four rules keep that safe:
 - **No existence leak.** A refusal tells nobody whether the entity exists.
 - **Tenant from the row.** The document's tenant and organization come from the entity row, never from the token.
 
-Your module can close collaborative editing of a row its user may still update, such as a submission past its deadline, with `yjsEditable` in the `product` block of its `defineBackendModule`. The token, pull and push routes then refuse that row as they refuse a user without edit rights, and the editor opens read-only.
-
-A write of its description through the API, by REST or MCP, is refused too, judged on the stored row, and a batch refuses that row alone. Two writes skip the check: a create with a description, since its author may create the row, and an app writer that calls `recordYjsOutsideWrite` itself. The relay's own save is not refused: what its editors typed before their sockets closed, within 90 seconds, is stored.
-
 ### Presence
 
 Presence shows each editor's cursor and name to the others, and the blocks a client still uploads a file into, which other editors show as uploading. It is cosmetic, and three rules keep it so:

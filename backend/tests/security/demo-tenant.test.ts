@@ -19,6 +19,7 @@ import { appConfig } from 'shared';
 import { nanoid } from 'shared/utils/nanoid';
 import { afterEach, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
+import { onMutation } from '#/lib/mutation-bus';
 import { actorsTable } from '#/modules/actors/actors-db';
 import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
@@ -45,6 +46,12 @@ import { clearSecurityTestData, createTestTenant } from './helpers';
 overrideConfig(appConfig.has, { demos: true, publicCounts: true });
 
 afterEach(clearSecurityTestData);
+
+/** An app clears what it keeps for a demo from its `organization.deleted` handler. */
+const deletedOrganizationIds: string[] = [];
+onMutation('organization.deleted', async (_ctx, { before = [] }) => {
+  deletedOrganizationIds.push(...before.map(({ id }) => id));
+});
 
 type TenantAnswer = { id: string; kind: string; expiresAt: string | null; organization: { id: string; slug: string } };
 
@@ -158,7 +165,7 @@ describe('Demo tenants', async () => {
     expect(elsewhere).toEqual([]);
   });
 
-  it('must not let a signed-out demo come back: its account goes at the sign-out, with the organization it alone held', async () => {
+  it('must not let a signed-out demo come back: its account goes at the sign-out, after the organization delete ends the demo', async () => {
     const demo = await takeDemo();
     const out = await call(signOut, { headers: demo.headers });
     expect(out.response.status).toBe(204);
@@ -166,6 +173,7 @@ describe('Demo tenants', async () => {
     expect(await rows(usersTable, demo.user.id)).toBe(0);
     const [tenant] = await db.select({ status: tenantsTable.status }).from(tenantsTable).where(eq(tenantsTable.id, demo.tenant.id));
     expect(tenant.status).toBe('deleted');
+    expect(deletedOrganizationIds).toContain(demo.tenant.organization.id);
     // The cookie a browser kept signs nobody in; that browser takes a new demo.
     await expectRefusal(await call(getMe, { headers: demo.headers }), 401, 'no_session');
     const next = await call(createDemo, { headers: { ...demo.headers, 'x-forwarded-for': '10.201.0.1' } });

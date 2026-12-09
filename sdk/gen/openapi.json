@@ -8542,7 +8542,7 @@
         "operationId": "signOut",
         "tags": ["auth", "cella"],
         "summary": "Sign out",
-        "description": "Signs out the current user: the session is revoked (its row stays for the sessions list) and the cookie is cleared. A request that names the embedded session ends it and leaves the normal one, and the other way round. An anonymous session takes its account along, with an organization only that account manages.",
+        "description": "Signs out the current user: the session is revoked (its row stays for the sessions list) and the cookie is cleared. A request that names the embedded session ends it and leaves the normal one, and the other way round. An anonymous session takes its account along, and the demo organization it is the admin of.",
         "x-guard": ["publicGuard"],
         "responses": {
           "204": {
@@ -8550,6 +8550,9 @@
           },
           "401": {
             "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
           }
         }
       }
@@ -16330,7 +16333,7 @@
         "operationId": "deleteMe",
         "tags": ["me", "cella"],
         "summary": "Delete self",
-        "description": "Deletes the current user. This also removes the user's memberships (cascade) and sets references to the user to null where applicable.",
+        "description": "Deletes the current user. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. No organization goes along: while the user is an organization's last admin the delete is refused, until another member is its admin or the organization is deleted.",
         "x-guard": ["userGuard", "stepUpGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "responses": {
@@ -22667,7 +22670,7 @@
         "operationId": "batchDeleteUsers",
         "tags": ["system", "cella"],
         "summary": "Delete users",
-        "description": "Deletes one or more users from the system based on a list of IDs. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. An ID that names no user, the acting admin's own account or another system admin's comes back in `refusedIds`, and that account stays.",
+        "description": "Deletes one or more users from the system based on a list of IDs. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. An ID that names no user, the acting admin's own account, another system admin's or an organization's last admin comes back in `refusedIds`, and that account stays.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "requestBody": {

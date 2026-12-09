@@ -7,7 +7,6 @@ import type { AppBackendServiceName } from '#/env-service-secrets';
 import type { SecurityEventDeclaration } from '#/modules/activities/security-event-types';
 import type { StreamSignalDeclaration } from '#/modules/entities/stream/audiences';
 import type { ModuleNotifications } from '#/modules/notification/notification-sources';
-import type { YjsEditable } from '#/modules/yjs/operations/authorize-yjs-editor';
 import type { YjsMaterializer } from '#/modules/yjs/yjs-materializers';
 import type { EntityModel } from '#/tables';
 
@@ -91,15 +90,13 @@ export interface ProductModuleConfig {
   entityType: ProductEntityType;
   /** The update operation the relay saves each merged document through: it makes the description collaborative. */
   yjsMaterializer?: YjsMaterializer;
-  /** Refuses Yjs and API writes to the description of a row it closes, judged on the stored row before the write. */
-  yjsEditable?: YjsEditable;
   /** Makes the product a notification source; `{}` takes the table-derived defaults. */
   notifications?: ModuleNotifications;
 }
 
 /**
  * Shared module metadata plus backend-only capabilities.
- * A mutation handler, a demo filler or membership columns register through the owning module's function at load.
+ * A module reacts to another module's write through `onMutation`, called at load.
  */
 export interface BackendModule extends ModuleConfig {
   product?: ProductModuleConfig;

@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import { and, count, eq, exists, inArray, isNull, ne, notExists, notInArray, or, sql } from 'drizzle-orm';
+import { and, count, eq, exists, inArray, isNull, ne, notExists, notInArray, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { hierarchy } from 'shared';
 import type { ActorContext, DbContext, UserContext } from '#/core/context';
@@ -14,7 +14,6 @@ import { withOrganizationDefaults } from '#/modules/organization/helpers/select'
 import { type InsertOrganizationModel, organizationsTable } from '#/modules/organization/organization-db';
 import type { organizationListQuerySchema } from '#/modules/organization/organization-schema';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
-import { hasProvenEmail } from '#/modules/user/helpers/select';
 import { readableChannelsWhere } from '#/permissions/readable-rows';
 import { getIsoDate } from '#/utils/iso-date';
 import type { PageWindow } from '#/utils/list-page';
@@ -40,16 +39,16 @@ export const countOrganizationsByTenant = async (ctx: DbContext, { tenantId }: {
 };
 
 /**
- * Organizations that deleting `userIds` would leave with no admin and no other member with a proven address.
- * A deleted tenant's organizations are left out.
+ * The organizations whose every admin is among `userIds`, one row per such admin: deleting those users would leave
+ * each without an admin. A deleted tenant's organization is left out: the last-admin constraint exempts it too.
  */
-export const findOrganizationsHeldOnlyBy = async (ctx: DbContext, { userIds }: { userIds: string[] }) => {
+export const findOrganizationsLeftWithoutAdmin = async (ctx: DbContext, { userIds }: { userIds: string[] }) => {
   if (userIds.length === 0) return [];
   const adminRole = hierarchy.getMostPrivilegedRole('organization');
   const others = alias(membershipsTable, 'others');
 
   return ctx.var.db
-    .selectDistinct({ id: organizationsTable.id, tenantId: organizationsTable.tenantId })
+    .select({ id: organizationsTable.id, name: organizationsTable.name, userId: membershipsTable.userId })
     .from(organizationsTable)
     .innerJoin(tenantsTable, eq(tenantsTable.id, organizationsTable.tenantId))
     .innerJoin(
@@ -72,8 +71,8 @@ export const findOrganizationsHeldOnlyBy = async (ctx: DbContext, { userIds }: {
               and(
                 eq(others.channelType, 'organization'),
                 eq(others.channelId, organizationsTable.id),
+                eq(others.role, adminRole),
                 notInArray(others.userId, userIds),
-                or(eq(others.role, adminRole), hasProvenEmail(others.userId)),
               ),
             ),
         ),

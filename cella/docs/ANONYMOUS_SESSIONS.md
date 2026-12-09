@@ -25,7 +25,7 @@ The template ships one flow that mints an anonymous account, the demo ([Multi-te
 - `insertAnonymousUser(ctx, { id, name, slug })` inserts the `users` row under a placeholder address no email reaches, `<id>@anonymous.invalid`, and no `emails` row.
 - `startAnonymousSession(ctx, user, { expiresAt })` signs the browser in with the method `anonymous` until `expiresAt`, a week at most. An anonymous session always has an expiry: a demo's is its tenant's.
 
-Only a server flow calls these. Your flow decides the name, the expiry and what the account is a member of. `createDemo` (`tenants/operations/create-demo.ts`) is the worked example: one transaction builds the account, a tenant of kind `demo`, its organization and the membership, then the fillers the app registers with `registerDemoFiller` run.
+Only a server flow calls these. Your flow decides the name, the expiry and what the account is a member of. `createDemo` (`tenants/operations/create-demo.ts`) is the worked example: one transaction builds the account, a tenant of kind `demo`, its organization and the membership, then the app's `organization.created` handlers run.
 
 An LTI launch's first arrival is made with `insertAnonymousUser` too, beside an `lti` identity that signs it in again. It has no proven address either: the API serves it with `isAnonymous`, and the rule below refuses its embedded session, of method `lti`, as it refuses an anonymous one.
 
@@ -50,7 +50,9 @@ Lasting access never depends on the route layer: whatever the routes say, an acc
 
 ## Lifecycle and limits
 
-The session ends at its expiry or at its sign-out. A sign-out deletes the account at once, with an organization only it manages, as a demo's: nothing could sign it back in. Otherwise the account goes with the last tenant that held it (`removeDueTenants` removes the anonymous accounts a removed tenant leaves with no membership). An app's fixture account without an `emails` row follows the same rule.
+The session ends at its expiry or at its sign-out. A sign-out deletes the account at once: nothing could sign it back in. Otherwise the account goes with the last tenant that held it (`removeDueTenants` removes the anonymous accounts a removed tenant leaves with no membership). An app's fixture account without an `emails` row follows the same rule.
+
+Deleting an account never deletes an organization, and refuses while the account is an organization's last admin. A demo's sign-out first deletes the demo's organization as its admin would, and your `organization.deleted` handlers run. A flow of your own that makes its account an organization's admin ends that organization at the sign-out in the same way.
 
 Your flow limits its own minting: the demo has `appConfig.demo.perDay`, a per-address limiter and the bot check. Anonymous sessions and accounts without a membership together hold a tenth of the stream cap: throwaway accounts never crowd out a member's stream.
 

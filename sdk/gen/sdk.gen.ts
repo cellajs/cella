@@ -1186,12 +1186,12 @@ export const resendInvitationWithToken = <ThrowOnError extends boolean = true>(
 /**
  * Sign out
  *
- * Signs out the current user: the session is revoked (its row stays for the sessions list) and the cookie is cleared. A request that names the embedded session ends it and leaves the normal one, and the other way round. An anonymous session takes its account along, with an organization only that account manages.
+ * Signs out the current user: the session is revoked (its row stays for the sessions list) and the cookie is cleared. A request that names the embedded session ends it and leaves the normal one, and the other way round. An anonymous session takes its account along, and the demo organization it is the admin of.
  *
  * **POST /auth/sign-out** ·· [signOut](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/sign-out) ·· _auth · cella_
  *
  * @param {signOutData} options
- * @returns Possible status codes: 204, 401
+ * @returns Possible status codes: 204, 401, 409
  */
 export const signOut = <ThrowOnError extends boolean = true>(
   options?: Options<SignOutData, ThrowOnError>,
@@ -3002,7 +3002,7 @@ export const receiveMcpMessage = <ThrowOnError extends boolean = true>(
 /**
  * Delete self
  *
- * Deletes the current user. This also removes the user's memberships (cascade) and sets references to the user to null where applicable.
+ * Deletes the current user. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. No organization goes along: while the user is an organization's last admin the delete is refused, until another member is its admin or the organization is deleted.
  *
  * **DELETE /me** ·· [deleteMe](https://www.cellajs.com/docs/operations?operationTag=me#tag/me/DELETE/me) ·· _me · cella_
  *
@@ -4258,7 +4258,7 @@ export const countSystemInvitations = <ThrowOnError extends boolean = true>(
 /**
  * Delete users
  *
- * Deletes one or more users from the system based on a list of IDs. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. An ID that names no user, the acting admin's own account or another system admin's comes back in `refusedIds`, and that account stays.
+ * Deletes one or more users from the system based on a list of IDs. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. An ID that names no user, the acting admin's own account, another system admin's or an organization's last admin comes back in `refusedIds`, and that account stays.
  *
  * **POST /users:batch-delete** ·· [batchDeleteUsers](https://www.cellajs.com/docs/operations?operationTag=system#tag/system/POST/users:batch-delete) ·· _system · cella_
  *

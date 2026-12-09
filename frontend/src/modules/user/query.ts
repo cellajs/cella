@@ -1,5 +1,6 @@
 import { infiniteQueryOptions, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  type BatchDeleteUsersResponse,
   batchDeleteUsers,
   countSystemInvitations,
   getUser,
@@ -91,16 +92,14 @@ export const useUpdateUser = (userId: string) => {
 export const useUserDeleteMutation = () => {
   const listKey = keys.list.base;
 
-  return useMutation<void, ApiError, BaseUser[]>({
+  return useMutation<BatchDeleteUsersResponse, ApiError, BaseUser[]>({
     mutationKey: keys.delete,
-    mutationFn: async (users) => {
-      const ids = users.map(({ id }) => id);
-      await withStepUp(() => batchDeleteUsers({ body: { ids } }));
-    },
-    onSuccess: (_, users) => {
-      cacheRemove(listKey, users);
-      const ids = users.map(({ id }) => id);
-      removeDetailQueriesById(keys.detail.base, ids);
+    mutationFn: (users) => withStepUp(() => batchDeleteUsers({ body: { ids: users.map(({ id }) => id) } })),
+    onSuccess: ({ refusedIds }, users) => {
+      const deleted = users.filter(({ id }) => !refusedIds.includes(id));
+      cacheRemove(listKey, deleted);
+      const deletedIds = deleted.map(({ id }) => id);
+      removeDetailQueriesById(keys.detail.base, deletedIds);
     },
     onSettled: () => invalidateIfLastMutation(keys.all, listKey),
   });
