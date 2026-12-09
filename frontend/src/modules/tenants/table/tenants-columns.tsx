@@ -96,21 +96,25 @@ export const useColumns = () => {
           );
         }
         if (!findMembership(myMemberships?.results ?? [], org.id)) {
+          // A tenant that serves no one refuses the join.
+          const joinable = !!myMemberships && row.status === 'active';
           return (
             <span className="flex h-full items-center gap-2">
-              <EntityAvatar entity={org} className="size-8 max-sm:hidden" />
+              <EntityAvatar entity={org} className={cn('size-8', joinable && 'max-sm:hidden')} />
               <span className="truncate max-sm:sr-only">{org.name || '-'}</span>
-              <Button
-                variant="cell"
-                size="cell"
-                className="w-auto shrink-0"
-                tabIndex={tabIndex}
-                loading={join.isPending && join.variables.body.organizationId === org.id}
-                onClick={() => join.mutate({ body: { organizationId: org.id } })}
-              >
-                <UserRoundPlusIcon className="size-4" />
-                <CellLabel className="max-sm:sr-only">{t('c:join')}</CellLabel>
-              </Button>
+              {joinable && (
+                <Button
+                  variant="cell"
+                  size="cell"
+                  className="w-auto shrink-0"
+                  tabIndex={tabIndex}
+                  loading={join.isPending && join.variables.body.organizationId === org.id}
+                  onClick={() => join.mutate({ body: { organizationId: org.id } })}
+                >
+                  <UserRoundPlusIcon className="size-4" />
+                  <CellLabel className="max-sm:sr-only">{t('c:join')}</CellLabel>
+                </Button>
+              )}
             </span>
           );
         }

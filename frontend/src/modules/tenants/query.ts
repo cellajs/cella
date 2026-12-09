@@ -40,7 +40,7 @@ const tenantQueryKeys = {
 };
 
 /** Kinds as `csvQuerySchema` reads them; an empty list sends nothing and the API lists its default kinds. */
-export const tenantKindsParam = (kinds: TenantKind[] = []) => (kinds.length ? kinds.join(',') : undefined);
+const tenantKindsParam = (kinds: TenantKind[] = []) => (kinds.length ? kinds.join(',') : undefined);
 
 export const tenantsListQueryOptions = (params: TenantFilters & { limit?: number }) => {
   const {

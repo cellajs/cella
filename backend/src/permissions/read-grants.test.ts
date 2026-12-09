@@ -356,7 +356,6 @@ const deepEngineReadableIds = (scenario: DeepScenario, deepHierarchy: EntityHier
   return readable;
 };
 
-/** Deep chains exercise the grants, not the admin bypass. */
 const deepSqlReadableIds = async (scenario: DeepScenario, deepHierarchy: EntityHierarchy): Promise<Set<string>> => {
   const entityType = scenario.entityType ?? deepItem;
   const grants = readGrantsOf(scenario.policies, { bindings: scenario.memberships }, entityType, rootId, { hierarchy: deepHierarchy });

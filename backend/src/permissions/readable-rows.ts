@@ -61,7 +61,8 @@ export const readableChannelsWhere = (ctx: ReadContext, table: ChannelTable): SQ
   const { tenantId } = ctx.var;
   // A route in a tenant reads only that tenant's rows, like `getValidChannel`; a list across tenants has no tenant.
   const inTenant = tenantId ? eq(table.tenantId, tenantId) : undefined;
-  return and(inTenant, channelGrantsWhere(channelReadGrants(accessFrom(ctx), channelType), table, channelType, ctx.var.actor?.id)) ?? sql`true`;
+  const granted = channelGrantsWhere(channelReadGrants(accessFrom(ctx), channelType), table, channelType, ctx.var.actor?.id);
+  return and(inTenant, granted) ?? granted;
 };
 
 /**

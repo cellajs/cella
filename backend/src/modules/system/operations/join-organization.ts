@@ -3,17 +3,18 @@ import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { extractPgError } from '#/lib/error';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
-import { findMembershipsByUserIdsAndChannel, updateMembershipRole } from '#/modules/memberships/memberships-queries';
+import { lockMembershipsOfUsers, updateMembershipRole } from '#/modules/memberships/memberships-queries';
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
 import { hasFreeSeats } from '#/modules/memberships/operations/organization-seats';
 import { findOrganizationById } from '#/modules/organization/organization-queries';
 import { loadTenant } from '#/modules/tenants/load-tenant';
+import { tenantRefusal } from '#/modules/tenants/tenant-serving';
 import { log } from '#/utils/logger';
 
 /**
  * Makes the caller a member of the organization at its most privileged role; a lower or brought-along one is raised.
  * @returns The caller's membership, unchanged when it already holds that role directly.
- * @throws AppError 404 `not_found` for an organization or tenant that does not exist.
+ * @throws AppError 404 `not_found` for an organization that does not exist or whose tenant serves no one.
  * @throws AppError 403 `restrict_by_org` when a new membership finds no free seat in the tenant.
  */
 export async function joinOrganizationOp(ctx: { var: Pick<UserContext['var'], 'db' | 'user'> }, organizationId: string) {
@@ -21,14 +22,15 @@ export async function joinOrganizationOp(ctx: { var: Pick<UserContext['var'], 'd
 
   const organization = await findOrganizationById(ctx, { id: organizationId });
   const tenant = organization && (await loadTenant(organization.tenantId));
-  if (!organization || !tenant) throw new AppError(404, 'not_found', 'warn', { entityType: 'organization' });
+  if (!organization || !tenant || tenantRefusal(tenant)) throw new AppError(404, 'not_found', 'warn', { entityType: 'organization' });
 
   const role = hierarchy.getMostPrivilegedRole('organization');
 
   const join = () =>
     db.transaction(async (tx) => {
       const txCtx = { var: { db: tx } };
-      const [held] = await findMembershipsByUserIdsAndChannel(txCtx, { userIds: [user.id], channelId: organization.id });
+      const locked = await lockMembershipsOfUsers(txCtx, { userIds: [user.id], organizationId: organization.id });
+      const held = locked.find(({ channelId }) => channelId === organization.id);
       if (held?.role === role && !held.broughtAlong) return held;
       // A brought-along membership would end with the membership below that brought it along.
       if (held) {

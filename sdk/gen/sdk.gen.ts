@@ -4366,7 +4366,7 @@ export const sendNewsletter = <ThrowOnError extends boolean = true>(
 /**
  * Join organization
  *
- * Makes the caller a member of the organization at its most privileged role. A system admin then works in it as any member does, until they leave. A membership the caller holds at a lower role, or one a channel below brought along, is raised to that role; one that holds it already is answered unchanged. A new membership takes a seat of the tenant's member limit: a tenant without a free seat answers 403.
+ * Makes the caller a member of the organization at its most privileged role. A system admin then works in it as any member does, until they leave. A membership the caller holds at a lower role, or one a channel below brought along, is raised to that role; one that holds it already is answered unchanged. A new membership takes a seat of the tenant's member limit: a tenant without a free seat answers 403, and one that is suspended, deleted or expired answers 404.
  *
  * **POST /system:join-organization** ·· [joinOrganization](https://www.cellajs.com/docs/operations?operationTag=system#tag/system/POST/system:join-organization) ·· _system · cella_
  *
