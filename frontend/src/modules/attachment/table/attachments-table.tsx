@@ -46,7 +46,7 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
 
   const { q, orderBy } = search;
 
-  const [columns, setColumns] = useColumnVisibility(useColumns(channel));
+  const [columns, setColumns] = useColumnVisibility(useColumns());
   const { sortColumns, setSortColumns: onSortColumnsChange } = useSortColumns(orderBy, setSearch);
 
   // The default view reads the canonical query, which the background fill prefetches.
