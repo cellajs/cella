@@ -1,25 +1,24 @@
-import { foreignKey, index, primaryKey, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
+import { foreignKey, index, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import type { UserId } from '#/db/utils/ids';
-import { isoTimestampWithoutZone } from '#/db/utils/timestamp-columns';
+import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import { usersTable } from '#/modules/user/user-db';
 
-/** Per-user seen marks inside the seen window (`seenWindowMs`); partitioned, excluded from CDC and without RLS. */
+/** Per-user seen marks inside the seen window (`seenWindowMs`); excluded from CDC and without RLS. */
 export const seenByTable = snakeCase.table(
   'seen_by',
   {
-    id: uuid().notNull().$defaultFn(generateId),
+    id: uuid().primaryKey().$defaultFn(generateId),
     userId: uuid().notNull().$type<UserId>(),
     productId: uuid().notNull(),
     productType: varchar({ enum: appConfig.productEntityTypes }).notNull(),
-    createdAt: isoTimestampWithoutZone().defaultNow().notNull(),
+    createdAt: isoTimestamp().defaultNow().notNull(),
   },
   (table) => [
-    // Composite PK required for partitioning by created_at
-    primaryKey({ columns: [table.id, table.createdAt] }),
-    // Partitioning prevents a unique user/product index: `insertSeenBy` keeps one row per user and product itself.
+    // Not unique: `insertSeenBy` keeps one row per user and product under a lock.
     index('seen_by_user_product_index').on(table.userId, table.productId),
+    index('seen_by_created_at_index').on(table.createdAt),
     foreignKey({ columns: [table.userId], foreignColumns: [usersTable.id] }).onDelete('cascade'),
   ],
 );

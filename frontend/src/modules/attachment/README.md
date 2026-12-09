@@ -59,7 +59,7 @@ The backend enforces everything:
 
 A presigned URL serves a raster image, audio, video or a PDF inline as the type the row declares and any other file as a download. An uploaded page never renders on the bucket's host. It works for two hours. It outlives a member's removal or the file's deletion by two hours at most.
 
-A deleted attachment keeps its files for the deleted-items period. When the row goes, removed by the retention procedure or with its channel or organization, the deletion queue's job deletes its files, and for an organization everything under its prefix ([Data lifecycle](../../../../cella/docs/ARCHITECTURE.md#data-lifecycle)). The buckets keep deleted objects recoverable until their noncurrent versions expire.
+A deleted attachment keeps its files for the deleted-items period. When the row goes, removed by the nightly retention job or with its channel or organization, the deletion queue's job deletes its files, and for an organization everything under its prefix ([Data lifecycle](../../../../cella/docs/ARCHITECTURE.md#data-lifecycle)). The buckets keep deleted objects recoverable until their noncurrent versions expire.
 
 The frontend gates upload (an unconditional `can.attachment.create`, on a channel in `attachmentUploadTargets`), inline rename and description edits (`update`; without it the sheet opens read-only) and row and bulk delete (`delete`, resolved per row).
 

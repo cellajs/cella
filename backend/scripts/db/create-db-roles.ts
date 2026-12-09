@@ -33,7 +33,7 @@ IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'yjs_role') THEN
   RAISE NOTICE 'Created role yjs_role';
 END IF;
 
--- admin_role: Migrations, seeds, system admin, CDC worker.
+-- admin_role: Migrations, seeds, system admin, CDC.
 -- Needs REPLICATION (for the CDC slot). It bypasses RLS as the owner of every RLS table (RLS is
 -- enabled, never forced), so BYPASSRLS is deliberately not requested: managed providers such as
 -- Scaleway cannot grant it and dev should mirror that shape.

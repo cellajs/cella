@@ -26,7 +26,7 @@ export const notificationRoutes = createXRoutes(['notifications', 'cella'], {
     description:
       'Returns the current user notification inbox, newest first, with the unread count. ' +
       'Ambient posts are not included: those are covered by unseen counts. ' +
-      'Rows older than the retention window are removed with their partition.',
+      'Rows older than the retention window are removed nightly.',
     request: { query: notificationListQuerySchema },
     responses: { 200: json('Notifications and unread count', notificationListResponseSchema) },
   }),

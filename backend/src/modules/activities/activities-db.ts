@@ -1,9 +1,9 @@
-import { index, jsonb, primaryKey, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
+import { index, jsonb, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
 import { activityActions, appConfig, type TrackedEventType } from 'shared';
 import { activityChannelColumns } from '#/db/utils/channel-relation-columns';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
 import type { ActorId } from '#/db/utils/ids';
-import { isoTimestampWithoutZone } from '#/db/utils/timestamp-columns';
+import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import type { ActivityContext, ActivityDetails } from '#/modules/activities/activity-messages';
 import type { SecurityEventType } from '#/modules/activities/security-event-types';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
@@ -23,11 +23,11 @@ export type ActivityKind = (typeof activityKinds)[number];
 export type ActivityOutcome = (typeof activityOutcomes)[number];
 export type ProofType = (typeof proofTypes)[number];
 
-/** Append-only history in weekly partitions, without foreign keys; LSN-derived ids make a WAL replay idempotent. */
+/** Append-only history without foreign keys; LSN-derived ids make a WAL replay idempotent. */
 export const activitiesTable = snakeCase.table(
   'activities',
   {
-    id: varchar({ length: maxLength.id }).notNull(),
+    id: varchar({ length: maxLength.id }).primaryKey(),
     tenantId: varchar({ length: tenantIdLength }),
     /** A user or a service account: the actor of the write's context, else the row's writer column, else null. */
     actorId: uuid().$type<ActorId>(),
@@ -39,7 +39,7 @@ export const activitiesTable = snakeCase.table(
     type: varchar().$type<TrackedEventType | SecurityEventType>().notNull(),
     subjectId: varchar({ length: maxLength.id }),
     ...activityChannelColumns(),
-    createdAt: isoTimestampWithoutZone().defaultNow().notNull(),
+    createdAt: isoTimestamp().defaultNow().notNull(),
     changedFields: jsonb().$type<string[]>(),
     stx: jsonb().$type<StxBase>(),
     // The defaults mark rows recorded before these columns: CDC sets each of the three.
@@ -60,8 +60,6 @@ export const activitiesTable = snakeCase.table(
     details: jsonb().$type<ActivityDetails>(),
   },
   (table) => [
-    // Composite PK required for range partitioning by created_at
-    primaryKey({ columns: [table.id, table.createdAt] }),
     index('activities_created_at_index').on(table.createdAt.desc()),
     // Composite index for cursor-based scans
     index('activities_org_id_index').on(table.organizationId, table.id),

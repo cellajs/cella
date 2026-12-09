@@ -397,7 +397,7 @@ const rlsSuiteReady = await (async () => {
 
     await setupTestData();
 
-    // seen_by is partitioned and may be absent in a minimal test DB.
+    // seen_by may be absent in a minimal test DB.
     seenByAvailable = await tableExists('seen_by');
   });
 
@@ -462,7 +462,6 @@ const rlsSuiteReady = await (async () => {
     it('drops the count once the entity is marked seen', async () => {
       if (!rolesAvailable || !requiredTablesAvailable || !seenByAvailable || !trackedFixture) return;
       const seenId = '00000000-0000-4000-a000-0000000000a1';
-      // `seen_by` is partitioned by `created_at`, so no unique arbiter on `(user_id, product_id)`.
       await adminDb.execute(sql`
         INSERT INTO seen_by (id, user_id, product_id, product_type, created_at)
         VALUES (${seenId}, ${TEST_USER_A}, ${trackedFixture.rowId}, ${trackedType}, NOW())
@@ -845,7 +844,7 @@ const rlsSuiteReady = await (async () => {
       await adminDb.execute(sql`UPDATE organizations SET name = 'RLS Org A' WHERE id = ${TEST_ORG_A}`);
     });
 
-    // One case per rule kind of `columnRulesByTable`; the migration's verify block asserts each table's trigger exists.
+    // One case per rule kind of `columnRulesByTable`; the release verify asserts each table's trigger exists.
     describe('column rules outside the entity hierarchy', () => {
       const sessionId = randomUUID();
       const refused = (statement: string) => expect(unwrapDrizzle(adminDb.execute(sql.raw(statement)))).rejects.toThrow(/immutable/i);

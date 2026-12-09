@@ -5,7 +5,6 @@ import {
   copyRules,
   expiryRules,
   expiryTableOf,
-  partitionConfigs,
   sweepRules,
   tenantPeriods,
   tombstonePeriod,
@@ -33,15 +32,6 @@ const everyHours = (job: string, cron: string): number => {
     if (isNumber(hour)) return 24;
   }
   throw new Error(`retention: the cron "${cron}" of job "${job}" is neither hourly nor daily`);
-};
-
-const unitDays: Record<string, number> = { day: 1, week: 7, month: 31 };
-
-/** A partition interval in days, a month as 31. @throws On an interval in another unit. */
-const intervalDays = (interval: string): number => {
-  const match = /^(\d+) (day|week|month)s?$/.exec(interval);
-  if (!match) throw new Error(`retention: partition interval "${interval}" is not in days, weeks or months`);
-  return Number(match[1]) * unitDays[match[2]];
 };
 
 /**
@@ -85,9 +75,6 @@ export function describeRetention(): RetentionSchedule {
   });
 
   const records: RetentionRecord[] = [
-    ...partitionConfigs.flatMap(({ name, what, interval, period, anchor }) =>
-      period ? [{ table: name, what, ...rule(period, anchor, 'retention'), granularityDays: intervalDays(interval) }] : [],
-    ),
     ...expiryRules.map((expiry) => ({ table: expiryTableOf(expiry), what: expiry.what, ...rule(expiry.period, expiry.anchor, 'retention') })),
     ...sweepRules.map(({ table, what, period, anchor, cap }) => ({
       table,

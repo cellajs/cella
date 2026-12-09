@@ -142,7 +142,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     },
     summary: 'Delete attachments',
     description:
-      'Deletes one or more attachments by ID. Their stored files are kept for the deleted-items period, then deleted when the retention procedure removes the rows.',
+      'Deletes one or more attachments by ID. Their stored files are kept for the deleted-items period, then deleted when the nightly retention job removes the rows.',
     request: { params: tenantOrgParamSchema, body: jsonBody(idsWithStxBodySchema(), mockDeleteAttachmentsBody()) },
     responses: { 200: json('Success', batchResponseSchema()) },
   }),

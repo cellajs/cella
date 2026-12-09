@@ -1,4 +1,4 @@
-import { eq, inArray, sql } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { appConfig, type YjsDocRef } from 'shared';
 import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
@@ -7,6 +7,7 @@ import { deleteStoredObjects, deleteStoredPrefix } from '#/lib/object-storage';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { deletedStorageTable } from '#/modules/entities/deleted-storage-db';
 import { clearDeletedStorage } from '#/modules/entities/operations/clear-deleted-storage';
+import { runRetention } from '#/modules/entities/operations/run-retention';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { yjsDocumentsTable } from '#/modules/yjs/yjs-db';
 import { getIsoDate } from '#/utils/iso-date';
@@ -72,7 +73,7 @@ describe('Deleted storage', async () => {
     const scope: YjsDocRef = { entityType: 'attachment', entityId: dropped, tenantId: tenant.tenantId, organizationId: tenant.organization.id };
     await db.insert(yjsDocumentsTable).values({ ...scope, state: Buffer.from(new Uint8Array()) });
 
-    await db.execute(sql`CALL apply_retention()`);
+    await runRetention();
     await db.delete(attachmentsTable).where(eq(attachmentsTable.id, dropped));
     await clearDeletedStorage();
 

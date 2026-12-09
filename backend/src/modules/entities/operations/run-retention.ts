@@ -1,12 +1,18 @@
 import { sql } from 'drizzle-orm';
 import { getAdminDb } from '#/db/db';
-import { env } from '#/env';
+import { retentionBatches } from '#/db/retention-batches';
+import { appRetentionSteps } from '#/db/retention-steps.app';
 
 /**
- * Runs `apply_retention()` over the admin connection: only the table owner may create and drop partitions.
- * @throws When `DATABASE_ADMIN_URL` is not set: the jobs health shows a failed run.
+ * Runs the app's retention steps, then repeats each batch statement until it touches no row: a failed run keeps the
+ * batches it committed. The admin connection reads and deletes past RLS.
+ * @throws When `DATABASE_ADMIN_URL` is not set or a statement fails: the jobs health shows a failed run.
  */
 export async function runRetention(): Promise<void> {
-  if (!env.DATABASE_ADMIN_URL) throw new Error('retention: DATABASE_ADMIN_URL is not set, apply_retention() did not run');
-  await getAdminDb('retention').execute(sql`CALL public.apply_retention()`);
+  const db = getAdminDb('retention');
+  for (const step of appRetentionSteps) await db.execute(sql.raw(step.sql));
+  for (const statement of retentionBatches) {
+    let touched = 1;
+    while (touched > 0) touched = (await db.execute<never>(sql.raw(statement))).rowCount ?? 0;
+  }
 }

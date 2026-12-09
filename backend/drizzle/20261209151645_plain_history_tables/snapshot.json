@@ -1,0 +1,264 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d1906e6e-b8a8-42af-b645-04dc4b30ddf3",
+  "prevIds": [
+    "d06b4888-25be-45d9-8e09-5eeb49e16d45"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_pk",
+      "statementTarget": [
+        "table",
+        "public",
+        "activities"
+      ],
+      "writes": [
+        "s|pk|public.activities"
+      ],
+      "reads": [
+        "n|tbl|public.activities",
+        "n|sch|public",
+        "n|col|public.activities.id"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.activities.created_at.id"
+      ],
+      "sqlHash": "60e59486541b319c"
+    },
+    {
+      "statementType": "alter_pk",
+      "statementTarget": [
+        "table",
+        "public",
+        "seen_by"
+      ],
+      "writes": [
+        "s|pk|public.seen_by"
+      ],
+      "reads": [
+        "n|tbl|public.seen_by",
+        "n|sch|public",
+        "n|col|public.seen_by.id"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.seen_by.created_at.id"
+      ],
+      "sqlHash": "221f8f14529a3b2a"
+    },
+    {
+      "statementType": "alter_pk",
+      "statementTarget": [
+        "table",
+        "public",
+        "notifications"
+      ],
+      "writes": [
+        "s|pk|public.notifications"
+      ],
+      "reads": [
+        "n|tbl|public.notifications",
+        "n|sch|public",
+        "n|col|public.notifications.id"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.notifications.created_at.id"
+      ],
+      "sqlHash": "7a532179cfa16c6b"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "activities",
+        "created_at"
+      ],
+      "writes": [
+        "s|colprop|public.activities.created_at.type",
+        "s|colprop|public.activities.created_at.default"
+      ],
+      "reads": [
+        "n|tbl|public.activities",
+        "n|sch|public",
+        "n|col|public.activities.created_at"
+      ],
+      "sqlHash": "cbdadfb446952317"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "seen_by",
+        "created_at"
+      ],
+      "writes": [
+        "s|colprop|public.seen_by.created_at.type",
+        "s|colprop|public.seen_by.created_at.default"
+      ],
+      "reads": [
+        "n|tbl|public.seen_by",
+        "n|sch|public",
+        "n|col|public.seen_by.created_at"
+      ],
+      "sqlHash": "07dbac8157f3ecbc"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "notifications",
+        "created_at"
+      ],
+      "writes": [
+        "s|colprop|public.notifications.created_at.type",
+        "s|colprop|public.notifications.created_at.default"
+      ],
+      "reads": [
+        "n|tbl|public.notifications",
+        "n|sch|public",
+        "n|col|public.notifications.created_at"
+      ],
+      "sqlHash": "019b09435525091a"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "notifications",
+        "notifications_created_at_index"
+      ],
+      "writes": [
+        "s|idx|public.notifications_created_at_index",
+        "n|idx|public.notifications_created_at_index",
+        "e|idx|public.notifications_created_at_index",
+        "n|rel|public.notifications_created_at_index"
+      ],
+      "reads": [
+        "n|tbl|public.notifications",
+        "n|sch|public",
+        "n|col|public.notifications.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "seen_by",
+        "seen_by_created_at_index"
+      ],
+      "writes": [
+        "s|idx|public.seen_by_created_at_index",
+        "n|idx|public.seen_by_created_at_index",
+        "e|idx|public.seen_by_created_at_index",
+        "n|rel|public.seen_by_created_at_index"
+      ],
+      "reads": [
+        "n|tbl|public.seen_by",
+        "n|sch|public",
+        "n|col|public.seen_by.created_at"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notifications",
+        "name": "notifications_created_at_index",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "seen_by",
+        "name": "seen_by_created_at_index",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"activities\",\"created_at\"]",
+      "set": {
+        "type": "timestamp with time zone"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"seen_by\",\"created_at\"]",
+      "set": {
+        "type": "timestamp with time zone"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"notifications\",\"created_at\"]",
+      "set": {
+        "type": "timestamp with time zone"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "pks\u0000[\"public\",\"activities\",\"activities_pkey\"]",
+      "set": {
+        "columns": [
+          "id"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "pks\u0000[\"public\",\"seen_by\",\"seen_by_pkey\"]",
+      "set": {
+        "columns": [
+          "id"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "pks\u0000[\"public\",\"notifications\",\"notifications_pkey\"]",
+      "set": {
+        "columns": [
+          "id"
+        ]
+      }
+    }
+  ]
+}
