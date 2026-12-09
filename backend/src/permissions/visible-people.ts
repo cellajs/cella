@@ -1,6 +1,6 @@
 import { inArray, or, type SQL, sql } from 'drizzle-orm';
 import { type Access, type ChannelEntityType, type ChannelIdColumns, checkAccess, peopleToCheck, readGrants } from 'shared';
-import type { ActorBinding, DbContext } from '#/core/context';
+import type { ActorBinding, DbContext, UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { usersTable } from '#/modules/user/user-db';
@@ -17,11 +17,17 @@ export const readableMembershipsWhere = (access: Access<ActorBinding>, organizat
   return or(...clauses) ?? sql`false`;
 };
 
-/**
- * The caller (`userId`) and the people holding a membership row the caller may read, in one semi-join.
- * A system admin's access reads only its bound organizations; the user routes skip this filter for a system admin.
- */
-export const visibleUsersWhere = (ctx: DbContext, { access, userId }: { access: Access<ActorBinding>; userId: string }): SQL => {
+/** Everyone, or the reader (`userId`) and the people holding a membership row its access may read. */
+export type VisibleTo = 'everyone' | { access: Access<ActorBinding>; userId: string };
+
+/** The people the caller sees: everyone for a system admin, whose access reads only its bound organizations. */
+export const peopleVisibleTo = (ctx: UserContext): VisibleTo =>
+  ctx.var.isSystemAdmin ? 'everyone' : { access: accessFrom(ctx), userId: ctx.var.user.id };
+
+/** The people `visibleTo` names, in one semi-join; no condition for `everyone`. */
+export const visibleUsersWhere = (ctx: DbContext, visibleTo: VisibleTo): SQL | undefined => {
+  if (visibleTo === 'everyone') return undefined;
+  const { access, userId } = visibleTo;
   const readable = ctx.var.db.select({ userId: membershipsTable.userId }).from(membershipsTable).where(readableMembershipsWhere(access));
   return inArray(usersTable.id, sql`(${readable} union select ${userId}::uuid)`);
 };
