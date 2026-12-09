@@ -5,23 +5,22 @@ import { Spinner } from '~/modules/common/spinner';
 import { buttonVariants } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
-interface TagExpandLinkProps extends Pick<LinkProps, 'to' | 'search' | 'hash'> {
+interface TagExpandLinkProps extends Pick<LinkProps, 'to' | 'search'> {
   isOpen: boolean;
   /** Joins the accessible name, since every section repeats the same text. */
   tagName: string;
   loading?: boolean;
-  onClick?: () => void;
 }
 
 /** The chevron rotates in place when the section toggles, to animate the turn. */
-export function TagExpandLink({ isOpen, tagName, loading, to, search, hash, onClick }: TagExpandLinkProps) {
+export function TagExpandLink({ isOpen, tagName, loading, to, search }: TagExpandLinkProps) {
   const { t } = useTranslation();
   const text = isOpen ? t('c:hide_details') : t('c:show_details');
 
   return (
     <div className="flex justify-center">
       <Link
-        {...{ to, search, hash, onClick }}
+        {...{ to, search }}
         replace
         draggable={false}
         resetScroll={false}

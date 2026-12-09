@@ -1,7 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { scrollToSectionById } from '~/hooks/scroll-spy-store';
 import { useScrollSpy } from '~/hooks/use-scroll-spy';
 import { DocsPageHeader } from '~/modules/docs/docs-page-header';
 import { schemasByTagQueryOptions, schemasQueryOptions, schemaTagsQueryOptions } from '~/modules/docs/query';
@@ -51,16 +50,7 @@ export function SchemasPage() {
               details={<TagSchemasList schemas={schemas} />}
             >
               <TagSchemasTable tagName={tag.name} {...{ schemas, tagKinds }} />
-              <TagExpandLink
-                isOpen={isOpen}
-                to="."
-                search={(prev) => ({ ...prev, schemaTag: isOpen ? undefined : tag.name })}
-                hash={isOpen ? undefined : `tag/${tag.name}`}
-                tagName={tag.name}
-                onClick={() => {
-                  if (!isOpen) scrollToSectionById(`tag/${tag.name}`);
-                }}
-              />
+              <TagExpandLink isOpen={isOpen} to="." search={(prev) => ({ ...prev, schemaTag: isOpen ? undefined : tag.name })} tagName={tag.name} />
             </TagSectionCard>
           );
         })}
