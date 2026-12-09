@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.52.0](https://github.com/cellajs/cella/compare/0.51.0...0.52.0) (2026-12-09)
+
+
+### ⚠ BREAKING CHANGES
+
+* history tables are plain, and retention and the release verify run in TypeScript ([#2021](https://github.com/cellajs/cella/issues/2021))
+* a release accepts the TEMP a provider gives the relay login ([#2025](https://github.com/cellajs/cella/issues/2025))
+* props fold into the interface they belong to, and a nested channel requires its menu parent membership ([#2018](https://github.com/cellajs/cella/issues/2018))
+
+### 🐞 Bug fixes
+
+* a release accepts the TEMP a provider gives the relay login ([#2025](https://github.com/cellajs/cella/issues/2025)) ([b281678](https://github.com/cellajs/cella/commit/b281678c58c165f519ffc1a0e60c48bf34bd4996))
+
+
+### 🔧 Small improvements
+
+* **backend:** simpler backend scripts, and a mismatched Yjs key pair stops the boot ([#2019](https://github.com/cellajs/cella/issues/2019)) ([234ca05](https://github.com/cellajs/cella/commit/234ca052768c5eb50d4a6d26c5e5b49acdd6b4ba))
+* history tables are plain, and retention and the release verify run in TypeScript ([#2021](https://github.com/cellajs/cella/issues/2021)) ([8dea029](https://github.com/cellajs/cella/commit/8dea0292e405cd6991991687abaf74a15e8f1efc))
+* props fold into the interface they belong to, and a nested channel requires its menu parent membership ([#2018](https://github.com/cellajs/cella/issues/2018)) ([009a620](https://github.com/cellajs/cella/commit/009a62094a02ea52d46f233ddce92398de634365))
+
+
+### 🏗️ Build & deps
+
+* a pull request that changes access needs no access-change label ([#2022](https://github.com/cellajs/cella/issues/2022)) ([42128a1](https://github.com/cellajs/cella/commit/42128a133e573671d8c82d5c0115a2b8b571537b))
+
 ## [0.51.0](https://github.com/cellajs/cella/compare/0.50.0...0.51.0) (2026-12-09)
 
 
