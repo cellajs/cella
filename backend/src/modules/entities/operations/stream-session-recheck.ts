@@ -1,6 +1,6 @@
 import { baseDb } from '#/db/db';
 import { admitUserMemberships, sessionMemberships } from '#/middlewares/guard/admitted-bindings';
-import { findSessionStates, findSystemPowerHolders, sessionRefusal } from '#/modules/auth/core';
+import { findSessionStates, sessionRefusal } from '#/modules/auth/core';
 import type { StreamSubscriber } from '#/modules/entities/helpers/send-to-stream';
 import { closeStreams, type EndingReason } from '#/modules/entities/helpers/session-streams';
 import { streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
@@ -19,23 +19,18 @@ let rechecking = false;
 type SessionState = Awaited<ReturnType<typeof findSessionStates>>[number];
 type HeldMembership = Awaited<ReturnType<typeof findMembershipsByUserIds>>[number];
 
-/** Why the session or system power ends a stream, or null while both still match what the stream connected with. */
-function staleSessionReason(subscriber: StreamSubscriber, session: SessionState | undefined, systemAdmins: Set<string>): EndingReason | null {
+/** Why the session ends a stream, or null while it still holds. */
+function staleSessionReason(session: SessionState | undefined): EndingReason | null {
   if (!session) return 'session_deleted';
   // A revoked row carries its reason (`sessions_revocation_reason_check`); an expired one carries none.
   const refusal = sessionRefusal(session);
-  if (refusal) return session.revocationReason ?? refusal;
-  // The stream reads as system admin while the user holds system power and it connected from an allowed address.
-  if (subscriber.isSystemAdmin !== (subscriber.systemAccessAllowed && systemAdmins.has(subscriber.userId))) {
-    return subscriber.isSystemAdmin ? 'system_role_removed' : 'system_role_granted';
-  }
-  return null;
+  return refusal ? (session.revocationReason ?? refusal) : null;
 }
 
 /** The memberships the stream's session acts with now, admitted as `userGuard` admits a request's. */
 async function admittedMemberships(subscriber: StreamSubscriber, session: SessionState, held: HeldMembership[]) {
   const person = { id: subscriber.userId, authMethod: session.authMethod, connectionId: session.connectionId };
-  return admitUserMemberships(dbCtx, { person, isSystemAdmin: subscriber.isSystemAdmin }, sessionMemberships(held, session));
+  return admitUserMemberships(dbCtx, person, sessionMemberships(held, session));
 }
 
 const sameIds = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((id) => b.has(id));
@@ -63,7 +58,7 @@ export async function membershipsChangedSince(subscriber: StreamSubscriber, conn
 }
 
 /**
- * Closes each open stream that its session, system power or admitted organizations no longer allow.
+ * Closes each open stream that its session or admitted organizations no longer allow.
  * A revoke closes only registered streams: the recheck closes a stream whose session was revoked before registering.
  */
 export async function recheckStreamSessions(): Promise<void> {
@@ -72,19 +67,13 @@ export async function recheckStreamSessions(): Promise<void> {
 
   const sessions = await findSessionStates(dbCtx, { ids: [...new Set(subscribers.map((subscriber) => subscriber.sessionId))] });
 
-  const adminIds = [
-    ...new Set(subscribers.filter((subscriber) => subscriber.isSystemAdmin || subscriber.systemAccessAllowed).map(({ userId }) => userId)),
-  ];
-  const admins = adminIds.length === 0 ? [] : await findSystemPowerHolders(dbCtx, { userIds: adminIds });
-
   const sessionsById = new Map(sessions.map((session) => [session.id, session]));
-  const systemAdmins = new Set(admins.map(({ userId }) => userId));
 
   const stale: { subscriber: StreamSubscriber; reason: EndingReason }[] = [];
   const live: { subscriber: StreamSubscriber; session: SessionState }[] = [];
   for (const subscriber of subscribers) {
     const session = sessionsById.get(subscriber.sessionId);
-    const reason = staleSessionReason(subscriber, session, systemAdmins);
+    const reason = staleSessionReason(session);
     if (reason) stale.push({ subscriber, reason });
     else if (session) live.push({ subscriber, session });
   }

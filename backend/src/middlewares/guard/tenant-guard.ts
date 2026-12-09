@@ -3,17 +3,15 @@ import type { Actor, Env } from '#/core/context';
 import { xMiddleware } from '#/core/x-middleware';
 import { admissionRefusal } from '#/middlewares/guard/admitted-bindings';
 import { routeTarget } from '#/middlewares/guard/route-target';
-import { stepUpRequired } from '#/modules/auth/core';
 import { holdsMembershipInTenant } from '#/modules/memberships/memberships-queries';
 import { countOrganizationsByTenant } from '#/modules/organization/organization-queries';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRefusalError } from '#/modules/tenants/tenant-serving';
 import type { TenantModel } from '#/modules/tenants/tenants-db';
 
-/** An unbound foothold: a system admin's, or the creator's until the first organization makes them its admin. */
+/** An unbound foothold: the creator's, until the first organization makes them its admin. */
 const holdsUnboundFoothold = async (ctx: Context<Env>, actor: Actor, tenant: TenantModel): Promise<boolean> => {
   if (actor.kind === 'service_account') return false;
-  if (ctx.var.isSystemAdmin) return true;
   // An embedded session acts only in its connection's tenant, which has an organization.
   if (tenant.createdBy !== actor.id || actor.authMethod === 'lti') return false;
   return (await countOrganizationsByTenant(ctx, { tenantId: tenant.id })) === 0;
@@ -35,8 +33,7 @@ export const tenantGuard = xMiddleware(
     requires: ['actor'],
     provides: ['tenant'],
     name: 'Tenant',
-    description:
-      "Requires membership in this tenant. System admins also pass, on a write with a second factor proven in the last 10 minutes, and so does the tenant's creator until it has an organization.",
+    description: "Requires membership in this tenant. The tenant's creator also passes until it has an organization.",
   },
   async (ctx, next) => {
     const { tenantId } = routeTarget(ctx);
@@ -47,17 +44,15 @@ export const tenantGuard = xMiddleware(
     const serviceOfOtherTenant = actor.kind === 'service_account' && actor.tenantId !== tenantId;
     if (serviceOfOtherTenant) throw tenantRefusalError();
 
-    const notYours = () => (ctx.var.withheldSystemRole ? stepUpRequired(ctx.var.withheldSystemRole) : tenantRefusalError());
     const tenant = await loadTenant(tenantId);
-    if (!tenant) throw notYours();
+    if (!tenant) throw tenantRefusalError();
 
     const bound = actor.bindings.length > 0 && (actor.kind === 'service_account' || actor.bindings.some((binding) => binding.tenantId === tenantId));
     if (!bound) {
-      const signIn = actor.kind === 'user' ? { person: actor, isSystemAdmin: ctx.var.isSystemAdmin } : undefined;
-      const refusal = await admissionRefusal(ctx, tenant, signIn);
+      const refusal = await admissionRefusal(ctx, tenant, actor.kind === 'user' ? actor : undefined);
       const unbound = await holdsUnboundFoothold(ctx, actor, tenant);
       if (refusal?.connectionId && (unbound || (await holdsRefusedMembership(ctx, actor, tenant)))) throw tenantRefusalError(refusal);
-      if (refusal || !unbound) throw notYours();
+      if (refusal || !unbound) throw tenantRefusalError();
     }
 
     ctx.set('tenantId', tenantId);

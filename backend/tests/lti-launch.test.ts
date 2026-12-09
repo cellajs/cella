@@ -258,17 +258,15 @@ describe('LTI launch', async () => {
     const tool = await installTool(org, 'peer-review.example.com');
     const resourceLinkId = await placeLtiTool(org, tool.installationId);
     const linkPath = { ...org.path, ltiResourceLinkId: resourceLinkId };
-    const listed = async (headers: Record<string, string>) => {
-      const query = { channelType: 'organization' as const, channelId: org.org.id };
-      return ((await call(listLtiResourceLinks, { path: org.path, query, headers })).data as { results: { id: string }[] }).results.map(
-        ({ id }) => id,
-      );
-    };
+    const query = { channelType: 'organization' as const, channelId: org.org.id };
+    const listed = async (headers: Record<string, string>) =>
+      ((await call(listLtiResourceLinks, { path: org.path, query, headers })).data as { results: { id: string }[] }).results.map(({ id }) => id);
 
+    // The tenant refuses a system admin who is no member of it, before any tab is read.
     const systemAdmin = await createSystemAdminUser(`lti-${nanoid(8)}@test.com`);
     const asSystemAdmin = { ...defaultHeaders, Cookie: await createTestSession(systemAdmin) };
-    expect(await listed(asSystemAdmin)).toEqual([]);
-    await expectRefusal(await call(startLtiLaunch, { path: linkPath, headers: asSystemAdmin }), 404, 'not_found');
+    await expectRefusal(await call(listLtiResourceLinks, { path: org.path, query, headers: asSystemAdmin }), 403, 'forbidden');
+    await expectRefusal(await call(startLtiLaunch, { path: linkPath, headers: asSystemAdmin }), 403, 'forbidden');
 
     const member = await createFactorOrgUser(call, org.org.tenantId, org.org.id, `lti-${nanoid(8)}`, memberRole);
     const asMember = { ...defaultHeaders, Cookie: member.sessionCookie };

@@ -75,15 +75,12 @@ export const canAccess = (access: Access, action: EntityActionType, entityType: 
 };
 
 /** The signed-in user's access over their memberships; no user is a visitor. */
-export const userAccess = (user: { id: string } | null, isSystemAdmin: boolean, memberships: MembershipBase[]): Access =>
-  user ? { actorId: user.id, isSystemAdmin, scopes: null, bindings: memberships } : { visitor: true };
+export const userAccess = (user: { id: string } | null, memberships: MembershipBase[]): Access =>
+  user ? { actorId: user.id, scopes: null, bindings: memberships } : { visitor: true };
 
-/**
- * Asks the permission engine what the user may do; the backend decides.
- * `asMember` answers by memberships alone, like the Yjs relay authorizing a session: no system-admin bypass.
- */
-export function useCan({ asMember, ignoreArchive }: { asMember?: boolean; ignoreArchive?: boolean } = {}) {
-  const access = useUserAccess(asMember);
+/** Asks the permission engine what the user may do; the backend decides. */
+export function useCan({ ignoreArchive }: { ignoreArchive?: boolean } = {}) {
+  const access = useUserAccess();
 
   /** Whether the user may take `action` on `row` or on a new `entityType` row homed at it; `user` means its people. */
   return (action: EntityActionType, entityType: EntityType, row: CanRow): boolean => {
@@ -104,14 +101,13 @@ export function useCanAssignRole() {
   };
 }
 
-/** The signed-in user's access, null while their memberships load; `asMember` drops the system-admin bypass. */
-function useUserAccess(asMember?: boolean): Access | null {
+/** The signed-in user's access, null while their memberships load. */
+function useUserAccess(): Access | null {
   const user = useUserStore((state) => state.user);
-  const isSystemAdmin = useUserStore((state) => state.isSystemAdmin);
   const { data: myMemberships } = useQuery({ ...myMembershipsQueryOptions(), enabled: !!user });
 
   if (user && !myMemberships) return null;
-  return userAccess(user, isSystemAdmin && !asMember, myMemberships?.results ?? []);
+  return userAccess(user, myMemberships?.results ?? []);
 }
 
 /** Null when the memberships cannot be read, e.g. offline with none cached: the caller lets the user through. */
@@ -121,6 +117,5 @@ export async function currentAccess(): Promise<Access | null> {
     () => null,
   );
   if (!memberships) return null;
-  const { user, isSystemAdmin } = userStore.getState();
-  return userAccess(user, isSystemAdmin, memberships);
+  return userAccess(userStore.getState().user, memberships);
 }

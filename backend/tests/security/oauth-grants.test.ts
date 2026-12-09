@@ -944,7 +944,7 @@ describe('OAuth grants', async () => {
 
     it("must not act as a system admin via a system admin's access token", async () => {
       const ctx = await tenantWithApp();
-      // A system admin who is an ordinary member of the organization: only the system role lets them rename it.
+      // A system admin who is an ordinary member of the organization: only an admin's role would let them rename it.
       const admin = await createFactorOrgUser(call, ctx.org.tenantId, ctx.org.id, `sysadmin-${nanoid(8)}`);
       await getAdminDb('test arrange')
         .insert(systemRolesTable)
@@ -968,8 +968,8 @@ describe('OAuth grants', async () => {
       expect(refused.response.status).toBe(403);
       // The token acts as the member it is.
       expect((await readAttachments(ctx, token)).response.status).toBe(200);
-      // Positive control: the same person's session, with the system role, renames the organization.
-      expect((await rename({ ...defaultHeaders, Cookie: admin.sessionCookie })).response.status).toBe(200);
+      // The same person's session acts as the member too: the system role gives nothing inside a tenant.
+      expect((await rename({ ...defaultHeaders, Cookie: admin.sessionCookie })).response.status).toBe(403);
     });
 
     it('must not grant consent via a session that has not stepped up', async () => {

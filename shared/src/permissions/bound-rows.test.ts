@@ -19,7 +19,6 @@ const access = (userId: string, role: 'admin' | 'member'): MemberAccess => ({ ac
 const author = access('author', 'admin');
 const otherAdmin = access('other', 'admin');
 const plainMember = access('plain', 'member');
-const systemAdmin: MemberAccess = { actorId: 'sys', isSystemAdmin: true, bindings: [], scopes: null };
 
 const host = (overrides: Record<string, unknown> = {}): RowToCheck => ({
   entityType: 'bundle',
@@ -37,9 +36,9 @@ const file = (row: Record<string, unknown> = { bundleId: 'b1' }, createdBy = 'pl
 });
 
 describe('a bound row asked about directly', () => {
-  it('is refused for every role, a system admin included, and for row data without the host column or with no id in it', () => {
-    for (const asked of [author, otherAdmin, plainMember, systemAdmin]) {
-      const options = { productBindings: bindings, actorId: asked.actorId, isSystemAdmin: asked.isSystemAdmin };
+  it('is refused for every role, and for row data without the host column or with no id in it', () => {
+    for (const asked of [author, otherAdmin, plainMember]) {
+      const options = { productBindings: bindings, actorId: asked.actorId };
       expect(getAllDecisions(policyMatrix, asked.bindings, file(), options).can.read).toBe(false);
       expect(getAllDecisions(policyMatrix, asked.bindings, file({}), options).can.read).toBe(false);
       expect(getAllDecisions(policyMatrix, asked.bindings, file({ bundleId: 42 }), options).can.read).toBe(false);
@@ -58,7 +57,6 @@ describe('a bound row decided through its host', () => {
     expect(checkAccess(author, 'read', file(), host()).allowed).toBe(true);
     expect(checkAccess(otherAdmin, 'read', file(), host()).allowed).toBe(false);
     expect(checkAccess(plainMember, 'read', file(), host()).allowed).toBe(false);
-    expect(checkAccess(systemAdmin, 'read', file(), host()).allowed).toBe(true);
   });
 
   it('writes where the host reads and the cell of its type allows: the uploader without the host is refused', () => {

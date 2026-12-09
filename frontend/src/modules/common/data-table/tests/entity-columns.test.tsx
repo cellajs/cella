@@ -14,8 +14,7 @@ vi.mock('i18next', async (importOriginal) => {
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
 const { queryClient } = await import('~/query/query-client');
-const { meKeys } = await import('~/modules/me/query');
-const organizations = await import('~/modules/organization/table/organizations-columns');
+const users = await import('~/modules/user/table/users-columns');
 const members = await import('~/modules/memberships/members-table/members-columns');
 const { exportDate, exportToCsv } = await import('~/lib/export');
 
@@ -53,7 +52,7 @@ afterEach(() => {
 
 describe('row actions column', () => {
   it('shows nothing in its header and names the column for assistive technology', () => {
-    expect(headerMarkup(column(columnsOf(organizations.useColumns), 'ellipsis'))).toBe('<span class="sr-only">c:actions</span>');
+    expect(headerMarkup(column(columnsOf(users.useColumns), 'ellipsis'))).toBe('<span class="sr-only">c:actions</span>');
   });
 });
 
@@ -75,42 +74,11 @@ describe('csv export', () => {
 
   // Count columns derive from the hierarchy and config: the tests stay valid for an app's own entities.
   const orgDescendants = hierarchy.getOrderedDescendants('organization');
-  const lastChannel = orgDescendants.filter((type) => isChannel(type)).at(-1);
-  const firstProduct = orgDescendants.find((type) => !isChannel(type));
-  const orgCountTypes = orgDescendants.filter((type) => type === lastChannel || type === firstProduct);
   const statTypes: readonly string[] = appConfig.memberCountProductTypes;
   const memberCountTypes = [...statTypes, ...orgDescendants.filter((type) => isChannel(type) && type !== 'organization')].filter(
     (type) => !isMemberCountHidden(type),
   );
   const cells = (types: readonly string[], cell: (type: string) => string) => types.map(cell).join(',');
-
-  it('organizations: visible columns with names as text, the role, counts and dates, and a dash when missing', async () => {
-    // One count column per organization role, in the hierarchy's order, each with a distinct count.
-    const orgRoles: readonly string[] = hierarchy.getRoles('organization');
-    const roleCount = (role: string) => orgRoles.indexOf(role) + 2;
-    // The table reads the caller's role from their memberships.
-    queryClient.setQueryData(meKeys.memberships, { results: [{ channelType: 'organization', channelId: 'org-48', role: 'admin' }] });
-    const rows = [
-      {
-        id: 'org-48',
-        name: 'Tenant 48',
-        createdAt: created,
-        included: {
-          counts: {
-            membership: Object.fromEntries(orgRoles.map((role) => [role, roleCount(role)])),
-            entities: Object.fromEntries(orgCountTypes.map((type) => [type, 0])),
-          },
-        },
-      },
-      { id: 'org-12', name: 'Organization 12', createdAt: null, included: {} },
-    ];
-
-    expect(await csvLines(columnsOf(organizations.useColumns), rows)).toEqual([
-      `c:name,c:your_role,c:created_at,${cells(orgRoles, (role) => `c:${role}`)},${cells(orgCountTypes, (type) => `c:${type}`)}`,
-      `Tenant 48,admin,${dateCell(created)},${cells(orgRoles, (role) => String(roleCount(role)))},${cells(orgCountTypes, () => '0')}`,
-      `Organization 12,-,-,${cells(orgRoles, () => '-')},${cells(orgCountTypes, () => '-')}`,
-    ]);
-  });
 
   it('members: visible columns with the role, MFA setting, dates and per-member counts, and a dash when missing', async () => {
     const postedAt = Date.parse(seenAt);

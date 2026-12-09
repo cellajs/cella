@@ -168,11 +168,30 @@ const grantStatements = (grants: Record<string, RuntimePrivilege[]>, login: stri
  * Grants `runtime_role`, `yjs_role` and `admin_role` their privileges in `public` from none.
  * Runs after every block that creates a table or function, and again at every release (`migrate-database.ts`).
  * A grant made outside the migrations ends at the next release, and a `search_path` a restore dropped comes back.
+ * It alters no login but the owner's own: a provider's user is the provider's to alter.
  */
 export function runtimeGrantsSql(): string {
   const { runtimeGrants, relayGrants, relayLockedTables } = classifyRlsTables();
   return `DO $$
+DECLARE
+  schema_name name;
 BEGIN
+  -- A provider's permission level or a restore can leave a login CREATE. Where the owner granted it, it ends here.
+  EXECUTE format('REVOKE CREATE ON DATABASE %I FROM runtime_role, yjs_role', current_database());
+  EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM yjs_role', current_database());
+  FOR schema_name IN
+    SELECT nspname FROM pg_namespace
+    WHERE (has_schema_privilege('runtime_role', oid, 'CREATE') OR has_schema_privilege('yjs_role', oid, 'CREATE'))
+      AND oid <> pg_my_temp_schema()
+  LOOP
+    BEGIN
+      EXECUTE format('REVOKE CREATE ON SCHEMA %I FROM runtime_role, yjs_role', schema_name);
+    EXCEPTION WHEN insufficient_privilege THEN
+      -- The owner holds nothing on this schema: the verify names what stays.
+      NULL;
+    END;
+  END LOOP;
+
   REVOKE ALL ON ALL TABLES IN SCHEMA public FROM runtime_role, yjs_role;
   REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM runtime_role, yjs_role;
 ${grantStatements(runtimeGrants, 'runtime_role')}
@@ -192,8 +211,6 @@ ${relayLockedTables.map((table) => `  GRANT UPDATE (id) ON ${table} TO yjs_role;
   -- first and its temporary tables last. A role may set its own defaults, and one row per database lets the
   -- databases of one server migrate at once.
   EXECUTE format('ALTER ROLE admin_role IN DATABASE %I SET search_path = public, pg_temp', current_database());
-  -- The relay's log listener connects outside its pool.
-  EXECUTE format('ALTER ROLE yjs_role IN DATABASE %I SET search_path = public, pg_temp', current_database());
 END $$;
 `;
 }

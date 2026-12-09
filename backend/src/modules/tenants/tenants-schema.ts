@@ -82,7 +82,7 @@ export const updateTenantBodySchema = createInsertSchema(tenantsTable, {
   });
 
 /** The kind filter of an admin list: absent lists the kinds `appConfig.tenantKinds` marks `listed`. */
-export const tenantKindsQuerySchema = csvQuerySchema(tenantKindSchema, tenantKindValues.length).describe(
+const tenantKindsQuerySchema = csvQuerySchema(tenantKindSchema, tenantKindValues.length).describe(
   'Kinds to list, comma-separated (`live`, `test`, `demo`); absent lists the kinds the app lists by default.',
 );
 

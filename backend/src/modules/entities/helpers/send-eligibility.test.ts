@@ -88,11 +88,10 @@ describe('dispatch batch eligibility: deterministic splits', () => {
     // Members read by `own`: only the row's author, user-1, reads it.
     const event = attachmentEvent(orgs[0], [attachmentRow('att-1', orgs[0], { createdBy: 'user-1' })]);
 
-    const clean: SubscriberAccess = { userId: 'user-1', isSystemAdmin: false, memberships: [membership(orgs[0], memberRole, 'user-1')] };
+    const clean: SubscriberAccess = { userId: 'user-1', memberships: [membership(orgs[0], memberRole, 'user-1')] };
     // A granting membership plus a malformed one: the engine fail-closes just this access.
     const broken: SubscriberAccess = {
       userId: 'user-2',
-      isSystemAdmin: false,
       memberships: [membership(orgs[0], memberRole, 'user-2'), membership(orgs[1], memberRole, 'user-2', true)],
     };
 
@@ -100,15 +99,6 @@ describe('dispatch batch eligibility: deterministic splits', () => {
     expect(batchDecisions([broken, clean], event)).toEqual([false, true]);
     expect(singleRows(clean, event)).toHaveLength(1);
     expect(singleRows(broken, event)).toEqual([]);
-  });
-
-  it('system admin and memberless subscriber resolve differently in one batch', () => {
-    const event = attachmentEvent(orgs[0], [attachmentRow('att-2', orgs[0])]);
-
-    const admin: SubscriberAccess = { userId: 'user-1', isSystemAdmin: true, memberships: [] };
-    const nobody: SubscriberAccess = { userId: 'user-2', isSystemAdmin: false, memberships: [] };
-
-    expect(batchDecisions([admin, nobody], event)).toEqual([true, false]);
   });
 });
 
@@ -146,7 +136,6 @@ describe('dispatch batch eligibility: randomized parity sweep', () => {
         const membershipCount = Math.floor(random() * 4);
         return {
           userId,
-          isSystemAdmin: random() < 0.05,
           memberships: Array.from({ length: membershipCount }, () => membership(pick(orgs), pick(roles), userId, random() < 0.05)),
         };
       });

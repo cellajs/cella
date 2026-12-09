@@ -47,6 +47,7 @@ const serviceEnv: NodeJS.ProcessEnv = {
   DATABASE_URL: localDatabaseUrl('test', 'runtime_role', database),
   DATABASE_ADMIN_URL: localDatabaseUrl('test', 'postgres', database),
   DATABASE_CDC_URL: localDatabaseUrl('test', 'admin_role', database),
+  DATABASE_YJS_URL: localDatabaseUrl('test', 'yjs_role', database),
   GEOIP_SOURCE_URL: 'off',
   BACKEND_INTERNAL_URL: `http://localhost:${ports.internal}`,
 };

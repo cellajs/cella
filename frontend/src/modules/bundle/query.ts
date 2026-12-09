@@ -37,7 +37,7 @@ type DeleteBundleVars = DeleteVariables<Bundle> & { quiet?: boolean };
 
 type BundlePath = QueryOrgContext & { bundleId: string };
 
-/** The organization's bundles the caller can read: their own, or all of them for a system admin. */
+/** The organization's bundles the caller created and can read. */
 export const bundlesCanonicalOptions = ({ organizationId, tenantId }: QueryOrgContext) =>
   syncedListOptions(
     queryOptions({
@@ -50,9 +50,9 @@ export const bundlesCanonicalOptions = ({ organizationId, tenantId }: QueryOrgCo
 /** Decides from the cached memberships; false until they load. */
 export function mayCreateBundleIn(organizationId: string): boolean {
   const memberships = queryClient.getQueryData(myMembershipsQueryOptions().queryKey)?.results;
-  const { user, isSystemAdmin } = userStore.getState();
+  const { user } = userStore.getState();
   if (!user || !memberships) return false;
-  return canAccess(userAccess(user, isSystemAdmin, memberships), 'create', 'bundle', { id: organizationId, entityType: 'organization' });
+  return canAccess(userAccess(user, memberships), 'create', 'bundle', { id: organizationId, entityType: 'organization' });
 }
 
 const writeBundleToCache = (bundle: Bundle) => writeRows([bundle]);

@@ -138,6 +138,14 @@ describe('connections, managed per tenant by system admins', async () => {
     await expectRefusal(await call(deleteConnection, { path, headers }), 404, 'not_found');
   });
 
+  it('answers 404 for a tenant that does not exist', async () => {
+    const headers = await adminHeaders();
+    const path = { tenantId: `missing-${nanoid(8)}` };
+
+    await expectRefusal(await call(listConnections, { path, headers }), 404, 'not_found', 'list');
+    await expectRefusal(await call(createConnection, { path, body: institution, headers }), 404, 'not_found', 'create');
+  });
+
   it('refuses a member who is no system admin, and every route while the sso method is off', async () => {
     const organization = await createTestOrganization();
     const user = await createTestUser(`member-${nanoid(8)}@test.com`);

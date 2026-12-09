@@ -1,6 +1,5 @@
 export { accessScopes, policyMatrix, visitorViews } from '../../config/permissions-config.ts';
 export type { AccessScope, AccessScopedEntityType } from './access-scopes.ts';
-export { allActionsAllowed } from './action-records.ts';
 export { archiveCloses } from './archive-closes.ts';
 export { boundHostIdOf, isBoundRow, productBindingOf } from './bound-rows.ts';
 export {

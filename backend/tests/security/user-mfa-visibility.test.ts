@@ -26,7 +26,7 @@ assumeMembersReadPeople();
 type Session = { sessionCookie: string };
 type UserRow = { id: string; mfaRequired?: boolean };
 
-/** The MFA setting shows only to the user, a system admin or an admin of the user's organization, on `include=mfa`. */
+/** The MFA setting shows only to the user, a system admin reading the user, or an admin of the user's organization, on `include=mfa`. */
 describe('The MFA setting of other users', async () => {
   const call = await createAppClient();
   let organization: { id: string; tenantId: string };
@@ -110,21 +110,19 @@ describe('The MFA setting of other users', async () => {
   });
 
   describe('on the members list', () => {
-    it('must not reveal the MFA setting to a member, nor to an admin of another organization', async () => {
-      for (const caller of [coMember, adminElsewhere]) {
+    it('must not reveal the MFA setting to a member, a system admin among them, nor to an admin of another organization', async () => {
+      for (const caller of [coMember, sysAdmin, adminElsewhere]) {
         const members = await readMembers(caller);
         expect(members.map((member) => member.id)).toContain(target.id);
         for (const member of members) expect(member).not.toHaveProperty('mfaRequired');
       }
     });
 
-    it("returns each member's MFA setting to an admin of the organization and to a system admin", async () => {
-      for (const caller of [admin, sysAdmin]) {
-        const members = await readMembers(caller);
-        const mfaOf = (id: string) => members.find((member) => member.id === id)?.mfaRequired;
-        expect(mfaOf(target.id)).toBe(true);
-        expect(mfaOf(withoutMfa.id)).toBe(false);
-      }
+    it("returns each member's MFA setting to an admin of the organization", async () => {
+      const members = await readMembers(admin);
+      const mfaOf = (id: string) => members.find((member) => member.id === id)?.mfaRequired;
+      expect(mfaOf(target.id)).toBe(true);
+      expect(mfaOf(withoutMfa.id)).toBe(false);
     });
 
     it('leaves the MFA setting out unless include=mfa asks for it', async () => {

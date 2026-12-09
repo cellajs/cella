@@ -219,7 +219,7 @@ const updateMembers = (members: Member[], updatedMembership: { id: string } & Re
 const hasPersonalView = (membership: Partial<MembershipBase>): membership is MembershipBase =>
   membership.hidden !== undefined && membership.muted !== undefined && membership.displayOrder !== undefined;
 
-/** Sets the caller's own role on a channel; without a membership, the caller joins with that role. */
+/** @public Sets the caller's own role on a channel; an organization member without a membership of it joins with that role. */
 export const useChangeEntityRoleMutation = () =>
   useMutation<MembershipBase, ApiError, { entity: EnrichedChannel; role: MembershipBase['role'] }>({
     mutationFn: async ({ entity, role }) => {

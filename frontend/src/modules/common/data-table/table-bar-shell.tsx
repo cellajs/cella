@@ -2,7 +2,7 @@ import { type ReactNode, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import type { TKey } from '~/lib/i18n-locales';
-import { TableBarSearch } from '~/modules/common/data-table/table-bar-search';
+import { TableBarSearch, type TableBarSearchProps } from '~/modules/common/data-table/table-bar-search';
 import { TableCount } from '~/modules/common/data-table/table-count';
 import { TableFilterBar } from '~/modules/common/data-table/table-filter-bar';
 import type { ColumnState } from '~/modules/common/data-table/types';
@@ -73,22 +73,28 @@ export interface TableBarShellProps<TRow extends object> extends Omit<ReturnType
   searchVars: { q?: string };
   /** Null while loading keeps the last count shown; undefined shows no count. */
   total: number | null | undefined;
-  /** Count label, pluralized by the total; a new label drops the kept count. */
+  /** Count label, pluralized by the total. */
   label: TKey;
+  /** Identifies what the list counts: a new `countKey` or `label` drops the kept count. */
+  countKey?: string;
   searchName: string;
   allowOfflineSearch?: boolean;
+  /** `onOpen` is called on a focus or press in the field, e.g. to start reading its options. */
+  searchField?: Partial<Pick<TableBarSearchProps, 'wide' | 'label' | 'isSearching'>> & { onOpen?: () => void };
   /** Columns the view menu lists and an export writes; a grid has none. */
   columnState?: ColumnState<TRow>;
   /** Before the count; on a phone a floating button */
   action?: TableBarAction;
   /** False keeps the action in the row on a phone. */
   floatAction?: boolean;
-  /** Beside the count */
+  /** Beside the count; a wide search leaves it out. */
   countExtra?: ReactNode;
   searchFilters?: SearchFilters;
   sort?: ViewMenuSort;
   /** The export takes the bar's count unless the options set `count`, even to undefined. */
   export?: ViewMenuExport<TRow>;
+  /** Dropdowner items the view menu shows after its own sections. */
+  viewMenuRows?: ReactNode;
   /** After the view menu */
   controls?: ReactNode;
   /** Shows the focus view toggle from `lg` up */
@@ -108,8 +114,10 @@ export function TableBarShell<TRow extends object>({
   searchVars,
   total,
   label,
+  countKey,
   searchName,
   allowOfflineSearch,
+  searchField = {},
   columnState,
   action,
   floatAction = true,
@@ -117,6 +125,7 @@ export function TableBarShell<TRow extends object>({
   searchFilters = noFilters,
   sort,
   export: exportOptions,
+  viewMenuRows,
   controls,
   focusView = true,
   sticky,
@@ -127,9 +136,12 @@ export function TableBarShell<TRow extends object>({
   const isMobile = useBreakpointBelow('sm');
   const isActionFloating = !!action && floatAction && isMobile;
 
-  // Keeps the last known count while `total` is null; a new `label` drops it.
-  const [kept, setKept] = useState({ total, label });
-  if (label !== kept.label || (total !== null && total !== kept.total)) setKept({ total, label });
+  const { wide, label: searchLabel, isSearching, onOpen } = searchField;
+
+  // Keeps the last known count while `total` is null; a new `label` or `countKey` drops it.
+  const counted = `${label}:${countKey ?? ''}`;
+  const [kept, setKept] = useState({ total, counted });
+  if (counted !== kept.counted || (total !== null && total !== kept.total)) setKept({ total, counted });
   const shownTotal = kept.total ?? null;
   const resultCount = shownTotal === null ? undefined : { count: shownTotal, resource: label };
   // Empty for no results: the list's empty state says so and offers the clear
@@ -143,28 +155,38 @@ export function TableBarShell<TRow extends object>({
         onResetFilters={onResetFilters}
         sticky={sticky}
         foundCount={foundCount}
+        wideSearch={wide}
         search={
-          <TableBarSearch
-            {...searchFilters}
-            isFiltered={isFiltered}
-            allowOfflineSearch={allowOfflineSearch}
-            name={searchName}
-            label={t('c:placeholder.search_list')}
-            value={searchVars.q ?? ''}
-            resultCount={resultCount}
-            onSearch={onSearch}
-            onReset={onResetFilters}
-          />
+          // No box of its own unless wide: a focus or press anywhere in the field, closed on a phone too, calls `onOpen`.
+          <div className={wide ? 'flex items-start' : 'contents'} onFocusCapture={onOpen} onPointerDownCapture={onOpen}>
+            <TableBarSearch
+              {...searchFilters}
+              isFiltered={isFiltered}
+              allowOfflineSearch={allowOfflineSearch}
+              wide={wide}
+              isSearching={isSearching}
+              name={searchName}
+              label={searchLabel ?? t('c:placeholder.search_list')}
+              value={searchVars.q ?? ''}
+              resultCount={resultCount}
+              onSearch={onSearch}
+              onReset={onResetFilters}
+            />
+          </div>
         }
         actions={action && !isActionFloating && <TableBarActionButton action={action} />}
         count={
-          <TableCount count={shownTotal} found={isFiltered} label={label}>
-            {countExtra}
-          </TableCount>
+          !wide && (
+            <TableCount count={shownTotal} found={isFiltered} label={label}>
+              {countExtra}
+            </TableCount>
+          )
         }
         controls={
           <>
-            <ViewMenu sort={sort} {...columnState} export={exportOptions && { count: resultCount, ...exportOptions }} />
+            <ViewMenu sort={sort} {...columnState} export={exportOptions && { count: resultCount, ...exportOptions }}>
+              {viewMenuRows}
+            </ViewMenu>
             {controls}
             {focusView && <FocusView iconOnly />}
           </>

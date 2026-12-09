@@ -1,12 +1,14 @@
+import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import i18n from 'i18next';
-import { Link2OffIcon } from 'lucide-react';
+import { Link2OffIcon, UserRoundPlusIcon } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Tenant } from 'sdk';
 import { isAuthMethodEnabled } from 'shared';
 import { CopyChip } from '~/modules/common/copy-chip';
 import { enumSelectEditorOptions, RenderEnumSelect } from '~/modules/common/data-grid/cell-renderers';
+import { CheckboxColumn } from '~/modules/common/data-table/checkbox-column';
 import { CellLabel, dateColumn } from '~/modules/common/data-table/columns';
 import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
 import { useColumnVisibility } from '~/modules/common/data-table/use-column-visibility';
@@ -15,7 +17,10 @@ import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { NamedText } from '~/modules/common/named-text';
 import { sheeter, type TriggerRef } from '~/modules/common/sheeter/use-sheeter';
 import { ToolCard } from '~/modules/common/tool-card';
+import { findMembership } from '~/modules/me/memberships-cache';
+import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { ConnectionsCard } from '~/modules/tenants/connections/connections-card';
+import { useJoinOrganizationMutation } from '~/modules/tenants/query';
 import { statusOptions, UpdateTenantForm } from '~/modules/tenants/update-tenant-form';
 import { Badge } from '~/modules/ui/badge';
 import { Button } from '~/modules/ui/button';
@@ -55,8 +60,11 @@ export const openUpdateTenantSheet = (tenant: Tenant, triggerRef: TriggerRef) =>
 
 export const useColumns = () => {
   const { t } = useTranslation();
+  const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
+  const join = useJoinOrganizationMutation();
 
   const columns: ColumnOrColumnGroup<Tenant>[] = [
+    CheckboxColumn,
     {
       key: 'id',
       name: t('c:id'),
@@ -82,7 +90,7 @@ export const useColumns = () => {
       ),
     },
     {
-      // One organization per tenant; on mobile only its avatar shows, and screen readers still read header and name.
+      // One organization per tenant; on mobile only its avatar or join icon shows, and screen readers read its name.
       key: 'organization',
       name: t('c:organization'),
       resizable: true,
@@ -97,6 +105,29 @@ export const useColumns = () => {
               <Link2OffIcon className="sm:hidden" />
               <span className="max-sm:sr-only">{t('c:not_linked')}</span>
             </Badge>
+          );
+        }
+        if (!findMembership(myMemberships?.results ?? [], org.id)) {
+          // A tenant that serves no one refuses the join.
+          const joinable = !!myMemberships && row.status === 'active';
+          return (
+            <span className="flex h-full items-center gap-2">
+              <EntityAvatar entity={org} className={cn('size-8', joinable && 'max-sm:hidden')} />
+              <span className="truncate max-sm:sr-only">{org.name || '-'}</span>
+              {joinable && (
+                <Button
+                  variant="cell"
+                  size="cell"
+                  className="w-auto shrink-0"
+                  tabIndex={tabIndex}
+                  loading={join.isPending && join.variables.body.organizationId === org.id}
+                  onClick={() => join.mutate({ body: { organizationId: org.id } })}
+                >
+                  <UserRoundPlusIcon className="size-4" />
+                  <CellLabel className="max-sm:sr-only">{t('c:join')}</CellLabel>
+                </Button>
+              )}
+            </span>
           );
         }
         return (

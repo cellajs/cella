@@ -18,7 +18,7 @@ import { log } from '#/utils/logger';
 type LaunchedLink = Pick<LtiResourceLinkModel, 'tenantId' | 'organizationId' | 'channelType' | 'channelId' | 'audience'>;
 
 /**
- * Checks who may launch a link: a system admin gets no bypass, since the ID token carries the person's own access.
+ * Checks who may launch a link by the person's own memberships, since the ID token carries the person's own access.
  * @returns The channel, and the person's memberships, which decide the launch's roles.
  * @throws AppError 404 when the link's tenant serves no one, the person may not read the channel, or is outside the
  *   tab's audience.

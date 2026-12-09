@@ -16,7 +16,6 @@ import { ltiTabsQueryOptions, useCreateLtiResourceLinkMutation, useUpdateLtiReso
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { Button } from '~/modules/ui/button';
 import { Switch } from '~/modules/ui/switch';
-import { useUserStore } from '~/modules/user/user-store';
 import { cn } from '~/utils/cn';
 
 type LtiTab = ListLtiTabsResponse['results'][number];
@@ -121,12 +120,11 @@ export function LtiTabAudience({ channel, row, tabIndex }: { channel: EnrichedCh
   );
 }
 
-/** A members tab does not open for a non-member, and a tab opens for a system admin only by their own memberships. */
+/** A members tab does not open for a non-member. */
 export function useLtiTabOn(channel: EnrichedChannel) {
   const { mutateAsync: create, isPending: placing } = useCreateLtiResourceLinkMutation();
   const { mutateAsync: update, isPending: switching } = useUpdateLtiResourceLinkMutation();
   const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
-  const isSystemAdmin = useUserStore((state) => state.isSystemAdmin);
   const isMember = !!myMemberships?.results.some((membership) => membership.channelId === channel.id);
   const path = { tenantId: channel.tenantId, organizationId: channelOrganizationId(channel) };
 
@@ -150,7 +148,7 @@ export function useLtiTabOn(channel: EnrichedChannel) {
         />
         {!isMember && (
           <span className="text-muted-foreground mt-1 block">
-            <NamedText i18nKey={isSystemAdmin ? 'c:lti_tab_system_admin.text' : 'c:lti_tab_not_member.text'} name={channel.name} />
+            <NamedText i18nKey="c:lti_tab_not_member.text" name={channel.name} />
           </span>
         )}
       </>

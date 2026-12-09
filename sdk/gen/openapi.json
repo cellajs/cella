@@ -37,7 +37,7 @@
           },
           "orgGuard": {
             "name": "Organization",
-            "description": "Requires membership in this organization or in a channel inside it. System admins also pass."
+            "description": "Requires membership in this organization or in a channel inside it."
           },
           "publicGuard": {
             "name": "Public",
@@ -61,7 +61,7 @@
           },
           "tenantGuard": {
             "name": "Tenant",
-            "description": "Requires membership in this tenant. System admins also pass, on a write with a second factor proven in the last 10 minutes, and so does the tenant's creator until it has an organization."
+            "description": "Requires membership in this tenant. The tenant's creator also passes until it has an organization."
           },
           "tokenGuard": {
             "name": "Access token",
@@ -559,7 +559,7 @@
     },
     {
       "name": "system",
-      "description": "System level endpoints for system admins: inviting users to the app by email, updating and deleting any user, and sending a newsletter to the members of chosen organizations.",
+      "description": "System level endpoints for system admins: inviting users to the app by email, updating and deleting any user, joining an organization as its admin, and sending a newsletter to the members of chosen organizations.",
       "x-parent": "cella",
       "x-kind": "module"
     },
@@ -13189,7 +13189,7 @@
         "operationId": "archiveChannel",
         "tags": ["entities", "cella"],
         "summary": "Archive channel",
-        "description": "Archives a channel below the organization, which closes it: nobody changes it, creates anything in it or changes a product homed in it, system admins included, until it is unarchived. It still reads and streams, a list shows it when asked to, and a member can still be removed or leave. The channels inside it close with it and keep their own flag, which lists read, unless `includeDescendants` sets theirs too. Requires update permission on the channel. The organization is never archived; its tenant is.",
+        "description": "Archives a channel below the organization, which closes it: nobody changes it, creates anything in it or changes a product homed in it, until it is unarchived. It still reads and streams, a list shows it when asked to, and a member can still be removed or leave. The channels inside it close with it and keep their own flag, which lists read, unless `includeDescendants` sets theirs too. Requires update permission on the channel. The organization is never archived; its tenant is.",
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
         "parameters": [
@@ -19472,17 +19472,6 @@
             "description": "Comma-separated values",
             "name": "include",
             "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 2048,
-              "description": "Tenant kinds a system admin's list across tenants covers, comma-separated; absent covers the kinds the app lists by default. A member's own list ignores it."
-            },
-            "required": false,
-            "description": "Tenant kinds a system admin's list across tenants covers, comma-separated; absent covers the kinds the app lists by default. A member's own list ignores it.",
-            "name": "kind",
-            "in": "query"
           }
         ],
         "responses": {
@@ -23133,6 +23122,71 @@
         }
       }
     },
+    "/system:join-organization": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "joinOrganization",
+        "tags": ["system", "cella"],
+        "summary": "Join organization",
+        "description": "Makes the caller a member of the organization at its most privileged role. A system admin then works in it as any member does, until they leave. A membership the caller holds at a lower role, or one a channel below brought along, is raised to that role; one that holds it already is answered unchanged. A new membership takes a seat of the tenant's member limit: a tenant without a free seat answers 403, and one that is suspended, deleted or expired answers 404.",
+        "x-guard": ["userGuard", "sysAdminGuard"],
+        "x-rate-limiter": ["pointsLimiter"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "organizationId": {
+                    "type": "string",
+                    "maxLength": 50
+                  }
+                },
+                "required": ["organizationId"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Membership",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembershipBase"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
     "/tenants": {
       "get": {
         "security": [
@@ -24016,7 +24070,7 @@
         "x-enabled-by": {
           "authMethod": "sso"
         },
-        "x-guard": ["userGuard", "sysAdminGuard", "tenantGuard"],
+        "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
           {
@@ -24136,6 +24190,9 @@
           "403": {
             "$ref": "#/components/responses/ForbiddenError"
           },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
           "429": {
             "$ref": "#/components/responses/TooManyRequestsError"
           }
@@ -24154,7 +24211,7 @@
         "x-enabled-by": {
           "authMethod": "sso"
         },
-        "x-guard": ["userGuard", "sysAdminGuard", "tenantGuard"],
+        "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
           {
@@ -24248,6 +24305,9 @@
           "403": {
             "$ref": "#/components/responses/ForbiddenError"
           },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
           "409": {
             "$ref": "#/components/responses/ConflictError"
           },
@@ -24277,7 +24337,7 @@
         "x-enabled-by": {
           "authMethod": "sso"
         },
-        "x-guard": ["userGuard", "sysAdminGuard", "tenantGuard"],
+        "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
           {
@@ -24454,7 +24514,7 @@
         "x-enabled-by": {
           "authMethod": "sso"
         },
-        "x-guard": ["userGuard", "sysAdminGuard", "tenantGuard"],
+        "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
           {

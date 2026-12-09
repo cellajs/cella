@@ -239,6 +239,9 @@ import type {
   InviteUsersData,
   InviteUsersErrors,
   InviteUsersResponses,
+  JoinOrganizationData,
+  JoinOrganizationErrors,
+  JoinOrganizationResponses,
   LeaveMembershipData,
   LeaveMembershipErrors,
   LeaveMembershipResponses,
@@ -562,6 +565,7 @@ import {
   zImportLinkImageResponse,
   zInviteMembersResponse,
   zInviteUsersResponse,
+  zJoinOrganizationResponse,
   zLeaveMembershipResponse,
   zLinkAttachmentKeysResponse,
   zListApiKeysResponse,
@@ -2387,7 +2391,7 @@ export const checkSlug = <ThrowOnError extends boolean = true>(
 /**
  * Archive channel
  *
- * Archives a channel below the organization, which closes it: nobody changes it, creates anything in it or changes a product homed in it, system admins included, until it is unarchived. It still reads and streams, a list shows it when asked to, and a member can still be removed or leave. The channels inside it close with it and keep their own flag, which lists read, unless `includeDescendants` sets theirs too. Requires update permission on the channel. The organization is never archived; its tenant is.
+ * Archives a channel below the organization, which closes it: nobody changes it, creates anything in it or changes a product homed in it, until it is unarchived. It still reads and streams, a list shows it when asked to, and a member can still be removed or leave. The channels inside it close with it and keep their own flag, which lists read, unless `includeDescendants` sets theirs too. Requires update permission on the channel. The organization is never archived; its tenant is.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/channels:archive** ·· [archiveChannel](https://www.cellajs.com/docs/operations?operationTag=entities#tag/entities/POST/tenants/{tenantId}/organizations/{organizationId}/channels:archive) ·· _entities · cella_
  *
@@ -3697,7 +3701,6 @@ export const resubscribeNotifications = <ThrowOnError extends boolean = true>(
  * @param {enum=} options.query.role - `enum` (optional)
  * @param {enum | boolean=} options.query.excludeHidden - `enum | boolean` (optional)
  * @param {string=} options.query.include - `string` (optional)
- * @param {string=} options.query.kind - `string` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 429
  */
 export const listOrganizations = <ThrowOnError extends boolean = true>(
@@ -4361,6 +4364,31 @@ export const sendNewsletter = <ThrowOnError extends boolean = true>(
   });
 
 /**
+ * Join organization
+ *
+ * Makes the caller a member of the organization at its most privileged role. A system admin then works in it as any member does, until they leave. A membership the caller holds at a lower role, or one a channel below brought along, is raised to that role; one that holds it already is answered unchanged. A new membership takes a seat of the tenant's member limit: a tenant without a free seat answers 403, and one that is suspended, deleted or expired answers 404.
+ *
+ * **POST /system:join-organization** ·· [joinOrganization](https://www.cellajs.com/docs/operations?operationTag=system#tag/system/POST/system:join-organization) ·· _system · cella_
+ *
+ * @param {joinOrganizationData} options
+ * @param {string} options.body.organizationId - `string`
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 413, 415, 429
+ */
+export const joinOrganization = <ThrowOnError extends boolean = true>(
+  options: Options<JoinOrganizationData, ThrowOnError>,
+): RequestResult<JoinOrganizationResponses, JoinOrganizationErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<JoinOrganizationResponses, JoinOrganizationErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zJoinOrganizationResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/system:join-organization',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
  * Get list of tenants
  *
  * Returns a paginated list of tenants of the listed kinds, or of the kinds named. System admin access required.
@@ -4474,7 +4502,7 @@ export const createDemo = <ThrowOnError extends boolean = true>(
  * @param {string=} options.query.pageToken - `string` (optional)
  * @param {integer=} options.query.maxPageSize - `integer` (optional)
  * @param {integer=} options.query.skip - `integer` (optional)
- * @returns Possible status codes: 200, 400, 401, 403, 429
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 429
  */
 export const listConnections = <ThrowOnError extends boolean = true>(
   options: Options<ListConnectionsData, ThrowOnError>,
@@ -4502,7 +4530,7 @@ export const listConnections = <ThrowOnError extends boolean = true>(
  * @param {enum=} options.body.status - `enum` (optional)
  * @param {boolean=} options.body.jitProvisioning - `boolean` (optional)
  * @param {string=} options.body.logoUrl - `string` (optional)
- * @returns Possible status codes: 201, 400, 401, 403, 409, 413, 415, 429
+ * @returns Possible status codes: 201, 400, 401, 403, 404, 409, 413, 415, 429
  */
 export const createConnection = <ThrowOnError extends boolean = true>(
   options: Options<CreateConnectionData, ThrowOnError>,

@@ -27,7 +27,6 @@ import { Route as PublicThumbnailRouteImport } from './_public/thumbnail'
 import { Route as EmbedNRouteImport } from './embed/n'
 import { Route as AppTenantIdOrganizationSlugRouteRouteImport } from './_app/$tenantId.$organizationSlug/route'
 import { Route as AppSystemToolRouteImport } from './_app/system/$tool'
-import { Route as AppSystemOrganizationsRouteImport } from './_app/system/organizations'
 import { Route as AppSystemRequestsRouteImport } from './_app/system/requests'
 import { Route as AppSystemTenantsRouteImport } from './_app/system/tenants'
 import { Route as AppSystemUsersRouteImport } from './_app/system/users'
@@ -150,11 +149,6 @@ const AppTenantIdOrganizationSlugRouteRoute =
 const AppSystemToolRoute = AppSystemToolRouteImport.update({
   id: '/$tool',
   path: '/$tool',
-  getParentRoute: () => AppSystemRouteRoute,
-} as any)
-const AppSystemOrganizationsRoute = AppSystemOrganizationsRouteImport.update({
-  id: '/organizations',
-  path: '/organizations',
   getParentRoute: () => AppSystemRouteRoute,
 } as any)
 const AppSystemRequestsRoute = AppSystemRequestsRouteImport.update({
@@ -363,7 +357,6 @@ export interface FileRoutesByFullPath {
   '/$tenantId/$organizationSlug': typeof AppTenantIdOrganizationSlugRouteRouteWithChildren
   '/embed/$tenantId/$organizationSlug': typeof EmbedTenantIdOrganizationSlugRouteRouteWithChildren
   '/system/$tool': typeof AppSystemToolRoute
-  '/system/organizations': typeof AppSystemOrganizationsRoute
   '/system/requests': typeof AppSystemRequestsRoute
   '/system/tenants': typeof AppSystemTenantsRoute
   '/system/users': typeof AppSystemUsersRoute
@@ -414,7 +407,6 @@ export interface FileRoutesByTo {
   '/embed/n': typeof EmbedNRoute
   '/embed/$tenantId/$organizationSlug': typeof EmbedTenantIdOrganizationSlugRouteRouteWithChildren
   '/system/$tool': typeof AppSystemToolRoute
-  '/system/organizations': typeof AppSystemOrganizationsRoute
   '/system/requests': typeof AppSystemRequestsRoute
   '/system/tenants': typeof AppSystemTenantsRoute
   '/system/users': typeof AppSystemUsersRoute
@@ -471,7 +463,6 @@ export interface FileRoutesById {
   '/_app/$tenantId/$organizationSlug': typeof AppTenantIdOrganizationSlugRouteRouteWithChildren
   '/embed/$tenantId/$organizationSlug': typeof EmbedTenantIdOrganizationSlugRouteRouteWithChildren
   '/_app/system/$tool': typeof AppSystemToolRoute
-  '/_app/system/organizations': typeof AppSystemOrganizationsRoute
   '/_app/system/requests': typeof AppSystemRequestsRoute
   '/_app/system/tenants': typeof AppSystemTenantsRoute
   '/_app/system/users': typeof AppSystemUsersRoute
@@ -526,7 +517,6 @@ export interface FileRouteTypes {
     | '/$tenantId/$organizationSlug'
     | '/embed/$tenantId/$organizationSlug'
     | '/system/$tool'
-    | '/system/organizations'
     | '/system/requests'
     | '/system/tenants'
     | '/system/users'
@@ -577,7 +567,6 @@ export interface FileRouteTypes {
     | '/embed/n'
     | '/embed/$tenantId/$organizationSlug'
     | '/system/$tool'
-    | '/system/organizations'
     | '/system/requests'
     | '/system/tenants'
     | '/system/users'
@@ -633,7 +622,6 @@ export interface FileRouteTypes {
     | '/_app/$tenantId/$organizationSlug'
     | '/embed/$tenantId/$organizationSlug'
     | '/_app/system/$tool'
-    | '/_app/system/organizations'
     | '/_app/system/requests'
     | '/_app/system/tenants'
     | '/_app/system/users'
@@ -803,13 +791,6 @@ declare module '@tanstack/react-router' {
       path: '/$tool'
       fullPath: '/system/$tool'
       preLoaderRoute: typeof AppSystemToolRouteImport
-      parentRoute: typeof AppSystemRouteRoute
-    }
-    '/_app/system/organizations': {
-      id: '/_app/system/organizations'
-      path: '/organizations'
-      fullPath: '/system/organizations'
-      preLoaderRoute: typeof AppSystemOrganizationsRouteImport
       parentRoute: typeof AppSystemRouteRoute
     }
     '/_app/system/requests': {
@@ -1062,7 +1043,6 @@ declare module '@tanstack/react-router' {
 
 interface AppSystemRouteRouteChildren {
   AppSystemToolRoute: typeof AppSystemToolRoute
-  AppSystemOrganizationsRoute: typeof AppSystemOrganizationsRoute
   AppSystemRequestsRoute: typeof AppSystemRequestsRoute
   AppSystemTenantsRoute: typeof AppSystemTenantsRoute
   AppSystemUsersRoute: typeof AppSystemUsersRoute
@@ -1070,7 +1050,6 @@ interface AppSystemRouteRouteChildren {
 
 const AppSystemRouteRouteChildren: AppSystemRouteRouteChildren = {
   AppSystemToolRoute: AppSystemToolRoute,
-  AppSystemOrganizationsRoute: AppSystemOrganizationsRoute,
   AppSystemRequestsRoute: AppSystemRequestsRoute,
   AppSystemTenantsRoute: AppSystemTenantsRoute,
   AppSystemUsersRoute: AppSystemUsersRoute,

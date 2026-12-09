@@ -6,7 +6,7 @@ import { bundlesTable } from '#/modules/bundle/bundle-db';
 import { getValidProduct } from '#/permissions/get-valid-product';
 
 /**
- * A bundle the caller created and may read; no one else reads it, a system admin included.
+ * A bundle the caller created and may read; no one else reads it.
  * @throws AppError 404 for another actor's bundle, as for a missing one, and what `getValidProduct` throws.
  */
 export async function getOwnBundle(ctx: ActorContext, id: string, options?: { forUpdate?: boolean }) {
