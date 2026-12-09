@@ -8,6 +8,8 @@ import {
   createTenant,
   type DeleteConnectionData,
   deleteConnection,
+  type JoinOrganizationData,
+  joinOrganization,
   type ListTenantsData,
   listConnections,
   listTenants,
@@ -20,6 +22,7 @@ import {
 import { appConfig, type TenantKind } from 'shared';
 import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
+import { channelJoinOptions } from '~/modules/entities/channel-mutations';
 import { tenantsSearchDefaults } from '~/modules/tenants/search-params-schemas';
 import { syncChunkSize } from '~/query/basic/entity-query-registry';
 import { fetchAllPages } from '~/query/basic/fetch-all-pages';
@@ -91,6 +94,14 @@ export const useTenantUpdateMutation = () => {
       queryClient.invalidateQueries({ queryKey: tenantQueryKeys.list.base });
     },
   });
+};
+
+/** A system admin joins a tenant's organization at its most privileged role. */
+export const useJoinOrganizationMutation = () => {
+  const queryClient = useQueryClient();
+  const send = ({ body }: MutationData<JoinOrganizationData>) => withStepUp(() => joinOrganization({ body }));
+
+  return useMutation(channelJoinOptions(queryClient, 'organization', send));
 };
 
 const connectionQueryKeys = {
