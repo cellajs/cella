@@ -19,7 +19,7 @@ import { cdcPublicationName } from '../../../cdc/src/constants';
 import { boundHostTriggers } from '../migrations/10-bound-hosts.migration';
 import { deletionQueueTriggers } from '../migrations/10-deletion-queue.migration';
 import { classifyRlsTables, runtimeFunctions } from '../migrations/10-rls.migration';
-import { loggedAgainTables, unloggedTables } from '../migrations/10-unlogged.migration';
+import { unloggedTables } from '../migrations/10-unlogged.migration';
 import { assignNumberFunctionName } from '../migrations/20-product-numbering.migration';
 
 type TableClasses = ReturnType<typeof classifyRlsTables>;
@@ -260,7 +260,6 @@ async function relationFindings(db: DbOrTx, { rlsTables, runtimeGrants, relayGra
     ...grantFindings('runtime', runtimeGrants, 'grant'),
     ...grantFindings('relay', relayGrants, 'relay-grant'),
     ...unloggedTables.filter((table) => byName.get(table)?.relpersistence !== 'u').map((table) => `unlogged:${table}`),
-    ...loggedAgainTables.filter((table) => byName.get(table)?.relpersistence !== 'p').map((table) => `logged:${table}`),
     ...relations.filter(({ relkind }) => relkind === 'p').map(({ relname }) => `partitioned:${relname}`),
     // An update or a delete sends CDC the whole old row.
     ...cdcTrackedTables.filter((table) => byName.get(table)?.relreplident !== 'f').map((table) => `replica-identity:${table}`),

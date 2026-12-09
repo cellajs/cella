@@ -147,7 +147,7 @@ and the renderers.
 ### Migrations and seed
 
 - `pnpm generate`, read what it wrote under `backend/drizzle/` (the schema diff, then the folder with
-  grants, triggers and the publication), then `pnpm --filter backend migrate`. CDC reads
+  triggers and the publication), then `pnpm --filter backend migrate`. CDC reads
   nothing until the publication matches its registry, so migrate before starting it.
 - A type change of an array column with a default (`text[]` to `uuid[]`) needs a `DROP DEFAULT`
   before drizzle's `SET DATA TYPE … USING` and a `SET DEFAULT` after: Postgres does not cast the default.

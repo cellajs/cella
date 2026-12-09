@@ -1,1 +1,0 @@
-ALTER TABLE "organizations" ADD COLUMN "tools_config" jsonb DEFAULT '{}' NOT NULL;

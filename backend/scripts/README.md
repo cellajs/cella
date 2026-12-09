@@ -4,7 +4,7 @@ The backend's commands, and the database release code the migrate service runs. 
 
 ## Commands
 
-- **generate.ts** (`pnpm generate`) - Runs `drizzle-kit generate` for the schema diff, then writes the side effects of `migrations/` into one combined migration
+- **generate.ts** (`pnpm generate`) - Runs `drizzle-kit generate` for the schema diff, then writes the side effects of `migrations/` into one combined migration. `pnpm generate --squash` replaces every migration folder with one baseline of the whole schema, whose first line names the newest folder it replaces
 - **generate-openapi.ts** - Writes the OpenAPI spec to `openapi.cache.json` and skips when no file the spec reads changed; `pnpm sdk` runs it, `--force` regenerates
 - **seeds.ts** (`pnpm seed`) - Runs the migrations, then every `seeds/*.seed.ts` in filename order. `pnpm seed <name>` runs one; `pnpm seed showcase` writes the curated dataset of `seeds/showcase.app.json` that the marketing screenshots show, and runs only when named, on an empty throwaway database
 - **upload-seed-assets.ts** (`seed:assets`) - Publishes `seeds/assets/` to the public bucket under an immutable version prefix and writes `seeds/seed-assets.json`, the manifest the attachment seed reads. Needs `S3_ACCESS_KEY_ID`; `--check` verifies the published set anonymously and needs nothing
@@ -18,8 +18,8 @@ The backend's commands, and the database release code the migrate service runs. 
 
 ## Release code
 
-- **db/** - What the migrate service runs at every release, and `pnpm seed` before its seeds: `migrate-database.ts` checks the server version, makes the local logins (`create-db-roles.ts`), applies the migrations, installs the job store (`install-jobs-schema.ts`), then grants the roles and checks the end state (`verify-database.ts`)
-- **migrations/** - One producer per `*.migration.ts` of the raw SQL drizzle-kit cannot express (RLS, CDC publication, triggers, grants), in filename order. `combine-side-effects.ts` writes them into one folder
+- **db/** - What the migrate service runs at every release, and `pnpm seed` before its seeds: `migrate-database.ts` checks the server version, makes the local logins (`create-db-roles.ts`), applies the migrations (a database that applied a squashed history records its baseline without running it, and one behind that history is refused), installs the job store (`install-jobs-schema.ts`), then grants the roles and checks the end state (`verify-database.ts`)
+- **migrations/** - One producer per `*.migration.ts` of the raw SQL drizzle-kit cannot express (RLS, CDC publication, triggers, grants), in filename order. `combine-side-effects.ts` writes them into one folder; `baseline.ts` holds the line a squash's baseline opens with
 - **start-tunnel.ts** - Opens the ngrok tunnel the API starts in tunnel mode
 
 ## Shared files
