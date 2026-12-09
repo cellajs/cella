@@ -271,8 +271,8 @@ const handedOff = <T extends { id: string; tenantId: string | null }>(row: T) =>
 
 type HandoffRef = { kind: HandoffTokenKind; rawToken: string };
 
-/** What a spend of each handoff kind matches besides its raw value; a new handoff kind names its tie here. */
-interface HandoffTies {
+/** What a spend of each handoff kind matches besides its raw value; a new handoff kind names those fields here. */
+interface HandoffMatches {
   'lti-launch': { id: string; sessionId: string };
   'lti-handoff': { browserKeyHash: string };
   'lti-nonce': { id: string };
@@ -280,13 +280,13 @@ interface HandoffTies {
   'lti-tool-registration': Record<never, never>;
 }
 
-/** A spend of one handoff kind, with every tie that kind requires. */
-export type HandoffSpend = { [K in HandoffTokenKind]: { kind: K; rawToken: string } & HandoffTies[K] }[HandoffTokenKind];
+/** A spend of one handoff kind, with every field that kind must match. */
+export type HandoffSpend = { [K in HandoffTokenKind]: { kind: K; rawToken: string } & HandoffMatches[K] }[HandoffTokenKind];
 
 const handoffTokenWhere = ({ kind, rawToken }: HandoffRef) => and(eq(tokensTable.secretHash, hashToken(rawToken)), eq(tokensTable.kind, kind));
 
-/** The spend's tie as a condition; an `lti-tool-registration` is tied by its raw value alone. */
-const tieWhere = (spend: HandoffSpend) => {
+/** The fields a spend must match as a condition; an `lti-tool-registration` matches by its raw value alone. */
+const matchWhere = (spend: HandoffSpend) => {
   switch (spend.kind) {
     case 'lti-launch':
       return and(eq(tokensTable.id, spend.id), eq(tokensTable.sessionId, spend.sessionId));
@@ -310,7 +310,7 @@ export const findHandoffToken = async (ctx: DbContext, opts: HandoffRef) => {
 export const deleteHandoffToken = async (ctx: DbContext, spend: HandoffSpend) => {
   const [spent] = await ctx.var.db
     .delete(tokensTable)
-    .where(and(handoffTokenWhere(spend), tieWhere(spend)))
+    .where(and(handoffTokenWhere(spend), matchWhere(spend)))
     .returning(handoffColumns);
   return spent && handedOff(spent);
 };
