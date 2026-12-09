@@ -8,6 +8,8 @@
   "cards.matrix.text": "Matrix is an open network for secure, decentralized communication. Real-time chat, VoIP and more.",
   "cards.scaleway.purpose": "Cloud services",
   "cards.scaleway.text": "Scaleway offers compute, object storage, managed postgres, generative API.",
+  "cards.tracy.purpose": "Observability",
+  "cards.tracy.text": "Tracy shows the errors, stability, logs and usage of your app using OpenTelemetry.",
   "cards.transloadit.purpose": "File handling",
   "cards.transloadit.text": "Transloadit is a file handling service that helps you with uploading, transforming and storing files.",
   "cella_approach_fit": "Cella has its own sync engine. It's a better fit if:",

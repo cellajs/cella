@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="22 -12 156 156">
+<title>Tracy</title>
+  <path d="M52 96A48 48 0 0 1 148 96Z" fill="#006AFF"/>
+  <path d="M33.65 70.73A71 71 0 0 1 56.5 39.88" fill="none" stroke="#75AFFF" stroke-width="12" stroke-linecap="round"/>
+  <path d="M74.82 29.61A71 71 0 0 1 131.45 32.34" fill="none" stroke="#75AFFF" stroke-width="12" stroke-linecap="round"/>
+  <path d="M165.3 68.13A71 71 0 0 1 170.16 85.08" fill="none" stroke="#75AFFF" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="151.58" cy="47.21" r="12" fill="#E91646"/>
+</svg>
