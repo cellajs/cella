@@ -32,7 +32,10 @@ export type MembershipColumnsResolver = (
 
 const columnResolvers: MembershipColumnsResolver[] = [];
 
-/** Adds a module's columns to each membership `insertMemberships` writes; of two resolvers that set one column, the later wins. */
+/**
+ * Adds a module's columns to each membership `insertMemberships` writes; of two resolvers that set one column, the later wins.
+ * @public
+ */
 export function registerMembershipColumns(resolve: MembershipColumnsResolver): void {
   columnResolvers.push(resolve);
 }

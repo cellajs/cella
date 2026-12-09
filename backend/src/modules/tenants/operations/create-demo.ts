@@ -38,7 +38,10 @@ export type DemoFiller = (ctx: DbContext, demo: DemoCreated) => Promise<void>;
 
 const demoFillers: DemoFiller[] = [];
 
-/** Adds a filler every new demo runs, after the fillers registered before it. */
+/**
+ * Adds a filler every new demo runs, after the fillers registered before it.
+ * @public
+ */
 export function registerDemoFiller(fill: DemoFiller): void {
   demoFillers.push(fill);
 }
