@@ -23,6 +23,7 @@
   "default_language_not_offered": "Default language not offered",
   "default_language_not_offered.text": "Pick the default from the languages, or add it to them.",
   "delete_resource": "{{resource}} could not be deleted",
+  "delete_resource_counted": "{{count}} {{resource, lowercase}} could not be deleted",
   "demo_signed_in": "Already signed in",
   "demo_signed_in.text": "Sign out first to take a demo.",
   "demo_unavailable": "No demo right now",

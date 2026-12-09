@@ -36,7 +36,7 @@ app.openapi(meRoutes.updateMe, async (ctx) => ctx.json(await updateMeOp(ctx, ctx
 
 app.openapi(meRoutes.deleteMe, async (ctx) => {
   const user = ctx.var.user;
-  await deleteAccounts(ctx, { userIds: [user.id], by: user.id });
+  await deleteAccounts(ctx, { userIds: [user.id] });
   deleteAuthCookie(ctx, 'session');
   log.info('User deleted');
 

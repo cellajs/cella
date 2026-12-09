@@ -57,19 +57,24 @@ describe('System admin writes', async () => {
     expect(await getUserByEmail(target.email)).toHaveLength(1);
   });
 
-  it('must not delete another system admin, or the caller, with a recent second factor', async () => {
+  it("must not delete another system admin, the caller or an organization's last admin, with a recent second factor", async () => {
     const admin = await createSystemAdminUser('warm-admin@security-test.com');
     const otherAdmin = await createSystemAdminUser('other-admin@security-test.com');
     const user = await createTestUser('plain-user@security-test.com');
+    const organization = await createTestOrganization();
+    const lastAdmin = await createTestUser('last-admin@security-test.com');
+    await insertOrgMembership(lastAdmin.id, organization, { role: adminRole, displayOrder: 1 });
     const headers = { ...defaultHeaders, Cookie: await createTestSession(admin) };
 
-    const { data, response } = await call(batchDeleteUsers, { body: { ids: [otherAdmin.id, admin.id, user.id] }, headers });
+    const ids = [otherAdmin.id, admin.id, lastAdmin.id, user.id];
+    const { data, response } = await call(batchDeleteUsers, { body: { ids }, headers });
 
     expect(response.status).toBe(200);
     const { refusedIds } = data as { refusedIds: string[] };
-    expect(new Set(refusedIds)).toEqual(new Set([otherAdmin.id, admin.id]));
+    expect(new Set(refusedIds)).toEqual(new Set([otherAdmin.id, admin.id, lastAdmin.id]));
     expect(await getUserByEmail(otherAdmin.email)).toHaveLength(1);
     expect(await getUserByEmail(admin.email)).toHaveLength(1);
+    expect(await getUserByEmail(lastAdmin.email)).toHaveLength(1);
     expect(await getUserByEmail(user.email)).toHaveLength(0);
   });
 

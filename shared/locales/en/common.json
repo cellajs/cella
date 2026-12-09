@@ -596,6 +596,7 @@
   "kind": "Kind",
   "language_code": "Language",
   "language_codes": "Languages",
+  "last_admin_of.text": "You are the last admin of <strong>{{names}}</strong>.",
   "last_edited": "Last edited",
   "last_email": "Last email",
   "last_post": "Last post",

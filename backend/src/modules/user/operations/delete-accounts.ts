@@ -1,19 +1,22 @@
 import type { DbContext } from '#/core/context';
-import type { ActorId } from '#/db/utils/ids';
+import { AppError } from '#/core/error';
 import { clearActorTimes, deleteActorsByIds } from '#/modules/actors/actors-queries';
 import { closeSessions } from '#/modules/auth/core';
 import { deleteProviderRowsByUsers } from '#/modules/oauth-server/oauth-server-queries';
-import { findOrganizationsHeldOnlyBy } from '#/modules/organization/organization-queries';
-import { applyTenantStatusChange } from '#/modules/tenants/operations/apply-tenant-status-change';
-import { markTenantDeleted } from '#/modules/tenants/operations/mark-tenant-deleted';
+import { findOrganizationsLeftWithoutAdmin } from '#/modules/organization/organization-queries';
 import { deleteUsersByIds } from '#/modules/user/user-queries';
-import { log } from '#/utils/logger';
 
-/** Marks deleted the tenant of each organization no one would be left to manage, like an organization delete. */
-async function deleteOrganizationsHeldOnlyBy(ctx: DbContext, { userIds, by }: { userIds: string[]; by: ActorId }) {
-  const organizations = await findOrganizationsHeldOnlyBy(ctx, { userIds });
-  for (const { tenantId } of organizations) await markTenantDeleted(ctx, { tenantId, by });
-  return organizations;
+/**
+ * Refuses to delete an organization's last admin: another member becomes admin, or the organization goes, first.
+ * @throws AppError 409 `last_admin` with those organizations in `organizationIds` and `organizationNames`.
+ */
+async function requireOrganizationsKeepAdmin(ctx: DbContext, { userIds }: { userIds: string[] }) {
+  const left = await findOrganizationsLeftWithoutAdmin(ctx, { userIds });
+  if (left.length === 0) return;
+  const organizations = [...new Map(left.map((organization) => [organization.id, organization])).values()];
+  throw new AppError(409, 'last_admin', 'warn', {
+    meta: { organizationIds: organizations.map(({ id }) => id), organizationNames: organizations.map(({ name }) => name) },
+  });
 }
 
 /** The delete took the session rows along: the cache drop and the stream close follow its commit. */
@@ -22,21 +25,18 @@ const closeDeletedSessions = (userIds: string[]) => {
 };
 
 /**
- * Deletes the users with their authorization server rows and sessions, and each organization only they could manage.
- * The commit fails (`last_admin`) for an organization left without an admin while another member could become one.
+ * Deletes the users with their authorization server rows and sessions. No organization goes with them.
+ * @throws AppError 409 `last_admin` before any write while a user is the last admin of an organization whose tenant is
+ * not deleted; the database refuses a concurrent write that leaves one without an admin all the same.
  */
-export async function deleteAccounts(ctx: DbContext, { userIds, by }: { userIds: string[]; by: ActorId }): Promise<void> {
-  const deleted = await ctx.var.db.transaction(async (tx) => {
+export async function deleteAccounts(ctx: DbContext, { userIds }: { userIds: string[] }): Promise<void> {
+  await ctx.var.db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
-    const organizations = await deleteOrganizationsHeldOnlyBy(txCtx, { userIds, by });
+    await requireOrganizationsKeepAdmin(txCtx, { userIds });
     await deleteUsersByIds(txCtx, { ids: userIds });
     await clearActorTimes(txCtx, { ids: userIds });
     await deleteProviderRowsByUsers(txCtx, { userIds });
-    return organizations;
   });
-
-  for (const { tenantId } of deleted) await applyTenantStatusChange(ctx, tenantId);
-  if (deleted.length > 0) log.info('Organizations deleted with their last accounts', { ids: deleted.map(({ id }) => id) });
   closeDeletedSessions(userIds);
 }
 

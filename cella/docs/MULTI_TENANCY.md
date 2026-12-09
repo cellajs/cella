@@ -96,7 +96,7 @@ A tenant's `kind` says what it is for, and you set in `appConfig.tenantKinds` wh
 
 A tenant keeps the kind it was created with: the database refuses a change. Self-serve creation and the seeds make a `live` tenant, and a test run inserts a `test` one.
 
-A demo holds one [anonymous account](./ANONYMOUS_SESSIONS.md), admin of the tenant's organization. Your app fills it with content from an `organization.created` handler that acts when the tenant's kind is `demo`. It expires after `retention.demoTenantDays`. A demo invites no one: an invitation would email third parties.
+A demo holds one [anonymous account](./ANONYMOUS_SESSIONS.md), admin of the tenant's organization. Your app fills it with content from an `organization.created` handler that acts when the tenant's kind is `demo`. The account's sign-out deletes the organization, which runs the `organization.deleted` handlers; otherwise the demo expires after `retention.demoTenantDays`. A demo invites no one: an invitation would email third parties.
 
 ## Tenant lifecycle
 

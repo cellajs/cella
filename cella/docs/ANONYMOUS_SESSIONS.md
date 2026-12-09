@@ -50,7 +50,9 @@ Lasting access never depends on the route layer: whatever the routes say, an acc
 
 ## Lifecycle and limits
 
-The session ends at its expiry or at its sign-out. A sign-out deletes the account at once, with an organization only it manages, as a demo's: nothing could sign it back in. Otherwise the account goes with the last tenant that held it (`removeDueTenants` removes the anonymous accounts a removed tenant leaves with no membership). An app's fixture account without an `emails` row follows the same rule.
+The session ends at its expiry or at its sign-out. A sign-out deletes the account at once: nothing could sign it back in. Otherwise the account goes with the last tenant that held it (`removeDueTenants` removes the anonymous accounts a removed tenant leaves with no membership). An app's fixture account without an `emails` row follows the same rule.
+
+Deleting an account never deletes an organization, and refuses while the account is an organization's last admin. A demo's sign-out first deletes the demo's organization as its admin would, and your `organization.deleted` handlers run. A flow of your own that makes its account an organization's admin ends that organization at the sign-out in the same way.
 
 Your flow limits its own minting: the demo has `appConfig.demo.perDay`, a per-address limiter and the bot check. Anonymous sessions and accounts without a membership together hold a tenth of the stream cap: throwaway accounts never crowd out a member's stream.
 

@@ -37,7 +37,9 @@ function DeleteSelf() {
   const navigate = useNavigate();
   const overlay = useOverlayClose();
 
-  const { mutate: deleteSelf, isPending } = useDeleteSelfMutation();
+  const { mutate: deleteSelf, isPending, error } = useDeleteSelfMutation();
+  // The toast explains a `last_admin` refusal; the dialog names the organizations it applies to.
+  const lastAdminOf = error?.type === 'last_admin' && Array.isArray(error.organizationNames) ? error.organizationNames : [];
 
   const deleteAndSignOut = () =>
     deleteSelf(undefined, {
@@ -47,7 +49,16 @@ function DeleteSelf() {
       },
     });
 
-  return <DeleteForm label="c:delete_account" onDelete={deleteAndSignOut} pending={isPending} />;
+  return (
+    <div className="flex flex-col gap-4">
+      {lastAdminOf.length > 0 && (
+        <p className="text-sm">
+          <NamedText i18nKey="c:last_admin_of.text" values={{ names: lastAdminOf }} />
+        </p>
+      )}
+      <DeleteForm label="c:delete_account" onDelete={deleteAndSignOut} pending={isPending} />
+    </div>
+  );
 }
 
 export function AccountDeleteCard() {
