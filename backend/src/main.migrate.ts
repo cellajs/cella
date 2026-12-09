@@ -6,10 +6,10 @@ import { timestamp } from '#/utils/console';
 import { migrateDatabase } from '../scripts/db/migrate-database';
 
 try {
-  await migrateDatabase('migrations', (step) => console.info(`${timestamp()} [migrate] ${step}`));
+  await migrateDatabase((step) => console.info(`${timestamp()} [migrate] ${step}`));
   console.info(pc.green(`${timestamp()} [migrate] ✓ Migrations complete`));
 
-  // Seed the system administrator only for an empty user table; the lazy import keeps mock helpers out of this path.
+  // Seed the system administrator only for an empty user table; the lazy import loads the seed after the migrations.
   console.info(`${timestamp()} [migrate] Seeding system admin (idempotent)...`);
   const { initSeed } = await import('../scripts/seeds/00-init.seed');
   await initSeed();

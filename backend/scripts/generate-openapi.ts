@@ -44,36 +44,14 @@ function loadCachedDiffHash(): string | null {
   }
 }
 
-function canSkipGeneration(): { skip: boolean; reason: string; hash: string | null } {
-  if (process.argv.includes('--force')) {
-    return { skip: false, reason: 'force flag', hash: null };
-  }
-
-  const currentHash = getGitFingerprint();
-  if (currentHash === null) {
-    return { skip: false, reason: 'git not available', hash: null };
-  }
-
-  const cachedHash = loadCachedDiffHash();
-  if (!cachedHash) {
-    return { skip: false, reason: 'no cache', hash: currentHash };
-  }
-
-  if (cachedHash === currentHash) {
-    return { skip: true, reason: 'no changes', hash: currentHash };
-  }
-
-  return { skip: false, reason: 'files changed', hash: currentHash };
-}
-
 /** `NODB` keeps generation off the database; a run without `--force` skips when no relevant file changed. */
 (async () => {
   const startTime = performance.now();
 
-  const { skip, reason, hash } = canSkipGeneration();
-  if (skip) {
+  const hash = process.argv.includes('--force') ? null : getGitFingerprint();
+  if (hash && hash === loadCachedDiffHash()) {
     const elapsed = ((performance.now() - startTime) / 1000).toFixed(2);
-    console.info(`${checkMark} OpenAPI generation skipped: ${reason} (${elapsed}s)`);
+    console.info(`${checkMark} OpenAPI generation skipped: no changes (${elapsed}s)`);
     process.exit(0);
   }
 

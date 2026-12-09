@@ -39,12 +39,9 @@ async function runMigrations(db: DB): Promise<void> {
   await migrate(migrations, db, migrateConfig);
 }
 
-/**
- * Brings the database to this release; every step is idempotent.
- * @param purpose - Names the admin connection in the error thrown when `DATABASE_ADMIN_URL` is missing.
- */
-export async function migrateDatabase(purpose: string, announce: (step: string) => void = () => {}): Promise<void> {
-  const migrationDb = getAdminDb(purpose);
+/** Brings the database to this release; every step is idempotent. */
+export async function migrateDatabase(announce: (step: string) => void = () => {}): Promise<void> {
+  const migrationDb = getAdminDb('migrations');
 
   announce('Checking the server version...');
   const { rows } = await migrationDb.execute<{ version: number }>(sql`SELECT current_setting('server_version_num')::int AS version`);

@@ -144,5 +144,3 @@ export async function createDbRoles() {
     throw new Error(`${pc.red('✖')} Failed to setup roles: ${error}`);
   }
 }
-
-// To run directly: tsx scripts/db/create-db-roles.ts

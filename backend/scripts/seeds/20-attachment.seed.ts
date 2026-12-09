@@ -2,7 +2,7 @@ import { faker } from '@faker-js/faker';
 import { appConfig } from 'shared';
 import { deriveDescription } from 'shared/documents/derive-description-core';
 import { getSeedDb } from '#/db/db';
-import { mockStx, mockUuid, setMockContext, withFakerSeed } from '#/mocks';
+import { mockStx, mockUuid, withFakerSeed } from '#/mocks';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { type AttachmentSeedHome, seedAttachmentHomes } from '#/modules/attachment/attachment-seed-homes.app';
 import { organizationsTable } from '#/modules/organization/organization-db';
@@ -12,11 +12,7 @@ import type { SeedScript } from '../types';
 import { textDocument } from './description-document';
 import { type SeedAsset, seedAssets } from './seed-assets';
 
-// Seed scripts use admin connection for privileged operations
 const db = getSeedDb();
-
-// UUIDs get a '00000000-' prefix and nanoids a 'gen-' prefix
-setMockContext('script');
 
 /** Paragraphs by seed filename; an asset missing here seeds a null description, for the empty editor state. */
 const seedDescriptions: Record<string, string[]> = {
@@ -40,7 +36,7 @@ const warnWhenAssetsUnreachable = async () => {
   const url = `${appConfig.s3.publicCDNUrl}/${key}`;
   try {
     const res = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(3000) });
-    if (!res.ok) noteSpinnerWarning(`Seed assets not reachable (HTTP ${res.status} on ${url}); run pnpm seed:assets --check`);
+    if (!res.ok) noteSpinnerWarning(`Seed assets not reachable (HTTP ${res.status} on ${url}); run pnpm --filter backend seed:assets --check`);
   } catch {
     noteSpinnerWarning(`Seed assets not reachable (${url}); attachments will not render until the bucket is`);
   }
@@ -68,8 +64,8 @@ export const seedAttachmentRecord = (
     updatedBy: createdBy,
     stx: mockStx(),
     description,
-    // The update op derives keywords from the document; a row without a description gets filler search text.
-    keywords: description ? deriveDescription(description).keywords : faker.lorem.words(3),
+    // The update op derives keywords from the document
+    keywords: description ? deriveDescription(description).keywords : '',
     filename: asset.filename,
     name: extIndex > 0 ? asset.filename.slice(0, extIndex) : asset.filename,
     contentType: asset.contentType,

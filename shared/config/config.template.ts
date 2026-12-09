@@ -124,10 +124,10 @@ export const config = {
   selfServiceTenantsPerUser: 10,
 
   /**
-   * What each tenant kind takes part in. A `live` tenant serves customers. A `test` tenant (the showcase seed, e2e and
-   * pentest runs, staff trying a flow) stays out of the public counts and behind a kind filter in the admin lists. A
-   * `demo` tenant is a visitor's throwaway, which also invites no one, starts with its own restrictions and goes after
-   * `retention.demoTenantDays`.
+   * What each tenant kind takes part in. A `live` tenant serves customers; the seeds insert this kind too. A `test` tenant
+   * (e2e and pentest runs, staff trying a flow) stays out of the public counts and behind a kind filter in the admin
+   * lists. A `demo` tenant is a visitor's throwaway, which also invites no one, starts with its own restrictions and goes
+   * after `retention.demoTenantDays`.
    */
   tenantKinds: {
     live: { listed: true, counted: true, invitations: true, publicSharing: true, operatorEmails: true },

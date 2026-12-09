@@ -3,7 +3,7 @@ import { appConfig, visitorViews } from 'shared';
 import { entityTables } from '#/tables';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
-export const findSharedRowFunctionName = 'find_shared_row';
+const findSharedRowFunctionName = 'find_shared_row';
 
 /**
  * `find_shared_row(code)`, the one read without a tenant, answers ids for an exact code and nothing else.

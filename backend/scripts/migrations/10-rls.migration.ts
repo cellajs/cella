@@ -1,7 +1,7 @@
 import { getTableName } from 'drizzle-orm';
 import { appConfig } from 'shared';
 import { allAdminOnlyWriteTables } from '#/db/immutability-triggers';
-import { appRlsTables, appRuntimeGrants, appTablesWithoutTenant, appTenantTablesOutsideRls } from '#/db/product-tables.app';
+import { appRlsTables, appRuntimeGrants, appTablesWithoutTenant, appTenantTablesOutsideRls, productTables } from '#/db/product-tables.app';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';
@@ -18,21 +18,13 @@ export function classifyRlsTables(): {
   tenantTablesOutsideRls: string[];
   tablesWithoutTenant: string[];
 } {
-  const entityTableNames = Object.entries(entityTables)
-    .filter(([entityType]) => entityType !== 'user')
-    .map(([, table]) => getTableName(table));
-
   // Channel entity and membership tables use application-layer guards for access control.
-  const channelTableNames = appConfig.channelEntityTypes.map((entityType) => {
-    const table = entityTables[entityType as keyof typeof entityTables];
-    if (!table) throw new Error(`No table found for channel entity type: ${entityType}`);
-    return getTableName(table);
-  });
+  const channelTableNames = appConfig.channelEntityTypes.map((entityType) => getTableName(entityTables[entityType]));
   const membershipTableNames = [getTableName(membershipsTable), getTableName(invitationsTable)];
 
   // Product entity tables, the Yjs session and update-log tables, and the app's tenant tables use RLS.
-  const additionalRlsTables = [getTableName(yjsDocumentsTable), getTableName(yjsUpdatesTable), ...appRlsTables];
-  const rlsTables = [...entityTableNames.filter((t) => !channelTableNames.includes(t)), ...additionalRlsTables];
+  const productTableNames = Object.values(productTables).map((table) => getTableName(table()));
+  const rlsTables = [...productTableNames, getTableName(yjsDocumentsTable), getTableName(yjsUpdatesTable), ...appRlsTables];
 
   // Owned by `admin_role` and written only by its definer triggers: a request writes no row of its own.
   const definerFedTables = ['deleted_storage', 'product_numbering'];
@@ -90,7 +82,6 @@ export function classifyRlsTables(): {
 
   // The relay reads what authorizes an editor and lists tenants to sweep; a table no entry names gets no privilege.
   const organizationTableName = getTableName(entityTables.organization);
-  const productTableNames = appConfig.productEntityTypes.map((entityType) => getTableName(entityTables[entityType as keyof typeof entityTables]));
   const relayGrants: Record<string, RuntimePrivilege[]> = {
     ...Object.fromEntries([...channelTableNames.filter((t) => t !== organizationTableName), ...productTableNames].map((t) => [t, read])),
     [getTableName(membershipsTable)]: read,

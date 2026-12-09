@@ -13,7 +13,6 @@ import { checkMark, durationSuffix } from '#/utils/console';
 import { defaultAdminUser, defaultAgentUser } from '../fixtures';
 import type { SeedScript } from '../types';
 
-// Seed scripts use admin connection for privileged operations
 const db = getSeedDb();
 
 /**

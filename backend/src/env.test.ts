@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseEnv, promisify } from 'node:util';
+import { yjsTokenPublicKey } from 'shared/documents/yjs-token';
 import { describe, expect, it } from 'vitest';
 
 const backendDir = fileURLToPath(new URL('..', import.meta.url));
@@ -128,7 +129,6 @@ const secretNames = [
   'COOKIE_SECRET',
   'UNSUBSCRIBE_SECRET',
   'YJS_TOKEN_PRIVATE_KEY',
-  'YJS_TOKEN_PUBLIC_KEY',
   'CDC_SECRET',
   'YJS_RELAY_SECRET',
   'DATA_HASH_SECRET',
@@ -137,7 +137,12 @@ const secretNames = [
 
 const example = parseEnv(readFileSync(path.join(backendDir, '..', '.env.example'), 'utf8'));
 const exampleSecrets = Object.fromEntries(secretNames.map((name) => [name, example[name] ?? '']));
-const freshSecrets = () => Object.fromEntries(secretNames.map((name) => [name, strong()]));
+const examplePublicKey = example.YJS_TOKEN_PUBLIC_KEY ?? '';
+const freshSecrets = () => {
+  const privateKey = strong();
+  const secrets = Object.fromEntries(secretNames.map((name) => [name, strong()]));
+  return { ...secrets, YJS_TOKEN_PRIVATE_KEY: privateKey, YJS_TOKEN_PUBLIC_KEY: yjsTokenPublicKey(privateKey) };
+};
 
 /** The example values are public: a tunnel stack booted with one lets a stranger forge what that secret signs. */
 describe('published secrets', () => {
@@ -148,8 +153,16 @@ describe('published secrets', () => {
     expect(output).toContain(`${name} equals its public value in .env.example`);
   });
 
+  it('must not boot in tunnel mode while the Yjs relay verifies with the published key', async () => {
+    const fresh = freshSecrets();
+    const { loaded, output } = await boot('tunnel', { ...fresh, YJS_TOKEN_PUBLIC_KEY: examplePublicKey });
+
+    expect(loaded).toBe(false);
+    expect(output).toContain(`set YJS_TOKEN_PUBLIC_KEY=${fresh.YJS_TOKEN_PUBLIC_KEY}`);
+  });
+
   it('boots in development on the example values (positive control)', async () => {
-    const { loaded, output } = await boot('development', exampleSecrets);
+    const { loaded, output } = await boot('development', { ...exampleSecrets, YJS_TOKEN_PUBLIC_KEY: examplePublicKey });
     expect(loaded, output).toBe(true);
   });
 

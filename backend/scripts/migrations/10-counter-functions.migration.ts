@@ -1,7 +1,7 @@
 import { maxMergeKeySql } from '#/modules/entities/counter-keys';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
-/** Increments have no floor: a count below zero is a counting bug the verify block finds. */
+/** Increments have no floor: a count below zero is a counting bug that CDC's books verify finds. */
 async function run(): Promise<SideEffectBlock> {
   const migrationSql = `-- Counter Functions Setup
 -- PL/pgSQL helper for JSONB counter delta merging.

@@ -3,7 +3,7 @@ import manifest from './seed-assets.json' with { type: 'json' };
 /** Bucket prefix of the seed assets; its objects never change: a changed set ships under the next version. */
 export const seedAssetsPrefix = 'seed/v1';
 
-/** One seeded attachment, as `pnpm seed:assets` writes it from `seeds/assets/<basename>/<variant>.<ext>`. */
+/** One seeded attachment, as `pnpm --filter backend seed:assets` writes it from `seeds/assets/<basename>/<variant>.<ext>`. */
 export interface SeedAsset {
   filename: string;
   contentType: string;

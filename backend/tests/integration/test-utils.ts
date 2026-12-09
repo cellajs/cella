@@ -1,9 +1,7 @@
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
-import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { sql } from 'drizzle-orm';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import type { TrackedEventType } from 'shared';
 import { defaultCdcSlotName } from 'shared/sync/replication';
 import { testDatabaseUrl } from 'shared/testing/test-db';
@@ -19,11 +17,6 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { emailsTable } from '#/modules/user/emails-db';
 import { usersTable } from '#/modules/user/user-db';
-
-export async function migrateDatabase() {
-  const migrationsFolder = path.resolve(process.cwd(), 'drizzle');
-  await migrate(db, { migrationsFolder });
-}
 
 /** Empties the test tables in one transaction: the organization-keeps-an-admin check is deferred to commit. */
 export async function clearDatabase() {
