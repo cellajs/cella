@@ -70,7 +70,7 @@ END $$;
 `;
 }
 
-/** Schema grants and role memberships for a deployed database, where the roles exist as the provider's users. */
+/** Schema grants and role memberships in a database whose server holds the roles: the provider's users, or local ones. */
 function buildEnsureGrantsSql(): string {
   return `
 DO $$
@@ -126,8 +126,10 @@ export async function createDbRoles() {
     return;
   }
 
+  // The roles belong to the server and the schema grants to each database: another database of the server needs them too.
   if (missing.length === 0) {
-    console.info(`${timestamp()} ${pc.green('✔')} All roles exist, skipping`);
+    await migrationDb.execute(sql.raw(buildEnsureGrantsSql()));
+    console.info(`${timestamp()} ${pc.green('✔')} All roles exist, grants ensured`);
     return;
   }
 

@@ -4,20 +4,36 @@ import { migrate } from 'drizzle-orm/pg-core';
 import { type DB, getAdminDb, migrateConfig } from '#/db/db';
 import { serverVersionRefusal } from '#/db/server-version';
 import { syncBulkMarkersTable } from '#/modules/entities/sync-state-db';
+import { squashedFolder } from '../migrations/baseline';
 import { createDbRoles } from './create-db-roles';
 
-/** Tags the closing block an older side-effects folder ends with: its grants and its verify. */
-const closingTag = '[verify_side_effects]';
+type Migration = ReturnType<typeof readMigrationFiles>[number];
+
+/** Drizzle's list of applied migrations, under its default table name. */
+const migrationsTableName = `"${migrateConfig.migrationsSchema}".__drizzle_migrations`;
 
 /**
- * The generated migrations, each side-effects folder cut before its closing block: the grants and the verify run once,
- * at the end of a release, with the rules of that release.
+ * Records a squashed history's baseline as applied in a database that applied the history it replaces. Drizzle knows a
+ * migration by its folder name alone, and would run the baseline's `CREATE TABLE`s again.
+ * @throws When the database stopped before the newest folder of that history: the release that holds it migrates it first.
  */
-function readMigrations(migrationsFolder: string) {
-  return readMigrationFiles({ ...migrateConfig, migrationsFolder }).map((migration) => {
-    const close = migration.sql.findIndex((statement) => statement.includes(closingTag));
-    return close === -1 ? migration : { ...migration, sql: migration.sql.slice(0, close) };
-  });
+async function recordBaseline(db: DB, baseline: Migration | undefined): Promise<void> {
+  const squashed = baseline && squashedFolder(baseline.sql[0]);
+  if (!squashed) return;
+  const { rows: tables } = await db.execute<{ found: boolean }>(sql`SELECT to_regclass(${migrationsTableName}) IS NOT NULL AS found`);
+  if (!tables[0].found) return;
+
+  const { rows } = await db.execute<{ name: string | null }>(sql`SELECT name FROM ${sql.raw(migrationsTableName)}`);
+  const recorded = new Set(rows.map(({ name }) => name));
+  if (recorded.size === 0 || recorded.has(baseline.name)) return;
+  if (!recorded.has(squashed)) {
+    throw new Error(
+      `The migrations start from a baseline of ${squashed}, which this database never applied: migrate it with the release that holds that folder first, or start a local database afresh`,
+    );
+  }
+  await db.execute(
+    sql`INSERT INTO ${sql.raw(migrationsTableName)} (hash, created_at, name) VALUES (${baseline.hash}, ${baseline.folderMillis}, ${baseline.name})`,
+  );
 }
 
 /**
@@ -26,8 +42,10 @@ function readMigrations(migrationsFolder: string) {
  * @param migrationsFolder - Absolute, or relative to the working directory.
  */
 export async function runMigrations(db: DB, migrationsFolder = migrateConfig.migrationsFolder): Promise<void> {
+  const local = readMigrationFiles({ ...migrateConfig, migrationsFolder });
+  await recordBaseline(db, local[0]);
   const markers = `public.${getTableName(syncBulkMarkersTable)}`;
-  const migrations = readMigrations(migrationsFolder).map((migration) => ({
+  const migrations = local.map((migration) => ({
     ...migration,
     sql: [
       `DO $$ BEGIN IF to_regclass('${markers}') IS NOT NULL THEN INSERT INTO ${markers} (label) VALUES ('migrate:${migration.name}'); END IF; END $$`,

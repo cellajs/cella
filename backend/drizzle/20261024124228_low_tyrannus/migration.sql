@@ -1,1 +1,0 @@
-ALTER TABLE "tenants" ADD COLUMN "status_changed_at" timestamp with time zone DEFAULT now() NOT NULL;

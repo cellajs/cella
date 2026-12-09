@@ -215,7 +215,7 @@ async function run(): Promise<SideEffectBlock> {
 ${rlsTables.map((t) => `ALTER TABLE ${t} OWNER TO admin_role;`).join('\n')}
 -- The admin-only write guard admits the owner of these.
 ${allAdminOnlyWriteTables.map(({ tableName }) => `ALTER TABLE ${tableName} OWNER TO admin_role;`).join('\n')}
-${rlsTables.map((t) => `ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY;\nALTER TABLE ${t} NO FORCE ROW LEVEL SECURITY;`).join('\n')}
+${rlsTables.map((t) => `ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY;`).join('\n')}
 `;
 
   return {
