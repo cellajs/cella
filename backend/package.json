@@ -78,7 +78,7 @@
     "domhandler": "^6.0.1",
     "drizzle-kit": "1.0.0-rc.6",
     "drizzle-orm": "1.0.0-rc.6",
-    "hono": "^4.13.23",
+    "hono": "^5.0.0",
     "htmlparser2": "^12.0.0",
     "i18next": "^27.2.10",
     "isbot": "^5.2.5",

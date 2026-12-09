@@ -4,6 +4,7 @@ import { context, createContextKey, type Context as OtelContext, type Span, Span
 import { unsuppressTracing } from '@opentelemetry/core';
 import type { Context, MiddlewareHandler } from 'hono';
 import { csrf } from 'hono/csrf';
+import { routePath } from 'hono/route';
 import { secureHeaders } from 'hono/secure-headers';
 import { appConfig } from 'shared';
 import type { Env } from '#/core/context';
@@ -48,12 +49,17 @@ app.use(
 
 const requestIdHeader = 'X-Request-Id';
 
+// After `next()` a middleware's `routePath(ctx)` is its own `*`: the handler's route is the last one matched.
+const handlerRoute = (ctx: Context) => routePath(ctx, -1);
+
 // The span records the response's request id: a trace is searchable by the id a user quotes.
 const requestSpanConfig = {
   serviceName: appConfig.name,
   serviceVersion: env.RELEASE_SHA,
   captureRequestHeaders: ['sec-ch-ua', 'sec-ch-ua-mobile', 'sec-ch-ua-platform'],
   captureResponseHeaders: [requestIdHeader],
+  spanNameFactory: (ctx: Context) => `${ctx.req.method} ${handlerRoute(ctx)}`,
+  getRoute: handlerRoute,
 };
 const openRequestSpan = httpInstrumentationMiddleware(requestSpanConfig);
 
