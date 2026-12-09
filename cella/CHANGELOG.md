@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.51.0](https://github.com/cellajs/cella/compare/0.50.0...0.51.0) (2026-12-09)
+
+
+### ⚠ BREAKING CHANGES
+
+* **deps:** Hono 5 and BlockNote 0.57.1, request spans keep their route names ([#2016](https://github.com/cellajs/cella/issues/2016))
+* the deploy engine makes every database login, and a release revokes what it can and alters none ([#2015](https://github.com/cellajs/cella/issues/2015))
+* a system admin acts in a tenant only as a member, through a join ([#2014](https://github.com/cellajs/cella/issues/2014))
+* each service's code takes the words its docs page defines ([#2011](https://github.com/cellajs/cella/issues/2011))
+* **query:** the query folder is lists, writes and sync, one sync cursor per organization, and offline edits fold when they are sent ([#2010](https://github.com/cellajs/cella/issues/2010))
+* a confirm that deletes nothing is not drawn as a delete, a mail names its language, and a handoff spend, a user read and an LTI registration never skip their condition ([#2009](https://github.com/cellajs/cella/issues/2009))
+
+### 🎉 New features
+
+* **frontend:** the about page lists Tracy as an integration, after Scaleway ([#2017](https://github.com/cellajs/cella/issues/2017)) ([4f3dcb3](https://github.com/cellajs/cella/commit/4f3dcb32aaddf95f67524d416ad89c397016af10))
+
+
+### 🐞 Bug fixes
+
+* a confirm that deletes nothing is not drawn as a delete, a mail names its language, and a handoff spend, a user read and an LTI registration never skip their condition ([#2009](https://github.com/cellajs/cella/issues/2009)) ([d7dbebb](https://github.com/cellajs/cella/commit/d7dbebb78cbe722ad4b73acf30a1a17bb636ada8))
+* **ci:** a closed pull request runs no CI job ([#2007](https://github.com/cellajs/cella/issues/2007)) ([2a7f019](https://github.com/cellajs/cella/commit/2a7f01965c48ac9bd0c988cc9fdb4b3977fac6eb))
+* CodeQL reads no random token or cookie as a password hashed too fast ([#2012](https://github.com/cellajs/cella/issues/2012)) ([1433723](https://github.com/cellajs/cella/commit/14337230a1735eff1c9dc8a06b108190a9cb2924))
+* **frontend:** TableBarShell draws a wide search again, its field's settings in one prop ([#2013](https://github.com/cellajs/cella/issues/2013)) ([cc812ea](https://github.com/cellajs/cella/commit/cc812eaad878590d507fdf00b9a4bfe168954225))
+* the deploy engine makes every database login, and a release revokes what it can and alters none ([#2015](https://github.com/cellajs/cella/issues/2015)) ([0ec2fc5](https://github.com/cellajs/cella/commit/0ec2fc543a46f88f73b6d185e03a6679872b88dc))
+
+
+### 🔧 Small improvements
+
+* a system admin acts in a tenant only as a member, through a join ([#2014](https://github.com/cellajs/cella/issues/2014)) ([bde6833](https://github.com/cellajs/cella/commit/bde6833f02a2e1d4683f6bfecb233af80eb76a30))
+* each service's code takes the words its docs page defines ([#2011](https://github.com/cellajs/cella/issues/2011)) ([94b75b4](https://github.com/cellajs/cella/commit/94b75b49ae06b552e4fbbcea43e518bbf8946fe1))
+* **query:** the query folder is lists, writes and sync, one sync cursor per organization, and offline edits fold when they are sent ([#2010](https://github.com/cellajs/cella/issues/2010)) ([80d92de](https://github.com/cellajs/cella/commit/80d92defbfa3cc41251473acaee8afec22d237e8))
+
+
+### 🏗️ Build & deps
+
+* **deps:** Hono 5 and BlockNote 0.57.1, request spans keep their route names ([#2016](https://github.com/cellajs/cella/issues/2016)) ([8734c3c](https://github.com/cellajs/cella/commit/8734c3c84c726de1afaae076440b01f023c8eb42))
+
+
+### 🧪 Tests
+
+* **frontend:** the members bar story registers the organization query keys again ([#2020](https://github.com/cellajs/cella/issues/2020)) ([0f8554d](https://github.com/cellajs/cella/commit/0f8554daa97f9d986fbdec92daba735a7ab77e0a))
+
 ## [0.50.0](https://github.com/cellajs/cella/compare/0.49.0...0.50.0) (2026-12-08)
 
 
