@@ -45,7 +45,7 @@ export const EmailLayout = ({
   frame,
   children,
 }: EmailLayoutProps) => (
-  <EmailContainer previewText={previewText} containerStyle={wide ? { maxWidth: '40rem' } : undefined} headChildren={headChildren}>
+  <EmailContainer lang={frame.lang} previewText={previewText} containerStyle={wide ? { maxWidth: '40rem' } : undefined} headChildren={headChildren}>
     {avatarName && (
       <Row style={avatarRowStyle}>
         <Column align="center">

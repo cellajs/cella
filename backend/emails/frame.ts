@@ -12,6 +12,8 @@ export interface RequestDetailRow {
 
 /** What the mailer adds around every template's content. */
 export interface EmailFrame {
+  /** The language the mail is written in, for the root element. */
+  lang: string;
   /** Rows at the end of the body panel; set only for a template that declares them and a send inside a request. */
   requestDetails?: RequestDetailRow[];
   /** "Sent to <address> by <app>"; the mailer fills the address placeholder per recipient. */
@@ -77,6 +79,7 @@ export function emailFrame<TStatic>(
 ): EmailFrame {
   const declared = typeof template.requestDetails === 'function' ? template.requestDetails(statics) : template.requestDetails === true;
   return {
+    lang: lng,
     requestDetails: details && declared ? requestDetailRows(lng, details) : undefined,
     sentTo: i18n.t('backend:email.sent_to', { lng, email: param('email'), ...plainText }),
     postalAddress: postalAddress(lng),
