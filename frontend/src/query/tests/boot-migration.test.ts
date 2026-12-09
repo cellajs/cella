@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('shared', () => {
@@ -11,24 +12,23 @@ vi.mock('shared', () => {
   };
 });
 
-// Lens engine mock: the release is at schema v1 with a single attachment rename name → title.
-vi.mock('shared/schema-evolution', () => ({
-  currentSchemaVersion: 1,
-  migrateCachedEntity: vi.fn(async (_entityType: string, entity: Record<string, unknown>) => {
-    if ('name' in entity) {
-      const { name, ...rest } = entity;
-      return { ...rest, title: name };
-    }
-    return entity;
-  }),
-  migrateQueuedMutation: vi.fn((_entityType: string, variables: Record<string, unknown>) => {
-    if ('name' in variables) {
-      const { name, ...rest } = variables;
-      return { ...rest, title: name };
-    }
-    return variables;
-  }),
+// One test lens in the list, at schema v1: the engine, the cache migration and the persister run as shipped.
+vi.mock('shared/schema-evolution/lens-list', () => ({
+  lenses: [
+    {
+      id: '2026-07-01-attachment-name-to-title',
+      entityType: 'attachment',
+      description: 'rename attachment.name to title',
+      phase: 'contract',
+      delta: { rename: { from: 'name', to: 'title' } },
+    },
+  ],
 }));
+
+vi.mock('shared/schema-evolution', async (importOriginal) => {
+  const engine = await importOriginal<typeof import('shared/schema-evolution')>();
+  return { ...engine, migrateCachedEntity: vi.fn(engine.migrateCachedEntity) };
+});
 
 vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn() });
 
@@ -39,9 +39,9 @@ vi.stubGlobal('sessionStorage', {
   removeItem: (key: string) => sessionStorageMap.delete(key),
 });
 
-const { persister } = await import('~/query/persister');
+const { flushPersister, resetPersister, restorePersistedCache } = await import('~/query/persister');
 const { bindLocalUserDb, getLocalUserDb, sweepLocalUserDbs } = await import('~/query/local-user-db');
-const { isReleaseStale, resetReleaseStale } = await import('~/query/schema-version-guard');
+const { isReleaseStale, resetReleaseStale } = await import('~/query/stale-release');
 const { migrateCachedEntity } = await import('shared/schema-evolution');
 
 const queuedMutation = (variables: Record<string, unknown>) => ({
@@ -61,29 +61,37 @@ const queuedMutation = (variables: Record<string, unknown>) => ({
 
 async function seedCache(schemaVersion: number) {
   const db = getLocalUserDb()!;
-  await db.meta.put({ key: 'rq', timestamp: Date.now(), clientCacheVersion: 1, schemaVersion, bundledQueries: [] });
+  await db.meta.put({ key: 'rq', timestamp: Date.now(), clientCacheVersion: 1, schemaVersion });
   // Without the locks API, a record this old belongs to a closed tab, whose queue the restore takes over.
   const closedAt = Date.now() - 3 * 60 * 60 * 1000;
   await db.meta.put({
     key: 'rq:mut:closed-tab',
     timestamp: closedAt,
-    mutations: [queuedMutation({ name: 'offline edit' })],
-    bundledQueries: [],
+    mutations: [
+      queuedMutation({ id: 'a1', ops: { name: 'offline edit' }, stx: { mutationId: 'm1', sourceId: 's1', fieldTimestamps: { name: '100:0:s1' } } }),
+    ],
   });
   await db.queries.put({
     id: 'rq:["attachment","list"]',
     queryHash: '["attachment","list"]',
     queryKey: ['attachment', 'list'],
     state: { data: [{ id: 'a1', name: 'pic' }], dataUpdatedAt: 100, status: 'success' } as never,
-    dataUpdatedAt: 100,
+    dehydratedAt: 100,
   });
 }
 
+/** A tab that opens on the store: a client restored as the bind of its database restores it. */
+async function restore(client = new QueryClient()) {
+  resetPersister();
+  await restorePersistedCache(client);
+  return client;
+}
+
 describe('persister lens boot migration', () => {
-  beforeEach(async () => {
+  beforeEach(() => {
     bindLocalUserDb('u1');
     resetReleaseStale();
-    await persister.removeClient();
+    resetPersister();
     vi.clearAllMocks();
   });
 
@@ -94,35 +102,37 @@ describe('persister lens boot migration', () => {
   it('migrates cached rows + queued mutations and advances the pointer', async () => {
     await seedCache(0);
 
-    const restored = await persister.restoreClient();
-    expect(restored).toBeDefined();
+    const restored = await restore();
 
-    const attachmentQuery = restored!.clientState.queries.find((q) => q.queryHash === '["attachment","list"]');
-    expect(attachmentQuery!.state.data).toEqual([{ id: 'a1', title: 'pic' }]);
-    expect(restored!.clientState.mutations[0].state.variables).toEqual({ title: 'offline edit' });
+    expect(restored.getQueryData(['attachment', 'list'])).toEqual([{ id: 'a1', title: 'pic' }]);
+    expect(restored.getMutationCache().getAll()[0].state.variables).toMatchObject({
+      ops: { title: 'offline edit' },
+      stx: { fieldTimestamps: { title: '100:0:s1' } },
+    });
 
     // The pointer advanced on disk: a second restore runs no migration.
     const meta = await getLocalUserDb()!.meta.get('rq');
     expect(meta!.schemaVersion).toBe(1);
     vi.mocked(migrateCachedEntity).mockClear();
-    await persister.restoreClient();
+    await restore();
     expect(migrateCachedEntity).not.toHaveBeenCalled();
   });
 
   it('leaves a store a newer release migrated as it is: restores nothing from it and never writes to it', async () => {
     const db = getLocalUserDb()!;
+    const client = new QueryClient();
     const writeAttempt = async () => {
-      await persister.persistClient({ timestamp: 999, buster: '', clientState: { queries: [], mutations: [] } });
-      await persister.flush();
+      client.setQueryData(['me'], { name: 'user' }, { updatedAt: Date.now() });
+      await flushPersister();
     };
-    const onDisk = async () => {
-      const meta = await db.meta.get('rq');
-      return { schemaVersion: meta?.schemaVersion, written: meta?.timestamp === 999 };
-    };
+    const onDisk = async () => ({
+      schemaVersion: (await db.meta.get('rq'))?.schemaVersion,
+      written: (await db.queries.get('rq:["me"]')) !== undefined,
+    });
 
     // The store is ahead at boot: a rollback deploy, or a newer tab migrated first.
     await seedCache(5);
-    expect(await persister.restoreClient()).toBeUndefined();
+    expect((await restore(client)).getQueryCache().getAll()).toEqual([]);
     await writeAttempt();
     expect(await onDisk()).toEqual({ schemaVersion: 5, written: false });
     expect(await db.queries.count()).toBe(1);
@@ -130,7 +140,7 @@ describe('persister lens boot migration', () => {
     // A newer tab migrates the store forward after this release booted on it, and the broadcast is lost: the write checks the disk.
     resetReleaseStale();
     await seedCache(1);
-    await persister.restoreClient();
+    await restore(client);
     await db.meta.put({ ...(await db.meta.get('rq'))!, schemaVersion: 2 });
     await writeAttempt();
     expect(isReleaseStale()).toBe(true);

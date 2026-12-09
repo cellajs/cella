@@ -38,6 +38,7 @@ const cdcMessageSchema = z.union([
     movedFrom: rowDataSchema.nullable().optional(),
     // Optional: CDC of an earlier release sends none, and the live signal goes out without a version.
     signalVersions: z.record(z.string(), z.number().int()).optional(),
+    requestId: z.string().optional(),
     _trace: messageTraceSchema.optional(),
   }),
 ]);
@@ -50,8 +51,8 @@ export type CdcMessageInput = z.input<typeof cdcMessageSchema>;
 function eventOf(message: CdcMessage): ActivityEvent {
   const trace = message._trace ?? null;
   if ('rows' in message) return { ...message.activity, rows: message.rows, rowData: null, trace };
-  const { rowData, signalVersions } = message;
-  return { ...message.activity, rowData, rows: null, signalVersions, trace };
+  const { rowData, signalVersions, requestId } = message;
+  return { ...message.activity, rowData, rows: null, signalVersions, requestId, trace };
 }
 
 /** CDC reports its health several times within this span: a connection silent this long is dead. */

@@ -71,7 +71,7 @@ The stream carries two kinds of frame ('announcements'): `change` or `signal`.
 | Sent to | Subscribers who may read the row | One user, or the readers of a row |
 | Missed while away | Catchup fetches the sequence gap | Catchup compares a **versioned** signal's version and runs its handler once. An **ephemeral** one is gone |
 
-A signal is versioned when a client that was away must still hear it. A committed row then makes it. A module declares the signals it sends and the handlers that answer them.
+A signal is versioned when a client that was away must still hear it. A committed row then makes it. A module declares the signals it sends and the handlers that answer them. A signal may name the request whose write it is about. The tab that made that request and holds its answer skips the signal.
 
 The rows below a deleted channel leave by cascade and get no change of their own. In their place, the delete sends one `channel.deleted` to the readers of the deleted channel. It covers the channels inside it too.
 
@@ -146,10 +146,9 @@ The `error` names why the server ends the stream. A stream ended for good still 
 
 ### Fetch prioritization
 
-The client queues each range fetch. The fetch's channel tier decides when they go out:
+The client queues each range fetch. Whether its rows are on screen decides when it goes out:
 
-- **Viewed:** at once.
-- **Muted or hidden:** when it is opened.
+- **On screen:** at once.
 - **Any other:** in the background.
 
 One range fetch per product type and organization runs at a time. Changes announced meanwhile join the next one. After a [rebuild of the books](#what-happens-when), the client refetches through the same tiers.
@@ -204,9 +203,9 @@ A row whose host column names a host already reads only when that host is of the
 
 A product mutation patches the cache optimistically and reconciles with the stored row. Offline, an edit pauses in the persisted replay queue.
 
-An HTTP error settles at once. A replay that meets a gateway error stays queued until the API answers. A queue restored after a reload or a sign-in replays after the first catchup attempt.
+An HTTP error settles at once. A replay that meets a gateway error stays queued until the API answers, and one the rate limiter refuses is sent again after the wait the server names: later writes of its type wait behind it. A queue restored after a reload or a sign-in replays once the cache is restored.
 
-The attachment module sends a tab's writes in order. Updates queued one behind another go as one batch, and an online write waits behind a queued one. A row the server refuses fails its own update alone.
+The attachment module sends a tab's writes in order. Updates queued one behind another go as one batch, and an online write waits behind a queued one. A row edited more than once offline goes as one update. A row the server refuses fails its own update alone.
 
 ### Merge metadata
 
@@ -223,7 +222,8 @@ Paused mutations persist to IndexedDB as they queue and survive a reload or a cr
 
 The queue can reason about pending work, since a product's create, update and delete each carry one fixed shape:
 
-- **Fold:** an edit of a row whose create was never sent folds into that create.
+- **Fold:** a row's queued edits fold into one update when they are sent. Each field keeps the stamp of the edit that wrote it last.
+- **Cancel:** a delete of every row of a create that was never sent cancels that create.
 - **Hold:** while a row has a pending mutation, remote changes and list reads leave it alone.
 - **Settle:** when a row's last pending mutation settles, the stored row replaces the cached one.
 - **Restore:** a refused delete puts its rows back.
@@ -257,7 +257,7 @@ The client's own catchup repairs missed frames ([Failure modes](./sync-engine/FA
 | One change can never be processed | Live updates pause until a fix ships or the slot is dropped. After a drop every client refetches once | A fix lets CDC read on. A dropped slot is made anew and the books rebuilt | Nothing after a fix. After a drop, activities and notifications of the backlog |
 | A bulk transaction: a migration's writes, or one transaction past CDC's size limit | Every client refetches once, the lists on screen first | CDC discards it and rebuilds the books at its commit | Its activities and notifications |
 | A device was away longer than the activity window | It refetches what it holds of each organization once | Catchup starts over | Nothing |
-| A user's read budget is spent: a busy board, a large import or replay, several tabs | Live updates pause until the budget's wait ends. A page the user opens meanwhile answers with a warning and the wait | The queued range fetches run once the wait ends, and the refused lists on screen refetch | Nothing |
+| A user's read budget is spent: a busy board, a large import or replay, several tabs | Reads wait and live updates pause until the budget has reads left. A warning names the wait, and a page the user opens meanwhile shows what is cached | The waiting reads and the queued range fetches run once the wait ends | Nothing |
 
 After a rebuild, the API ends every open stream. Each client refetches its synced cache once, at its own moment within a few seconds. What is on screen refetches then, the rest through its [refetch mark](#freshness).
 

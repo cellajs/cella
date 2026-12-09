@@ -1,9 +1,9 @@
 import type { ProductEntityType } from 'shared';
 import { isUnpublishedDraft } from 'shared/published-rows';
 import { asRecord } from 'shared/utils/as-record';
-import { getEntityRangeFetch, rowOutsideRange, type SeqRange, seqOf, syncChunkSize } from '~/query/basic/entity-query-registry';
-import { readRequest } from '~/query/basic/read-whole-list';
-import type { ItemData } from '~/query/basic/types';
+import { getEntityRangeFetch, rangeChunkSize, rowOutsideRange, type SeqRange, seqOf } from '~/query/lists/entity-query-registry';
+import { readRequest } from '~/query/lists/read-whole-list';
+import type { RowBase } from '~/query/lists/types';
 import type { QueryOrgContext } from '~/query/types';
 
 type RowScope = QueryOrgContext & {
@@ -27,7 +27,7 @@ const endOfRange = Number.MAX_SAFE_INTEGER;
 const beforeEveryRow = { afterSeq: 0, afterId: '00000000-0000-0000-0000-000000000000' } satisfies Omit<SeqRange, 'untilSeq'>;
 
 /** True for a deleted row or a draft: an export holds only rows others read too. */
-export const isGone = (row: ItemData) => {
+export const isGone = (row: RowBase) => {
   const { deletedAt } = asRecord(row);
   return (typeof deletedAt === 'string' && deletedAt.length > 0) || isUnpublishedDraft(asRecord(row));
 };
@@ -37,15 +37,15 @@ export async function readAllRows(
   entityType: ProductEntityType,
   scope: RowScope,
   { signal, onProgress }: ReadAllRowsOptions = {},
-): Promise<ItemData[]> {
+): Promise<RowBase[]> {
   const rangeFetch = getEntityRangeFetch(entityType);
   if (!rangeFetch) throw new Error(`${entityType} registers no range read`);
 
-  const rows = new Map<string, ItemData>();
+  const rows = new Map<string, RowBase>();
   let position: Omit<SeqRange, 'untilSeq'> = beforeEveryRow;
   for (let chunks = 0; ; chunks++) {
-    if (chunks >= maxChunks) throw new Error(`${entityType} kept changing: its read found no end in ${maxChunks} chunks of ${syncChunkSize} rows`);
-    const query = { ...position, untilSeq: endOfRange, maxPageSize: syncChunkSize };
+    if (chunks >= maxChunks) throw new Error(`${entityType} kept changing: its read found no end in ${maxChunks} chunks of ${rangeChunkSize} rows`);
+    const query = { ...position, untilSeq: endOfRange, maxPageSize: rangeChunkSize };
     const { results } = await readRequest(() => rangeFetch({ ...scope, query }), signal);
     if (rowOutsideRange(results, query)) throw new Error(`A range read of ${entityType} answered rows outside its range`);
 
@@ -56,7 +56,7 @@ export async function readAllRows(
     }
     onProgress?.(rows.size);
 
-    if (results.length < syncChunkSize) return [...rows.values()];
+    if (results.length < rangeChunkSize) return [...rows.values()];
     const last = results[results.length - 1];
     const afterSeq = seqOf(last);
     if (afterSeq === undefined) throw new Error(`A full range chunk of ${entityType} carried no positions`);

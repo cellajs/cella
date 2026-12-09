@@ -1,0 +1,55 @@
+import type { QueryKey } from '@tanstack/react-query';
+import type { EntityType, ProductEntityType } from 'shared';
+
+/** The default `TFiltered` fits both `createEntityKeys` and `createProductKeys`, whose filtered builders differ. */
+export type EntityKeys<TFiltered extends (...args: never[]) => QueryKey = (...args: never[]) => QueryKey> = {
+  all: [EntityType];
+  list: {
+    base: [EntityType, 'list'];
+    /** Prefix of every list query of one org: scan and invalidate with it, never store data under it. */
+    org: (organizationId: string) => [EntityType, 'list', string];
+    filtered: TFiltered;
+    /** One flat list per home channel; omit `homeChannelId` for rows homed in the organization. */
+    home: (organizationId: string, homeChannelId?: string) => [EntityType, 'list', string, string];
+  };
+  detail: { base: [EntityType, 'detail']; byId: (id: string) => [EntityType, 'detail', string] };
+  create: [EntityType, 'create'];
+  update: [EntityType, 'update'];
+  delete: [EntityType, 'delete'];
+};
+
+/** True when a view may read the live home list; unusable for a feed whose default answer applies a server filter. */
+export const isDefaultListView = (filters: Record<string, unknown>, defaults: Record<string, unknown>): boolean =>
+  Object.entries(filters).every(([key, value]) => value === undefined || value === '' || value === defaults[key]);
+
+/** The only object segment of a list key is its filter set. */
+export const isFilterSegment = (segment: unknown): segment is Record<string, unknown> => typeof segment === 'object' && segment !== null;
+
+/** Sync splices rows into home lists; a cross-home or server-filtered list uses a filtered key and is invalidated. */
+export const createEntityKeys = <TFilters extends object>(
+  entityType: EntityType,
+): EntityKeys<(filters: TFilters) => [EntityType, 'list', TFilters]> => ({
+  all: [entityType],
+  list: {
+    base: [entityType, 'list'],
+    org: (organizationId: string) => [entityType, 'list', organizationId],
+    filtered: (filters: TFilters) => [entityType, 'list', filters],
+    home: (organizationId: string, homeChannelId?: string) => [entityType, 'list', organizationId, homeChannelId ?? organizationId],
+  },
+  detail: { base: [entityType, 'detail'], byId: (id: string) => [entityType, 'detail', id] },
+  create: [entityType, 'create'],
+  update: [entityType, 'update'],
+  delete: [entityType, 'delete'],
+});
+
+/** A product's filtered lists sit below `list.org`, where the organization's writes and invalidations reach them. */
+export const createProductKeys = <TFilters extends object>(
+  productType: ProductEntityType,
+): EntityKeys<(organizationId: string, filters: TFilters) => [ProductEntityType, 'list', string, TFilters]> & { all: [ProductEntityType] } => {
+  const keys = createEntityKeys<TFilters>(productType);
+  return {
+    ...keys,
+    all: [productType],
+    list: { ...keys.list, filtered: (organizationId: string, filters: TFilters) => [productType, 'list', organizationId, filters] },
+  };
+};

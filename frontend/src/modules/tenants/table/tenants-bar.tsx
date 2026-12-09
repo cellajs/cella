@@ -12,7 +12,7 @@ import { CreateNewsletterForm, newsletterFormId } from '~/modules/system/create-
 import { NewsletterPreview } from '~/modules/system/newsletter-preview';
 import type { TenantsRouteSearchParams } from '~/modules/tenants/types';
 import { useTenantKindFilter } from '~/modules/tenants/use-tenant-kind-filter';
-import { useListQueryTotal } from '~/query/basic/use-list-query-total';
+import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
 type TenantsTableBarProps = BaseTableBarProps<Tenant, TenantsRouteSearchParams>;
 

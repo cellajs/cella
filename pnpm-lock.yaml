@@ -33,8 +33,8 @@ importers:
         specifier: ^2.6.4
         version: 2.6.4
       '@cellajs/cli':
-        specifier: ^0.14.2
-        version: 0.14.2(@aws-sdk/client-s3@3.1183.0)(@aws-sdk/s3-request-presigner@3.1183.0)(@pulumi/pulumi@3.279.0(typescript@6.0.3))(@pulumiverse/scaleway@1.64.0(typescript@6.0.3))(@shikijs/themes@4.6.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^0.14.3
+        version: 0.14.3(@aws-sdk/client-s3@3.1183.0)(@aws-sdk/s3-request-presigner@3.1183.0)(@pulumi/pulumi@3.279.0(typescript@6.0.3))(@pulumiverse/scaleway@1.64.0(typescript@6.0.3))(@shikijs/themes@4.6.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
@@ -401,8 +401,8 @@ importers:
         specifier: ^3.1183.0
         version: 3.1183.0
       '@cellajs/cli':
-        specifier: ^0.14.2
-        version: 0.14.2(@aws-sdk/client-s3@3.1183.0)(@aws-sdk/s3-request-presigner@3.1183.0)(@pulumi/pulumi@3.279.0(typescript@6.0.3))(@pulumiverse/scaleway@1.64.0(typescript@6.0.3))(@shikijs/themes@4.6.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^0.14.3
+        version: 0.14.3(@aws-sdk/client-s3@3.1183.0)(@aws-sdk/s3-request-presigner@3.1183.0)(@pulumi/pulumi@3.279.0(typescript@6.0.3))(@pulumiverse/scaleway@1.64.0(typescript@6.0.3))(@shikijs/themes@4.6.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@pulumi/pulumi':
         specifier: ^3.279.0
         version: 3.279.0(typescript@6.0.3)
@@ -501,9 +501,6 @@ importers:
         specifier: ^5.108.4
         version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.4
-        version: 5.108.4(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react@19.3.1)
-      '@tanstack/react-query-persist-client':
         specifier: ^5.108.4
         version: 5.108.4(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react@19.3.1)
       '@tanstack/react-router':
@@ -1332,8 +1329,8 @@ packages:
       react-dom: ^18.0 || ^19.0 || >= 19.0.0-rc
       tailwindcss: ^4.1.12
 
-  '@cellajs/cli@0.14.2':
-    resolution: {integrity: sha512-tjXqCxYcSFtduCtqzMP5ZbjHKfC+LOmkwUG5G8e97yKMfv2ExPjxe6QnQUB+67344tqGwGu9cNaJEMqsCEIcXg==}
+  '@cellajs/cli@0.14.3':
+    resolution: {integrity: sha512-8udNcuSWyI2IO2To+cpkiESKewcjtUMJv6ex6C31+8d+fGLfHL9PxWDmRlKChnvqMI+pHmp/ehVifDxjApi+ow==}
     engines: {node: '>=26'}
     os: [darwin, linux]
     hasBin: true
@@ -3745,21 +3742,8 @@ packages:
   '@tanstack/query-devtools@5.108.4':
     resolution: {integrity: sha512-jSlDCeqn2mqxsGeey4qtFIQlxZNWaKVu1x0wTAf86654rHuh6RLikAFrcDpaQ1EIKUYuL1/FxQtrzfGpd7TeFw==}
 
-  '@tanstack/query-persist-client-core@5.108.4':
-    resolution: {integrity: sha512-ZsATTbw5zRsbjobn2s24TA8v4WhPVz2X5X8d4F3ws+H3DmygPQx3JUOg4W8ym6RbLPd7JXgCzYTOaMlAbfcKXA==}
-
   '@tanstack/react-query-devtools@5.108.4':
     resolution: {integrity: sha512-1JAqJUAot32ZL4b7bkDdhF94q6PTO3vLBikwqYjNt3Ou4bOrWSt/RxFJTk9ku8z4aBQYzQxPYGncmx8PBfq9og==}
-    peerDependencies:
-      '@tanstack/react-query': ^5.108.4
-      '@types/react': ^18 || ^19
-      react: ^18 || ^19
-    peerDependenciesMeta:
-      '@types/react':
-        optional: true
-
-  '@tanstack/react-query-persist-client@5.108.4':
-    resolution: {integrity: sha512-q4C5sYcIH7JImZfL9fbhumwKFkHS51cEZWyGcuPTDPfwF74s3OQmoOzidkuu1ywmPr1EYqvrQiXPqyc0sh36cg==}
     peerDependencies:
       '@tanstack/react-query': ^5.108.4
       '@types/react': ^18 || ^19
@@ -8104,7 +8088,7 @@ snapshots:
       - y-protocols
       - yjs
 
-  '@cellajs/cli@0.14.2(@aws-sdk/client-s3@3.1183.0)(@aws-sdk/s3-request-presigner@3.1183.0)(@pulumi/pulumi@3.279.0(typescript@6.0.3))(@pulumiverse/scaleway@1.64.0(typescript@6.0.3))(@shikijs/themes@4.6.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@cellajs/cli@0.14.3(@aws-sdk/client-s3@3.1183.0)(@aws-sdk/s3-request-presigner@3.1183.0)(@pulumi/pulumi@3.279.0(typescript@6.0.3))(@pulumiverse/scaleway@1.64.0(typescript@6.0.3))(@shikijs/themes@4.6.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@inquirer/checkbox': 6.0.0(@types/node@26.6.11)
       '@inquirer/core': 13.0.0(@types/node@26.6.11)
@@ -10085,21 +10069,9 @@ snapshots:
       solid-transition-group: 0.2.3(solid-js@1.9.20)
       superjson: 2.2.6
 
-  '@tanstack/query-persist-client-core@5.108.4':
-    dependencies:
-      '@tanstack/query-core': 5.108.4
-
   '@tanstack/react-query-devtools@5.108.4(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react@19.3.1)':
     dependencies:
       '@tanstack/query-devtools': 5.108.4
-      '@tanstack/react-query': 5.108.4(@types/react@19.3.3)(react@19.3.1)
-      react: 19.3.1
-    optionalDependencies:
-      '@types/react': 19.3.3
-
-  '@tanstack/react-query-persist-client@5.108.4(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react@19.3.1)':
-    dependencies:
-      '@tanstack/query-persist-client-core': 5.108.4
       '@tanstack/react-query': 5.108.4(@types/react@19.3.3)(react@19.3.1)
       react: 19.3.1
     optionalDependencies:

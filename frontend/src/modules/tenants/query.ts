@@ -24,9 +24,8 @@ import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
 import { channelJoinOptions } from '~/modules/entities/channel-mutations';
 import { tenantsSearchDefaults } from '~/modules/tenants/search-params-schemas';
-import { syncChunkSize } from '~/query/basic/entity-query-registry';
-import { fetchAllPages } from '~/query/basic/fetch-all-pages';
-import { pageQuery, tokenPaging } from '~/query/basic/infinite-query-options';
+import { fetchAllPages } from '~/query/lists/fetch-all-pages';
+import { tokenPaging } from '~/query/lists/infinite-query-options';
 import type { ListFilters, MutationData } from '~/query/types';
 
 /** The list's filters as the route holds them: the kinds as a list, which the request joins with commas. */
@@ -57,7 +56,7 @@ export const tenantsListQueryOptions = (params: TenantFilters & { limit?: number
 
   return infiniteQueryOptions({
     queryKey: tenantQueryKeys.list.filtered(filters),
-    ...tokenPaging((pageToken, signal) => listTenants({ query: { ...query, ...pageQuery(limit, pageToken) }, signal })),
+    ...tokenPaging(limit, (page, signal) => listTenants({ query: { ...query, ...page }, signal })),
   });
 };
 
@@ -97,12 +96,8 @@ export const useTenantUpdateMutation = () => {
 };
 
 /** A system admin joins a tenant's organization at its most privileged role. */
-export const useJoinOrganizationMutation = () => {
-  const queryClient = useQueryClient();
-  const send = ({ body }: MutationData<JoinOrganizationData>) => withStepUp(() => joinOrganization({ body }));
-
-  return useMutation(channelJoinOptions(queryClient, 'organization', send));
-};
+export const useJoinOrganizationMutation = () =>
+  useMutation(channelJoinOptions('organization', ({ body }: MutationData<JoinOrganizationData>) => withStepUp(() => joinOrganization({ body }))));
 
 const connectionQueryKeys = {
   list: (tenantId: string) => ['connection', 'list', tenantId] as const,
@@ -115,7 +110,7 @@ const connectionQueryKeys = {
 export const connectionsQueryOptions = (tenantId: string) =>
   queryOptions({
     queryKey: connectionQueryKeys.list(tenantId),
-    queryFn: () => fetchAllPages((page) => listConnections({ path: { tenantId }, query: page }), syncChunkSize),
+    queryFn: () => fetchAllPages((page) => listConnections({ path: { tenantId }, query: page })),
   });
 
 export const useConnectionCreateMutation = () => {

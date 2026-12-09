@@ -39,10 +39,10 @@ import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
-import { syncChunkSize } from '~/query/basic/entity-query-registry';
-import { fetchAllPages } from '~/query/basic/fetch-all-pages';
+import { cacheRemove, cacheUpdate } from '~/query/lists/cache-mutations';
+import { fetchAllPages } from '~/query/lists/fetch-all-pages';
 import { queryClient } from '~/query/query-client';
-import type { MutationData, QueryData, QueryOrgContext } from '~/query/types';
+import type { ListPage, MutationData, QueryOrgContext } from '~/query/types';
 
 export type ResourceLinkChannel = { id: string; entityType: ChannelEntityType; tenantId: string; organizationId?: string | null };
 
@@ -67,7 +67,7 @@ const ltiPlatformKeys = {
 export const ltiInstallationsQueryOptions = (path: QueryOrgContext) =>
   queryOptions({
     queryKey: ltiPlatformKeys.installations(path),
-    queryFn: () => fetchAllPages((page) => listLtiInstallations({ path, query: page }), syncChunkSize),
+    queryFn: () => fetchAllPages((page) => listLtiInstallations({ path, query: page })),
   });
 
 const channelPath = (channel: ResourceLinkChannel) => ({ tenantId: channel.tenantId, organizationId: channelOrganizationId(channel) });
@@ -77,9 +77,8 @@ export const ltiResourceLinksQueryOptions = (channel: ResourceLinkChannel) =>
   queryOptions({
     queryKey: ltiPlatformKeys.resourceLinks(channel.tenantId, channel.id),
     queryFn: () =>
-      fetchAllPages(
-        (page) => listLtiResourceLinks({ path: channelPath(channel), query: { ...page, channelType: channel.entityType, channelId: channel.id } }),
-        syncChunkSize,
+      fetchAllPages((page) =>
+        listLtiResourceLinks({ path: channelPath(channel), query: { ...page, channelType: channel.entityType, channelId: channel.id } }),
       ),
   });
 
@@ -88,9 +87,8 @@ export const ltiTabsQueryOptions = (channel: ResourceLinkChannel) =>
   queryOptions({
     queryKey: ltiPlatformKeys.tabs(channel.tenantId, channel.id),
     queryFn: () =>
-      fetchAllPages(
-        (page) => listLtiTabs({ path: channelPath(channel), query: { ...page, channelType: channel.entityType, channelId: channel.id } }),
-        syncChunkSize,
+      fetchAllPages((page) =>
+        listLtiTabs({ path: channelPath(channel), query: { ...page, channelType: channel.entityType, channelId: channel.id } }),
       ),
   });
 
@@ -98,8 +96,7 @@ export const ltiTabsQueryOptions = (channel: ResourceLinkChannel) =>
 export const ltiInstallationTabsQueryOptions = (path: QueryOrgContext, installationId: string) =>
   queryOptions({
     queryKey: ltiPlatformKeys.installationTabs(path.tenantId, installationId),
-    queryFn: () =>
-      fetchAllPages((page) => listLtiInstallationTabs({ path: { ...path, ltiInstallationId: installationId }, query: page }), syncChunkSize),
+    queryFn: () => fetchAllPages((page) => listLtiInstallationTabs({ path: { ...path, ltiInstallationId: installationId }, query: page })),
   });
 
 type LtiTab = ListLtiTabsResponse['results'][number];
@@ -107,7 +104,7 @@ type LtiTab = ListLtiTabsResponse['results'][number];
 /** Patches the cached tabs (`null` removes the link); the server decides which tabs the caller's bar shows. */
 const setCachedResourceLink = (tenantId: string, channelId: string, linkId: string, link: LtiResourceLink | null) => {
   queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.resourceLinks(tenantId, channelId) });
-  queryClient.setQueryData(ltiPlatformKeys.tabs(tenantId, channelId), (oldData: QueryData<LtiTab> | undefined) => {
+  queryClient.setQueryData(ltiPlatformKeys.tabs(tenantId, channelId), (oldData: ListPage<LtiTab> | undefined) => {
     if (!oldData) return oldData;
     const results = oldData.results.map((tab) => {
       if (link ? tab.id !== link.installationId : tab.resourceLink?.id !== linkId) return tab;
@@ -117,17 +114,6 @@ const setCachedResourceLink = (tenantId: string, channelId: string, linkId: stri
   });
   queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.installationTabs(tenantId) });
 };
-
-const setCachedInstallation = (path: QueryOrgContext, id: string, update: (installation: LtiInstallation) => LtiInstallation | null) =>
-  queryClient.setQueryData(ltiInstallationsQueryOptions(path).queryKey, (oldData) => {
-    if (!oldData) return oldData;
-    const results = oldData.results.flatMap((installation) => {
-      if (installation.id !== id) return [installation];
-      const updated = update(installation);
-      return updated ? [updated] : [];
-    });
-    return { ...oldData, results, totalSize: oldData.totalSize - (oldData.results.length - results.length) };
-  });
 
 /** Returns the address the registration frame opens. */
 export const useStartLtiToolRegistrationMutation = () =>
@@ -141,7 +127,7 @@ export const useApproveLtiInstallationMutation = () =>
     mutationKey: ltiPlatformKeys.approve,
     mutationFn: ({ path }) => withStepUp(() => approveLtiInstallation({ path })),
     onSuccess: (approved, { path }) => {
-      setCachedInstallation(path, approved.id, () => approved);
+      cacheUpdate(ltiPlatformKeys.installations(path), [approved]);
       toaster.success(t('c:success.approve_lti_tool', { name: approved.name }));
     },
   });
@@ -154,7 +140,7 @@ export const useDeleteLtiInstallationMutation = () =>
       await withStepUp(() => deleteLtiInstallation({ path }));
     },
     onSuccess: (_, { path }) => {
-      setCachedInstallation(path, path.ltiInstallationId, () => null);
+      cacheRemove(ltiPlatformKeys.installations(path), [{ id: path.ltiInstallationId }]);
       queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.tabs(path.tenantId) });
       queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.resourceLinks(path.tenantId) });
       queryClient.removeQueries({ queryKey: ltiPlatformKeys.installationTabs(path.tenantId, path.ltiInstallationId) });
@@ -167,7 +153,9 @@ export const useSetLtiInstallationStatusMutation = () =>
     mutationKey: ltiPlatformKeys.setStatus,
     mutationFn: ({ path, body }) => withStepUp(() => updateServiceAccount({ path, body })),
     onSuccess: ({ id, status, updatedAt }, { path }) => {
-      setCachedInstallation(path, id, (installation) => ({ ...installation, status, updatedAt }));
+      const cached = queryClient.getQueryData(ltiInstallationsQueryOptions(path).queryKey)?.results.find((installation) => installation.id === id);
+      const updated: LtiInstallation | undefined = cached && { ...cached, status, updatedAt };
+      if (updated) cacheUpdate(ltiPlatformKeys.installations(path), [updated]);
       queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.tabs(path.tenantId) });
       queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.resourceLinks(path.tenantId) });
       queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.installationTabs(path.tenantId, id) });
@@ -180,7 +168,7 @@ export const useUpdateLtiInstallationMutation = () =>
     mutationKey: ltiPlatformKeys.update,
     mutationFn: ({ path, body }) => withStepUp(() => updateLtiInstallation({ path, body })),
     onSuccess: (updated, { path, body }) => {
-      setCachedInstallation(path, updated.id, () => updated);
+      cacheUpdate(ltiPlatformKeys.installations(path), [updated]);
       toaster.success(
         body.channelTypes
           ? t('c:success.update_lti_tab_channel_types', { name: updated.name })

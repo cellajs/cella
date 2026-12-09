@@ -1,4 +1,3 @@
-import { persistQueryClientRestore } from '@tanstack/react-query-persist-client';
 import { memoryBoot } from '~/lib/memory-boot';
 import { settleOrReport } from '~/lib/tracing';
 import { offlineFilesStore } from '~/modules/attachment/offline/offline-files-store';
@@ -11,10 +10,9 @@ import { seenStore } from '~/modules/seen/seen-store';
 import { storedUserIds, userStorageKey, userStore } from '~/modules/user/user-store';
 import { bindLocalUserDb, closeLocalUserDb, getLocalUserDb, notifyLocalUserChange } from '~/query/local-user-db';
 import { extraLocalUserStores } from '~/query/local-user-stores.app';
-import { persistOptions, resetPersister } from '~/query/persister';
+import { resetPersister, restorePersistedCache } from '~/query/persister';
 import { queryClient } from '~/query/query-client';
-import { resumeRestoredMutations } from '~/query/realtime/stream-manager';
-import { syncStore } from '~/query/realtime/sync-store';
+import { syncStore } from '~/query/sync/sync-store';
 import { longWaitMs } from '~/utils/wait-for';
 
 export interface LocalUserStore {
@@ -48,11 +46,11 @@ function warnMutationsWithoutDefaults(): void {
   console.warn('[QueryPersister] Restored mutations without a mutationFn; import their query.ts from the <name>-module.ts file', keys);
 }
 
-/** A failed restore still resumes the queued writes it hydrated before failing. */
+/** Resumes the queued writes whatever the cache has read since: the server arbitrates each by its stx. */
 async function restoreQueryCache(): Promise<void> {
-  await persistQueryClientRestore({ ...persistOptions, queryClient }).catch((error) => console.error('[QueryPersister] Restore failed:', error));
+  await restorePersistedCache(queryClient);
   warnMutationsWithoutDefaults();
-  resumeRestoredMutations();
+  void queryClient.resumePausedMutations();
 }
 
 function bindLocalUser(userId: string): void {

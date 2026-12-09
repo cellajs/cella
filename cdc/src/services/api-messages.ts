@@ -72,6 +72,7 @@ export function sendMessageToApi(
   const message: CdcRowMessage = { activity: toSentActivity(activity), rowData, _trace: traceContext };
   if (movedFrom) message.movedFrom = movedFrom;
   if (signalVersions) message.signalVersions = signalVersions;
+  if (activity.requestId) message.requestId = activity.requestId;
   wsClient.send(message);
 }
 

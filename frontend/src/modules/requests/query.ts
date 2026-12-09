@@ -16,9 +16,9 @@ import { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { requestsSearchDefaults } from '~/modules/requests/search-params-schemas';
-import { cacheRemove, cacheUpdate } from '~/query/basic/cache-mutations';
-import type { PageRequest } from '~/query/basic/fetch-all-pages';
-import { pageQuery, tokenPaging } from '~/query/basic/infinite-query-options';
+import { cacheRemove, cacheUpdate } from '~/query/lists/cache-mutations';
+import type { PageRequest } from '~/query/lists/fetch-all-pages';
+import { tokenPaging } from '~/query/lists/infinite-query-options';
 import type { ListFilters } from '~/query/types';
 
 type RequestFilters = ListFilters<NonNullable<ListRequestsData['query']>>;
@@ -44,7 +44,7 @@ export const requestsListQueryOptions = ({ limit = appConfig.pageSizes.requests,
 
   return infiniteQueryOptions({
     queryKey: requestsKeys.table.entries(filters),
-    ...tokenPaging((pageToken, signal) => fetchRequestsPage(filters, pageQuery(limit, pageToken), signal)),
+    ...tokenPaging(limit, (page, signal) => fetchRequestsPage(filters, page, signal)),
   });
 };
 

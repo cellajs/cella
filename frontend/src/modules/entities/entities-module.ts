@@ -1,6 +1,6 @@
 import { defineFrontendModule } from '~/lib/module';
-import { handleChannelDeleted } from '~/query/realtime/channel-deleted';
-import { handleChannelUpdated } from '~/query/realtime/channel-updated';
+import { handleChannelUpdated } from '~/modules/entities/channel-updated';
+import { handleChannelDeleted } from '~/query/sync/channel-deleted';
 
 defineFrontendModule({
   name: 'entities',

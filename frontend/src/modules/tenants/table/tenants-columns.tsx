@@ -15,13 +15,13 @@ import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { NamedText } from '~/modules/common/named-text';
 import { openEditSheet } from '~/modules/common/sheeter/open-edit-sheet';
 import type { TriggerRef } from '~/modules/common/sheeter/use-sheeter';
+import { findMembership } from '~/modules/me/memberships-cache';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { ConnectionsCard } from '~/modules/tenants/connections/connections-card';
 import { useJoinOrganizationMutation } from '~/modules/tenants/query';
 import { statusOptions, UpdateTenantForm } from '~/modules/tenants/update-tenant-form';
 import { Badge } from '~/modules/ui/badge';
 import { Button } from '~/modules/ui/button';
-import { findMembership } from '~/query/enrichment/helpers';
 import { cn } from '~/utils/cn';
 
 type BadgeVariant = ComponentProps<typeof Badge>['variant'];

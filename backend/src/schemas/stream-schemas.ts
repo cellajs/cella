@@ -58,7 +58,7 @@ export const streamChangeSchema = z
     path: z
       .string()
       .describe(
-        "The rows' product path: the IDs of their channels, organization first, joined by `/`. A client narrows the range fetch to the deepest channel the paths it waits on share",
+        "The rows' product path: the IDs of their channels, organization first, joined by `/`. A client reads a range at once when a list on screen shows rows of the path",
       ),
     rows: z
       .array(streamChangeRowSchema)
@@ -111,6 +111,10 @@ export const streamSignalSchema = z
       .describe(
         "A versioned signal's version on its organization after the change it is about, as catchup returns it; absent on any other signal, from a worker of an earlier release and on a change delivered again",
       ),
+    requestId: z
+      .uuid()
+      .optional()
+      .describe('The request whose write the signal is about, as its `X-Request-Id` response header named it; absent on a signal no request wrote'),
     spreadWindow: z
       .number()
       .int()

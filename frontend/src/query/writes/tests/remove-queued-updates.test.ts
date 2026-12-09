@@ -1,0 +1,46 @@
+import { MutationObserver, onlineManager, QueryClient } from '@tanstack/react-query';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { queryClient } from '~/query/query-client';
+import { removeQueuedUpdates } from '~/query/writes/mutation-queue';
+
+vi.mock('~/query/query-client', () => ({ queryClient: new QueryClient({ defaultOptions: { mutations: { retry: false } } }) }));
+
+/** Evicting an in-flight update would let a delete of its scope start alongside it: only queued updates go. */
+describe('removeQueuedUpdates: preserves active updates for scope serialization', () => {
+  const updateKey = ['attachment', 'update'] as const;
+  const cleanups: (() => void)[] = [];
+
+  afterEach(() => {
+    for (const fn of cleanups) fn();
+    cleanups.length = 0;
+    onlineManager.setOnline(true);
+    queryClient.clear();
+  });
+
+  it('removes a QUEUED update but leaves an ACTIVE update in the mutation cache', async () => {
+    let release: () => void = () => {};
+    const never = new Promise<Record<string, unknown>>((r) => {
+      release = () => r({});
+    });
+    cleanups.push(() => release());
+    // networkMode 'always' keeps this active (on the wire) regardless of connectivity.
+    const active = new MutationObserver(queryClient, { mutationKey: updateKey, networkMode: 'always', mutationFn: (_vars: { id: string }) => never });
+    active.mutate({ id: 'active-1' }).catch(() => {});
+
+    onlineManager.setOnline(false);
+    const queued = new MutationObserver(queryClient, { mutationKey: updateKey, mutationFn: async (_vars: { id: string }) => ({}) });
+    queued.mutate({ id: 'queued-1' }).catch(() => {});
+
+    const cache = queryClient.getMutationCache();
+    await vi.waitFor(() => {
+      expect(cache.getAll().some((m) => m.state.status === 'pending' && !m.state.isPaused)).toBe(true);
+      expect(cache.getAll().some((m) => m.state.isPaused)).toBe(true);
+    });
+
+    removeQueuedUpdates(updateKey, ['active-1', 'queued-1']);
+
+    const pending = cache.findAll({ mutationKey: updateKey });
+    expect(pending.some((m) => (m.state.variables as { id?: string })?.id === 'active-1')).toBe(true);
+    expect(pending.some((m) => (m.state.variables as { id?: string })?.id === 'queued-1')).toBe(false);
+  });
+});

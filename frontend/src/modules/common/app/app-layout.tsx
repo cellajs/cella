@@ -20,13 +20,13 @@ import { SidebarWrapper } from '~/modules/ui/sidebar';
 import { hasUserProfiles } from '~/modules/user/use-open-user-sheet';
 import { UserSheetHandler } from '~/modules/user/user-sheet-handler';
 import { useUserStore } from '~/modules/user/user-store';
-import { StreamSync } from '~/query/realtime/stream-sync';
-import { TabCoordinator } from '~/query/realtime/tab-coordinator';
+import { BackgroundFill } from '~/query/sync/background-fill';
+import { TabCoordinator } from '~/query/sync/tab-coordinator';
 import { channelRouteConfig } from '~/routes-config.app';
 import { lazyNamed } from '~/utils/lazy-named';
 import { getSkipPageEnter } from '~/utils/nav-transition';
 
-// Both render null until something opens them, so each loads with that interaction.
+// Both render null until opened: lazy loading defers each to the interaction that opens it.
 const AttachmentDialogHandler = lazyNamed(() => import('~/modules/attachment/dialog/attachment-dialog-handler'), 'AttachmentDialogHandler');
 const Uploader = lazyNamed(() => import('~/modules/common/uploader/uploader'), 'Uploader');
 const DebugCrash = __DEV_TOOLS__ ? lazyNamed(() => import('~/modules/common/devtools/debug-crash'), 'DebugCrash') : () => null;
@@ -89,7 +89,7 @@ export function AppLayout() {
         </SidebarWrapper>
         <TabCoordinator />
         <ParkedNoticesOnBoot />
-        <StreamSync />
+        <BackgroundFill />
         <SeenTracker />
         <Suspense fallback={null}>
           <Uploader />

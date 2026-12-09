@@ -516,7 +516,7 @@ export type StreamChange = {
    */
   channelId: string | null;
   /**
-   * The rows' product path: the IDs of their channels, organization first, joined by `/`. A client narrows the range fetch to the deepest channel the paths it waits on share
+   * The rows' product path: the IDs of their channels, organization first, joined by `/`. A client reads a range at once when a list on screen shows rows of the path
    */
   path: string;
   /**
@@ -594,6 +594,10 @@ export type StreamSignal = {
    * A versioned signal's version on its organization after the change it is about, as catchup returns it; absent on any other signal, from a worker of an earlier release and on a change delivered again
    */
   version?: number;
+  /**
+   * The request whose write the signal is about, as its `X-Request-Id` response header named it; absent on a signal no request wrote
+   */
+  requestId?: string;
   /**
    * Server-suggested spread window (ms) of a signal sent to every reader of an organization: each client acts on it at its own slot in the window. Absent on a signal to a narrower audience
    */

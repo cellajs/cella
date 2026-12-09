@@ -9,7 +9,7 @@ import { openDeleteDialog } from '~/modules/common/open-confirm';
 import { DeleteRequests } from '~/modules/requests/delete-requests';
 import { fetchRequestsForExport, useSendApprovalInviteMutation } from '~/modules/requests/query';
 import type { RequestsRouteSearchParams } from '~/modules/requests/types';
-import { useListQueryTotal } from '~/query/basic/use-list-query-total';
+import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
 type RequestsTableBarProps = BaseTableBarProps<Request, RequestsRouteSearchParams>;
 

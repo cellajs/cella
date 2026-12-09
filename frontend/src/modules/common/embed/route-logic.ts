@@ -1,12 +1,11 @@
 import { redirect } from '@tanstack/react-router';
 import { redeemLtiHandoff } from 'sdk';
 import type { NotificationLinkSearch } from 'shared/notification-link';
-import { ApiError } from '~/lib/api';
+import { ApiError, isNetworkError } from '~/lib/api';
 import { keepEmbeddedSessionToken, takeEmbeddedHandoffCode } from '~/lib/embedded-context';
 import { startSignedInApp } from '~/modules/common/app/route-logic';
 import { readMe } from '~/modules/me/query';
 import { userStore } from '~/modules/user/user-store';
-import { isNetworkError } from '~/query/offline/network-retry';
 import { getEmbeddedChannelRoute } from '~/utils/channel-route';
 
 type RouteCause = 'preload' | 'enter' | 'stay';

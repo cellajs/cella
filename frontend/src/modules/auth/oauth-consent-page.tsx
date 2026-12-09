@@ -3,6 +3,7 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ConsentDetails } from 'shared/oauth-consent';
+import { ApiError } from '~/lib/api';
 import type { TKey } from '~/lib/i18n-locales';
 import { AuthHeader } from '~/modules/auth/auth-header';
 import { consentDetailsQueryOptions, useDecideConsentMutation } from '~/modules/auth/query';
@@ -27,7 +28,7 @@ export function OAuthConsentPage() {
   const { data, error, isPending } = useQuery(consentDetailsQueryOptions(uid));
   const { mutate: decide, isPending: deciding, variables: accepting } = useDecideConsentMutation(uid);
 
-  const unauthenticated = error?.status === 401;
+  const unauthenticated = error instanceof ApiError && error.status === 401;
   useEffect(() => {
     if (!unauthenticated) return;
     const redirect = `/auth/consent?uid=${encodeURIComponent(uid)}`;

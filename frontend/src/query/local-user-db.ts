@@ -13,19 +13,15 @@ interface KvRecord {
   value: string;
 }
 
-/** One product query per row, for incremental diffing. */
-export interface PersistedQueryRecord {
+/** A persisted React Query query, one row each for incremental diffing. */
+export interface PersistedQueryRecord extends DehydratedQuery {
   /** `rq:<queryHash>`. */
   id: string;
-  queryHash: string;
-  queryKey: DehydratedQuery['queryKey'];
-  state: DehydratedQuery['state'];
-  dataUpdatedAt: number;
 }
 
-/** The cache's row bundles every non-product query; a tab's row holds its paused mutations. */
+/** A React Query meta row: the cache's version stamps, or one tab's paused mutations. */
 export interface PersistedMetaRecord {
-  /** The cache's row: `rq`, with no mutations. A tab's row: `rq:mut:<tabSessionId>`, with no queries. */
+  /** `rq` for the cache's row, which holds no mutations, or `rq:mut:<tabSessionId>` for a tab's row. */
   key: string;
   timestamp: number;
   /** The `appConfig.clientCacheVersion` of the release that wrote the cache; a string predates numbered versions. */
@@ -33,7 +29,6 @@ export interface PersistedMetaRecord {
   /** Persisted global lens schema ordinal. Values behind the release trigger boot migration. */
   schemaVersion?: number;
   mutations?: DehydratedState['mutations'];
-  bundledQueries: DehydratedQuery[];
 }
 
 export type YDocKey = Pick<YjsDocKey, 'entityType' | 'entityId'>;

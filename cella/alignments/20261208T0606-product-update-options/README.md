@@ -23,7 +23,7 @@ Frontend only. Nothing breaks: a module's own options keep working. No database,
 
 ## Run
 
-No script: manual.
+No script: manual. An app that takes `20261208T1812-query-writes` in the same upgrade skips the steps below: that alignment states their final form.
 
 ## Manual steps
 

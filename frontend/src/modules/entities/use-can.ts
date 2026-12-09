@@ -20,7 +20,7 @@ import {
 import { asRecord } from 'shared/utils/as-record';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { userStore, useUserStore } from '~/modules/user/user-store';
-import { findInCache } from '~/query/basic/find-in-list-cache';
+import { findInCache } from '~/query/lists/find-in-list-cache';
 import { queryClient } from '~/query/query-client';
 
 /** A cached channel or product row, also read by its ancestor id columns. */

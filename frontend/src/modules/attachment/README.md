@@ -44,7 +44,7 @@ Every path stores the raw file locally before the Tus upload. Creates go through
 
 - Blob upload status (per local blob): `pending → uploading → uploaded | failed`, or `local-only` without cloud config; a deferred upload keeps its `cloudKeys` on the blob until the row has them (`keysLinkedAt`); `useBlobUploadStatus` feeds the thumbnail badge. Downloaded blobs are also stamped `uploaded` ("exists in cloud").
 - Download-queue status (per attachment): `pending → downloading → downloaded | failed`.
-- Row optimism: rows from `createOptimisticEntity` carry `_optimistic`; `isPersisted()` (`types.ts`) gates cloud operations (presigned URLs, download queueing) on real rows.
+- Row optimism: rows from `createOptimisticRow` carry `_optimistic`; `isPersisted()` (`types.ts`) gates cloud operations (presigned URLs, download queueing) on real rows.
 
 ## Permissions & limits
 
