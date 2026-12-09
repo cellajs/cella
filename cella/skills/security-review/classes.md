@@ -87,7 +87,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - Tenant strategies: no tenants strategy module; the policy field is `tenants.authStrategies` in `modules/tenants/tenants-db.ts`, enforced in `backend/src/middlewares/guard/tenant-guard.ts`.
   - Redirect: `backend/src/lib/error.ts` (redirect handling).
   - Docs: `cella/docs/AUTHENTICATION.md`, `cella/docs/authentication/SSO.md`.
-  - Routes: social starts and callbacks use `publicGuard` with `tokenLimiter` on callbacks; SSO routes are all `publicGuard`; connections CRUD uses `userGuard, sysAdminGuard, tenantGuard`.
+  - Routes: social starts and callbacks use `publicGuard` with `tokenLimiter` on callbacks; SSO routes are all `publicGuard`; connections CRUD uses `userGuard, sysAdminGuard` and takes the tenant from the path.
   - Tests live at: `backend/tests/sign-in/{oauth,sso,sso-policy}.test.ts`, `backend/tests/sso-federation-client.test.ts`, `backend/tests/connections.test.ts`, `backend/tests/invitations/claim-on-signup.test.ts`, `backend/tests/security/oauth-connect.test.ts`.
 - **Holds:**
   - Login CSRF and injected callback: `oauth` (invalid state, no state cookie for each provider; the cookie must name the same provider).
@@ -139,7 +139,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `backend/src/middlewares/guard/sys-admin-guard.ts` (reads the `isSystemAdmin` that `userGuard` sets only from an allowed address).
   - `backend/src/lib/listeners.ts` (`internalSourceRefusal`), `backend/src/lib/request-details.ts` (country, browser, os; no address), `backend/src/lib/geoip.ts`, `backend/src/middlewares/rate-limiter/` (`helpers.ts`, `core.ts`).
   - Added files: `backend/src/utils/get-ip.ts` (the one function that yields the client address), `backend/src/utils/system-access.ts` (allowlist parsing and `isSystemAccessAllowed`), `backend/src/utils/ip-subnet.ts` (`toRateLimitIp`, `isPublicPeer`, `isPublicDestination`, `unmapIPv4`).
-  - Other call sites: `middlewares/guard/user-guard.ts` (sets `isSystemAdmin`), `modules/auth/sessions/operations/{resolve-session,create-session}.ts`, `modules/entities/entities-handlers.ts` (reports `systemAccessAllowed`), `modules/mcp/mcp-tools.ts` (copies `x-forwarded-for` and `authorization` into the in-process request), `modules/oauth-server/interaction-policy.ts` (rebuilds a Context from `cookie`, `x-forwarded-for` and the node socket).
+  - Other call sites: `middlewares/guard/user-guard.ts` (sets `isSystemAdmin`), `modules/auth/sessions/operations/{resolve-session,create-session}.ts`, `modules/mcp/mcp-tools.ts` (copies `x-forwarded-for` and `authorization` into the in-process request), `modules/oauth-server/interaction-policy.ts` (rebuilds a Context from `cookie`, `x-forwarded-for` and the node socket).
   - Infra: `cella-cli:src/infra/caddy/Caddyfile` is the SPA proxy and reads no client address; the API machines sit behind the Scaleway load balancer (`cella-cli:src/infra/resources/loadbalancer.ts`, `forwardProtocol: 'http'`, no proxy protocol); machines take no inbound but the load balancer's address on the service and agent ports (`cella-cli:src/infra/resources/security-groups.ts`, `inboundDefaultPolicy: 'drop'`); internal frontends admit private-network sources only.
 - **Holds:**
   - `backend/src/utils/get-ip.test.ts`: forged left-most entries ignored, `x-real-ip` ignored, rightmost entry, trimming, null.
@@ -155,7 +155,7 @@ One class is one review iteration. The scout verifies every path below at the re
 
 ### B1 Object-level access across every read path
 - **Gain:** cross-tenant read.
-- **Merges:** cross-tenant and cross-organization reads, 404 against 403, home scoping and elevated roles, drafts, share links, nullable ancestors, the RLS backstop as `runtime_role`, the system-admin bypass in lists, catchup views, Yjs document to entity, MCP tool reads, counters and member previews, `listUsers` search, who sees whom (`read` on `user`), activities, notifications.
+- **Merges:** cross-tenant and cross-organization reads, 404 against 403, home scoping and elevated roles, drafts, share links, nullable ancestors, the RLS backstop as `runtime_role`, a system admin without a membership, catchup views, Yjs document to entity, MCP tool reads, counters and member previews, `listUsers` search, who sees whom (`read` on `user`), activities, notifications.
 - **Advisories:** none.
 - **Sheets:** Authorization, Authorization_Patterns, Authorization_Decisions_And_Output_Handling, Authorization_Policy_And_Data_Distribution, Insecure_Direct_Object_Reference_Prevention, Multi_Tenant_Security.
 - **Files:**
@@ -179,11 +179,12 @@ One class is one review iteration. The scout verifies every path below at the re
   - `tests/catchup-baseline`, `tests/catchup-propagation`: a view outside memberships leaking numbers, a hint naming an unreadable row.
   - `notification-access`: inbox, instant mail and digest naming a left organization's items. `mark-seen`: confirming a deleted or hidden attachment.
   - `member-visibility`, `user-organizations`, `user-list-system-role`, `member-personal-view`, `deleted-tenant`, `tenant-access`.
+  - `system-admin-writes`: the system role alone reading or writing inside a tenant, a join without the role or a recent factor.
   - `yjs-token` and `tests/yjs-http`: token or pull/push for an entity the caller may not update; `tests/mcp` and `mcp-server.test.ts`: a call outside scopes.
   - `tests/integration/rls-security`: attachment reads across tenants and without tenant context as `runtime_role`, writes for another tenant or none, and the removal of a tenant not due; `tests/integration/schema-verification`: channel tables have no RLS, composite FK on product tables and on every channel reference, a channel slug key per tenant and none across tenants, a runtime grant beyond its map.
   - `permission-engine-boundary`: any file but `check-access.ts` importing `getAllDecisions`. `readable-rows` (a channel list holds what the single read admits, drafts included, on the app's matrix too). `route-guards`. `tests/organization-member-previews` (at most 3 previews, only `UserMinimalBase` fields). `pnpm test:core:runtime`.
 - **Asks:**
-  - PERMISSIONS.md's rule "any grant the single-row path honours must appear in lists and over SSE" as a table: path x grant source (membership, relation, share, systemAdmin, draft) -> the test. The paths to cover: single row, list, SSE, MCP tools, counters, member previews, search, activities, Yjs, catchup.
+  - PERMISSIONS.md's rule "any grant the single-row path honours must appear in lists and over SSE" as a table: path x grant source (membership, relation, share, draft) -> the test. The paths to cover: single row, list, SSE, MCP tools, counters, member previews, search, activities, Yjs, catchup.
   - Per row a route loads by id: tenant, organization and the named channel compared in the read. Per write: the same scope repeated in its WHERE or lock, or a role or membership that changed after the check passes. A personal object (session, passkey, key, push subscription, preference) on a `[userGuard]`-only route is filtered on the session's user.
   - Per create, move and batch: the engine decides on the target, on source and target for a move, and on each row of a batch. Per cross-row reference (id array, embedding, mention, link, binding) and per sub-resource (files, description, children, activities): what its writer or reader reaches, and whether the parent row's own rule (`own`, draft, bound) decides.
   - Per answer: a 403, 409, 412 or validation error comes only after the access decision.
@@ -215,7 +216,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - Every write that carries a role or a binding, who may set it and the cap, as a table, a role from an SSO or LTI claim included; what each cap does when one side resolves no role.
   - Routes: a route without a guard refused at load, and every public route public on purpose; routes under an organization, channel or product id whose chain ends at `userGuard` or `actorGuard`; what each chain proves, in order; per gated capability (publish, archive, export, role change, a share), every route that reaches it, custom verbs and batches included, and its check.
   - Memberships: what accepting an invitation binds and checks again, and whether a response carries a token; whether a caller can become `createdBy` of a row it did not create; when an implied membership ends and at which role it starts; per proof and per connection, how long a lost role, membership, account or key keeps working, against the written window; every route that returns users or memberships, its visibility rule and fields; any act-as path; how the first system admin comes to exist.
-  - Tenants: every path that reaches tenant data without `tenantGuard`; what a connection's claim binds to and which tenants the resulting session reaches; the tenant's sign-in policy against every proof and every path that issues a session; what the system-admin path skips; what a demo account can call; per gate (sign-up, self-join, demo creation, a request form), every entry; what ends with a tenant, an organization or a member, and what a restore brings back.
+  - Tenants: every path that reaches tenant data without `tenantGuard`; what a connection's claim binds to and which tenants the resulting session reaches; the tenant's sign-in policy against every proof and every path that issues a session; what a system route reaches without a membership, and the join; what a demo account can call; per gate (sign-up, self-join, demo creation, a request form), every entry; what ends with a tenant, an organization or a member, and what a restore brings back.
 - **Not this class:** field visibility of `role` and the system role in user lists belongs to B3. Cross-tenant and object reads belong to B1. Invitation address takeover belongs to C7. API key hashing and token signing belong to A5. Session cache and bindings cache staleness belong to C8. SSE and catchup grants belong to B1 and B4.
 
 ### B3 Property-level access
@@ -257,7 +258,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - Catchup: `modules/entities/operations/{stream-catchup,propagation-hints}.ts`, `backend/src/permissions/view-read-status.ts`.
 - **Holds:**
   - `session-endings`: a signed-out, revoked, evicted, replaced, MFA-superseded or deleted-account session keeps streaming.
-  - `session-recheck`: a session revoked on another instance, expired, deleted outside the API, a removed system role, a gained role; a stalled reader stalls the recheck.
+  - `session-recheck`: a session revoked on another instance, expired, deleted outside the API; a changed system role or factor leaves the stream open; a stalled reader stalls the recheck.
   - `outside-writes`: a removed member keeps reading through a cached session after a CDC membership event; the bindings version moves at every membership write.
   - `entities/stream/dispatch-mirror.test.ts`: a removed member still receives, draft rows reach anyone, a several-row event misses its second-row reader.
   - `entities/stream/send-signal.test.ts`: a signal reaching another user, a stream whose membership is gone, another organization or an undeclared type.
@@ -270,7 +271,7 @@ One class is one review iteration. The scout verifies every path below at the re
 
 ### B5 Collaborative documents
 - **Gain:** cross-tenant read, integrity.
-- **Merges:** the upgrade token (short-lived, signed by the backend, verified with the public half in the relay), token audience per document, origin validation at upgrade, awareness payload abuse, `/internal/yjs/materialize` on the internal listener, outside writes, update-log retention, relay outage behaviour, a system admin as the acting user.
+- **Merges:** the upgrade token (short-lived, signed by the backend, verified with the public half in the relay), token audience per document, origin validation at upgrade, awareness payload abuse, `/internal/yjs/materialize` on the internal listener, outside writes, update-log retention, relay outage behaviour.
 - **Advisories:** 2 (ws origin and memory disclosure).
 - **Sheets:** WebSocket_Security.
 - **Files:**
@@ -563,7 +564,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - Declared HTML params go out sanitized; digest section HTML escapes channel names (`brevo-send`, `email-escaping`). HTML in names: invite, mention and digest templates escape names (`email-escaping`, `email-templates`); names refuse `<>` and control characters (`common-schemas.ts`).
   - Sender and reply-to are fixed to `appConfig.senderEmail` and the inviter's own address. `X-Request-Id` is server-generated (`request-id`). The inviter's whereabouts never reach the invitee (`tests/emails/request-details`).
   - Unsubscribe: HMAC over `userId:category`, constant-time, verified before any read; GET only redirects; POST needs the token; a per-address failed-proof limiter (`unsubscribe-tokens`). One-click header per recipient, one recipient per request (`brevo-send`).
-  - Digest: rows need a current membership of the row's organization or a system admin role, then per row `findReadableSubjectIds`. Instant mail: the fan-out mails only the rows it just wrote, each for a member of the row's organization or a system admin who may read the row (`notification-access`). The digest query is per `userId`: one digest spans every organization the user is still in, never others.
+  - Digest: rows need a current membership of the row's organization, then per row `findReadableSubjectIds`. Instant mail: the fan-out mails only the rows it just wrote, each for a member of the row's organization who may read the row (`notification-access`). The digest query is per `userId`: one digest spans every organization the user is still in, never others.
   - Push: endpoint allowlist at store and at send, payload is ids only, delete is scoped to the caller (`push-endpoints`, `push-sender.test.ts`).
   - Account-exists mail: one per address per day. Waitlist and info request repeats dropped by a unique index. Sign-in notices: three per user per 24 hours, none for inbox sign-ins. Magic link per address cap 3 per 30 minutes (`brute-force-limits`).
 - **Asks:** the Brevo params and headers as a table; a member mailing a non-member; push endpoint host validation.

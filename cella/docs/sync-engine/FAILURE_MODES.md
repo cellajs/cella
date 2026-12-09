@@ -49,7 +49,7 @@ A second answer at one level is marked as an open finding to remove. A failure n
 | A membership changes while the stream is live | The subscriber's memberships update and `membership.changed` tells the user | Missed while away: catchup's signal versions and its read of the memberships, after which it drops the list caches of each organization where a channel membership was lost and marks those where one was gained | |
 | A membership is added in an organization the stream never registered on | The user's `membership.changed` reconnects the stream when the sync store lacks the organization, and the new stream registers there (`streamManager.reconnect`) | | |
 | A session is revoked | `session.revoked` closes its streams | | |
-| A session expires, a system role changes, a system admin's last factor goes or a tenant stops or starts admitting the session | A recheck each minute closes the stream (`ensureStreamSessionRecheck`) | | |
+| A session expires or a tenant stops or starts admitting the session | A recheck each minute closes the stream (`ensureStreamSessionRecheck`) | | |
 | The tenant is deleted or restored | Its streams close with `access_changed` (`closeOrganizationStreams`) | | |
 
 ### Stream and tabs

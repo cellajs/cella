@@ -54,8 +54,8 @@ list asks it what an access reads, gets grants back as data, and the backend wri
 │      │       1           → grant                                │            │
 │      │       condition   → grant on the rows it matches         │            │
 │      │       0           → nothing                              │            │
-│      │  3. one row?         bound row, draft, system admin,     │            │
-│      │                      grants, share → `can` per action    │            │
+│      │  3. one row?         bound row, draft, grants, share     │            │
+│      │                      → `can` per action                  │            │
 │      │  4. a list?          the read grants, returned as data   │            │
 │      └───┬───────────┬────────────────┬────────────────┬────────┘            │
 │          │           │                │                │                     │
@@ -93,7 +93,7 @@ A revocation reaches each holder of access within a known bound. The process tha
 | A session after its connection leaves active, until a re-enable | 10 s | `readSession` |
 | An access token, a JWT of an hour | The consent it was issued under is read at each use, and a verdict on it kept 15 s in another process | `invalidateCache.grant` |
 | A stream after a membership delete | At the commit. Another membership write at the CDC report | `updateStreamMemberships` |
-| A stream after a session revoke or expiry, or lost system power | At the revoke in its process, else 60 s | `closeStreams`, `recheckStreamSessions` |
+| A stream after a session revoke or expiry | At the revoke in its process, else 60 s | `closeStreams`, `recheckStreamSessions` |
 | A stream after a tenant's status or sign-in policy write, or a demo's end | At the write in its process, else 60 s | `closeOrganizationStreams`, `recheckStreamSessions` |
 | A Yjs socket | 90 s after the token route last signed it a token. What was typed meanwhile is saved under the newest editor who may still update the row | `authorizeYjsEditor`, the relay's `renewToken` |
 | A member's signed file URL | 2 h. It names bytes its holder could fetch when it was signed | `getSignedUrlFromKey` |
@@ -170,10 +170,10 @@ You declare a channel's roles from most to least privileged, the elevated ones f
 - **No higher role:** nobody hands out a role above the one they hold on the channel.
 - **No higher member:** nobody demotes or removes a member who holds a role above theirs.
 - **Invitations:** checked when sent, and again at the accept for its sender, the last manager who sent it, resent it or invited its address again. A publish that releases it makes nobody its sender. Refused when the accept brings a membership above the channel, at a role above the sender's. Withdrawing or resending one is checked as handing out its role, and so is inviting its address again, which also gives it the role that invite names.
-- **Lapsed invitations:** an invitation whose sender may no longer send it, judged by their stored roles and their account's system power, lapses: its accept answers as for a missing one, and the accept, the invitee's list and the resend from its link delete it. Removing a member deletes their open invitations in that channel and below.
+- **Lapsed invitations:** an invitation whose sender may no longer send it, judged by their stored roles, lapses: its accept answers as for a missing one, and the accept, the invitee's list and the resend from its link delete it. Removing a member deletes their open invitations in that channel and below.
 - **Least role:** anyone may give the least-privileged role.
 - **Dropped role:** a role the configuration no longer declares is given to nobody, and its holder or invitation counts as the least role to remove, withdraw or change.
-- **Any role:** a system admin, or an elevated role above the channel.
+- **Any role:** an elevated role above the channel.
 - **Federations:** an LTI admission and an institution sign-in have no inviter to ask. The organization role they give, and the role of the membership an LTI context's channel brings along under the menu, is the highest at or below the one asked for that administers nothing: it is not elevated and holds no `update` or `delete` cell on its channel or one below. The backend does not start with `lti` or `sso` on while the organization's least role administers anything.
 - **Service accounts:** the same rules hold for creating one, issuing or rolling its keys and re-enabling it.
 
@@ -204,7 +204,6 @@ A list cannot load every row to ask the engine about each one. It asks a second 
 - **A member or service account:** a grant for each role it holds there whose read cell is not `0`.
 - **An API key or access token:** none on a type whose `<type>:read` its access scopes leave out.
 - **A visitor:** none, since it holds no bindings.
-- **A system admin:** one grant on the organization, which reaches every row in it.
 
 A grant carries everything a list needs, and the single-row check reads the same fields:
 
@@ -214,7 +213,7 @@ A grant carries everything a list needs, and the single-row check reads the same
 
 Two plain questions read the grants. An empty list reads no row, and `readsWholeChannel(grants, idAt)` asks whether they read every row at or below a channel, as a total or a newest stamp of the type needs.
 
-For a channel list, `channelReadGrants(access, type)` answers the read grants across organizations. For a type with drafts it also answers the grants that show a draft channel: a role held on it, and whoever may update it. One answer is a flag and no grant: a system admin reads every channel.
+For a channel list, `channelReadGrants(access, type)` answers the read grants across organizations. For a type with drafts it also answers the grants that show a draft channel: a role held on it, and whoever may update it.
 
 Rows are read through one named function per view. Each product view holds the request's tenant and organization and the caller's grants:
 
@@ -266,7 +265,7 @@ A product binding in `appConfig.productBindings` makes one product type part of 
 
 A bound row reads where its host row reads, whatever the read cell of its type grants. Any other action needs that read and the bound type's cell.
 
-The engine refuses a bound row asked about directly, system admins included, and a row of a bound type whose data leaves the column out. `checkAccess`, `checkAccessPerRow` and `checkAccessPerActor` decide it, given the host row the caller loaded. A path that does not load the host refuses the row. A row to check without fields describes the rows of its type that are not bound, as a create button asks.
+The engine refuses a bound row asked about directly, and a row of a bound type whose data leaves the column out. `checkAccess`, `checkAccessPerRow` and `checkAccessPerActor` decide it, given the host row the caller loaded. A path that does not load the host refuses the row. A row to check without fields describes the rows of its type that are not bound, as a create button asks.
 
 | Path | How it decides a bound row |
 | --- | --- |
@@ -292,7 +291,7 @@ The app keeps four rules. `checkAccess` refuses a row that breaks one of the fir
 
 Archiving closes a channel below the organization to writes and keeps it readable. The organization itself is never archived, only its tenant.
 
-- **No writes.** It refuses every write to itself and to the channels inside it, every create inside it and every change to a product homed in it or below, system admins included.
+- **No writes.** It refuses every write to itself and to the channels inside it, every create inside it and every change to a product homed in it or below.
 - **Still readable.** It reads and streams as before. A list shows it when asked.
 - **Nobody stuck.** A member can still be removed or leave, in it and in the channels inside it, and a share of a row in it can still end.
 - **LTI tabs closed.** Its tabs of LTI tools do not open, and their LTI tools read no members there, until it is unarchived.
@@ -303,7 +302,7 @@ Archiving closes a channel below the organization to writes and keeps it readabl
 
 The frontend asks the permission engine only to shape the interface. The backend decides. A control calls `can(action, entityType, row)` from `useCan`, which runs `checkAccess` over the user's memberships. A control with no row, such as a create button, asks about a new row of that type homed at the channel.
 
-`useCan({ asMember: true })` leaves out the system-admin bypass, as the Yjs relay does. `useCan` also applies the archive rule from the cached channel rows. `useCan({ ignoreArchive: true })` leaves it out, for the Settings tab, the unarchive control and the removal of members, which must stay reachable on an archived channel.
+`useCan` also applies the archive rule from the cached channel rows. `useCan({ ignoreArchive: true })` leaves it out, for the Settings tab, the unarchive control and the removal of members, which must stay reachable on an archived channel.
 
 A channel's tabs ask the same question before a tab loads: `guardNavTabs` sends the user from a tab whose `requires` their grants lack to the first tab they allow, or to the channel's default path. When the memberships cannot be read, it lets the user through and the server decides.
 
@@ -323,7 +322,7 @@ A channel's tabs ask the same question before a tab loads: `guardNavTabs` sends 
 
 **Any grant the single-row path honours must appear in lists and over SSE**.
 
-The Yjs relay decides an edit with the same engine, in its own process and without a call to the API. When a socket opens, it reads the row and the user's memberships in one tenant transaction and asks `checkAccess` for `update`, without the system-admin bypass. When an actor loses access during the session, the token route refuses the socket's next renewal, the socket closes within 90 seconds, and a reconnect is authorized again.
+The Yjs relay decides an edit with the same engine, in its own process and without a call to the API. When a socket opens, it reads the row and the user's memberships in one tenant transaction and asks `checkAccess` for `update`. When an actor loses access during the session, the token route refuses the socket's next renewal, the socket closes within 90 seconds, and a reconnect is authorized again.
 
 A channel's total and newest-post times of a type reach only a reader who reads every row of that type below the channel, whoever wrote it: an organization-wide read, or a grant at the channel or above it that reaches every row below it, with no row condition. Any other reader gets the counts without that type. Counters hold every live, published row bound to no host.
 
@@ -345,8 +344,8 @@ Organization content runs behind `[userGuard, tenantGuard, orgGuard]`. Where an 
 | `tokenGuard` | An access token other than an installed LTI tool's, for the MCP face | 401 |
 | `ltiToolGuard` | An installed LTI tool's access token alone, with the binding its tab that opens implies in exactly the channel in the path ([LTI](./LTI.md#serving-members)) | 401 |
 | `actorGuard` | Any of the three proofs | 401, 403 |
-| `tenantGuard` | An actor with a foothold in the URL's tenant, a service account only in its tenant. Applies the tenant's sign-in policy | 403 `forbidden`, `sso_required`, `step_up_required` |
-| `orgGuard` | The URL's organization in the tenant `tenantGuard` admitted to, for an actor bound to it or to a channel below it, or a system admin | 404 |
+| `tenantGuard` | An actor with a foothold in the URL's tenant, a service account only in its tenant. Applies the tenant's sign-in policy | 403 `forbidden`, `sso_required` |
+| `orgGuard` | The URL's organization in the tenant `tenantGuard` admitted to, for an actor bound to it or to a channel below it | 404 |
 | `stepUpGuard`, `stepUpEnrollGuard`, `stepUpFactorGuard` | A session that recently proved its user again, as much as the action asks | 403 `step_up_required` |
 | `sysAdminGuard` | A system admin from an allowed IP address, with a second factor proven on a write | 403 `no_sysadmin`, `step_up_required` |
 
@@ -387,7 +386,7 @@ A role's `read` on `user` decides whom its holders see. Someone sees a person wh
 - Every member holds a membership of the organization: an organization role that reads people sees the whole directory.
 - A role on a channel below sees that channel's members.
 - An elevated role sees the members of its channel and everything below it.
-- Everyone sees themselves, and a system admin sees everyone.
+- Everyone sees themselves, and a system admin sees every account in the users table and the user search.
 
 Someone who is in the organization only through a channel holds the organization role that channel's membership brings along (`organizationRoles`), and that role decides what they see there. If you give that role no grant on people or on the channels below, such a person sees the people of their channels alone. A role for people invited to the organization itself can see more.
 
@@ -403,14 +402,20 @@ If you change what members see, change the privacy statement too: it tells users
 
 ## System admins
 
-A system admin holds the `admin` system role, which counts only on a request from an allowed address by an account that holds a second factor ([Authentication](./AUTHENTICATION.md)). The permission engine allows them every action on any row but a draft product of another author. The guards let them through without a membership, on a session only.
+A system admin holds the `admin` system role, which counts only on a request from an allowed address by an account that holds a second factor ([Authentication](./AUTHENTICATION.md)). It opens the system routes: accounts, tenants and their SSO connections, requests and the newsletter. Every write there needs that factor proven on the session within the step-up window. A user's profile lists only the organizations the admin shares with that user.
 
-A system admin opens any organization from the system panel and sees the pages a member sees, with every control. Nobody acts as another user. A support change runs as the admin and shows under the admin's name in the organization's activities.
+A system admin never reaches a user's inbox, menu, preferences or exports. Of a user's account security they reach only recovery: signing the person out everywhere or removing a lost factor, each mailed to the person. Recovery and deletion never reach their own account or another system admin's.
 
-A system admin never reaches a user's inbox, menu, preferences or exports. Every write of theirs needs a second factor proven on the session within the step-up window. Of a user's account security they reach only recovery: signing the person out everywhere or removing a lost factor, each mailed to the person. Recovery and deletion never reach their own account or another system admin's. They join a collaborative description with only their account's access.
+Inside a tenant the role gives nothing. To work in an organization, a system admin joins it from the tenants table: a system write that gives the organization's most privileged role, and raises a lower one the admin holds there. A join takes a seat: a tenant without a free seat refuses it until its quota is raised, and a tenant that serves no one refuses it.
 
-Support reads before it writes, in the users table and the organization's members page. To see a page as a given role sees it, invite an account with no system role at that role, and remove it after the case. The organization's admins can read both moves as activities.
+From then on the admin is a member like any other. Their writes there ask for a step-up only where a member's do, and the tenant's sign-in policy and quotas bind them. The organization's admins see the join in the member list and its activities, and each later change under the admin's name. Nobody acts as another user.
 
-Make the change as yourself and tell the user what changed. Never hand anyone a session.
+Support reads before it writes: the users table before the join, the organization's members page after it. To see a page as a given role sees it, invite an account with no system role at that role, and remove it after the case. Make the change as yourself, tell the user what changed, then leave the organization as any member does. Never hand anyone a session.
+
+A membership left standing after the case keeps working:
+
+- A stolen admin session reaches the organization without a step-up.
+- A customer who deletes their account leaves their organization alive, held by support. Support is then its only admin, and the last-admin rule refuses their leave: deleting the tenant ends it.
+- In a suspended tenant the membership drops out of the session, and the admin leaves only once the tenant is restored.
 
 A user recovers from account-security trouble, such as a lost factor, through the step-up and recovery paths. A system admin's sign-out ends a user's sessions, as deleting the account or a `cookieVersion` bump for everyone does.
