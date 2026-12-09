@@ -8,6 +8,8 @@ import { AttachmentsTableBar } from '~/modules/attachment/table/attachments-bar'
 import { Dropdowner } from '~/modules/common/dropdowner/provider';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { meKeys } from '~/modules/me/query';
+// The members bar reads organization query keys, which this module registers.
+import '~/modules/organization/query';
 import { MembersTableBar } from '~/modules/memberships/members-table/members-bar';
 import { PagesTableBar } from '~/modules/page/table/pages-table';
 import { RequestsTableBar } from '~/modules/requests/table/requests-bar';

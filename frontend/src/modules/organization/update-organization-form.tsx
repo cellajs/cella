@@ -18,7 +18,6 @@ import { SelectLanguage } from '~/modules/common/form-fields/select-language';
 import { SelectLanguages } from '~/modules/common/form-fields/select-languages';
 import { SlugFormField } from '~/modules/common/form-fields/slug';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
-import { useOverlayClose } from '~/modules/common/overlay-close';
 import { Spinner } from '~/modules/common/spinner';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { useOrganizationUpdateMutation } from '~/modules/organization/query';
@@ -52,7 +51,6 @@ interface UpdateOrganizationFormProps {
 
 export function UpdateOrganizationForm({ organization, callback }: UpdateOrganizationFormProps) {
   const { t, i18n } = useTranslation();
-  const overlay = useOverlayClose();
   const { mutate, isPending } = useOrganizationUpdateMutation();
   const languagesId = useId();
 
@@ -75,7 +73,6 @@ export function UpdateOrganizationForm({ organization, callback }: UpdateOrganiz
       { path: { tenantId: organization.tenantId, organizationId: organization.id }, body: changes },
       {
         onSuccess: (updatedOrganization) => {
-          overlay?.close();
           form.reset(formValuesOf(formSchema, updatedOrganization));
           toaster.success(t('c:success.update_resource', { resource: t('c:organization') }));
           callback?.({ data: updatedOrganization, status: 'success' });
