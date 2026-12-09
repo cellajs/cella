@@ -3,7 +3,6 @@ import { textFromDocument } from 'shared/documents/text-from-block';
 import { buildNotificationLink } from 'shared/notification-link';
 import { baseDb } from '#/db/db';
 import { mailer } from '#/lib/mailer';
-import type { NotificationSubjectRow } from '#/lib/module';
 import { commentEmail } from '#/modules/notification/emails/comment-email';
 import { mentionEmail } from '#/modules/notification/emails/mention-email';
 import { buildUnsubscribeLink } from '#/modules/notification/helpers/category-token';
@@ -16,7 +15,7 @@ import {
   stampNotificationsEmailed,
   type WrittenNotification,
 } from '#/modules/notification/notification-queries';
-import { findContextNames } from '#/modules/notification/notification-sources';
+import { findContextNames, type NotificationSubjectRow } from '#/modules/notification/notification-sources';
 import { log } from '#/utils/logger';
 import { pick } from '#/utils/pick';
 

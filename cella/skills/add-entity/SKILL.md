@@ -137,7 +137,7 @@ and the renderers.
   routes list them. A route agents may call takes `xMcpTool`, which implies its scope; any other route
   takes `xScope: '<name>:read'` or `'<name>:write'`.
 - `<name>-module.ts`: `defineBackendModule({ name: '<name>s', maintainer: 'app', packages: ['frontend', 'backend'],
-  description, productEntity: '<name>', routes: [{ path: '/tenants/:tenantId/organizations/:organizationId/<name>s', app }] })`,
+  description, routes: [{ path: '/tenants/:tenantId/organizations/:organizationId/<name>s', app }] })`,
   imported in `backend/src/modules.app.ts`.
 - The insert mock in `backend/src/mocks/product-mocks.app.ts`: the RLS, CDC and sequence suites seed
   every product through it.
@@ -302,8 +302,8 @@ exist need a data migration that gives them the new id column.
 
 ## 6. Optional capabilities
 
-- **Collaborative description**: a `description` in `blockFields` and `yjsMaterializer: update<Name>Op`
-  in the backend module. A served column the update derives from it, such as a title, registers in
+- **Collaborative description**: a `description` in `blockFields` and
+  `registerYjsMaterializer('<name>', update<Name>Op)` in the backend module. A served column the update derives from it, such as a title, registers in
   `query.ts` through `registerDescriptionColumns` plus `registerDescriptionDerivation`; the search
   column `keywords` reaches no client and registers nowhere. Model:
   [Sync engine](../../docs/SYNC_ENGINE.md#yjs).
@@ -328,8 +328,8 @@ exist need a data migration that gives them the new id column.
   `attachment-visitor-view.tsx` as the type's view, which the module's `product` declares lazily as `visitorView`.
   Offer the share in the row menu with `ShareLinkForm` over the type's `~share` and `~unshare` mutations
   (`share-attachment.tsx`), and show `ShareMark` in a column.
-- **Notifications**: `notifications: true` in the backend module (or the readers of
-  `ModuleNotifications` in `backend/src/lib/module.ts`), and `deepLinkParam` in the frontend
+- **Notifications**: `registerNotificationSource('<name>')` in the backend module (with the readers of
+  `ModuleNotifications` from `notification-sources.ts` as overrides), and `deepLinkParam` in the frontend
   `product` declaration: the search param that opens one row on the page that lists it.
 - **Unseen badges, member stats**: list the type in `seenTrackedProductTypes`, or in
   `memberCountProductTypes` with a `memberStatIcon` on the frontend `product`.
@@ -348,11 +348,11 @@ exist need a data migration that gives them the new id column.
   `appSweepRules` for plain rows that age out, and `appUnloggedTables` for one a crash may empty.
   The RLS migration revokes the runtime role's grants on every table first: a table outside
   `appRlsTables` and `appRuntimeGrants` is closed to it, and a privilege beyond the map fails the release.
-- **Rows that come with another entity** (default labels in each new project): `onMutation:
-  { '<type>.created': handler }` in the module that owns the rows; the handler runs inside the
+- **Rows that come with another entity** (default labels in each new project):
+  `onMutation('<type>.created', handler)` in the module that owns the rows; the handler runs inside the
   create's transaction.
 - **Columns of its own on a membership** (a column the app adds to `memberships`, never an entity's
-  id column, which places the membership in the hierarchy): `membershipColumns` in `defineBackendModule`;
+  id column, which places the membership in the hierarchy): `registerMembershipColumns(resolve)` in the module;
   it runs before the insert, inside the caller's transaction, for an item its caller gave no `extraFields`.
 - **Scheduled jobs and queues**: `jobs` and `queues` in `defineBackendModule`; the jobs service
   creates and runs them ([Jobs](../../docs/JOBS.md)).

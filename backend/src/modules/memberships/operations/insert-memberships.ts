@@ -1,8 +1,8 @@
-import { appConfig } from 'shared';
+import { appConfig, type EntityIdColumnKey, type EntityType } from 'shared';
 import { defaultOrder, orderGap } from 'shared/utils/display-order';
 import type { DbContext } from '#/core/context';
 import type { ActorId } from '#/db/utils/ids';
-import { type MembershipChannel, type MembershipColumnsResolver, type MembershipModuleColumns, onBackendModuleRegister } from '#/lib/module';
+import type { MembershipChannel } from '#/lib/module';
 import { channelIdColumnsOf, findMenuParent, membershipsBroughtAlong } from '#/modules/memberships/helpers/membership-helpers';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import type { InsertMembershipModel, MembershipModel } from '#/modules/memberships/memberships-db';
@@ -15,11 +15,26 @@ import {
 import { capFederationRole } from '#/permissions/federation-roles';
 import { log } from '#/utils/logger';
 
+/** Membership columns a module may set: none that identifies the membership or places it in the hierarchy. */
+export type MembershipModuleColumns = Partial<
+  Omit<InsertMembershipModel, 'id' | 'tenantId' | 'channelType' | 'channelId' | 'userId' | 'role' | EntityIdColumnKey<EntityType>>
+>;
+
+/**
+ * A module's columns on a membership, resolved in the caller's transaction before the insert; undefined adds none.
+ * Skipped for a membership whose caller gave `extraFields`.
+ */
+export type MembershipColumnsResolver = (
+  ctx: DbContext,
+  membership: { userId: string; role: InsertMembershipModel['role']; entity: MembershipChannel },
+) => Promise<MembershipModuleColumns | undefined>;
+
 const columnResolvers: MembershipColumnsResolver[] = [];
 
-onBackendModuleRegister(({ membershipColumns }) => {
-  if (membershipColumns) columnResolvers.push(membershipColumns);
-});
+/** Adds a module's columns to each membership `insertMemberships` writes; of two resolvers that set one column, the later wins. */
+export function registerMembershipColumns(resolve: MembershipColumnsResolver): void {
+  columnResolvers.push(resolve);
+}
 
 const resolveMembershipModuleColumns = async (
   ctx: DbContext,

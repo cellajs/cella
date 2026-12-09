@@ -1,20 +1,11 @@
 import type { Context, Hono } from 'hono';
 import type { Job, Queue, WorkOptions } from 'pg-boss';
-import type { ChannelEntityType, EntityIdColumnKey, EntityType, ProductEntityType, TrackedEventType } from 'shared';
+import type { ChannelEntityType } from 'shared';
 import { type ModuleConfig, registerModule } from 'shared/module-registry';
-import type { DbContext, Env } from '#/core/context';
-import type { DbOrTx } from '#/db/db';
+import type { Env } from '#/core/context';
 import type { AppBackendServiceName } from '#/env-service-secrets';
-import type { MutationHandler } from '#/lib/mutation-bus';
 import type { SecurityEventDeclaration } from '#/modules/activities/security-event-types';
 import type { StreamSignalDeclaration } from '#/modules/entities/stream/audiences';
-import type { InsertMembershipModel } from '#/modules/memberships/memberships-db';
-import type { NotificationKind } from '#/modules/notification/notification-kinds';
-import type { OrganizationModel } from '#/modules/organization/organization-db';
-import type { TenantModel } from '#/modules/tenants/tenants-db';
-import type { UserModel } from '#/modules/user/user-db';
-import type { YjsEditable } from '#/modules/yjs/operations/authorize-yjs-editor';
-import type { YjsMaterializer } from '#/modules/yjs/yjs-materializers';
 import type { EntityModel } from '#/tables';
 
 /**
@@ -78,67 +69,8 @@ export interface CrossSiteRequest {
   untraced?: true;
 }
 
-/** A notification's subject row; modules return their own rows widened to this. */
-export interface NotificationSubjectRow {
-  id: string;
-  createdBy: string | null;
-  organizationId: string;
-  /** Stored body; the fan-out reads mentions from it. */
-  description?: string | null;
-  [key: string]: unknown;
-}
-
-/** A would-be inbox row. */
-export interface NotificationCandidate {
-  userId: string;
-  kind: NotificationKind;
-}
-
-/**
- * A product module's notification overrides; only its published, non-deleted rows are read as subjects.
- * A mention notifies only users of the row's organization who may read the row and were not told before.
- */
-export interface ModuleNotifications<TRow extends NotificationSubjectRow = NotificationSubjectRow> {
-  // Row readers are methods: a declaration typed to its module's `TRow` stays assignable to the registry's base type.
-  /** Recipients beyond mentions, each with a notification kind. */
-  resolveRecipients?(tx: DbOrTx, row: TRow): Promise<NotificationCandidate[]>;
-  /** Grouping/deep-link context id for a row (e.g. the host thread); defaults to the row's own id. */
-  resolveContextId?(row: TRow): string;
-  /** False for a created row whose mentioned users were already told, e.g. a merge; defaults to true. */
-  readsMentionsOnCreate?(row: TRow): boolean;
-  /** Display names for context ids, read inside a tenant transaction. */
-  loadContextNames?: (tx: DbOrTx, ids: string[]) => Promise<Map<string, string>>;
-}
-
 /** The channel a membership is being inserted for. */
 export type MembershipChannel = EntityModel<ChannelEntityType> & { [key: string]: unknown; tenantId: string };
-
-/** Membership columns a module may set: none that identifies the membership or places it in the hierarchy. */
-export type MembershipModuleColumns = Partial<
-  Omit<InsertMembershipModel, 'id' | 'tenantId' | 'channelType' | 'channelId' | 'userId' | 'role' | EntityIdColumnKey<EntityType>>
->;
-
-/**
- * A module's columns on a membership, resolved in the caller's transaction before the insert; undefined adds none.
- * Skipped for a membership whose caller gave `extraFields`.
- */
-export type MembershipColumnsResolver = (
-  ctx: DbContext,
-  membership: { userId: string; role: InsertMembershipModel['role']; entity: MembershipChannel },
-) => Promise<MembershipModuleColumns | undefined>;
-
-/** Rows `createDemo` wrote before the hooks run; the demo account administers `organization`. */
-export interface DemoCreated {
-  user: UserModel;
-  tenant: TenantModel;
-  organization: OrganizationModel;
-}
-
-/**
- * Fills a demo with content inside the create's tenant transaction: a throw rolls the whole demo back.
- * Product rows go through `ctx.var.db`, which runs as the demo's tenant.
- */
-export type DemoCreatedHook = (ctx: DbContext, demo: DemoCreated) => Promise<void>;
 
 /**
  * An app's service (`appBackendServices`), run in its own process when `SERVICE` names it, in the API process under `singleVM`.
@@ -151,23 +83,14 @@ export interface BackendService {
   stop(): unknown;
 }
 
-/** Shared module metadata plus backend-only capabilities. */
+/**
+ * Shared module metadata plus backend-only capabilities.
+ * A capability another module owns, such as a notification source, is registered through that module's function at load.
+ */
 export interface BackendModule extends ModuleConfig {
-  productEntity?: ProductEntityType;
-  /** Yjs collab-session materializer for `productEntity`. */
-  yjsMaterializer?: YjsMaterializer;
-  /** Refuses Yjs and API writes to a `productEntity` row's description, judged on the stored row before the write. */
-  yjsEditable?: YjsEditable;
-  /** In-request reactions keyed by `<type>.<verb>`; a module may react to any tracked type, several to one event. */
-  onMutation?: { [E in TrackedEventType]?: MutationHandler<E> };
-  /** Fills a new demo; every module's hook runs, in registration order. */
-  onDemoCreated?: DemoCreatedHook;
-  membershipColumns?: MembershipColumnsResolver;
   jobs?: BackendJob[];
   queues?: BackendQueue[];
   daemons?: BackendDaemon[];
-  /** Notification source for `productEntity`: `true` for the table-derived defaults, or overrides. */
-  notifications?: true | ModuleNotifications;
   signals?: StreamSignalDeclaration[];
   /** Security events this module records as activities. */
   securityEvents?: SecurityEventDeclaration[];
@@ -187,18 +110,11 @@ const backendCrossSiteRequests: CrossSiteRequest[] = [];
 /** Registers a module's metadata and backend capabilities; call it once, at module load. */
 export function defineBackendModule(module: BackendModule): void {
   const {
-    productEntity: _productEntity,
-    yjsMaterializer: _yjsMaterializer,
-    yjsEditable: _yjsEditable,
-    onMutation: _onMutation,
-    onDemoCreated: _onDemoCreated,
-    membershipColumns: _membershipColumns,
     jobs = [],
     queues = [],
     daemons: _daemons,
     routes = [],
     crossSiteRequests = [],
-    notifications: _notifications,
     signals: _signals,
     securityEvents: _securityEvents,
     service,

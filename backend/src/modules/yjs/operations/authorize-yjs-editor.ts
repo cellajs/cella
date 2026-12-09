@@ -2,7 +2,6 @@ import type { ProductEntityType } from 'shared';
 import { checkAccess, rowToCheck, type YjsDocRef } from 'shared';
 import type { ActorContext, OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { onBackendModuleRegister } from '#/lib/module';
 import type { HandedRow } from '#/lib/mutation-bus';
 import { yjsMaterializeWindow } from '#/modules/yjs/helpers/materialize-window';
 import { accessFrom, withoutSystemAdmin } from '#/permissions/access';
@@ -13,14 +12,15 @@ export type YjsEditable = (ctx: OrgContext, entity: HandedRow<ProductEntityType>
 
 const editableChecks = new Map<ProductEntityType, YjsEditable>();
 
-onBackendModuleRegister((module) => {
-  if (module.productEntity && module.yjsEditable) editableChecks.set(module.productEntity, module.yjsEditable);
-});
+/** Refuses Yjs and API writes to the description of an `entityType` row `editable` closes, judged on the stored row before the write. */
+export function registerYjsEditable(entityType: ProductEntityType, editable: YjsEditable): void {
+  editableChecks.set(entityType, editable);
+}
 
 const inOrganization = (ctx: ActorContext): ctx is OrgContext => !!ctx.var.organization && !!ctx.var.organizationId;
 
 /**
- * Refuses a description write to a row its module's `yjsEditable` closes, except the relay's write of its window's row.
+ * Refuses a description write to a row a `registerYjsEditable` check closes, except the relay's write of its window's row.
  * @param stored The row as stored before the write, which the check judges; undefined is refused.
  * @throws AppError 403 for a closed or missing row, or a writer outside an organization's context.
  */
@@ -44,7 +44,7 @@ interface AuthorizeYjsEditorOpts {
 /**
  * Returns the document reference of an entity the caller may collaboratively edit, read from the row and never the request.
  * @throws AppError 404 for a missing or soft-deleted row, or a row outside the request's tenant and organization.
- * @throws AppError 403 for a row the caller may read but not update, or one its module's `yjsEditable` closes.
+ * @throws AppError 403 for a row the caller may read but not update, or one a `registerYjsEditable` check closes.
  * @throws AppError 403 for a system admin whose memberships do not grant update: the relay has no admin bypass either.
  */
 export async function authorizeYjsEditor(ctx: OrgContext, { entityType, entityId }: AuthorizeYjsEditorOpts): Promise<YjsDocRef> {
