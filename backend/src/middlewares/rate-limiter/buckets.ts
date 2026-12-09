@@ -264,7 +264,7 @@ export const bulkBodyLength = async (ctx: Context<Env>): Promise<number> => {
     const contentType = ctx.req.header('content-type');
     if (!contentType?.includes('application/json')) return 1;
 
-    const body = await ctx.req.json();
+    const body = await ctx.req.json<unknown[] | { ids?: unknown } | null>();
 
     if (Array.isArray(body)) return Math.max(body.length, 1);
     if (body && Array.isArray(body.ids)) return Math.max(body.ids.length, 1);

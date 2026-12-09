@@ -15,7 +15,7 @@
     "./config/*": "./config/*.ts"
   },
   "dependencies": {
-    "@blocknote/core": "^0.57.0",
+    "@blocknote/core": "^0.57.1",
     "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/context-async-hooks": "^3.1.1",
     "@opentelemetry/core": "^3.1.1",
@@ -33,7 +33,7 @@
     "@opentelemetry/sdk-trace": "^3.1.1",
     "@opentelemetry/semantic-conventions": "^1.45.0",
     "dobajs": "0.1.0",
-    "hono": "^4.13.23",
+    "hono": "^5.0.0",
     "lib0": "^0.2.120",
     "nanoid": "^6.0.2",
     "picocolors": "^1.1.1",
