@@ -17,7 +17,7 @@ import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
-/** A share opens a row to anyone with its link: only who may update the row starts one, and only in a tenant that shares. */
+/** A share opens a row to anyone with its link: only a row's updater starts one, and only in a tenant that shares. */
 describe('Product shares', async () => {
   assumeMemberAttachmentPolicy({ read: 1, update: 'own' });
   const call = await createAppClient();
@@ -85,7 +85,7 @@ describe('Product shares', async () => {
     const shareCode = (await shareOf(othersRowId))?.shareCode ?? '';
     const { link, attachment } = shared.data as ShareAttachmentResponse;
     expect(link).toContain(shareCode);
-    // The answer's row is served: the code travels in the link alone, and the sharer nowhere.
+    // The response row holds neither the share code nor the sharer: the code travels in the link alone.
     expect(attachment).toMatchObject({ id: othersRowId, shared: true });
     expect(attachment).not.toHaveProperty('sharedBy');
     expect(JSON.stringify(attachment)).not.toContain(shareCode);
@@ -93,7 +93,7 @@ describe('Product shares', async () => {
     await expectRefusal(await call(unshareAttachment, request(live, othersRowId, member.sessionCookie)), 403, 'forbidden');
     expect(await shareOf(othersRowId)).toEqual({ shared: true, shareCode });
 
-    // The organization admin may end it.
+    // The organization admin may end the share.
     const ended = await call(unshareAttachment, request(live, othersRowId, live.sessionCookie));
     expect(ended.response.status).toBe(200);
     expect(ended.data).toMatchObject({ id: othersRowId, shared: false, shareEndsAt: null });

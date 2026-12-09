@@ -3,7 +3,6 @@ import { cdcAwayPing } from 'shared/sync/stream-ping';
 import { describe, expect, it } from 'vitest';
 import { keepAlive } from './helpers';
 
-/** A real SSE stream and what a client reads from it, frame by frame. */
 const openStream = () => {
   const { readable, writable } = new TransformStream();
   const stream = new SSEStreamingApi(writable, readable);
@@ -18,7 +17,6 @@ describe('stream keepalive', () => {
     const { stream, nextFrame } = openStream();
     const running = keepAlive(stream, undefined, 5);
 
-    // The first one goes out at once, the next after the interval.
     const frames = [await nextFrame(), await nextFrame()];
     stream.abort();
     await running;

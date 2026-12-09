@@ -26,7 +26,7 @@ export interface ResolvedAddress {
 /** Every address a host name resolves to. */
 export type HostResolver = (hostname: string) => Promise<ResolvedAddress[]>;
 
-/** One request to a vetted address: what {@link guardedFetch} hands its transport once the host passed. */
+/** One request to a vetted address, handed to the transport once the host passed the checks. */
 export interface GuardedRequest {
   url: URL;
   /** The address to connect to: the host is never resolved again. */
@@ -44,20 +44,17 @@ export interface GuardedFetchInit {
   method?: 'GET' | 'POST' | 'DELETE';
   headers?: Record<string, string>;
   body?: string;
-  /** Ends the request before its own time limit does. */
   signal?: AbortSignal;
-  /** The largest body read, counted after decompression: past it the request fails `too_large`. Defaults to 256 KB. */
+  /** Largest body in bytes, counted after decompression: past it the request fails `too_large`. Defaults to 256 KB. */
   maxBytes?: number;
   /** From the request until the last byte of the body, across redirects. Defaults to 10 seconds. */
   timeoutMs?: number;
   /**
-   * Redirects followed, each to an address vetted as the first one was; past them the request is refused `redirect`.
-   * Defaults to none. Every hop gets the same method, headers and body: a caller that sends a secret follows none.
+   * Redirects followed (default none), each to a vetted address; past them the request is refused `redirect`.
+   * Every hop resends the method, headers and body: a caller that sends a secret follows none.
    */
   maxRedirects?: number;
-  /** Tests answer from a fake host; production resolves through the system resolver. */
   resolve?: HostResolver;
-  /** Tests answer from a fake host; production connects through `node:https`, or `node:http` where allowed. */
   transport?: GuardedTransport;
 }
 
@@ -98,7 +95,7 @@ export const isFetchableUrl = (url: string): boolean => {
 
 const systemResolver: HostResolver = (hostname) => lookup(hostname, { all: true, verbatim: true });
 
-/** Hands the socket the vetted address whichever form of answer it asks for. */
+/** Answers every socket lookup with the vetted address, in the single or the `all` form. */
 const pinnedLookup =
   ({ address, family }: ResolvedAddress): LookupFunction =>
   (_hostname, options, callback) => {
@@ -144,7 +141,6 @@ const nodeTransport: GuardedTransport = ({ url, target, method, headers, body, s
     request.end(body);
   });
 
-/** The addresses of a URL's host: the literal itself, or what the resolver answers. */
 const addressesOf = async (url: URL, resolve: HostResolver): Promise<ResolvedAddress[]> => {
   const hostname = url.hostname.replace(/^\[(.*)\]$/, '$1');
   const family = isIP(hostname);
@@ -177,8 +173,7 @@ export const readCapped = async (response: Response, maxBytes: number): Promise<
 };
 
 /**
- * The checks {@link guardedFetch} makes before it sends anything: a scheme it allows, and a host whose every address
- * is public. They ask nothing of the host itself.
+ * Checks made before any request is sent: an allowed scheme, and a host whose every address is public.
  * @returns The parsed URL and the address a request connects to.
  * @throws AppError 400 `outbound_request_refused` for a scheme or an address it refuses, 400 `outbound_request_failed`
  *   for a host that does not resolve.
@@ -194,11 +189,8 @@ export const vetAddress = async (url: string, resolve: HostResolver = systemReso
 };
 
 /**
- * Fetches a URL a tenant, a member or a third party supplied: the one way the backend reaches such an address. Only
- * HTTPS, and every address the host resolves to must be public (`vetAddress`). The connection goes to a vetted address
- * without resolving again: a host cannot answer the check with one address and the connection with another. A redirect
- * is followed only up to `maxRedirects`, each hop vetted again, and the answer is capped in size (gzip counted inflated)
- * and time. Development and test also allow plain HTTP and loopback.
+ * Fetches a URL a tenant, a member or a third party supplied: the one way the backend reaches such an address.
+ * The connection reuses the vetted address: a host cannot pass the check with one address and serve another.
  * @throws AppError 400 `outbound_request_refused` for a scheme, an address or a redirect it refuses, 400
  *   `outbound_request_failed` for a host that does not resolve, answer in time or within the size cap.
  * @throws the reason of `init.signal` once it aborts the request.

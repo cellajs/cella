@@ -10,7 +10,7 @@ setTestConfig({ enabledAuthStrategies: ['passkey', 'totp'] });
 
 afterEach(async () => await clearSecurityTestData());
 
-/** A browser that is signed in and also holds a second-factor challenge, from a sign-in it started and left. */
+/** The browser is signed in and also holds the second-factor challenge of a sign-in it abandoned. */
 describe('Sign-out with a pending MFA challenge', async () => {
   const call = await createAppClient();
 
@@ -31,12 +31,11 @@ describe('Sign-out with a pending MFA challenge', async () => {
     const afterwards = await call(getMe, { headers: sessionHeaders });
     await expectRefusal(afterwards, 401, 'session_revoked');
 
-    // The challenge is spent: its row is gone, and even the right code no longer completes it.
+    // Even the right code no longer completes the spent challenge.
     expect(await tokenRowOf('confirm-mfa', mfaToken)).toBeUndefined();
     const completed = await call(signInWithTotp, { body: { code: totpCode() }, headers: { ...defaultHeaders, Cookie: mfaCookie } });
     await expectRefusal(completed, 401, 'confirm-mfa_not_found');
 
-    // Only this browser signed out: exactly one session is revoked, and the user's other session still works.
     const sessions = await sessionsOf(user.id);
     expect(sessions.filter((session) => session.revokedAt)).toEqual([expect.objectContaining({ revokedBy: user.id, revocationReason: 'sign_out' })]);
     const other = await call(getMe, { headers: { ...defaultHeaders, Cookie: otherSessionCookie } });

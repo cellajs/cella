@@ -23,7 +23,7 @@ import { decodeHtml, parseForm, sendLtiAuthenticationRequest } from './oauth-hel
 import { createFactorOrgUser } from './security/helpers';
 import { createAppClient } from './test-client';
 
-/** A request to the app in-process. The routes load at the first call, after the test file has set its config. */
+/** Requests the app in-process; the routes load at the first call, after the test file has set its config. */
 export const fetchApp = async (path: string, init?: RequestInit) =>
   (await import('#/routes')).baseApp.fetch(new Request(`http://localhost${path}`, init));
 
@@ -38,7 +38,7 @@ export const pageExchange = (page: string) => {
 /** Resolves every host to the loopback address, where the test listeners answer. */
 export const loopback = async () => [{ address: '127.0.0.1', family: 4 }];
 
-/** An organization of its own with an admin, as each side of an LTI connection is. */
+/** Creates a new organization with an admin, one side of an LTI connection. */
 export async function orgWithAdmin() {
   const call = await createAppClient();
   const org = await createTestOrganization();
@@ -49,10 +49,10 @@ export async function orgWithAdmin() {
 
 export type LtiSide = Awaited<ReturnType<typeof orgWithAdmin>>;
 
-/** What an admin grants an installation: unset fields release none and grant none, and the channel types default to the organization. */
+/** What an admin grants an installation; an unset field releases nothing and grants nothing. */
 export type LtiGrants = UpdateLtiInstallationData['body'];
 
-/** The installation a registration of the app at itself made on the platform side: the deployment its launches name. */
+/** The platform side's installation id for an LTI client: the deployment id its launches name. */
 export const ltiInstallationIdOf = async ({ clientId }: { clientId: string }) =>
   (await findLtiInstallationByClient({ var: { db } }, { clientId }))?.account.id ?? '';
 
@@ -74,15 +74,14 @@ export async function placeLtiTool(side: LtiSide, installationId: string) {
 }
 
 interface FakeLtiTool {
-  /** The domain it declares, which its addresses lie on; default `peer-review.example.com`. */
+  /** The domain the tool declares and every URL of its registration uses. */
   host?: string;
-  /** Default `https://<host>/jwks`. */
   jwksUri?: string;
-  /** The scopes it asks for, space-separated; left out, it asks for none. */
+  /** Space-separated scopes the tool asks for; none when left out. */
   scope?: string;
 }
 
-/** A Dynamic Registration request of a fake LTI tool; it asks for name and email claims, and sends a custom value. */
+/** A Dynamic Registration request of a fake LTI tool. */
 export function fakeLtiToolRegistration({ host = 'peer-review.example.com', jwksUri = `https://${host}/jwks`, scope }: FakeLtiTool = {}) {
   return {
     application_type: 'web',
@@ -122,13 +121,13 @@ export async function registerFakeLtiTool(issuer: string, side: LtiSide, request
 }
 
 export interface FakeLtiToolInstall extends FakeLtiTool {
-  /** What its approval grants; null leaves it pending. */
+  /** What the approval grants; null leaves the installation pending. */
   approval?: LtiGrants | null;
   /** Default true: a tab of the side's organization. */
   placed?: boolean;
 }
 
-/** Registers a fake LTI tool in the side's tenant at the issuer, approves it and places it in the side's organization. */
+/** Registers a fake LTI tool for the side's tenant at the issuer, approves it and places it in the organization. */
 export async function installFakeLtiTool(issuer: string, side: LtiSide, { approval = {}, placed = true, ...tool }: FakeLtiToolInstall = {}) {
   const request = fakeLtiToolRegistration(tool);
   const response = await registerFakeLtiTool(issuer, side, request);
@@ -140,10 +139,8 @@ export async function installFakeLtiTool(issuer: string, side: LtiSide, { approv
 }
 
 /**
- * The options a registration or a member import takes to reach the app as the platform, answered in-process: the API by
- * the app, and the authorization server by the test listener at `issuer`. Its configuration is read as if at its public
- * address. A token request arrives at the listener's own address, as behind a proxy that forwards no host: only an
- * assertion addressed to the issuer passes there.
+ * Options that reach the app as the platform in-process: the API by the app, the authorization server at `issuer`.
+ * A token request carries no forwarded host, like one behind a proxy: only an assertion addressed to `issuer` passes.
  */
 export function ltiPlatformOptions(issuer: string) {
   const transport: GuardedTransport = async ({ url, method, headers, body }) => {
@@ -158,11 +155,7 @@ export function ltiPlatformOptions(issuer: string) {
   return { transport, resolve: loopback };
 }
 
-/**
- * One app as the platform in one tenant and the LTI tool in another, as the development seed connects them: the tool
- * side's registration link, started at the platform side and run through both halves of Dynamic Registration. Returns
- * the tool side's connection and the platform side's pending installation.
- */
+/** Registers the app as LTI tool in one tenant at the app as platform in another; the installation stays pending. */
 export async function registerAppAtItself(issuer: string) {
   const call = await createAppClient();
   const toolSide = await orgWithAdmin();
@@ -191,10 +184,7 @@ export async function registerAppAtItself(issuer: string) {
   return { toolSide, platformSide, connection, installationId: await ltiInstallationIdOf(connection) };
 }
 
-/**
- * A launch of the platform side's tab by the person `cookie` signs in, played through both sides as the browser plays
- * it, the test keeping the platform's storage. Returns each page on the way and the finish route's answer.
- */
+/** Plays a launch of the platform's tab in a browser signed in by `cookie`; the test keeps the platform's storage. */
 export async function launchLtiTab(
   issuer: string,
   { platformSide, resourceLinkId }: { platformSide: LtiSide; resourceLinkId: string },
@@ -206,7 +196,6 @@ export async function launchLtiTab(
     headers: { ...defaultHeaders, Cookie: cookie },
   });
   const startToken = new URL((started.data as { url: string }).url).searchParams.get('token') ?? '';
-  // The platform's frame loads its login initiation page, which posts cross-site to the LTI tool's login.
   const initiation = parseForm(await (await fetchApp(`/lti-launches/~initiate-login?token=${startToken}`)).text());
   const platformOrigin = new URL(appConfig.oauthUrl).origin;
   const formPost = (fields: Record<string, string>, origin: string) => ({
@@ -221,7 +210,6 @@ export async function launchLtiTab(
   const launchHtml = await (await fetchApp('/auth/lti/launch', formPost(answer.fields, platformOrigin))).text();
   const get = pageExchange(launchHtml);
   const { id_token: idToken, state } = parseForm(launchHtml).fields;
-  // The launch page's same-origin post, with the value the platform's storage gives back for the key it asks.
   const storageValue = get.key === put.key ? (put.value ?? '') : '';
   const finished = await fetchApp('/auth/lti/finish', {
     method: 'POST',

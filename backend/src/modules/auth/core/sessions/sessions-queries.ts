@@ -26,7 +26,7 @@ export const liveSession = (now: string) => and(isNull(sessionsTable.revokedAt),
 
 interface FindLiveSessionsHeldByUserOpts {
   userId: string;
-  /** Embedded sessions only (an LTI launch's, with a browser key), or ordinary ones only. */
+  /** True: embedded sessions only; false: ordinary sessions only. */
   embedded: boolean;
   /** Only the sessions of this browser. */
   deviceIdHash?: string;
@@ -34,7 +34,7 @@ interface FindLiveSessionsHeldByUserOpts {
   offset?: number;
 }
 
-/** The live sessions of one kind that the user holds, newest first. */
+/** The user's live embedded or ordinary sessions, newest first. */
 export const findLiveSessionsHeldByUser = async (ctx: DbContext, { userId, embedded, deviceIdHash, offset = 0 }: FindLiveSessionsHeldByUserOpts) =>
   ctx.var.db
     .select({ id: sessionsTable.id })
@@ -50,7 +50,7 @@ export const findLiveSessionsHeldByUser = async (ctx: DbContext, { userId, embed
     .orderBy(desc(sessionsTable.createdAt))
     .offset(offset);
 
-/** The user's sessions newest first, secret stripped: live, expired and revoked ones, until the sweep removes them. */
+/** The user's sessions newest first, secret stripped, expired and revoked ones included. */
 export const findUserSessions = async (ctx: DbContext, { userId }: { userId: string }) =>
   ctx.var.db.select(sessionSafeColumns).from(sessionsTable).where(eq(sessionsTable.userId, userId)).orderBy(desc(sessionsTable.createdAt));
 
@@ -59,10 +59,7 @@ interface FindSessionBySecretOpts {
   secretHash: string;
 }
 
-/**
- * The session a token's hash names, whether revoked or expired, with its user, the user's system role, the version of
- * the user's bindings and the tenant and status of the connection it came through. Undefined for an unknown hash.
- */
+/** The session a token's hash names, also when revoked or expired, with its user; undefined for an unknown hash. */
 export const findSessionBySecret = async (ctx: DbContext, { secretHash }: FindSessionBySecretOpts) => {
   const [result] = await ctx.var.db
     .select({
@@ -85,10 +82,7 @@ export const findSessionBySecret = async (ctx: DbContext, { secretHash }: FindSe
   return result;
 };
 
-/**
- * What decides whether these sessions still back a stream: user, revocation and expiry, and what admits their
- * memberships: method, connection and the connection's tenant.
- */
+/** What decides whether these sessions still back a stream and which memberships they admit. */
 export const findSessionStates = async (ctx: DbContext, { ids }: { ids: string[] }) =>
   ctx.var.db
     .select({
@@ -100,7 +94,7 @@ export const findSessionStates = async (ctx: DbContext, { ids }: { ids: string[]
     .leftJoin(connectionsTable, eq(connectionsTable.id, sessionsTable.connectionId))
     .where(inArray(sessionsTable.id, ids));
 
-/** The session when it is still live, neither revoked nor expired; undefined otherwise. */
+/** The session while it is live; undefined otherwise. */
 export const findLiveSession = async (ctx: DbContext, { id }: { id: string }) => {
   const [live] = await ctx.var.db
     .select({ id: sessionsTable.id })
@@ -116,14 +110,13 @@ export const insertSession = async (ctx: DbContext, { values }: { values: Insert
 };
 
 interface UpdateSessionsRevokedOpts {
-  /** Which sessions: the user's, optionally only these ids or this kind; or every one that came through a connection. */
   match: { userId: string; ids?: string[]; kind?: SessionKind } | { connectionId: string };
   revokedBy: ActorId | null;
   revocationReason: SessionRevocationReason;
 }
 
 /**
- * Stamps the matched sessions that are still live as revoked now; one already revoked or expired keeps its state.
+ * Stamps the matched live sessions as revoked now; a session already revoked or expired keeps its state.
  * @returns The stamped sessions, secret stripped.
  */
 export const updateSessionsRevoked = async (ctx: DbContext, { match, revokedBy, revocationReason }: UpdateSessionsRevokedOpts) => {
@@ -154,15 +147,11 @@ interface GetStepUpFactsOpts {
 }
 
 /**
- * What a session's step-up state is decided from, in one query: the proof it was stamped with inside the window, whether
- * it signed in inside the window, which second factors its user holds, whether MFA is on and whether the user holds the
- * `admin` system role. Undefined when the session row is gone. A stamp counts only with the step-up cookie it went out
- * with: a copy of the session cookie made before the proof stays unproven. A sign-in counts without it, since no copy of
- * a session cookie predates its sign-in.
+ * What a session's step-up state is decided from; undefined when the session row is gone.
+ * A stamp counts only with its step-up cookie: a session cookie copied before the proof stays unproven.
  */
 export const getStepUpFacts = async (ctx: DbContext, { sessionId, userId, since, presentedSecret }: GetStepUpFactsOpts) => {
-  // The factors are looked up by the session's user id as a parameter: a select field renders its columns without their
-  // table, so a `sessions` column in these subqueries would name the subquery's own `user_id`.
+  // A select field renders a column without its table: `sessions.user_id` here would read the subquery's `user_id`.
   const held = heldFactorsSql(userId);
   const stampHeld = presentedSecret ? eq(sessionsTable.steppedUpSecretHash, presentedSecret) : sql`false`;
   const [row] = await ctx.var.db
@@ -190,10 +179,7 @@ interface UpdateSessionSteppedUpOpts {
   secretHash: string;
 }
 
-/**
- * Stamps a live session of the user as stepped up now, by the proof given; only the named session. Undefined when the
- * session ended or belongs to someone else.
- */
+/** Stamps the user's live session as stepped up now; undefined when the session ended or belongs to another user. */
 export const updateSessionSteppedUp = async (ctx: DbContext, { id, userId, via, secretHash }: UpdateSessionSteppedUpOpts) => {
   const now = getIsoDate();
   const [stamped] = await ctx.var.db
@@ -205,9 +191,9 @@ export const updateSessionSteppedUp = async (ctx: DbContext, { id, userId, via, 
 };
 
 /**
- * The account-level half of system power, as SQL over a user id column in a where clause or a parameter: the `admin`
- * system role, on an account that holds a factor of a method the app has on. `userGuard` reads the same through
- * `readStepUp`, and adds the request-level half: an allowed address and, on a write, a factor step-up.
+ * The account-level half of system power: the `admin` system role, on an account holding a factor the app has on.
+ * `userGuard` reads the same through `readStepUp` and adds the request-level half: an allowed address and, on a write,
+ * a factor step-up.
  */
 export const systemPowerSql = (userId: string | AnyColumn) => {
   const held = heldFactorsSql(userId);
@@ -215,7 +201,7 @@ export const systemPowerSql = (userId: string | AnyColumn) => {
   return sql`(exists (select 1 from ${systemRolesTable} where ${systemRolesTable.userId} = ${userId} and ${systemRolesTable.role} = 'admin') and ${factorHeld})`;
 };
 
-/** Which of these users hold system power at the account level ({@link systemPowerSql}). */
+/** Which of these users hold account-level system power. */
 export const findSystemPowerHolders = (ctx: DbContext, { userIds }: { userIds: string[] }) =>
   ctx.var.db
     .select({ userId: usersTable.id })

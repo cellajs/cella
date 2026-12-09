@@ -4,10 +4,9 @@ import { log } from '../lib/pino';
 
 const wsOpen = 1;
 
-/** What a send without a connection, and a wait the client closed, fail with. */
 const apiUnreachable = () => new Error('The API is not reachable');
 
-/** A flush waits for this socket, so the wait for the next attempt stays short. */
+/** A flush waits for this socket: the wait for the next attempt stays short. */
 const maxReconnectDelayMs = 5_000;
 
 const baseReconnectDelayMs = 1_000;
@@ -15,43 +14,35 @@ const baseReconnectDelayMs = 1_000;
 type WebSocketState = 'connecting' | 'open' | 'closed' | 'reconnecting';
 
 /**
- * Server-to-server connection from the CDC worker to the API's `/internal/cdc` endpoint, carrying full
- * entity row data. The listener admits private-network and loopback peers only and the route checks the
- * shared secret, so it is never reachable from external networks or browser clients. Connects again with
- * a backoff and jitter. The worker's health push is its traffic: the API closes a socket it hears nothing
- * from for 90 seconds.
+ * Carries full row data to the API's `/internal/cdc`, which no external network or browser can reach.
+ * Health pushes keep the socket open: the API closes a socket it hears nothing from for 90 seconds.
  */
 class WebSocketClient {
   private ws: WebSocket | null = null;
   private url: string;
   private reconnectAttempt = 0;
   private reconnectTimeout: NodeJS.Timeout | null = null;
-  /** Flushes waiting for the socket: resolved when it opens, rejected when the client is closed for good. */
   private waiters: { resolve: () => void; reject: (error: Error) => void }[] = [];
 
-  /** Set by `close()`: the worker is shutting down. */
   private closedForGood = false;
 
-  /** Where the connection stands; the client writes it, like the three fields after it. */
+  /** Written by the client, like the three fields below. */
   state: WebSocketState = 'closed';
   /** When the last message went out; null before the first. */
   lastMessageAt: Date | null = null;
   /** Messages sent since the worker started, health pushes included. */
   messagesSent = 0;
-  /**
-   * Since when the API is away: from the moment an open connection closed, or from the first attempt that failed
-   * when none was open yet. Null while a connection is open, and before the first attempt ended.
-   */
+  /** From the first close or failed attempt of an outage; null while a connection is open or no attempt ended yet. */
   apiAwaySince: Date | null = null;
 
-  /** Called each time a connection opens, before the flushes that waited for it go on. */
+  /** Runs each time a connection opens, before the waiting flushes go on. */
   onOpen: (() => void) | null = null;
 
   constructor(url: string) {
     this.url = url;
   }
 
-  /** Opens the connection, and connects again whenever it closes, until `close`. Undoes an earlier `close`. */
+  /** Connects, and connects again after each disconnect until `close` is called. */
   connect(): void {
     if (this.state === 'connecting' || this.state === 'open') {
       return;
@@ -103,10 +94,7 @@ class WebSocketClient {
     return this.ws?.readyState === wsOpen;
   }
 
-  /**
-   * Resolves once the socket is open, at once when it already is. The worker hands every change to the API, so a
-   * flush waits here while the API is away and the changes stay in the WAL. Rejects when the client is closed.
-   */
+  /** A flush waits here while the API is away, and the changes stay in the WAL; rejects after `close`. */
   whenConnected(): Promise<void> {
     if (this.isConnected()) return Promise.resolve();
     if (this.state === 'closed' && this.closedForGood) return Promise.reject(apiUnreachable());
@@ -125,12 +113,12 @@ class WebSocketClient {
 
   private handleDisconnect(): void {
     this.clearReconnect();
-    // A deliberate close also fires this event: nothing connects again after it.
+    // A deliberate close also fires the 'close' event.
     if (this.closedForGood) return;
 
     this.state = 'reconnecting';
 
-    // Attempts that fail during an outage keep its first moment.
+    // Later failed attempts keep the outage's first moment.
     if (!this.apiAwaySince) {
       this.apiAwaySince = new Date();
       log.warn('API away: flushes wait and the WAL keeps the changes');
@@ -164,9 +152,8 @@ class WebSocketClient {
   }
 }
 
-/** The socket's address: the internal listener's `/internal/cdc` route, over the WebSocket scheme matching the listener's. */
 const cdcSocketUrl = new URL('/internal/cdc', env.BACKEND_INTERNAL_URL);
 cdcSocketUrl.protocol = cdcSocketUrl.protocol === 'https:' ? 'wss:' : 'ws:';
 
-/** The worker's one socket to the API. It also keeps the one fact "the API is away", as `apiAwaySince`. */
+/** CDC's one socket to the API, and the one record of whether the API is away (`apiAwaySince`). */
 export const wsClient = new WebSocketClient(cdcSocketUrl.href);

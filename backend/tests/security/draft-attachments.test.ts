@@ -24,7 +24,7 @@ import { clearSecurityTestData, createFactorOrgUser } from './helpers';
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
-/** A file uploaded into a document that is not published (`draft` at create) is its uploader's until a host publishes it. */
+/** A file uploaded into an unpublished document (`draft` at create) is its uploader's until a host publishes it. */
 describe('Draft attachments', async () => {
   assumeMemberAttachmentPolicy({ read: 1, update: 'own', delete: 'own' });
   const call = await createAppClient();
@@ -81,7 +81,7 @@ describe('Draft attachments', async () => {
   });
 
   it("publishes the uploader's own drafts for every reader and leaves another's", async () => {
-    // What a host write in an app holds when it publishes: the request scope and the actor, inside the tenant transaction.
+    // Mocks a publishing host write's context: the request's tenant and actor, inside the tenant transaction.
     const ctx = {
       var: { db: baseDb, tenantId: organization.tenantId, organizationId: organization.id, actor: { id: uploader.id } },
     } as unknown as ActorContext;

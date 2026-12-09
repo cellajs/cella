@@ -8,8 +8,7 @@ import { checkMark, crossMark } from '#/utils/console';
 
 const MANIFEST_PATH = resolve(import.meta.dirname, '../openapi.manifest.json');
 
-// Paths that affect OpenAPI output (relative to the repo root): the routes and the config they read.
-// Intentionally broad to avoid missing changes - false positives are safe, false negatives are not
+// Relative to the repo root and broad on purpose: an extra regeneration is safe, a missed change is not.
 const OPENAPI_RELEVANT_PATHS = ['backend/src/', 'shared/src/', 'shared/config/'];
 
 /** Fingerprint of committed content plus uncommitted diff for the relevant paths */
@@ -17,10 +16,7 @@ function getGitFingerprint(): string | null {
   try {
     const cwd = resolve(import.meta.dirname, '../..');
     const hash = createHash('sha256');
-    // Committed tree hash per path: a diff against HEAD alone misses commits
-    // arriving via pull/merge (clean tree before and after, same empty diff),
-    // which left a stale cache in place until --force. `./` keeps the path
-    // relative to the repo root, matching OPENAPI_RELEVANT_PATHS.
+    // Hash each committed tree too: a diff against HEAD alone misses commits that arrive by pull or merge.
     for (const path of OPENAPI_RELEVANT_PATHS) {
       const tree = execSync(`git rev-parse HEAD:./${path.replace(/\/$/, '')}`, { cwd, encoding: 'utf-8' });
       hash.update(tree);
@@ -29,7 +25,7 @@ function getGitFingerprint(): string | null {
     const diff = execSync(`git diff --no-color HEAD -- ${paths}`, {
       cwd,
       encoding: 'utf-8',
-      maxBuffer: 10 * 1024 * 1024, // 10MB buffer for large diffs
+      maxBuffer: 10 * 1024 * 1024,
     });
     return hash.update(diff).digest('hex').slice(0, 16);
   } catch {
@@ -38,7 +34,6 @@ function getGitFingerprint(): string | null {
   }
 }
 
-/** Read diff hash from the build manifest */
 function loadCachedDiffHash(): string | null {
   try {
     if (!existsSync(MANIFEST_PATH)) return null;
@@ -49,9 +44,7 @@ function loadCachedDiffHash(): string | null {
   }
 }
 
-/** Check if generation can be skipped */
 function canSkipGeneration(): { skip: boolean; reason: string; hash: string | null } {
-  // Check for --force flag
   if (process.argv.includes('--force')) {
     return { skip: false, reason: 'force flag', hash: null };
   }
@@ -73,14 +66,10 @@ function canSkipGeneration(): { skip: boolean; reason: string; hash: string | nu
   return { skip: false, reason: 'files changed', hash: currentHash };
 }
 
-/**
- * Sets NODB='true' to avoid database connections during generation.
- * Git-based caching: skips if no relevant files changed since last run; --force bypasses it.
- */
+/** `NODB` keeps generation off the database; a run without `--force` skips when no relevant file changed. */
 (async () => {
   const startTime = performance.now();
 
-  // Check if we can skip generation
   const { skip, reason, hash } = canSkipGeneration();
   if (skip) {
     const elapsed = ((performance.now() - startTime) / 1000).toFixed(2);
@@ -96,14 +85,14 @@ function canSkipGeneration(): { skip: boolean; reason: string; hash: string | nu
 
     await writeOpenApiCache(registerOpenApiDocs(app));
 
-    // Record generation metadata in the manifest (used for cache invalidation, gitignored)
+    // The manifest is gitignored; the next run compares its `diffHash`.
     writeFileSync(MANIFEST_PATH, JSON.stringify({ ...(hash && { diffHash: hash }), generatedAt: new Date().toISOString() }, null, 2));
 
     const elapsed = ((performance.now() - startTime) / 1000).toFixed(2);
     console.info(`${checkMark} OpenAPI generation complete (${elapsed}s)`);
     process.exit(0);
   } catch (err) {
-    // A silent fall-back to an existing cache let a stale spec flow into `pnpm check` and the commit hook.
+    // Fail: a fall-back to an existing cache lets a stale spec reach `pnpm check` and the commit hook.
     const elapsed = ((performance.now() - startTime) / 1000).toFixed(2);
     console.error(`${crossMark} Failed to generate OpenAPI cache (${elapsed}s)`);
     console.error(err instanceof Error ? err.stack || err.message : err);

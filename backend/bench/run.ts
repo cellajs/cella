@@ -10,7 +10,7 @@ import { booksFindings, type PipelineSnapshot, pipelineFindings, settlePipeline 
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** Bench starts no services: Postgres and the stack must answer. The services are polled briefly, for a stack still compiling. */
+/** Polls the services briefly for a stack that is still compiling; bench starts none itself. */
 async function preflight(): Promise<void> {
   if (!(await isPostgresReady())) {
     const { hostname, port } = new URL(DB_URL);
@@ -25,7 +25,7 @@ async function preflight(): Promise<void> {
   }
 }
 
-/** Runs `data-setup.ts` on its own: it registers its seeds as import side effects and exits when done. */
+/** Runs `data-setup.ts` in a child process: the script registers seeds on import and exits when done. */
 function seed(): Promise<void> {
   return new Promise((resolve, reject) => {
     const chunks: string[] = [];
@@ -52,7 +52,7 @@ async function beforeAll(): Promise<void> {
   );
 }
 
-/** Password attempts and every budget keyed by a bench user: per-user limits (stream connects, sync reads) span runs. */
+/** Clears password attempts and every budget keyed by a bench user: per-user limits span runs. */
 async function clearRateLimits(): Promise<void> {
   const pool = new pg.Pool({ connectionString: DB_URL });
   try {
@@ -64,18 +64,14 @@ async function clearRateLimits(): Promise<void> {
   }
 }
 
-/** Each scenario starts from cleared rate limits and a settled pipeline: its own writes are then all that changes. */
+/** Each scenario starts from cleared rate limits and a settled pipeline: only its own writes change anything. */
 async function beforeEach(): Promise<PipelineSnapshot | null> {
   await clearRateLimits();
   const { snapshot } = await settlePipeline();
   return snapshot;
 }
 
-/**
- * What the CDC worker made of a run, as checks: it caught up, recorded one activity per row the scenario wrote, and
- * kept its counts; a full run ends with the worker's verify of its books. A run whose responses were rejected is not
- * checked: it timed rejections. The `--all` table shows how long the worker still needed.
- */
+/** Checks what CDC made of a run; a run with rejected responses timed refusals and goes unchecked. */
 async function afterEach({ counters, rejected, short }: RunOutcome, before: PipelineSnapshot | null | undefined): Promise<AppChecks> {
   if (!before || rejected) return { checks: [] };
   const written = counters['bench.rows_written'];

@@ -10,17 +10,13 @@ import { tenantsTable } from '#/modules/tenants/tenants-db';
 export const connectionKinds = ['sso', 'lti'] as const;
 export type ConnectionKind = (typeof connectionKinds)[number];
 
-/** `pending` until the institution activated the service at the federation; `disabled` keeps the row but refuses sign-ins. */
+/** `pending` until the institution activates the service at the federation; `disabled` refuses sign-ins. */
 export const connectionStatuses = ['pending', 'active', 'disabled'] as const;
 
 /** The unique pair of an LTI connection's issuer and client id, across tenants; `pgConstraintMap` names its refusal. */
 export const ltiClientIdIndex = 'connections_issuer_client_id_idx';
 
-/**
- * A tenant's trust in one external party that asserts user identities: an institution reached through an SSO
- * federation, or an LTI platform the app registered at. An SSO connection's id is the public entry key of the
- * tenant's SSO sign-in. A system resource beside tenants, outside RLS: the sign-in reads it before any tenant context exists.
- */
+/** A tenant's trusted identity source, outside RLS because a sign-in reads it before any tenant context exists. */
 export const connectionsTable = snakeCase.table(
   'connections',
   {
@@ -33,20 +29,17 @@ export const connectionsTable = snakeCase.table(
     federation: varchar({ length: maxLength.field }),
     /** The LTI platform's issuer; set on an LTI connection only. */
     issuer: varchar({ length: maxLength.field }),
-    /** The client id the LTI platform gave the app at registration; set on an LTI connection once it registered. */
+    /** The client id the LTI platform gave the app; null on an SSO connection and on a `pending` LTI connection. */
     clientId: varchar({ length: maxLength.field }),
-    /** The values of the federation's `tenantClaim` this institution asserts (its domains, lower case); the assertion key. */
+    /** The federation's `tenantClaim` values this institution asserts (its domains), lower case. */
     claimValues: varchar({ length: maxLength.field }).array().notNull().default([]),
     /** The institution's name from the federation's metadata feed, or the LTI platform's host. */
     name: varchar({ length: maxLength.field }).notNull(),
     status: varchar({ enum: connectionStatuses }).notNull().default('pending'),
-    /** An active connection admits the institution's members without an invitation; off, invited addresses only. */
+    /** When on, an active connection admits the institution's members without an invitation. */
     jitProvisioning: boolean().notNull().default(false),
     config: jsonb().$type<ConnectionConfig>().notNull().default({}),
-    /**
-     * An LTI connection's own RS256 keys with the moment each was minted, encrypted for this row (`connection-key.ts`):
-     * the one that signs, and during a rotation the one beside it. Null on an SSO connection.
-     */
+    /** An LTI connection's RS256 keys, encrypted for this row (`connection-key.ts`); null on an SSO connection. */
     privateJwk: text(),
     ...auditColumns(),
   },
@@ -54,9 +47,9 @@ export const connectionsTable = snakeCase.table(
     index('connections_tenant_id_idx').on(table.tenantId),
     // One SSO connection per tenant: the tenant's single organization is the target of every SSO sign-in.
     uniqueIndex('connections_tenant_id_kind_idx').on(table.tenantId, table.kind).where(sql`${table.kind} = 'sso'`),
-    // A launch finds its connection by issuer and client id, whichever tenant holds it.
+    // A launch finds its connection by issuer and client id across all tenants.
     uniqueIndex(ltiClientIdIndex).on(table.issuer, table.clientId),
-    // An LTI connection is stored `pending`, with its key, before the platform answers its registration with a client id.
+    // A `pending` LTI connection holds its key but no client id until the platform answers its registration.
     check(
       'connections_kind_check',
       sql`(${table.kind} = 'sso' AND ${table.federation} IS NOT NULL) OR (${table.kind} = 'lti' AND ${table.issuer} IS NOT NULL AND ${table.privateJwk} IS NOT NULL AND (${table.clientId} IS NOT NULL OR ${table.status} = 'pending'))`,
@@ -65,16 +58,13 @@ export const connectionsTable = snakeCase.table(
 );
 
 export type ConnectionModel = typeof connectionsTable.$inferSelect;
-/** A connection as an answer carries it: without its private key. */
+/** A connection without its private key: a response never carries the key. */
 export type ServedConnection = Omit<ConnectionModel, 'privateJwk'>;
 export type InsertConnectionModel = typeof connectionsTable.$inferInsert;
 
-/** An LTI connection as its readers type it: issuer, client id and the LTI config present. */
+/** An LTI connection with its issuer, client id and LTI config present. */
 export type LtiConnection = ConnectionModel & { kind: 'lti'; issuer: string; clientId: string; config: LtiConnectionConfig };
 
-/**
- * Whether a connection row is a registered LTI connection with its config (`connections_kind_check` holds the
- * columns): one still `pending` its platform's answer holds no client id.
- */
+/** Whether a row is a registered LTI connection with its config; a `pending` LTI connection has no client id. */
 export const isLtiConnection = <T extends ServedConnection>(row: T): row is T & Pick<LtiConnection, 'kind' | 'issuer' | 'clientId' | 'config'> =>
   row.kind === 'lti' && row.issuer !== null && row.clientId !== null && row.config.jwksUri !== undefined;

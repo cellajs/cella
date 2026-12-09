@@ -13,10 +13,6 @@ import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import { actorMembership } from './tests/actor-membership';
 import { viewReadStatus } from './view-read-status';
 
-/**
- * Catchup authorization of an organization view: `ok` requires PROOF of unconditional read of every row of the type in
- * the organization, readable-but-unproven is `opaque` (no frontier), no read route is `forbidden`.
- */
 const rootId = 'org-1';
 
 const item = 'item' as unknown as ProductEntityType;

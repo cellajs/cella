@@ -1,6 +1,6 @@
 # Sync engine
 
-This document explains how product data and the facts around it stay current across clients, online and offline, in the [TanStack Query](https://tanstack.com/query/latest) cache.
+This document explains how `product` data and more syncs across clients.
 
 ### TL;DR
 
@@ -267,6 +267,4 @@ One leader tab holds the stream, runs catchup and forwards what it receives to t
 
 ### Yjs
 
-In the template, people edit attachment descriptions together through the Yjs relay. With the relay on, a description saves through it, never as a REST write. It never enters the replay queue.
-
-A read that lags the relay cannot undo a collaborative patch. The cache takes a description and its derived columns only from a server write of that field.
+People edit attachment descriptions together through the Yjs relay. Read more in [Yjs relay](../../yjs/README.md).

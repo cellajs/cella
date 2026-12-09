@@ -26,7 +26,6 @@ app.openapi(authLtiRoutes.registerLtiPlatform, async (ctx) => {
   }
 });
 
-/** Answers a launch step's storage page, which refuses outside a frame, or its refusal as a page the platform's frame shows. */
 const answerStoragePage = async (ctx: Context<Env>, step: () => Promise<StorageExchange>) => {
   try {
     return storagePage(ctx, await step());

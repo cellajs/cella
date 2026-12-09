@@ -22,7 +22,6 @@ afterEach(async () => {
 describe('Passkey Authentication', async () => {
   const call = await createAppClient();
 
-  /** A user with a software passkey registered. */
   async function userWithPasskey(email = signUpUser.email) {
     const user = await createTestUser(email);
     return { user, passkey: await insertPasskey(user) };
@@ -114,7 +113,6 @@ describe('Passkey Authentication', async () => {
       const headers = { ...defaultHeaders, Cookie: await createTestSession(user) };
       const deletionMails = () => mailsTo(user.email).filter(({ statics }) => statics.type === 'passkey-deleted');
 
-      // A second click on delete finds no passkey by that id: still 204, and no second mail.
       expect((await call(deletePasskey, { path: { passkeyId: passkey.id }, headers })).response.status).toBe(204);
       expect((await call(deletePasskey, { path: { passkeyId: passkey.id }, headers })).response.status).toBe(204);
       expect(deletionMails()).toHaveLength(1);
@@ -122,8 +120,7 @@ describe('Passkey Authentication', async () => {
   });
 
   describe('Passkey Deletion (IDOR)', () => {
-    // GHSA-4vcf-q4xf-f48m: deleting a passkey must be scoped to the owner; a user
-    // cannot delete another user's passkey by id.
+    // GHSA-4vcf-q4xf-f48m: a user cannot delete another user's passkey by its id.
     it("must not delete another user's passkey via its id", async () => {
       const victim = await createTestUser('victim@example.com');
       const attacker = await createTestUser('attacker@example.com');
@@ -133,11 +130,11 @@ describe('Passkey Authentication', async () => {
       const remove = async (cookie: string) =>
         (await call(deletePasskey, { path: { passkeyId: victimPasskey.id }, headers: { ...defaultHeaders, Cookie: cookie } })).response.status;
 
-      // The delete is scoped to the caller, so it is a no-op for the attacker.
+      // The delete matches only the caller's own passkeys: a no-op for the attacker.
       expect(await remove(await createTestSession(attacker))).toBe(204);
       expect(await stored()).toHaveLength(1);
 
-      // The owner's delete removes it (positive control).
+      // Positive control: the owner's delete removes it.
       expect(await remove(await createTestSession(victim))).toBe(204);
       expect(await stored()).toHaveLength(0);
     });

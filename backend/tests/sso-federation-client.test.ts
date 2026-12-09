@@ -6,8 +6,7 @@ import { toClientError } from '#/lib/error';
 import type { Federation } from '#/modules/auth/core/federations/federations';
 import { createFederationAuthorizationUrl, exchangeFederationCode, forgetFederation } from '#/modules/auth/flows/sso/helpers/federation-client';
 
-// `log` and `toClientError` write here through a logger with the backend's redaction, each line through a fresh facade:
-// one facade's dedup window would keep the second refusal's line out.
+// A fresh facade per line: one facade's dedup window would drop the second refusal's line.
 const logged = vi.hoisted(() => ({ lines: [] as string[] }));
 vi.mock('#/lib/pino', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#/lib/pino')>();
@@ -41,10 +40,8 @@ const jwk = { ...(await exportJWK(publicKey)), kid: 'key_2026_10_02', alg: 'RS25
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
-/** When the id_token says the institution authenticated the person: an hour before the sign-in. */
 const authTime = Math.floor(Date.now() / 1000) - 3600;
 
-/** An id_token the federation would mint for this client: signed with the key its JWKS publishes. */
 const idToken = (claims: Record<string, unknown>, { audience = federation.clientId, expiresAt }: { audience?: string; expiresAt?: number } = {}) =>
   new SignJWT(claims)
     .setProtectedHeader({ alg: 'RS256', kid: jwk.kid })
@@ -55,12 +52,7 @@ const idToken = (claims: Record<string, unknown>, { audience = federation.client
     .setExpirationTime(expiresAt ?? '5m')
     .sign(privateKey);
 
-/**
- * A SURFconext stand-in behind `fetch`: the discovery document, the token endpoint (checking the client's basic
- * authentication and the code), the key set and userinfo. Counts the calls per path and keeps the id_tokens it issued.
- * `tokenResponse` overrides members of the token response; `expiresAt` (epoch seconds) dates the id_token's expiry;
- * `issParameter` announces that authorization responses name the issuer (RFC 9207).
- */
+/** A SURFconext stand-in behind `fetch`; `expiresAt` is in epoch seconds and `issParameter` announces RFC 9207. */
 const federationServer = (options: {
   nonce: string;
   tokenAudience?: string;
@@ -91,7 +83,7 @@ const federationServer = (options: {
           ...(options.issParameter && { authorization_response_iss_parameter_supported: true }),
         });
       case '/oidc/token': {
-        // Basic authentication per RFC 6749 §2.3.1: both parts form-url-encoded before base64, so decode them to compare.
+        // RFC 6749 §2.3.1: both parts of Basic authentication are form-url-encoded before base64.
         const authorization = new Headers(init?.headers).get('authorization') ?? '';
         const [username, password] = atob(authorization.replace(/^Basic /, ''))
           .split(':')
@@ -132,7 +124,7 @@ const roundTrip = { state: 'the-state', codeVerifier: 'a'.repeat(43), nonce: 'th
 describe('federation client', () => {
   beforeEach(() => forgetFederation(federation.key));
 
-  // The step-up an asserted MFA grants is dated from `auth_time`, so the start asks for it as an essential claim.
+  // The step-up an asserted MFA gives is dated from `auth_time`: the start asks for it as an essential claim.
   it('builds the authorization URL from the discovered endpoint: code flow, PKCE S256, nonce, essential auth_time and the IdP pin', async () => {
     const server = federationServer({ nonce: roundTrip.nonce });
     const url = await createFederationAuthorizationUrl(federation, { ...roundTrip, loginHint: 'https://idp.hu.nl/a,https://idp.hu.nl/b' }, server);
@@ -154,7 +146,7 @@ describe('federation client', () => {
     expect(params.max_age).toBeUndefined();
   });
 
-  // The step-up an SSO sign-in grants reads `acr` and `auth_time`: the id_token's, whatever userinfo answers.
+  // The SSO step-up reads `acr` and `auth_time`: both come from the id_token, never from userinfo.
   it("exchanges the code and returns the verified id_token claims with userinfo over them, the authentication event the id_token's", async () => {
     const server = federationServer({ nonce: roundTrip.nonce });
     const claims = await exchangeFederationCode(federation, { ...roundTrip, code: 'the-code' }, server);
@@ -189,8 +181,7 @@ describe('federation client', () => {
     await refusal(federationServer({ nonce: roundTrip.nonce, userinfoSub: 'someone-else' }));
   });
 
-  // The callback is shared by every federation, so the response's `iss` tells them apart: a code another federation's
-  // response carried is refused before its exchange (mix-up, RFC 9700 §4.4).
+  // Mix-up (RFC 9700 §4.4): the shared callback refuses a code from another issuer's response before its exchange.
   it('refuses an authorization response that names another issuer, or none where the federation announces the parameter', async () => {
     const server = federationServer({ nonce: roundTrip.nonce, issParameter: true });
     const exchange = (iss?: string) => exchangeFederationCode(federation, { ...roundTrip, code: 'the-code', iss }, server);
@@ -204,8 +195,7 @@ describe('federation client', () => {
   });
 
   it("must not log the provider's tokens or ID token claims on a federation refusal", async () => {
-    // The library's refusal holds what it refused: the parsed token response for a malformed member, the id_token's
-    // claims (the nonce among them) for an expired token.
+    // The library's error carries the refused token response or id_token claims, the nonce among them.
     const malformed = federationServer({ nonce: roundTrip.nonce, tokenResponse: { scope: ['openid'], refresh_token: 'the-refresh-token' } });
     const expired = federationServer({ nonce: roundTrip.nonce, expiresAt: Math.floor(Date.now() / 1000) - 3600 });
     logged.lines.length = 0;

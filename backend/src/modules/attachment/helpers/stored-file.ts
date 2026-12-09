@@ -4,8 +4,7 @@ import { isObjectStorageConfigured, storedObjectSize } from '#/lib/object-storag
 import type { AttachmentKeys } from '#/modules/attachment/attachment-schema';
 
 /**
- * Checks that every variant key names an object `bucketName` stores, and reads the original's size from the bucket:
- * the client reports keys and size, the bucket proves them.
+ * Checks that each variant key names an object in `bucketName` and reads the original's size from the bucket.
  * @returns The original's size in bytes; null for an offline upload's local keys, or when the backend holds no S3 keys.
  * @throws AppError 400 when a variant key names no stored object.
  */

@@ -12,11 +12,7 @@ import { verifyTotp } from '#/modules/auth/flows/totps/operations/verify-totp';
 import type { UserModel } from '#/modules/user/user-db';
 import { findUserById } from '#/modules/user/user-queries';
 
-/**
- * Starts an MFA challenge: issues a `confirm-mfa` token in its cookie and returns the `/auth/mfa` path, or null when MFA
- * is off. The token carries the method the sign-in started with (`strategy`), so the session the challenge ends in
- * records it.
- */
+/** Starts an MFA challenge and returns the `/auth/mfa` path, or null when MFA is off. */
 export const initiateMfa = async (ctx: Context<Env>, user: UserModel, strategy: AuthStrategy, connectionId: string | null = null) => {
   if (!user.mfaRequired) return null;
 
@@ -26,9 +22,10 @@ export const initiateMfa = async (ctx: Context<Env>, user: UserModel, strategy: 
 };
 
 /**
- * The MFA challenge this browser holds, which stays open, its user and the method its sign-in started with.
- * @throws AppError 401 `confirm-mfa_not_found` or `confirm-mfa_expired` without a live challenge, 400 `invalid_request`
- *   for one no sign-in issued, 404 `not_found` when its user is gone.
+ * Reads this browser's MFA challenge without spending it, with its user and the method its sign-in started with.
+ * @throws AppError 401 `confirm-mfa_not_found` or `confirm-mfa_expired` without a live challenge.
+ * @throws AppError 400 `invalid_request` for a challenge no sign-in issued.
+ * @throws AppError 404 `not_found` when the challenge's user is gone.
  */
 export const validateConfirmMfaToken = async (ctx: Context<Env>): Promise<{ user: UserModel; token: TokenRecord; authStrategy: AuthStrategy }> => {
   const token = await readBoundToken(ctx, 'confirm-mfa');
@@ -43,16 +40,13 @@ export const validateConfirmMfaToken = async (ctx: Context<Env>): Promise<{ user
   return { user, token, authStrategy };
 };
 
-/** A second factor offered for an MFA challenge: a code from the authenticator app, or a passkey response. */
+/** A second factor offered for an MFA challenge. */
 export type MfaProof = { strategy: 'totp'; code: string } | { strategy: 'passkey'; assertion: WebAuthnAssertion };
 
 /**
- * The only way out of an MFA challenge: reads the challenge this browser holds, verifies the offered factor for the
- * challenge's account, spends the challenge, and signs the account in with an mfa session. That session records the
- * method the sign-in started with and the factor as its step-up. A factor that fails leaves the challenge open for the
- * next try.
- * @throws AppError 401 `confirm-mfa_not_found` or `confirm-mfa_expired` without a live challenge, and what the factor's
- *   verification throws (`verifyTotp`, `verifyPasskeyAssertion`).
+ * Signs the challenge's account in once the offered factor verifies; a factor that fails leaves the challenge open.
+ * @throws AppError 401 `confirm-mfa_not_found` or `confirm-mfa_expired` without a live challenge.
+ * @throws what the factor's verification throws (`verifyTotp`, `verifyPasskeyAssertion`).
  */
 export const completeMfaChallenge = async (ctx: Context<Env>, proof: MfaProof) => {
   const { user, token, authStrategy } = await validateConfirmMfaToken(ctx);
@@ -60,7 +54,7 @@ export const completeMfaChallenge = async (ctx: Context<Env>, proof: MfaProof) =
   if (proof.strategy === 'totp') await verifyTotp({ user, code: proof.code });
   else await verifyPasskeyAssertion(ctx, { assertion: proof.assertion, purpose: 'mfa', userId: user.id });
 
-  // Spent, row and cookie, once the factor verified: of two concurrent completions exactly one passes.
+  // The challenge is spent only after the factor verifies: of two concurrent completions, exactly one passes.
   if (!(await spendCookieToken(ctx, 'confirm-mfa'))) throw new AppError(401, 'confirm-mfa_not_found', 'warn');
   await setUserSession(ctx, user, authStrategy, 'mfa', { steppedUpVia: proof.strategy, connectionId: token.connectionId });
 };

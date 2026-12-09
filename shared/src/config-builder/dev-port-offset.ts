@@ -1,4 +1,4 @@
-/** Ports between two checkouts of one app. `devAppIndex` moves the service ports by at most 90, so the two never meet. */
+/** Ports between two checkouts of one app: `devAppIndex` adds at most 90, and the checkouts' ports never meet. */
 const slotSize = 100;
 
 /** Offsets stay below 1000, the distance from the frontend port to the API block. */
@@ -9,9 +9,7 @@ export const shiftLocalPort = (url: string, by: number): string =>
   url.replace(/^(\w+:\/\/localhost:)(\d+)/, (_, head: string, port: string) => `${head}${Number(port) + by}`);
 
 /**
- * Claims a slot for `worktree`, a git directory path. Each slot is a file in `slotsDir` that holds its holder's path. A
- * worktree keeps its slot between runs. A new one takes the first slot that is free or whose holder is gone from disk,
- * else a slot whose stack is stopped: two stacks on one slot share ports, and `pnpm stop` in either ends both.
+ * Claims a slot for the git directory `worktree`: the slot it holds, else a free slot, else a stopped stack's slot.
  * @param isRunning - Whether something listens on a slot's ports; asked only once every slot is held.
  * @throws Error naming the holders when every slot's stack runs.
  */
@@ -40,7 +38,6 @@ export function claimSlot(fs: typeof import('node:fs'), slotsDir: string, worktr
   );
 }
 
-/** The TCP ports something on this machine listens on. */
 const listeningPorts = (): Set<number> => {
   const { execSync } = process.getBuiltinModule('node:child_process');
   const command =
@@ -52,7 +49,7 @@ const listeningPorts = (): Set<number> => {
   return new Set(Array.from(ports, ([, port]) => Number(port)));
 };
 
-/** The slot directory, in the shared git directory, and this checkout's git directory; null outside a linked worktree. */
+/** The slots directory and this checkout's git directory; null outside a linked worktree. */
 const linkedWorktree = (): { slotsDir: string; worktree: string } | null => {
   const fs = process.getBuiltinModule('node:fs');
   const path = process.getBuiltinModule('node:path');
@@ -73,12 +70,9 @@ const linkedWorktree = (): { slotsDir: string; worktree: string } | null => {
 };
 
 /**
- * How far this checkout's dev ports sit from the configured ones. `DEV_PORT_OFFSET` sets it by hand.
- * Unset, the main checkout gets 0 and a linked git worktree claims a slot of its own, so its stack
- * runs beside the main one. Slots live in the shared git directory, where removing a worktree frees
- * its slot.
+ * `DEV_PORT_OFFSET` when set, else 0 in the main checkout and a claimed slot's offset in a linked git worktree.
  * @param services - The configured services, whose ports tell whether a slot's stack runs.
- * @throws Error when every slot's stack runs, as `claimSlot`.
+ * @throws Error when `DEV_PORT_OFFSET` is negative or not whole, and from `claimSlot` when every slot's stack runs.
  */
 export function resolveDevPortOffset(services: { port: number; internalPort?: number }[]): number {
   const explicit = process.env.DEV_PORT_OFFSET;
@@ -89,8 +83,7 @@ export function resolveDevPortOffset(services: { port: number; internalPort?: nu
     return offset;
   }
 
-  // The browser bundle evaluates this module too and receives the offset through `DEV_PORT_OFFSET`.
-  // Node built-ins are looked up at runtime, so the bundle never imports them.
+  // The browser bundle evaluates this module with its offset in `DEV_PORT_OFFSET`, and never imports a Node built-in.
   if (typeof process === 'undefined' || typeof process.getBuiltinModule !== 'function') return 0;
   const checkout = linkedWorktree();
   if (!checkout) return 0;

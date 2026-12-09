@@ -22,7 +22,6 @@ describe('Organization member previews (include=members)', async () => {
   let tenant: TestTenant;
   let secondOrgId: string;
 
-  // Admin memberships in the first org, oldest first: caller + three more admins
   const extraAdminIds: string[] = [];
   let memberUserId: string;
 
@@ -45,7 +44,6 @@ describe('Organization member previews (include=members)', async () => {
       .set({ createdAt: daysAgo(10) })
       .where(eq(membershipsTable.userId, tenant.user.id));
 
-    // Three more admins (createdAt descending seniority) + one plain member
     for (const [index, days] of [8, 6, 4].entries()) {
       const admin = await createTestUser(`org-member-previews-admin-${index}@security-test.com`);
       extraAdminIds.push(admin.id);
@@ -70,7 +68,6 @@ describe('Organization member previews (include=members)', async () => {
     expect(result.status).toBe(200);
 
     const org = result.items.find((item) => item.id === tenant.organization.id);
-    // Caller + first two extra admins (oldest three); 4th admin and the plain member are cut
     expect(org?.included.members?.map((m) => m.id)).toEqual([tenant.user.id, extraAdminIds[0], extraAdminIds[1]]);
     expect(org?.included.members?.some((m) => m.id === memberUserId)).toBe(false);
   });
@@ -89,7 +86,6 @@ describe('Organization member previews (include=members)', async () => {
     const result = await readOrganizations({ include: 'members' });
     const secondOrg = result.items.find((item) => item.id === secondOrgId);
 
-    // Only the caller is an admin of the second org; no bleed from the first org
     expect(secondOrg?.included.members?.map((m) => m.id)).toEqual([tenant.user.id]);
   });
 

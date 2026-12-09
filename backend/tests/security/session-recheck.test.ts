@@ -23,11 +23,10 @@ import {
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
-/** How often the stream recheck reads sessions; the tests move a fake clock past it. */
 const RECHECK_INTERVAL_MS = 60_000;
 
 beforeAll(() => {
-  // Only interval timers are fake: the recheck runs when a test moves the clock, the stream and the database in real time.
+  // Only interval timers are fake: the stream and the database run in real time.
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
 });
 
@@ -41,11 +40,7 @@ afterEach(async () => {
 const stamp = (sessionId: string, values: Partial<typeof sessionsTable.$inferInsert>) =>
   db.update(sessionsTable).set(values).where(eq(sessionsTable.id, sessionId));
 
-/**
- * An ending this process never hears of must still close the stream: another instance revoked the session, it
- * expired, or the user or their system role was deleted outside the API. The recheck reads every open stream's session once
- * a minute; each test keeps a stream on a live session open as the positive control.
- */
+/** A session ending or a system role edit made outside this process must still reach the session's open stream. */
 describe('The stream recheck closes streams whose session no longer holds', () => {
   it('must not keep streaming to a session revoked on another instance via its open stream', async () => {
     const user = await createTestUser('elsewhere@security-test.com');
@@ -54,7 +49,7 @@ describe('The stream recheck closes streams whose session no longer holds', () =
     const replacedStream = await openStream(user.id, replaced);
     const liveStream = await openStream(user.id, live);
 
-    // Stamped by another instance: no in-process event reaches this one.
+    // Stamped as by another instance: no in-process event reaches this process.
     const revokedAt = new Date().toISOString();
     await stamp(revoked.id, { revokedAt, revokedBy: user.id, revocationReason: 'other_session' });
     await stamp(replaced.id, { revokedAt, revocationReason: 'replaced' });
@@ -120,7 +115,7 @@ describe('The stream recheck closes streams whose session no longer holds', () =
     const unprovenStream = await openStream(unproven.id, unprovenSession);
     const adminStream = await openStream(admin.id, adminSession);
 
-    // Removed on another instance: this process hears nothing of it.
+    // Removed on another instance: this process hears nothing of the removal.
     await db.delete(passkeysTable).where(eq(passkeysTable.userId, unproven.id));
 
     vi.advanceTimersByTime(RECHECK_INTERVAL_MS);
@@ -168,7 +163,7 @@ describe('The stream recheck closes streams whose session no longer holds', () =
   it('must not stall the recheck of every stream via a client that stopped reading', async () => {
     const [stalled, other] = [await createTestUser('stalled@security-test.com'), await createTestUser('other@security-test.com')];
     const [stalledSession, otherSession] = [await insertSession(stalled), await insertSession(other)];
-    // Opened first, so the recheck meets it first.
+    // Opened first: the recheck reaches this stalled stream before the others.
     const stalledStream = await openUnreadStream(stalled.id, stalledSession);
     const otherStream = await openStream(other.id, otherSession);
 
@@ -180,8 +175,7 @@ describe('The stream recheck closes streams whose session no longer holds', () =
 
     await expectClosedWith(otherStream, 'unauthorized');
 
-    // Later rechecks still run while the stalled client still reads nothing (reading it would release its write): a
-    // session revoked after the stalled close is closed on a later tick.
+    // Later rechecks still run while the stalled client reads nothing; a read would release the stalled write.
     const late = await insertSession(other);
     const lateStream = await openStream(other.id, late);
     await stamp(late.id, { revokedAt: new Date().toISOString(), revocationReason: 'other_session' });

@@ -25,31 +25,26 @@ import { channelBaseSchema } from '#/schemas/entity-base';
 import { log } from '#/utils/logger';
 import { pick } from '#/utils/pick';
 
-/** What answering an invitation reads of the user's request; a sign-in builds it before the user has a session. */
+/** The request fields an invitation answer reads; a sign-in builds it before the user has a session. */
 export type InvitationAnswerContext = {
   var: Pick<UserContext['var'], 'db' | 'user' | 'memberships'> & Partial<Pick<UserContext['var'], 'session' | 'isSystemAdmin'>>;
 };
 
 interface HandleMembershipInvitationOpts {
-  /**
-   * The caller proved possession of the invitation's emailed token. Only then may an invitation not yet bound to a
-   * user be answered; by id alone an invitation stays answerable by its bound user only (GHSA-fmh4-wcc4-5jm3).
-   */
+  /** The caller proved the emailed token; only then may an unbound invitation be answered (GHSA-fmh4-wcc4-5jm3). */
   viaToken?: boolean;
 }
 
-/** Reads the invitation an answer is for, `forUpdate` locked until the caller's transaction ends. */
+/** Reads the invitation an answer is for; `forUpdate` locks it until the caller's transaction ends. */
 type InvitationLookup = (ctx: DbContext, forUpdate: boolean) => Promise<InvitationModel | undefined>;
 
 const notFound = (id: string) => new AppError(404, 'not_found', 'warn', { meta: { resource: 'invitation', id } });
 
 /**
- * Accepts in one transaction that locks the memberships of the sender and the invitee in the invitation's organization
- * first and the invitation row second, the order every membership write keeps, and judges the sender the locked row
- * names (`findLapsedInvitations`). The sender comes from the row: when the locked row names another one than `read`, the
- * transaction ends with nothing written and runs once more for that sender.
- * @returns Whether the invitation lapsed, which the transaction deleted.
- * @throws AppError 409 `write_conflict` when its sender changed again during that second run.
+ * Locks the sender's and invitee's memberships before the invitation row: every membership write keeps that order.
+ * When the locked row names another sender than `read`, nothing is written and a second run judges that sender.
+ * @returns Whether the invitation lapsed and was deleted.
+ * @throws AppError 409 `write_conflict` when the sender changed again on the second run.
  */
 const acceptInvitation = async (ctx: InvitationAnswerContext, read: InvitationModel, lookup: InvitationLookup, viaToken: boolean) => {
   const userId = ctx.var.user.id;
@@ -80,8 +75,7 @@ const acceptInvitation = async (ctx: InvitationAnswerContext, read: InvitationMo
         return { lapsed: true };
       }
 
-      // Invited on another address while already a member: the invitation is spent, and the membership keeps its role
-      // as a direct one, which outlasts what brought it along.
+      // Already a member: the invitation is spent, and the membership keeps its role as a direct one.
       const alreadyMember = ctx.var.memberships.some((m) => m.channelId === channelId);
       if (alreadyMember) await clearBroughtAlong(txCtx, { userIds: [userId], channelId, by: userId });
 
@@ -102,14 +96,13 @@ const acceptInvitation = async (ctx: InvitationAnswerContext, read: InvitationMo
 };
 
 /**
- * Answers an invitation for the signed-in user. Accepting makes them a member of its channel, or spends it when they
- * are one already; declining marks it declined. Either way its links go, and the answer is its organization as `ChannelBase`.
- * @throws AppError 404 `not_found` for a missing, held, declined or another user's invitation alike, and for one whose
- * sender may no longer send it, which the accept deletes, 409 `user_mismatch` when a token accept loses the bind to
- * another account, 403 `channel_archived` for an accept into a channel archived or below an archived one, 403
- * `anonymous_account` for an accept by an account without a proven address, which binds nothing lasting to itself, 400
- * `invalid_role` for an accept of a role its channel no longer declares, and the 403 of a tenant that refuses the user
- * now (`tenantRefusalError`): an accept into it seats no one.
+ * Accepts or declines an invitation for the signed-in user; either way its emailed links stop working.
+ * @throws AppError 404 `not_found` alike for a missing, held, declined, lapsed or another user's invitation.
+ * @throws AppError 409 `user_mismatch` when a token accept loses the bind to another account.
+ * @throws AppError 403 `channel_archived` for an accept into a channel archived or below an archived one.
+ * @throws AppError 403 `anonymous_account` for an accept by an account without a proven address.
+ * @throws AppError 400 `invalid_role` for an accept of a role its channel no longer declares.
+ * @throws AppError 403 from `tenantRefusalError` when the tenant refuses the user now: an accept into it seats no one.
  */
 export async function handleMembershipInvitationOp(
   ctx: InvitationAnswerContext,

@@ -6,8 +6,7 @@ import type { LogRow, YjsDocumentRead } from '#/modules/yjs/helpers/yjs-log';
 import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';
 import { getIsoDate } from '#/utils/iso-date';
 
-// No `#/env` import and no pool, here or in any other file of this module the Yjs relay imports through `#/`: the relay
-// passes its own transaction as `ctx.var.db`.
+// No `#/env` and no pool in this module's files the relay imports: the relay passes its transaction as `ctx.var.db`.
 
 /** `(entity_type, entity_id)` within the document's own tenant, so a read is the same with RLS bypassed. */
 export const docWhere = ({ entityType, entityId, tenantId }: YjsDocKey) =>
@@ -17,7 +16,7 @@ export const docWhere = ({ entityType, entityId, tenantId }: YjsDocKey) =>
 export const logWhere = ({ entityType, entityId, tenantId }: YjsDocKey) =>
   and(eq(yjsUpdatesTable.entityType, entityType), eq(yjsUpdatesTable.entityId, entityId), eq(yjsUpdatesTable.tenantId, tenantId));
 
-/** The document's log, oldest first, in the caller's transaction; empty when nothing is logged. */
+/** The document's log, oldest first. */
 export const findYjsLog = async (ctx: DbContext, { doc }: { doc: YjsDocKey }): Promise<LogRow[]> => {
   const rows = await ctx.var.db
     .select({ id: yjsUpdatesTable.id, payload: yjsUpdatesTable.payload, userId: yjsUpdatesTable.userId })
@@ -28,11 +27,8 @@ export const findYjsLog = async (ctx: DbContext, { doc }: { doc: YjsDocKey }): P
 };
 
 /**
- * The document row under FOR SHARE, then its log, oldest first; null when no row exists (never seeded, or retired).
- * The lock makes base and log one read: a compaction's base replace (an UPDATE of the row) commits before it or waits
- * for the caller's transaction, so the log never lacks rows folded into a base the read did not see. Appends hold the
- * row FOR KEY SHARE and do not wait. Runs in the caller's transaction, which carries the document's tenant context:
- * both tables are fail-closed under RLS, and a read without it finds no row.
+ * The document's base and log, oldest first; null when no row exists or RLS hides it (no tenant context).
+ * FOR SHARE makes base and log one read: a compaction that replaces the base commits first or waits for the caller.
  */
 export const findYjsDocument = async (ctx: DbContext, { doc }: { doc: YjsDocKey }): Promise<YjsDocumentRead | null> => {
   const [document] = await ctx.var.db
@@ -52,10 +48,7 @@ interface InsertYjsDocumentOpts {
   generation: string;
 }
 
-/**
- * Inserts the document row under a new generation, stamped live, unless a row exists: concurrent seeds, on any relay
- * or the API, converge on the first, and a later one waits for an uncommitted first and then inserts nothing.
- */
+/** Inserts the document row unless a row exists: concurrent seeds on any relay or the API converge on the first. */
 export const insertYjsDocument = async (ctx: DbContext, { doc, state, generation }: InsertYjsDocumentOpts) => {
   const { entityType, entityId, tenantId, organizationId } = doc;
   await ctx.var.db
@@ -65,9 +58,8 @@ export const insertYjsDocument = async (ctx: DbContext, { doc, state, generation
 };
 
 /**
- * The document row's generation and `bytes`, its base and log together, the row held FOR KEY SHARE until the caller's
- * transaction ends: a retirement, which deletes the row, waits for it, and a read's FOR SHARE lets it through. Undefined
- * when no row exists.
+ * The document's generation and `bytes` (base plus log); undefined when no row exists.
+ * Holds the row FOR KEY SHARE until the caller's transaction ends: a retirement, which deletes the row, waits.
  */
 export const findYjsDocumentGeneration = async (ctx: DbContext, { doc }: { doc: YjsDocKey }) => {
   // `octet_length` reads a stored size without loading the value; the subquery's bare columns name the log's own.
@@ -113,7 +105,7 @@ export const findServerYjsUpdate = async (ctx: DbContext, { doc, exceptIds }: Fi
   return row;
 };
 
-/** Deletes the document rows of these entities; returns the entity and tenant of each row deleted. */
+/** Deletes the document rows of these entities. */
 export const deleteYjsDocuments = async (ctx: DbContext, { entityType, entityIds }: { entityType: ProductEntityType; entityIds: string[] }) =>
   ctx.var.db
     .delete(yjsDocumentsTable)
@@ -125,7 +117,6 @@ export const deleteYjsUpdates = async (ctx: DbContext, { entityType, entityIds }
   await ctx.var.db.delete(yjsUpdatesTable).where(and(eq(yjsUpdatesTable.entityType, entityType), inArray(yjsUpdatesTable.entityId, entityIds)));
 };
 
-/** Column names per table, read once from Postgres and cached per process, so a dynamic read selects only columns a table has. */
 const tableColumnsCache = new Map<string, Promise<Set<string>>>();
 
 interface GetTableColumnNamesOpts {
@@ -133,10 +124,7 @@ interface GetTableColumnNamesOpts {
   table: string;
 }
 
-/**
- * The columns of an app-declared table, from `information_schema`, for a read of an entity row by its table name: the
- * relay imports no app-owned entity schema. A failed read is not cached.
- */
+/** Column names of an app-declared table, cached per process: the relay imports no app-owned entity schema. */
 export const getTableColumnNames = (ctx: DbContext, { table }: GetTableColumnNamesOpts): Promise<Set<string>> => {
   let cached = tableColumnsCache.get(table);
   if (!cached) {
@@ -155,11 +143,9 @@ export const getTableColumnNames = (ctx: DbContext, { table }: GetTableColumnNam
 };
 
 /**
- * The entity's stored description, read FOR SHARE in the caller's transaction: an outside write's UPDATE of the row
- * waits until the caller commits, and a write in flight commits first and is read. Null when no live row exists in the
- * document's tenant (deleted, or never there). By convention the Yjs-edited column is `description`: a table without
- * it locks its row and gives none. The app-owned table is queried by name, after access to the entity was verified;
- * the tenant and live-row filters repeat what RLS applies: the read is the same on a connection that bypasses it.
+ * The entity's description, read only after access is verified; null when no live row exists in the document's tenant.
+ * FOR SHARE makes an outside write's UPDATE wait until the caller commits.
+ * The tenant and live filters repeat RLS: the read is the same with RLS bypassed.
  */
 export const findEntityDescription = async (ctx: DbContext, { doc }: { doc: YjsDocScope }) => {
   const table = toTableName(doc.entityType);

@@ -21,10 +21,7 @@ interface LoadArchivedChannelIdsOpts {
   organizationId: string;
 }
 
-/**
- * The ids of the organization's archived channels, from cache or one statement over the channel tables below it, cached
- * for 10 seconds. Without a channel type below the organization it is empty and runs no query.
- */
+/** The organization's archived channel ids, cached for 10 seconds. */
 export const loadArchivedChannelIds = (ctx: DbContext, { tenantId, organizationId }: LoadArchivedChannelIdsOpts): Promise<ReadonlySet<string>> => {
   const tables = tablesBelowOrganization();
   if (!tables.length) return Promise.resolve(noArchivedChannels);

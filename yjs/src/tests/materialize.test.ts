@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { postMaterialize, stateToBlocksJsonOrNull } from '../sync/materialize';
 import { mockScope } from './helpers';
 
-/** A seed's state, for tests that need a document's first state and not its generation. */
 const seedState = (description: string | null) =>
   buildYjsSeed({ entityType: 'attachment', entityId: '00000000-0000-7000-8000-000000005eed' }, description).state;
 
@@ -53,7 +52,7 @@ describe('postMaterialize', () => {
       // A proxy in front of the listener answers its own 413, with no problem body.
       [413, null, 'too-large'],
       [400, { type: 'nested_too_deep' }, 'too-deep'],
-      // A body the route rejects for another reason, an editor who lost access, an outside write the merge lacks, an outage.
+      // Another rejected body, an editor who lost access, an outside write the merge lacks, an outage.
       [400, { type: 'invalid_request' }, 'retry'],
       [400, null, 'retry'],
       [401, { type: 'unauthorized' }, 'retry'],

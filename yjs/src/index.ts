@@ -11,11 +11,7 @@ import { materializeOrphanedLogs, startPeriodicSweep } from './sync/sweep';
 
 let stopSweep: (() => void) | undefined;
 
-/**
- * Entrypoint for both the `yjs` package (split deploy) and the backend single-VM boot, with `inProcess`. In-process it
- * waits for no API, starts no telemetry and registers no shutdown handler: the API's own cleanup calls
- * `shutdownYjsWorker`.
- */
+/** `inProcess` marks the backend's single-VM boot, where the API's cleanup calls `shutdownYjsWorker`. */
 export async function startYjsWorker(options: { inProcess?: boolean } = {}): Promise<void> {
   if (appConfig.services.yjs.enabled === false) {
     log.info('Yjs server disabled by appConfig');
@@ -24,7 +20,7 @@ export async function startYjsWorker(options: { inProcess?: boolean } = {}): Pro
 
   // Starts first so the container platform sees an open port before waitForBackend runs.
   startWsServer();
-  // Outside writes and other relays' appends reach live sessions through the log channel; without a database, none come.
+  // Outside writes and other relays' appends reach live sessions through the log listener.
   if (!env.NODB) startLogListener(onLogNotice, relayUnseenEverywhere);
 
   if (!options.inProcess) {
@@ -32,8 +28,7 @@ export async function startYjsWorker(options: { inProcess?: boolean } = {}): Pro
     otel.verifyConnection();
   }
 
-  // The logs no session holds, which a relay crash left or clients posted over HTTP, are written at boot and every
-  // yjsFinishDelayMs after; without a database, there are none.
+  // Logs no session holds (a relay crash, an HTTP post) are written at boot and every `yjsFinishDelayMs` after.
   stopSweep = env.NODB ? undefined : startPeriodicSweep();
 
   if (!options.inProcess) {
@@ -61,10 +56,7 @@ export async function startYjsWorker(options: { inProcess?: boolean } = {}): Pro
   }
 }
 
-/**
- * Stops the periodic sweep, then closes every socket, the log listener, the notifier and the pool: its own process's
- * shutdown, and the API's cleanup under `singleVM`.
- */
+/** Stops the periodic sweep first, then every socket and the relay's database connections. */
 export async function shutdownYjsWorker(): Promise<void> {
   stopSweep?.();
   await closeWsServer();

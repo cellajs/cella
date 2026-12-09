@@ -6,13 +6,13 @@ import type { XMiddlewareHandler } from '#/core/openapi-extensions';
 import type { SecurityEventType } from '#/modules/activities/security-event-types';
 
 export type RateLimitMode = 'limit' | 'success' | 'fail' | 'failseries';
-/** Who a limiter counts: a signed-in user or service account (`actorId`), both set by the guards. */
+/** Who a limiter counts; `actorId`, a signed-in user or service account, is set by a guard. */
 export type RateLimitIdentifier = 'ip' | 'email' | 'actorId' | 'tenantId';
-/** One key segment: an identifier, or a chain where the first available one wins. An unresolved chain rejects. */
+/** One key segment: an identifier, or a chain where the first available one wins; an unresolved chain answers 400. */
 export type RateLimitKeyPart = RateLimitIdentifier | RateLimitIdentifier[];
 export type Identifiers = Record<RateLimitIdentifier, string | null>;
 
-/** A bucket's budget, its counting window and how long a spent budget blocks, in seconds; a zero block lasts the window. */
+/** `duration` and `blockDuration` are in seconds; a zero `blockDuration` blocks for the whole window. */
 export interface BucketLimits {
   points: number;
   duration: number;
@@ -30,10 +30,7 @@ export interface Bucket {
 /** How a handler's answer settles a reserved attempt. */
 export type Outcome = 'fail' | 'success' | 'other';
 
-/**
- * A bucket attempts are reserved in before the work they bound runs, with its settlement rule: the outcome it keeps an
- * attempt for (a kept failure at a spent budget blocks the key), and whether a success ends the series.
- */
+/** A bucket attempts are reserved in before the work runs; `counts` is the outcome it keeps an attempt for. */
 export interface Tier extends Bucket {
   counts: 'fail' | 'success';
   resetsOnSuccess: boolean;
@@ -43,10 +40,7 @@ type LimiterStatusLists = { successStatusCodes?: number[]; failStatusCodes?: num
 
 export type RateLimitOptions = Partial<BucketLimits> & LimiterStatusLists;
 
-/**
- * What the docs show of a limiter: its budget and window, in seconds, and for a failure budget how long a spent one
- * blocks. A tenant budget shows its ceiling.
- */
+/** A limiter in the API docs: `duration` and `blockDuration` in seconds; a tenant budget shows its ceiling. */
 export interface RateLimitPolicy {
   mode: RateLimitMode;
   points: number;
@@ -54,10 +48,9 @@ export interface RateLimitPolicy {
   blockDuration?: number;
 }
 
-/** A route limiter: `keyPrefix` (`<key>_<mode>`) starts the keys of its rows, `buckets` are what `checkRateLimitStatus` reads. */
+/** A route limiter; `keyPrefix` (`<key>_<mode>`) starts the keys of its rows. */
 export type RateLimiterHandler = XMiddlewareHandler & { keyPrefix: string; buckets: Bucket[] };
 
-/** The options every mode reads. */
 interface LimiterBaseOpts {
   /** Function name override for OpenAPI documentation (defaults to `${key}Limiter`) */
   functionName?: string;
@@ -71,33 +64,22 @@ interface LimiterBaseOpts {
   description?: string;
 }
 
-/** A `limit`'s options. It counts every request and refuses until its window ends: it takes no status lists and no block. */
+/** Options of `limit`, which counts every request and refuses until its window ends, with no block. */
 export interface BudgetOpts extends LimiterBaseOpts {
   limits?: Partial<Pick<BucketLimits, 'points' | 'duration'>>;
-  /** Dynamic points to consume per request (for points-weighted limiters). Called at request time. */
   getConsumePoints?: (ctx: Context<Env>) => number | Promise<number>;
   /** Tenant budget clamped to the static `limits.points` ceiling; null means no tenant limit and uses that ceiling. */
   getPointsBudget?: (ctx: Context<Env>) => number | null;
-  /**
-   * For a `limit` of at most an hour on a route called too often to pay a database transaction per request: requests
-   * count in process while the key is under 80% of its budget and reach the database past that.
-   */
+  /** For a `limit` of at most an hour: a key counts in process until 80% of its budget, in the database past that. */
   countsInProcess?: boolean;
-  /**
-   * For a `limit` keyed to the requester alone: each request it lets through is answered with what is left of the budget
-   * (`RateLimit` and `RateLimit-Policy`, IETF httpapi draft), so a client can pace background work before a refusal. A
-   * budget others spend, such as one per email address, must not report it.
-   */
+  /** Answers with the budget left in `RateLimit` headers; must stay off for a budget others also spend. */
   reportsBudget?: boolean;
 }
 
 /** The options of a mode that counts by the handler's answer: `success`, `fail` and `failseries`. */
 export interface OutcomeOpts extends LimiterBaseOpts {
   limits?: RateLimitOptions;
-  /**
-   * The security event a counted failure records, with the limiter, the status and whether it locked the key out. A
-   * refused attempt records none: the rows a key adds stay within the limiter's budget.
-   */
+  /** Recorded for each counted failure; a refused attempt records none, keeping a key's rows within the budget. */
   failureEvent?: SecurityEventType;
 }
 

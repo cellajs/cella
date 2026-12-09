@@ -5,13 +5,9 @@ import { describe, expect, it } from 'vitest';
 import { defineBackendModule } from '#/lib/module';
 import { getYjsMaterializer, type YjsMaterializer } from '#/modules/yjs/yjs-materializers';
 
-/**
- * A collab session is persisted by dispatching to the entity's registered materializer, so an
- * unregistered product type fails the whole session at save time, not at edit time. This
- * guards the registration round-trip: the relay is entity-agnostic, the registry is not.
- */
+/** Pins the registration: a product type without a materializer fails a whole session only at save time. */
 describe('Yjs materializers', () => {
-  // Apps may ship a materializer on any product type, so register on one that has none where there is one.
+  // Prefer a product type without a materializer: an app may have registered one on any type.
   const unregisteredType = appConfig.productEntityTypes.find((type) => getYjsMaterializer(type) === undefined);
 
   it('resolves a materializer registered through defineBackendModule', () => {

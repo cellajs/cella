@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { maxLength } from '#/db/utils/constraints';
 import { extractKeywords } from './extract-keywords';
 
-/** Unique words of the form `ab-cd`: each keeps a stripped and a hyphen form, so the keywords outgrow the text. */
+/** Each unique `ab-cd` word keeps a stripped and a hyphen form: the keywords outgrow the text. */
 const hyphenated = (count: number) =>
   Array.from({ length: count }, (_, i) => {
     const word = i.toString(36).padStart(4, '0');

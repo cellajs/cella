@@ -9,13 +9,10 @@ const oauthFlowKinds = ['auth', 'connect', 'invite', 'verify'] as const;
 
 export const oauthQuerySchema = z.object({ kind: z.enum(oauthFlowKinds).default('auth'), redirectPath: z.string().max(maxLength.url).optional() });
 
-/** The request of a route that starts a round trip, its query validated by `oauthQuerySchema`. */
+/** The request of a route that starts a round trip. */
 export type OAuthStartContext = Context<Env, string, { out: { query: z.infer<typeof oauthQuerySchema> } }>;
 
-/**
- * The state cookie of one round trip; `state` is the value the provider hands back to the callback, `provider` the
- * OAuth provider or SSO federation whose start minted it, `connectionId` the institution an SSO start was pinned to.
- */
+/** The state cookie of one round trip; `connectionId` is the institution an SSO start was pinned to. */
 export const oauthCookiePayloadSchema = z.object({
   state: z.string(),
   provider: z.enum([...oauthProviders, ...federationKeys]),
@@ -39,5 +36,5 @@ export const oauthCallbackQuerySchema = z.object({
   error_uri: z.string().max(maxLength.url).optional(),
 });
 
-/** The request of a provider or federation callback, its query validated by `oauthCallbackQuerySchema`. */
+/** The request of a provider or federation callback. */
 export type OAuthCallbackContext = Context<Env, string, { out: { query: z.infer<typeof oauthCallbackQuerySchema> } }>;

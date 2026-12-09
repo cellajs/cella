@@ -19,10 +19,7 @@ const requestedMagicLink = async (user: { id: string; email: string }) => {
   return { raw, row, requestedHere: authCookie('magic-requested', row.id) };
 };
 
-/**
- * A magic link signs in once, and its sign-in spends it. Neither the browser that opened it nor the next person at a
- * shared computer gets in from its history, whether the owner signed out or ended that session from another device.
- */
+/** A magic link signs in once: after the session it opened ends, reopening the link from the history opens nothing. */
 describe('Sign-out after a magic-link sign-in', async () => {
   const call = await createAppClient();
 
@@ -38,7 +35,7 @@ describe('Sign-out after a magic-link sign-in', async () => {
     expect(cookieChange(opened.response, 'session')).toBe('set');
     const ownerBrowser = cookiesAfter(requestedHere, opened.response);
 
-    // The sign-in spent the link: the browser that opened it, with every cookie it got, does not get back in.
+    // The sign-in spent the link: the browser that opened the link, with all its cookies, does not get back in.
     const reopenedBefore = await openLink(raw, ownerBrowser);
     await expectRefusal(reopenedBefore, 401, 'magic_opened');
     expect(cookieChange(reopenedBefore.response, 'session')).not.toBe('set');
@@ -81,7 +78,7 @@ describe('Sign-out after a magic-link sign-in', async () => {
     const owner = await createTestUser(`revoked-elsewhere-${nanoid(6)}@security-test.com`.toLowerCase());
     const { raw, requestedHere } = await requestedMagicLink(owner);
 
-    // A shared computer opens the link; within its window the owner ends that session from the phone.
+    // A shared computer opens the link; within the link's window the owner ends the shared session from the phone.
     const opened = await openLink(raw, requestedHere);
     expect(opened.response.status).toBe(302);
     const sharedBrowser = cookiesAfter(requestedHere, opened.response);
@@ -101,7 +98,7 @@ describe('Sign-out after a magic-link sign-in', async () => {
     const owner = await createTestUser(`held-link-${nanoid(6)}@security-test.com`.toLowerCase());
     const { raw, row } = await requestedMagicLink(owner);
 
-    // Opened in a browser that never asked for it: the link waits there for its holder to confirm.
+    // Opened in a browser that did not request the link: the link waits for its holder to confirm.
     const held = await openLink(raw, '');
     expect(held.response.status).toBe(302);
     expect(held.response.headers.get('location')).toContain('/auth/confirm-sign-in');
@@ -116,7 +113,7 @@ describe('Sign-out after a magic-link sign-in', async () => {
     expect(cookieChange(signedOut.response, 'magic-pending')).toBe('cleared');
     expect(await tokenRow(row.id)).toBeUndefined();
 
-    // The next person: the confirmation page, even with the held cookie as it was, and the link from the history.
+    // The next person tries the confirmation page, with the held cookie as it was, and the link from the history.
     expect((await pending()).response.status).toBe(401);
     const confirmed = await call(confirmMagicLink, { headers: { ...defaultHeaders, Cookie: heldCookie } });
     expect(confirmed.response.status).toBe(401);
@@ -148,7 +145,7 @@ describe('Sign-out after opening an invitation', async () => {
     expect(signedOut.response.status).toBe(204);
     expect(cookieChange(signedOut.response, 'invitation')).toBe('cleared');
 
-    // The next person at the browser holds no cookie that opens it.
+    // The next person at the browser holds no cookie that opens the invitation.
     await expectRefusal(await readInvitation(cookiesAfter(browser, signedOut.response)), 401, 'invitation_not_found');
   });
 });

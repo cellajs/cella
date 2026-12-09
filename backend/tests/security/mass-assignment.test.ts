@@ -18,7 +18,6 @@ interface Row {
   route: string;
   /** The update, naming columns the caller may not set beside one they may. */
   send: () => Promise<TestResult>;
-  /** The row after the update. */
   row: () => Promise<Record<string, unknown>>;
   /** The permitted field, as sent: proof that the update ran. */
   changed: Record<string, unknown>;
@@ -26,11 +25,7 @@ interface Row {
   kept: () => Record<string, unknown>;
 }
 
-/**
- * The update schemas pick the fields a caller may send, zod drops the rest, and the operations spread the body into
- * the row: the pick is the whole barrier. One gaining `email` or `mfaRequired` would let a profile update take over an
- * address or switch MFA without its factor proof; one gaining `tenantId` would move an organization to another tenant.
- */
+/** The update schemas' pick is the only barrier: the operations spread the parsed body into the row. */
 describe('Columns outside the body pick', async () => {
   const call = await createAppClient();
   let admin: { id: string; email: string; sessionCookie: string };
@@ -80,7 +75,7 @@ describe('Columns outside the body pick', async () => {
 
   it("must not let updateServiceAccount set bindings to another tenant's organization", async () => {
     const path = { tenantId: organization.tenantId, organizationId: organization.id };
-    // Creating an account asks a step-up, so its admin holds a passkey.
+    // Creating a service account asks a step-up: the admin needs a passkey.
     const factorAdmin = await createFactorOrgUser(call, organization.tenantId, organization.id, 'mass-assignment-factor', adminRole);
     const factorHeaders = { ...defaultHeaders, Cookie: factorAdmin.sessionCookie };
     const created = await call(createServiceAccount, { path, body: { name: 'CI bot', role: memberRole }, headers: factorHeaders });

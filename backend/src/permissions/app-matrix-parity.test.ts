@@ -168,7 +168,7 @@ describe.each([projectsMatrixFixture, coursesMatrixFixture])('$name matrix: the 
       const bindings = 'visitor' in access ? [] : access.bindings;
 
       const engineRows = rows.filter((row) => {
-        // The fixture's entity types are not the app's: its row to check is cast, and no product binding of the app's applies.
+        // The fixture's types are not the app's: the row to check is cast, and no app product binding applies.
         const shareRow = { ...row, deletedAt: null, shareEndsAt: null };
         const toCheck = {
           entityType: product,
@@ -186,7 +186,7 @@ describe.each([projectsMatrixFixture, coursesMatrixFixture])('$name matrix: the 
       const sqlIds = (await seedDb.select({ id: table.id }).from(table).where(where)).map(({ id }) => id).sort();
 
       expect(sqlIds, label).toEqual(engineRows.map(({ id }) => id).sort());
-      // A visitor without a code reads no row, shared or not, of a type with a visitor view or without one.
+      // A visitor without a code reads no row, shared or not, whether or not the type has a visitor view.
       if ('visitor' in access) expect(engineRows, label).toEqual([]);
     }
   });

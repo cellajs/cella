@@ -12,7 +12,7 @@ export interface ButtonProps extends BaseProps<'a'> {
   href?: string;
   textColor?: string;
   width: number;
-  /** Only `true` if `Button` is nested in a `Background` component. Neccessary for good Outlook compatibility */
+  /** Set `true` only inside a `Background` component: Outlook handles nested VML badly. */
   withBackground?: boolean;
 }
 
@@ -32,7 +32,7 @@ export const Button: JsxEmailComponent<ButtonProps> = ({
   withBackground = false,
   ...props
 }) => {
-  // arcsize = Math.floor(borderRadius / Min(Width, Height)), as VML roundrect expects; 50% is a full pill.
+  // VML roundrect's arcsize in percent of the height, capped at 50%: a full pill.
   const arcsize = Math.min(50, Math.floor((borderRadius / height) * 100));
   const lineHeight = borderSize ? height - 2 * borderSize : height;
 
@@ -79,7 +79,7 @@ export const Button: JsxEmailComponent<ButtonProps> = ({
                 }}
               />
             )}
-            {/* Final fallback for outlook clients when nested in za `Background` component, because mso doesn't work well with nested VML elements */}
+            {/* Inside a `Background` component Outlook gets this table: it handles nested VML badly */}
             {withBackground ? (
               <table
                 align={align}

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { type ApiKeyCacheEntry, dropCachedApiKeys, loadCachedApiKey } from './api-key-cache';
 
-/** A key of an account as the guard caches them; the cache reads the account id alone. */
+/** A partial entry: the cache reads only the account id. */
 const keyOf = (accountId: string, revokedAt: string | null = null) => ({ apiKey: { revokedAt }, account: { id: accountId } }) as ApiKeyCacheEntry;
 
 describe('api key cache', () => {
@@ -23,7 +23,6 @@ describe('api key cache', () => {
     let answer: (entry: ApiKeyCacheEntry) => void = () => {};
     const pending = loadCachedApiKey('hash-3', () => new Promise<ApiKeyCacheEntry>((resolve) => (answer = resolve)));
 
-    // No key of the account is cached yet, so the drop finds no entry.
     dropCachedApiKeys('account-2');
     answer(keyOf('account-2'));
     expect((await pending)?.apiKey.revokedAt).toBeNull();

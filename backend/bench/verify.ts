@@ -8,7 +8,7 @@ import { DB_URL } from './config';
 import { ORG_ID } from './seeds/ids';
 import type { BenchProduct } from './sync/product';
 
-/** What the CDC worker has made of the bench organization's writes: its product activities and its counters. */
+/** CDC's record of the bench organization's writes: its product activities and its counters. */
 export interface PipelineSnapshot {
   activities: number;
   counts: Record<string, number>;
@@ -28,7 +28,7 @@ async function readSnapshot(pool: pg.Pool): Promise<PipelineSnapshot> {
   return { activities: activities.rows[0]?.total ?? 0, counts: counters.rows[0]?.counts ?? {} };
 }
 
-/** Bytes of WAL the worker has not confirmed yet: it confirms a position only after it processed everything up to it. */
+/** WAL bytes CDC has not confirmed; a confirmed position means CDC processed everything up to it. */
 async function readReplicationLag(pool: pg.Pool): Promise<number> {
   const { rows } = await pool.query<{ lag: string }>(
     `SELECT coalesce(max(pg_wal_lsn_diff(pg_current_wal_lsn(), confirmed_flush_lsn)), 0)::bigint AS lag
@@ -38,9 +38,8 @@ async function readReplicationLag(pool: pg.Pool): Promise<number> {
 }
 
 /**
- * Waits until the CDC worker has processed what was written: its replication slot has no lag left and, where the
- * caller knows how many rows a run wrote, as many activities are recorded. `caughtUpMs` is how long the worker still
- * needed, null when it did not get there in time; without the CDC worker there is nothing to wait for.
+ * Waits until CDC has no replication lag and, when `expectedActivities` is given, has recorded that many activities.
+ * @returns `caughtUpMs`: how long CDC still needed, null when it did not catch up within `timeoutMs`, 0 without CDC.
  */
 export async function settlePipeline(
   expectedActivities?: number,
@@ -68,11 +67,7 @@ export async function settlePipeline(
   }
 }
 
-/**
- * Where the CDC worker's record of a run differs from what its scenario counted: `bench.rows_written` against the
- * activities recorded, and `bench.rows_created.<type>` minus `bench.rows_deleted.<type>` against the change of the
- * organization's `<type>` count. A scenario that counts neither is not checked.
- */
+/** Lists how CDC's record of a run differs from the scenario's `bench.rows_*` counters; unset counters are skipped. */
 export function pipelineFindings(before: PipelineSnapshot, after: PipelineSnapshot, counters: Record<string, number>): string[] {
   const findings: string[] = [];
 
@@ -91,10 +86,8 @@ export function pipelineFindings(before: PipelineSnapshot, after: PipelineSnapsh
 }
 
 /**
- * Asks the running CDC worker to verify its books against the tables, as `pnpm sync:verify` does, and waits for its
- * answer. The worker counts every counter from the tables at a snapshot and compares, while it reads on.
- * @returns What it found wrong, as findings for the run; empty when the books were right. The worker has rebuilt
- *   books it found wrong. A worker that does not answer is a finding too.
+ * Asks CDC to verify its books against the tables, like `pnpm sync:verify` does, and waits for the answer.
+ * @returns Findings for the run, empty when the books were right; a missing answer is a finding too.
  */
 export async function booksFindings(waitSeconds = 60): Promise<string[]> {
   if (!cdcEnabled) return [];
@@ -115,9 +108,8 @@ export async function booksFindings(waitSeconds = 60): Promise<string[]> {
 }
 
 /**
- * Where what clients hold differs from the database: each client's value of the product's field for every row id the
- * check names, against the row's stored value. A deleted row counts as `null`.
- * @returns One finding per differing row and client, at most `limit`; the total is in the count.
+ * Compares the product's field each client holds with the database for `ids`; a deleted row counts as `null`.
+ * @returns One finding per differing row and client, at most `limit`; `count` is the total.
  */
 export async function rowDivergence(
   product: BenchProduct,

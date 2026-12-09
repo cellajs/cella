@@ -10,11 +10,7 @@ export function hashToken(token: string, dataHashSecret: string): string {
   return createHmac('sha256', dataHashSecret).update(`token\n${token}`, 'utf8').digest('hex');
 }
 
-/**
- * A signed session cookie value, in the format of `sealAuthCookie` (backend/src/modules/auth/general/helpers/cookie.ts):
- * `<content>.<expiresAt>.<mac>`, the MAC covering the versioned cookie name, the expiry and the content. The app signs
- * cookies in every mode, so an unsigned one never authenticates. Signed with the first `COOKIE_SECRET` entry.
- */
+/** A session cookie value in the format `sealAuthCookie` writes; no mode accepts an unsigned cookie. */
 export function sealSessionCookie(versionedName: string, content: string, cookieSecret: string, maxAgeSeconds: number): string {
   const secret = cookieSecret.split(',')[0].trim();
   const expiresAt = Math.floor(Date.now() / 1000) + maxAgeSeconds;

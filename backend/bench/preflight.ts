@@ -3,8 +3,7 @@ import { appConfig } from 'shared';
 import { benchCookie } from './bench-user';
 import { BASE_URL, CDC_HEALTH_PORT, DB_URL } from './config';
 
-// Only the services the scenarios use are health-checked: the API, and the cdc worker when the app runs it. Yjs and
-// mcp stay out, so a stack without them (or the test config, which turns them on) does not skip or block a run.
+// Yjs and MCP are left out: a stack without them must not block a run, even when its config enables them.
 export const SERVICES = {
   backend: `${BASE_URL}/health`,
   ...(appConfig.services.cdc.enabled !== false && { cdc: `http://localhost:${CDC_HEALTH_PORT}/health` }),

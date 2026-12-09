@@ -12,32 +12,28 @@ import { memberAddedEmail, memberInviteEmail, memberInviteWithTokenEmail, system
 /** An address an invitation mail goes to. */
 export interface InvitedAddress {
   email: string;
-  /** The account holding the address, when one does: it reads the mail in its own language. */
+  /** The account holding the address, if any: the mail is in that account's language. */
   userId?: string | null;
   /** The token minted for an address without an account: the mail carries its link. */
   rawToken?: string;
 }
 
 interface InvitationMailOpts {
-  /** The inviter: named in the mail, and replies reach them. Without one the mail comes from the system. */
+  /** The inviter, named in the mail; replies reach their address. */
   sender?: { name: string; email?: string };
   /** The invited channel and role; a system invitation names none. */
   channel?: Pick<InvitationModel, 'channelType' | 'channelId' | 'tenantId' | 'organizationId' | 'role'> & { name: string };
-  /** Whose default language an address without an account reads; a mail about a channel below it names it. */
+  /** `defaultLanguageCode` serves an address without an account; `name` shows in a mail about a channel below it. */
   organization?: { defaultLanguageCode: string; name: string } | null;
-  /** Addresses invited: a pending invitation each. */
+  /** Addresses that each hold a pending invitation. */
   invited: InvitedAddress[];
   /** Accounts made members at once. */
   added?: InvitedAddress[];
 }
 
 /**
- * Sends the invitation mails, built in one place. The link is the invitation token's for an address without an
- * account, home for an account (which answers the invitation there), and the channel for an account added at once.
- * The language is the account's own when the address has one, else the organization's default, else the app's. A mail
- * greets an account by its name, and an address without one by none.
- * @returns Whether every mail went out. A failed send is logged, since every caller stored its rows before the mail and
- *   records the mail only once it went out; a failed render still throws.
+ * Sends the invitation mails; an account's mail links home, where the account answers its invitation.
+ * @returns Whether every mail went out; a failed send is logged since the rows are stored, and a failed render throws.
  */
 export async function sendInvitationMails(ctx: DbContext, opts: InvitationMailOpts): Promise<boolean> {
   const { sender = { name: 'System' }, channel, organization, invited, added = [] } = opts;
@@ -46,7 +42,7 @@ export async function sendInvitationMails(ctx: DbContext, opts: InvitationMailOp
   const accounts = await findAccountNamesAndLanguages(ctx, { userIds });
   const lng = (userId?: string | null) =>
     (userId && accounts.get(userId)?.languageCode) || organization?.defaultLanguageCode || appConfig.defaultLanguageCode;
-  // An account removed after the invitation was planned leaves its address to name it.
+  // An account removed after the invitation was planned is named from its address.
   const accountHolder = ({ email, userId }: InvitedAddress) => ({
     email,
     lng: lng(userId),

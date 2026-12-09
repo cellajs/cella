@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ActivityRow } from '#/lib/activity-bus';
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
 
-// The template declares no embedding: this one lets a change of its product carry a hint.
+// The template declares no product embedding: the test adds one for a change to carry a hint.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
   return {
@@ -20,7 +20,6 @@ const { maxPendingStreamBytes, maxStreamChangeIds, maxStreamChangeRows } = await
 
 const org = 'org-hint';
 
-/** A row as a message carries it: the activity it was recorded as, its permission fields and no content. */
 const row = (id: string, seq: number, deletedAt: string | null = null): ActivityRow => ({
   activityId: `act-${id}`,
   actorId: null,
@@ -31,7 +30,7 @@ const row = (id: string, seq: number, deletedAt: string | null = null): Activity
   movedFrom: null,
 });
 
-/** A product event of one audience. The cast covers the activity columns the builder passes through unread. */
+/** A product event; the cast covers the activity columns the builder passes through unread. */
 const event = (action: 'create' | 'update' | 'delete', rows: ActivityRow[]) =>
   ({
     type: `attachment.${action}d`,
@@ -45,10 +44,7 @@ const event = (action: 'create' | 'update' | 'delete', rows: ActivityRow[]) =>
     trace: null,
   }) as unknown as StreamProductEvent;
 
-/**
- * A host keeps a copy of the rows embedded in it, and the worker drops the host updates that would say so: the hint is
- * the only word a client gets. It names every row of the message.
- */
+/** A client learns of a change to an embedded row only from the hint, which names every row of the message. */
 describe('buildStreamChange: the propagation hint of an embedded product', () => {
   it('names the one row of a single-row message', () => {
     expect(buildStreamChange(event('update', [row('a1', 7)])).propagation).toMatchObject({
@@ -86,10 +82,7 @@ describe('buildStreamChange: the propagation hint of an embedded product', () =>
   });
 });
 
-/**
- * Past the cap a frame names its rows by id alone, and past `maxStreamChangeIds` none, so its size stays under the pending
- * limit whatever the transaction: the client fetches the range, or removes the rows by id, or refetches its lists.
- */
+/** A frame past the row cap stays under the pending limit, however large the transaction. */
 describe('buildStreamChange: a frame past the row cap', () => {
   const many = (count: number, seq: (index: number) => number) => Array.from({ length: count }, (_, index) => row(`a${index}`, seq(index)));
 

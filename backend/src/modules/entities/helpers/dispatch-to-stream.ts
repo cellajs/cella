@@ -20,18 +20,18 @@ import type { StreamProductEvent } from '#/modules/entities/stream/types';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import { log } from '#/utils/logger';
 
-/** A signed-in user's stream: its own signals on its user topic, changes and reader signals on each of its organizations' topics. */
+/** A user's stream: the user's signals on its user topic, changes and reader signals on its organizations' topics. */
 export interface StreamSubscriber {
   id: string;
   stream: SSEStreamingApi;
-  /** The topic the subscriber is routed by, such as `user:123`; `register` takes more. */
+  /** The subscriber's routing topic, e.g. `user:123`; `register` takes further topics. */
   topic?: string;
   userId: string;
-  /** The session this connection authenticated with; its ending closes the stream. */
+  /** Ending this session closes the stream. */
   sessionId: string;
   organizationIds: Set<string>;
   isSystemAdmin: boolean;
-  /** Whether it connected from an address allowed system access, by an account with a second factor: with the role, it reads as system admin. */
+  /** True when the address and a second factor allow system access, which the system role needs to apply. */
   systemAccessAllowed: boolean;
   memberships: MembershipBaseModel[];
 }
@@ -41,7 +41,7 @@ export type SubscriberAccess = Pick<StreamSubscriber, 'userId' | 'isSystemAdmin'
 
 const channelColumns = appConfig.channelEntityTypes.map((channelType) => appConfig.entityIdColumnKeys[channelType]);
 
-/** The event as it reads for one row: every channel id column comes from that row, so a reparented row is judged where it is. */
+/** The event with every channel id column taken from the row: a moved row is judged where it is now. */
 function rowScopedEvent(event: StreamProductEvent, rowData: PermissionRowData): StreamProductEvent {
   const overrides: Partial<ChannelIdColumns> = {};
   for (const columnKey of channelColumns) {
@@ -50,10 +50,7 @@ function rowScopedEvent(event: StreamProductEvent, rowData: PermissionRowData): 
   return { ...event, ...overrides, organizationId: rowData.organizationId };
 }
 
-/**
- * What a row's read decision takes besides its author: the channel columns it carries, whether it is a draft, and the
- * host a row of a bound type names, false when its row data leaves the column out.
- */
+/** Everything a row's read decision depends on except its author. */
 function decisionKey(entityType: string, rowData: PermissionRowData): string {
   const place = channelColumns.filter((columnKey) => columnKey in rowData).map((columnKey) => [columnKey, rowData[columnKey]]);
   const column = productBindingOf(entityType)?.column;
@@ -61,7 +58,7 @@ function decisionKey(entityType: string, rowData: PermissionRowData): string {
   return JSON.stringify([place, isUnpublishedDraft(rowData), host]);
 }
 
-/** The row to check for a reader of one row. Returns `null`, fail-closed, on an unpublished draft or a row that lacks an ancestor id. */
+/** Null for an unpublished draft or a row without an ancestor id: no reader gets such a row. */
 function rowToCheckOf(event: StreamProductEvent, row: PermissionRowData): RowToCheck | null {
   if (isUnpublishedDraft(row)) return null;
 
@@ -74,12 +71,11 @@ function rowToCheckOf(event: StreamProductEvent, row: PermissionRowData): RowToC
   }
 }
 
-/** Stream subscribers hold sessions: never a key or token mask. */
+/** Subscribers hold sessions, never an API key or access token: `scopes` stays null. */
 function accessesOf(subscribers: readonly SubscriberAccess[]): Access[] {
   return subscribers.map(({ userId, isSystemAdmin, memberships }) => ({ actorId: userId, isSystemAdmin, bindings: memberships, scopes: null }));
 }
 
-/** The decisions of `accessDecisions` for accesses built once. */
 function decide(accesses: Access[], action: EntityActionType, row: RowToCheck): boolean[] {
   try {
     return checkAccessPerActor(accesses, action, row);
@@ -90,8 +86,7 @@ function decide(accesses: Access[], action: EntityActionType, row: RowToCheck): 
 }
 
 /**
- * Whether each subscriber may take an action on a row, in one check per actor that mirrors the API; an invalid
- * membership denies only its own subscriber, and a check that fails denies all.
+ * Whether each subscriber may take `action` on a row: an invalid membership denies only its holder, a failed check all.
  * @returns One decision per subscriber, in their order.
  */
 export function accessDecisions(subscribers: readonly SubscriberAccess[], action: EntityActionType, row: RowToCheck): boolean[] {
@@ -99,8 +94,7 @@ export function accessDecisions(subscribers: readonly SubscriberAccess[], action
 }
 
 /**
- * Whether each access may read one row of a product event, as the API's row visibility decides it.
- * @param event - The event the row belongs to: it names the product type and the tenant.
+ * Whether each access may read one row of a product event.
  * @param row - The row's permission fields, or those it had before a move.
  * @returns One decision per access, in their order.
  */
@@ -110,14 +104,11 @@ function rowReadDecisions(accesses: Access[], event: StreamProductEvent, row: Pe
   return decide(accesses, 'read', toCheck);
 }
 
-/**
- * Whether one subscriber may read one row of a product event: a fan-out of one, so this and `readerFrames` cannot drift.
- */
+/** Whether one subscriber may read a row of a product event: a fan-out of one, in step with `readerFrames`. */
 export function canReceiveProductEvent(subscriber: SubscriberAccess, event: StreamProductEvent, row: PermissionRowData): boolean {
   return rowReadDecisions(accessesOf([subscriber]), event, row)[0];
 }
 
-/** The value `map` holds under `key`, made by `create` and stored on first use. */
 function getOrCreate<K, V>(map: Map<K, V>, key: K, create: () => V): V {
   const value = map.get(key) ?? create();
   map.set(key, value);
@@ -125,10 +116,9 @@ function getOrCreate<K, V>(map: Map<K, V>, key: K, create: () => V): V {
 }
 
 /**
- * The frames of a product event: each set of its rows that some subscribers may read, in event order, with those
- * subscribers. Only `own` reads a row's author, and it grants that author alone: rows of one `decisionKey` share one
- * decision taken without an author, and an author's own rows are decided again for that author's subscribers, who get
- * a frame each. Every other subscriber that reads the same classes shares one frame.
+ * Groups a product event's rows, in event order, into frames for the subscribers who read exactly those rows.
+ * Rows of one `decisionKey` share a decision made without the author, taken again for the author's subscribers:
+ * correct only while `own` alone reads authors.
  */
 export function readerFrames<S extends SubscriberAccess>(
   subscribers: readonly S[],
@@ -159,9 +149,7 @@ export function readerFrames<S extends SubscriberAccess>(
   return [...frames.values()].filter(({ rows }) => rows.length > 0);
 }
 
-/**
- * Tells the streams of a product event's organization the rows each may read.
- */
+/** Tells the streams of a product event's organization the rows each may read. */
 export async function dispatchChange(event: StreamProductEvent): Promise<void> {
   const subscribers = streamSubscriberManager.getByTopic(organizationTopic(event.organizationId));
   if (subscribers.length === 0) return;
@@ -177,9 +165,7 @@ export async function dispatchChange(event: StreamProductEvent): Promise<void> {
 }
 
 /**
- * Tells those who lost rows to a move: a subscriber who could read a row where it was and cannot read it where it is
- * gets it in one `moveOut` frame of all the rows it lost, shared with every subscriber who lost the same ones. Everyone
- * else receives the normal update.
+ * Sends a subscriber who lost read access to moved rows one `moveOut` frame of those rows.
  * @param event - A product update; each of its rows that moved carries `movedFrom`.
  */
 export async function dispatchMoveOuts(event: StreamProductEvent): Promise<void> {

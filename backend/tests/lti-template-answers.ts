@@ -3,13 +3,7 @@ import { isLisContextRole, isLisContextType, lisContextRoles, lisContextTypes, l
 import type * as LtiContextChannel from '#/modules/auth/flows/lti/lti-context-channel.app';
 import type * as LaunchContext from '#/modules/lti-platform/launch-context.app';
 
-/**
- * The template's own answers in the two files an app fills, which the LTI tests mock them with: an app that fills
- * them keeps these tests as they are. As an LTI tool, a LIS context or one of no type is the organization, any other
- * context none, its Instructors and Administrators take its most privileged role and anyone else with a context role
- * its least; as a platform, every channel is a context, its readers are Learners and its editors Instructors, and the
- * organization's editors institution Administrators.
- */
+/** The template's answers in the two `.app` files the LTI tests mock: an app's own answers break no test. */
 export const templateLtiContextChannel = (actual: typeof LtiContextChannel): typeof LtiContextChannel => ({
   ...actual,
   ltiContextChannelType: ({ types }) => (!types.length || types.some(isLisContextType) ? 'organization' : null),

@@ -37,7 +37,6 @@ afterEach(async () => await clearDatabase());
 describe('Accept an invitation token as the signed-in user', async () => {
   const call = await createAppClient();
 
-  /** An organization, its inviter, and an opened invitation for an address nobody has an account on. */
   const setup = async (opts: { boundTo?: string | null } = {}) => {
     const organization = await createTestOrganization();
     const inviter = await createOrganizationAdminUser('inviter@example.com', organization.id, adminRole, organization.tenantId);
@@ -224,7 +223,6 @@ describe('Accept an invitation token as the signed-in user', async () => {
 describe('Opening a token link while signed in', async () => {
   const call = await createAppClient();
 
-  /** An unopened invitation link, for an organization of its own. */
   const freshInvitation = async (opts: { email: string; boundTo?: string | null }) => {
     const organization = await createTestOrganization();
     const inviter = await createTestUser('inviter@example.com');
@@ -257,7 +255,7 @@ describe('Opening a token link while signed in', async () => {
     const owner = await createTestUser('owner@example.com');
     const { raw, row: link } = await insertTestToken('magic', owner);
 
-    // Opened in the browser that asked for it, so it is redeemed directly.
+    // Opened in the browser that asked for it: the link is redeemed directly.
     await call(invokeToken, { path: { kind: 'magic', token: raw }, headers: { ...defaultHeaders, Cookie: authCookie('magic-requested', link.id) } });
 
     const [opened] = await db.select().from(tokensTable).where(eq(tokensTable.email, owner.email));

@@ -1,14 +1,13 @@
 import type { Context } from 'hono';
 import type { Env } from '#/core/context';
 
-/** A browser as {@link parseDevice} reads it: fixed labels, null where the headers do not tell. */
+/** A browser as `parseDevice` reads it: fixed labels, null where the headers do not tell. */
 export type DeviceInfo = { name: string | null; type: 'mobile' | 'desktop'; os: string | null; browser: string | null };
 
-/** The raw low-entropy client hint headers Chromium browsers send on every HTTPS request: Sec-CH-UA, -Mobile and -Platform. */
+/** Raw low-entropy client hint headers Chromium sends on every HTTPS request: Sec-CH-UA, -Mobile and -Platform. */
 export type ClientHints = { brands?: string; mobile?: string; platform?: string };
 
-// First match wins. Edge, Opera and Samsung Internet add their token to a Chrome UA, Chrome's UA ends in "Safari/", and
-// every iOS browser is WebKit with a token of its own.
+// First match wins: Edge, Opera and Samsung Internet extend a Chrome UA, which contains "Safari/".
 const browserPatterns: [RegExp, string][] = [
   [/\bEdg(?:e|A|iOS)?\//, 'Edge'],
   [/\b(?:OPR|OPiOS|OPT)\//, 'Opera'],
@@ -32,7 +31,7 @@ const osPatterns: [RegExp, string][] = [
   [/\b(?:Linux|X11)\b/, 'Linux'],
 ];
 
-// Sec-CH-UA lists the browser's own brand next to "Chromium" and a made-up one; Brave is only told apart here.
+// Sec-CH-UA lists the browser's brand beside "Chromium" and a made-up brand; only these hints tell Brave apart.
 const hintBrands: [string, string][] = [
   ['Microsoft Edge', 'Edge'],
   ['Opera', 'Opera'],
@@ -53,18 +52,14 @@ const hintPlatforms = new Map([
 
 const firstMatch = (ua: string, patterns: [RegExp, string][]) => patterns.find(([pattern]) => pattern.test(ua))?.[1] ?? null;
 
-/** The model an Android UA names, such as "Pixel 7". Reduced Chrome UAs send "K" in that slot and Firefox "Mobile" or "Tablet". */
+/** The model an Android UA names; reduced Chrome UAs send "K" in that slot, Firefox "Mobile" or "Tablet". */
 const androidModel = (ua: string) => {
   const model = /\bAndroid [\d.]+; ([^;)]+?)(?: Build\/[^;)]*)?[;)]/.exec(ua)?.[1]?.trim();
   if (!model || model.length > 40 || /^(?:K|wv|Mobile|Tablet|rv:.*)$/.test(model)) return null;
   return model;
 };
 
-/**
- * Device name, type, OS and browser from a User-Agent string, with client hints taking precedence where sent. Every value
- * but the Android model is a fixed label, and the model is length-capped, so a crafted header stores nothing unexpected.
- * Tablets count as desktop, and an iPad in its default desktop mode reads as a Mac.
- */
+/** Device name, type, OS and browser; every value but the length-capped Android model is a fixed label. */
 export const parseDevice = (userAgent: string | undefined, hints: ClientHints = {}): DeviceInfo => {
   const ua = (userAgent ?? '').slice(0, 500);
   const platform = hints.platform?.trim().replace(/^"|"$/g, '');
@@ -85,7 +80,7 @@ export const deviceInfo = (ctx: Context<Env>) =>
     platform: ctx.req.header('Sec-CH-UA-Platform'),
   });
 
-/** A device as the session and passkey rows snapshot it, in the four columns both tables share. */
+/** A device in the four columns the session and passkey tables share. */
 export const deviceColumns = (device: DeviceInfo) => ({
   deviceName: device.name,
   deviceType: device.type,

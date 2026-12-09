@@ -7,8 +7,7 @@ import { WebSocket as WsWebSocket } from 'ws';
 import { yjsPendingQueueCap } from '../constants';
 import { createExpiredToken, createSignedToken, deferred, openSocket, recordCrashes, startRelayServer, until } from './helpers';
 
-// The real upgrade handler over mocked collaborators: entity access is granted in the requested scope, the relay and session manager are inert.
-// `hold` keeps a verification pending until the test releases it; `error` makes it fail, as an unreachable database does.
+// `authorizeDocument` grants the requested scope; `hold` keeps it pending, `error` fails it like a database outage.
 const verifyGate: { delayMs: number; allowed: boolean; deleted: boolean; hold: Promise<void> | null; error: Error | null } = {
   delayMs: 0,
   allowed: true,
@@ -25,9 +24,8 @@ vi.mock('../data/permissions', () => ({
     return verifyGate.allowed ? { scope: requested } : 'denied';
   }),
 }));
-// Frames are recorded with the verification state they were applied under; awareness frames bypass the queue.
 const applied: { type: number; verified: boolean; body: number }[] = [];
-// A frame starting with 0xff stands for one the relay throws on.
+// A frame starting with 0xff makes the relay throw.
 vi.mock('../sync/relay', () => ({
   peekMessageType: (data: Uint8Array) => {
     if (data[0] === 0xff) throw new Error('relay failure');
@@ -54,7 +52,7 @@ relay.httpServer.on('upgrade', (_req, socket) => upgradeSockets.push(socket));
 
 afterAll(() => relay.close());
 
-/** Connects and settles on a stable open socket, a close code, or an HTTP-level error; `origin` is the page a browser names. */
+/** Settles on a stable open socket, a close code or an HTTP-level error; `origin` is the page a browser names. */
 function connect(path: string, origin?: string): Promise<{ ws: WsWebSocket; closeCode?: number; closeReason?: string; error?: Error }> {
   return new Promise((resolve, reject) => {
     const ws = new WsWebSocket(`${baseUrl}${path}`, { origin });
@@ -133,7 +131,7 @@ describe('setupUpgradeHandler', () => {
       expect(error?.message, origin).toContain('403');
     }
 
-    // Positive control: a page of the app opens it.
+    // Positive control: a page of the app opens the socket.
     const { ws, error } = await connect(path, new URL(appConfig.frontendUrl).origin);
     expect(error).toBeUndefined();
     expect(ws.readyState).toBe(WsWebSocket.OPEN);
@@ -151,10 +149,7 @@ describe('setupUpgradeHandler', () => {
   });
 });
 
-/**
- * An upgrade request on a plain TCP socket, so a test can reset the connection at any moment; `response` resolves the
- * head the server sent, if any. A `halfOpen` client keeps its side open after the server ends its own.
- */
+/** An upgrade over plain TCP, which a test can reset at any moment; `response` is the head the server sent, if any. */
 function rawUpgrade(target: string, { halfOpen = false } = {}): { client: Socket; response: Promise<string> } {
   const client = tcpConnect({ port, host: '127.0.0.1', allowHalfOpen: halfOpen });
   client.on('error', () => {});
@@ -295,7 +290,7 @@ describe('setupConnectionHandler: per-socket ordering', () => {
     const token = createSignedToken({ userId: 'user-1', entityId: 'entity-order' });
     const { ws } = await openSocket(`${baseUrl}/entity-order?token=${token}`);
 
-    // Three sync frames in one burst (the first is slow to apply) and one awareness frame, all before verification settles.
+    // Three sync frames, the first slow to apply, and one awareness frame, all before verification settles.
     ws.send(new Uint8Array([0, 2, 1]));
     ws.send(new Uint8Array([0, 2, 2]));
     ws.send(new Uint8Array([1, 0, 9]));
@@ -314,7 +309,6 @@ describe('setupConnectionHandler: per-socket ordering', () => {
       { type: 0, verified: true, body: 3 },
     ]);
 
-    // Presence from the joined socket goes through.
     ws.send(new Uint8Array([1, 0, 8]));
     await until(() => applied.length === 5);
     expect(applied.at(-1)).toEqual({ type: 1, verified: true, body: 8 });

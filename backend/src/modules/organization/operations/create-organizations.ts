@@ -16,10 +16,8 @@ import { takeWithRestriction } from '#/utils/rejection-utils';
 import { defaultWelcomeText } from '#json/text-blocks.app.json';
 
 /**
- * Creates organizations in the request's tenant, each with its creator as admin. A tenant holds one organization: the
- * batch takes the free slot and rejects the rest as `org_limit_reached`.
- * @throws 403 `restrict_by_app` when the tenant holds its organization already, or its quota is spent for a caller who
- * is not a system admin.
+ * Creates the tenant's one organization with its creator as admin; other items are rejected as `org_limit_reached`.
+ * @throws 403 `restrict_by_app` when the tenant holds one, or its quota is spent and the caller is not a system admin.
  */
 export async function createOrganizationsOp(ctx: UserContext, rawItems: z.infer<typeof organizationContract.createItemSchema>[]) {
   const items = rawItems.map((item) => organizationContract.normalizeBody(item));
@@ -30,7 +28,7 @@ export async function createOrganizationsOp(ctx: UserContext, rawItems: z.infer<
   // 1 tenant = 1 organization: a hard unique index on organizations.tenant_id, so it binds system admins too.
   const tenantOrgSlots = Math.max(0, 1 - existingOrgsCount);
 
-  // Organization quota from tenant restrictions; system admins bypass this soft cap.
+  // A soft cap: system admins bypass it.
   const orgQuota = ctx.var.tenant.restrictions.quotas.organization;
   const quotaSlots = orgQuota === 'unlimited' ? items.length : orgQuota - existingOrgsCount;
 
@@ -44,8 +42,7 @@ export async function createOrganizationsOp(ctx: UserContext, rawItems: z.infer<
 
   const creatorRole = hierarchy.getMostPrivilegedRole('organization');
 
-  // An organization and its creator's membership commit together: an organization left without its admin would hold
-  // the tenant's one slot where only a system admin reaches it.
+  // One transaction with the creator's membership: an organization without an admin would hold the tenant's only slot.
   const { organizationRecords, createdMemberships } = await ctx.var.db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
     const organizationRecords = await insertOrganizations(txCtx, {

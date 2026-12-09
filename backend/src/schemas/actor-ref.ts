@@ -7,7 +7,6 @@ const actorRefShape = { id: z.string(), name: z.string(), thumbnailUrl: z.string
 /** Who wrote a row: the one shape `createdBy`, `updatedBy` and `deletedBy` carry on the wire, for both actor kinds. */
 export const actorRefSchema = z
   .discriminatedUnion('kind', [
-    /** A user, with the slug of their profile. */
     z.object({ ...actorRefShape, kind: z.literal('user'), slug: z.string() }),
     /** A service account, which has no profile. */
     z.object({ ...actorRefShape, kind: z.literal('service'), slug: z.null() }),

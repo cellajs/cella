@@ -8,7 +8,7 @@ import { boundedRecord } from '#/schemas/common-schemas';
 // The width of the session columns that hold the same hashes.
 const hashSchema = z.string().max(64);
 
-/** Where a request or a job came from, never the raw IP: the IP hashed with the actor's salt, its subnet hashed, and what the lookup and the user agent tell. */
+/** Where a request or a job came from: hashes of the IP and its subnet, never the raw IP. */
 const activityContextSchema = z.object({
   ipHash: hashSchema.optional(),
   ipSubnetHash: hashSchema.optional(),
@@ -24,12 +24,12 @@ const activityContextSchema = z.object({
 export type ActivityContext = z.infer<typeof activityContextSchema>;
 
 /**
- * The body of the transactional `activityContextPrefix` message that opens a write: the CDC worker records it with
- * each change of that transaction. Each bound matches its activities column: a body that parses always inserts.
+ * Body of the transactional `activityContextPrefix` message; CDC records it with each change of its transaction.
+ * Each bound matches its `activities` column: a body that parses always inserts.
  */
 export const writeContextSchema = z.object({
   source: z.enum(activitySources).extract(['request', 'job']),
-  /** Null when the context names no actor, such as a job's or a sign-in's before its session: the row's writer then stands. */
+  /** Null for a context without an actor, e.g. a job's: the activity takes the row's writer column. */
   actorId: z.uuid().nullable(),
   proofType: z.enum(proofTypes).nullable(),
   proofId: z.string().max(maxLength.id).nullable(),
@@ -48,17 +48,14 @@ const detailValueSchema = z.union([z.string().max(maxLength.field), z.number(), 
 
 export type ActivityDetails = Record<string, z.infer<typeof detailValueSchema>>;
 
-/**
- * The body of the non-transactional `securityEventPrefix` message: a security event the CDC worker records as an
- * activity of its own. Without a request or a job its source is `none` and its context fields are null.
- */
+/** Body of the non-transactional `securityEventPrefix` message, which CDC records as an activity of its own. */
 export const securityEventMessageSchema = writeContextSchema.extend({
   source: z.enum(activitySources).exclude(['legacy']),
-  // The API emits only a declared type; the worker, which loads no module, checks the text's bounds.
+  // The API emits only a declared type; CDC loads no module and checks only the text's bounds.
   type: z.custom<SecurityEventType>((value) => typeof value === 'string' && value.length > 0 && value.length <= maxLength.field),
   category: z.enum(activityCategories).exclude(['content']),
   outcome: z.enum(activityOutcomes),
-  /** The moment of the event, which becomes `createdAt`: a second delivery then has the same key and inserts nothing. */
+  /** The event's moment, stored as `createdAt`: a second delivery has the same key and inserts nothing. */
   at: z.iso.datetime(),
   entityType: z.enum(appConfig.entityTypes).nullable().default(null),
   resourceType: z.enum(appConfig.resourceTypes).nullable().default(null),

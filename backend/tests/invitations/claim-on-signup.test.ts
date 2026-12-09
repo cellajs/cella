@@ -21,7 +21,6 @@ afterEach(async () => await clearDatabase());
 describe('Pending invitations are claimed by an inbox proof', async () => {
   const call = await createAppClient();
 
-  /** Invites `invitedEmail` to a fresh organization through the API, as that organization's admin. */
   const inviteToNewOrganization = async (index: number) => {
     const organization = await createTestOrganization();
     const admin = await createOrganizationAdminUser(`admin${index}@example.com`, organization.id, adminRole, organization.tenantId);
@@ -58,7 +57,6 @@ describe('Pending invitations are claimed by an inbox proof', async () => {
   it('keeps the link of an invitation already bound to the user: the flow that bound it still holds its cookie', async () => {
     const organization = await createTestOrganization();
     const user = await createAccount({ var: { db } }, { newUser: newcomer, via: 'magic' });
-    // Opening the emailed link binds the invitation and its token to the account that proved the address.
     await createInvitation({ organization, email: invitedEmail, createdBy: user.id, boundTo: user.id, token: 'invoked' });
 
     await markEmailVerified({ var: { db } }, { userId: user.id, email: invitedEmail, via: 'magic' });

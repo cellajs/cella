@@ -19,10 +19,7 @@ import {
 import { createAppClient } from '../test-client';
 import { clearSecurityTestData, createFactorOrgUser } from './helpers';
 
-/**
- * A secret key may narrow what its service account can do, never widen it. The key doubles as the account's client
- * secret at the token endpoint, so the token minted with it must stay within the key's scopes.
- */
+/** An API key is also its account's client secret: a token minted with it stays within the key's scopes. */
 
 describe('API key scopes at the token endpoint', async () => {
   const call = await createAppClient();
@@ -34,7 +31,7 @@ describe('API key scopes at the token endpoint', async () => {
   afterAll(async () => await oauth.close());
   afterEach(async () => await clearSecurityTestData());
 
-  /** An admin service account whose one key carries `scopes` (null: unscoped). */
+  /** An admin service account whose one key carries `scopes` (`'all'`: unscoped). */
   async function adminAccountWithKey(scopes: KeyScopes) {
     const org = await createTestOrganization();
     const admin = await createFactorOrgUser(call, org.tenantId, org.id, `admin-${nanoid(8)}`, adminRole);

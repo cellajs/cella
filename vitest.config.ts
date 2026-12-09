@@ -5,19 +5,14 @@ const coverageReporters =
     ? ['json-summary']
     : ['text-summary', 'html', 'lcov', 'json-summary'];
 
-// Two hours east of UTC (POSIX signs run backwards): a timestamp stored without its zone and parsed in JavaScript fails
-// here as on a developer's machine, while production runs UTC. Set on the process before the worker pool starts, since
-// `Date` reads the zone from the C library, which a worker's own `process.env` never reaches.
+// UTC+2 (POSIX inverts the sign): a timestamp parsed without its zone fails in tests, which UTC would hide.
+// Set before the worker pool starts: a worker's `Date` reads the zone from the C library, not its `process.env`.
 process.env.TZ = 'Etc/GMT-2';
 
-// Unified project list and coverage reporting for the monorepo test command.
 export default defineConfig({
   test: {
     passWithNoTests: true,
-    // No `project` filter here: with one set, vitest matches `coverage.include` against each
-    // project's own root, so the repo-relative globs below match nothing and the coverage
-    // summary comes out empty. The frontend config leaves its Storybook browser project out
-    // of this run by itself.
+    // A `project` filter would make vitest match `coverage.include` per project root, where these globs match nothing.
     projects: [
       'backend',
       'shared',
@@ -30,7 +25,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reportsDirectory: '.coverage',
-      // Keep the last report until a run replaces it, so an aborted run leaves `pnpm cella stats` its previous numbers.
+      // Keeps the last report for `pnpm cella stats` when a run aborts.
       clean: false,
       reportOnFailure: true,
       reporter: coverageReporters,

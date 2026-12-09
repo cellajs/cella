@@ -2,7 +2,7 @@ import { PgoutputPlugin } from 'pg-logical-replication';
 import { describe, expect, it } from 'vitest';
 import { commitTimeMs } from '../utils/commit-time';
 
-/** A BEGIN message as Postgres writes it: 'B', the commit LSN, the commit time in microseconds since 2000-01-01, the xid. */
+/** A BEGIN message as Postgres writes it; the commit time counts microseconds since 2000-01-01. */
 function beginFrame(committedAt: Date): Buffer {
   const frame = Buffer.alloc(21);
   frame.write('B', 0);

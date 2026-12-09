@@ -7,14 +7,11 @@ import { clearTenantCache, setTenantCache } from './tenant-cache';
 import { tenantGuard } from './tenant-guard';
 import { thrownBy } from './tests/thrown-by';
 
-// The creator's foothold depends on whether the tenant holds an organization yet.
 vi.mock('#/modules/organization/organization-queries', () => ({ countOrganizationsByTenant: vi.fn() }));
-// The sign-in policy binds a user who holds an identity through the tenant's connection.
 vi.mock('#/modules/connections/connections-queries', () => ({ findUserSsoConnection: vi.fn() }));
-// A sign-in the policy refuses learns the way in only while it holds a membership in the tenant.
 vi.mock('#/modules/memberships/memberships-queries', () => ({ holdsMembershipInTenant: vi.fn() }));
 
-// The tenant row is served from the cache; a miss would reach the prepared lookup, which these cases never do.
+// The tenant row comes from the cache: these cases never reach the database lookup.
 const testTenantId = 'tenant1';
 const otherTenantId = 'tenant2';
 
@@ -34,7 +31,7 @@ type Actor = {
   connectionId?: string;
 };
 
-/** A context as the guard that proved the actor leaves it: its bindings admitted per tenant (`admitted-bindings.ts`). */
+/** The context the actor's guard leaves behind, with its bindings admitted per tenant. */
 const mockCtx = async (opts: { actor?: Actor; isSystemAdmin?: boolean; tenantId?: string | undefined }) => {
   const vars: Record<string, unknown> = { isSystemAdmin: opts.isSystemAdmin ?? false };
   const ctx = {

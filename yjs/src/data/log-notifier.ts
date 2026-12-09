@@ -5,24 +5,17 @@ import { docKey, yjsLogNoticeDelayMs } from '../constants';
 import { log } from '../lib/pino';
 import { db } from './db';
 
-/** Announces a batch of notices on the log channel; resolves once they are sent. */
 type SendNotices = (notices: LogNotice[]) => Promise<void>;
 
 /**
- * Collects the rows a relay appended, each once its append committed, and announces them `delayMs` after the first of
- * a batch: one notice per document with every row id it collected (split at yjsLogNoticeMaxIds), all in one `send`.
- * A row whose append rolled back is never queued, so no relay hears of it. One send runs at a time: a notifying commit
- * waits for the cluster-wide notify lock, which another notifier may hold for seconds, and a send that waits holds a
- * pool connection, so concurrent sends could take the connections the appends need. Rows queued meanwhile go in the
- * next batch, sent once the one in flight returns. A failed send is logged and dropped: other relays catch those rows up
- * as after a missed notification, at their next handshake, compaction or live stamp.
+ * Batches committed appends into one notice per document, sent `delayMs` after the batch's first row.
+ * One send runs at a time: a send waiting on the cluster-wide notify lock holds a pool connection the appends need.
  */
 export function createLogNotifier(send: SendNotices, delayMs: number) {
   const pending = new Map<string, { doc: YjsDocKey; ids: number[] }>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let sending: Promise<void> | undefined;
 
-  /** Arms the next batch's send, unless one is armed or in flight: that one arms it when it returns. */
   const arm = (): void => {
     if (timer || sending || pending.size === 0) return;
     timer = setTimeout(() => void flush(), delayMs);
@@ -50,7 +43,6 @@ export function createLogNotifier(send: SendNotices, delayMs: number) {
     }
   };
 
-  /** Sends what is queued once the send in flight, if any, returned; at shutdown, before the pool closes. */
   const flush = async (): Promise<void> => {
     clearTimeout(timer);
     timer = undefined;
@@ -63,7 +55,7 @@ export function createLogNotifier(send: SendNotices, delayMs: number) {
     await sending;
   };
 
-  /** Queues a committed row of `doc`; the first row of a batch arms its send. */
+  /** Queues a committed row of `doc`. */
   const queue = (doc: YjsDocKey, id: number): void => {
     const key = docKey(doc);
     const entry = pending.get(key);
@@ -75,5 +67,5 @@ export function createLogNotifier(send: SendNotices, delayMs: number) {
   return { queue, flush };
 }
 
-/** The relay's notifier: each batch is one `pg_notify` statement on the pool, a transaction of its own. */
+/** Each batch is one `pg_notify` statement on the pool, in a transaction of its own. */
 export const logNotifier = createLogNotifier((notices) => notifyYjsLog({ var: { db } }, { notices }), yjsLogNoticeDelayMs);

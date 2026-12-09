@@ -1,7 +1,4 @@
-/**
- * 1 tenant = 1 organization: the unique constraint on organizations.tenant_id is the DB-level
- * backstop for the create-organizations guard. Requires PostgreSQL (core mode or higher).
- */
+/** The unique constraint on `organizations.tenant_id` is the database backstop for the create-organizations guard. */
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';

@@ -3,7 +3,7 @@ import { ORG_ID, TENANT_ID } from './seeds/ids';
 import { sealSessionCookie, sessionToken } from './seeds/session-auth';
 import { TOTAL_USERS } from './seeds/user-constants';
 
-/** The organization path every bench request starts with. */
+/** Path of the bench organization. */
 export const ORG_PATH = `/tenants/${TENANT_ID}/organizations/${ORG_ID}`;
 
 const cookies = new Map<number, string>();

@@ -22,7 +22,7 @@ const manifest = (changes: Partial<BundleManifest> = {}): BundleManifest => ({
   ...changes,
 });
 
-// The readme is the first file a person or an agent opens in the zip: a name in it must read as the text it is.
+// The readme is the first file a person or an agent opens in the zip: a stored name must show as plain text.
 describe('bundleReadme', () => {
   it('writes a name as plain text, on one line', () => {
     const scope = { entityType: 'project', id: 'p1', name: '# <img src=x onerror=alert(1)>\n[x](javascript:alert(1))' };

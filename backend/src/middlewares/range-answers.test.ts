@@ -7,11 +7,10 @@ import { createXRoute, json } from '#/core/x-routes';
 import { readClassOf } from '#/permissions/read-class';
 import { clearRangeAnswers, sharedRangeAnswers } from './range-answers';
 
-// Each case asks what a request of another reader, or one the guards refuse, can get from an answer kept for a reader.
+// Each case asks what another reader, or a request the guards refuse, gets from an answer kept for one reader.
 const state = vi.hoisted(() => ({ writes: 0 }));
 vi.mock('#/db/tenant-context', async (importOriginal) => ({ ...(await importOriginal<object>()), tenantWriteCount: () => state.writes }));
 
-// Two admins and a member read every row, and an author reads the rows it wrote.
 const everyRow = [{ channelType: 'organization', channelIds: new Set(['org-1']), notIn: [] }];
 const grants: Record<string, unknown> = {
   admin1: everyRow,
@@ -29,7 +28,7 @@ const memberRole = hierarchy.getDefaultRole('organization');
 const roles: Record<string, string> = { admin1: adminRole, admin2: adminRole, member: memberRole, author: memberRole };
 const bindingsOf = (userId: string) => [{ channelType: 'organization', channelId: 'org-1', organizationId: 'org-1', role: roles[userId] }];
 
-// Stands in for the guard chain: a session its tenant's sign-in policy refuses, or a removed member, is refused.
+// Stands in for the guard chain: a user without a role in `roles` is refused.
 const standInGuard = xMiddleware<Env>(
   { functionName: 'standInGuard', type: 'x-guard', security: [{ cookieAuth: [] }], provides: ['actor', 'tenant', 'organization'], errors: [403] },
   async (ctx, next) => {

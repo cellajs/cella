@@ -28,7 +28,7 @@ afterEach(async () => await clearDatabase());
 const issuer = 'https://platform.example.edu';
 const configurationUrl = `${issuer}/.well-known/openid-configuration`;
 
-/** A platform's OpenID configuration as the spec requires it; a test overrides members to make it invalid. */
+/** A platform's OpenID configuration as the spec requires it. */
 const platformConfiguration = (overrides: Record<string, unknown> = {}) => ({
   issuer,
   authorization_endpoint: `${issuer}/lti/authorize`,
@@ -51,11 +51,7 @@ const platformConfiguration = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-/**
- * A platform behind the guarded fetch's transport: it serves its configuration and answers a registration with a client
- * id, after reading the key set the registration names, as Brightspace does. `requests` counts every request it got,
- * and `onConfiguration` runs as it serves its configuration.
- */
+/** A platform that reads the registration's key set before it answers, as Brightspace does. */
 const fakePlatform = (configuration = platformConfiguration(), { clientId = `client-${nanoid(8)}`, onConfiguration = async () => {} } = {}) => {
   const registrations: { authorization: string | undefined; body: Record<string, unknown>; keySetStatus: number }[] = [];
   const requests: string[] = [];
@@ -77,7 +73,6 @@ const fakePlatform = (configuration = platformConfiguration(), { clientId = `cli
   return { options: { transport, resolve: async () => [{ address: '1.1.1.1', family: 4 }] }, registrations, requests, clientId };
 };
 
-/** An active LTI connection of a tenant, as a registration stores one. */
 const heldConnection = (tenantId: string, issuerOf: string, clientId: string) => ({
   tenantId,
   kind: 'lti' as const,
@@ -95,7 +90,7 @@ const heldConnection = (tenantId: string, issuerOf: string, clientId: string) =>
   privateJwk: 'a key the check needs, never decrypted',
 });
 
-/** Runs a refusal page's one script against a frame's parent, and its button when `click` is set; returns the messages posted. */
+/** Runs a refusal page's one script against a frame's parent, and clicks its button when `click` is set. */
 const runPageScript = (page: string, { click = false } = {}) => {
   const [open, close] = ['<script>', '</script>'];
   const start = page.indexOf(open);
@@ -123,8 +118,7 @@ describe('LTI registration', async () => {
     return { org, user, answer, link: created ? (new URL(created.url).searchParams.get('link') ?? '') : '' };
   }
 
-  // The contract the launch builds on: the connection names the platform's issuer and the client id it returned. A
-  // platform that reads the key set while it handles the registration, as Brightspace does, finds it.
+  // The launch builds on this connection; its key set already answers while the platform handles the registration.
   it("stores the platform's connection with the client id it returned, written by the admin who created the link", async () => {
     const { org, user, link } = await mintLink();
     const platform = fakePlatform();
@@ -151,9 +145,7 @@ describe('LTI registration', async () => {
     });
   });
 
-  // Contract: hosted Canvas reads its privacy level from a member of its own (canvas-lms `Lti::IMS::Registration`), and
-  // its configuration names its account domain, which the connection keeps as the origin of the platform's pages. A
-  // platform of another product family gets no Canvas member.
+  // Contract: hosted Canvas reads its privacy level from a member of its own (canvas-lms `Lti::IMS::Registration`).
   it("follows the email choice in Canvas's privacy level, keeps its account domain, and sends Canvas members to Canvas alone", async () => {
     const toolConfiguration = 'https://purl.imsglobal.org/spec/lti-tool-configuration';
     const privacyLevel = 'https://canvas.instructure.com/lti/privacy_level';
@@ -186,8 +178,7 @@ describe('LTI registration', async () => {
     expect(connection.config.pageOrigin).toBeUndefined();
   });
 
-  // Attack: a platform's account domain goes into the login and launch pages' `frame-ancestors`. One that is no bare
-  // host, such as a wildcard or a list of sources, refuses the configuration before anything is stored.
+  // Attack: the account domain goes into the login and launch pages' `frame-ancestors`, and must be a bare host.
   it('refuses a configuration whose account domain is no bare host', async () => {
     const platformMember = 'https://purl.imsglobal.org/spec/lti-platform-configuration';
     for (const accountDomain of ['*.instructure.com', 'school.example.edu https://elsewhere.example.com', 'school.example.edu/path']) {
@@ -204,8 +195,7 @@ describe('LTI registration', async () => {
     }
   });
 
-  // A refused registration leaves nothing behind: the connection stored before the call goes, and its key set with it.
-  // While the platform answers, the admins' list leaves the pending connection out.
+  // A refused registration leaves nothing behind, and the admins' list hides its connection while it is pending.
   it('deletes the pending connection of a registration the platform refuses, and its key set answers no more', async () => {
     const { org, user, link } = await mintLink();
     const keySets: string[] = [];
@@ -258,7 +248,7 @@ describe('LTI registration', async () => {
     });
   });
 
-  // A configuration served from one host could name another platform's issuer, and launches signed by that one would pass.
+  // A configuration naming another platform's issuer would let launches signed by that platform pass.
   it('refuses a configuration whose issuer is not the address it is served from', async () => {
     const { link } = await mintLink();
     const platform = fakePlatform(platformConfiguration({ issuer: 'https://other-platform.example.edu' }));
@@ -279,9 +269,7 @@ describe('LTI registration', async () => {
     expect(platform.registrations).toHaveLength(0);
   });
 
-  // Attack: a tenant that adds connections without end holds every slot of the member import. Past its quota, a link is
-  // refused, and so is a registration through a link minted before, which creates nothing and asks nothing of the
-  // platform. That refusal leaves the link usable once the tenant has room again.
+  // Attack: a tenant that adds connections without end holds every slot of the member import.
   it("refuses a registration link and a registration past the tenant's quota of LTI connections, keeping the link", async () => {
     const { org, user, link } = await mintLink();
     const quota = appConfig.defaultRestrictions.quotas.ltiConnection ?? 0;
@@ -307,8 +295,7 @@ describe('LTI registration', async () => {
     expect(platform.registrations).toHaveLength(1);
   });
 
-  // A registration that took the last slot while this one asked the platform: the check under the quota lock refuses,
-  // and its refusal says the link is used, as it is.
+  // Another registration takes the last slot while this one asks the platform; the check under the quota lock refuses.
   it('refuses a registration that loses the last slot after the link is spent, saying the link is used', async () => {
     const { org, link } = await mintLink();
     const quota = appConfig.defaultRestrictions.quotas.ltiConnection ?? 0;
@@ -329,8 +316,7 @@ describe('LTI registration', async () => {
     });
   });
 
-  // Attack: a configuration address the app does not contact is refused before the link is spent, and before any
-  // request: the link is left for a corrected address.
+  // Attack: a configuration address the app never contacts is refused before any request and before the link is spent.
   it('refuses a configuration address on a private network without a request, keeping the link', async () => {
     const { link } = await mintLink();
     const platform = fakePlatform();
@@ -345,8 +331,7 @@ describe('LTI registration', async () => {
     expect(platform.registrations).toHaveLength(1);
   });
 
-  // Attack: the pair of issuer and client id is unique across tenants. A platform that gives a client id this tenant
-  // holds is named to its admin; one another tenant holds is refused without naming that tenant or its connection.
+  // Attack: a client id another tenant holds for this issuer is refused without naming that tenant or its connection.
   it('refuses a client id the platform gave before, naming the connection only to its own tenant', async () => {
     const own = await mintLink();
     const ownPlatform = fakePlatform();

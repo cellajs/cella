@@ -10,7 +10,7 @@ const email = 'query-request-uniqueness@example.com';
 
 describe('request query uniqueness', () => {
   afterEach(async () => {
-    // Case-insensitive cleanup: an exact-match delete leaves the uppercase variant and trips the unique signup index.
+    // An exact-match delete leaves the uppercase variant, which trips the unique signup index.
     await baseDb.delete(requestsTable).where(sql`lower(${requestsTable.email}) = lower(${email})`);
   });
 

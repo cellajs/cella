@@ -30,11 +30,7 @@ const mentionDocument = (userId: string) =>
     },
   ]);
 
-/**
- * A mention edit through the CDC worker: the activity log is what sync and the notification
- * fan-out consume, so one client edit must stay one `updated` activity attributed to the edit,
- * and the fan-out reads the mention from the body that activity carries.
- */
+/** One client edit stays one `updated` activity: sync and the notification fan-out read the activities. */
 describe.skipIf(process.env.TEST_MODE !== 'full')('Mention edit activity', async () => {
   const call = await createAppClient();
   let cdcHarness: Awaited<ReturnType<typeof startInProcessCdcWorker>>;
@@ -98,16 +94,14 @@ describe.skipIf(process.env.TEST_MODE !== 'full')('Mention edit activity', async
     });
     expect(result.response.status).toBe(200);
 
-    // Writes of one transaction are persisted in one insert, so the first update activity seen is the whole edit. The inbox alone proves
-    // nothing about it: the create fan-out re-reads the row, so a late one sees the edited body and mentions the member first.
+    // One transaction's writes persist in one insert: the first update activity seen is the whole edit.
+    // The inbox alone proves nothing about the edit: a late create fan-out reads the edited body and mentions first.
     await waitFor(async () => (await updateActivities()).length > 0, 15_000, 'update activity for the edit');
     await waitFor(async () => (await memberInbox()).length > 0, 15_000, 'mention notification for the member');
 
     const activities = await updateActivities();
-    // Every column the edit changed: the description, the keywords derived from it and the writer stamps.
     expect(activities.map(({ changedFields }) => changedFields?.toSorted())).toEqual([['description', 'keywords', 'updatedAt', 'updatedBy']]);
-    // Every integration file runs its own CDC worker on the one WAL, so a parallel run can fan this row
-    // out more than once (a late create fan-out reads the edited body too); each row is a mention.
+    // Each integration file runs its own CDC worker on one WAL: this row may fan out more than once.
     expect(new Set((await memberInbox()).map(({ kind }) => kind))).toEqual(new Set(['mention']));
   });
 });

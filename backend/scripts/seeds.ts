@@ -7,7 +7,7 @@ import { seedScripts } from './scripts-discovery';
 const isProduction = appConfig.mode === 'production';
 const startedAt = performance.now();
 
-// Run all seeds, or a specific one if a target is provided (eg `pnpm seed user`)
+// Runs the named seed (eg `pnpm seed user`), or every seed not marked `explicit`
 const target = process.argv[2];
 const seedNames = seedScripts.map((s) => s.name);
 
@@ -18,7 +18,7 @@ if (target && !seedNames.includes(target)) {
 
 const toRun = target ? seedScripts.filter((s) => s.name === target) : seedScripts.filter((s) => !s.explicit);
 
-// Before anything writes: a seed that refuses this database stops the run before the migrations touch it
+// A seed that refuses this database stops the run before the migrations write to it
 for (const seed of toRun) {
   try {
     seed.precheck?.();

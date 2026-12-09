@@ -11,10 +11,8 @@ export const ltiReleasableFields = ['name', 'email', 'picture'] as const;
 export type LtiReleasableField = (typeof ltiReleasableFields)[number];
 
 /**
- * What an LTI tool's installation holds beside its service account: the personal fields its launches and member rows
- * may carry, the access scopes its own tokens may carry, the channel types it may get a tab in and the admin's
- * approval. The account's status decides whether the installation may act. An auth table outside RLS, like the service
- * account it extends.
+ * An LTI tool's installation: an auth table outside RLS, like the service account it extends.
+ * The service account's status decides whether the installation may act.
  */
 export const ltiInstallationsTable = snakeCase.table('lti_installations', {
   serviceAccountId: uuid()
@@ -23,11 +21,11 @@ export const ltiInstallationsTable = snakeCase.table('lti_installations', {
     .$type<ServiceAccountId>(),
   /** Empty until an approval releases some; never more than the LTI tool asked for. */
   releasedFields: jsonb().$type<LtiReleasableField[]>().notNull().default([]),
-  /** Empty until an admin grants some; never more than the registration asked for. A token's scopes are read here at every request. */
+  /** Set by an admin, never beyond what the registration asked for; a token's scopes are read here at every request. */
   grantedScopes: jsonb().$type<AccessScope[]>().notNull().default([]),
   /** Empty until an admin allows some; only types that hold tabs count (`holdsLtiTabs`). */
   channelTypes: jsonb().$type<ChannelEntityType[]>().notNull().default([]),
-  /** The record of the approval; the account leaving `pending` is what approves. */
+  /** A record only: the account leaving `pending` is what approves. */
   approvedAt: isoTimestamp(),
   approvedBy: writerColumn(),
   ...auditColumns(),

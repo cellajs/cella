@@ -8,10 +8,7 @@ import type { PageWindow } from '#/utils/list-page';
 
 type GetTenantsInput = z.infer<typeof tenantListQuerySchema>;
 
-/**
- * A page of tenants, searched by name and filtered by status and kind (the listed kinds when the request names none),
- * with their writers resolved, and the total.
- */
+/** A page of tenants and the total; without a `kind` filter, only the listed kinds. */
 export async function getTenantsOp(ctx: UserContext, input: GetTenantsInput, { offset, limit }: PageWindow) {
   const { q, status, kind, orderBy } = input;
   const kinds = kind.length ? kind : listedTenantKinds();

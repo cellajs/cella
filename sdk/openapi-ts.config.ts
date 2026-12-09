@@ -2,11 +2,7 @@ import type { UserConfig } from '@hey-api/openapi-ts';
 import { defineConfig } from '@hey-api/openapi-ts';
 import { defineConfig as tsdocPlugin } from './src/plugins/tsdoc';
 
-/**
- * Generation config for one output directory. The incremental wrapper in `src/generate-sdk.ts` targets a
- * staging directory first so identical output does not trigger writes or HMR, and copies the spec into it; the CLI
- * targets `./gen` directly and leaves out `openapi.json`.
- */
+/** Generation config for one output directory; a plain CLI run writes `./gen` without `openapi.json`. */
 export const createOpenApiConfig = (outputPath: string): UserConfig => ({
   input: { path: '../backend/openapi.cache.json', watch: false },
   output: { path: outputPath },

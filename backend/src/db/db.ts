@@ -8,20 +8,16 @@ import { ambientRequest } from '#/utils/logger';
 
 export type { DB, DbOrTx, Tx } from '#/db/create-connection';
 
-/** The folder of the migration files, and the schema of the table where drizzle records the applied ones. */
+/** Drizzle's migration folder, and the schema of its table of applied migrations. */
 export const migrateConfig = { migrationsFolder: 'drizzle', migrationsSchema: 'drizzle-backend' };
 
-/** The CA every connection to PostgreSQL verifies: a deployed mode requires a verified TLS connection to the managed one. */
+/** The CA every connection to PostgreSQL verifies; a deployed mode requires verified TLS. */
 export const sslCa = resolvePostgresSslCa(env.DATABASE_SSL_CA, appConfig.isDeployed && !env.NODB);
 
 const connect = (connectionString: string, max: number, limits: { sessionTimeouts?: SessionTimeouts; clientDeadlineMs?: number } = {}): DB =>
   createPgConnection(connectionString, { max, sslCa, debug: env.DEBUG, ...limits });
 
-/**
- * The runtime pool's client deadline. The migrate companion takes the API's env and waits as long as the server. Under
- * `singleVM` a folded jobs handler's statement meets it as a request's does: its run fails only once the server stops
- * answering.
- */
+/** The runtime pool's deadline; the migrate companion, which takes the API's env, waits as long as the server. */
 const clientDeadlineMs = env.SERVICE === 'migrate' ? undefined : env.DATABASE_CLIENT_DEADLINE_MS;
 
 /** Probes exempt from the NODB throw: `prepared.ts` reads `select`, the pool probe reads `$client`. */
@@ -47,11 +43,8 @@ export const dbPoolPressure = (): number => {
 };
 
 /**
- * A connection of its own from the runtime pool, for a session that outlives one query, such as a transaction driven
- * statement by statement. The caller ends it with `release(true)`, which destroys it, so no session state goes back to
- * the pool.
- * @param onError - Attached before the connection is handed out: a checked-out client has no error listener, and an
- *   unhandled one ends the process.
+ * A runtime-pool connection that outlives one query; `release(true)` must end it: no session state returns to the pool.
+ * @param onError - Attached before hand-out: an unhandled error on a checked-out client ends the process.
  */
 export const openDedicatedConnection = async (onError: (error: Error) => void): Promise<PoolClient> => {
   const pool: unknown = baseDb.$client;
@@ -64,11 +57,9 @@ export const openDedicatedConnection = async (onError: (error: Error) => void): 
 let adminConnection: DB | undefined;
 
 /**
- * The admin pool, the table owner that bypasses RLS, opened on first use and never at import. It serves no request:
- * a request reads through the runtime pool, a public read under `publicTenantRead`, and Biome refuses this import in
- * `backend/src` outside the files the owner override of `biome.jsonc` lists. The API serves without
- * `DATABASE_ADMIN_URL` when it runs no in-process jobs. Call it where the connection is used: at module scope it
- * throws or opens the pool at import.
+ * The table owner's pool, which bypasses RLS; a public read in a request goes through `publicTenantRead`.
+ * Call it at the point of use, never at module scope: an API without in-process jobs may lack `DATABASE_ADMIN_URL`.
+ * Biome refuses its import in `backend/src` outside the files of the owner override in `biome.jsonc`.
  * @param purpose - Names the caller in the error thrown.
  * @throws Inside a request (`ambientRequest`), with NODB set, or without `DATABASE_ADMIN_URL`.
  */
@@ -77,10 +68,10 @@ export const getAdminDb = (purpose: string): DB => {
     throw new Error(`Admin database access (${purpose}) refused: a request reads through the runtime pool, never the table owner.`);
   if (env.NODB) throw new Error(`Admin database access (${purpose}) attempted while NODB is set.`);
   if (!env.DATABASE_ADMIN_URL) throw new Error(`DATABASE_ADMIN_URL is required for ${purpose}`);
-  // The migrate companion bounds every admin statement, so a blocked lock fails the release with a named error.
+  // The migrate companion bounds every admin statement: a blocked lock fails the release with a named error.
   adminConnection ??= connect(env.DATABASE_ADMIN_URL, 5, { sessionTimeouts: env.SERVICE === 'migrate' ? migrateSessionTimeouts : undefined });
   return adminConnection;
 };
 
-/** Seeds write as admin so RLS never hides what they insert; the same lazy pool as {@link getAdminDb}. */
+/** The admin pool for seeds: RLS never hides what they insert. */
 export const getSeedDb = (): DB => getAdminDb('seeds');

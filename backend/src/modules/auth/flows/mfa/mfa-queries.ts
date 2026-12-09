@@ -5,8 +5,8 @@ import { totpsTable } from '#/modules/auth/flows/totps/totps-db';
 import { usersTable } from '#/modules/user/user-db';
 
 /**
- * Whether the user holds a passkey and an authenticator app, as two boolean SQL expressions. A user id parameter reads
- * the same in any select; a user id column only in a where clause, where it renders with its table.
+ * Boolean SQL for a held passkey and TOTP.
+ * Pass a user id column only for a where clause, where it renders with its table; a user id parameter works anywhere.
  */
 export const heldFactorsSql = (userId: string | AnyColumn) => ({
   passkey: sql<boolean>`exists (select 1 from ${passkeysTable} where ${passkeysTable.userId} = ${userId})`,
@@ -14,8 +14,8 @@ export const heldFactorsSql = (userId: string | AnyColumn) => ({
 });
 
 /**
- * Which second factors the user holds and whether MFA is on (null for a user that is gone), in one query. Inside
- * `mfaFactorRules.locked`, pass the context it hands over, so the read sees the change made there.
+ * The second factors the user holds and whether MFA is on; `mfaRequired` is null for a user that is gone.
+ * Inside `mfaFactorRules.locked`, pass the context it hands over: the read must see the change made there.
  */
 export const findHeldFactors = async (ctx: DbContext, { userId }: { userId: string }) => {
   const held = heldFactorsSql(userId);

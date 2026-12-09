@@ -31,7 +31,7 @@ export interface SsoSignIn {
   payload: OAuthCookiePayload;
 }
 
-/** One verified SSO sign-in, resolved against its connection: what the completion flows act on. */
+/** A verified SSO sign-in, resolved against its connection. */
 export interface SsoSignInFacts {
   federation: Federation;
   connection: ConnectionModel;
@@ -40,17 +40,13 @@ export interface SsoSignInFacts {
   /** The claims kept on the identity row. */
   snapshot: Record<string, unknown>;
   subject: string;
-  /** The identity the subject already is, when the account signed in before. */
+  /** Undefined on the subject's first sign-in. */
   identity: IdentityModel | undefined;
 }
 
 /**
- * Completes a verified SSO sign-in. The institution assertion comes first: the connection the round trip started from
- * (or, for a start without one, the connection whose domains hold the asserted value) must serve (`connectionServes`) and accept
- * the institution the claims assert. Then the identity signs in, is created with its account, or is connected to the
- * pinned user, and a session is set with the method and connection recorded.
- * @throws AppError 403 `sso_wrong_institution` when no connection of the federation that serves accepts the asserted
- *   institution, and what provisioning and connecting throw.
+ * Completes a verified SSO sign-in, first checking that its connection serves and accepts the asserted institution.
+ * @throws AppError 403 `sso_wrong_institution` when no serving connection of this federation accepts the institution.
  */
 export const completeSsoSignIn = async (ctx: Context<Env>, { federation, claims, payload }: SsoSignIn) => {
   const { kind, redirectPath, connectionId } = payload;
@@ -91,18 +87,13 @@ export const completeSsoSignIn = async (ctx: Context<Env>, { federation, claims,
   });
 };
 
-/**
- * When the institution authenticated the person with a factor it asserts as MFA: the id_token's `auth_time`, never
- * later than now. Undefined unless that moment lies within the step-up window: an institution's session from hours ago
- * signs a returning person in without a login, and a token without the `auth_time` the start asked for dates no factor.
- */
+/** When the asserted MFA happened; undefined outside the step-up window: an IdP session may be hours old. */
 const assertedMfaAt = (federation: Federation, { acr, auth_time: authTime }: SsoClaims): string | undefined => {
   if (typeof acr !== 'string' || !federation.mfaAcr?.includes(acr) || typeof authTime !== 'number') return undefined;
   const authenticatedAt = new Date(Math.min(authTime * 1000, Date.now())).toISOString();
   return authenticatedAt > isoDateAgo(stepUpWindow) ? authenticatedAt : undefined;
 };
 
-/** The account of a returning identity: the use recorded, and a changed address added when the institution proves it. */
 const signInSsoIdentity = async (identity: IdentityModel, { federation, connection, profile, snapshot }: SsoSignInFacts) => {
   const user = await findUserById(dbCtx, { id: identity.userId });
   if (!user) throw new AppError(404, 'not_found', 'error', { entityType: 'user' });
@@ -114,7 +105,7 @@ const signInSsoIdentity = async (identity: IdentityModel, { federation, connecti
   return user;
 };
 
-/** A changed institutional address joins the account's ledger; one another account holds is logged, never a sign-in failure. */
+/** An address another account holds is logged, never a sign-in failure. */
 const proveAssertedAddress = async (userId: string, email: string, via: EmailProof) => {
   try {
     await addProvenEmail(dbCtx, { userId, email, via });

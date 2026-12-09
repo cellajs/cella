@@ -7,7 +7,6 @@ import { computeSpreadWindow, organizationTopic, streamSubscriberManager, userTo
 import type { StreamSignal } from '#/schemas';
 import { log } from '#/utils/logger';
 
-/** The open streams an audience names. */
 function audienceSubscribers(audience: Audience): StreamSubscriber[] {
   if (audience.kind === 'user') return streamSubscriberManager.getByTopic(userTopic(audience.userId));
   const { row, action } = audience;
@@ -19,12 +18,10 @@ function audienceSubscribers(audience: Audience): StreamSubscriber[] {
 }
 
 /**
- * Tells an audience's open streams that something changed, with ids only: the handler of `type` reads what it shows
- * through the API. Call it after the write it is about has committed, or a client may read the row before it exists.
- * Never throws: a type no module declared for this audience is logged and dropped, since the write it is about stands.
- * @param about - The organization and the one row the signal is about; leave `subjectId` out when it is about many. A
- *   versioned signal adds the `version` its change gave it, when the worker sent one, and a signal of one request's
- *   write its `requestId`.
+ * Tells an audience's open streams, with ids only, that something changed: call it after the write commits.
+ * Never throws: a type no module declared for this audience is logged and dropped, since the write stands.
+ * @param about - Leave `subjectId` out for a signal about many rows; a versioned signal adds its change's `version`.
+ *   A signal of one request's write adds its `requestId`.
  */
 export async function sendSignal(
   type: StreamSignalType,

@@ -13,11 +13,7 @@ import { createTestOrganization, expectRefusal } from '../helpers';
 import { createAppClient } from '../test-client';
 import { clearSecurityTestData, createOrgUser, orgMembershipOf } from './helpers';
 
-/**
- * An organization always keeps an admin: demoting, removing, leaving and deleting the account of the last admin are
- * refused with 409 `last_admin` until someone else is admin. Deleting the organization frees the account, and an
- * organization whose other members have no proven address goes with it.
- */
+/** Until an organization is deleted, every way of losing its last admin fails with 409 `last_admin`. */
 describe('last organization admin', async () => {
   const call = await createAppClient();
 
@@ -107,7 +103,7 @@ describe('last organization admin', async () => {
     try {
       await t1.query('BEGIN');
       await t1.query('UPDATE memberships SET role = $1 WHERE id = $2', [memberRole, first.id]);
-      // Runs the deferred check now, as the commit would: the other admin still stands.
+      // Runs the deferred check now; it passes because the other admin still stands.
       await t1.query(`SET CONSTRAINTS ${keepOrganizationAdminConstraint} IMMEDIATE`);
 
       await t2.query('BEGIN');
@@ -116,7 +112,7 @@ describe('last organization admin', async () => {
         () => 'committed',
         (err: { code?: string }) => err.code,
       );
-      // The second commit checks while the first transaction is still open: it must wait for it, not pass on its own.
+      // `t2` commits while `t1` is still open: the constraint check must wait for `t1` and not pass on its own.
       await Promise.race([t2Commit, sleep(200)]);
       await t1.query('COMMIT');
 

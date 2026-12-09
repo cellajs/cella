@@ -21,19 +21,19 @@ type SignInNotice = {
   newDevice: NewDevice | null;
 };
 
-/** These sign-ins went through the user's inbox: a second mail tells the owner nothing, and an intruder in the inbox deletes it. */
+/** Sign-ins through the inbox: a second mail tells the user nothing, and an intruder in the inbox deletes it. */
 const inboxStrategies: AuthStrategy[] = ['magic', 'email'];
 
-/** New sign-in notices per user per window. Covers browsers that drop cookies on exit; only notices actually sent spend it. */
+/** Mails per user per `noticeWindow`, for browsers that drop cookies on exit; only mails actually sent count. */
 const noticeBudget = 3;
 const noticeWindow = new TimeSpan(24, 'h');
 
 /** Notices go out fire-and-forget, without a request, on the base pool. */
 const dbCtx = { var: { db: baseDb } };
 
-/** Security mails a completed sign-in gives rise to. Fire-and-forget: a mail problem never undoes a sign-in. */
+/** Sends the security mails of a completed sign-in; a mail failure never undoes the sign-in. */
 export const notifySignIn = ({ user, isSystemAdmin, context, strategy, newDevice }: SignInNotice) => {
-  // A system admin session goes to the security inbox. Skipped in development, where every local sign-in would mail it.
+  // Skipped in development, where every local sign-in would mail the security inbox.
   if (isSystemAdmin && appConfig.mode !== 'development') {
     sendSecurityInboxEmail('sysadmin-signin', { email: user.email, ip: context.rawIp ?? 'unknown' });
   }
@@ -41,11 +41,7 @@ export const notifySignIn = ({ user, isSystemAdmin, context, strategy, newDevice
   if (newDevice) void notifyNewSignIn({ user, strategy, newDevice });
 };
 
-/**
- * Tells the user their account was signed in to from a browser they had not used before. Sends nothing for an account's
- * first sign-in, which has no earlier browser to differ from, for sign-ins through the inbox, and once the daily budget
- * is spent. Never throws.
- */
+/** Mails the user about a sign-in from a browser they had not used before; never throws. */
 export const notifyNewSignIn = async ({ user, strategy, newDevice }: Pick<SignInNotice, 'user' | 'strategy'> & { newDevice: NewDevice }) => {
   if (!newDevice.previousSignInAt || inboxStrategies.includes(strategy)) return;
 

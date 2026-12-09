@@ -20,10 +20,7 @@ import { clearDatabase } from './test-utils';
 // Each test signs in a system admin of its own; a system admin left behind shows up in the next file's user lists.
 afterEach(async () => await clearDatabase());
 
-/**
- * Stored restrictions can predate a field the schema gained. Every tenant response merges them with the current
- * defaults, so one stale row cannot fail the response validator of a whole list.
- */
+/** A tenant response merges stored restrictions with the defaults: one stale row cannot fail a whole list. */
 describe('tenant responses with stored restrictions that lack a field', async () => {
   const call = await createAppClient();
 
@@ -42,7 +39,7 @@ describe('tenant responses with stored restrictions that lack a field', async ()
 
     const { data, error, response } = await call(listTenants, { query: { q: tenant.name }, headers });
 
-    // The SDK validates the response: a missing field fails the whole list, as it does in the frontend.
+    // The SDK validates the response like the frontend: a missing field fails the whole list.
     expect(error).toBeUndefined();
     expect(response.status).toBe(200);
     const { results: items } = data as { results: { id: string; restrictions: Restrictions }[] };
@@ -61,7 +58,7 @@ describe('tenant responses with stored restrictions that lack a field', async ()
     expect(requoted.error).toBeUndefined();
     expect((renamed.data as { restrictions: Restrictions }).restrictions).toEqual(defaultRestrictions());
     expect((requoted.data as { restrictions: Restrictions }).restrictions).toEqual({ ...defaultRestrictions(), quotas });
-    // The update merges onto what the row stores, which names no permission: the config keeps deciding it.
+    // The update merges onto the stored restrictions: a field the row lacks stays decided by the config.
     const [stored] = await db.select().from(tenantsTable).where(eq(tenantsTable.id, tenant.id));
     expect(stored.restrictions).toEqual({ quotas, rateLimits: defaultRestrictions().rateLimits });
   });
@@ -100,7 +97,7 @@ describe('tenant responses with the organization the tenant holds', async () => 
     const headers = await adminHeaders();
 
     const created = await call(createTenant, { body: { name: `Own tenant ${nanoid(8)}` }, headers });
-    // A retry reuses the orphan tenant and answers with it again.
+    // A retry reuses the orphan tenant.
     const retried = await call(createTenant, { body: { name: `Own tenant ${nanoid(8)}` }, headers });
 
     expect(created.error).toBeUndefined();
@@ -110,10 +107,7 @@ describe('tenant responses with the organization the tenant holds', async () => 
   });
 });
 
-/**
- * A column default is frozen into a migration in the mode `pnpm generate` ran in. A new tenant follows the config of the
- * mode the app runs in.
- */
+/** A new tenant follows the running config, not the column default `pnpm generate` froze into a migration. */
 describe('restrictions of a new tenant', async () => {
   const call = await createAppClient();
 
@@ -161,10 +155,7 @@ describe('restrictions of a new tenant', async () => {
   });
 });
 
-/**
- * Each tenant brings its own organization slug, membership, points budget and security-inbox mail, so the tenants one
- * account creates through onboarding are counted against `selfServiceTenantsPerUser`.
- */
+/** Each tenant costs a slug, a membership, a points budget and mail: the tenants one user creates are capped. */
 describe('self-service tenants per user', async () => {
   const call = await createAppClient();
 
@@ -194,10 +185,7 @@ describe('self-service tenants per user', async () => {
   });
 });
 
-/**
- * An organization its admin deleted, or a tenant whose contract ended, is marked deleted and kept for the deleted-tenant period, so
- * it can still be restored or handed over; then it goes with everything in it, and the operator gets the record of it.
- */
+/** A deleted tenant stays restorable for `deletedTenantDays`; the sweep removes it and its contents after that. */
 describe('deleted-tenant sweep', () => {
   const deletedDaysAgo = async (days: number, status: 'deleted' | 'active' = 'deleted') => {
     const organization = await createTestOrganization();
@@ -229,7 +217,7 @@ describe('deleted-tenant sweep', () => {
     const period = appConfig.retention.deletedTenantDays;
     const tenantIds = [(await deletedDaysAgo(period + 1)).tenantId, (await deletedDaysAgo(period + 1)).tenantId];
     let restored = '';
-    // The first removal's mail goes out before the sweep reaches the other tenant: a system admin restores that one then.
+    // A system admin restores the other tenant during the first removal's mail, before the sweep reaches it.
     vi.mocked(mailer.sendEmails)
       .mockClear()
       .mockImplementationOnce(async (_template, statics) => {

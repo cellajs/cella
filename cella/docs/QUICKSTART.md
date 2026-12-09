@@ -23,6 +23,8 @@ pnpm dev
 
 The app opens at http://localhost:3000. A git worktree gets ports of its own ([Dev ports](../../shared/README.md#dev-ports)). Sign in with a magic link as the seeded admin (`ADMIN_EMAIL` in `.env`). The  link is shown in console in development.
 
+The system panel opens for the admin once it holds a passkey or an authenticator app. Set them up once in account settings, then keep them through every reseed: `pnpm --filter backend admin-factors:export` prints the two `DEV_ADMIN_*` lines for `.env`. The same lines serve every app you run on localhost.
+
 Commit the migrations `pnpm generate` wrote and the SDK files the first `pnpm check` regenerates.
 
 Seeded attachments render from a shared public development bucket. S3 and Transloadit keys are only needed to upload files. `pnpm dev` starts every service `appConfig.services` enables.

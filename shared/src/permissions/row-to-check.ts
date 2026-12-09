@@ -6,8 +6,9 @@ import type { AncestorChannelIds, ChannelIdColumns, RowToCheck } from './engine/
 import { validateAncestorIds } from './validate-ancestor-ids.ts';
 
 /**
- * From database-shaped ancestor id columns, ignoring unrelated properties. `null` marks an
- * unused ancestor. @throws MissingAncestorError when a required ancestor id is `undefined`
+ * A row to check from database-shaped ancestor id columns; other properties are ignored.
+ * `null` marks an unused ancestor.
+ * @throws MissingAncestorError when a required ancestor id is `undefined`
  */
 export const rowToCheckFrom = (
   entityType: ChannelEntityType | ProductEntityType,
@@ -41,8 +42,8 @@ export const rowToCheck = (
 ): RowToCheck => rowToCheckFrom(entityType, entity, { id: entity.id, createdBy: entity.createdBy, fields: entity });
 
 /**
- * A person as seen through a membership row of `channelType`: the row `read` on `user` decides. `channel` is the
- * channel row, or a membership row with its `channelId` as `id`; both carry the ancestor id columns.
+ * A person as seen through a membership row of `channelType`; the `read` cell on `user` decides.
+ * @param channel - The channel row, or a membership row with its `channelId` as `id`.
  * @throws MissingAncestorError when the channel lacks an ancestor id
  */
 export const peopleToCheck = (channelType: ChannelEntityType, channel: { id: string } & Partial<ChannelIdColumns>): RowToCheck => {

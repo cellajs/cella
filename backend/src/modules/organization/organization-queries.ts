@@ -28,16 +28,15 @@ export const findOrganizationByTenant = async (ctx: DbContext, { tenantId }: { t
   return organization;
 };
 
-/** How many organizations a tenant holds: 0 or 1, as `organizations.tenant_id` is unique. */
+/** How many organizations a tenant holds: 0 or 1, since `organizations.tenant_id` is unique. */
 export const countOrganizationsByTenant = async (ctx: DbContext, { tenantId }: { tenantId: string }) => {
   const [result] = await ctx.var.db.select({ count: count() }).from(organizationsTable).where(eq(organizationsTable.tenantId, tenantId));
   return result.count;
 };
 
 /**
- * The organizations, in tenants not deleted yet, that deleting the accounts of `userIds` would leave without an admin
- * and with no one to make one: every admin is among them, and no other member has a proven address. Sample and
- * anonymous accounts have none.
+ * Organizations that deleting `userIds` would leave with no admin and no other member with a proven address.
+ * A deleted tenant's organizations are left out.
  */
 export const findOrganizationsHeldOnlyBy = async (ctx: DbContext, { userIds }: { userIds: string[] }) => {
   if (userIds.length === 0) return [];
@@ -81,10 +80,7 @@ export const findOrganizationsHeldOnlyBy = async (ctx: DbContext, { userIds }: {
 export const insertOrganizations = async (ctx: DbContext, { orgs }: { orgs: InsertOrganizationModel[] }) =>
   writeTransaction(ctx, (txCtx) => txCtx.var.db.insert(organizationsTable).values(orgs).returning());
 
-/**
- * Writes `values` to the organization within the request's tenant. Undefined when no row matched, as when a write
- * moved the row past the request's preconditions (`preconditionWhere`).
- */
+/** Writes `values` in the request's tenant; undefined when no row matches the id and the request's preconditions. */
 export const updateOrganization = async (ctx: ActorContext, { id, values }: { id: string; values: Partial<InsertOrganizationModel> }) => {
   const { db, tenantId } = ctx.var;
   const [updated] = await db
@@ -95,10 +91,7 @@ export const updateOrganization = async (ctx: ActorContext, { id, values }: { id
   return updated;
 };
 
-/**
- * Stamps a draft organization published. Undefined when it was not a draft, when another call published it first, or
- * when a write moved it past the request's preconditions.
- */
+/** Undefined when the organization is no draft, another call published it first, or the preconditions fail. */
 export const publishOrganization = async (ctx: UserContext, { id }: { id: string }) => {
   const { db, tenantId, user } = ctx.var;
   const at = getIsoDate();
@@ -122,7 +115,7 @@ interface FindListedOrganizationsOpts extends Pick<z.infer<typeof organizationLi
   acrossTenants: boolean;
   /** Keeps the organizations this user holds a membership in. */
   memberUserId?: string;
-  /** Keeps these organizations alone. */
+  /** Keeps only these organizations. */
   organizationIds?: string[];
   /** The user whose menu order `displayOrder` sorts by. */
   menuUserId: string;
@@ -131,10 +124,7 @@ interface FindListedOrganizationsOpts extends Pick<z.infer<typeof organizationLi
   tenantKinds?: TenantKind[];
 }
 
-/**
- * A page of the live organizations the caller reads (`readableChannelsWhere`), in the list's order, and their total. A
- * deleted tenant's organization is listed only `acrossTenants`.
- */
+/** A page of the live organizations the caller reads, in the list's order, and their total. */
 export const findListedOrganizations = async (ctx: UserContext, opts: FindListedOrganizationsOpts, page: PageWindow) => {
   const { acrossTenants, memberUserId, organizationIds, menuUserId, q, sort, order, tenantKinds } = opts;
   const { db } = ctx.var;

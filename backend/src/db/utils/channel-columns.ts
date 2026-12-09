@@ -6,26 +6,22 @@ import { channelPathColumn } from '#/db/utils/path-column';
 import { channelPublishedColumn } from '#/db/utils/published-column';
 import { tenantEntityColumns } from '#/db/utils/tenant-entity-columns';
 
-/** The columns of every channel table: the tenant entity columns, slug, images, publication, archive state, tools and path. */
+/** The columns of every channel table. */
 export const channelColumns = <T extends ChannelEntityType>(entityType: T) => ({
   ...tenantEntityColumns(entityType),
-  /** Unique inside its tenant alone, through {@link channelSlugConstraints}. */
+  /** Unique inside its tenant alone, through `channelSlugConstraints`. */
   slug: varchar({ length: maxLength.field }).notNull(),
   thumbnailUrl: varchar({ length: maxLength.url }),
   bannerUrl: varchar({ length: maxLength.url }),
   ...channelPublishedColumn,
-  /** Closes the channel to writes. The organization's stays false: its tenant archives, and the archive route refuses it. */
+  /** Closes the channel to writes; the archive route refuses an organization, which archives through its tenant. */
   archived: boolean().notNull().default(false),
-  /** Per-channel tool arrangement per placement slot. Stored sparse: a missing slot renders manifest defaults. */
+  /** Tool arrangement per slot, stored sparse: a missing slot renders the manifest defaults. */
   toolsConfig: jsonb().$type<ToolsConfig>().notNull().default({}),
   ...channelPathColumn(entityType),
 });
 
-/**
- * `<table>_tenant_id_slug_key`, for every channel table's constraint list: a slug names one channel inside its tenant,
- * and a slug check or create in one tenant tells nothing about another's. Migrating refuses a channel table without it,
- * or with a unique key on `slug` alone (`99-verify`).
- */
+/** A slug is unique per tenant: a slug check or create in one tenant tells nothing about another's. */
 export const channelSlugConstraints = (tableName: string, table: { tenantId: PgColumn; slug: PgColumn }) => [
   unique(`${tableName}_tenant_id_slug_key`).on(table.tenantId, table.slug),
 ];

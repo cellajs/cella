@@ -10,13 +10,12 @@ export const ltiIssuerPaths = {
   authorization: '/lti/authorize',
 } as const;
 
-/** The address of one of the platform's LTI routes: the issuer, the authorization server's, with the route's path. */
+/** The address of one of the platform's LTI routes, under the issuer. */
 export const ltiIssuerUrl = (route: keyof typeof ltiIssuerPaths) => `${appConfig.oauthUrl}${ltiIssuerPaths[route]}`;
 
 /** The message types an LTI tool may register for: the platform launches into a resource link and nothing else. */
 export const ltiMessageTypes: readonly string[] = ['LtiResourceLinkRequest'];
 
-/** The claims of a launch that carry each personal field. */
 const ltiFieldClaims = {
   name: ['name', 'given_name', 'family_name'],
   email: ['email'],
@@ -26,18 +25,14 @@ const ltiFieldClaims = {
 /** Every claim a launch can carry about the person: the issuer and subject always, the others once released. */
 export const ltiClaimsSupported: readonly string[] = ['iss', 'sub', ...Object.values(ltiFieldClaims).flat()];
 
-/**
- * The platform's OpenID configuration (LTI Dynamic Registration 1.0, section 2.1), with the key set and the token
- * endpoint of the authorization server. The platform signs with RS256 keys only and takes LTI tools that authenticate
- * with them. An installed LTI tool may ask for the scope of each LTI service it offers: an admin grants it to its own tokens.
- */
+/** The platform's OpenID configuration (LTI Dynamic Registration 1.0, section 2.1). */
 export const ltiPlatformConfiguration = ({ jwksUri, tokenEndpoint }: { jwksUri: string; tokenEndpoint: string }) => ({
   issuer: appConfig.oauthUrl,
   authorization_endpoint: ltiIssuerUrl('authorization'),
   registration_endpoint: ltiIssuerUrl('registration'),
   jwks_uri: jwksUri,
   token_endpoint: tokenEndpoint,
-  // The audience of an LTI tool's client assertion. The token endpoint's own address is accepted only at the host the provider sees.
+  // The client assertion's audience. The token endpoint's own address is accepted only at the host the provider sees.
   authorization_server: appConfig.oauthUrl,
   token_endpoint_auth_methods_supported: ['private_key_jwt'],
   token_endpoint_auth_signing_alg_values_supported: ['RS256'],
@@ -58,7 +53,7 @@ export const ltiPlatformConfiguration = ({ jwksUri, tokenEndpoint }: { jwksUri: 
 export const requestedFields = (claims: readonly string[]): LtiReleasableField[] =>
   ltiReleasableFields.filter((field) => ltiFieldClaims[field].some((claim) => claims.includes(claim)));
 
-/** What a launch and a member row can tell about the person, from the user as the API serves it: the address only once proven. */
+/** The person's values a launch or member row may send, from the user the API serves: `email` only once proven. */
 interface PersonalValues {
   name: string;
   givenName: string | null;
@@ -75,10 +70,7 @@ const claimValues = {
   picture: (person) => person.thumbnailUrl,
 } satisfies Record<(typeof ltiFieldClaims)[LtiReleasableField][number], (person: PersonalValues) => string | null>;
 
-/**
- * The personal claims of a launch and of a member row: of each released field, the claims the LTI tool asked for, where
- * the person has a value. None when nothing is released.
- */
+/** The personal claims an LTI tool asked for, of released fields only, where the person has a value. */
 export const releasedClaims = (released: readonly LtiReleasableField[], asked: readonly string[], person: PersonalValues): Record<string, string> => {
   const claims: Record<string, string> = {};
   for (const field of released) {

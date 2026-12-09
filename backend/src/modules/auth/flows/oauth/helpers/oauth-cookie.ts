@@ -6,10 +6,9 @@ import { type OAuthCookiePayload, oauthCookiePayloadSchema } from '#/modules/aut
 import { safeEqual } from '#/utils/safe-equal';
 
 /**
- * The state cookie a callback resumes, or null when it is missing, unreadable or holds another round trip's state (an
- * earlier start's callback after a newer start). A state serves one round trip, so the cookie is deleted once its state
- * matches. A callback reads it before it judges the provider's answer: a connect's refusals from this read on go back
- * to the account page, the provider's own and a failed code exchange included.
+ * The state cookie a callback resumes, deleted once its state matches: a state serves one round trip.
+ * Call it before judging the provider's answer: from this read on, a connect's refusals go back to the account page.
+ * @returns null when the cookie is missing, unreadable or holds another round trip's state.
  */
 export const readOAuthCookie = (ctx: Context<Env>, state: string): OAuthCookiePayload | null => {
   if (!state) return null;

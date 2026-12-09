@@ -4,7 +4,7 @@ import type { Plugin } from 'vite';
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&#34;', "'": '&#39;' })[char] ?? char);
 
-/** Vite plugin for index.html: the `<%= key %>` placeholders filled from `data`. */
+/** Fills the `<%= key %>` placeholders of index.html from `data`. */
 export const indexHtml = (data: Record<string, string>): Plugin => ({
   name: 'index-html',
   transformIndexHtml: {

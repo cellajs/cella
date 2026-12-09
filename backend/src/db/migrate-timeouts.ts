@@ -2,12 +2,8 @@ import { sql } from 'drizzle-orm';
 import type { DB, SessionTimeouts } from '#/db/create-connection';
 
 /**
- * Session timeouts of the migrate companion's admin pool. An app transaction holds a table lock for milliseconds, so a statement
- * waiting 30s for one waits on a session that is not coming back, such as one of a deleted machine, which keeps its locks until TCP
- * gives up hours later. Meanwhile the queued ACCESS EXCLUSIVE request stalls every query of the serving machine on that table.
- * No statement on an empty-ish database comes near 120s. A stuck migration fails with the database's own error, not a killed
- * container: both sit below the agent's ceiling on the release companion (`composeWaitTimeoutSeconds` in
- * cella-cli:src/infra/lib/deploy/machine-user-data.ts).
+ * Migration session timeouts: app transactions hold a lock for milliseconds, and a waiting DDL blocks the whole table.
+ * Both stay below `composeWaitTimeoutSeconds` in cella-cli: a stuck migration fails with a database error.
  */
 export const migrateSessionTimeouts: SessionTimeouts = { lockMs: 30_000, statementMs: 120_000 };
 
@@ -43,11 +39,9 @@ export function describeMigrateTimeout(err: unknown, timeouts: SessionTimeouts =
 }
 
 /**
- * Best-effort list of the other sessions with an open transaction, oldest first, for a lock-wait failure. Query text stays out:
- * it can carry literals, and this output is written to the boot diagnostics. A role without `pg_read_all_stats` sees other roles'
- * sessions with blank state and client address.
- * @param db - A connection of the migrating role.
- * @returns One line per session, at most ten.
+ * Describes the other sessions with an open transaction, for a lock-wait failure.
+ * Query text is never included: it can carry literals into the boot diagnostics.
+ * @returns One line per session, oldest first, at most ten.
  */
 export async function describeOpenTransactions(db: DB): Promise<string[]> {
   const result = await db.execute<{

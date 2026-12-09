@@ -1,6 +1,6 @@
 import { escapeRegExp } from '../utils/escape-regexp.ts';
 
-/** What every service keeps on disk: the OpenTelemetry SDK with `pg`, and pino with its worker-thread packages. */
+/** OpenTelemetry instruments only modules the loader hands it, `pg` included; pino starts threads from file paths. */
 const sharedPatterns = [
   String.raw`pg(?:\/|$)`,
   String.raw`@opentelemetry\/`,
@@ -10,20 +10,8 @@ const sharedPatterns = [
 ];
 
 /**
- * The `external` patterns of a service bundle: everything is inlined except `packages` and these, which the service
- * loads from disk:
- * - @opentelemetry/*: the SDK patches modules through the loader registry, so it loads from disk,
- *   and so does anything it instruments. `pg` is here for that reason: PgInstrumentation only ever
- *   sees a module the registry handed it, so an inlined copy emits no query spans.
- * - pino and its transports: `pino.transport()` starts a worker thread from a file path inside the
- *   pino package, and resolves transport targets like 'pino-pretty' by name from the caller, so
- *   neither survives being inlined.
- * `packages` are plain names: the service's own additions (a native addon, a replication driver) and
- * the app's `appKeepOnDisk` (`backend/src/bundle-config.app.ts`).
- *
- * A service image installs only the service's `dependencies` (`pnpm install --prod`), so `dependencies` holds packages
- * kept on disk and every inlined package is a devDependency. A `dependencies` entry the bundle would inline throws here.
- * A package kept on disk that production never loads, such as pino-pretty, stays a devDependency.
+ * A service bundle's `external` patterns: `packages` and the shared ones load from disk, and the rest is inlined.
+ * @throws Error when the bundle would inline a `dependencies` entry: a service image installs `dependencies` alone.
  */
 export function keepOnDisk(packages: readonly string[], dependencies: Readonly<Record<string, string>>): { external: RegExp[] } {
   const external = [...sharedPatterns, ...packages.map((name) => `${escapeRegExp(name)}(?:\\/|$)`)].map((pattern) => new RegExp(`^${pattern}`));

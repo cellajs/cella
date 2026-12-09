@@ -35,7 +35,7 @@ const restrictionsSchema = z.object({
     .describe('Whether members may consent to OAuth clients that have no registration (AI clients using a Client ID Metadata Document)'),
 });
 
-/** What a tenant may hold and spend: the config's defaults with the patch its row stores (`tenants.restrictions`) laid over them. */
+/** What a tenant may hold and spend: the config defaults under the patch in `tenants.restrictions`. */
 export type Restrictions = z.infer<typeof restrictionsSchema>;
 
 export const tenantSchema = z

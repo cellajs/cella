@@ -2,8 +2,7 @@ import { z } from '@hono/zod-openapi';
 import type { LensEntityType } from 'shared/schema-evolution';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-// A synthetic rename lens exercises widening and normalization. Shared tests cover
-// complete engine behavior with real lens modules.
+// A synthetic rename lens; shared tests cover the real lens modules.
 vi.mock('shared/schema-evolution', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared/schema-evolution')>();
   return {
@@ -11,7 +10,6 @@ vi.mock('shared/schema-evolution', async (importOriginal) => {
     widenedOpsKeyMap: (entityType: LensEntityType) => (entityType === 'attachment' ? { name: 'title' } : {}),
     normalizeOps: (entityType: LensEntityType, ops: Record<string, unknown>, stx: { fieldTimestamps?: Record<string, unknown> }) => {
       if (entityType !== 'attachment') return { ops, stx };
-      // Synthetic expand rename: canonicalize name → title, mirror-write the twin.
       const nextOps = { ...ops };
       if ('name' in nextOps) {
         nextOps.title = nextOps.name;
@@ -34,13 +32,13 @@ import { applyArrayDelta, arrayDeltaSchema } from '#/core/stx/array-delta';
 import { _resetHLC, compareHLC, maxClockSkewMs } from '#/core/stx/hlc';
 import { resolveServerUpdateOps, resolveUpdateOps } from '#/core/stx/resolve-update';
 
-// Replayed writes keep their client timestamps, which is what the lens expectations below observe.
+// A replayed write keeps its client timestamps, which the lens expectations below read.
 const stx = (fieldTimestamps: Record<string, string>) => ({ mutationId: 'm1', sourceId: 's1', fieldTimestamps, replayed: true });
 const hlc = '100:0001:aaaaa';
 
 afterEach(() => _resetHLC());
 
-// Synthetic lens-less entity; widenedOpsKeyMap/normalizeOps are mocked above by name.
+// A synthetic entity type without lenses: the mocks above give a lens to `attachment` alone.
 const lensless = 'doc' as ProductEntityType;
 
 describe('createUpdateSchema widening', () => {
@@ -168,7 +166,7 @@ describe('resolveUpdateOps lens seam', () => {
 
 describe('resolveServerUpdateOps', () => {
   it('assigns one causally-new HLC to normalized scalar twins', () => {
-    // Ahead of the wall clock and inside the skew bound, so the server stamp must follow it.
+    // Ahead of the wall clock but inside the skew bound: the server stamp must still come after this stored stamp.
     const storedHLC = `${Date.now() + maxClockSkewMs / 2}:0007:aaaaa`;
     const entity = {
       id: 'a1',

@@ -3,8 +3,7 @@ import { AppError } from '#/core/error';
 import { type FindConnectionsClaimingOpts, findConnectionsClaiming } from '#/modules/connections/connections-queries';
 
 /**
- * Refuses claim values another SSO connection of the federation already accepts: a domain names one institution, so
- * one connection.
+ * Refuses claim values another SSO connection of the federation already accepts: a domain names one institution.
  * @throws AppError 409 `resource_already_exists` with the values in `meta.claimValues`.
  */
 export async function requireClaimValuesFree(ctx: DbContext, opts: FindConnectionsClaimingOpts): Promise<void> {

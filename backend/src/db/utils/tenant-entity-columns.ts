@@ -4,7 +4,7 @@ import { auditColumns } from '#/db/utils/audit-columns';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 
-/** Shared by channel and product entities. Users are cross-tenant and do not use this. */
+/** Base columns of a channel or product entity; users are cross-tenant and do not spread them. */
 export const tenantEntityColumns = <T extends string>(entityType: T) => ({
   id: uuid().primaryKey().$defaultFn(generateId),
   entityType: varchar({ enum: [entityType] })

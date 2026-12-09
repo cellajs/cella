@@ -1,5 +1,4 @@
-// Collaborative description checks for attachments, with two users. See SKILL.md for the experiment matrix.
-// One browser context per user (own session, own storage): user A acts, user B keeps the description open and observes.
+// Collaborative description checks on attachments: user A acts, user B keeps the description open and observes.
 // Usage, from the repo root: [EMAIL=..] [EMAIL_B=..] [EMAIL_VIEWER=..] [ORG_PATH=..] [ROW=..] [DELETE_ROW=..] [ONLY=..] [OUT_DIR=..] node cella/skills/two-tab-sync-test/description-driver.mjs
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -20,7 +19,7 @@ const [TENANT] = ORG_PATH.split('/');
 const ALL = ['live', 'typing', 'outside', 'viewer', 'offline', 'outage', 'signout', 'tabs', 'delete'];
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : ALL;
 const runs = (name) => ONLY.includes(name);
-// Another relay for every editor socket, e.g. `ws://localhost:4102`: the relay of a worktree under test beside this stack.
+// Another relay for every editor socket, e.g. `ws://localhost:4102` of a worktree under test beside this stack.
 const RELAY = process.env.RELAY;
 
 // Status lines and button labels as this checkout words them, so a copy change breaks no assert.
@@ -45,7 +44,7 @@ const check = (what, ok, detail = {}) => {
   log('assert', ok ? 'assert-pass' : 'assert-fail', { what, ...detail });
 };
 
-/** Console and the relay's HTTP routes of one page; `seen` is its user's, and holds what an assert needs. */
+/** Logs one page's console and relay HTTP; `seen` is shared by the user's pages and holds what an assert needs. */
 function instrument(page, tab, seen) {
   page.on('console', (msg) => log(tab, 'console', { type: msg.type(), text: msg.text().slice(0, 500) }));
   page.on('pageerror', (err) => log(tab, 'pageerror', { message: String(err).slice(0, 500) }));
@@ -114,8 +113,7 @@ async function user(tab, cookie) {
   const context = await browser.newContext({ viewport: { width: 1600, height: 1000 }, locale: 'en-US' });
   await context.addCookies([cookie]);
   const seen = { sockets: 0, tokenRequests: 0, entityId: null, organizationId: null };
-  // DevTools URL blocking does not stop a WebSocket handshake, so relay sockets are routed: passed through while up;
-  // while down, open ones are dropped and new ones closed at once. A routed socket shows in no page event, so it is counted here.
+  // DevTools URL blocking misses a WebSocket handshake. A routed socket shows in no page event: it is counted here.
   const relay = { down: false, drops: new Set() };
   await context.routeWebSocket(/\/yjs\//, (ws) => {
     if (relay.down) return void ws.close(dropped);
@@ -151,7 +149,7 @@ async function blockRelayHttp(page, blocked) {
   await page.cdp.send('Network.setBlockedURLs', { urls: blocked ? ['*/yjs/pull*', '*/yjs/push*', '*/yjs/token*'] : [] });
 }
 
-/** Opens a row's description sheet through its table cell. An editor's cell opens it in edit mode, a viewer's from its text. */
+/** Opens a row's description sheet through its table cell: an editor's in edit mode, a viewer's from its text. */
 async function openDescription(page, name) {
   if (!page.url().startsWith(URL_ATTACHMENTS)) await page.goto(URL_ATTACHMENTS, { waitUntil: 'domcontentloaded', timeout: 120_000 });
   await rowByName(page, name).first().waitFor({ timeout: 60_000 });
@@ -167,7 +165,7 @@ async function openDescription(page, name) {
   return { sheet, editor: sheet.locator('.bn-editor[contenteditable="true"]').first() };
 }
 
-/** Opens the editor. It takes focus and places its caret by itself right after it shows; a key pressed in that instant races it. */
+/** Opens the editor, then waits: a key pressed just after it shows races the caret the editor places by itself. */
 async function openEditor(page, name) {
   const opened = await openDescription(page, name);
   await opened.editor.waitFor({ timeout: 20_000 });
@@ -183,7 +181,7 @@ async function openStored(page, name) {
   return opened;
 }
 
-/** The editor's text up to the first remote cursor; empty without one. */
+/** The editor's text up to the first remote cursor; empty without a remote cursor. */
 const textBeforeCursor = (editor) =>
   editor.evaluate((el) => {
     const cursor = el.querySelector('.bn-collaboration-cursor__base');
@@ -203,7 +201,7 @@ async function typeAtEnd(page, editor, text, delay = 20) {
 
 const a = await user('A', cookies.a);
 const b = await user('B', cookies.b);
-// The peer's session calls the API for server truth, the outside write and the delete; the origin header passes the CSRF check.
+// Calls the API with the peer's session; the origin header passes the CSRF check.
 const api = (path, options = {}) =>
   b.context.request.fetch(`${BASE}/api/tenants/${TENANT}/organizations/${b.seen.organizationId}/attachments${path}`, {
     ...options,
@@ -240,20 +238,17 @@ try {
     DELETE_ROW,
   });
 
-  // The peer keeps the description open for the whole run and observes.
   const peer = await openEditor(b.page, ROW);
   const rowId = b.seen.entityId;
   let lastMarker = null;
 
-  // ── Experiment 1: live typing and cursors ──────────────────────────────────
   await experiment('live', async () => {
     const { sheet, editor } = await openEditor(a.page, ROW);
     lastMarker = marker('live');
     await typeAtEnd(a.page, editor, ` ${lastMarker}`);
     const live = await pollFor(async () => (await editorText(peer.editor)).includes(lastMarker), 10_000, 100);
     check('live: typed text appears in the peer editor', live.ok, live);
-    // Typing moves no cursor, which sticks to its neighbouring character; arrow keys do. The relay sends a socket's
-    // first frame at once and holds the rest for half a second: the position the six moves end on still arrives.
+    // Arrow keys move the remote cursor, typing does not; the relay holds frames after the first for half a second.
     for (let i = 0; i < 6; i++) await a.page.keyboard.press('ArrowLeft', { delay: 30 });
     const caught = await pollFor(async () => (await textBeforeCursor(peer.editor)).endsWith(lastMarker.slice(0, -6)), 3_000, 100);
     check('live: the peer cursor follows a burst of moves to its end', caught.ok, {
@@ -261,7 +256,7 @@ try {
       cursorAfter: (await textBeforeCursor(peer.editor)).slice(-12),
     });
     await shot(b.page, '01-live-peer');
-    // One more move, then closed inside the window that move opened: the removal waits for its end.
+    // One more move, then a close inside the window it opens: the cursor's removal waits for the window to end.
     await a.page.keyboard.press('ArrowLeft');
     await a.page.waitForTimeout(100);
     await a.page.keyboard.press('Escape');
@@ -270,7 +265,6 @@ try {
     check('live: the cursor leaves when the sheet closes', left.ok, left);
   });
 
-  // ── Experiment 2: the row saves while typing goes on ───────────────────────
   await experiment('typing', async () => {
     const { editor } = await openEditor(a.page, ROW);
     lastMarker = marker('typing');
@@ -286,7 +280,6 @@ try {
     await a.page.keyboard.press('Escape');
   });
 
-  // ── Experiment 3: an outside write shows in open editors ───────────────────
   await experiment('outside', async () => {
     const { editor } = await openEditor(a.page, ROW);
     await a.page.waitForTimeout(4000); // past the save of the typing before
@@ -309,7 +302,6 @@ try {
     await a.page.keyboard.press('Escape');
   });
 
-  // ── Experiment 4: a member who may only read ───────────────────────────────
   await experiment('viewer', async () => {
     if (!cookies.viewer) return log('harness', 'viewer-skipped', { reason: 'no EMAIL_VIEWER' });
     const viewer = await user('viewer', cookies.viewer);
@@ -327,7 +319,6 @@ try {
   });
   await a.context.close();
 
-  // ── Experiment 5: offline from storage, then back online ───────────────────
   await experiment('offline', async () => {
     const me = await user('A', cookies.a);
     await openStored(me.page, ROW);
@@ -364,7 +355,6 @@ try {
     await me.context.close();
   });
 
-  // ── Experiment 6: the relay goes away and comes back ───────────────────────
   await experiment('outage', async () => {
     const me = await user('A', cookies.a);
     const { sheet, editor } = await openStored(me.page, ROW);
@@ -393,7 +383,6 @@ try {
     await me.context.close();
   });
 
-  // ── Experiment 7: sign-out with edits no server holds ──────────────────────
   await experiment('signout', async () => {
     const me = await user('A', cookies.a);
     const { editor } = await openStored(me.page, ROW);
@@ -421,7 +410,6 @@ try {
     await me.context.close();
   });
 
-  // ── Experiment 8: two tabs of one user, offline ────────────────────────────
   await experiment('tabs', async () => {
     const me = await user('A1', cookies.a);
     const second = await me.newPage('A2');
@@ -451,7 +439,6 @@ try {
     await me.context.close();
   });
 
-  // ── Experiment 9: the entity is deleted under unsaved edits ────────────────
   await experiment('delete', async () => {
     if (!DELETE_ROW) return log('harness', 'delete-skipped', { reason: 'no second row' });
     const me = await user('A', cookies.a);

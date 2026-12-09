@@ -15,10 +15,10 @@ const httpMethods = ['get', 'post', 'patch', 'delete'] as const;
 type Operation = { operationId?: string; 'x-guard'?: string[]; 'x-anonymous'?: boolean; 'x-enabled-by'?: unknown };
 type UserLevelOperation = { operationId: string; method: string; path: string; admits: boolean; switched: boolean };
 
-/** What the config switch answers, before any guard, for a route whose switch is off in the test config. */
+/** Error types a route answers, before any guard, when the test config switches it off. */
 const switchedOff = new Set(['route_not_found', 'forbidden_strategy', 'unsupported_oauth']);
 
-/** Every operation that authenticates a session and binds it to no tenant, read from the app's own document: the guard's domain. */
+/** Operations that authenticate a session and bind it to no tenant, read from the app's OpenAPI document. */
 const userLevelOperations = async (): Promise<UserLevelOperation[]> => {
   const { baseApp } = await import('#/routes');
   const { paths = {} } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'guard', version: '0' } });
@@ -34,11 +34,7 @@ const userLevelOperations = async (): Promise<UserLevelOperation[]> => {
   );
 };
 
-/**
- * An anonymous session (a demo's) reaches a tenant's routes through its memberships, and beyond them only the routes
- * that admit it. The table is the API itself: a new user-level route refuses such a session until it carries
- * `xAnonymous`, and a route that carries it must let one through.
- */
+/** Beyond its memberships' tenant routes, an anonymous session reaches only the routes that carry `xAnonymous`. */
 describe('Anonymous guard', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
@@ -53,7 +49,7 @@ describe('Anonymous guard', async () => {
 
     const wrong: string[] = [];
     for (const { operationId, method, path, admits, switched } of operations) {
-      // Any value stands in for a path param: the guard runs before validation. A stream is aborted once its status is in.
+      // Any value fills a path param: the guard runs before validation. A stream is aborted once its status is in.
       const controller = new AbortController();
       const response = await baseApp.request(path.replace(/\{[^}]+\}/g, 'any'), { method: method.toUpperCase(), headers, signal: controller.signal });
       const refused = response.status === 400 || response.status === 403 || response.status === 404;

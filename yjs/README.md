@@ -1,6 +1,6 @@
 # Yjs relay
 
-This document explains how the Yjs relay lets people edit [BlockNote](https://www.blocknotejs.org) descriptions together with [Yjs](https://docs.yjs.dev): who may edit, how a document is seeded and saved, and what survives a failure.
+This document explains how the Yjs relay lets people edit [BlockNote](https://www.blocknotejs.org) descriptions together with [Yjs](https://docs.yjs.dev).
 
 ### TL;DR
 

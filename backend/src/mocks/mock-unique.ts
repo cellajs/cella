@@ -1,15 +1,12 @@
-/** Hands out values a generator makes, each value once until {@link resetMockEnforcers}. */
+/** Hands out each value a generator makes once, until `resetMockEnforcers`. */
 interface MockUniqueEnforcer {
-  /** Calls `generate` until it returns an unused value; throws once `maxRetries` repeats or `maxTime` ms are spent (50 each). */
+  /** Calls `generate` until it returns an unused value; throws after `maxRetries` repeats or `maxTime` ms. */
   enforce<T>(generate: () => T, limits?: { maxTime?: number; maxRetries?: number }): T;
 }
 
 const usedValueSets = new Set<Set<string>>();
 
-/**
- * An enforcer for the unique values a mock generates (a name, a slug, an address). Every one made here is reset by
- * {@link resetMockEnforcers}, so a module's mocks need no reset function of their own.
- */
+/** An enforcer of unique mock values; `resetMockEnforcers` resets every enforcer made here. */
 export const mockUniqueEnforcer = (): MockUniqueEnforcer => {
   const used = new Set<string>();
   usedValueSets.add(used);
@@ -28,7 +25,7 @@ export const mockUniqueEnforcer = (): MockUniqueEnforcer => {
   };
 };
 
-/** Forgets the values every mock enforcer gave out. Called when the test database is cleared, so the next test starts with all of them free. */
+/** Forgets the values every mock enforcer gave out. */
 export const resetMockEnforcers = () => {
   for (const used of usedValueSets) used.clear();
 };

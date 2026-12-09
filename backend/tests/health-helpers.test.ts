@@ -16,7 +16,6 @@ import {
 
 const connectedSocket: CdcSocketSnapshot = { cdcConnected: true, lastMessageAt: null, messagesReceived: 10, parseErrors: 0 };
 
-/** A report the worker pushed a second ago, with its own grade. */
 function report(health: Partial<CdcWorkerHealth> = {}, ageMs = 1000): CdcWorkerReport {
   return { health: { status: 'healthy', reasons: [], details: {}, generation: 1, ...health }, ageMs };
 }
@@ -116,7 +115,7 @@ describe('mapCdcComponent', () => {
       checkedVia: 'push',
       ageMs: 1000,
       reason: undefined,
-      // What the API counted itself is not the worker's to report.
+      // The API's own counts win over the worker's.
       details: { wsConnected: true, replication: 'active', lastLsn: '0/1', lagBytes: 0, messages: 10, parseErrors: 0 },
     });
   });
@@ -131,7 +130,7 @@ describe('mapCdcComponent', () => {
     const failure = { position: '0/50', since: '2026-11-03T08:00:00.000Z', error: 'null value in column "organization_id"' };
     const c = mapCdcComponent(connectedSocket, report({ status: 'unhealthy', reasons: ['reading_again'], details: { failure } }));
 
-    // The worker turns unhealthy after `rereadUnhealthyMs`, past a deploy's smoke step, and the backend never softens it.
+    // The worker turns unhealthy after `rereadUnhealthyMs`, and the backend never softens that grade.
     expect(c).toMatchObject({ status: 'unhealthy', reason: 'reading_again' });
     expect(c.details?.failure).toEqual({ position: '0/50', since: '2026-11-03T08:00:00.000Z' });
   });

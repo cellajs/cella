@@ -7,7 +7,7 @@ import { ORG_PATH } from '../bench-user';
 import { ORG_ID } from '../seeds/ids';
 import type { BenchProduct } from './product';
 
-/** The frontend's fallback spread window (`fetch-prioritizer.ts`) and its background tier's ceiling (`on-screen.ts`). */
+/** The frontend's fallback spread window (`fetch-prioritizer.ts`) and its background ceiling (`on-screen.ts`). */
 const defaultSpreadWindowMs = 15_000;
 const spreadCeilingMs = 30_000;
 /** Rows per range read: the frontend's `rangeChunkSize`, also the list's page cap. */
@@ -15,22 +15,18 @@ const chunkSize = 1000;
 /** A failed connect must not hang a scenario: a stream that sends no `offset` frame within this time counts as open. */
 const openTimeoutMs = 10_000;
 
-/** What a sync client counts and times; a scenario spreads these into its own `counters` and `histograms`. */
+/** Metrics a sync client records: a scenario spreads them into its own `counters` and `histograms`. */
 export const SYNC_COUNTERS = ['sse.changes', 'sync.range_fetches', 'sync.kept_answers', 'sync.read_limited', 'sse.errors'] as const;
 export const SYNC_HISTOGRAMS = ['sync.fetch_ms', 'sync.reaction_delay_ms'] as const;
 type SyncMetrics = Pick<Vu<(typeof SYNC_COUNTERS)[number], (typeof SYNC_HISTOGRAMS)[number]>, 'counter' | 'histogram'>;
 
-/**
- * When an announced range is read: at once (a viewed channel), in the spread slot the frontend's scheduler takes (a
- * channel in the background, without its 2 s minimum so the spread itself is measured), or never (a client that only
- * listens).
- */
+/** When an announced range is read: at once, in the frontend's spread slot (without its 2 s minimum), or never. */
 export type FetchMode = 'immediate' | 'spread' | 'off';
 
 type Row = Record<string, unknown> & { id: string; seq?: number | null; deletedAt?: string | null };
 
 export interface SyncClientOptions {
-  /** A VU, or one of its extra clients: the requests and the stream go through it. */
+  /** A VU or one of its extra clients. */
   client: Pick<Vu, 'http' | 'sse'>;
   cookie: string;
   product: BenchProduct;
@@ -42,21 +38,24 @@ export interface SyncClientOptions {
   /** Stamps the client's own edits: a frame whose rows are all its own leads to no read. */
   sourceId?: string;
   onChange?(change: StreamChange, at: number): void;
-  /** A row the client read, with its field, or null when the row is deleted. */
+  /** A row the client read: `value` is its field, null when the row is deleted. */
   onRead?(id: string, value: string | null, at: number): void;
   onSignal?(signal: StreamSignal, at: number): void;
-  /** The server ends the stream: `access_changed`, `resync` and the other codes of `streamErrorSchema`. */
+  /** The server ends the stream with a code of `streamErrorSchema`. */
   onStreamError?(error: StreamErrorPayload, at: number): void;
 }
 
-/** What one catchup answered for the client's view. */
+/** One catchup's answer for the client's view. */
 export interface CatchupResult {
   status: 'ok' | 'opaque' | 'forbidden' | 'failed';
   frontier: number | null;
   ms: number;
 }
 
-/** Polls `done` every `intervalMs`; resolves to the wait in ms, or null at the timeout. Control flow only: time an event where it happens. */
+/**
+ * Polls `done` every `intervalMs`, for control flow only: time an event where it happens.
+ * @returns The wait in ms, or null at the timeout.
+ */
 export async function waitFor(done: () => boolean | Promise<boolean>, timeoutMs: number, intervalMs = 50): Promise<number | null> {
   const started = performance.now();
   while (!(await done())) {
@@ -66,12 +65,7 @@ export async function waitFor(done: () => boolean | Promise<boolean>, timeoutMs:
   return performance.now() - started;
 }
 
-/**
- * One person's sync engine at the protocol level, as the frontend runs it: a stream of change frames, a catchup on every
- * connect, range reads from a cursor, and the rows it holds by id. It reads `(cursor, newest announced]` one read at a
- * time: the cursor never passes a range it has not read. It keeps no query cache: a scenario compares `rows` with the
- * database to prove it converged.
- */
+/** One person's frontend sync engine at the protocol level; its cursor never passes a range it has not read. */
 export function createSyncClient(options: SyncClientOptions) {
   const { client, cookie, product, mode, metrics } = options;
   const organizationId = options.organizationId ?? ORG_ID;
@@ -98,7 +92,7 @@ export function createSyncClient(options: SyncClientOptions) {
   };
 
   /**
-   * Reads the rows stamped in `(afterSeq, untilSeq]`, a chunk at a time, continuing after the newest row of a full chunk.
+   * Reads the rows stamped in `(afterSeq, untilSeq]`, a chunk at a time.
    * @returns true when read, false on a failure, or the milliseconds the server's read budget asks to wait.
    */
   async function readRange(afterSeq: number, untilSeq: number): Promise<boolean | number> {
@@ -113,7 +107,7 @@ export function createSyncClient(options: SyncClientOptions) {
         });
         if (res.ok) lastRangeUrl = url;
         if (res.headers['x-range-answer'] === 'kept') metrics.counter('sync.kept_answers');
-        // A spent read budget is backpressure, as for the frontend: wait the server's `Retry-After`, then read on.
+        // A spent read budget is backpressure, like in the frontend: wait the server's `Retry-After`, then read on.
         if (res.status === 429) {
           metrics.counter('sync.read_limited');
           return Number(res.headers['retry-after'] ?? 5) * 1000;
@@ -154,7 +148,7 @@ export function createSyncClient(options: SyncClientOptions) {
     reading = false;
   }
 
-  /** Queues a read up to `seq` by the fetch mode; a read already queued or running covers it. */
+  /** Queues a read up to `seq` by the fetch mode, unless a read already queued or running covers `seq`. */
   function announce(seq: number, windowMs: number | null): void {
     announced = Math.max(announced, seq);
     if (mode === 'off' || cursor === null || announced <= cursor || reading || timer) return;
@@ -193,10 +187,7 @@ export function createSyncClient(options: SyncClientOptions) {
     }
   }
 
-  /**
-   * Asks where the view stands: the first answer sets the cursor to the frontier (a baseline, as for a view without
-   * one), a later one queues the gap. A new generation reads the whole list again, as the frontend refetches.
-   */
+  /** Asks where the view stands: the first answer sets the cursor to the frontier, a later answer queues the gap. */
   async function catchup(): Promise<CatchupResult> {
     const started = performance.now();
     try {
@@ -223,7 +214,7 @@ export function createSyncClient(options: SyncClientOptions) {
     }
   }
 
-  /** Opens the stream and, once it is open, catches up. Resolves after the catchup answered; a gap it found may still be read. */
+  /** Opens the stream, then catches up; resolves on the catchup's answer, with its gap possibly still unread. */
   async function connect(): Promise<CatchupResult> {
     const controller = new AbortController();
     stream = controller;
@@ -247,7 +238,7 @@ export function createSyncClient(options: SyncClientOptions) {
     return catchup();
   }
 
-  /** Ends the stream. A queued read is dropped, unless `flush` reads it now, as a tab does when it hides. */
+  /** Ends the stream; a queued read is dropped, or read now with `flush`, like a tab does when it hides. */
   async function disconnect({ flush = false } = {}): Promise<void> {
     stream?.abort();
     stream = null;
@@ -257,10 +248,7 @@ export function createSyncClient(options: SyncClientOptions) {
     if (flush) await drain();
   }
 
-  /**
-   * Reads the whole list as `fetchAllPages` does: the first page, the pages its total promises by `skip` at once, then by
-   * token while a last page names a next one. The client then holds exactly those rows.
-   */
+  /** Reads the whole list like `fetchAllPages` does and replaces the rows the client holds. */
   async function readAll(pageSize = chunkSize): Promise<{ pages: number; firstPageMs: number; totalMs: number }> {
     const started = performance.now();
     const read = async (query: Record<string, string>) => {
@@ -294,11 +282,10 @@ export function createSyncClient(options: SyncClientOptions) {
     get cursor() {
       return cursor;
     },
-    /** Whether a read is queued or running. */
     get busy() {
       return reading || timer !== null;
     },
-    /** The URL of the last range read that was answered. */
+    /** The URL of the last range read that succeeded. */
     get lastRangeUrl() {
       return lastRangeUrl;
     },

@@ -24,10 +24,7 @@ setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
 const uuidPattern = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 
-/**
- * A visitor who presents a share code reads the one row it opens, as its visitor view, and signs its files alone. Every
- * refusal answers the same bytes, a row id opens nothing, a session adds nothing, and the code reaches no stream frame.
- */
+/** A share code opens one row and signs that row's files alone, and no stream frame carries the code. */
 describe('Share visitor read', async () => {
   const call = await createAppClient();
   // An address of its own: the link limiter counts refusals per address.
@@ -145,7 +142,7 @@ describe('Share visitor read', async () => {
     const reference = await bodyOf(await open(live.tenantId, newCode()));
     expect(await bodyOf(await presign(live.tenantId, newCode(), [sharedId]))).toBe(reference);
 
-    // The presign route that took no share is gone: a signed-out request to it answers 404.
+    // No presign route without a share code exists: a signed-out request to that path answers 404.
     const anonymous = await baseApp.request(`/public/tenants/${live.tenantId}/organizations/${live.organization.id}/attachments:presign-urls`, {
       method: 'POST',
       headers,
@@ -212,12 +209,12 @@ describe('Share visitor read', async () => {
       expect(row?.shareCode).toBe(code);
 
       const received: string[] = [];
-      // A stream that records each frame it is written; the dispatcher calls nothing else on it.
+      // The dispatcher calls only `writeSSE` on the stream.
       const stream = { writeSSE: async ({ data }: { data: string }) => void received.push(data) } as unknown as SSEStreamingApi;
       const membership = mockMembershipBase('share-stream-admin', { channelId: live.organization.id, userId: live.user.id, role: 'admin' });
       streamSubscriberManager.register(streamSubscriber(live.user.id, stream, [membership], live.organization.id));
 
-      // The event the CDC worker builds for the write, its row image whole, the code included.
+      // The event CDC builds for the write, with the whole row image, `shareCode` included.
       const event = {
         ...row,
         type: 'attachment.updated',

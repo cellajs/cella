@@ -37,13 +37,10 @@ import { clearSecurityTestData } from './helpers';
 
 setTestConfig({ enabledAuthStrategies: ['magic', 'passkey'] });
 
-/**
- * The next read from `table` fails, as a statement does when the pool cannot hand out a connection; reads from other
- * tables run as usual. Every `db.select(...)` builder is wrapped until the failing `from` fires.
- */
+/** Fails the next read from `table` with the error a pool without a free connection throws. */
 const failNextReadOf = (table: PgTable) => {
   const prototype = PgAsyncDatabase.prototype;
-  // The `select` overloads (with and without fields) share one runtime shape: the mock forwards whatever it gets.
+  // The `select` overloads share one runtime shape: the mock forwards `fields` as given.
   const original = prototype.select as (this: typeof prototype, fields?: unknown) => { from: (source: unknown) => unknown };
   const spy = vi.spyOn(prototype, 'select').mockImplementation(function (this: typeof prototype, fields?: unknown) {
     const builder = original.call(this, fields);
@@ -62,10 +59,7 @@ const failNextReadOf = (table: PgTable) => {
 const magicLink = (user: { id: string; email: string }, opened?: { singleUse: string }) =>
   insertTestToken('magic', user, { expiresInMs: 5 * 60 * 1000, openedWith: opened?.singleUse });
 
-/**
- * A magic link signs in whoever opens it, so it must not be replayable: an opened link stays usable only in the
- * browser that opened it, proven by its own single-use cookie, not by any cookie of the same name.
- */
+/** An opened magic link stays usable only in the browser that holds its own single-use cookie. */
 describe('magic link replay', async () => {
   const call = await createAppClient();
 
@@ -100,7 +94,7 @@ describe('magic link replay', async () => {
     expect(second.error).toMatchObject({ severity: 'info' });
     expect(cookieChange(second.response, 'session')).toBeUndefined();
 
-    // Two clicks at once: one signs in, the other hears the same.
+    // Of two clicks at once, exactly one signs in and the other is refused with `magic_opened`.
     const next = await magicLink(user);
     const overlapping = await Promise.all(
       [0, 1].map(() =>
@@ -165,13 +159,13 @@ describe('magic link opened in another browser', async () => {
     const { response } = await call(invokeToken, { path: { kind: 'magic', token: raw }, headers: defaultHeaders });
     expect(response.status).toBe(302);
     expect(response.headers.get('location')).toBe(confirmPage);
-    // The link's URL holds the secret: no page it leads to may send it on as a Referer.
+    // The link's URL holds the secret: no page after the redirect may send the URL as a Referer.
     expect(response.headers.get('referrer-policy')).toBe('no-referrer');
     expect(cookieChange(response, 'session')).toBeUndefined();
     expect(cookieChange(response, 'magic-pending')).toBe('set');
     expect(await openedAt(row.id)).toBeNull();
 
-    // A browser that asked for another link, such as its owner's own, did not ask for this one.
+    // A `magic-requested` marker for a different link does not count as asking for this link.
     const own = await magicLink(await newUser());
     const planted = await call(invokeToken, {
       path: { kind: 'magic', token: raw },
@@ -186,7 +180,7 @@ describe('magic link opened in another browser', async () => {
     const attacker = await newUser();
     const { raw, row } = await magicLink(attacker);
 
-    // The victim's browser opened a link of its own minutes ago, so it holds a validly signed `magic` cookie.
+    // The victim's browser holds a validly signed `magic` cookie from opening its own link minutes ago.
     const { response } = await call(invokeToken, {
       path: { kind: 'magic', token: raw },
       headers: { ...defaultHeaders, Cookie: authCookie('magic', nanoid(40)) },
@@ -207,7 +201,6 @@ describe('magic link opened in another browser', async () => {
     }
     expect(await openedAt(row.id)).toBeNull();
 
-    // The owner's browser, which asked for the link, still signs in with it.
     const { response } = await call(invokeToken, {
       path: { kind: 'magic', token: raw },
       headers: { ...defaultHeaders, Cookie: authCookie('magic-requested', row.id) },
@@ -264,10 +257,7 @@ describe('magic link opened in another browser', async () => {
   });
 });
 
-/**
- * A row written straight into `tokens` carries a hash its writer computed. Stored hashes are keyed by
- * `DATA_HASH_SECRET`: the plain SHA-256 of a chosen value names no link and signs nobody in.
- */
+/** Token hashes are keyed by `DATA_HASH_SECRET`: a row holding a plain SHA-256 of a chosen value signs nobody in. */
 describe('magic link planted in the database', async () => {
   const call = await createAppClient();
 
@@ -299,10 +289,7 @@ describe('magic link planted in the database', async () => {
   });
 });
 
-/**
- * Asking for a magic link proves nothing about the address, so it creates nothing: the account for a new address is
- * created when its link is clicked, which proves the inbox. Until then nobody holds the address.
- */
+/** A link request creates nothing: a new address gets its account at the click, which proves the inbox. */
 describe('magic-link sign-up', async () => {
   const call = await createAppClient();
 
@@ -318,7 +305,6 @@ describe('magic-link sign-up', async () => {
     onTestFinished(() => setTestConfig({ selfRegistration: true }));
   };
 
-  /** Requests a link for `email`: the raw token from the mailed link, and the marker cookie of the browser that asked. */
   const requestLink = async (email: string) => {
     const mailed = mailsTo(email).length;
     const { response } = await call(sendMagicLink, { body: { email }, headers: defaultHeaders });
@@ -388,7 +374,7 @@ describe('magic-link sign-up', async () => {
   it.each([
     { invitation: 'deleted', end: (id: string) => db.delete(invitationsTable).where(eq(invitationsTable.id, id)) },
     {
-      // A decline deletes the invitation's links; one a direct write left behind still permits nothing.
+      // A decline deletes the invitation's links; a link that a direct write leaves behind still permits nothing.
       invitation: 'declined',
       end: (id: string) => db.update(invitationsTable).set({ status: 'declined', declinedAt: getIsoDate() }).where(eq(invitationsTable.id, id)),
     },
@@ -399,7 +385,6 @@ describe('magic-link sign-up', async () => {
     const { inactiveMembership } = await createInvitation({ organization, email, createdBy: inviter.id });
     const { rawToken, requestedHere } = await requestLink(email);
 
-    // The invitation's channel goes, or the invitee declines; then registration closes before the click.
     await end(inactiveMembership.id);
     closeRegistration();
 
@@ -477,11 +462,7 @@ describe('magic-link sign-up', async () => {
   });
 });
 
-/**
- * A link refuses a browser signed in to another account. A session cookie that no longer authenticates (revoked,
- * expired, or naming no session at all) signs nobody in, so it counts as no session: the link opens as usual. A
- * session the app could not read at all is another matter: the request fails, the link does not open as signed out.
- */
+/** A stale session cookie counts as no session, but a failed session read fails the request and signs nobody in. */
 describe('magic link in a browser with a stale session cookie', async () => {
   const call = await createAppClient();
 
@@ -525,7 +506,7 @@ describe('magic link in a browser with a stale session cookie', async () => {
     const { raw, row } = await magicLink(owner);
     const cookies = [await createTestSession(other), authCookie('magic-requested', row.id)].join('; ');
 
-    // The pool has no connection for the session read: who is signed in here is unknown, so nobody signs in.
+    // The session read fails: with the signed-in account unknown, nobody signs in.
     failNextReadOf(sessionsTable);
     const { response } = await call(invokeToken, { path: { kind: 'magic', token: raw }, headers: { ...defaultHeaders, Cookie: cookies } });
     expect(response.status).toBe(503);

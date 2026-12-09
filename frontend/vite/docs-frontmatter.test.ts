@@ -3,11 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { extractHeadings, extractStructure, pageStructure } from './docs-frontmatter.ts';
 
-/**
- * The extracted heading ids must match what rehype-slug (prefix: 'spy-') assigns when
- * the same markdown compiles (vite.config.ts): same slugger, same text content, same
- * leading-h1 rule for repo docs. These fixtures pin the text-content derivation.
- */
+/** Pins heading ids to those rehype-slug (prefix `spy-`) assigns when vite.config.ts compiles the same markdown. */
 describe('extractHeadings', () => {
   it('slugs plain headings with depth', () => {
     const src = '# Title\n\n## Running tests\n\nbody\n\n### Running a subset\n';
@@ -79,11 +75,7 @@ describe('extractHeadings', () => {
   });
 });
 
-/**
- * Sections drive the docs search corpus: every paragraph must anchor to the id
- * of its nearest heading (bar the `spy-` prefix handling done at emit time),
- * and stripped-away markup must never leak into the searchable text.
- */
+/** Each search paragraph anchors to its nearest heading's id, and stripped markup never leaks into the search text. */
 describe('extractStructure sections', () => {
   it('anchors paragraphs to their nearest heading; intro text gets null', () => {
     const src = 'Intro paragraph.\n\n## First\n\nUnder first.\n\nAlso under first.\n\n## Second\n\nUnder second.\n';
@@ -175,7 +167,6 @@ describe('extractStructure sections', () => {
     const { headings, sections } = pageStructure(wrapperPath, wrapperSource);
     expect(headings.length).toBeGreaterThan(0);
     expect(sections.length).toBeGreaterThan(0);
-    // Every non-null section anchor must be an actual heading id of the page.
     const headingIds = new Set(headings.map((h) => h.id));
     expect(sections.every((s) => s.headingId === null || headingIds.has(s.headingId))).toBe(true);
   });

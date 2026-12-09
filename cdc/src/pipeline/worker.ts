@@ -9,7 +9,7 @@ import { drainBuffers } from './handle-message';
 import { subscribeWithReconnect } from './replication';
 import { restoreBooksState, startBooksSchedule, stopBooksSchedule } from './verify';
 
-/** Start and stop for the CDC worker; pipeline stages are documented in @see cdc/README.md */
+/** Starts CDC; its pipeline stages are documented in `cdc/README.md`. */
 export async function startCdcWorker(): Promise<void> {
   log.info('CDC worker starting...', { publicationName: cdcPublicationName, slotName: cdcSlotName });
 
@@ -26,7 +26,7 @@ export async function startCdcWorker(): Promise<void> {
   await subscribeWithReconnect(plugin);
 }
 
-/** Shutdown: the loop ends with its subscription, and what is buffered is recorded first while the API can take it. */
+/** Stops CDC; buffered changes are recorded first, while the API can still take them. */
 export async function stopCdcWorker(): Promise<void> {
   log.info('CDC worker stopping...');
   replicationState.stopping = true;

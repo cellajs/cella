@@ -12,12 +12,11 @@ import type { channelRefSchema } from '#/schemas';
 
 type InviteOutcome = z.infer<typeof inviteOutcomeSchema>;
 
-/** What the plan reads of the request: the organization, the inviter's bindings and its address. */
 type PlanContext = { var: Pick<OrgContext['var'], 'db' | 'organizationId'> & AccessContext['var'] & { user: Pick<UserModel, 'email'> } };
 type CheckInvitesInput = z.infer<typeof membershipCheckBodySchema> & z.infer<typeof channelRefSchema>;
 type StoredInvitation = Awaited<ReturnType<typeof findInvitationsByEmails>>[number];
 
-/** One address with what an invite does with it, and the row the invite acts on; only the outcome goes on the wire. */
+/** What an invite does with one address, and the row the invite acts on; only the outcome goes on the wire. */
 export type PlannedAddress =
   | { email: string; outcome: 'invite'; userId: string | null }
   | { email: string; outcome: 'add'; userId: string }
@@ -26,19 +25,17 @@ export type PlannedAddress =
   | { email: string; outcome: 'member'; userId: string; role: EntityRole };
 
 interface PlanInvitesInput {
-  /** Trimmed and lowercased, as the body schema leaves them; a repeat is planned once. */
+  /** Trimmed and lowercased by the body schema; a repeat is planned once. */
   emails: string[];
   entity: { id: string };
   channelType: ChannelEntityType;
-  /** Invitations to this draft wait for its publish, so nobody joins it at once. */
+  /** Invitations to this draft wait for its publish: nobody joins it at once. */
   held: boolean;
 }
 
 /**
- * What an invite does with each address. Anyone may invite any address, so the answer rests only on what the inviter
- * already sees: the channel's invitations by address, its members by their listed (primary) address, and the
- * organization's members the inviter's roles let it see. An account behind an address picks the email and whether a
- * token is minted, never the answer.
+ * What an invite does with each address.
+ * The outcome rests only on what the inviter already sees: anyone may invite any address.
  */
 export async function planInvites(ctx: PlanContext, { emails, entity, channelType, held }: PlanInvitesInput): Promise<PlannedAddress[]> {
   const { user, isSystemAdmin } = ctx.var;
@@ -52,7 +49,7 @@ export async function planInvites(ctx: PlanContext, { emails, entity, channelTyp
   const invitationByEmail = new Map(invitations.map((invitation) => [invitation.email, invitation]));
 
   return uniqueEmails.map((email): PlannedAddress => {
-    // An invitation goes out again; a declined one stays declined until the sweep removes it.
+    // An existing invitation is resent; a declined one stays declined until the sweep removes it.
     const invitation = invitationByEmail.get(email);
     if (invitation?.status === 'declined') return { email, outcome: 'declined', invitation };
     if (invitation) return { email, outcome: 'resend', invitation };
@@ -64,9 +61,7 @@ export async function planInvites(ctx: PlanContext, { emails, entity, channelTyp
     if (account.membershipId && account.membershipRole && isListedAddress)
       return { email, outcome: 'member', userId: account.userId, role: account.membershipRole };
 
-    // An organization member the inviter sees, invited below the organization by their listed address, joins at once,
-    // unless the channel is a draft that holds the role: then nobody joins before its publish. An inviter who reads this
-    // channel's people but not the directory may not see the member, who then gets an invitation like an outsider.
+    // An organization member the inviter cannot see gets an invitation like an outsider.
     const joinsDirectly = channelType !== 'organization' && !!account.orgMembershipId && account.visible && isListedAddress && !held;
     const isAdminInvitingSelf = user.email === email && isSystemAdmin;
     if (joinsDirectly || isAdminInvitingSelf) return { email, outcome: 'add', userId: account.userId };
@@ -75,7 +70,7 @@ export async function planInvites(ctx: PlanContext, { emails, entity, channelTyp
   });
 }
 
-/** The wire form of a plan: what the inviter may know about each address. */
+/** The wire form of a planned address: what the inviter may know about it. */
 export function toInviteOutcome(planned: PlannedAddress): InviteOutcome {
   if (planned.outcome === 'member') return { email: planned.email, outcome: 'member', role: planned.role };
   if (planned.outcome === 'invite' || planned.outcome === 'add') return { email: planned.email, outcome: planned.outcome };
@@ -84,11 +79,7 @@ export function toInviteOutcome(planned: PlannedAddress): InviteOutcome {
   return { email: planned.email, outcome: 'declined', invitedAt: createdAt, declinedAt: declinedAt ?? undefined };
 }
 
-/**
- * What an invite would do with each address, for the invite form to show as addresses are added; nothing is written
- * or sent. It needs the same `update` and read of the channel's people an invite does. Every address that is not a member or invited before reads as a
- * new invitation: whether an organization member joins a channel at once depends on the role picked later.
- */
+/** What an invite would do with each address; nothing is written or sent. */
 export async function checkInvitesOp(ctx: UserContext, { emails, channelId, channelType }: CheckInvitesInput) {
   const { entity } = await getValidChannel(ctx, channelId, channelType, 'update');
   requirePeopleRead(ctx, channelType, entity);

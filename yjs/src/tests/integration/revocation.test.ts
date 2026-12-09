@@ -9,8 +9,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildRenewal, buildSyncUpdate, createSignedToken, mapUpdate, openSocket, readMap, startRelayServer, until } from '../helpers';
 import { cleanupSeed, joinAttachmentHome, seedAttachment, seedEntityHierarchy, seedMembership, seedOrg, seedUser, storedState } from './seed';
 
-// The real upgrade handler, authorization, relay and storage over the real database (yjs_role); only the
-// backend's materialize route and the connection limiter are stubbed.
+// Only the backend's materialize route and the connection limiter are stubbed; the rest runs over the real database.
 vi.mock('../../server/rate-limiter', () => ({ checkConnectionRate: vi.fn(async () => true) }));
 vi.mock('../../sync/materialize', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../sync/materialize')>()),
@@ -45,7 +44,6 @@ afterAll(async () => {
   await admin.end();
 });
 
-/** A token for the member's attachment lasting `ttlMs`, as the token route signs one; `claims` names something else. */
 const tokenFor = (ttlMs: number, claims: { userId?: string; entityId?: string; keyMaterial?: string } = {}) =>
   createSignedToken({
     userId: member,
@@ -57,10 +55,8 @@ const tokenFor = (ttlMs: number, claims: { userId?: string; entityId?: string; k
     ...claims,
   });
 
-/** An open socket on the attachment with a token lasting `ttlMs`. */
 const open = (ttlMs: number) => openSocket(`${relay.baseUrl}/${attachmentId}?token=${tokenFor(ttlMs)}`);
 
-/** Every write the relay kept for the attachment, as one map. */
 async function stored(): Promise<Record<string, unknown>> {
   const state = await storedState(scope);
   return state ? readMap(state) : {};
@@ -80,8 +76,7 @@ describe('revoking access reaches open sockets', () => {
   });
 
   it('must not write through the relay via a socket whose membership was removed', async () => {
-    // Positive control: the member edits their own attachment through the relay, and a renewal keeps the socket open
-    // past its first token.
+    // Positive control: the member edits their attachment, and a renewal keeps the socket open past its first token.
     const first = await open(1500);
     first.ws.send(buildSyncUpdate(mapUpdate('before', 1)));
     await until(async () => (await stored()).before === 1);
@@ -96,8 +91,7 @@ describe('revoking access reaches open sockets', () => {
     expect(await first.closed).toEqual({ code: 4001, reason: 'Token expired' });
     expect(Date.now()).toBeLessThan(renewedUntil + 500);
 
-    // A reconnect with a token fetched before the revocation still verifies, but the relay authorizes against the row and
-    // memberships: nothing written after the close is kept.
+    // A pre-revocation token still verifies, but the relay checks memberships: nothing written after the close is kept.
     const second = await open(5 * 60 * 1000);
     second.ws.send(buildSyncUpdate(mapUpdate('after', 2)));
     expect(await second.closed).toEqual({ code: 4003, reason: 'Access denied' });

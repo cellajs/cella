@@ -99,8 +99,6 @@ describe('EntityHierarchyBuilder', () => {
   });
 
   describe('hierarchy queries (raak-like model)', () => {
-    // Organization is the spine; workspace and project are its channels.
-    // Task, label, and attachment are project products inheriting organization permissions.
     const hierarchy = createEntityHierarchy(roles)
       .user()
       .organization({ roles: [roles.admin, roles.member] })
@@ -108,7 +106,7 @@ describe('EntityHierarchyBuilder', () => {
       .channel('project', { parent: 'organization', roles: roles.all })
       .product('task', { parent: 'project' })
       .product('label', { parent: 'project' })
-      .product('attachment', { parent: 'project' }) // Scoped to project, inherits org
+      .product('attachment', { parent: 'project' })
       .build();
 
     it('getKind returns correct kind', () => {
@@ -162,7 +160,7 @@ describe('EntityHierarchyBuilder', () => {
     it('hasAncestor checks ancestor chain', () => {
       expect(hierarchy.hasAncestor('task', 'project')).toBe(true);
       expect(hierarchy.hasAncestor('task', 'organization')).toBe(true);
-      expect(hierarchy.hasAncestor('task', 'workspace')).toBe(false); // Different branch
+      expect(hierarchy.hasAncestor('task', 'workspace')).toBe(false);
       expect(hierarchy.hasAncestor('attachment', 'project')).toBe(true);
       expect(hierarchy.hasAncestor('attachment', 'organization')).toBe(true);
     });
@@ -295,7 +293,7 @@ describe('EntityHierarchyBuilder', () => {
     });
   });
 
-  // Contract: an app that names no default role starts people at the least privileged role, as before the option.
+  // Contract: an app that names no default role starts people at the least privileged role.
   describe('defaultRole', () => {
     it('is the declared role, the least privileged one when none is declared, and refuses a role of another channel', () => {
       const h = createEntityHierarchy(roles)

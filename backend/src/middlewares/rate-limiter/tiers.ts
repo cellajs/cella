@@ -8,11 +8,7 @@ export const blockSecondsOf = ({ duration, blockDuration }: BucketLimits) => (bl
 
 const slowLimits: BucketLimits = { points: 100, duration: 60 * 60 * 24, blockDuration: 60 * 60 * 3 };
 
-/**
- * The 24-hour bucket behind a failure budget, slowing brute force: 100 failures within a day block the key for three
- * hours, whatever the hourly series did in between, then the count starts again; a success gives its attempt back.
- * @param keyPrefix - The budget's prefix; this bucket lives under `<keyPrefix>:slow`.
- */
+/** The 24-hour bucket behind a failure budget: a success gives its attempt back but resets nothing. */
 export const slowTier = (keyPrefix: string): Tier => ({
   store: getRateLimiterInstance({ ...slowLimits, keyPrefix: `${keyPrefix}:slow` }),
   limits: slowLimits,
@@ -20,20 +16,16 @@ export const slowTier = (keyPrefix: string): Tier => ({
   resetsOnSuccess: false,
 });
 
-/** One attempt reserved in its tiers: per tier that counted it, the store holding it and its count there. */
+/** An attempt reserved in its tiers; `held` names only the tiers that counted it, each with its store and count. */
 export interface Reservation {
   key: string;
   held: { tier: Tier; store: LimiterStore; count: number }[];
 }
 
 /**
- * Counts an attempt in every tier before the work it bounds runs, so a parallel burst takes each budget one attempt at
- * a time and at most its `points` attempts go through. A spent tier refuses without counting or blocking, and the tiers
- * that counted the attempt already give it back; a tier whose store fails leaves the attempt uncounted there. The
- * caller settles the attempt once its outcome is known (`settleTiers`).
- * @param tiers - The buckets to count in, in order.
- * @param key - The subject's key, as the middleware derives it.
- * @param refusalType - The limiter's own refusal type, if it has one.
+ * Counts an attempt in every tier before the work it bounds runs: a parallel burst passes at most `points` attempts.
+ * A refusal counts and blocks in no tier; a tier whose store fails leaves the attempt uncounted there.
+ * @returns The reservation the caller settles with `settleTiers` once the outcome is known.
  * @throws AppError 429 `too_many_requests` (or `refusalType`) while a tier is spent.
  */
 export const reserveTiers = async (tiers: Tier[], key: string, refusalType?: ErrorKey): Promise<Reservation> => {
@@ -56,11 +48,8 @@ export const reserveTiers = async (tiers: Tier[], key: string, refusalType?: Err
 };
 
 /**
- * Settles a reserved attempt once its outcome is known. A tier keeps the attempt when the outcome is the one it counts,
- * and a kept failure while the tier's whole budget is taken blocks the key for the tier's block duration, in every
- * process; a success ends a series that resets on it; any other outcome gives the attempt back. So nothing but counted
- * failures ever blocks a key.
- * @returns The tiers this attempt locked out: a failure that took a tier's last attempt and blocked it, once per lockout.
+ * Settles a reserved attempt once its outcome is known: nothing but a counted failure ever blocks a key.
+ * @returns The tiers this failure locked out by taking their last attempt, once per lockout.
  */
 export const settleTiers = async ({ key, held }: Reservation, outcome: Outcome): Promise<Tier[]> => {
   const lockedOut: Tier[] = [];

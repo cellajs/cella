@@ -5,16 +5,15 @@ import { baseDb as db } from '#/db/db';
 import { authCookieName, sealAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
 import { liveSession } from '#/modules/auth/core/sessions/sessions-queries';
+import { countingFactorMethods } from '#/modules/auth/core/step-up/helpers/step-up';
+import { findHeldFactors } from '#/modules/auth/flows/mfa/mfa-queries';
 import { emailsTable } from '#/modules/user/emails-db';
 import { newHashedToken } from '#/utils/hash-token';
 import { getIsoDate } from '#/utils/iso-date';
 
 /**
- * Mints a session for a local user and prints its signed cookie, for driving the app with curl or a browser without
- * signing in. Cookies are signed in every mode, so a hand-built cookie never authenticates. Refuses outside
- * development and test.
- *
- * Usage: pnpm --filter backend session:mint <email> [hours]
+ * Mints a session for a local user and prints its signed cookie: a hand-built cookie never authenticates.
+ * A held passkey or authenticator app signs the user in, which proves that factor for the step-up window.
  */
 const [email, hoursArg] = process.argv.slice(2);
 
@@ -42,6 +41,7 @@ await db.delete(sessionsTable).where(and(eq(sessionsTable.userId, owner.userId),
 
 const hours = Number(hoursArg ?? 24);
 const { raw: sessionToken, hash: secretHash } = newHashedToken();
+const held = await findHeldFactors({ var: { db } }, { userId: owner.userId });
 
 await db.insert(sessionsTable).values({
   id: generateId(),
@@ -49,7 +49,7 @@ await db.insert(sessionsTable).values({
   userId: owner.userId,
   deviceName,
   kind: 'regular',
-  authStrategy: 'magic',
+  authStrategy: countingFactorMethods().find((method) => held?.[method]) ?? 'magic',
   createdAt: now,
   expiresAt: new Date(Date.now() + hours * 60 * 60 * 1000).toISOString(),
 });

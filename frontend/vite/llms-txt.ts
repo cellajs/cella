@@ -27,16 +27,12 @@ type Entry = { slug: string; parent: string | null; meta: PageMeta & { title: st
 const RELATIVE_LINK = /\[([^[\]]*)\]\((\.{1,2}\/[^)\s]+)\)/g;
 const PAGE_LINK = /\]\((\/docs\/page\/[^)#\s]+)(#[^)\s]*)?\)/g;
 
-/**
- * `llms.txt` (https://llmstxt.org) and a Markdown copy of every docs page at `docs/page/<slug>.md`, keyed by file name.
- * The site renders its pages in the browser, so each link points at the page's Markdown copy. The sections follow the
- * sidebar: top-level pages under Docs, one section per page with children, hidden pages under Optional, drafts left out.
- */
+/** Builds `llms.txt` (llmstxt.org) and a Markdown copy of every docs page except drafts, keyed by file name. */
 export function llmsFiles(pages: LlmsPage[], options: LlmsOptions): Map<string, string> {
   const site = options.siteUrl.replace(/\/+$/, '');
   const markdownUrl = (route: string) => `${site}${route}.md`;
 
-  // Same slugs as `pathToSlug` in modules/page/content.ts: `sync-engine/index.mdx` is `sync-engine`.
+  // Same slugs as `pathToSlug` in modules/page/content.ts.
   const slugOf = (page: LlmsPage) => page.relative.replace(/\.mdx?$/, '').replace(/(^|\/)index$/, '');
   const slugs = new Set(pages.map(slugOf));
   const entries: Entry[] = [];
@@ -50,7 +46,7 @@ export function llmsFiles(pages: LlmsPage[], options: LlmsOptions): Map<string, 
 
   const files = new Map<string, string>();
   for (const { slug, meta, page } of entries) {
-    // Repo docs link each other relatively: point those links at the Markdown copies, or at GitHub. With no repo URL the text stays.
+    // Repo docs link each other relatively: point those links at the Markdown copies or at GitHub.
     const imported = page.imported.map(({ file, source }) =>
       source.replace(RELATIVE_LINK, (match, text: string, url: string) => {
         const link = relativeRepoLink(options, path.dirname(file), url, markdownUrl);

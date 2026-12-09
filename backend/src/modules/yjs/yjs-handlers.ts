@@ -7,7 +7,7 @@ import { yjsRoutes } from '#/modules/yjs/yjs-routes';
 
 const app = new OpenAPIHono<Env>();
 
-/** A Yjs binary from its JSON form: the schema checked the base64url alphabet. */
+/** The route schema already checked the base64url alphabet. */
 const fromBase64url = (value: string) => new Uint8Array(Buffer.from(value, 'base64url'));
 
 const toBase64url = (bytes: Uint8Array) => Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64url');

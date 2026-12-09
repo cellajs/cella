@@ -5,16 +5,14 @@ import { type SecretColumnsIn, withoutSecretColumns } from '#/db/utils/served-co
 import { onBackendModuleRegister } from '#/lib/module';
 import { entityTables, resourceTables, type TrackedModel, type TrackedTable, type TrackedType } from '#/tables';
 
-/** The tracked type an event is about: `task` of `task.updated`. */
 type SubjectOf<E extends TrackedEventType> = E extends `${infer T extends TrackedType}.${string}` ? T : never;
 
-/** A row of `T` as a handler gets it: without its table's secret columns, which no reaction needs. */
+/** A row of `T` as a handler gets it: without its table's secret columns. */
 export type HandedRow<T extends TrackedType> = T extends TrackedType ? Omit<TrackedModel<T>, SecretColumnsIn<TrackedTable<T>>> : never;
 
 /**
- * The batched rows an event is about: `before`/`after` index-aligned for updates, `before` alone for deletes. An
- * update also carries `changedFields`, the field names each row's write accepted, aligned with `after`. A
- * server-driven write carries no list, and an update that accepts no field dispatches nothing.
+ * An event's batched rows: `before` and `after` index-aligned for updates, `before` alone for deletes.
+ * `changedFields` names the fields each update accepted, aligned with `after`; a server-driven write sends none.
  */
 export interface MutationPayload<E extends TrackedEventType = TrackedEventType> {
   before?: HandedRow<SubjectOf<E>>[];
@@ -37,7 +35,6 @@ onBackendModuleRegister((module) => {
 
 let trackedTables: Map<string, Table> | undefined;
 
-/** The table of the tracked type `event` is about. */
 const tableOf = (event: TrackedEventType): Table => {
   trackedTables ??= new Map(Object.entries({ ...entityTables, ...resourceTables }));
   const table = trackedTables.get(event.slice(0, event.indexOf('.')));
@@ -46,10 +43,8 @@ const tableOf = (event: TrackedEventType): Table => {
 };
 
 /**
- * Awaits handlers in registration order, rejecting on the first error. Pass a transactional ctx to join the write. A
- * channel's `.updated` is dispatched inside the write's transaction, opened by `tenantContext` with `includeDeleted`: a
- * handler that rewrites the channel's rows reaches soft-deleted ones and commits or rolls back with the write. Each
- * row reaches the handlers without its table's secret columns, a share code among them.
+ * Awaits handlers in registration order and rejects on the first error; a transactional ctx joins the write.
+ * A channel's `.updated` runs in the write's `includeDeleted` transaction: a handler reaches soft-deleted rows too.
  */
 export async function dispatchMutation<E extends TrackedEventType>(ctx: ActorContext, event: E, payload: MutationPayload<E> = {}): Promise<void> {
   const eventHandlers = handlers.get(event);

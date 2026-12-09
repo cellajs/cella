@@ -5,15 +5,13 @@ import { loadRootEnv } from 'shared/service/worker-env';
 import { parseEnv } from 'shared/utils/parse-env';
 import { z } from 'zod';
 
-// The app's cookie secret; absent in CI.
+// Loads the app's cookie secret, which is absent in CI.
 loadRootEnv(import.meta.url);
 
-/** Bench's variables, from the shell or the repo's `.env`. */
 const envSchema = z.object({
   YJS_DOCS: z.coerce.number().default(20),
   YJS_TYPERS: z.coerce.number().default(3),
   YJS_DURATION_S: z.coerce.number().default(120),
-  // Keystroke spacing in milliseconds, `min-max` with both halves.
   YJS_KEYSTROKE_MS: z
     .string()
     .regex(/^\d+-\d+$/, 'YJS_KEYSTROKE_MS is a range in milliseconds, such as 200-300')
@@ -39,7 +37,6 @@ const envSchema = z.object({
   CATCHUP_CLIENTS: z.coerce.number().int().positive().default(100),
   CATCHUP_EDITS: z.coerce.number().int().positive().default(100),
   CATCHUP_MODE: z.enum(['immediate', 'spread']).default('immediate'),
-  // Queue sizes of `offline-replay`, comma-separated.
   REPLAY_SIZES: z
     .string()
     .regex(/^\d+(,\d+)*$/, 'REPLAY_SIZES lists queue sizes, such as 100,500,1000')
@@ -54,8 +51,7 @@ const envSchema = z.object({
 // biome-ignore lint/style/noProcessEnv: bench reads its environment here, once.
 const env = parseEnv(envSchema, process.env);
 
-/** Derived from `appConfig.services` so bench follows the app's port offset. Dev-only, local stack. */
-// Measures the backend port directly: the Vite proxy serializes requests and resets connections. The configured mount path is preserved so API routes resolve.
+// Targets the backend port directly: the Vite proxy serializes requests and resets connections.
 const backendMountPath = new URL(appConfig.backendUrl).pathname.replace(/\/$/, '');
 export const BACKEND_PORT = appConfig.services.backend.port;
 export const BASE_URL = `http://localhost:${BACKEND_PORT}${backendMountPath}`;
@@ -68,17 +64,17 @@ export const YJS_PORT = appConfig.services.yjs.port;
 export const YJS_URL = `ws://localhost:${YJS_PORT}`;
 export const YJS_HEALTH_URL = `http://localhost:${YJS_PORT}/health?depth=full`;
 
-/** Shape of the `yjs-typing` scenario: documents, typing clients per document, typing time and keystroke spacing. */
+/** Shape of the `yjs-typing` scenario; `typers` counts typing clients per document. */
 export const YJS_TYPING = {
   docs: env.YJS_DOCS,
   typers: env.YJS_TYPERS,
   durationS: env.YJS_DURATION_S,
   keystrokeMs: env.YJS_KEYSTROKE_MS,
-  /** Users on the app's SSE stream, as non-editing viewers; defaults to one per document. */
+  /** Non-editing viewers on the app's SSE stream; one per document when unset. */
   sseViewers: env.YJS_SSE_VIEWERS,
   /** Seconds over which documents start typing; 0 starts them together, which lines up their compaction deadlines. */
   staggerS: env.YJS_STAGGER_S,
-  /** First bench attachment to edit: a second run on one stack takes fresh documents with an offset past the first run's. */
+  /** First bench attachment to edit: a rerun on one stack takes fresh documents past the previous run's. */
   docOffset: env.YJS_DOC_OFFSET,
 };
 
@@ -90,10 +86,10 @@ export const COOKIE_SECRET = env.COOKIE_SECRET;
 /** Keys the seeded session hashes like the app does; read from the repo's `.env`. */
 export const DATA_HASH_SECRET = env.DATA_HASH_SECRET;
 
-/** Shape of `sse-fanout`: how long a subscriber stays connected, and whether it fetches in its spread slot or at once. */
+/** Shape of `sse-fanout`: how long a subscriber stays connected and whether it fetches at once or in its slot. */
 export const SSE_FANOUT = { holdMs: env.SSE_HOLD_MS, syncMode: env.SSE_SYNC_MODE };
 
-/** Shape of `edit-propagation` and its busy variant: measured edits after warmups, the pause between probes at rest, and the busy variant's background rate. */
+/** Shape of `edit-propagation` and its busy variant; `edits` are measured after the `warmups`. */
 export const PROPAGATION = {
   edits: env.PROPAGATION_EDITS,
   warmups: env.PROPAGATION_WARMUPS,
@@ -101,14 +97,14 @@ export const PROPAGATION = {
   gapMs: env.PROPAGATION_GAP_MS,
 };
 
-/** Shape of `reconnect-catchup`: clients that drop their streams together, edits made while they are away, how they read the gap. */
+/** Shape of `reconnect-catchup`: clients that drop their streams together and the edits made while they are away. */
 export const CATCHUP = { clients: env.CATCHUP_CLIENTS, edits: env.CATCHUP_EDITS, mode: env.CATCHUP_MODE };
 
 /** Shape of `offline-replay`: the queue sizes it replays, one after another. */
 export const REPLAY = { sizes: env.REPLAY_SIZES };
 
-/** Shape of `full-list-read`: rows of the large-list organization (a seed size, re-seed after a change) and cold reads per run. */
+/** Shape of `full-list-read`; changing `rows` needs a re-seed, and `reads` counts cold reads per run. */
 export const LIST = { rows: env.LIST_ROWS, reads: env.LIST_READS };
 
-// Admin (superuser) connection: bench seeds bypass RLS via `session_replication_role`.
+// Superuser connection: seeds bypass RLS, and cleanup sets `session_replication_role` to skip FK triggers.
 export const DB_URL = env.DATABASE_ADMIN_URL;

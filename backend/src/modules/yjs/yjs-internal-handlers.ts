@@ -6,17 +6,10 @@ import { materializeDescriptionOp } from '#/modules/yjs/operations/materialize-d
 import { yjsMaterializeBodySchema } from '#/modules/yjs/yjs-schema';
 import { safeEqual } from '#/utils/safe-equal';
 
-/**
- * The Yjs relay's routes, mounted on the internal listener only (lib/listeners.ts): the public API has no path to
- * them. Every call carries the relay's own secret, which authenticates the relay and signs nothing.
- */
+/** The Yjs relay's routes, mounted on the internal listener only: the public API has no path to them. */
 const app = new Hono<Env>();
 
-/**
- * Persists a compacted collaborative document to its entity. Refusals are `AppError`s as on every route, and the relay
- * reads the status: 410, the entity is gone; 409, the window lacks an outside write. A document too large (413) or
- * nested too deep (400 `nested_too_deep`) is one the entity never takes as it stands.
- */
+/** Persists a compacted document to its entity; a 413 or 400 `nested_too_deep` refuses it until its content changes. */
 app.post('/materialize', async (ctx) => {
   const secret = ctx.req.header('x-yjs-relay-secret');
   if (!secret || !safeEqual(secret, serviceSecret('YJS_RELAY_SECRET'))) {

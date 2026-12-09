@@ -8,10 +8,7 @@ import { log } from '#/utils/logger';
 import { displayNameFromEmail, slugFromEmail } from '#/utils/slug';
 
 /**
- * The account a sign-up link signs in to, settled in the transaction that redeems it: the account that holds the
- * address by now, or a new one. The click proves the inbox, so a new account starts with its address verified via
- * `magic` and claims the invitations waiting for it. Registration is checked again, since it may have closed, or the
- * invitation that allowed the sign-up may have gone, after the link went out.
+ * Finds or creates the account a sign-up link signs in to, inside the transaction that redeems the link.
  * @throws AppError 403 `sign_up_restricted` when the address may not sign up at the click.
  */
 export const claimMagicLinkHolder = async (tx: Tx, token: TokenRecord): Promise<string> => {

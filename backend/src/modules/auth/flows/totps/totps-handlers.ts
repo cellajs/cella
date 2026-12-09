@@ -16,7 +16,6 @@ import { authTotpsRoutes } from '#/modules/auth/flows/totps/totps-routes';
 import { encodeBase32 } from '#/utils/base32';
 import { TimeSpan } from '#/utils/time-span';
 
-/** How long a TOTP setup waits for its first code: the pending secret's cookie lives that long. */
 const totpSetupLifetime = new TimeSpan(5, 'm');
 
 const app = new OpenAPIHono<Env>();
@@ -48,15 +47,14 @@ app.openapi(authTotpsRoutes.createTotp, async (ctx) => {
   const pendingSecret = getAuthCookie(ctx, 'totp-challenge');
   if (!pendingSecret) throw new AppError(400, 'invalid_credentials', 'warn');
 
-  // The confirming code's step is stored with the secret, so the same code cannot also answer a second factor.
+  // The confirming code's step is stored with the secret: the same code cannot also answer a second factor.
   const lastUsedStep = await verifyTotp({ user, code, pendingSecret });
   const inserted = await insertTotp(ctx, { userId: user.id, secret: pendingSecret, lastUsedStep });
   if (!inserted) throw new AppError(409, 'resource_already_exists', 'warn');
 
-  // Clean up the challenge cookie to prevent reuse
   deleteAuthCookie(ctx, 'totp-challenge');
 
-  // The confirming code proved the new authenticator on this session, which steps the session up with it.
+  // The confirming code is a TOTP proof on this session, which steps the session up.
   await stampStepUp(ctx, 'totp');
   sendAccountSecurityEmail(user, 'totp-added');
   await recordSecurityEvent('auth.factor_added', { outcome: 'success', subject: { entityType: 'user', id: user.id }, details: { factor: 'totp' } });
@@ -67,7 +65,7 @@ app.openapi(authTotpsRoutes.createTotp, async (ctx) => {
 app.openapi(authTotpsRoutes.deleteTotp, async (ctx) => {
   const user = ctx.var.user;
 
-  // The delete rolls back when MFA is on: it keeps the authenticator app until MFA is turned off.
+  // With MFA on, the delete rolls back: the authenticator app stays until MFA is turned off.
   const deleted = await mfaFactorRules.removeFactor(user.id, (txCtx) => deleteTotp(txCtx, { userId: user.id }));
 
   // Without an authenticator app the answer is 204 as well, but only a deletion mails the user.

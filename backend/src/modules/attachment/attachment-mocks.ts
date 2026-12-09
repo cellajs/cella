@@ -53,7 +53,7 @@ export const mockPaginatedAttachmentsResponse = (count = 2) => mockPaginated(moc
 
 export const mockBatchAttachmentsResponse = (count = 2) => mockBatchResponse(mockAttachmentResponse, count);
 
-/** One signed download URL as `presignAttachmentUrls` returns it. The signature is truncated, and the ungenerated variant resolves to the original key. */
+/** One signed URL; the `thumbnail` variant is not generated and resolves to the original key. */
 const mockPresignedUrlItem = (key = 'attachment:default') => {
   const attachment = mockAttachment(key);
   return {
@@ -65,13 +65,13 @@ const mockPresignedUrlItem = (key = 'attachment:default') => {
 
 export const mockPresignedUrlsResponse = (count = 2) => mockBatchResponse(mockPresignedUrlItem, count);
 
-// Request bodies of the routes an API key or access token can call, built from the attachment mock so ids agree.
+// Request bodies build on the attachment mock to keep their ids in agreement.
 
 export const mockCreateAttachmentsBody = () =>
   withFakerSeed('attachment:create-body', () => {
     const attachment = mockAttachment();
     const { id, name, filename, contentType, size, keys } = attachment;
-    // Where the hierarchy homes attachments below the organization, the body names that channel (the deepest home).
+    // Where the hierarchy homes attachments below the organization, the body names the deepest home channel.
     const home = hierarchy.possibleHomeChannels('attachment').find((type) => type !== 'organization');
     const placement = home ? { [entityIdColumnKey(home)]: attachment[entityIdColumnKey(home) as keyof AttachmentModel] } : {};
     return [{ id, name, filename, contentType, size, keys, ...placement, stx: mockStx() }];

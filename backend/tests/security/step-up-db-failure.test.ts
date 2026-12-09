@@ -6,7 +6,7 @@ import { createAppClient } from '../test-client';
 import { clearSecurityTestData } from './helpers';
 import { insertStaleSession } from './session-helpers';
 
-/** The error the next TOTP check throws, as the database driver would; null checks the code as usual. */
+/** The error the next TOTP check throws; null checks the code as usual. */
 const nextCheck = vi.hoisted(() => ({ failure: null as Error | null }));
 
 vi.mock('#/modules/auth/flows/totps/operations/verify-totp', async (importOriginal) => {
@@ -21,16 +21,13 @@ vi.mock('#/modules/auth/flows/totps/operations/verify-totp', async (importOrigin
   };
 });
 
-/** What the pool throws when it hands out no connection in time, and a deadlock as the driver reports it. */
+/** The pool's error when no connection frees up in time, and the driver's deadlock error. */
 const failures = [
   { name: 'an exhausted pool', error: () => new Error('timeout exceeded when trying to connect'), status: 503, type: 'service_unavailable' },
   { name: 'a deadlock', error: () => Object.assign(new Error('deadlock detected'), { code: '40P01' }), status: 409, type: 'write_conflict' },
 ];
 
-/**
- * A proof the server could not check is not a wrong proof: when the database fails while a second factor is checked,
- * step-up answers with the failure's own status, which tells the client to retry, never `invalid_credentials`.
- */
+/** A database failure in a second-factor check answers a retryable status, never `invalid_credentials`. */
 describe('a database failure while a second factor is checked', async () => {
   const call = await createAppClient();
 

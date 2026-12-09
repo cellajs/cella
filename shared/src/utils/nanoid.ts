@@ -1,6 +1,5 @@
 import { customAlphabet } from 'nanoid';
 
-/** The 36 lowercase letters and digits of every nanoid id. */
 const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
 /** 24 characters by default. */

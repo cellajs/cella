@@ -22,9 +22,7 @@ type UpdatableTable = PgTable & Record<'id' | 'tenantId' | 'organizationId' | 'u
 type ProductWrite = { entityType: ProductEntityType; table: UpdatableTable; entity: EntityModel<ProductEntityType> };
 
 /**
- * Writes `ops` to a product row the caller holds locked, through the product's update path: one server HLC, the write's
- * stamps, `<type>.updated` with the fields it changed. `columns` go beside them, outside the field clock. Nothing when
- * `ops` leave the row as stored.
+ * Writes `ops` to a product row the caller holds locked; `columns` go beside `ops`, outside the field clock.
  * @returns The row as written, or as stored when nothing changed, and whether it wrote.
  * @throws AppError 404 when the row left the request scope; 412 when a write landed after the precondition check.
  */
@@ -58,13 +56,10 @@ export async function writeServerUpdate(
   return { row: after, written: true };
 }
 
-/** A move's body: the destination's home id, under the name a create item gives it (`placementFieldsSchema`), and its `stx`. */
+/** The destination's home id, under the key a create item uses (`placementFieldsSchema`), and the move's `stx`. */
 type MoveInput = { stx: StxBase } & Record<string, unknown>;
 
-/**
- * App values a move writes beside the ancestor columns, from the row as stored and its new columns: a relation that
- * names a row of the old home. The ancestor columns win over a value of the same name.
- */
+/** App values a move writes beside the ancestor columns; on a shared name the ancestor column wins. */
 type MoveValues = (
   txCtx: OrgContext,
   row: EntityModel<ProductEntityType>,
@@ -72,13 +67,13 @@ type MoveValues = (
 ) => Promise<Record<string, unknown>>;
 
 /**
- * Moves a product row the caller may update to the home `input` names, for the `~move` custom method of an app product
- * whose rows change channel. The destination is decided as a create there (`resolvePlacement`), and the write changes
- * the ancestor columns and the values `moveValues` returns, under one server timestamp: a replayed move lands whole.
+ * Moves a product row the caller may update and may create at the home `input` names.
+ * A move writes all its columns under one server timestamp: a replayed move applies whole.
  * @returns The row as the move left it, or as stored when it names the home the row has.
- * @throws AppError 404 for a row or a destination the caller cannot read; 403 for a row they may not update, or a
- * destination they may not create it in (a bound row, which lives where its host does, among them); 400 for a
- * destination `validatePlacement` refuses; 412 when a write landed after the precondition check.
+ * @throws AppError 404 for a row or a destination the caller cannot read.
+ * @throws AppError 403 for a row the caller may not update or may not create at the destination, a bound row included.
+ * @throws AppError 400 for a destination `validatePlacement` refuses.
+ * @throws AppError 412 when a write landed after the precondition check.
  * @public
  */
 export async function moveProductOp(ctx: OrgContext, entityType: ProductEntityType, id: string, input: MoveInput, moveValues?: MoveValues) {

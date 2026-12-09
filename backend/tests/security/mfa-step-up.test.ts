@@ -14,17 +14,12 @@ import { insertStaleSession, insertSteppedUpSession } from './session-helpers';
 const mfaRequiredOf = async (userId: string) =>
   (await db.select({ mfaRequired: usersTable.mfaRequired }).from(usersTable).where(eq(usersTable.id, userId)))[0]?.mfaRequired;
 
-/**
- * Turning MFA on or off changes how the account is protected, so a session alone must never be enough: the session
- * steps up with a second factor first. A stolen session could otherwise switch MFA off, or switch it on with a factor
- * the owner does not hold.
- */
+/** Toggling MFA needs a stepped-up session: a stolen session alone must not switch MFA off or on. */
 describe('MFA toggle step-up', async () => {
   const call = await createAppClient();
 
   afterEach(async () => await clearSecurityTestData());
 
-  /** A TOTP holder with a session that stepped up `via` a factor; `steppedUp: false` gives a stale session alone. */
   async function totpUserWithSession(mfaRequired: boolean, { withPasskey = true, steppedUp = true, via = 'totp' as StepUpProof } = {}) {
     const user = await createTotpUser(`mfa-${nanoid(8)}@security-test.com`);
     if (!mfaRequired) await db.update(usersTable).set({ mfaRequired: false }).where(eq(usersTable.id, user.id));
@@ -51,13 +46,13 @@ describe('MFA toggle step-up', async () => {
     const { user, headers } = await totpUserWithSession(true);
     const disabledMails = () => mailsTo(user.email).filter(({ statics }) => statics.type === 'mfa-disabled');
 
-    // A second request finds MFA off already: it answers as the first did, and the owner hears of one change.
+    // The second request finds MFA already off and answers 200 too; only the first sends a mail.
     expect((await call(toggleMfa, { body: { mfaRequired: false }, headers })).response.status).toBe(200);
     expect((await call(toggleMfa, { body: { mfaRequired: false }, headers })).response.status).toBe(200);
     expect(disabledMails()).toHaveLength(1);
   });
 
-  // MFA keeps two factors so a lost one can be replaced: removing either while MFA is on would switch it off unasked.
+  // MFA keeps two factors to replace a lost factor: deleting either while MFA is on would switch MFA off unasked.
   it('must not turn MFA off by deleting the authenticator app via deleteTotp', async () => {
     const { user, headers } = await totpUserWithSession(true);
     const { error, response } = await call(deleteTotp, { headers });
@@ -94,7 +89,7 @@ describe('MFA toggle step-up', async () => {
     expect(enabled.response.status).toBe(200);
     expect(await mfaRequiredOf(on.user.id)).toBe(true);
 
-    // Stepped up with the passkey: a step-up counts while its factor is held, and the authenticator app goes first.
+    // A step-up counts while its factor is held: with a passkey step-up, delete the authenticator app first.
     const off = await totpUserWithSession(false, { via: 'passkey' });
     expect((await call(deleteTotp, { headers: off.headers })).response.status).toBe(204);
     expect((await call(deletePasskey, { path: { passkeyId: off.passkey!.id }, headers: off.headers })).response.status).toBe(204);

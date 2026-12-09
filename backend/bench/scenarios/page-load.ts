@@ -1,10 +1,7 @@
 import { defineScenario } from '@cellajs/cli/bench';
 import { benchUser, ORG_PATH } from '../bench-user';
 
-/**
- * How the read path holds when every visitor also reads data: the attachment page is a product read in an RLS
- * transaction. Each VU loads the page 15 times. Steps up 10 → 15 → 20 arrivals/s (~1200 req/s peak).
- */
+/** Measures the read path when every visitor also lists attachments, a product read in an RLS transaction. */
 export default defineScenario({
   description: 'what a tab fetches when it opens an organization',
   phases: [

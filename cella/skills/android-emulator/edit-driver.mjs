@@ -1,5 +1,6 @@
-// Edits text on real Android Chrome and reports anything left pinned over the page while the editor has focus. See SKILL.md for the options.
-// Run from the repo root, after emulator.sh start. Exits 1 when something floats while editing, or when the editor never took focus.
+// Edits text on real Android Chrome and reports anything left pinned over the page while the editor has focus.
+// Run from the repo root after emulator.sh start.
+// Exits 1 when something floats while editing, the editor never takes focus, or it keeps focus after leaving.
 import { execSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -42,7 +43,7 @@ const [, screenHeight] = /(\d+)x(\d+)/.exec(adb('shell wm size').toString()).sli
 const finger = (part) => Math.round(screenHeight * part);
 const swipe = (from, to) => adb(`shell input swipe 540 ${finger(from)} 540 ${finger(to)} 350`);
 
-// Where the page starts on the physical screen: a real tap, read back. It needs a viewport meta, or the page runs at 980px wide.
+// A real tap, read back, locates the page on the physical screen; without a viewport meta the page runs 980px wide.
 await page.goto('about:blank');
 await page.setContent('<meta name="viewport" content="width=device-width,initial-scale=1"><body style="height:100vh;margin:0">');
 await sleep(800);
@@ -75,7 +76,7 @@ const scan = (ignore) => {
   const shows = (element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
   const isOpaque = (color) => !/^(transparent|rgba\(.*, 0\)|rgba\(0, 0, 0, 0\))$/.test(color) && !color.endsWith(' / 0)');
 
-  // A bar can stay in place with its content slid out of view, so what counts is painted content inside the bar's own box
+  // A bar can stay in place with its content slid out of view: only painted content inside the bar's box counts
   const painted = (bar) => {
     const box = bar.getBoundingClientRect();
     return [bar, ...bar.querySelectorAll('*')].some((node) => {

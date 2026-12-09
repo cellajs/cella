@@ -39,7 +39,7 @@ describe('points-cache', () => {
     });
 
     it('should handle bulk costs correctly', () => {
-      // Budget = 100, threshold = 80. Cost = 10 per request.
+      // Budget = 100, threshold = 80.
       for (let i = 0; i < 7; i++) {
         expect(tryFastConsume('tenant:user1', 10, 100, hourMs)).toBe('allow');
       }
@@ -47,7 +47,6 @@ describe('points-cache', () => {
     });
 
     it('should track keys independently', () => {
-      // Fill user1 near threshold
       for (let i = 0; i < 799; i++) {
         tryFastConsume('tenant:user1', 1, 1000, hourMs);
       }
@@ -63,7 +62,6 @@ describe('points-cache', () => {
       }
       expect(tryFastConsume('tenant:user1', 1, 1000, hourMs)).toBe('check-db');
 
-      // Advance past the 1-hour window
       vi.advanceTimersByTime(60 * 60 * 1000 + 1);
 
       expect(tryFastConsume('tenant:user1', 1, 1000, hourMs)).toBe('allow');
@@ -77,9 +75,7 @@ describe('points-cache', () => {
       for (let i = 0; i < 10; i++) {
         tryFastConsume('tenant:user1', 1, 1000, hourMs);
       }
-      // All 10 allowed requests were never written to the DB, so they are debt.
       expect(takeDebt('tenant:user1')).toBe(10);
-      // Claimed debt is marked flushed; a second claim has nothing left.
       expect(takeDebt('tenant:user1')).toBe(0);
     });
 
@@ -98,13 +94,13 @@ describe('points-cache', () => {
     it('should leave the unflushed points of an ended window out of the next one', () => {
       vi.useFakeTimers();
 
-      // Budget 50: 39 points stay in process, under the threshold of 40; the last write keeps the entry cached past the hour
+      // 39 points stay in process, under the threshold of 40; the last write keeps the entry cached past the hour.
       tryFastConsume('tenant:user1', 1, 50, hourMs);
       vi.advanceTimersByTime(30 * 60 * 1000);
       for (let i = 0; i < 38; i++) tryFastConsume('tenant:user1', 1, 50, hourMs);
       vi.advanceTimersByTime(30 * 60 * 1000);
 
-      // The next hour opens with a request of the whole budget: it goes to the database carrying no points of the last hour
+      // The next hour's first request carries no unflushed points of the last hour to the database.
       expect(tryFastConsume('tenant:user1', 50, 50, hourMs)).toBe('check-db');
       expect(takeDebt('tenant:user1')).toBe(0);
 
@@ -118,16 +114,15 @@ describe('points-cache', () => {
         tryFastConsume('tenant:user1', 1, 1000, hourMs);
       }
 
-      // DB path settled everything: count now includes our debt (and other processes).
+      // The database count includes this process's debt and other processes' counts.
       adoptDbCount('tenant:user1', 900, hourMs, hourMs);
 
       expect(takeDebt('tenant:user1')).toBe(0);
-      // The local counter now reflects the DB, so the next request is over threshold
       expect(tryFastConsume('tenant:user1', 1, 1000, hourMs)).toBe('check-db');
     });
 
     it('should never lose local consumes to a DB undercount', () => {
-      // Fast-path debt must reach the database before local state syncs from it, or an undercount reopens the fast path
+      // Debt must reach the database before the cache adopts its count, or an undercount reopens the fast path.
       for (let i = 0; i < 799; i++) {
         tryFastConsume('tenant:user1', 1, 1000, hourMs);
       }

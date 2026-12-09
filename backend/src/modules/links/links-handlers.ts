@@ -11,15 +11,11 @@ import { sharedRowPage, shareNotFoundPage } from '#/modules/links/link-preview-p
 import { findSharedRow } from '#/modules/links/links-queries';
 import { linkRoutes } from '#/modules/links/links-routes';
 
-/** Whether a share link's label names the row: absent, or its type's letter and its number. It grants nothing. */
+/** Whether a share link's label names the row; the label opens nothing. */
 const labelNames = (entityType: ProductEntityType, row: Record<string, unknown>, key: string | undefined) =>
   key === undefined || key === `${productLinkLetter(entityType)}${row.number}`;
 
-/**
- * The page of a share link: the unfurl of the row its code opens, which sends a browser on to the share's app page.
- * Every refusal answers `shareNotFoundPage` after the same reads, save a code no row holds and a tenant that serves no
- * public read, which skip the row's read. A code of another length is one no row holds.
- */
+/** Refusals make the same reads, except that an unknown code or a tenant with no public read skips the row read. */
 const sharePage = async (ctx: Context<Env>, code: string, key?: string) => {
   const access = presentShareCode(ctx, code);
   const shared = await findSharedRow(ctx, code);

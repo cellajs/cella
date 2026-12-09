@@ -7,10 +7,10 @@ import type { Env } from '#/core/context';
 import { resourceErrorTexts } from '#/core/error';
 import { toClientError } from '#/lib/error';
 
-/** Any HTTPS page, plain HTTP ones too in development and test: who may frame a page that holds nothing but text. */
+/** Who may frame a page of text only: any HTTPS page, also plain HTTP in development and test. */
 export const anyFrameAncestor = appConfig.mode === 'development' || appConfig.mode === 'test' ? 'https: http:' : 'https:';
 
-// The page's one style, admitted by its hash: in a launch frame it reads as text of the app around it, not as a bare document.
+// In a launch frame this style makes the page read as text of the surrounding app, not as a bare document.
 const pageStyle =
   'body{font:14px/1.5 system-ui,sans-serif;margin:1.5rem}h1{font-size:1.125rem;font-weight:600;margin:0 0 .5rem}button{font:inherit;padding:.25rem .75rem}';
 const pageStyleSrc = `'sha256-${createHash('sha256').update(pageStyle).digest('base64')}'`;
@@ -21,16 +21,14 @@ interface ProtocolPageOpts {
   script?: string;
   /** Who may frame the page: a `frame-ancestors` source list. */
   frameAncestors: string;
-  /** Where its form may post, a redirect after the post included: a `form-action` source list. */
+  /** Where the page's form may post, a redirect after the post included: a `form-action` source list. */
   formAction?: string;
   status?: ContentfulStatusCode;
 }
 
 /**
- * A page a protocol step answers a browser with, outside the frontend: an LTI registration's end, a launch's login and
- * launch pages, a refusal. Its CSP admits nothing but its one style, its one inline script and the framing and form
- * posts it names; it sends no referrer, as its address may hold a hint or a launch record, and is never stored. With its
- * own `frame-ancestors` it sends no X-Frame-Options (`app.ts`).
+ * A page a protocol step answers a browser with, outside the frontend.
+ * It is never stored. It sends no referrer: its address may hold a hint or a launch record.
  */
 export const protocolPage = (ctx: Context<Env>, { body, script, frameAncestors, formAction = "'none'", status = 200 }: ProtocolPageOpts) => {
   const scriptSrc = script ? `'sha256-${createHash('sha256').update(script).digest('base64')}'` : "'none'";
@@ -57,17 +55,14 @@ export const protocolPage = (ctx: Context<Env>, { body, script, frameAncestors, 
   );
 };
 
-/**
- * What a page shows of a refused protocol step: the error's translated title and text, naming the entity type the
- * error is about as the frontend names it (`resourceErrorTexts`), and its status.
- */
+/** Title, text and status a page shows for a refused protocol step, naming the entity type as the frontend does. */
 export const refusalOf = (ctx: Context<Env>, err: unknown) => {
   const refusal = toClientError(err, { path: ctx.req.path, method: ctx.req.method }, { exposeServerMessage: false });
   const resourceTexts = resourceErrorTexts(refusal.type, refusal.entityType);
   return { title: resourceTexts?.title ?? refusal.title, text: resourceTexts?.text ?? refusal.detail, status: refusal.status };
 };
 
-/** A refused protocol step: the error's title and text (`refusalOf`), on a page with no script and no form. */
+/** A page with no script and no form that shows a refused protocol step's title and text. */
 export const refusalPage = (ctx: Context<Env>, err: unknown, frameAncestors: string) => {
   const { title, text, status } = refusalOf(ctx, err);
   return protocolPage(ctx, { body: html`<h1>${title}</h1><p>${text}</p>`, frameAncestors, status });

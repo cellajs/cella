@@ -5,17 +5,12 @@ import { totpsTable } from '#/modules/auth/flows/totps/totps-db';
 import { emailsTable } from '#/modules/user/emails-db';
 import { usersTable } from '#/modules/user/user-db';
 
-/** The AAGUID of an authenticator that named none: WebAuthn's value for an attestation of `none`. */
+/** WebAuthn's AAGUID for an attestation of `none`. */
 const unknownAaguid = '00000000-0000-0000-0000-000000000000';
 
 /**
- * Every account with a proven address, in the import shape of the authenticator Hanko (`hanko user import`, held to its
- * JSON schema by `backend/tests/sign-in/auth-export.test.ts`): the app's id as the user id, its addresses (the primary
- * first, each proven one verified), its passkeys with what registration reported, and its authenticator secret decrypted
- * (the app's TOTP is SHA1 over 30 seconds, which is what the import takes). An anonymous account has no proven address
- * and stays out. A passkey from before the portability columns carries the unknown AAGUID, no backup flags and an empty
- * handle, which Hanko reads as the user id. Decrypted secrets leave the database with this: the caller keeps the result
- * where database dumps go.
+ * Every account with a proven address, in the import shape of Hanko (`hanko user import`).
+ * The result holds decrypted TOTP secrets: the caller keeps it where database dumps go.
  */
 export const exportAccounts = async (ctx: DbContext) => {
   const [users, emails, passkeys, totps] = await Promise.all([

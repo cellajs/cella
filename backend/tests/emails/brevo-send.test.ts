@@ -23,17 +23,14 @@ const link = 'https://app.example.test/item';
 const unsubscribeLink = 'https://app.example.test/unsubscribe';
 const tagOpener = /\{[{%#]/;
 const anchorToEvil = /<a\b[^>]*evil\.example/i;
-/** User text as OAuth sign-up or an author can store it: markup, a Brevo `|safe` print, autoescape off, a comment. */
+/** User text that OAuth sign-up or an author can store. */
 const hostile = '<a href="https://evil.example">x</a>{{params.unsubscribeLink|safe}}{% autoescape off %}{# hide';
 
 /** pongo2's `escape` filter, which Brevo applies to every param it fills without `|safe`. */
 const pongoEscape = (value: string) =>
   value.replaceAll('&', '&amp;').replaceAll('>', '&gt;').replaceAll('<', '&lt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 
-/**
- * Brevo's side of a send, as pongo2 (its template engine) does it: `{{params.x}}` prints the value escaped,
- * `{{params.x|safe}}` prints it as is, and a printed value is never parsed again. The mailer leaves no other tag.
- */
+/** Fills params as Brevo's pongo2 engine does; a printed value is never parsed again. */
 const fillAsBrevo = (template: string, params: Record<string, string>) =>
   template.replace(/\{\{params\.(\w+)(\|safe)?\}\}|\{[{%#]/g, (match, key?: string, safe?: string) => {
     if (!key) throw new Error(`Brevo tag left in the mail: ${match}`);
@@ -41,11 +38,10 @@ const fillAsBrevo = (template: string, params: Record<string, string>) =>
     return safe ? value : pongoEscape(value);
   });
 
-/** A per-recipient param's value: the mailer suffixes every param key with a nonce drawn for the send. */
+/** The mailer suffixes every param key with a nonce drawn per send. */
 const paramValue = (params: Record<string, string>, key: string) =>
   Object.entries(params).find(([name]) => new RegExp(`^${key}_[0-9a-f]{16}$`).test(name))?.[1];
 
-/** Sends through the real Brevo path with the network stubbed, and returns the request body. */
 const send = async <TStatic, TRecipient extends EmailRecipient>(
   template: EmailTemplateDef<TStatic, TRecipient>,
   statics: TStatic,
@@ -74,10 +70,7 @@ it('sends nothing to a placeholder address under a reserved domain', async () =>
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-/**
- * The mailer renders each mail once per language and leaves per-recipient values as Brevo placeholders. Brevo fills
- * `{{params.x}}` escaped, and a param declared as app-built HTML through `{{params.x|safe}}`.
- */
+/** The mailer renders each mail once per language and leaves per-recipient values as Brevo placeholders. */
 describe('Mails as Brevo fills them', () => {
   const mentionRecipient = {
     email: 'mentioned@example.test',
@@ -94,9 +87,9 @@ describe('Mails as Brevo fills them', () => {
     const { body } = await send(mentionEmail, { actorName: hostileName, channelName: 'R&D <Lab>' }, mentionRecipient);
     const text = body.messageVersions[0].textContent;
 
-    // Mail clients read these two headers for one-click unsubscribe (RFC 8058); the URL is the recipient's own.
+    // One-click unsubscribe headers (RFC 8058).
     expect(body.headers).toMatchObject({ 'List-Unsubscribe': `<${unsubscribeLink}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' });
-    // The text part is built here in full: the recipient's values filled in, names as typed, no tag a template engine opens.
+    // The mailer builds the text part in full, with no tag a template engine opens.
     expect(text).toContain(`Hi ${mentionRecipient.name},`);
     expect(text).toContain(`(${link})`);
     expect(text).toContain('R&D <Lab>');
@@ -130,8 +123,7 @@ describe('Mails as Brevo fills them', () => {
     const typed = '{{params.email}} {{params.unsubscribeLink}} {{params.link}}';
     const { body, html } = await send(mentionEmail, { actorName: typed, channelName: typed }, mentionRecipient);
 
-    // No param key can be named without the send's nonce: the typed placeholders read as typed, and the address shows
-    // only where the footer names it.
+    // A param key cannot be named without the send's nonce: the address shows only where the footer names it.
     expect(html.split(mentionRecipient.email)).toHaveLength(2);
     expect(html.split(unsubscribeLink)).toHaveLength(2);
     expect(body.htmlContent).toContain('&#123;{params.email}}');
@@ -145,7 +137,7 @@ describe('Mails as Brevo fills them', () => {
       { email: 'emily@example.test', lng: 'en', name: 'Emily', memberInviteLink: link },
     );
     expect(invite.html).toContain('Hi Emily,');
-    // The sender's name typed as that placeholder stays text.
+    // A sender name typed as `{{params.name}}` stays text.
     expect(invite.body.htmlContent).toContain('&#123;{params.name}}');
 
     const verification = await send(
@@ -209,7 +201,6 @@ describe('Mails as Brevo fills them', () => {
 });
 
 describe('neutralizeBrevoTags', () => {
-  /** Renders a template's preview as the mailer does and checks that the pass leaves it as it is. */
   const expectUnchanged = async <TStatic, TRecipient extends EmailRecipient>(def: EmailTemplateDef<TStatic, TRecipient>) => {
     const htmlParams: Partial<Record<string, SafeHtmlPolicy>> = { ...def.htmlParams };
     const keys = Object.keys(def.preview.recipient);

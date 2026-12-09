@@ -15,7 +15,7 @@ interface JobsQueueHealth {
   failedLastHour: number;
   /** Age in ms of the oldest job still waiting, null when nothing waits. */
   oldestQueuedAgeMs: number | null;
-  /** Queued jobs the maintainer warns above; pg-boss's default when the queue sets none. */
+  /** Queued jobs the maintainer warns above; 0 when the queue sets none and pg-boss's default applies. */
   warningQueueSize: number | null;
   /** Depth of this queue's dead-letter queue, null when it has none. */
   deadLetterDepth: number | null;
@@ -40,11 +40,7 @@ interface QueueRow extends Record<string, unknown> {
   oldest_queued_on: Date | null;
 }
 
-/**
- * Reads the job store directly, so the API reports it without reaching the jobs worker: live
- * counts per queue (pg-boss's internal queues left out) and the scheduler's last pass. Works for any role with read access to
- * the schema; an absent schema (before the first migrate) reads as not installed.
- */
+/** Reads the job store without the jobs worker; a schema absent before the first migrate reads as not installed. */
 export async function readJobsHealth(): Promise<JobsHealthSnapshot> {
   const schema = sql.raw(jobsSchema);
   const empty: JobsHealthSnapshot = { installed: false, schema: jobsSchema, cronOn: null, cronAgeMs: null, queues: [] };
@@ -97,10 +93,8 @@ export async function readJobsHealth(): Promise<JobsHealthSnapshot> {
 }
 
 /**
- * Grades the store: degraded when nothing schedules (no maintainer up, or none since install),
- * when a queue backs up past its warning size, or when dead letters wait for an operator. Never
- * unhealthy: sweeps and deliveries tolerate minutes of delay, and a cutover must not wait on them.
- * @param expectsCron - Whether any cron job is declared, so an idle store without jobs stays healthy.
+ * Grades the store, never unhealthy: jobs tolerate minutes of delay, and a cutover must not wait on them.
+ * @param expectsCron - Whether any cron job is declared: without one, a stale scheduler does not degrade the store.
  */
 export function mapJobsComponent(snapshot: JobsHealthSnapshot, expectsCron: boolean): HealthComponent {
   if (!snapshot.installed) {

@@ -10,9 +10,8 @@ import { TimeSpan } from '#/utils/time-span';
 
 const alg = 'RS256';
 const encryptionPurpose = 'signing-key';
-/** How long a process verifies with the public keys it read before it reads them again. */
 const verifyCacheMs = 5 * 60 * 1000;
-/** How long a key is published before it signs and after it stops: far beyond the verify cache and the one-hour token life. */
+/** A key is published this long before it signs and after it stops: far beyond the verify cache and one-hour tokens. */
 const rotationPeriod = new TimeSpan(30, 'd');
 
 let verifyCache: { at: number; keySet: ReturnType<typeof createLocalJWKSet> } | null = null;
@@ -22,7 +21,7 @@ async function mintKey(db: DbOrTx, status: 'current' | 'next'): Promise<void> {
   const publicJwk = { ...(await exportJWK(publicKey)), alg, use: 'sig' };
   const kid = await calculateJwkThumbprint(publicJwk);
   const privateJwk = { ...(await exportJWK(privateKey)), kid, alg, use: 'sig' };
-  // Two processes booting at once both try; the unique index lets one win and the other keeps that key.
+  // Two processes booting at once both mint: the one-per-status unique index keeps the first key and skips the second.
   const inserted = await db
     .insert(signingKeysTable)
     .values({
@@ -36,7 +35,7 @@ async function mintKey(db: DbOrTx, status: 'current' | 'next'): Promise<void> {
   if (inserted.length > 0) log.info('Signing key minted', { kid, status });
 }
 
-/** Guarantees a `current` and a `next` key exist; the next key is public before it ever signs (LTI §6.4, Canvas's rule). */
+/** Mints a missing `current` or `next` key; `next` is public before it ever signs (LTI §6.4, Canvas's rule). */
 export async function ensureSigningKeys(): Promise<void> {
   const rows = await baseDb.select({ status: signingKeysTable.status }).from(signingKeysTable);
   const have = new Set(rows.map((row) => row.status));
@@ -53,8 +52,7 @@ async function rotationDue(db: DbOrTx): Promise<boolean> {
 }
 
 /**
- * Once `next` is older than the rotation period: drops `previous`, retires `current` to `previous`, promotes `next`
- * and mints a new `next`. Processes that try at once take turns, and each checks again under the lock.
+ * Rotates the keys once `next` is older than the rotation period; concurrent calls rotate once.
  * @returns Whether this call rotated.
  */
 export async function rotateSigningKeys(): Promise<boolean> {
@@ -72,7 +70,7 @@ export async function rotateSigningKeys(): Promise<boolean> {
   return rotated;
 }
 
-/** Private JWKs the authorization server signs with: current first (it signs), then next and previous (published only). */
+/** Private JWKs, `current` first since it signs; `next` and `previous` are only published. */
 export async function loadSigningJwks(): Promise<{ keys: JWK[] }> {
   const rows = await baseDb.select().from(signingKeysTable);
   const order: Record<SigningKeyModel['status'], number> = { current: 0, next: 1, previous: 2 };
@@ -81,8 +79,8 @@ export async function loadSigningJwks(): Promise<{ keys: JWK[] }> {
 }
 
 /**
- * The key that signs now, ready to sign RS256 with, and its `kid`.
- * @throws Error when the keystore holds no current key, which the OAuth worker's boot guarantees.
+ * The first key `loadSigningJwks` lists, imported for RS256, with its `kid`: `current` while one exists.
+ * @throws Error when the keystore is empty; the OAuth service mints keys at boot.
  */
 export async function currentSigningKey() {
   const [current] = (await loadSigningJwks()).keys;
@@ -96,7 +94,6 @@ export async function currentSigningKeyId(): Promise<string | undefined> {
   return key?.id;
 }
 
-/** The public half of a private JWK, keeping its `kid`, `alg` and `use`. */
 function publicHalf({ kid, alg, use, ...key }: JWK): JWK {
   return { ...createPublicKey(createPrivateKey({ key, format: 'jwk' })).export({ format: 'jwk' }), kid, alg, use };
 }
@@ -109,11 +106,7 @@ async function readPublicJwkSet(): Promise<ReturnType<typeof createLocalJWKSet>>
   return keySet;
 }
 
-/**
- * Public keys of every key in the keystore, for in-process verification, each derived from its decrypted private key.
- * A `kid` the cached set lacks reads the keystore again: a key minted since the last read, such as the replacement of a
- * deleted signer, verifies at once.
- */
+/** Public keys for in-process verification; a key minted since the cached read still verifies at once. */
 export async function getPublicJwkSet(): Promise<JWTVerifyGetKey> {
   const cached = verifyCache && Date.now() - verifyCache.at < verifyCacheMs ? verifyCache.keySet : null;
   const keySet = cached ?? (await readPublicJwkSet());

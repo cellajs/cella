@@ -34,13 +34,11 @@ vi.mock('#/modules/auth/flows/oauth/helpers/transform-user-data', () => ({ trans
 
 setTestConfig({ enabledAuthStrategies: ['passkey', 'totp', 'magic', 'oauth'], enabledOAuthProviders: ['github'] });
 
-/** Sets self-registration for the rest of the test. */
 const setSelfRegistration = (open: boolean) => {
   setTestConfig({ selfRegistration: open });
   onTestFinished(() => setTestConfig({ selfRegistration: false }));
 };
 
-/** Writes to `table` that wait for a lock another transaction holds. */
 const waitingWrites = async (table: string) => {
   const { rows } = await adminDb.execute<{ waiting: number }>(
     sql`select count(*)::int as waiting from pg_locks join pg_stat_activity using (pid) where not granted and datname = current_database() and relation = to_regclass(${table})`,
@@ -49,9 +47,8 @@ const waitingWrites = async (table: string) => {
 };
 
 /**
- * Sends `request` while every write to `table` waits on a lock this test holds, as a busy database would hold it; reads
- * go on. Resolves to the status the request answered before its own write got past the lock, or undefined when the
- * answer waited for that write.
+ * Sends `request` while every write to `table` waits on a lock this test holds; reads go on.
+ * @returns The status answered before the request's write passed the lock, or undefined when the answer waited for it.
  */
 async function answerWhileWriteWaits(table: 'tokens' | 'requests', request: () => Response | Promise<Response>) {
   let release = () => {};
@@ -74,7 +71,6 @@ async function answerWhileWriteWaits(table: 'tokens' | 'requests', request: () =
     const sent = Promise.resolve(request()).then((response) => {
       answered = response.status;
     });
-    // The request's work has reached its write.
     await vi.waitFor(async () => expect(await waitingWrites(table)).toBe(1));
     const answeredFirst = answered;
     release();
@@ -88,10 +84,7 @@ async function answerWhileWriteWaits(table: 'tokens' | 'requests', request: () =
 
 afterEach(async () => await clearSecurityTestData());
 
-/**
- * Whether an address has an account is the owner's business. A visitor who types someone's address anywhere on the
- * public pages gets the same answer as for an address nobody holds.
- */
+/** A visitor who types someone's address on any public page gets the same answer as for an address nobody holds. */
 describe('Account enumeration', async () => {
   const { baseApp: app } = await import('#/routes');
 
@@ -103,14 +96,13 @@ describe('Account enumeration', async () => {
       body: JSON.stringify(body),
     });
 
-  /** An account holding a passkey, and an address nobody holds. */
   async function accountAndStranger() {
     const account = await createTestUser(`holder-${nanoid(8)}@security-test.com`.toLowerCase());
     await insertPasskey(account);
     return { account, stranger: `nobody-${nanoid(8)}@security-test.com`.toLowerCase() };
   }
 
-  /** The body of a passkey challenge answer, without the challenge itself, which differs every time. */
+  /** The answer without its challenge, which differs every time. */
   const challengeShape = async (res: Response) => {
     const { challenge: _challenge, ...rest } = (await res.json()) as { challenge: string };
     return { status: res.status, ...rest };
@@ -143,13 +135,11 @@ describe('Account enumeration', async () => {
     expect(forAccount.status).toBe(404);
   });
 
-  /** The status and body check-email answers for `email`, from a browser carrying `cookie`. */
   const checkEmail = async (email: string, cookie?: string) => {
     const res = await post('/auth/check-email', { email }, cookie);
     return { status: res.status, body: res.status === 204 ? null : await res.json() };
   };
 
-  /** A browser's device-id cookie, enrolled for `accounts` as a sign-in there would enroll it. */
   const browserOf = async (...accounts: { id: string }[]) => {
     const deviceId = nanoid(24);
     for (const account of accounts) await enrollDevice(account.id, deviceId);
@@ -158,13 +148,11 @@ describe('Account enumeration', async () => {
 
   it('must not learn whether an address has an account via check-email from an unrecognized browser', async () => {
     const { account, stranger } = await accountAndStranger();
-    // The owner signed in on a browser of their own, so the account has a devices row: for that browser only.
+    // The account holder signed in on their own browser: the account has a devices row for that browser only.
     await browserOf(account);
 
-    // A browser without a device id.
     expect(await checkEmail(account.email)).toEqual(await checkEmail(stranger));
 
-    // A browser that signed in, to another account: the prober's own.
     const prober = await createTestUser(`prober-${nanoid(8)}@security-test.com`.toLowerCase());
     const proberBrowser = await browserOf(prober);
     const forAccount = await checkEmail(account.email, proberBrowser);
@@ -194,8 +182,7 @@ describe('Account enumeration', async () => {
     expect(forRepeat).toEqual(forStranger);
     expect(forStranger).toEqual({ status: 204, body: '' });
 
-    // The difference goes to each inbox, after the answer: only the stranger is on the waitlist, confirmed once; the
-    // account holder is told the address already has an account.
+    // The difference reaches only the inboxes, after the answer.
     await waitForMail(() => expect(mailsTo(stranger).map(({ template }) => template)).toEqual([requestResponseEmail]));
     await waitForMail(() => expect(mailsTo(account.email).map(({ template }) => template)).toEqual([accountExistsEmail]));
     const waitlisted = await db
@@ -234,10 +221,7 @@ describe('Account enumeration', async () => {
     ]);
   });
 
-  /**
-   * What a GitHub callback answers for a provider account nobody linked, whose profile asserts `email`: verified by
-   * GitHub, or (an unverified primary) only typed in by whoever holds the provider account.
-   */
+  /** A GitHub callback for an unlinked provider account asserting `email`, verified by GitHub or only typed in. */
   const providerCallback = async (email: string, { kind = 'auth', verified = false, cookie = '' } = {}) => {
     vi.mocked(transformGithubUserData).mockReturnValueOnce({
       id: nanoid(),

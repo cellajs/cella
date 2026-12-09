@@ -18,19 +18,19 @@ interface PageQuery {
   pageToken?: string;
   maxPageSize: number;
   skip: number;
-  /** The fields each row carries; a token outlives a change of it, since it leaves the rows and their order alone. */
+  /** The fields each row carries; changing them keeps a token valid: the rows and their order stay the same. */
   include?: readonly string[];
   afterSeq?: number;
   untilSeq?: number;
 }
 
-/** The rows of a window as an operation reads them, and the total the list holds. */
+/** A window's rows, and the total of the whole list. */
 interface WindowRows<T> {
   items: T[];
   total: number;
 }
 
-/** Rows before a token's position that its page reads again, to find the previous page's last rows when rows before them left the list. */
+/** Rows before a token's position a page rereads, to find the previous page's last rows after earlier rows left. */
 const anchorReach = 10;
 
 /** The last rows of a page whose ids its token keeps. */
@@ -55,10 +55,7 @@ const canonical = (value: unknown): unknown => {
   );
 };
 
-/**
- * The encryption purpose of a list's tokens: a digest of the request path and the other params, so a token decrypts only
- * for the list and the params that issued it. `maxPageSize` and `skip` stay out: they may change between pages.
- */
+/** A token decrypts only for the path and params that issued it; `maxPageSize` and `skip` may change per page. */
 const tokenPurpose = (path: string, params: object) =>
   `page-token:${createHash('sha256')
     .update(path)
@@ -66,13 +63,10 @@ const tokenPurpose = (path: string, params: object) =>
     .update(JSON.stringify(canonical(params)))
     .digest('base64url')}`;
 
-/**
- * A page token seals the position of the next page with AES-256-GCM, so a client can neither read nor forge it
- * (AEP-158). The format is the server's to change: a client sends a token back as it came and reads nothing from it.
- */
+/** A client can neither read nor forge a page token (AEP-158), and its format is the server's to change. */
 const sealPageToken = (position: PagePosition, purpose: string) => encryptData(JSON.stringify(position), purpose);
 
-/** @throws AppError 400 `invalid_page_token` for a token that was altered, or issued for another list or other params. */
+/** @throws AppError 400 `invalid_page_token` for a token altered or issued for another list or other params. */
 const openPageToken = (token: string, purpose: string): PagePosition => {
   try {
     return tokenPayloadSchema.parse(JSON.parse(decryptData(token, purpose)));
@@ -82,13 +76,9 @@ const openPageToken = (token: string, purpose: string): PagePosition => {
 };
 
 /**
- * One page of a list (AEP-158): opens `pageToken`, moves `skip` further, and reads one row more than `maxPageSize` to
- * learn whether more follow, sealing the next position in `nextPageToken` when they do. A page read by token without a
- * skip starts after the last of the previous page's last rows that it finds within `anchorReach` rows before the
- * token's offset, or at the offset when it finds none. Unless it finds all of them there, next to each other and in
- * their order, it sets `positionLost`: rows that left, entered or moved meanwhile may have shifted live rows past it.
- * A range read (`afterSeq` and `untilSeq`) is a sync chunk: it reads from its lower bound and returns no token. Members
- * of the read besides `items` and `total` stay on the page.
+ * One page of a list (AEP-158); a range read (`afterSeq`, `untilSeq`) is a sync chunk and returns no token.
+ * Read by token without a skip, a page sets `positionLost` unless the previous page's last rows sit together in order:
+ * live rows may have been skipped.
  * @param ctx the request, whose path a token is bound to
  * @throws AppError 400 `invalid_page_token`
  * @throws AppError 500 in development and tests for entity rows read through no read builder (`requireReadBuilder`)
@@ -136,7 +126,7 @@ export async function readListPage<T, E extends object = object>(
   };
 }
 
-/** The window of rows a list holds in memory, for a list too small to read from the database page by page. */
+/** A window of a list held in memory, for a list too small to page through in the database. */
 export const windowOf = <T>(rows: T[], { offset, limit }: PageWindow): WindowRows<T> => ({
   items: rows.slice(offset, offset + limit),
   total: rows.length,

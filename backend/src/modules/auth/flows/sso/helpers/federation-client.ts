@@ -10,13 +10,10 @@ import {
 } from '#/modules/auth/flows/oauth/helpers/code-flow';
 import { log } from '#/utils/logger';
 
-/**
- * The claims of one sign-in: the verified id_token claims with the userinfo claims over them, except the identity and
- * the authentication event (`acr`, `auth_time`), which stay the id_token's.
- */
+/** The verified id_token claims with userinfo over them; `sub`, `iss`, `acr` and `auth_time` stay the id_token's. */
 export type SsoClaims = Record<string, unknown> & { sub: string; iss: string };
 
-/** Tests hand in a fetch that serves the federation's documents and endpoints; production uses the global one. */
+/** Tests hand in a `fetch`; production uses the global one. */
 export interface FederationClientOptions {
   fetch?: typeof fetch;
 }
@@ -28,10 +25,7 @@ const requestOptions = (options: FederationClientOptions) => ({
 
 const discovered = new Map<string, Promise<oauth.AuthorizationServer>>();
 
-/**
- * The federation's server metadata from its discovery document, fetched once per process at first use. One object per
- * federation, so oauth4webapi's JWKS cache (keyed on it) applies; forgotten on failure, so the next sign-in rediscovers.
- */
+/** One discovery per federation and process: oauth4webapi keys its JWKS cache on the returned object. */
 const discoverFederation = (federation: Federation, options: FederationClientOptions = {}): Promise<oauth.AuthorizationServer> => {
   const pending = discovered.get(federation.key);
   if (pending) return pending;
@@ -43,21 +37,21 @@ const discoverFederation = (federation: Federation, options: FederationClientOpt
   return discovery;
 };
 
-/** Drops the cached discovery of a federation: after a signature failure, or between tests. */
+/** Drops the cached discovery of a federation. */
 export const forgetFederation = (key: string) => discovered.delete(key);
 
-/** `auth_time` asked as an essential id_token claim (OIDC Core §5.5), which makes it required: an asserted MFA's step-up is dated from it. */
+/** Makes `auth_time` a required id_token claim (OIDC Core §5.5): an asserted MFA's step-up is dated from it. */
 const essentialClaims = JSON.stringify({ id_token: { auth_time: { essential: true } } });
 
 interface AuthorizationUrlInput {
   state: string;
   codeVerifier: string;
   nonce: string;
-  /** The institution's IdP entity ids, comma-separated: one skips the federation's picker, several narrow it. */
+  /** The institution's IdP entity ids, comma-separated: a single id skips the picker, several narrow it. */
   loginHint?: string;
 }
 
-/** The federation's authorization URL for one round trip: code flow, PKCE S256, the nonce the id_token must echo and an essential `auth_time`. */
+/** The federation's authorization URL: PKCE S256, a nonce the id_token must echo and an essential `auth_time`. */
 export const createFederationAuthorizationUrl = async (
   federation: Federation,
   { state, codeVerifier, nonce, loginHint }: AuthorizationUrlInput,
@@ -78,10 +72,7 @@ interface CodeExchangeInput extends AuthorizationResponse {
 }
 
 /**
- * Exchanges the callback's code for the sign-in's claims. The response's `iss` must name the federation, and must be
- * there when its metadata announces the parameter (RFC 9207): the callback is shared, so this tells federations apart.
- * The id_token is verified in full (signature against the federation's keys, issuer, audience, expiry, the nonce this
- * round trip minted), then userinfo is read with the access token: the federation releases most claims there.
+ * Exchanges the code for the sign-in's claims; `iss` must name the federation (RFC 9207): the callback is shared.
  * @throws AppError 401 `invalid_credentials` when the federation refuses the code or the tokens fail verification.
  */
 export const exchangeFederationCode = async (
@@ -108,8 +99,7 @@ export const exchangeFederationCode = async (
       requestOptions(options),
     );
     const tokens = await oauth.processAuthorizationCodeResponse(as, client, response, { requireIdToken: true, expectedNonce: nonce });
-    // The signature check: TLS vouches for the token endpoint, the federation's keys for the token itself. Fetched by
-    // key id, so a rotation past the cached set refetches.
+    // TLS vouches only for the token endpoint: the token itself is checked against the federation's keys.
     await oauth.validateApplicationLevelSignature(as, response, requestOptions(options));
 
     const idClaims = oauth.getValidatedIdTokenClaims(tokens);
@@ -122,7 +112,7 @@ export const exchangeFederationCode = async (
   } catch (error) {
     if (error instanceof AppError) throw error;
     if (isProviderRefusal(error)) {
-      // Stale metadata or keys can fail a valid sign-in: the next one rediscovers.
+      // Stale metadata or keys can fail a valid sign-in: the next sign-in rediscovers.
       forgetFederation(federation.key);
       log.warn('Federation code exchange failed', { strategy: federation.key, error: error.message });
       throw new AppError(401, 'invalid_credentials', 'error', { meta: { strategy: federation.key }, originalError: error });

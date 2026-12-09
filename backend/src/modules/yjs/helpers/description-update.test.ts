@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { descriptionToUpdate, stateToBlocksJson } from './description-update';
 
-/** A seed's state, for tests that need a document's first state and not its generation. */
 const seedState = (description: string | null) =>
   buildYjsSeed({ entityType: 'attachment', entityId: '00000000-0000-7000-8000-000000005eed' }, description).state;
 
@@ -91,7 +90,6 @@ describe('descriptionToUpdate', () => {
   it('must not drop an edit made concurrently in a block the write leaves as it is', () => {
     const two = [paragraph('one', 'Status: draft'), paragraph('two', 'Could you have a look?')];
     const seed = seedState(description(...two));
-    // A client types into the second block; the outside write, diffed against the same state, rewrites the first.
     const typed = descriptionToUpdate(seed, description(two[0], paragraph('two', 'Could you have a look? Again')));
     const written = descriptionToUpdate(seed, description(paragraph('one', 'Status: done'), two[1]));
     expect(texts(merge(seed, typed, written))).toEqual(['Status: done', 'Could you have a look? Again']);

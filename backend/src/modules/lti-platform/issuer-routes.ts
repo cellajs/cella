@@ -14,7 +14,7 @@ import { authorizeLtiLaunchOp } from '#/modules/lti-platform/operations/authoriz
 import { registerLtiToolOp } from '#/modules/lti-platform/operations/register-lti-tool';
 import { runWithLogContext } from '#/utils/logger';
 
-/** A registration error in the shape OpenID Connect Dynamic Client Registration gives it (section 3.3). */
+/** A registration error shaped by OpenID Connect Dynamic Client Registration, section 3.3. */
 const registrationError = (ctx: Context<Env>, status: 400 | 401, error: string, description?: string) => {
   if (status === 401) ctx.header('WWW-Authenticate', `Bearer error="${error}"`);
   return ctx.json({ error, ...(description && { error_description: description }) }, status);
@@ -22,15 +22,12 @@ const registrationError = (ctx: Context<Env>, status: 400 | 401, error: string, 
 
 const bearerToken = (header: string | undefined) => /^Bearer +(\S{1,512})$/i.exec(header ?? '')?.[1];
 
-/** The parameters of a launch's authentication request: the query of a GET, the form of a POST. */
 const authenticationParams = async (ctx: Context<Env>): Promise<Record<string, unknown>> =>
   ctx.req.method === 'POST' ? ctx.req.parseBody().catch(() => ({})) : ctx.req.query();
 
 /**
- * The platform's LTI routes the OAuth worker serves under the issuer, beside the provider: the configuration an LTI
- * tool reads, the registration endpoint it posts to and the launch endpoint it sends the browser to, which reads the
- * app session. Each answers 404 while `has.ltiPlatform` is off. The provider's own dynamic client registration stays
- * off: these routes admit an LTI tool only with a registration token.
+ * The platform's LTI routes under the issuer, beside the provider; each answers 404 while `has.ltiPlatform` is off.
+ * The provider's dynamic client registration stays off: these routes admit an LTI tool only with a registration token.
  */
 export function createLtiIssuerApp(provider: Provider): Hono<Env> {
   const app = new Hono<Env>();

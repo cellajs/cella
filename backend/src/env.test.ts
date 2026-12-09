@@ -36,14 +36,10 @@ function loadEnv(vars: Record<string, string>) {
   return { status: result.status, output: `${result.stdout}${result.stderr}` };
 }
 
-/**
- * A worker VM receives only the secrets its mode reads (`runtimeSecrets` in cella/infra/description.yml), and the backend image's
- * env schema must accept exactly that: a schema requiring more fails the worker's boot, and handing the worker more
- * widens who can read the API's keys.
- */
+/** A VM receives only its service's secrets: an env schema that requires more fails that service's boot. */
 describe('env schema per process mode', () => {
   it('must not require the Yjs signing key, the relay, CDC or unsubscribe secrets to boot the authorization server', () => {
-    // The pepper it does read: its client metadata fetches count per IP, under the IP's pseudonym.
+    // The authorization server does read `DATA_HASH_SECRET`: it counts client metadata fetches per IP pseudonym.
     const { status, output } = loadEnv({ SERVICE: 'oauth', ...common, DATA_HASH_SECRET: modeBound.DATA_HASH_SECRET });
     expect(output).not.toContain('Invalid environment variables');
     expect(status).toBe(0);
@@ -75,10 +71,6 @@ const tsx = path.join(backendDir, 'node_modules/.bin/tsx');
 // Built at run time: stand-ins for generated secrets.
 const strong = () => randomBytes(24).toString('base64url');
 
-/**
- * Loads the real env module in a process of its own, as a service boots.
- * @returns Whether it loaded, and what it printed.
- */
 const boot = async (mode: 'production' | 'development' | 'tunnel', overrides: Record<string, string>) => {
   // A tunnel is a development build in another config mode.
   const nodeEnv = mode === 'tunnel' ? 'development' : mode;
@@ -93,11 +85,7 @@ const boot = async (mode: 'production' | 'development' | 'tunnel', overrides: Re
   }
 };
 
-/**
- * `COOKIE_SECRET` signs every auth cookie and may list several secrets (the first signs, any verifies). A stray comma,
- * a blank or a short entry must stop the boot, never become a signing key; the other secrets that sign or authenticate
- * get the same minimum.
- */
+/** A blank or short `COOKIE_SECRET` entry stops the boot and never becomes a signing key. */
 describe('secret env validation', () => {
   it('must not boot with an empty or short cookie secret entry', async () => {
     const refused = await Promise.all(
@@ -151,10 +139,7 @@ const example = parseEnv(readFileSync(path.join(backendDir, '..', '.env.example'
 const exampleSecrets = Object.fromEntries(secretNames.map((name) => [name, example[name] ?? '']));
 const freshSecrets = () => Object.fromEntries(secretNames.map((name) => [name, strong()]));
 
-/**
- * Anyone who read the repo knows the example values. On a tunnel stack that boots with one, a stranger forges what it
- * signs: an `sso-recovery` cookie, an unsubscribe link, a relay token.
- */
+/** The example values are public: a tunnel stack booted with one lets a stranger forge what that secret signs. */
 describe('published secrets', () => {
   it.each(secretNames)('must not boot in tunnel mode with a secret equal to its .env.example value: %s', async (name) => {
     const { loaded, output } = await boot('tunnel', { ...freshSecrets(), [name]: exampleSecrets[name] });

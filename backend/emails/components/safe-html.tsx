@@ -1,6 +1,5 @@
 import sanitizeHtml, { type IOptions } from 'sanitize-html';
 
-/** Short translated strings: inline emphasis, line break and safe links only. */
 const inlinePolicy: IOptions = {
   allowedTags: ['strong', 'em', 'b', 'i', 'u', 'br', 'span', 'a'],
   allowedAttributes: { a: ['href', 'rel', 'target'], span: ['style'] },
@@ -8,7 +7,7 @@ const inlinePolicy: IOptions = {
   transformTags: { a: sanitizeHtml.simpleTransform('a', { rel: 'noopener noreferrer', target: '_blank' }) },
 };
 
-/** Long-form rich text: wider tag set, URL schemes still restricted to safe values. */
+/** Long-form rich text: a wider tag set; URL schemes stay restricted, but `data` is allowed on links and images. */
 const richTextPolicy: IOptions = {
   allowedTags: [
     'p',
@@ -61,21 +60,19 @@ const policies = { inline: inlinePolicy, richText: richTextPolicy } as const;
 
 export type SafeHtmlPolicy = keyof typeof policies;
 
-/** Untrusted HTML reduced to the policy's allowlist; `SafeHtml` renders it, the mailer applies it to HTML params. */
+/** Reduces untrusted HTML to the policy's allowlist. */
 export const sanitizeEmailHtml = (html: string, policy: SafeHtmlPolicy) => sanitizeHtml(html, policies[policy]);
 
 interface SafeHtmlProps {
-  /** Untrusted HTML string to sanitize and render. */
+  /** Untrusted HTML. */
   html: string;
-  /** Sanitization policy. `inline` for translated snippets, `richText` for newsletter content. */
+  /** `inline` for translated snippets, `richText` for newsletter content. */
   policy: SafeHtmlPolicy;
-  /** Wrapper element. Default `span`. */
   as?: 'span' | 'div';
-  /** Optional className forwarded to the wrapper. */
   className?: string;
 }
 
-/** The only `dangerouslySetInnerHTML` in the email pipeline; input is sanitized by policy. */
+/** Sanitizes `html` by `policy` and renders it; `Raw`, `Button` and `Container` also set `dangerouslySetInnerHTML`. */
 export const SafeHtml = ({ html, policy, as: Tag = 'span', className }: SafeHtmlProps) => {
   const clean = sanitizeEmailHtml(html, policy);
   // biome-ignore lint/security/noDangerouslySetInnerHtml: input is sanitized via sanitize-html allowlist policy

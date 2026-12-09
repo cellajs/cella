@@ -20,23 +20,16 @@ export interface ActiveDays {
   previous: string | null;
 }
 
-/** The day before of a user who has no active day before this one. */
+/** The day-before value for a user with no earlier active day. */
 export const noDayBefore = 'none';
 
-/**
- * The user's active day before a request's day in its organization (`previousDay`) and in any organization
- * (`previousProjectDay`): each a `YYYY-MM-DD`, `noDayBefore`, or absent when unknown.
- */
+/** Each is a `YYYY-MM-DD`, `noDayBefore`, or absent when unknown; `previousProjectDay` spans all organizations. */
 interface DaysBefore {
   previousDay?: string;
   previousProjectDay?: string;
 }
 
-/**
- * The days a request counts on: its calendar day in the organization, `YYYY-MM-DD`, and each day before it that the app
- * knows. A day before is unknown when its pair's last day lies after `day`. Both are absent without a person's proof,
- * in a tenant kind not counted, for a request answered 400 or above, and after a failed or late stamp.
- */
+/** A request's calendar day in its organization, `YYYY-MM-DD`, with each known day before it. */
 export interface UsageDays extends DaysBefore {
   day: string;
 }
@@ -45,10 +38,8 @@ export interface UsageDays extends DaysBefore {
 const personProofs = new Set<ProofType>(['session', 'access_token']);
 
 /**
- * The rule of the two days, for a request on `day` and the pair stored before it. A later day moves the pair on, and
- * the last day leaves it. An earlier day (a changed zone, a clock set back) leaves it, and the day before is unknown.
- * The pair a write leaves answers `day` as the pair before it does: a stamp answers from the row it leaves.
- * @returns The day before `day`: a day, `noDayBefore`, or absent when unknown. The pair to store, absent when it stays.
+ * Applies `day` to the stored pair; a stamp relies on the written pair yielding the same `previousDay`.
+ * @returns `previousDay`: a day, `noDayBefore` or absent when unknown; `write`: the pair to store, absent if unchanged.
  */
 export const nextActiveDays = (stored: ActiveDays | undefined, day: string): { previousDay?: string; write?: ActiveDays } => {
   if (!stored) return { previousDay: noDayBefore, write: { last: day, previous: null } };
@@ -73,7 +64,7 @@ const dayFormat = (timeZone: string): Intl.DateTimeFormat => {
   return format;
 };
 
-/** The calendar day `at` falls on in `timeZone`, `YYYY-MM-DD`; in UTC for a zone that is missing or unknown to the runtime. */
+/** The calendar day `at` falls on in `timeZone`, `YYYY-MM-DD`; UTC for a missing or unknown zone. */
 export const calendarDay = (at: Date, timeZone?: string | null): string => {
   const parts = Object.fromEntries(
     dayFormat(timeZone || 'UTC')
@@ -91,10 +82,7 @@ interface StampOpts {
 }
 
 /**
- * Stamps `day` on the user's pair in the organization and on the user's pair over all organizations, in one statement,
- * and answers the days before it. Each write applies `nextActiveDays` to the latest row under its lock and returns the
- * row it leaves; a write that moves nothing leaves the row as it was. The answer comes from those rows: a concurrent
- * stamp, of the same day or another, has either moved the row before this one locks it or waits for this one.
+ * Stamps `day` on both of the user's pairs and answers from the rows each write leaves under its lock.
  * @returns The days before `day`, each absent when unknown.
  */
 export const stampActiveDays = async (ctx: DbContext, { userId, organizationId, day }: StampOpts): Promise<DaysBefore> => {
@@ -129,16 +117,10 @@ export const stampActiveDays = async (ctx: DbContext, { userId, organizationId, 
   };
 };
 
-/**
- * What this process answered per user, organization and day: a day costs one statement per process. A failed stamp
- * answers null for a minute, and a database fault then adds no statement per request.
- */
+/** Caches null after a failed stamp: a database fault adds no statement per request. */
 const answered = new TTLCache<DaysBefore | null>({ maxSize: 50_000, defaultTtl: dayMs });
 
-/**
- * How long a request waits for its stamp, far above the statement's own time. A row lock that a membership write holds
- * then delays the first response of a day by this much at most, and the stamp finishes behind it.
- */
+/** Well above the stamp's own time: a membership write's row lock delays a day's first response at most this long. */
 const stampWaitMs = 250;
 
 interface UsageScope {
@@ -153,13 +135,8 @@ interface UsageScope {
 }
 
 /**
- * The days a request at `at` counts on in `organization`. A user's request with a person's proof, answered below 400 in
- * a tenant whose kind is counted, waits for the user's first stamp of the day in this process, for `stampWaitMs` at
- * most. Any other request names its day alone and stamps none, as does a read the browser made on its own. A stamp
- * that fails or takes longer leaves the request its day alone, and a late stamp answers the next request.
- *
- * A monitor counts no user for a request answered 400 or above, nor for a read the browser made on its own. A day
- * stamped for one would come back as the next request's day before, a day the monitor holds nothing for.
+ * The days a request at `at` counts on; a stamp slower than `stampWaitMs` answers only the next request.
+ * A request answered 400 or above and a background read stamp nothing: the monitor counts no user for either.
  */
 export const usageDays = async ({ tenant, organization, user, proof, status, background }: UsageScope, at: Date): Promise<UsageDays> => {
   const day = calendarDay(at, organization.timeZone);

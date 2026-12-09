@@ -39,7 +39,6 @@ const ids = {
   consistent: '10000000-0000-4000-a000-000000000009',
 };
 
-/** The id an append got; fails the test for any other outcome. */
 async function appended(doc: YjsDocScope, userId: string | null, payload: Uint8Array, generation: string): Promise<number> {
   const result = await appendUpdate(doc, userId, payload, generation);
   if (result.status !== 'appended') throw new Error(`append ${result.status}`);
@@ -104,7 +103,6 @@ describe('6.1 Storage: session row, update log, compaction', () => {
     expect(await stampDocumentLive(c)).toEqual({ exists: true, lastLogId: null });
     await retireDocument(c);
     expect(await stampDocumentLive(c)).toEqual({ exists: false, lastLogId: null });
-    // An update or a compaction of the retired generation writes nothing, before and after the reseed.
     expect(await appendUpdate(c, testUserId, mapUpdate('late', true), first)).toEqual({ status: 'no-document' });
     const second = await insertDocument(adminClient, c, mapUpdate('second', true));
     expect(second).not.toBe(first);
@@ -161,8 +159,7 @@ describe('6.1 Storage: session row, update log, compaction', () => {
         read.rows.map((row) => row.payload),
       )!;
 
-    // Two relays during a rollout: one folds the window it read; the other read only the first row, before the second
-    // was logged, and would replace that base with one lacking `b`.
+    // A rollout's other relay read only the first row and would replace the folded base with one lacking `b`.
     expect(await foldLog(c, mergeOf(later), laterIds, generation)).toBe('ok');
     const stale = mergeState(early.base, [later.rows[0].payload])!;
     expect(await foldLog(c, stale, [laterIds[0]], generation)).toBe('overlap');
@@ -178,7 +175,7 @@ describe('6.1 Storage: session row, update log, compaction', () => {
       foldLog(c, mergeState(both.base, [both.rows[0].payload])!, [bothIds[0]], generation),
     ]);
     expect([...results].sort()).toEqual(['ok', 'overlap']);
-    // Whichever won, base and log together still hold both rows.
+    // Either winner leaves every row in base and log together.
     expect(readMap(mergeOf((await findDocument(c))!))).toEqual({ seed: true, a: 1, b: 2, c: 3, d: 4 });
     await retireDocument(c);
   });
@@ -218,7 +215,7 @@ describe('6.1 Storage: session row, update log, compaction', () => {
     const generation = await insertDocument(adminClient, c, new Uint8Array());
     const otherGeneration = await insertDocument(adminClient, other, new Uint8Array());
     const kept = await appended(c, testUserId, mapUpdate('a', 1), generation);
-    // Logged before the relay refused updates Yjs cannot decode: inserted directly, as the append refuses it now.
+    // Inserted directly because the append refuses an update Yjs cannot decode; older relays logged such rows.
     const { rows } = await adminClient.query<{ id: string }>(
       'INSERT INTO yjs_updates (entity_type, entity_id, tenant_id, organization_id, user_id, payload) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
       [c.entityType, c.entityId, c.tenantId, c.organizationId, testUserId, Buffer.from(undecodableUpdate)],

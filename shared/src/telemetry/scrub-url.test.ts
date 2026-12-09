@@ -35,7 +35,6 @@ describe('scrubUrl', () => {
     });
 
     it('leaves the token-data path (id, not secret) untouched', () => {
-      // getTokenData uses /token/{type}/{id}, not the invoke-token secret path.
       expect(scrubUrl('/auth/token/invitation/some-token-id')).toBe('/auth/token/invitation/some-token-id');
     });
   });

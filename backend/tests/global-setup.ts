@@ -17,15 +17,10 @@ const testRunLockKey = 7_365_224;
 // Resolve from __dirname so Vitest workspace cwd does not affect migration lookup.
 const migrationsFolder = path.resolve(__dirname, '../drizzle');
 const resetHint = '   Reset the test volume: `pnpm docker:test:reset && pnpm docker:test`, then run tests again.\n';
-/** Postgres codes for a statement that creates what the database already holds: duplicate column, table, object. */
+/** Postgres codes for a duplicate column, table and object. */
 const alreadyExistsCodes = new Set(['42701', '42P07', '42710']);
 
-/**
- * Global test setup: provisions the RLS roles, then creates and migrates the test databases. The order matters: the RLS,
- * trigger and grant blocks need the roles at migration time, and a grant to a missing role aborts the migration.
- * Nothing here repairs catalog state after the migration; the schema the tests inspect is the schema the migration
- * produced.
- */
+/** Provisions the RLS roles, then migrates the test databases; nothing repairs the catalog a migration produced. */
 export default async function globalSetup(project: TestProject) {
   if (!DATABASE_URL) {
     console.error(`\n${crossMark}  Backend tests require a database: DATABASE_URL not set`);
@@ -55,8 +50,7 @@ export default async function globalSetup(project: TestProject) {
     process.exit(1);
   }
 
-  // Worktrees and parallel sessions share one test database, and a run truncates and seeds rows another run reads, so
-  // runs take turns: this session holds an advisory lock until the teardown below ends it.
+  // Runs share one test database and truncate each other's rows: a run holds an advisory lock until its teardown.
   const lockClient = new pg.Client({ connectionString: DATABASE_URL });
   await lockClient.connect();
   const { rows: locked } = await lockClient.query<{ acquired: boolean }>('SELECT pg_try_advisory_lock($1) AS acquired', [testRunLockKey]);
@@ -67,11 +61,8 @@ export default async function globalSetup(project: TestProject) {
 
   const pool = new pg.Pool({ connectionString: DATABASE_URL });
 
-  // Roles first: the side-effect migration blocks apply ownership, RLS and triggers only when the roles exist, and
-  // its grants fail without them.
-  // admin_role gets no BYPASSRLS on purpose: production providers (Scaleway) cannot grant it, so the
-  // suite proves the owner-bypass path the CDC worker and admin connection rely on. An older volume
-  // that created the role with the attribute is converged.
+  // Roles first: without them a migration's grants fail and its ownership, RLS and trigger blocks do nothing.
+  // `admin_role` lacks BYPASSRLS: Scaleway cannot grant it, and the suite must prove the owner-bypass path.
   await pool.query(`
     DO $$
     BEGIN
@@ -89,10 +80,7 @@ export default async function globalSetup(project: TestProject) {
     END $$;
   `);
 
-  // Backend test files run in parallel, each worker on its own database (tests/setup.ts); the shared one stays for the yjs
-  // integration tests. VITEST_POOL_ID runs from 1 to `maxWorkers`, which defaults to one less than the cores. The CDC
-  // worker's integration tests get one more: they drop the slot and empty the books of the database they run on.
-  // Created once and then migrated in place, like the shared one.
+  // A database per test worker (tests/setup.ts), plus one for the CDC tests, which drop their database's slot.
   const workers = Number(project.config.maxWorkers || project.globalConfig.maxWorkers) || os.availableParallelism();
   const workerDatabases = [...Array.from({ length: workers }, (_, i) => testWorkerDatabase(i + 1)), cdcTestDatabase];
   const { rows: existing } = await pool.query<{ datname: string }>('SELECT datname FROM pg_database WHERE datname = ANY($1)', [workerDatabases]);
@@ -111,7 +99,7 @@ export default async function globalSetup(project: TestProject) {
   } catch (error) {
     spinner.fail('Migration failed');
     console.error(error);
-    // Applied migrations are tracked by folder name, so one applied under another name (a renamed folder, another branch) runs again.
+    // Applied migrations are tracked by folder name: one applied under another name runs again.
     if (alreadyExistsCodes.has(postgresErrorCode(error) ?? '')) {
       console.error(`\n${crossMark}  A migration ran again on a test database that already holds what it creates`);
       console.error(resetHint);
@@ -142,11 +130,7 @@ function postgresErrorCode(error: unknown): string | undefined {
   return undefined;
 }
 
-/**
- * Grants the roles the public schema, migrates, and checks the catalog of one test database. A database migrated before
- * the roles existed keeps its degraded catalog (migrations do not re-run) and RLS-dependent tests would pass vacuously on
- * it, so its RLS state is returned for the setup to refuse.
- */
+/** Migrates one test database and returns its RLS state when degraded: RLS tests would pass vacuously on it. */
 async function prepareDatabase(url: string) {
   const pool = new pg.Pool({ connectionString: url });
   try {

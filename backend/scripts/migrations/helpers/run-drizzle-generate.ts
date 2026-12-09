@@ -1,11 +1,8 @@
 import { spawn } from 'node:child_process';
 
 /**
- * Run `drizzle-kit generate` to create the schema-diff migration folder.
- *
- * This is the first phase of `pnpm generate`; the side-effect collector runs after it so its
- * combined folder sorts (and therefore applies) after the schema changes. Uses tsx so path
- * aliases (`#/`) resolve while drizzle-kit scans the schema.
+ * Runs `drizzle-kit generate` under tsx, which resolves the `#/` path aliases while drizzle-kit scans the schema.
+ * The side-effect collector runs after it: its folder must sort, and apply, after the schema changes.
  */
 export function runDrizzleGenerate(args: readonly string[] = []): Promise<void> {
   return new Promise((resolve, reject) => {

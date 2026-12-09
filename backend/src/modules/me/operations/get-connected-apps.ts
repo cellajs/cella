@@ -2,7 +2,7 @@ import type { UserContext } from '#/core/context';
 import type { ConnectedApp } from '#/modules/me/me-schema';
 import { findGrantsByUser } from '#/modules/oauth-server/oauth-server-queries';
 
-/** Grants carry `accountId`; the client name comes from the registered app, or from the CIMD URL for MCP clients. */
+/** The user's grants as connected apps, each named by its registered client or, for an MCP client, its CIMD URL. */
 export async function getConnectedAppsOp(ctx: UserContext): Promise<ConnectedApp[]> {
   const rows = await findGrantsByUser(ctx, { userId: ctx.var.user.id });
   return rows.map(({ row, clientName }) => {

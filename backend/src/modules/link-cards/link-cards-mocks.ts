@@ -1,7 +1,7 @@
 import { appConfig } from 'shared';
 import { mockUuid, withFakerSeed } from '#/mocks';
 
-/** A content-hash name in an organization's folder, as the asset writer gives it: the SHA-256 of the copied bytes. */
+/** Mirrors the asset writer's key: the SHA-256 of the copied bytes, in the organization's folder. */
 const mockAssetUrl = (seed: string, extension: string) =>
   `${appConfig.mediaAssetOrigin}/${withFakerSeed('link-cards:organization', mockUuid)}/link-cards/${seed.repeat(64 / seed.length)}.${extension}`;
 

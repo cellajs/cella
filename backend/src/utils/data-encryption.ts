@@ -20,8 +20,7 @@ const deriveKey = (purpose: string): Buffer => {
 };
 
 /**
- * AES-256-GCM under a key derived from `DATA_ENCRYPTION_KEY` for `purpose`, so a value of one purpose never decrypts
- * as another.
+ * Encrypts with AES-256-GCM under a key per `purpose`: a value of one purpose never decrypts as another.
  * @returns `v1:<iv>:<ciphertext>:<tag>`, base64url parts.
  */
 export const encryptData = (plaintext: string, purpose: string): string => {

@@ -20,7 +20,7 @@ export interface TestTenant {
 
 type Call = Awaited<ReturnType<typeof createAppClient>>;
 
-/** Each call produces a unique tenant, for side-by-side cross-tenant tests. */
+/** Each call creates a new tenant. */
 export async function createTestTenant(_call: Call, label: string, kind: TenantKind = 'live'): Promise<TestTenant> {
   const email = `${label}-user@security-test.com`;
 
@@ -54,10 +54,7 @@ export async function createOrgUser(_call: Call, tenantId: string, organizationI
   return { id: user.id, email, sessionCookie };
 }
 
-/**
- * `createOrgUser` for a user who holds a passkey: the user's session is a passkey sign-in of a moment ago, so it proves
- * the second factor that minting an API key or consenting to an OAuth client asks.
- */
+/** `createOrgUser` for a passkey holder: the session is a recent passkey sign-in, which proves a second factor. */
 export async function createFactorOrgUser(...args: Parameters<typeof createOrgUser>) {
   const user = await createOrgUser(...args);
   await insertPasskey(user);
@@ -94,13 +91,10 @@ export async function clearSecurityTestData() {
   ]);
 }
 
-/** What Postgres answers for the insert {@link failRequestInserts} refuses. */
+/** Postgres's error message for an insert `failRequestInserts` refuses. */
 export const failedInsertReason = 'insert refused by a test trigger';
 
-/**
- * Makes Postgres refuse the insert of a public request whose message starts with `failing:`, for a reason no caller
- * caused: the failed query a server error test needs, with the request's values bound to it. Resolves to the undo.
- */
+/** Makes Postgres refuse the insert of a public request whose message starts with `failing:`; resolves to the undo. */
 export async function failRequestInserts() {
   const adminDb = getAdminDb('test trigger');
   await adminDb.execute(
@@ -121,14 +115,14 @@ export async function failRequestInserts() {
 
 export const passkeysOf = (userId: string) => db.select().from(passkeysTable).where(eq(passkeysTable.userId, userId));
 
-/** The challenge a passkey challenge route issued, the credentials it names, and the cookie pair that carries it. */
+/** Reads the challenge, credentials and cookie pair from a passkey challenge route's answer. */
 export function issuedChallenge({ response, data }: TestResult) {
   expect(response.status).toBe(200);
   const { challenge, credentials } = data as { challenge: string; credentials: { id: string; transports?: string[] }[] };
   return { challenge, credentials, credentialIds: credentials.map(({ id }) => id), cookie: setCookiePair(response, 'passkey-challenge') };
 }
 
-/** A passkey challenge of `kind`, asked for as the page asks from a browser holding `cookie`. */
+/** Asks for a passkey challenge of `kind` the way the page does, from a browser holding `cookie`. */
 export async function passkeyChallenge(kind: 'authentication' | 'mfa' | 'registration', cookie?: string) {
   const call = await createAppClient();
   const headers = cookie ? { ...defaultHeaders, Cookie: cookie } : defaultHeaders;

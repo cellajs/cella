@@ -9,8 +9,7 @@ import { nameAfterUpdate } from '#/modules/user/helpers/name-after-update';
 import { findServedUserById, updateUser } from '#/modules/user/user-queries';
 
 /**
- * The user's update of their own profile and preferences; `userFlags` merge into the stored flags. Returns the user
- * with their activity times.
+ * Updates the user's own profile and preferences, merging `userFlags` into the stored flags.
  * @throws AppError 409 `slug_exists` for a slug another user holds.
  */
 export async function updateMeOp(ctx: UserContext, input: UpdateMeInput) {

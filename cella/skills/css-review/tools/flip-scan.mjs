@@ -4,8 +4,7 @@ import process from 'node:process';
 import { loadPlaywright, mintSession, signOut } from '@cellajs/cli/drive';
 import { classSources, printHeader, repoRoot } from './lib.mjs';
 
-// Flips every class the frontend sets on body or html and reports how many elements each flip restyles: the check behind the
-// performance pass in passes.md. Element counts repeat exactly, so no throttling or repetition is needed.
+// Flips every class the frontend sets on body or html and reports how many elements each flip restyles.
 // Run from the repo root: node flip-scan.mjs <origin> [--session <email>] <path> [<path> ...]
 const args = process.argv.slice(2);
 const sessionAt = args.indexOf('--session');

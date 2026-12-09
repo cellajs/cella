@@ -20,22 +20,19 @@ export interface EmailLayoutProps {
   headerHtml?: string;
   /** Drawn as an initials avatar above the header. */
   avatarName?: string;
-  /** Widens the column for long content, such as a newsletter or a digest. */
+  /** Widens the column for long content. */
   wide?: boolean;
   headChildren?: React.ReactNode;
   /** Rendered as the last line of the body panel. */
   unsubscribe?: { label: string; href: string };
   supportText: string;
-  /**
-   * Translated HTML under the body's divider, after any request details: what a reader does when the mail was not their
-   * doing, or who sent it and how to reach them.
-   */
+  /** Translated HTML under the body's divider, after any request details. */
   endingHtml?: string;
   frame: EmailFrame;
   children: React.ReactNode;
 }
 
-/** The frame every email shares: optional avatar and header, the body panel, logo and footer. */
+/** The layout every email shares: optional avatar and header, the body panel, logo and footer. */
 export const EmailLayout = ({
   previewText,
   headerHtml,

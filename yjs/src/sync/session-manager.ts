@@ -7,49 +7,34 @@ import { retireDocument, stampDocumentLive } from '../data/storage';
 import { log } from '../lib/pino';
 import { type CompactionResult, compactDocument } from './compaction';
 
-/** A document's collab session: what this relay keeps in memory for it while editors are connected and until its finish. */
+/** What this relay keeps in memory for a document while editors are connected and until its finish. */
 export interface CollabSession {
-  /** The document as its entity row places it; compaction, materialize and finish act in it as the system, never as a joiner. */
+  /** Read from the entity row; compaction, materialize and finish act in it as the system, never as a joiner. */
   scope: YjsDocScope;
   clients: Set<WebSocket>;
   /**
-   * Sockets whose handshake answer is in flight, each with the frames broadcast to it meanwhile, sent right after the
-   * answer: its client drops every sync frame before the answer's `Generation`, and an update committed after the
-   * answer's read is in no part of it.
+   * Frames held for sockets awaiting their handshake answer, sent right after it: a client drops sync frames sent
+   * before the answer, and an update committed after the answer's read is in no part of it.
    */
   handshakes: Map<WebSocket, Uint8Array[]>;
-  /**
-   * Awareness client id → the socket holding it, its user and the entry last relayed for it (its clock and validated
-   * JSON state), which a joining socket receives; no other user's socket relays that id. Up to yjsAwarenessMaxClients
-   * per socket.
-   */
+  /** Awareness client id → its holding socket, user and last relayed entry; no other user's socket relays that id. */
   awarenessOwners: Map<number, { ws: WebSocket; userId: string; clock: number; state: string }>;
-  /**
-   * Document lock: every load (a handshake's, an update's first, a catch-up's), compaction and finishing (an idle session's or the
-   * sweep) run one at a time through this chain.
-   */
+  /** Document lock: loads, compactions and finishes run one at a time through this chain. */
   chain: Promise<unknown>;
-  /**
-   * The generation of the document row the session loaded at its first handshake, null before. A row gone or of another
-   * generation since was retired: the session ends.
-   */
+  /** The row's generation at the first handshake, null before; a row gone or reseeded since ends the session. */
   generation: string | null;
-  /**
-   * Log rows the session's sockets hold: rows it appended, relayed or loaded into a handshake. A row outside it (an
-   * outside write, another relay's append) is relayed once, by `relayUnseen`; compaction drops the rows it removes.
-   */
+  /** Log row ids the sockets hold (appended, relayed or loaded); any other row is relayed once, by `relayUnseen`. */
   seen: Set<number>;
-  /** A catch-up queued on the document lock that has not started yet: a later call joins it, since its read comes after. */
+  /** A catch-up queued on the document lock; a later call joins it, because the queued catch-up has not read yet. */
   queuedCatchUp?: Promise<void>;
   finishTimer?: ReturnType<typeof setTimeout>;
   compactTimer?: ReturnType<typeof setTimeout>;
-  /** When the armed compaction runs at the latest: yjsCompactMaxWaitMs after the first update since the last run started. */
+  /** Deadline of the armed compaction: yjsCompactMaxWaitMs after the first update since the last run started. */
   compactDueAt?: number;
-  /** The wait before the next retry of a window the backend could not take; undefined once a run ended otherwise. */
+  /** Wait before retrying a window the backend could not take; undefined once a run ends another way. */
   retryDelayMs?: number;
-  /** Why the entity refuses the document as the log holds it, as the last compaction that posted it learned; null before. */
+  /** Why the entity refuses the logged document, learned by the last compaction that posted it; null if not refused. */
   refusal: YjsRefusal | null;
-  /** Stamps the document row live every yjsLiveStampMs while the session lasts. */
   liveTimer: ReturnType<typeof setInterval>;
 }
 
@@ -60,17 +45,17 @@ export function getCollab(doc: YjsDocKey): CollabSession | undefined {
   return collabSessions.get(docKey(doc));
 }
 
-/** Every session this relay holds, for a catch-up after its notifications may have been missed. */
+/** Every session this relay holds. */
 export function getCollabs(): CollabSession[] {
   return [...collabSessions.values()];
 }
 
-/** Sessions this relay holds, for health and metrics. */
+/** Number of sessions this relay holds. */
 export function getActiveDocumentCount(): number {
   return collabSessions.size;
 }
 
-/** Sockets across this relay's sessions, for health and metrics. */
+/** Number of sockets across this relay's sessions. */
 export function getActiveClientCount(): number {
   let count = 0;
   for (const session of collabSessions.values()) {
@@ -79,7 +64,7 @@ export function getActiveClientCount(): number {
   return count;
 }
 
-/** Runs `fn` after every earlier locked task on the document has settled; a failed task releases the lock like a successful one. */
+/** Runs `fn` after every earlier locked task on the document settles; a failed task releases the lock too. */
 export function withDocumentLock<T>(collab: CollabSession, fn: () => Promise<T>): Promise<T> {
   const run = collab.chain.then(fn, fn);
   collab.chain = run.then(
@@ -89,7 +74,6 @@ export function withDocumentLock<T>(collab: CollabSession, fn: () => Promise<T>)
   return run;
 }
 
-/** What the live stamp runs when the log holds a row the session never relayed: the relay's catch-up. */
 let onUnseenRow: (collab: CollabSession) => void = () => undefined;
 
 /** Set by sync/relay.ts, which imports this module: an import back would be a cycle. */
@@ -97,11 +81,7 @@ export function setUnseenRowHandler(handler: (collab: CollabSession) => void): v
   onUnseenRow = handler;
 }
 
-/**
- * Stamps the document row live; a failed stamp is logged, and the next one comes a beat later. A row that is gone once
- * the session has loaded it was retired: the session ends, and its sockets reconnect, to be told the entity is gone. A
- * newest log row the session never relayed means a notification was missed: the catch-up relays it.
- */
+/** A row gone after the first load was retired; an unrelayed newest log row means a missed notification. */
 function stampLive(collab: CollabSession): void {
   const loaded = collab.generation !== null;
   stampDocumentLive(collab.scope).then(
@@ -113,10 +93,7 @@ function stampLive(collab: CollabSession): void {
   );
 }
 
-/**
- * Opens the document's session in `scope`. It stamps its row live at once and every yjsLiveStampMs while it lasts,
- * so the sweep of another relay generation never takes it for an orphan, however long it idles.
- */
+/** Stamps the row live now and periodically: no relay's sweep takes an idle session's document for an orphan. */
 function openCollab(scope: YjsDocScope, clients: WebSocket[]): CollabSession {
   const collab: CollabSession = {
     scope,
@@ -135,11 +112,7 @@ function openCollab(scope: YjsDocScope, clients: WebSocket[]): CollabSession {
   return collab;
 }
 
-/**
- * Registers an authorized client for a document and cancels a pending finish when reconnecting. `scope` is the one
- * authorization read from the entity row, so every joiner of a document brings the same one and the first opens the
- * session in it.
- */
+/** Adds an authorized socket to the session; every joiner brings the same `scope`, read from the entity row. */
 export function joinCollab(scope: YjsDocScope, ws: WebSocket): CollabSession {
   const collab = collabSessions.get(docKey(scope));
   if (!collab) return openCollab(scope, [ws]);
@@ -152,7 +125,6 @@ export function joinCollab(scope: YjsDocScope, ws: WebSocket): CollabSession {
   return collab;
 }
 
-/** Takes a session out of the map, when it is still the one there, and clears its timers: none may later run on it. */
 function dropCollab(collab: CollabSession): void {
   const key = docKey(collab.scope);
   clearTimeout(collab.finishTimer);
@@ -164,13 +136,12 @@ function dropCollab(collab: CollabSession): void {
   if (collabSessions.get(key) === collab) collabSessions.delete(key);
 }
 
-/** Why a session ended under its sockets: its document was retired (its entity deleted) or reseeded under another generation. */
+/** Why a session ended: its entity was deleted (`retired`) or its document reseeded under another generation. */
 export type EndReason = 'retired' | 'reseeded';
 
 /**
- * Ends a session whose document was retired or reseeded: every socket closes with 1013 and reconnects. A deleted entity's reconnect is closed with 4410; any other reconnect opens a fresh
- * session, which tells each client the generation it finds. The session leaves the map at once, so no later task of it
- * reaches a newer one.
+ * Ends a retired or reseeded session: its sockets close with 1013, and a reconnect to a deleted entity gets 4410.
+ * The session leaves the map at once: no later task of it reaches a newer session.
  */
 export function endCollab(collab: CollabSession, reason: EndReason = 'retired'): void {
   const key = docKey(collab.scope);
@@ -180,7 +151,7 @@ export function endCollab(collab: CollabSession, reason: EndReason = 'retired'):
   for (const ws of collab.clients) ws.close(1013, `Document ${reason}`);
 }
 
-/** How finishing a session ended: a socket joined it, its log is not written, or its log is written or gone. */
+/** A socket joined (`joined`), the log is not written (`retry`), or the log is written or gone (`done`). */
 type FinishOutcome = 'joined' | 'retry' | 'done';
 
 /** A socket joined since the finish started: it is still in the session, or its leave armed a newer finish. */
@@ -189,10 +160,8 @@ function joinedSince(collab: CollabSession): boolean {
 }
 
 /**
- * Finishes a session no socket holds, under the document lock: compacts its log once more, which deletes the log rows
- * it wrote. The document row stays, so a client whose document survived the session merges into the same history when
- * it returns; it goes only with the entity (`gone`). An unwritten log keeps its rows: they hold edits the entity has
- * not received. A socket that joins meanwhile keeps the session.
+ * Compacts the log of a session no socket holds, under the document lock; an unwritten log keeps its rows.
+ * The document row stays until the entity is gone: a returning client merges into the same history.
  */
 async function finishCollab(collab: CollabSession): Promise<FinishOutcome> {
   const key = docKey(collab.scope);
@@ -222,12 +191,7 @@ async function finishCollab(collab: CollabSession): Promise<FinishOutcome> {
   return joinedSince(collab) ? 'joined' : outcome;
 }
 
-/**
- * Finishes the log of a document the sweep found unwritten, as an idle session's finish does. The session it opens for it has
- * no socket but sits in the map, so a socket that joins meanwhile joins it: its handshake waits for the document lock,
- * and it keeps the session. The session is forgotten unless a socket joined; a document that already has a session
- * here is left to it.
- */
+/** Finishes an orphan's log in a socketless session; a socket that joins meanwhile joins and keeps that session. */
 export async function finishOrphan(scope: YjsDocScope): Promise<FinishOutcome> {
   if (getCollab(scope)) return 'joined';
   const collab = openCollab(scope, []);
@@ -236,24 +200,20 @@ export async function finishOrphan(scope: YjsDocScope): Promise<FinishOutcome> {
   return outcome;
 }
 
-/** An awareness client a socket held when it left, at the last clock relayed for it. */
+/** An awareness client a departed socket held, with the last clock relayed for that client. */
 export interface ReleasedClient {
   clientId: number;
   clock: number;
 }
 
 /**
- * Takes a socket out of its session and frees the awareness clients it held, which it returns so its peers can drop
- * them. When the last client leaves, a grace period runs before the session is finished: its log compacted and forgotten.
- * A log the backend did not write stays for the next session or the sweep. A socket that joins while the finish runs
- * keeps the session; when it leaves again first, the finish its leave arms takes over and compacts what it logged too. A
- * session leaves the map only while it has no client and no timer armed on it, so the relay always finds a joined
- * socket's session.
+ * Removes a socket and returns the awareness clients it held; the last leave arms a finish after a grace period.
+ * A session leaves the map only with no client and no timer armed: the relay always finds a joined socket's session.
  */
 export function leaveCollab(doc: YjsDocKey, ws: WebSocket): ReleasedClient[] {
   const key = docKey(doc);
   const collab = collabSessions.get(key);
-  // Only a client of the live session leaves it: a socket that never joined it, or left it already, changes nothing.
+  // A socket that never joined the session in the map, or left it already, changes nothing.
   if (!collab?.clients.delete(ws)) return [];
   const released: ReleasedClient[] = [];
   for (const [clientId, owner] of collab.awarenessOwners) {
@@ -282,7 +242,6 @@ export function leaveCollab(doc: YjsDocKey, ws: WebSocket): ReleasedClient[] {
   return released;
 }
 
-/** How many awareness clients a socket holds in its session. */
 function heldClientCount(collab: CollabSession, ws: WebSocket): number {
   let held = 0;
   for (const owner of collab.awarenessOwners.values()) if (owner.ws === ws) held++;
@@ -290,13 +249,9 @@ function heldClientCount(collab: CollabSession, ws: WebSocket): number {
 }
 
 /**
- * Decides one awareness entry from a socket of `userId`, its state validated: `relay` it, `drop` it (another user's
- * socket holds its client), or `refuse` the socket, which announced more clients than it may hold. An announcement takes
- * a client no socket holds, or one another socket of the same user holds at a lower clock: a reconnect takes its client
- * over at its next renewal. At the same or a lower clock it is dropped, the echo that user's other tab sends of what its
- * peers hold. A socket takes clients while it holds fewer than yjsAwarenessMaxClients, and each client keeps the entry
- * of the highest clock relayed for it. A removal takes nothing and frees a client the socket holds: y-websocket re-sends
- * every change it applies, including the removal of each peer it timed out.
+ * Decides an entry: `relay`, `drop` (another user's client or a stale echo) or `refuse` (the socket is over the cap).
+ * Another socket of its user takes a client over at a higher clock, while it holds fewer than `yjsAwarenessMaxClients`.
+ * A removal takes no client and frees one the socket holds: y-websocket re-sends the removal of each peer it timed out.
  */
 export function claimAwarenessClient(
   collab: CollabSession,
@@ -315,7 +270,7 @@ export function claimAwarenessClient(
     collab.awarenessOwners.set(entry.clientId, { ws, userId, clock: entry.clock, state: entry.state });
     return 'relay';
   }
-  // A free client would grow the session past the cap; one this socket or another socket of its user holds stays there.
+  // Past the cap a free client is refused; a client this user's sockets already hold keeps its holder.
   if (!owner) return 'refuse';
   if (entry.clock >= owner.clock) Object.assign(owner, { clock: entry.clock, state: entry.state });
   return 'relay';
@@ -331,10 +286,7 @@ export function encodeRefusal(refusal: YjsRefusal | null): Uint8Array {
   });
 }
 
-/**
- * Keeps the entity's verdict a compaction learned and tells every socket of the session when it changed. A refusal
- * holds until a window is written or nothing is left to write.
- */
+/** Stores a compaction's verdict; a refusal holds until a window is written or nothing is left to write. */
 export function recordVerdict(collab: CollabSession, result: CompactionResult): void {
   const refusal = result === 'too-large' || result === 'too-deep' ? result : result === 'ok' || result === 'empty' ? null : collab.refusal;
   if (refusal === collab.refusal) return;
@@ -342,11 +294,7 @@ export function recordVerdict(collab: CollabSession, result: CompactionResult): 
   broadcastToCollab(collab, encodeRefusal(refusal));
 }
 
-/**
- * Sends a frame to every open socket of the session but `exclude`: a sync update skips its sender, awareness reaches it
- * too. A socket whose handshake answer is in flight gets the frame right after the answer (`handshakes`). A socket past
- * yjsMaxBufferedBytes is closed and gets nothing more; its client reconnects and loads the document again.
- */
+/** Sends a frame to every open socket but `exclude`; a slow socket is closed, and its client reconnects and reloads. */
 export function broadcastToCollab(collab: CollabSession, message: Uint8Array, exclude?: WebSocket): void {
   for (const client of collab.clients) {
     if (client === exclude || client.readyState !== client.OPEN) continue;

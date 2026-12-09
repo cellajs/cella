@@ -19,10 +19,7 @@ const ctx = { var: { db } };
 const isLinkKind = (name: string): name is LinkTokenKind => isTokenKind(name) && tokenPolicies[name].carrier === 'link';
 const isAddressedKind = (name: string): name is AddressedTokenKind => isTokenKind(name) && tokenPolicies[name].carrier !== 'handoff';
 
-/**
- * One route per lifecycle step, so each call runs with a real request's cookies; a refusal answers its status, type and
- * the token id it names.
- */
+/** One route per lifecycle step: each call runs with a real request's cookies. */
 const app = new Hono<Env>()
   .get('/invoke/:kind/:token', async (ctx) => {
     const kind = ctx.req.param('kind');
@@ -39,7 +36,6 @@ const app = new Hono<Env>()
     if (!isAddressedKind(kind)) return ctx.body(null, 404);
     return ctx.json({ spent: await spendCookieToken(ctx, kind) });
   })
-  // A completion that spends inside its transaction and fails after it: the spend rolls back with the rest.
   .post('/spend-then-fail/:kind', async (ctx) => {
     const kind = ctx.req.param('kind');
     if (!isAddressedKind(kind)) return ctx.body(null, 404);
@@ -134,10 +130,7 @@ describe('issueToken', () => {
   });
 });
 
-/**
- * Runs `redeem` while another connection holds the token's row locked, and lets go once two updates of the tokens table
- * wait on that lock: both redemptions have read the row unredeemed by then, so only the update itself decides.
- */
+/** Keeps the token's row locked while `redeem` runs, until two updates wait: both have read the row unredeemed. */
 const racingOnRow = async <T>(tokenId: string, redeem: () => Promise<T>): Promise<T> => {
   let release = () => {};
   const released = new Promise<void>((resolve) => {
@@ -287,7 +280,6 @@ describe('spendCookieToken', () => {
 
     const rolledBack = await request('/spend-then-fail/confirm-mfa', [cookie], 'POST');
     expect(rolledBack.status).toBe(200);
-    // The row is unspent and the browser keeps its cookie: the next attempt can still spend it.
     expect(await rowOf(token.id)).toBeDefined();
     expect(cookieChange(rolledBack, 'confirm-mfa')).toBeUndefined();
 

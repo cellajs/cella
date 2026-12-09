@@ -8,9 +8,8 @@ setTestConfig({ enabledAuthStrategies: ['passkey'] });
 type Page = { results: { id: string }[]; nextPageToken?: string; totalSize: number };
 
 /**
- * A page token is sealed by the server (AEP-158): a client that reads, alters or forges one, or replays it with other
- * params or on another list, gets a 400 and never a page from a position it chose. Only `maxPageSize`, `skip` and
- * `include` may change between pages.
+ * An altered or forged page token, or one sent to another list or with other params, gets a 400 (AEP-158).
+ * Only `maxPageSize`, `skip` and `include` may change between pages.
  */
 describe('Page tokens', async () => {
   let cookie: string;

@@ -13,7 +13,6 @@ const passthroughSchema = {
   '~standard': { version: 1 as const, vendor: 'schema-evolution', validate: (value: unknown) => ({ value }) },
 };
 
-/** Injected by the host: the server passes otel hooks, the client passes none. */
 let registryHooks: RegistryHooks<string> | undefined;
 
 /** Call once at startup, before the first migration. */
@@ -24,7 +23,6 @@ export function configureLensTelemetry(hooks: RegistryHooks<string>): void {
 /** Lens count: monotonic and append-only. */
 export const currentSchemaVersion: number = lenses.length;
 
-/** Paired with their 1-based global ordinal, in order. */
 function lensesFor(entityType: LensEntityType): { lens: LensDefinition; ordinal: number }[] {
   const result: { lens: LensDefinition; ordinal: number }[] = [];
   lenses.forEach((lens, index) => {
@@ -44,21 +42,18 @@ export function versionNodeFor(entityType: LensEntityType, globalVersion: number
   return node;
 }
 
-/** `record` with `from` renamed to `to`; the same object when it has no `from`. */
 function renameKey(record: AnyRecord, from: string, to: string): AnyRecord {
   if (!(from in record)) return record;
   const { [from]: value, ...rest } = record;
   return { ...rest, [to]: value };
 }
 
-/** `record` without `field`; the same object when it has none. */
 function dropKey(record: AnyRecord, field: string): AnyRecord {
   if (!(field in record)) return record;
   const { [field]: _omit, ...rest } = record;
   return rest;
 }
 
-/** `record` with `change` applied to its `stx.fieldTimestamps`; the same object when that changes nothing. */
 function changeFieldTimestamps(record: AnyRecord, change: (fieldTimestamps: AnyRecord) => AnyRecord): AnyRecord {
   const stx = isRecord(record.stx) ? record.stx : undefined;
   const fieldTimestamps = stx && isRecord(stx.fieldTimestamps) ? stx.fieldTimestamps : undefined;
@@ -75,7 +70,6 @@ function dropKeyDeep(entity: AnyRecord, field: string): AnyRecord {
   return changeFieldTimestamps(dropKey(entity, field), (fieldTimestamps) => dropKey(fieldTimestamps, field));
 }
 
-/** An `add` lens's value for a row: its plain default, or what its default function computes from the row. */
 function resolveAddDefault(add: AddDelta['add'], row: AnyRecord): unknown {
   return typeof add.default === 'function' ? (add.default as (row: AnyRecord) => unknown)(row) : add.default;
 }
@@ -117,7 +111,6 @@ function buildEntityMigration(lens: LensDefinition): {
   if ('drop' in delta) {
     const { field } = delta.drop;
     return {
-      // backward is lossy by construction: the value is gone.
       forward: (entity) => dropKeyDeep(entity, field),
       backward: (entity, ctx) => {
         if (lens.lossyBackward) return entity;
@@ -127,7 +120,7 @@ function buildEntityMigration(lens: LensDefinition): {
     };
   }
 
-  // retype without custom converters is rejected at defineLens time.
+  // A retype without entity converters passes rows unchanged: `defineLens` requires only `custom.opsConvert`.
   return { forward: unchanged, backward: unchanged };
 }
 
@@ -165,7 +158,6 @@ export function resetLensEngine(): void {
   registryCache.clear();
 }
 
-/** Moves a row between two version nodes; the row as given when the entity has no lenses or the transform fails. */
 async function transformEntity(entityType: LensEntityType, entity: AnyRecord, from: string, to: string): Promise<AnyRecord> {
   const registry = getRegistry(entityType);
   if (!registry || from === to) return entity;
@@ -178,7 +170,7 @@ export function migrateCachedEntity(entityType: LensEntityType, entity: AnyRecor
   return transformEntity(entityType, entity, versionNodeFor(entityType, fromVersion), versionNodeFor(entityType, currentSchemaVersion));
 }
 
-/** Phase 2 only. `lossyBackward` lenses keep removed fields absent going backward. */
+/** Phase 2 only. A `drop` lens without custom converters never restores its field, `lossyBackward` or not. */
 export function downgradeEntity(entityType: LensEntityType, entity: AnyRecord, toVersion: number): Promise<AnyRecord> {
   return transformEntity(entityType, entity, versionNodeFor(entityType, currentSchemaVersion), versionNodeFor(entityType, toVersion));
 }
@@ -188,11 +180,7 @@ interface StxLike {
   [key: string]: unknown;
 }
 
-/**
- * Server entry point: maps old-shape `ops` and `stx.fieldTimestamps` to canonical keys, then
- * mirror-writes the twin field during expand windows so old readers stay fresh. Does nothing
- * when the entity has no lenses.
- */
+/** Maps old-shape keys in `ops` and `stx.fieldTimestamps` to canonical keys. */
 export function normalizeOps<O extends AnyRecord, S extends StxLike>(entityType: LensEntityType, ops: O, stx: S): { ops: O; stx: S } {
   const entityLenses = lensesFor(entityType);
   if (entityLenses.length === 0) return { ops, stx };
@@ -237,16 +225,12 @@ export function normalizeOps<O extends AnyRecord, S extends StxLike>(entityType:
   return { ops: nextOps as O, stx: nextStx };
 }
 
-/**
- * Client entry point: rewrites a queued mutation's variables from its persisted global version
- * to current canonical keys, across `ops`, `stx.fieldTimestamps` and the rows the variables hold:
- * under `data` for a create and `rows` for a delete, or the variables themselves where they are one row.
- */
+/** Rewrites a queued mutation's variables from the version it was persisted at to the current canonical keys. */
 export function migrateQueuedMutation(entityType: LensEntityType, variables: AnyRecord, fromVersion: number): AnyRecord {
   const pending = lensesFor(entityType).filter(({ ordinal }) => ordinal > fromVersion);
   if (pending.length === 0) return variables;
 
-  /** Applies a change to each row the variables hold. A holder keeps its key, whatever a column of that name becomes. */
+  /** A holder (`data` or `rows`) keeps its key even when a lens renames or drops a column of that name. */
   const inRows = (record: AnyRecord, change: (row: AnyRecord) => AnyRecord): AnyRecord => {
     // A top-level id without ops: the variables are one row themselves, and `data` or `rows` are its columns.
     if (typeof record.id === 'string' && !('ops' in record)) return change(record);
@@ -276,7 +260,7 @@ export function migrateQueuedMutation(entityType: LensEntityType, variables: Any
   return next;
 }
 
-/** Old to new key aliases for an entity's active expand lenses, read by wire-schema widening. */
+/** Old to new key aliases of an entity's expand lenses. */
 export function widenedOpsKeyMap(entityType: LensEntityType): Record<string, string> {
   const map: Record<string, string> = {};
   for (const { lens } of lensesFor(entityType)) {

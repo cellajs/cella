@@ -5,12 +5,7 @@ import type { UserId } from '#/db/utils/ids';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
 import { usersTable } from '#/modules/user/user-db';
 
-/**
- * Web Push subscriptions, one row per (user, browser installation). Per-user, not tenant-scoped:
- * read on baseDb without RLS (grants only) and excluded from CDC, like
- * `notification_preferences`. The unique `endpoint` dedupes re-subscribes; the sender deletes
- * rows on 404/410, and `pushsubscriptionchange` re-registers rotated endpoints.
- */
+/** Web Push subscriptions, one per user and browser; not tenant-scoped: read without RLS and excluded from CDC. */
 export const pushSubscriptionsTable = snakeCase.table(
   'push_subscriptions',
   {
@@ -19,7 +14,7 @@ export const pushSubscriptionsTable = snakeCase.table(
       .notNull()
       .references(() => usersTable.id, { onDelete: 'cascade' })
       .$type<UserId>(),
-    /** Push service URL; globally unique per subscription, the natural upsert key. */
+    /** Push service URL, unique: the upsert's conflict target. */
     endpoint: text().notNull().unique(),
     /** Client public key (`getKey('p256dh')`), base64url. */
     p256dh: text().notNull(),
@@ -29,7 +24,7 @@ export const pushSubscriptionsTable = snakeCase.table(
     /** Coarse device hint for the user's own subscription list; never parsed. */
     userAgent: varchar({ length: maxLength.field }),
     createdAt: timestampColumns.createdAt,
-    /** Bumped on every re-subscribe; the retention sweep removes rows unseen for `retention.pushSubscriptionDaysUnseen`. */
+    /** Bumped on every re-subscribe; retention removes rows unseen for `retention.pushSubscriptionDaysUnseen`. */
     lastSeenAt: isoTimestamp().notNull(),
   },
   (table) => [index('push_subscriptions_user_index').on(table.userId)],

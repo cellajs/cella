@@ -1,11 +1,7 @@
 import { defineScenario } from '@cellajs/cli/bench';
 import { benchUser } from '../bench-user';
 
-/**
- * What the guard chain alone costs. `/me` reads nothing beyond the session and the memberships the guards load and
- * cache, so its ceiling is that of the API process, not of the database. Each VU loops 20 times; sustained at 100
- * arrivals/s (~2000 req/s).
- */
+/** Measures the guard chain alone: `/me` reads nothing beyond the session and memberships the guards cache. */
 export default defineScenario({
   description: 'the cheapest signed-in request, GET /me, repeated',
   phases: [

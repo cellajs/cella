@@ -10,14 +10,10 @@ import '#/lib/lens-telemetry'; // registers doba lens otel hooks
 import { app as middlewares } from '#/middlewares/app';
 import { defaultHook } from '#/utils/default-hook';
 
-/** The path prefixes the load balancer keeps on same-origin requests, each stripped once before routing; an app worker's among them. */
+/** Prefixes the load balancer keeps on same-origin requests; each is stripped once before routing. */
 const mountedPrefixes = [servicePaths.backend, servicePaths.mcp, ...Object.values<string>(appWorkerPaths)];
 
-/**
- * The path a request is routed at: a mounted prefix stripped once, a custom method `<resource>:<verb>` at its routable
- * `/~verb`. It never throws: Hono calls it outside its error handling. A path under a prefix twice keeps the second
- * prefix, which no route serves (404).
- */
+/** The path a request routes at; it must never throw, because Hono calls it outside its error handling. */
 const routedPath = (request: Request) => {
   const path = requestPath(request);
   const prefix = mountedPrefixes.find((mounted) => path === mounted || path.startsWith(`${mounted}/`));
@@ -26,10 +22,8 @@ const routedPath = (request: Request) => {
 };
 
 /**
- * A base app: global middlewares, health, not-found and error handling, with no module routes. It routes each request
- * at `routedPath`: `ctx.req.path` is the routed path and `ctx.req.url` keeps what the client sent. Routes take its
- * `defaultHook`. A worker folded into the API process builds its own: Hono takes no routes after its first request.
- * A worker built on it declares `baseApp` in `appWorkers`: without it each request makes two server spans.
+ * A base app with global middlewares, health, not-found and error handling; `ctx.req.path` is the routed path.
+ * A worker folded into the API process builds its own base app: a Hono app takes no routes after its first request.
  */
 export function createBaseApp() {
   const app = new OpenAPIHono<Env>({ defaultHook, getPath: routedPath });

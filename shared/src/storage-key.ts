@@ -2,10 +2,7 @@ import { appConfig } from './config-builder/app-config.ts';
 import { isOrganizationKey } from './documents/media-ref.ts';
 import { isUuid } from './utils/entity-id.ts';
 
-/**
- * A local blob URL as a browser mints it for a file not yet uploaded: `blob:`, an http(s) origin and a UUID path, in
- * canonical form, so no dot segment, userinfo or query rides along. It names no stored object.
- */
+/** A browser-minted blob URL in canonical form, with no dot segment, userinfo or query riding along. */
 const isLocalBlobUrl = (key: string): boolean => {
   if (!key.startsWith('blob:')) return false;
   try {
@@ -23,9 +20,8 @@ export const isLocalStorageKey = (key: string) => key === '' || isLocalBlobUrl(k
 export const hasCloudFile = (keys: { original: string }) => !isLocalStorageKey(keys.original);
 
 /**
- * Whether the presign boundary may sign `key` in `bucketName` for a row of `organizationId`: only a stored key under the
- * organization's prefix in an app bucket. The file purge deletes only such keys: a shared seed object is never removed
- * with a row.
+ * Whether the presign boundary may sign `key` in `bucketName` for a row of `organizationId`.
+ * The file purge deletes only such keys: a shared seed object is never removed with a row.
  */
 export const isSignableKey = (key: string, bucketName: string, organizationId: string): boolean =>
   [appConfig.s3.privateBucketName, appConfig.s3.publicBucketName].includes(bucketName) &&
@@ -34,7 +30,7 @@ export const isSignableKey = (key: string, bucketName: string, organizationId: s
 
 type StoredKeys = { original: string } & Partial<Record<string, unknown>>;
 
-/** The stored key of an attachment's `variant`: the original where the row has none, as for a variant not generated. */
+/** The stored key of an attachment's `variant`, falling back to the original for a variant not generated. */
 export const variantKeyOf = (keys: StoredKeys, variant: string): string => {
   const key = keys[variant];
   return typeof key === 'string' ? key : keys.original;

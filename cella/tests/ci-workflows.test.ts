@@ -22,10 +22,7 @@ function jobsOf(workflow: string): Map<string, string> {
   return jobs;
 }
 
-/**
- * Jobs that hold a secret (a job-level `environment:` or a `secrets.` reference) and the jobs whose outputs such a job
- * reads: what those produce runs, or is interpolated, where the secrets are.
- */
+/** Jobs that hold a secret, and the jobs whose outputs a trusted job reads: those outputs run where the secrets are. */
 function trustedJobs(jobs: Map<string, string>): Set<string> {
   const holdsSecrets = ([, body]: [string, string]) => /^ {4}environment:|\bsecrets\./m.test(body);
   const trusted = new Set([...jobs].filter(holdsSecrets).map(([name]) => name));
@@ -45,13 +42,12 @@ function trustedJobs(jobs: Map<string, string>): Set<string> {
 
 const actionsDir = path.join(repoRoot, '.github/actions');
 
-/** The definitions of the local actions a job uses (`uses: ./.github/actions/<name>`). */
 const localActionsOf = (body: string): string[] =>
   [...body.matchAll(/^\s+uses:\s*\.\/\.github\/actions\/([\w-]+)\s*$/gm)].map((match) =>
     readFileSync(path.join(actionsDir, match[1] ?? '', 'action.yml'), 'utf8'),
   );
 
-/** A dependency cache a job restores and saves: setup-node's `cache:` or actions/cache, in the job or in a local action it uses. */
+/** True when the job or a local action it uses restores a cache: setup-node's `cache:` or actions/cache. */
 const restoresCache = (body: string) =>
   [body, ...localActionsOf(body)].some((text) => /^\s+cache:\s*\S/m.test(text) || text.includes('actions/cache'));
 
@@ -61,8 +57,7 @@ const workflows = readdirSync(workflowsDir)
 
 describe('CI workflows', () => {
   it('must not run a job that holds secrets on a dependency cache a secretless job can write', () => {
-    // Every job saves the pnpm store under one lockfile-hashed key; a secretless job running third-party build code
-    // could plant a package in it that a job holding a secret (the release app's key) then runs.
+    // Jobs share one pnpm store cache: a secretless job could plant a package in it that a job holding a secret runs.
     const offenders = workflows.flatMap(({ file, jobs }) =>
       [...trustedJobs(jobs)].filter((name) => restoresCache(jobs.get(name) ?? '')).map((name) => `${file}: ${name}`),
     );

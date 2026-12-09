@@ -12,12 +12,9 @@ import { log } from '#/utils/logger';
 const dbCtx = { var: { db: baseDb } };
 
 /**
- * A platform's launch post (1EdTech Security Framework 1.1, section 5.1.1.3). It acts on nothing: it answers the
- * exchange that reads the login's value back from the frame's own storage, or else from platform storage, and posts
- * it, with the ID token and the state, same-origin to the finish route, which checks them all. The state names the
- * connection whose platform answers.
- * @throws AppError 401 `lti_platform_unknown` for a state of no LTI connection that serves (`connectionServes`), 401 `lti_launch_invalid` when
- *   the platform posted an error or no ID token.
+ * A platform's launch post (1EdTech Security Framework 1.1, section 5.1.1.3), acted on only by the finish route.
+ * @throws AppError 401 `lti_platform_unknown` for a state naming no serving LTI connection, 401 `lti_launch_invalid`
+ *   when the platform posted an error or no ID token.
  */
 export async function receiveLtiLaunchOp(form: z.infer<typeof ltiLaunchFormSchema>): Promise<StorageExchange> {
   const state = decodeLaunchState(form.state);

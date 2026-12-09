@@ -13,9 +13,8 @@ import type { TenantModel } from '#/modules/tenants/tenants-db';
 import type { UserModel } from '#/modules/user/user-db';
 
 /**
- * A user: its bindings are its membership rows; a session is unmasked (`scopes: null`, which nothing else holds), a
- * delegated token (OAuth) carries the token's scopes. `authStrategy` and `connectionId` say how the person signed in: the session's method and SSO connection, or
- * those of the session that authorized a delegated token; null when a token predates the claim.
+ * A user acting through a session (`scopes: null`, unmasked) or a delegated token (the token's scopes).
+ * `authStrategy` and `connectionId` name the sign-in behind the session or token; null when a token predates the claim.
  */
 type UserActor = {
   kind: 'user';
@@ -26,7 +25,7 @@ type UserActor = {
   connectionId?: string | null;
 };
 
-/** A service account behind an API key or token: `bindings` are its stored role bindings, `scopes` the key's or token's mask. */
+/** A service account behind an API key or access token; `scopes` is the key's or token's mask. */
 type ServiceActor = {
   kind: 'service';
   id: ServiceAccountId;
@@ -35,29 +34,20 @@ type ServiceActor = {
   scopes: readonly AccessScope[];
 };
 
-/**
- * The actor a request runs as, with the role bindings the permission engine reads. `id` is what provenance
- * columns and the engine's `own` condition compare against; a binding is read for its channel, organization and role.
- */
+/** The actor a request runs as; `id` is what provenance columns and the engine's `own` condition compare against. */
 export type Actor = UserActor | ServiceActor;
 export type ActorBinding = Actor['bindings'][number];
 
 /** Minimal context for query functions that only need a database connection. */
 export type DbContext = { var: Pick<Env['Variables'], 'db'> };
 
-/** A connection and the tenant whose rows a lookup reads: the guard's, a tenant transaction's or a row's that named it. */
+/** A connection and the tenant whose rows a lookup reads, taken from the guard, a tenant transaction or a row. */
 export type TenantDbContext = { var: Pick<Env['Variables'], 'db' | 'tenantId'> };
 
-/**
- * The request scope the guard chain set, without an actor: `tenantGuard` sets the tenant, `orgGuard` the organization;
- * cross-tenant routes set none.
- */
+/** The ids `tenantGuard` and `orgGuard` set, without an actor; a cross-tenant route sets neither. */
 export type TenantOrgIdsContext = { var: Partial<Pick<Env['Variables'], 'tenantId' | 'organizationId'>> };
 
-/**
- * Someone acting inside a tenant, whatever proved them: no user row, so it stays callable with an API key or an access token.
- * The organization fields are present only behind `orgGuard`; operations that need them take `OrgContext`.
- */
+/** Someone acting inside a tenant by any proof, an API key or an access token included, without a user row. */
 export type ActorContext = {
   var: Pick<Env['Variables'], 'actor' | 'isSystemAdmin' | 'db' | 'tenantId' | 'tenant' | 'preconditions'> &
     Partial<Pick<Env['Variables'], 'organization' | 'organizationId' | 'archivedChannelIds'>>;
@@ -66,52 +56,33 @@ export type ActorContext = {
 /** An actor inside a resolved organization: what `orgGuard` guarantees. */
 export type OrgContext = { var: ActorContext['var'] & Pick<Env['Variables'], 'organization' | 'organizationId'> };
 
-/**
- * A signed-in user: `user`, `memberships` and the session beside the actor. The tenant and organization fields are set
- * only behind `tenantGuard` and `orgGuard`, so an operation that reads them runs on a route that mounts those guards or
- * takes the value as an argument. `userGuard` guarantees the actor is a `UserActor`; the type keeps the union because
- * Hono hands every handler the same `Env`.
- */
+/** A signed-in user; the tenant and organization fields are set only behind `tenantGuard` and `orgGuard`. */
 export type UserContext = { var: Omit<Env['Variables'], 'requestId'> };
 
-/**
- * Request variables; the derived contexts pick from them, narrowest first: `DbContext` (a connection),
- * `ActorContext` (someone acting inside a tenant, no user row), `OrgContext` (plus the organization), `UserContext`
- * (a signed-in user). Each is assignable to the one before it, so type an operation on the narrowest it needs;
- * `ctx.var.user` is a type error on all but the last.
- */
+/** Request variables, which `DbContext`, `ActorContext`, `OrgContext` and `UserContext` pick from, narrowest first. */
 export type Env = {
   Variables: {
     actor: Actor;
     user: UserModel;
     isSystemAdmin: boolean;
-    /**
-     * What the user can offer to act with the system role the session holds but may not use on this request (`userGuard`
-     * only): `sysAdminGuard` and `tenantGuard` answer `step_up_required` with it. Unset where the role counts or is absent.
-     */
+    /** Step-up methods that would unlock the session's system role; unset when the role counts or is absent. */
     withheldSystemRole?: StepUpMethod[];
     /** `orgGuard` merges the config defaults under the row's sparse flags. */
     organization: OrganizationModel & { organizationFlags: OrganizationFlags; membership: MembershipBaseModel | null };
     organizationId: string;
     /** The organization's archived channel ids (`orgGuard`), which refuse a write in them (`requireUnarchived`). */
     archivedChannelIds?: ReadonlySet<string>;
-    /**
-     * A user's membership rows in the tenants that serve the request now, with the join time and the inviter's id: the
-     * rows `actor.bindings` holds (`setAdmittedUserActor`). A service actor has none.
-     */
+    /** The membership rows `actor.bindings` holds, in the tenants serving this request; a service actor has none. */
     memberships: (MembershipBaseModel & { createdAt: string; createdBy: string | null })[];
-    /** The authenticated session's facts (`userGuard` only). */
+    /** Set only behind `userGuard`. */
     session: SessionFacts;
-    /**
-     * What proved the actor, which each write's activity records: the session, the API key, or the access token by
-     * the grant, API key or LTI registration it names. Unset where no guard proves one.
-     */
+    /** What proved the actor; an access token's `id` is the OAuth grant, API key or LTI registration it names. */
     proof?: { type: ProofType; id: string };
-    /** The content of this browser's step-up cookie (`userGuard` only): the session's step-up stamp counts only with it. */
+    /** This browser's step-up cookie (`userGuard` only); the session's step-up stamp counts only with it. */
     stepUpCookie?: string;
-    /** The share code a visitor's request presents, which `accessFrom` hands to the permission engine; an actor's access drops it. */
+    /** The share code a visitor presents; the permission engine reads it only for a request without an actor. */
     shareCode?: string;
-    /** The installed LTI tool the request acts as, with its registration and approval (`ltiToolGuard` only). */
+    /** The installed LTI tool the request acts as (`ltiToolGuard` only). */
     ltiInstallation?: LtiInstallationRecord;
     requestId: string;
     db: DbOrTx;

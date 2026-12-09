@@ -2,7 +2,7 @@ import { isRecord } from 'shared/utils/as-record';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
 import type { RowData } from '../types';
 
-/** Product entities carry a stx JSONB column, channel entities do not; @returns null when absent or malformed. */
+/** The `stx` JSONB column of a product row; null for a channel row, which has none, or a malformed value. */
 export function extractStxData(row: RowData): StxBase | null {
   const stx = row.stx;
 

@@ -30,8 +30,7 @@ const { compile } = await loadTailwindNode(repoRoot);
 const compiler = await compile(css, { base: path.dirname(cssFile), onDependency: () => {} });
 const out = compiler.build(candidates);
 
-// Print the utilities layer (cascade order) and the components layer (focus-effect lives there); drop the theme,
-// base and @property boilerplate.
+// The components layer holds focus-effect; the theme, base and @property output is left out.
 const layerBlock = (name) => {
   const start = out.indexOf(`@layer ${name}`);
   if (start < 0) return '';

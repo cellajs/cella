@@ -11,11 +11,7 @@ import { clearSecurityTestData, createOrgUser, orgMembershipOf } from './helpers
 
 const personalView = ['hidden', 'muted', 'displayOrder'];
 
-/**
- * Hide, mute and order are a member's own view of a channel: nobody sets them for someone else, whatever their
- * role, and a response shows them on the caller's own membership only. A role change is an admin's act on the channel
- * and needs `update` there, also on one's own membership.
- */
+/** Nobody sets or reads another member's hide, mute and order, and a role change needs `update` on the channel. */
 describe('Membership updates', async () => {
   const call = await createAppClient();
 
@@ -72,7 +68,6 @@ describe('Membership updates', async () => {
 
   it("must not read another member's hide, mute and order via updateMembership", async () => {
     const { admin, member, membershipOf, updateRaw } = await orgWithAdminAndMember();
-    // The member hid and muted the organization and moved it in their menu.
     await db
       .update(membershipsTable)
       .set({ hidden: true, muted: true, displayOrder: 42 })

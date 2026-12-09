@@ -1,8 +1,6 @@
 ---
 allowBuilds:
-  # `@evilmartians/lefthook` bundles every platform's binary, `lefthook` installs one. A checkout installed before the
-  # switch still holds the old package, and pnpm fails its next install without a verdict on it. Remove once every
-  # checkout has reinstalled.
+  # Without this verdict pnpm fails a checkout installed before the switch to `lefthook`; remove once all reinstalled.
   '@evilmartians/lefthook': false
   esbuild: true
   lefthook: true
@@ -11,15 +9,14 @@ blockExoticSubdeps: true
 # An optional dependency of a code path the app never runs: pdfjs's Node canvas (PDFs render in the browser).
 ignoredOptionalDependencies:
   - '@napi-rs/canvas'
-# A version installs a day after its publish (supply-chain guard), so a release that needs a new create-cella waits for it
+# A version installs a day after its publish (supply-chain guard): a release needing a new create-cella waits a day.
 minimumReleaseAge: 1440
-# The deploy engine ships in @cellajs/cli, and an engine fix should reach an app the hour it is released. Its releases
-# publish only from cella-cli's release workflow by OIDC trusted publishing; its prereleases carry the `next` dist-tag,
-# which no caret range matches.
+# The deploy engine ships in @cellajs/cli, and an engine fix should reach an app the hour it is released.
+# Its releases publish only by OIDC from cella-cli's release workflow; a prerelease's `next` tag matches no caret range.
 minimumReleaseAgeExclude:
   - '@cellajs/cli'
 overrides:
-  # BlockNote's shadcn kit asks for lucide-react 0.525; with the app's copy its few icons follow LucideProvider's stroke.
+  # BlockNote's shadcn kit asks for lucide-react 0.525; on the app's copy its icons follow LucideProvider's stroke.
   '@blocknote/shadcn>lucide-react': ^1.59.0
   # instrumentation-pg lists these type packages as runtime dependencies, so every service image installed them.
   '@opentelemetry/instrumentation-pg>@types/pg': '-'
@@ -33,9 +30,9 @@ overrides:
   # Storybook pins an older oxc-resolver exactly; knip's version serves both.
   oxc-resolver: 11.24.2
   postcss-selector-parser@<6.1.5: ^6.1.5
-  # Pulumi pins the OpenTelemetry API to ~1.9, and vitest's optional peer took that copy in cella/: a second vitest build.
+  # Pulumi pins the OpenTelemetry API to ~1.9, which vitest's optional peer takes in cella/: a second vitest build.
   vitest>@opentelemetry/api: ^1.10.0
-  # react-scan's CLI linter (eslint, oxlint, a second TypeScript), declared as "latest"; the app imports only the runtime.
+  # react-scan's CLI linter (eslint, oxlint, a second TypeScript) at "latest"; the app imports only the runtime.
   react-scan>react-doctor: '-'
   cross-spawn@>=7.0.0 <7.1.0: ^7.1.0
   glob@>=13.0.5 <=14.0.5: ^14.0.6
@@ -50,12 +47,12 @@ packages:
   - sdk
   - yjs
 patchedDependencies:
-  # BlockNote's parse of a list item or a toggle moves pasted media into the page, which fetches it (blocknote/tests/parse-media.test.ts).
-  # Its block-id plugin takes time quadratic in the blocks one change inserts, which a long paste's fallback pays at every settle.
-  # Its clean-up of Word and Google Docs HTML is its own paste's alone, and a long paste made a file must read that HTML alike (blocknote/helpers/text-file.ts).
+  # A pasted list item or toggle moves its media into the page, which fetches it (blocknote/tests/parse-media.test.ts).
+  # The block-id plugin is quadratic in the blocks a change inserts: a long paste's fallback pays it at every settle.
+  # BlockNote keeps its Word and Google Docs clean-up to its own paste; blocknote/helpers/text-file.ts needs it too.
   '@blocknote/core@0.57.0': patches/@blocknote__core@0.57.0.patch
 updateConfig:
-  # Packages that `pnpm outdated`, `pnpm update --latest` and `pnpm cella audit` leave out. `pnpm audit` still checks them.
+  # `pnpm outdated`, `pnpm update --latest` and `pnpm cella audit` leave these out; `pnpm audit` still checks them.
   ignoreDependencies:
     # 2.6 rewrites about 280 files and adds new lint errors, so it waits for an upgrade of its own (cella#1450).
     - '@biomejs/biome'

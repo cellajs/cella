@@ -26,24 +26,15 @@ import { safeEqual } from '#/utils/safe-equal';
 const hour = 60 * 60;
 const day = 24 * hour;
 
-/** The longest a client assertion may still be good for when presented: a leaked one is redeemable once until then. */
+/** Seconds a presented client assertion may still be valid: a leaked assertion stays redeemable once for that long. */
 const maxAssertionLifetime = 5 * 60;
 
-/** The provider routes that start an authorization request: the authorization endpoint and pushed requests. */
 const authorizationRoutes = new Set(['authorization', 'pushed_authorization_request']);
 
-/**
- * The secret key a service account presented at the token endpoint, per request, with the account's tenant. Client
- * authentication records it; the resource lookup that follows keeps the token in that tenant and caps it at the key's
- * scopes, and the token names the key.
- */
+/** The API key a token request authenticated with, set by client authentication before the resource lookup reads it. */
 const presentedKeys = new WeakMap<object, { id: string; scopes: readonly AccessScope[]; tenantId: string }>();
 
-/**
- * The scopes a token may carry. A key narrows its service account and never widens it, so a service account's token
- * stays within the key it authenticated with (`write` covers `read`, as on the API); an installed LTI tool's stays
- * within what an admin granted; other clients may ask for every offered one.
- */
+/** The scopes a token may carry: never more than its API key or LTI installation holds. */
 function grantableScopes(ctx: object, client: object): readonly AccessScope[] {
   const kind = clientKindOf(client);
   if (kind === 'lti') return ltiInstallationOf(client)?.granted_scopes ?? [];
@@ -55,10 +46,8 @@ function grantableScopes(ctx: object, client: object): readonly AccessScope[] {
 }
 
 /**
- * Checks an installed LTI tool's token request and names its scopes as the app does. It asks for LTI service scopes,
- * which the token carries as the access scopes they stand for (`accessScopeOfLtiService`). Refused: a resource other
- * than its own tenant's API, or a scope an admin did not grant, unknown ones included. Other clients' unknown scopes are
- * dropped as the provider does.
+ * Checks an LTI tool's token request and maps its service scopes to access scopes.
+ * Refuses a resource other than its own tenant's API, and a scope an admin did not grant, unknown ones included.
  */
 function readLtiTokenRequest(ctx: KoaContextWithOIDC, client: object, resource: { face: string; tenantId: string }) {
   const installation = ltiInstallationOf(client);
@@ -70,16 +59,13 @@ function readLtiTokenRequest(ctx: KoaContextWithOIDC, client: object, resource: 
     .filter(Boolean);
   const refused = asked.find((scope) => scope !== ltiNrps.scope || !installation.granted_scopes.includes(ltiNrps.accessScope));
   if (refused) throw new errors.InvalidScope('requested scope is not granted', refused);
-  // The grant handler reads the scopes from the params after this, and keeps those the resource's scopes list.
+  // The grant handler reads `params.scope` after this and keeps only the scopes the resource lists.
   if (asked.length) ctx.oidc.params.scope = ltiNrps.accessScope;
 }
 
 /**
- * Claims this server adds to every access token; the guard reads them to build the actor, and reads what the token
- * rests on: the grant (`gid`) through the grant policy, the API key (`key_id`) or the LTI installation
- * (`installation_id`). A person's token also says how they signed in, in the app's words (`auth_strategy`,
- * `connection_id`, which a tenant's sign-in policy reads) and in the standard ones (`amr` per RFC 8176, `auth_time` as
- * the moment the proof the consent rested on was made).
+ * Claims this server adds to every access token, read by the guard; `amr` follows RFC 8176.
+ * `auth_time` is when the proof the consent rested on was made, not the consent time.
  */
 export type IssuedTokenClaims =
   | {
@@ -94,23 +80,17 @@ export type IssuedTokenClaims =
   | { actor_kind: 'service'; tenant_id: string; key_id: string }
   | { actor_kind: 'service'; tenant_id: string; installation_id: string };
 
-/** The `amr` values of a grant's stamped sign-in; empty for a method or proof this app no longer knows. */
+/** The `amr` values of a grant's stamped sign-in; empty for an unknown method, and an unknown proof adds nothing. */
 const amrOfStamp = (authStrategy: string | null, proof: string | null) => {
   const strategy = authStrategiesEnum.find((known) => known === authStrategy);
   const stamp = stepUpProofs.find((known) => known === proof) ?? null;
   return strategy ? amrOf(strategy, stamp) : [];
 };
 
-/** The code or refresh token a grant is used through at the token endpoint, as `findAccount` receives it. */
+/** The code or refresh token that `findAccount` receives at the token endpoint. */
 type GrantSource = { clientId?: string; grantId?: string; resource?: unknown };
 
-/**
- * Whether a code exchange or refresh may go on for this account, by the grant policy for every tenant the token names
- * and the connection the grant was consented through.
- * A refused grant is deleted with every token issued under it, so the client must ask the person again. A code or
- * refresh token that names none of this deployment's resources mints nothing, and its grant stays. The authorization
- * endpoint asks without a token, about its session's account: the user only has to exist.
- */
+/** Whether the grant policy lets this code exchange or refresh go on; only a policy refusal revokes the grant. */
 async function accountMayUseGrant(sub: string, source: GrantSource | undefined): Promise<boolean> {
   if (!source) {
     const [user] = await baseDb.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, sub)).limit(1);
@@ -130,11 +110,7 @@ async function accountMayUseGrant(sub: string, source: GrantSource | undefined):
   return false;
 }
 
-/**
- * Asked before the provider fetches a client's metadata document: charges the per-IP fetch budget of the request the
- * mounting bound (`server.ts`). A spent budget answers 429 with Retry-After, in the provider's error format on its own
- * routes; a fetch outside a bound request is refused.
- */
+/** Charges the per-IP fetch budget of the request `server.ts` bound; a fetch outside a bound request is refused. */
 async function allowClientMetadataFetch(ctx: KoaContextWithOIDC | undefined): Promise<boolean> {
   try {
     return await chargeLimiter(clientMetadataFetchLimiter);
@@ -146,25 +122,18 @@ async function allowClientMetadataFetch(ctx: KoaContextWithOIDC | undefined): Pr
   }
 }
 
-/**
- * Asked about every client resolved from a metadata document, fetched or cached. A client's kind and installation are
- * what the adapter read: a document that claims either is refused as a document, with the provider's own error.
- */
+/** Runs on every metadata document client, cached ones too: only the adapter sets a client's kind and installation. */
 function allowClient(_ctx: KoaContextWithOIDC, client: object): boolean {
   const claimed = appClientProperties.find((property) => property in client);
   if (claimed) throw new errors.InvalidClientMetadata(`client_id metadata document must not set ${claimed}`);
-  // A client that signs its own assertions would make the provider fetch the key set its document names, outside the
-  // guarded fetch: a document client authenticates with nothing.
+  // A signing client makes the provider fetch its key set outside the guarded fetch: a document client uses `none`.
   if ('tokenEndpointAuthMethod' in client && client.tokenEndpointAuthMethod !== 'none') {
     throw new errors.InvalidClientMetadata('client_id metadata document must use token_endpoint_auth_method none');
   }
   return true;
 }
 
-/**
- * The provider's outbound fetch, which reads a client's metadata document (a GET) through `guardedFetch`. Its address
- * checks, caps and refusals are the app's own; the dispatcher the provider sets goes unused.
- */
+/** Routes the provider's outbound fetch through `guardedFetch`; the dispatcher the provider sets goes unused. */
 async function providerFetch(input: string | URL | Request, init: RequestInit = {}): Promise<Response> {
   const url = input instanceof Request ? input.url : input.toString();
   const headers = Object.fromEntries(new Headers(init.headers));
@@ -172,13 +141,7 @@ async function providerFetch(input: string | URL | Request, init: RequestInit = 
   return new Response(body.length ? new Uint8Array(body) : null, { status, headers: answered });
 }
 
-/**
- * The authorization server: `node-oidc-provider` fed the app's keystore and store. Grant types: authorization code +
- * PKCE, refresh, client credentials (service accounts and installed LTI tools only). Client auth: none (CIMD public
- * clients), client_secret_basic (registered apps; service accounts with their secret keys) and private_key_jwt (an
- * installed LTI tool with a key of the set it registered). Client registration by Client ID Metadata Document; no
- * dynamic registration, no dev interactions, no logout endpoint.
- */
+/** The authorization server: `node-oidc-provider` on the app's keystore and store. */
 export async function createProvider(): Promise<Provider> {
   const jwks = await loadSigningJwks();
 
@@ -193,11 +156,9 @@ export async function createProvider(): Promise<Provider> {
     // Keeps the adapter's own metadata on its clients; `allowClient` refuses a metadata document that sets any.
     extraClientMetadata: { properties: [...appClientProperties] },
     responseTypes: ['code'],
-    // The offered entity scopes only; `openid` stays out: this server issues no ID tokens. An installed LTI tool's token
-    // carries `user:read` through its resource's scopes (`getResourceServerInfo`), which discovery leaves unlisted.
+    // `openid` stays out: this server issues no ID tokens.
     scopes: [...accessScopes.offered],
-    // An assertion's own `exp` would let a leaked one wait for its single use until then. Its one audience is this
-    // server as the configuration publishes it: the provider also takes the token endpoint at the host a request names.
+    // One published audience: the provider's own check also accepts the token endpoint at the host a request names.
     assertJwtClientAuthClaimsAndHeader: (ctx, claims) => {
       if (typeof claims.exp === 'number' && claims.exp - Date.now() / 1000 > maxAssertionLifetime) {
         throw new errors.InvalidClientAuth('client assertion must expire within five minutes');
@@ -208,8 +169,7 @@ export async function createProvider(): Promise<Provider> {
       }
     },
     pkce: { required: () => true },
-    // Subjects are public, so a sector identifier means nothing here; the provider would fetch one on every use of a
-    // client whose metadata document names it, outside the fetch budget.
+    // Subjects are public, and checking a sector identifier fetches its URI outside the fetch budget at every use.
     sectorIdentifierUriValidate: () => false,
     features: {
       devInteractions: { enabled: false },
@@ -217,15 +177,13 @@ export async function createProvider(): Promise<Provider> {
       rpInitiatedLogout: { enabled: false },
       userinfo: { enabled: false },
       revocation: { enabled: true },
-      // The guards verify no DPoP proof, so nothing advertises one or binds a token to a key.
+      // The guards verify no DPoP proof: the server must neither advertise DPoP nor bind a token to a key.
       dPoP: { enabled: false },
       clientCredentials: { enabled: true },
       clientIdMetadataDocument: { enabled: true, ack: 'draft-03', allowFetch: allowClientMetadataFetch, allowClient },
       resourceIndicators: {
         enabled: true,
-        // Every token names its resource. An authorization request without one is answered `invalid_target` on the
-        // client's redirect URI (RFC 8707 §2.1); at the token endpoint the grant's resource applies (`useGrantedResource`).
-        // An installed LTI tool asks for a token as LTI tools do, without one: its installation's tenant has one API.
+        // Every token names its resource (RFC 8707 §2.1); an LTI tool sends none, and its tenant has one API.
         defaultResource: (ctx, client, oneOf) => {
           if (!oneOf && authorizationRoutes.has(ctx.oidc.route)) throw new errors.InvalidTarget('resource indicator is required');
           const installation = ltiInstallationOf(client);
@@ -239,7 +197,7 @@ export async function createProvider(): Promise<Provider> {
           if (clientKindOf(client) === 'service' && presentedKeys.get(ctx)?.tenantId !== resource.tenantId) throw new errors.InvalidTarget();
           readLtiTokenRequest(ctx, client, resource);
           const scope = grantableScopes(ctx, client).join(' ');
-          // The audience is the resource as the guards spell it, whatever case its origin and tenant id were sent in.
+          // The audience matches the guards' spelling, even for an origin or tenant id sent in another case.
           return { scope, audience: resourceUri(resource), accessTokenFormat: 'jwt', accessTokenTTL: hour };
         },
       },
@@ -256,8 +214,7 @@ export async function createProvider(): Promise<Provider> {
     // Refresh tokens whenever the client may use them; MCP clients do not always ask for `offline_access`.
     issueRefreshToken: (_ctx, client) => client.grantTypeAllowed('refresh_token'),
     rotateRefreshToken: true,
-    // Codes and refresh tokens rest on their grant and the grant policy, never on this server's session in the browser
-    // that consented: an app sign-out ends that session, and the clients a person connected keep their access.
+    // Codes and refresh tokens outlive the consenting browser session: a sign-out keeps connected clients' access.
     expiresWithSession: () => false,
     interactions: {
       policy: appInteractionPolicy(),
@@ -286,13 +243,13 @@ export async function createProvider(): Promise<Provider> {
       // An installed LTI tool acts as its installation, which `getResourceServerInfo` kept to its own tenant.
       const installation = ltiInstallationOf(ctx.oidc.client ?? {});
       if (installation) return { actor_kind: 'service', tenant_id: resource.tenantId, installation_id: installation.id } satisfies IssuedTokenClaims;
-      // Without a consenting person the token acts as a service account, so the client must have presented its API key.
+      // Without a consenting person the token acts as a service account: the client must have presented its API key.
       const key = presentedKeys.get(ctx);
       if (!key) throw new errors.UnauthorizedClient('client_credentials is for service accounts and their API keys');
       return { actor_kind: 'service', tenant_id: resource.tenantId, key_id: key.id } satisfies IssuedTokenClaims;
     },
     renderError: async (ctx, out, error) => {
-      // A client's own mistake (bad PKCE, expired code, refusal) is request noise; only the server's faults are warnings.
+      // A client's own mistake is request noise; only the server's faults are warnings.
       const level = ctx.status >= 500 ? 'warn' : 'info';
       log[level]('OAuth server error', { error: out.error, description: out.error_description, ...(level === 'warn' && { err: error }) });
       ctx.type = 'json';
@@ -303,7 +260,7 @@ export async function createProvider(): Promise<Provider> {
   const provider = new Provider(appConfig.oauthUrl, configuration);
   provider.proxy = true;
 
-  // An installed LTI tool asked for LTI service scopes (`readLtiTokenRequest`): the token answer names them so.
+  // An LTI tool asked for an LTI service scope: the token response names that scope, not its access scope.
   provider.use(async (ctx, next) => {
     await next();
     const body: unknown = ctx.body;
@@ -311,8 +268,7 @@ export async function createProvider(): Promise<Provider> {
     body.scope = body.scope.split(' ').includes(ltiNrps.accessScope) ? ltiNrps.scope : '';
   });
 
-  // Secrets are never stored in plaintext: a registered app's secret is compared by hash, a service account's client
-  // secret is any of its live secret keys, whose scopes then cap the token (`grantableScopes`).
+  // Secrets are stored only as hashes; a service account's client secret is any of its live API keys.
   provider.Client.prototype.compareClientSecret = async function compare(this: { clientId: string; clientSecret?: string }, actual: string) {
     const presented = hashToken(actual);
     if (clientKindOf(this) === 'service') {

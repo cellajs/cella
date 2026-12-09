@@ -92,10 +92,7 @@ type Container = { id: string; context: { id: string; label: string; title: stri
 /** The target of a `Link` header's `rel="next"`, as the template's platform writes it. */
 const nextOf = (response: Response) => /<([^>]*)>; rel="next"/.exec(response.headers.get('Link') ?? '')?.[1];
 
-/**
- * An installed LTI tool reads the members of a course it is placed in by Names and Role Provisioning Services 2.0,
- * with a token for its registered key, within the scopes an admin granted.
- */
+/** By NRPS 2.0, an LTI tool reads the members of a course it is placed in, within the scopes an admin granted. */
 describe('LTI installation API access', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
@@ -121,7 +118,7 @@ describe('LTI installation API access', async () => {
 
   afterEach(async () => await clearSecurityTestData());
 
-  /** The fake LTI tool asking for NRPS, its keys at the key server, approved with reading members granted and placed in the organization. */
+  /** The fake LTI tool, approved with `user:read` granted and placed in the organization. */
   const installLtiTool = (org: LtiSide, options: FakeLtiToolInstall = {}) =>
     installFakeLtiTool(oauth.issuer, org, {
       host: ltiToolHost,
@@ -138,17 +135,14 @@ describe('LTI installation API access', async () => {
     resource?: string;
     key?: SigningKey;
     audience?: string | string[];
-    /** Headers a proxy in front of the worker would pass on, such as a forwarded host. */
+    /** Headers a proxy in front of the OAuth server would pass on. */
     headers?: Record<string, string>;
     /** Seconds from now; a negative value makes an expired assertion. */
     expiresIn?: number;
     assertion?: string;
   }
 
-  /**
-   * The LTI tool's `client_credentials` request, authenticated with an assertion signed by `key` (`private_key_jwt`),
-   * naming a resource only when given, as LTI tools name none.
-   */
+  /** A `private_key_jwt` `client_credentials` request; it names no resource unless given: LTI tools name none. */
   async function requestToken(
     ltiTool: LtiTool,
     { scope = ltiNrps.scope, resource, key = ltiToolKey, audience = appConfig.oauthUrl, expiresIn = 120, assertion, headers }: TokenRequest = {},
@@ -185,7 +179,6 @@ describe('LTI installation API access', async () => {
     return String(answer.body.access_token);
   };
 
-  /** A page of members at an address an NRPS reader holds, the first or a next link, read with the NRPS media type. */
   const readMembersAt = async (address: string, accessToken: string) => {
     const url = new URL(address);
     const response = await baseApp.request(`${url.pathname}${url.search}`, {
@@ -196,7 +189,6 @@ describe('LTI installation API access', async () => {
     return { container: (await response.json()) as Container, next: nextOf(response) };
   };
 
-  /** Adds `count` members to the organization at once, for a course longer than a page. */
   const addLearners = async (org: LtiSide, count: number) => {
     const users = await insertUsers({ var: { db } }, { users: Array.from({ length: count }, () => mockUser()) });
     const items = users.map(({ id }) => ({ userId: id, role: memberRole, entity: org.org, createdBy: org.admin.id }));
@@ -208,8 +200,8 @@ describe('LTI installation API access', async () => {
     call(listLtiMembers, { path: { ...org.path, channelType: 'organization', channelId }, headers: bearerHeaders(token) });
 
   /**
-   * What the issuer posts back for a launch record, as the frame and the LTI tool run it in the browser that holds
-   * `cookie`, the session that started it: an ID token or a refusal.
+   * The fields the issuer posts back for a launch in the browser holding `cookie`: an ID token or a refusal.
+   * `cookie` must be the session that started the launch.
    */
   async function authorizeLaunch(launchToken: string, cookie: string) {
     const page = await baseApp.fetch(new Request(`http://localhost/lti-launches/~initiate-login?token=${launchToken}`));
@@ -228,7 +220,6 @@ describe('LTI installation API access', async () => {
     return (await sendLtiAuthenticationRequest(oauth.issuer, query, cookie)).fields;
   }
 
-  /** A launch of the resource link by `cookie`'s person: the claims of its ID token. */
   async function launch(ltiTool: LtiTool, cookie = ltiTool.org.admin.sessionCookie) {
     const started = await call(startLtiLaunch, {
       path: { ...ltiTool.org.path, ltiResourceLinkId: ltiTool.resourceLinkId },
@@ -238,8 +229,7 @@ describe('LTI installation API access', async () => {
     return decodeJwt((await authorizeLaunch(launchToken, cookie)).id_token);
   }
 
-  // Contract: an NRPS reader (ltijs, pylti1.3, the template's own) reads the claim, asks for a token with the NRPS scope
-  // and no resource, and pages the membership container by its `Link` header. The shape is the spec's section 2.1.
+  // Contract: ltijs and pylti1.3 read the membership container (spec section 2.1) and page it by the `Link` header.
   it('names the members in the NRPS claim, and a token for the registered key pages them as an NRPS membership container', async () => {
     const org = await orgWithAdmin();
     const member = await createFactorOrgUser(call, org.org.tenantId, org.org.id, `lti-${nanoid(8)}`, memberRole);
@@ -286,9 +276,8 @@ describe('LTI installation API access', async () => {
     });
   });
 
-  // NRPS: a page with a `role` filter may hold fewer than `limit` and still link to the next. One page reads at most ten
-  // batches of people, in order of id: a course where the role is rare answers short pages over all of it. Random ids
-  // put the one Instructor on either page: the test reads both.
+  // A page reads at most ten batches of people, in id order: a filter on a rare role answers short pages.
+  // Random ids put the one Instructor on either page: the test reads both.
   it('answers a page a role filter thins below its limit with a next link, until the course is read', async () => {
     const org = await orgWithAdmin();
     const ltiTool = await installLtiTool(org);
@@ -305,8 +294,7 @@ describe('LTI installation API access', async () => {
     expect(instructors).toEqual([org.admin.id]);
   });
 
-  // NRPS section 3: one resource link's members carry a message per member, which the platform does not build. A reader
-  // that asks for them learns so, and never takes the course's members for the tab's.
+  // NRPS section 3 messages are not built: a read by `rlid` is refused, never answered with the course's members.
   it("refuses a request for one resource link's members", async () => {
     const org = await orgWithAdmin();
     const ltiTool = await installLtiTool(org);
@@ -332,15 +320,13 @@ describe('LTI installation API access', async () => {
     expect(configuration.scopes_supported).toContain(ltiNrps.scope);
   });
 
-  // Privacy: an LTI tool granted nothing is told nothing about the members.
   it('names no members in the launch of an LTI tool granted no scope', async () => {
     const org = await orgWithAdmin();
     const ltiTool = await installLtiTool(org, { approval: { releasedFields: [], grantedScopes: [] } });
     expect((await launch(ltiTool))[ltiClaims.namesRoleService]).toBeUndefined();
   });
 
-  // Attack: a grant of a scope no route reads would turn on with the first route that does. Only a read one is recorded,
-  // and a registration recorded before that filter, which holds another, still gets only a read one granted.
+  // Attack: a granted scope no route reads would turn on with the first route that reads it.
   it('records only the scopes a route reads, and refuses granting another that a registration holds', async () => {
     const org = await orgWithAdmin();
     const ltiTool = await installLtiTool(org, { scope: `${ltiNrps.scope} organization:read`, approval: null, placed: false });
@@ -373,9 +359,7 @@ describe('LTI installation API access', async () => {
     expect(await keysOf(named)).toEqual([['name', 'roles', 'status', 'user_id']]);
   });
 
-  // Attack and contract: an app whose organization is no LTI context still holds organization tabs. A launch there names
-  // no context and no member list, and carries institution roles alone, none for a plain member; the LTI tool's token
-  // reads no one there.
+  // Attack and contract: an app whose organization is no LTI context still holds organization tabs.
   it('launches an organization tab without a context where the organization is none, and lets the LTI tool read no one there', async () => {
     const org = await orgWithAdmin();
     const member = await createFactorOrgUser(call, org.org.tenantId, org.org.id, `lti-${nanoid(8)}`, memberRole);
@@ -411,8 +395,7 @@ describe('LTI installation API access', async () => {
       await expectRefusal(await readMembers(org, minted), 401, 'unauthorized');
     });
 
-    // Attack: the admin's grant is the most a token carries, whatever the LTI tool asked for, and an unknown scope gets
-    // nothing: on the wire an LTI tool names LTI service scopes alone.
+    // Attack: a token carries at most the admin's grant; on the wire only LTI service scope names are known.
     it('a scope asked for but not granted, and one the platform does not know', async () => {
       const org = await orgWithAdmin();
       const ltiTool = await installLtiTool(org, { scope: `${ltiNrps.scope} organization:read` });
@@ -435,8 +418,7 @@ describe('LTI installation API access', async () => {
       expect(await requestToken(ltiTool)).toMatchObject({ status: 400, body: { error: 'invalid_scope' } });
     });
 
-    // Attack: only an assertion the registered key signed for this server, once and in time, authenticates; a leaked one
-    // cannot wait long for its single use.
+    // Attack: an assertion that expires far ahead is refused: a leaked one cannot wait long for its single use.
     it('an assertion signed by another key, for another audience, expired, expiring too far ahead or used twice', async () => {
       const org = await orgWithAdmin();
       const ltiTool = await installLtiTool(org);
@@ -453,8 +435,7 @@ describe('LTI installation API access', async () => {
       expect(await requestToken(ltiTool, { assertion: first.assertion })).toMatchObject(refusedAs);
     });
 
-    // Attack: the token endpoint's address the provider builds from a request's host is any host a client sends. The
-    // audience is the issuer or the token endpoint as the configuration publishes them, alone or as a one-element list.
+    // Attack: a client sets the host the provider builds its token endpoint from; only a published audience passes.
     it('an audience at the host a request names, which a forged host header sets, and takes the published addresses', async () => {
       const org = await orgWithAdmin();
       const ltiTool = await installLtiTool(org);
@@ -470,7 +451,7 @@ describe('LTI installation API access', async () => {
       expect((await requestToken(ltiTool, { audience: [appConfig.oauthUrl] })).status).toBe(200);
     });
 
-    // Attack: a registration acts in its own tenant: it gets no token for another tenant's API, though it may name its own.
+    // Attack: a registration gets no token for another tenant's API, though it may name its own.
     it("a token for another tenant's API, and the token of one tenant at another's route", async () => {
       const org = await orgWithAdmin();
       const other = await orgWithAdmin();
@@ -483,8 +464,7 @@ describe('LTI installation API access', async () => {
   });
 
   describe('the members route refuses', () => {
-    // Attack: an installation reads only the channels where it has a tab that opens. In any other channel it is bound
-    // to nothing, and the tenant refuses it as any such actor.
+    // Attack: an installation reads only the channels where it has a tab that opens; elsewhere it holds no binding.
     it('a channel the installation is not placed in, or no longer, and a channel of another organization', async () => {
       const org = await orgWithAdmin();
       const other = await orgWithAdmin();
@@ -535,7 +515,7 @@ describe('LTI installation API access', async () => {
       await expectRefusal(await call(getOrganization, { path: org.path, headers: bearerHeaders(token) }), 401, 'unauthorized');
     });
 
-    // Attack: whom the installation sees is what its own role there reads, as for a member (member-visibility.test.ts).
+    // Attack: the installation sees the people its role reads, like a member (member-visibility.test.ts).
     it("everyone when the installation's role reads no people", async () => {
       const org = await orgWithAdmin();
       const ltiTool = await installLtiTool(org);
@@ -553,9 +533,8 @@ describe('LTI installation API access', async () => {
   });
 
   describe("a channel's tabs of LTI tools", () => {
-    // Contract: a channel's Tabs card shows whether a tab lets an LTI tool read its people, why one cannot be placed and what
-    // tells two of one name apart, the LTI tools card every channel where it has a tab, a channel holds one tab of an
-    // LTI tool, and a disabled one is placed nowhere and listed only where it has a tab.
+    // Contract: a channel's Tabs card and the LTI tools card show the fields these lists answer.
+    // A channel holds one tab of an LTI tool; a disabled one is placed nowhere and listed only where it has a tab.
     it('lists the LTI tabs of a channel and those of an LTI tool, and refuses a second tab and a disabled LTI tool', async () => {
       const org = await orgWithAdmin();
       const reader = await installLtiTool(org);
@@ -609,10 +588,8 @@ describe('LTI installation API access', async () => {
       await expectRefusal(await call(createLtiResourceLink, { path: org.path, body: again, headers: org.headers }), 409, 'resource_already_exists');
     });
 
-    // Attack: an LTI tool gets a tab only in a channel type an admin allowed it in, at approval or later. Taking the type
-    // away writes nothing to its tabs: each use asks whether a tab opens. A tab that is on, also one a switch that ran
-    // beside the withdrawal turned on, lists to nobody, starts and launches nothing and lets the LTI tool read no one.
-    // Allowing the type again opens it.
+    // Attack: withdrawing a channel type writes nothing to the tabs: each use asks whether a tab opens.
+    // A tab still on then lists to nobody, starts and launches nothing and lets the LTI tool read no one.
     it('places an LTI tool only in a channel type an admin allowed, and closes its tabs there while the type is taken away', async () => {
       const org = await orgWithAdmin();
       const ltiTool = await installLtiTool(org, { approval: { grantedScopes: ['user:read'], channelTypes: [] }, placed: false });
@@ -661,8 +638,6 @@ describe('LTI installation API access', async () => {
     });
 
     // Contract: an LTI tool keys what it stores by the resource link id, which switching a tab off and on keeps.
-    // Attack: a tab switched off opens nothing, lets the LTI tool read no one, for a token minted while it was on too, and
-    // is listed to none of the channel's readers.
     it('keeps the resource link of a tab switched off and on, and refuses its launch and its members while it is off', async () => {
       const org = await orgWithAdmin();
       const ltiTool = await installLtiTool(org);
@@ -682,9 +657,7 @@ describe('LTI installation API access', async () => {
       expect((await readMembers(org, token)).response.status).toBe(200);
     });
 
-    // Attack: only an organization admin who stepped up deletes an LTI tool, and only one of their own tenant. A deleted
-    // LTI tool keeps nothing: a token minted before is refused, its tabs are gone, and its old tab and a launch started
-    // there answer as a tab that does not exist.
+    // Attack: a deleted LTI tool keeps nothing: its old tab and a launch started there answer like a missing tab.
     it('deletes an LTI tool with its tabs, launches and tokens for an admin who stepped up, and refuses anyone else', async () => {
       const org = await orgWithAdmin();
       const ltiTool = await installLtiTool(org);
@@ -713,7 +686,7 @@ describe('LTI installation API access', async () => {
       const page = await baseApp.fetch(new Request(`http://localhost/lti-launches/~initiate-login?token=${launchToken}`));
       expect(page.status).toBe(401);
 
-      // A waiting one too, which its tile rejects
+      // A waiting installation too, which its tile rejects.
       const waiting = await installLtiTool(org, { approval: null, placed: false });
       const waitingPath = { ...org.path, ltiInstallationId: waiting.installationId };
       expect((await call(deleteLtiInstallation, { path: waitingPath, headers: org.headers })).response.status).toBe(204);
@@ -721,8 +694,7 @@ describe('LTI installation API access', async () => {
       expect((listed.data as { results: unknown[] }).results).toEqual([]);
     });
 
-    // Attack: only who may update the channel places a tab, switches or removes it, sees what it may place there, or lists
-    // where an LTI tool has tabs. A tab lets the LTI tool read the course's people.
+    // Attack: a tab lets the LTI tool read the course's people: only who may update the channel manages or lists tabs.
     it('refuses a member who may not update the channel', async () => {
       const org = await orgWithAdmin();
       const ltiTool = await installLtiTool(org);

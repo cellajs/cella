@@ -49,9 +49,9 @@ describe('csvValue', () => {
       `${bom}Text,Number,Yes,No,Date,List,Empty,Missing`,
       // A date's instant in UTC to the second; a list is one cell
       'plain,12.5,yes,no,2026-11-01 07:00:00,"a, b, c",,',
-      // Text that starts like a formula opens as text, a number stays a number, and a date that is no date is an empty cell
+      // Formula-like text opens as text, a number stays a number, and an invalid date is an empty cell
       '\'=SUM(A1),-3,yes,no,,"\'=x, y",,-',
-      // A number that is no finite number is an empty cell; the same text as a string keeps its guard
+      // A non-finite number is an empty cell; the same text as a string keeps its guard
       "'-Infinity,,yes,no,,,,",
     ]);
   });

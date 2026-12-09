@@ -2,27 +2,24 @@ import { isRecord } from '../utils/as-record.ts';
 import { type MediaRefContext, parseMediaRef } from './media-ref.ts';
 import { mediaBlockTypes } from './text-from-block.ts';
 
-/** The type of `linkCardConfig`, spelled out: the block configs import BlockNote, which this module stays without. */
+/** The type of `linkCardConfig`, copied: importing the block configs would pull BlockNote into this module. */
 const linkCardType = 'linkCard';
 
-/**
- * Whether a media block's `url` prop may be stored and rendered: absent or blank (no file yet), or a string the media
- * grammar accepts. A non-string never passes, since a renderer would coerce it to a URL.
- */
+/** A blank `url` means no file yet; a non-string fails because a renderer would coerce it to a URL. */
 const isAcceptedMediaUrl = (url: unknown, ctx: MediaRefContext): boolean =>
   url === undefined || url === '' || (typeof url === 'string' && parseMediaRef(url, ctx).kind !== 'invalid');
 
 /** A link card's text caps, in characters: the API cuts what it reads at them, and a stored card holds no more. */
 export const linkCardTextMax = { title: 300, description: 1000, publisher: 200 } as const;
 
-/** Whether a link card may link to `url`: http or https, without sign-in details. A card with any other renders it as plain text. */
+/** True for an http or https `url` without sign-in details; a link card renders any other URL as plain text. */
 export const isLinkCardUrl = (url: unknown): url is string => {
   if (typeof url !== 'string' || !URL.canParse(url)) return false;
   const { protocol, username, password } = new URL(url);
   return (protocol === 'https:' || protocol === 'http:') && !username && !password;
 };
 
-/** The props a render shows or loads, each a string once safe. */
+/** The props a link card render shows or loads. */
 const linkCardRefKeys = ['url', 'title', 'description', 'publisher', 'image', 'icon'] as const;
 
 const isAssetRef = (ref: unknown): ref is string => typeof ref === 'string' && parseMediaRef(ref, {}).kind === 'asset';
@@ -31,10 +28,7 @@ const isBlank = (value: unknown) => value === undefined || value === '';
 
 const asReported = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value));
 
-/**
- * The first value of a link card's props a render may not show, for reports: a url that is no link, an image or icon
- * that is no asset, text past its cap. Undefined when there is none; a blank url makes a card that shows nothing.
- */
+/** The first link card prop value a render may not show, for reports; a blank `url` passes: the card shows nothing. */
 const refusedLinkCardValue = (props: unknown): string | undefined => {
   if (!isRecord(props)) return '[invalid props]';
   if (!isBlank(props.url) && !isLinkCardUrl(props.url)) return asReported(props.url);
@@ -47,10 +41,7 @@ const refusedLinkCardValue = (props: unknown): string | undefined => {
   return undefined;
 };
 
-/**
- * A link card's props as they may be stored and rendered: `image` and `icon` blank unless an asset URL, text cut at
- * `linkCardTextMax`. A card whose `url` is no link holds nothing.
- */
+/** A link card's props, safe to store and render: blank unless `url` is a link; `image` and `icon` only as assets. */
 export const safeLinkCardProps = (props: unknown): Record<string, unknown> & Record<(typeof linkCardRefKeys)[number], string> => {
   const input = isRecord(props) ? props : {};
   const url = typeof input.url === 'string' ? input.url : '';
@@ -70,24 +61,23 @@ export const safeLinkCardProps = (props: unknown): Record<string, unknown> & Rec
   };
 };
 
-/** A node of a stored document, which is client input: any object, whatever its `type`, `props` or `children`. */
+/** A node of a stored document, which is client input: any object. */
 export type DocumentNode = { type?: unknown; props?: unknown; children?: unknown };
 
-/** Whether a list item of a stored document is a node; every walk skips one that is not. */
+/** Whether a list item of a stored document is a node; every walk skips an item that is not. */
 export const isDocumentNode = (value: unknown): value is DocumentNode => isRecord(value);
 
-/** The nodes every walk descends into: `children` when it is a list, whatever the node's own type. */
+/** The nodes every walk descends into: `children` when it is an array, for a node of any type. */
 export const childNodes = (node: DocumentNode): unknown[] => (Array.isArray(node.children) ? node.children : []);
 
 /**
- * Whether a node is a media block (image, video, audio, file) that may not render: its props is not an object, or its
- * `url` is one the media grammar refuses for the document's organization. The validator refuses such a block, the relay
- * blanks it and the renderer drops it.
+ * Whether a node is a media block that may not render: its props is no object or its `url` fails the media grammar.
+ * The validator refuses such a block, the relay blanks it and the renderer drops it.
  */
 export const isRefusedMediaBlock = (node: DocumentNode, ctx: MediaRefContext): boolean =>
   typeof node.type === 'string' && mediaBlockTypes.has(node.type) && !(isRecord(node.props) && isAcceptedMediaUrl(node.props.url, ctx));
 
-/** A refused media block, to blank in place with {@link blankMediaReference}, and its reference for reports. */
+/** A refused block; `url` holds the refused value as reports show it. */
 interface RefusedMediaBlock {
   block: DocumentNode;
   url: string;
@@ -99,11 +89,7 @@ const reportedReference = (node: DocumentNode): string => {
   return typeof url === 'string' ? url : JSON.stringify(url);
 };
 
-/**
- * Media blocks, which load their `url` when rendered, that {@link isRefusedMediaBlock} refuses, and link cards that hold
- * a value a render may not show, depth-first through the children of every node. Inline link hrefs are left alone
- * because they need a click.
- */
+/** Refused media blocks and link cards, depth-first; inline link hrefs are left alone because they need a click. */
 export const findRefusedMediaBlocks = (blocks: unknown[], ctx: MediaRefContext): RefusedMediaBlock[] => {
   const refused: RefusedMediaBlock[] = [];
 
@@ -118,13 +104,10 @@ export const findRefusedMediaBlocks = (blocks: unknown[], ctx: MediaRefContext):
   return refused;
 };
 
-/**
- * Blanks a refused block's references in place: a media block's blank `url` holds none, and a link card keeps its
- * {@link safeLinkCardProps}. Props that were no object become one.
- */
+/** Blanks a refused block's references in place. */
 export const blankMediaReference = ({ block }: RefusedMediaBlock): void => {
   block.props = block.type === linkCardType ? safeLinkCardProps(block.props) : { ...(isRecord(block.props) ? block.props : {}), url: '' };
 };
 
-/** Whether any media block of a document holds a reference the grammar refuses. */
+/** Whether a document holds a refused media block or link card. */
 export const hasUntrustedMediaUrls = (blocks: unknown[], ctx: MediaRefContext): boolean => findRefusedMediaBlocks(blocks, ctx).length > 0;

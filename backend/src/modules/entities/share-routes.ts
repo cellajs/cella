@@ -9,11 +9,7 @@ import { batchResponseSchema, tenantOrgParamSchema, validIdSchema } from '#/sche
 
 const typeNameOf = (entityType: ProductEntityType) => `${entityType.charAt(0).toUpperCase()}${entityType.slice(1)}`;
 
-/**
- * `~share` and `~unshare` on one row of a product type with a visitor view, the operations `share<Type>` and
- * `unshare<Type>`, under the `tags` of the module that mounts them at its collection path. Each answers the row in
- * `entitySchema`, the type's response schema.
- */
+/** `~share` and `~unshare` routes on one row of a product type with a visitor view. */
 export const shareRoutes = <S extends z.ZodType>(entityType: ProductEntityType, entitySchema: S, tags: string[]) => {
   const idParam = appConfig.entityIdColumnKeys[entityType];
   const typeName = typeNameOf(entityType);
@@ -52,11 +48,7 @@ export const shareRoutes = <S extends z.ZodType>(entityType: ProductEntityType, 
   return { share, unshare, idParam };
 };
 
-/**
- * `~open-share` and `~presign-share-urls` of a product type with a visitor view, the operations `open<Type>Share` and
- * `presign<Type>ShareUrls`: what a visitor who presents a share code reads, in the tenant the path names. The code goes
- * in the body, out of every URL and log line.
- */
+/** Visitor routes of a shared product; the share code goes in the body, out of every URL and log line. */
 export const visitorRoutes = <S extends z.ZodType>(entityType: ProductEntityType, tags: string[], viewSchema: S) => {
   const typeName = typeNameOf(entityType);
   const params = z.object({ tenantId: validIdSchema });

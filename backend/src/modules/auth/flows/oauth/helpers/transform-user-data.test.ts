@@ -32,7 +32,6 @@ describe('transformGithubUserData', () => {
     expect(named('Octo Cat')).toMatchObject({ givenName: 'Octo', familyName: 'Cat' });
     expect(named('Sanne de Vries')).toMatchObject({ givenName: 'Sanne', familyName: 'de Vries' });
     expect(named('Octo')).toMatchObject({ givenName: 'Octo', familyName: '' });
-    // Without a profile name the login stands in as the given name.
     expect(named(null)).toMatchObject({ givenName: 'octocat', familyName: '' });
   });
 });

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { computeBatchUnifiedDeltas } from '../utils/compute-unified-deltas';
 import { changeEvent, tableMetaOf } from './factories';
 
-// The worker judges rows with `isBoundRow`, here under one binding the template lacks: attachments to a bundle by `bundleId`.
+// `isBoundRow` under a product binding the template lacks: attachments bound to a bundle by `bundleId`.
 vi.mock('shared', async (importOriginal) => {
   const shared = await importOriginal<typeof import('shared')>();
   const productBindings = [{ boundProductType: 'attachment', hostProductType: 'bundle', column: 'bundleId' }];

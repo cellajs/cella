@@ -16,7 +16,7 @@ export const attachmentsTable = snakeCase.table(
     ...productColumns('attachment'),
     ...numberColumn,
     ...shareColumns(),
-    /** Storage placement only: bytes in the public S3 bucket, served from the CDN. Who reads the row is the permission engine's. */
+    /** Bytes in the public bucket, served from the CDN; the permission engine still decides who reads the row. */
     publicBucket: boolean().notNull().default(false),
     bucketName: varchar({ length: maxLength.field }).notNull(),
     /** Upload batch grouping (multi-file uploads shown as one carousel), not ownership. */
@@ -25,15 +25,15 @@ export const attachmentsTable = snakeCase.table(
     contentType: varchar({ length: maxLength.field }).notNull(),
     convertedContentType: varchar({ length: maxLength.field }),
     size: bigint({ mode: 'number' }).notNull(),
-    /** Storage object keys per variant. `original` is always present; other variants appear only once the upload pipeline generates them. */
+    /** Storage keys per variant; a variant other than `original` appears once the upload pipeline generates it. */
     keys: jsonb().$type<AttachmentKeys>().notNull(),
-    /** Live at insert; null while the file sits only in an unpublished document (`draft` at create), its uploader's alone. */
+    /** Null while only an unpublished document holds the file (`draft` at create): its uploader alone reads it. */
     publishedAt: isoTimestamp().defaultNow(),
     ...channelRelationColumns('attachment'),
   },
   (table) => [
     ...productIndexes('attachments', table),
-    // The list's default order, read backward: `.desc()` would emit NULLS LAST, which an `ORDER BY ... DESC` cannot use.
+    // The list's default order, read backward: `.desc()` would emit NULLS LAST, which `ORDER BY ... DESC` cannot use.
     index('attachments_organization_id_created_at_index').on(table.organizationId, table.createdAt, table.id),
     index('attachments_group_id_index').on(table.groupId),
     // An index and a tenant-bound key per sub-organization ancestor column; none for org-homed rows.

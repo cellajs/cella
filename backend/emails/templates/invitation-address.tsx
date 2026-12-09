@@ -5,15 +5,12 @@ import { defineEmailTemplate } from '../types';
 
 interface InvitationAddressStatic {
   entityName: string;
-  /** The signed-in account's address, which joins once this one is confirmed. */
+  /** The signed-in account's address; that account joins once the invited address is confirmed. */
   accountEmail: string;
   confirmUrl: string;
 }
 
-/**
- * Asks the invited inbox to confirm the address for an account signed in on another one. The link is linked to that
- * account, so only it can use the link, and opening it adds this address to the account.
- */
+/** Asks the invited inbox to confirm its address for the signed-in account; only that account can use the link. */
 export const invitationAddressEmail = defineEmailTemplate<InvitationAddressStatic>()({
   translate(lng, { entityName, accountEmail, confirmUrl }) {
     return {

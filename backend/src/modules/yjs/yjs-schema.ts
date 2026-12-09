@@ -2,16 +2,14 @@ import { z } from '@hono/zod-openapi';
 import { yjsHttpChunkBytes, yjsMaxServerRowIds } from '#/modules/yjs/helpers/yjs-log';
 import { maxLength, productEntityTypeSchema, validIdSchema, validUuidSchema } from '#/schemas';
 
-/** The length of `bytes` bytes as unpadded base64url. */
 const base64urlLength = (bytes: number) => Math.ceil((bytes * 4) / 3);
 
-/** A Yjs binary, an update or a state vector, in a JSON body: unpadded base64url. */
+/** A Yjs update or state vector in a JSON body: unpadded base64url. */
 const yjsBytesSchema = z.base64url();
 
-/** `yjsBytesSchema` in a request: at most `max` characters, bounded before the format check. */
+/** `yjsBytesSchema` in a request, bounded before the format check. */
 const yjsBytesBodySchema = (max: number) => z.string().max(max).pipe(yjsBytesSchema).openapi({ format: 'base64url' });
 
-/** The collaborative document of one product entity. */
 const yjsDocumentSchema = z.object({ entityType: productEntityTypeSchema, entityId: validIdSchema });
 
 export const yjsTokenQuerySchema = yjsDocumentSchema;
@@ -45,15 +43,11 @@ export const yjsMaterializeBodySchema = z.object({
   tenantId: validIdSchema,
   organizationId: validUuidSchema,
   description: z.string().max(maxLength.html),
-  /**
-   * The log's senders, newest first; the relay sends at most 20. The first who may still update the entity is credited
-   * with the write.
-   */
+  /** The log's senders, newest first; the first who may still update the entity is credited with the write. */
   editors: z.array(validUuidSchema).min(1).max(50),
   /**
-   * The window's server-origin rows (no sender) merged into `description`, ids only, so the body stays small at the cap.
-   * Another server row of the document refuses the write (409); absent reads as none, so a relay that sends none gets
-   * 409 for a window that holds one.
+   * Server rows merged into `description`, by id; another server row of the document refuses the write (409).
+   * Absent means none: a window that holds a server row then gets 409.
    */
   serverRowIds: z.array(z.number().int()).max(yjsMaxServerRowIds).default([]),
 });

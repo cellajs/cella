@@ -156,7 +156,6 @@ describe('remoteParentContext', () => {
 
   const sender = { traceId: '0af7651916cd43dd8448eb211c80319c', spanId: 'b7ad6b7169203331' };
 
-  /** Spans exported after starting one span per given parent, each in the context `remoteParentContext` builds. */
   const exportChildrenOf = async (...parents: Parameters<typeof remoteParentContext>[0][]) => exportSpansOf(SpanKind.INTERNAL, parents);
 
   const exportSpansOf = async (kind: SpanKind, parents: Parameters<typeof remoteParentContext>[0][]) => {

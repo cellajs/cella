@@ -15,21 +15,13 @@ import { channelTables } from '#/db/channel-tables.app';
 
 type NotNullUuid = ReturnType<ReturnType<typeof uuid>['notNull']>;
 type NullableUuid = ReturnType<typeof uuid>;
-/** A channel table, as the sub-organization id columns reference it. */
+/** A channel table, with the columns a sub-organization id column references. */
 export type ChannelTable = AnyPgTable & { id: PgColumn; tenantId: PgColumn };
 
-/**
- * Sub-organization channel tables come from the pinned `channel-tables.app.ts` map, read only when drizzle builds a
- * table's references and constraints: the import cycle between a channel table and its products is harmless. The
- * organization is not referenced here; organization-bound tables declare `organizationForeignKey`.
- */
+/** Called only while drizzle builds constraints, which makes the channel-product import cycle harmless. */
 const channelTable = (channelType: ChannelEntityType): ChannelTable => channelTables[channelType]();
 
-/**
- * One composite `(tenant_id, <channel>_id)` key to the channel's `(tenant_id, id)` per channel type below the
- * organization, cascading with the channel row: a row can never name a channel of another tenant. A null id is not
- * checked.
- */
+/** A row can never name a channel of another tenant; a null channel id goes unchecked. */
 const channelForeignKeys = (table: Record<string, PgColumn>, channelTypes: readonly ChannelEntityType[]) =>
   channelTypes
     .filter((type) => type !== 'organization')
@@ -45,7 +37,7 @@ type ChannelRelationColumns<E extends string> = EntityIdColumns<Exclude<Ancestor
 
 type ActivityChannelColumns = EntityIdColumns<AncestorChannelType<ProductEntityType> & EntityType, NullableUuid>;
 
-/** From hierarchy config. Ancestor columns take their keys from {@link channelRelationConstraints}. */
+/** One id column per ancestor channel; their foreign keys come from `channelRelationConstraints`. */
 export const channelRelationColumns = <E extends ProductEntityType>(entityType: E): ChannelRelationColumns<E> => {
   const nullableAncestors = new Set<string>(hierarchy.getNullableAncestors(entityType));
   const columns: Record<string, NotNullUuid | NullableUuid> = {};
@@ -57,11 +49,7 @@ export const channelRelationColumns = <E extends ProductEntityType>(entityType: 
   return columns as ChannelRelationColumns<E>;
 };
 
-/**
- * For a product or a channel below the organization: one index per sub-organization ancestor column, named
- * `<table>_<column>_index`, and the composite tenant key of each. Empty for an organization-homed product, so cella's
- * own tables are unchanged.
- */
+/** An index and a composite tenant key per sub-organization ancestor; empty for an organization-homed product. */
 export const channelRelationConstraints = (
   tableName: string,
   table: Record<string, PgColumn>,
@@ -76,12 +64,7 @@ export const channelRelationConstraints = (
 
 type MembershipChannelColumns = EntityIdColumns<Exclude<ChannelEntityType, 'organization'> & EntityType, NullableUuid>;
 
-/**
- * Sub-organization channel columns shared by the membership tables and the LTI tables, from hierarchy config: one
- * nullable `<channel>Id` per sub-organization channel type, keyed by {@link membershipChannelForeignKeys}.
- * Fresh builders per call, so the two membership tables never share instances; empty for an
- * organization-only hierarchy.
- */
+/** Fresh nullable id columns per call, one per sub-organization channel type: two tables never share a builder. */
 export const membershipChannelColumns = (): MembershipChannelColumns => {
   const columns: Record<string, NullableUuid> = {};
 
@@ -93,14 +76,10 @@ export const membershipChannelColumns = (): MembershipChannelColumns => {
   return columns as MembershipChannelColumns;
 };
 
-/** The composite tenant key of each {@link membershipChannelColumns} column, for the table's constraint list. */
+/** The composite tenant key of each `membershipChannelColumns` column. */
 export const membershipChannelForeignKeys = (table: Record<string, PgColumn>) => channelForeignKeys(table, appConfig.channelEntityTypes);
 
-/**
- * `<table>_channel_id_check`: `channel_id` equals the id column of its `channel_type`, `organization_id` or a
- * {@link membershipChannelColumns} column. The composite tenant key of that column then holds for `channel_id` too,
- * and a null id column fails the check.
- */
+/** `channel_id` equals its `channel_type`'s id column, whose composite tenant key thus covers `channel_id` too. */
 export const membershipChannelIdCheck = (tableName: string, table: Record<string, PgColumn>) =>
   check(
     `${tableName}_channel_id_check`,
@@ -113,11 +92,7 @@ export const membershipChannelIdCheck = (tableName: string, table: Record<string
     ),
   );
 
-/**
- * One `(<channel>_id, user_id, hidden)` index per sub-organization channel, named
- * `<table>_<channel>_user_hidden_idx`, for member lookups scoped to a channel. Empty for an
- * organization-only hierarchy, so cella's own tables are unchanged.
- */
+/** A `(<channel>_id, user_id, hidden)` index per sub-organization channel, for member lookups in a channel. */
 export const membershipChannelIndexes = (tableName: string, table: Record<string, PgColumn>) =>
   appConfig.channelEntityTypes
     .filter((channelType) => channelType !== 'organization')
@@ -126,7 +101,7 @@ export const membershipChannelIndexes = (tableName: string, table: Record<string
       return index(`${tableName}_${channel}_user_hidden_idx`).on(table[appConfig.entityIdColumnKeys[channelType]], table.userId, table.hidden);
     });
 
-/** Nullable ancestor-context id columns for every product entity, for tables holding rows of several types. */
+/** A nullable id column per ancestor channel of any product type, for tables that hold rows of several types. */
 export const activityChannelColumns = (): ActivityChannelColumns => {
   const columns: Record<string, NullableUuid> = {};
 

@@ -3,10 +3,9 @@ import type { UsedGrantRefusal } from '#/modules/oauth-server/grant-policy';
 import type { VerifiedAccessToken } from '#/modules/oauth-server/verify-access-token';
 import type { UserModel } from '#/modules/user/user-db';
 
-/** The grant policy's answer on a person's live grant in one tenant, with the user row the token's actor is built from. */
+/** The grant policy's verdict on a person's live grant in one tenant, with the user row for the token's actor. */
 export type TokenGrantEntry = { refusal: UsedGrantRefusal } | { refusal: null; user: UserModel };
 
-/** A verdict with the tenant and client its token names, so a change to either finds every verdict it affects. */
 interface CachedVerdict {
   entry: TokenGrantEntry;
   tenantId: string;
@@ -17,20 +16,16 @@ interface CachedVerdict {
 export type UserToken = Extract<VerifiedAccessToken, { kind: 'user' }>;
 
 /**
- * Keyed `<user id>:<grant id>:<tenant>:<bindings version>`, so every verdict about one user, or on one grant, drops by
- * prefix, and a verdict answers only to the bindings version it was reached at, since the policy asks whether the user
- * is a member of the tenant. The guard reads the grant and the bindings version at every use; the rest of what this
- * caches (the user row, an installed app, the tenant's policy) is dropped here at once by `invalidateCache` and holds
- * for at most 15 seconds in other processes, as the status of the grant's connection does in every process.
+ * Keyed by bindings version: the policy asks whether the user is a member of the tenant.
+ * A change to the user, an installed app, the policy or the grant's connection shows at most 15 seconds late.
  */
 const tokenGrantCache = new TTLCache<CachedVerdict>({ maxSize: 5000, defaultTtl: 15_000 });
 
 const keyOf = (token: UserToken, bindingsVersion: string) => `${token.actorId}:${token.grantId}:${token.tenantId}:${bindingsVersion}`;
 
 /**
- * The verdict cached for the token at the bindings version the request read, or else the one `read` resolves, cached
- * for the token's next uses.
- * @param read - Reaches the grant policy's verdict; a refusal is a verdict and is cached like any other.
+ * The verdict cached for the token at this bindings version, or else the verdict `read` resolves.
+ * @param read - A refusal from `read` is a verdict and is cached like any other.
  */
 export const loadCachedTokenGrant = async (
   token: UserToken,
@@ -55,7 +50,7 @@ export const dropCachedTokenGrant = (userId: string, grantId: string): void => {
   tokenGrantCache.invalidateByPrefix(`${userId}:${grantId}:`);
 };
 
-/** After a tenant's policy changes, or with `clientId` one installation in it: the verdicts on tokens naming it. */
+/** After a change to a tenant's policy, or with `clientId` to one installation in the tenant. */
 export const dropCachedTokenGrantsInTenant = (tenantId: string, clientId?: string): void => {
   tokenGrantCache.invalidateWhere((verdict) => verdict.tenantId === tenantId && (clientId === undefined || verdict.clientId === clientId));
 };

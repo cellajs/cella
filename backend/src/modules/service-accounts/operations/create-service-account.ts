@@ -10,10 +10,7 @@ import { getValidChannel } from '#/permissions/get-valid-channel';
 import { requireRoleAssignment } from '#/permissions/role-assignment';
 import { log } from '#/utils/logger';
 
-/**
- * The account's role is capped at the creator's own: never more than they hold. Only humans get here; memberships and
- * provenance of memberships stay theirs.
- */
+/** Creates a service account bound in the organization, at a role the creator may assign (`requireRoleAssignment`). */
 export async function createServiceAccountOp(ctx: UserContext, input: CreateServiceAccountInput) {
   const { db, tenantId, organizationId } = ctx.var;
   const creatorId = ctx.var.actor.id;

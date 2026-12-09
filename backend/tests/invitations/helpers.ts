@@ -14,10 +14,10 @@ import { createAppClient } from '../test-client';
 interface CreateInvitationOpts {
   organization: { id: string; tenantId: string };
   email: string;
-  /** The sender, whom an accept asks again; without one, an admin of the organization made for it. */
+  /** The sender, whose role an accept checks again; defaults to a new admin of the organization. */
   createdBy?: string;
   role?: EntityRole;
-  /** Bind the invitation and its token to a user. Omitted = the shape sent to an address without an account. */
+  /** The user the invitation and its token are bound to; null for an address without an account. */
   boundTo?: string | null;
   /** `fresh` = the emailed link is unopened; `invoked` = it was opened and the browser holds the single-use cookie. */
   token?: 'fresh' | 'invoked';
@@ -76,7 +76,7 @@ export async function createInvitation({
   return { inactiveMembership, token, rawToken, rawSingleUseToken, invitationCookie };
 }
 
-/** Invites `emails` to the organization as `role`, as the browser holding `cookie` asks. */
+/** Invites `emails` to the organization with `role`, from the browser holding `cookie`. */
 export async function inviteToOrganization(organization: { id: string; tenantId: string }, emails: string[], role: EntityRole, cookie: string) {
   const call = await createAppClient();
   return call(inviteMembers, {
@@ -87,10 +87,7 @@ export async function inviteToOrganization(organization: { id: string; tenantId:
   });
 }
 
-/**
- * The organization's members, as the browser holding `cookie` asks for them. A user who is invited only holds no
- * membership in the tenant yet, so the tenant guard refuses them.
- */
+/** Lists the organization's members with `cookie`; the tenant guard refuses a user who is only invited. */
 export async function readMembersAs(organization: { id: string; tenantId: string }, cookie: string) {
   const call = await createAppClient();
   return call(listMembers, {

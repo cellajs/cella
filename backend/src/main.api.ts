@@ -27,10 +27,6 @@ if (isStrategyEnabled('lti') || isStrategyEnabled('sso')) validateLeastRoleAdmin
 
 let server: ReturnType<typeof serveApi> | undefined;
 let internalListener: ReturnType<typeof serveInternal> | undefined;
-/**
- * Stops what this process starts besides its own two listeners: the GeoIP refresh, the held change frames, the modules'
- * `api` daemons, and under `singleVM` the services it runs.
- */
 const stops: (() => unknown)[] = [];
 
 const startTunnel = appConfig.mode === 'tunnel' ? (await import('../scripts/start-tunnel')).startTunnel : () => null;
@@ -51,22 +47,21 @@ const main = async () => {
   }
 
   stops.push(startGeoipRefresh(), closeChangeBundles, await startDaemons('api'));
-  // Detached: the log says whether the system room takes messages, and a slow homeserver never holds the boot.
+  // Detached: a slow homeserver never holds the boot.
   void connectSystemRoom();
 
   // Server-to-server routes (the CDC socket, the Yjs relay) listen apart from the public API.
   internalListener = serveInternal({ port: internalPort });
 
   server = serveApi({ fetch: app.fetch, port }, async () => {
-    // Every API process serves the relay's materialize route, so each one warns.
+    // Each API process warns: each serves the relay's materialize route.
     (await import('#/modules/yjs/yjs-materializers')).warnWhenNoYjsMaterializer();
-    // Single-VM: this API process also runs every enabled service in-process, through each subsystem's own start().
     if (appConfig.singleVM) {
       if (appConfig.services.cdc.enabled) {
         console.info(`${timestamp()} [startup] singleVM + cdc: this process takes the replication slot once the previous generation releases it`);
         const cdc = await import('cdc-worker');
         stops.push(cdc.shutdownCdcWorker);
-        // The replication loop runs until that stop, so detach it and log failures to prevent unhandled rejections.
+        // Detached: the replication loop runs until `shutdownCdcWorker`.
         void cdc.runCdcWorker({ inProcess: true }).catch((error) => {
           console.error(`${timestamp()} [startup] in-process cdc worker crashed:`, error);
         });
@@ -87,7 +82,6 @@ const main = async () => {
         stops.push(oauth.shutdownOauthWorker);
         await oauth.startOauthWorker({ port: appConfig.services.oauth.port, inProcess: true });
       }
-      // The app's own workers, from the modules that declare them.
       for (const worker of getBackendWorkers()) {
         const { enabled, port }: AppServiceConfig = appConfig.services[worker.name];
         if (!enabled) continue;
@@ -115,7 +109,7 @@ Tunnel: ${pc.bold(pc.magentaBright(tunnelUrl || '-'))}`);
 setupGracefulShutdown({
   name: 'api',
   cleanup: async () => {
-    // Side by side, so a slow drain never takes the job queue's grace period.
+    // Side by side: a slow drain never takes the job queue's grace period.
     await Promise.all([...stops.map((stop) => stop()), stopPgBoss()]);
     server?.close();
     internalListener?.close();

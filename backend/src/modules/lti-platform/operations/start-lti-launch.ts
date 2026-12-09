@@ -18,11 +18,8 @@ import { log } from '#/utils/logger';
 type LaunchedLink = Pick<LtiResourceLinkModel, 'tenantId' | 'organizationId' | 'channelType' | 'channelId' | 'audience'>;
 
 /**
- * Who may launch a resource link: a person who may read its channel through their own memberships, read now in a
- * tenant that serves (`tenantRefusal`), and whom its audience takes in (`opensFor`). A system admin is nobody special
- * here: the ID token carries the person's own access, as a token does. Starting a launch and the launch endpoint decide
- * alike, as the tab list does.
- * @returns The channel, and the person's memberships, which the launch's roles are decided with.
+ * Checks who may launch a link: a system admin gets no bypass, since the ID token carries the person's own access.
+ * @returns The channel, and the person's memberships, which decide the launch's roles.
  * @throws AppError 404 when the link's tenant serves no one, the person may not read the channel, or is outside the
  *   tab's audience.
  */
@@ -45,11 +42,9 @@ export const readAsLauncher = async (personId: string, link: LaunchedLink) => {
 };
 
 /**
- * Starts a launch of a resource link, for a caller who may launch it (`readAsLauncher`): a one-use launch record names
- * the person, the tenant, the resource link and the caller's session, the only one the launch endpoint signs it in.
- * The answer is the login initiation page that hands the record to the LTI tool.
- * @throws AppError 404 `not_found` for no such link or a caller who may not launch it, and the closure of a tab that
- *   does not open (`requireLtiTabOpens`).
+ * Starts a launch with a one-use record that the launch endpoint spends only in the caller's session.
+ * @throws AppError 404 `not_found` for no such link or a caller who may not launch it.
+ * @throws AppError 403 or 409 with the closure type when the tab does not open (`requireLtiTabOpens`).
  */
 export async function startLtiLaunchOp(ctx: UserContext, id: string) {
   const { tenantId, organizationId } = ctx.var;
@@ -77,11 +72,8 @@ export async function startLtiLaunchOp(ctx: UserContext, id: string) {
 const storageTarget = '_parent';
 
 /**
- * The login initiation a launch record names (1EdTech Security Framework 1.0, section 5.1.1.1), for the page that posts
- * it to the LTI tool. The record stays: the launch endpoint spends it. The hints refer to it, opaque to the LTI tool:
- * `login_hint` is its id and `lti_message_hint` its raw value. `lti_storage_target` names the frame host, the frame's
- * direct parent, which shares the issuer's origin; it also goes in the address's query, where the LTI Client Side
- * postMessages draft looks for it.
+ * Builds the login initiation of a launch record without spending it (1EdTech Security Framework 1.0, 5.1.1.1).
+ * `lti_storage_target` also goes in the query, where the LTI Client Side postMessages draft looks for it.
  * @throws AppError 401 `lti-launch_not_found` for a record spent, never issued or whose resource link is gone, 401
  *   `lti-launch_expired`.
  */
@@ -98,7 +90,7 @@ export async function initiateLtiLoginOp(rawToken: string) {
   action.searchParams.set('lti_storage_target', storageTarget);
   return {
     action: action.href,
-    // The LTI tool's login sends the browser on to the issuer, on the app's origin, through any of its own.
+    // The LTI tool's login redirects through any of the tool's origins to the issuer, on the app's origin.
     formOrigins: ["'self'", ...launchOrigins(client)],
     fields: {
       iss: appConfig.oauthUrl,

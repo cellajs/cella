@@ -18,24 +18,20 @@ import { getIsoDate, isoDateIn } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 import { TimeSpan } from '#/utils/time-span';
 
-/** What an installed LTI tool's token rests on: its installation, the installation's tenant and the scopes an admin granted. */
+/** The installation an LTI tool's token rests on, with its tenant and the scopes an admin granted. */
 const ltiInstallationMetadataSchema = z.object({ id: z.string(), tenant_id: z.string(), granted_scopes: z.array(z.enum(accessScopes.all)) });
 
 type LtiInstallationMetadata = z.infer<typeof ltiInstallationMetadataSchema>;
 
-/**
- * Client metadata as the provider reads it; `client_kind` names the table the adapter read the client from, and an LTI
- * registration's client carries its installation.
- */
+/** Client metadata the provider reads; `client_kind` names the table the adapter read the client from. */
 type ProviderClientMetadata = AdapterPayload & { client_kind: Exclude<OAuthClientKind, 'cimd'>; lti_installation?: LtiInstallationMetadata };
 
-/** The client metadata the adapter adds: a client metadata document that sets one is refused (`allowClient` in `provider.ts`). */
+/** Metadata the adapter adds: `allowClient` in `provider.ts` refuses a metadata document that sets one of them. */
 export const appClientProperties = ['client_kind', 'lti_installation'] as const;
 
 /**
- * Where a client comes from: the kind the adapter read it with (an LTI registration only at the token endpoint), else
- * `cimd`, a client identified by its metadata document, which the provider marks. The secret check, the scope cap and
- * the consent page read the kind here and nowhere else.
+ * The kind the adapter read a client with, else `cimd`, a client identified by its metadata document.
+ * The secret check, the scope cap and the consent page read a client's kind here and nowhere else.
  */
 export function clientKindOf(client: object): OAuthClientKind {
   if ('clientIdMetadataDocument' in client) return 'cimd';
@@ -49,7 +45,7 @@ export function ltiInstallationOf(client: object): LtiInstallationMetadata | nul
   return ltiInstallationMetadataSchema.safeParse(client.lti_installation).data ?? null;
 }
 
-/** The signed assertion a client authenticates a token request with, else undefined: the one request an LTI registration is a client in. */
+/** A token request's `client_assertion`: an LTI registration is a client only at the token endpoint. */
 function tokenRequestAssertion(): string | undefined {
   const oidc = Provider.ctx?.oidc;
   const assertion = oidc?.route === 'token' ? oidc.params?.client_assertion : undefined;
@@ -65,12 +61,7 @@ function kidOf(assertion: string): string | undefined {
   }
 }
 
-/**
- * An approved, active LTI installation's registration as a `client_credentials` client, which authenticates with
- * `private_key_jwt`; one that asked for no access scope is no client. The provider never fetches an address the LTI
- * tool supplied: the platform reads the key set it registered through the guarded fetch and hands the keys over
- * inline. An unreadable set leaves no key, and client authentication fails.
- */
+/** The provider never fetches an LTI tool's addresses: its key set comes inline, read through the guarded fetch. */
 async function findLtiTokenClient(id: string, assertion: string): Promise<ProviderClientMetadata | undefined> {
   if (!isSwitchOn({ feature: 'ltiPlatform' })) return undefined;
   const found = await findLtiInstallationByClient({ var: { db: baseDb } }, { clientId: id });
@@ -96,10 +87,9 @@ async function findLtiTokenClient(id: string, assertion: string): Promise<Provid
   };
 }
 
-/** Read at every lookup, so a disabled account or a changed redirect URI counts at once in every process. */
+/** Uncached: a disabled account or a changed redirect URI counts at once in every process. */
 async function findClient(id: string): Promise<ProviderClientMetadata | undefined> {
-  // An LTI tool's registration holds no secret: read here, it would pass as a public client with a code flow. It is a
-  // client only at the token endpoint, below.
+  // An LTI registration holds no secret: if read here, it would pass as a public client with a code flow.
   const [app] = await baseDb
     .select()
     .from(oauthClientsTable)
@@ -123,9 +113,7 @@ async function findClient(id: string): Promise<ProviderClientMetadata | undefine
   const lti = assertion ? await findLtiTokenClient(id, assertion) : undefined;
   if (lti) return lti;
 
-  // A service account is its own client_credentials client; its secret keys are the client secrets (compared by hash).
-  // An installation takes no key. Its id is a UUID: any other id (a metadata document URL) would make the uuid column
-  // refuse the query.
+  // The uuid column refuses a non-UUID id (a metadata document URL); an installation takes no key.
   if (!isUuid(id)) return undefined;
   const [account] = await baseDb
     .select()
@@ -146,16 +134,10 @@ async function findClient(id: string): Promise<ProviderClientMetadata | undefine
   };
 }
 
-/**
- * Codes and refresh tokens are values a client presents to get tokens: their rows are keyed by the value's SHA-256 and
- * the stored payload drops `jti` (the value itself), so reading the store yields nothing a client could present.
- */
+/** Rows hold no code or refresh token a client could present: the id is the value's SHA-256 and `jti` is dropped. */
 const hashedModels = new Set(['AuthorizationCode', 'RefreshToken']);
 
-/**
- * `node-oidc-provider`'s adapter over `oidc_payloads`: one row per model instance keyed by (type, id). The `Client`
- * model reads the app's own tables (`oauth_clients`, active `service_accounts`, LTI installations).
- */
+/** `node-oidc-provider`'s adapter over `oidc_payloads`; the `Client` model reads the app's own client tables. */
 export class DrizzleAdapter implements Adapter {
   private readonly hashed: boolean;
 
@@ -167,7 +149,6 @@ export class DrizzleAdapter implements Adapter {
     return this.hashed ? hashToken(id) : id;
   }
 
-  /** This model's rows that match the conditions: a row of another model with the same id never answers. */
   private modelRows(...conditions: SQL[]): SQL | undefined {
     return and(eq(oidcPayloadsTable.type, this.name), ...conditions);
   }
@@ -184,8 +165,7 @@ export class DrizzleAdapter implements Adapter {
       uid: payload.uid ?? null,
       expiresAt,
     };
-    // A client assertion is seen once. Two concurrent requests can both pass the provider's lookup before its save: only
-    // the one whose insert lands authenticates.
+    // Two requests with one client assertion can both pass the provider's lookup: only the first insert authenticates.
     if (this.name === 'ReplayDetection') {
       const [stored] = await baseDb.insert(oidcPayloadsTable).values(row).onConflictDoNothing().returning({ id: oidcPayloadsTable.id });
       if (!stored) throw new errors.InvalidClientAuth('client assertion tokens must only be used once');
@@ -224,10 +204,8 @@ export class DrizzleAdapter implements Adapter {
   }
 
   /**
-   * Spends a code, refresh token or pushed request once. The provider checks `consumed` on the row it read before it
-   * consumes, so two concurrent requests can both pass that check: only the one whose update finds the row unspent
-   * wins, and the other is a replay. As for a code used twice, a replay revokes the grant with every token issued
-   * under it.
+   * Spends a code, refresh token or pushed request once, also when concurrent requests both pass the provider's check.
+   * A replay revokes the grant with every token issued under it.
    */
   async consume(id: string): Promise<void> {
     const rowId = this.rowId(id);
@@ -247,7 +225,7 @@ export class DrizzleAdapter implements Adapter {
     throw new errors.InvalidGrant(`${this.name} already consumed`);
   }
 
-  /** A grant the provider deletes itself (a revoked refresh token, a replayed code) takes its tokens' verdicts along. */
+  /** A grant the provider deletes also clears its tokens' cached verdicts in the guards. */
   async destroy(id: string): Promise<void> {
     if (this.name === 'Grant') return revokeGrant({ var: { db: baseDb } }, { grantId: id, withTokens: false });
     await baseDb.delete(oidcPayloadsTable).where(this.modelRows(eq(oidcPayloadsTable.id, this.rowId(id))));

@@ -7,41 +7,27 @@ import { updateSessionsRevoked } from '#/modules/auth/core/sessions/sessions-que
 import { deleteProviderSessionsByUser } from '#/modules/oauth-server/oauth-server-queries';
 import { log } from '#/utils/logger';
 
-/** Which of the user's live sessions are revoked: these ids, or all of them (optionally of one kind). */
 type SessionSelection = { sessionIds: string[] } | { all: true; kind?: SessionKind };
 
-/**
- * Revocations where the person leaves (signs out, revokes their other sessions, turns MFA on) or is signed out by an
- * administrator. No browser may keep answering OAuth clients for them: the authorization server's sessions of the user
- * are deleted too. Sign-in housekeeping leaves them.
- */
+/** These reasons also end the user's OAuth server sessions: no browser keeps answering OAuth clients for the user. */
 const leavingReasons = new Set<SessionRevocationReason>(['sign_out', 'other_session', 'mfa_enabled', 'admin_revoke']);
 
 type RevokeSessionsOpts = SessionSelection & {
   userId: string;
   reason: SessionRevocationReason;
-  /** The actor whose request revokes the sessions; null when the server does it during a sign-in. */
+  /** Null when the server revokes during a sign-in. */
   by: ActorId | null;
 };
 
-/**
- * After the commit that ended the user's sessions: drops the user's cached sessions in this process and closes the
- * streams bound to the ended ones (`all`: every one of the user). Other processes stop serving a session within the
- * session cache's 10 seconds.
- */
+/** Call after the commit that ended the sessions; other processes stop serving them within the cache's 10 seconds. */
 export const closeSessions = (userId: string, sessionIds: string[] | 'all', reason: SessionRevocationReason | 'user_deleted') => {
   dropCachedSessions(userId);
   if (sessionIds === 'all' || sessionIds.length > 0) authEvents.emit('session.revoked', { userId, sessionIds, reason });
 };
 
 /**
- * The one way sessions end before their expiry. Stamps the user's selected live sessions with `revokedAt`,
- * `revokedBy` and `revocationReason`, then closes them ({@link closeSessions}). A revoked session is never re-stamped,
- * so the first revocation is the one the sessions list shows; the row stays until the nightly sweep.
- *
- * The stamps commit inside the caller's transaction when there is one; the close happens at the call, so call it last
- * in a transaction.
- *
+ * Ends the user's selected live sessions; a revoked session is never stamped again.
+ * In a caller's transaction, call it last: the sessions close at once, before the stamps commit.
  * @returns The stamped sessions, secret stripped; empty for sessions that had already ended.
  */
 export const revokeSessions = async (ctx: DbContext, opts: RevokeSessionsOpts): Promise<SessionModel[]> => {
@@ -67,9 +53,8 @@ export const revokeSessions = async (ctx: DbContext, opts: RevokeSessionsOpts): 
 };
 
 /**
- * Ends every live session that came through the connection, whoever's, as an administrator's act (`admin_revoke`): the
- * sessions an LTI connection's launches started go with it. The people's other sessions and OAuth sessions stay. The
- * stamps commit inside the caller's transaction; the close happens at the call, as in {@link revokeSessions}.
+ * Ends all live sessions that came through the connection; the users' other sessions and OAuth sessions stay.
+ * Call it last in the caller's transaction, like `revokeSessions`.
  */
 export const revokeConnectionSessions = async (ctx: DbContext, { connectionId, by }: { connectionId: string; by: ActorId }) => {
   const ended = await updateSessionsRevoked(ctx, { match: { connectionId }, revokedBy: by, revocationReason: 'admin_revoke' });

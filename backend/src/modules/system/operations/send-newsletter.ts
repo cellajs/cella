@@ -12,15 +12,14 @@ import { newsletterEmail } from '../../../../emails';
 type SendNewsletterInput = z.infer<typeof sendNewsletterBodySchema> & { toSelf: boolean };
 
 /**
- * Mails the newsletter to the subscribed members of the chosen organizations who hold one of `roles`, or only to the
- * sending admin for a preview (`toSelf`). Every recipient reads it in the sender's language.
+ * Mails subscribed members of `organizationIds` who hold one of `roles`, or only the sender for a preview (`toSelf`).
  * @throws AppError 400 `no_recipients` when no member qualifies.
  */
 export async function sendNewsletterOp(ctx: UserContext, input: SendNewsletterInput) {
   const user = ctx.var.user;
   const { organizationIds, subject, content, roles, toSelf } = input;
 
-  // Preview sends are addressed only to the initiating admin and need no organization scope.
+  // A preview goes only to the sender and ignores `organizationIds`.
   const recipientsRecords = toSelf
     ? [{ userId: user.id, email: user.email, name: user.name }]
     : await findNewsletterRecipients(ctx, { organizationIds, roles });

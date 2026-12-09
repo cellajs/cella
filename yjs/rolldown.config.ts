@@ -13,12 +13,12 @@ export default defineConfig(
   Object.entries(entries).map(([name, input], index): RolldownOptions => ({
     input: { [name]: input },
     platform: 'node',
-    // One tsconfig for every file: backend/src files resolve `#/*` through this one, where their own may be missing.
+    // One tsconfig for every file: backend/src files resolve `#/*` through it, since their own tsconfig may be missing.
     tsconfig: 'tsconfig.json',
     external,
     resolve: { mainFields: ['module', 'main'] },
     transform: { define: { __BUNDLE_MODE__: JSON.stringify('production') } },
-    // An import nothing resolves would stay a bare import that crashes at start, so it fails the build.
+    // Fails the build on an unresolved import, which would stay bare and crash at start.
     onLog(level, log, handler) {
       if (log.code === 'UNRESOLVED_IMPORT') return handler('error', log);
       handler(level, log);

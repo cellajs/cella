@@ -18,7 +18,6 @@ import { memberRole } from '../fixtures';
 import { cleanupEntityHierarchy, seedAttachmentHome } from '../hierarchy-helpers';
 import { clearDatabase, startInProcessCdcWorker, waitFor, waitForEvent } from './test-utils';
 
-/** The full DB change to CDC worker to WebSocket path, with the worker pipeline in-process so `pnpm test` needs no separate worker. */
 describe.skipIf(process.env.TEST_MODE !== 'full')('Full CDC Flow', () => {
   let cdcHarness: Awaited<ReturnType<typeof startInProcessCdcWorker>>;
   let testOrg: { id: string; slug: string; tenantId: string };
@@ -75,13 +74,13 @@ describe.skipIf(process.env.TEST_MODE !== 'full')('Full CDC Flow', () => {
     expect(event.rowData).toMatchObject({ channelType: 'organization', channelId: testOrg.id, organizationId: testOrg.id });
     // The activity names its organization: without it the stream listener has nowhere to route the event.
     expect(event.organizationId).toBe(testOrg.id);
-    // And the version of the organization's `membership.changed` signal moves, which a catchup compares with the client's.
+    // The organization's `membership.changed` signal version moves: a catchup compares it with the client's.
     await waitFor(async () => ((await readCounts())['s:membership.changed'] ?? 0) >= 1, 15_000, 'membership.changed version on channel_counters');
   });
 
   it('must not hand two memberships removed in one transaction to the API as one event', async () => {
     const members = await insertUsers({ var: { db } }, { users: [mockUser(), mockUser()] });
-    // Members, whatever role the mock draws: the database refuses a delete that takes the organization's last admin.
+    // Not admins: the database refuses a delete that takes the organization's last admin.
     const memberships = members.map((member) => ({ ...mockChannelMembership('organization', testOrg, member), role: memberRole }));
     await db.insert(membershipsTable).values(memberships);
     const membershipIds = memberships.map((membership) => membership.id as string);
@@ -101,7 +100,7 @@ describe.skipIf(process.env.TEST_MODE !== 'full')('Full CDC Flow', () => {
     await db.delete(membershipsTable).where(inArray(membershipsTable.id, membershipIds));
 
     await waitFor(() => removed.length >= 2, 15_000, 'an event for each removed membership');
-    // One event per row, each with its own user: a listener that acts on one row acts on both.
+    // One event per row, each with its own user: a listener that handles one row per event handles both.
     expect(removed.map((event) => event.subjectId).sort()).toEqual([...membershipIds].sort());
     expect(removed.map((event) => event.userId).sort()).toEqual(members.map((member) => member.id).sort());
     expect(removed.every((event) => event.organizationId === testOrg.id)).toBe(true);
@@ -133,12 +132,11 @@ describe.skipIf(process.env.TEST_MODE !== 'full')('Full CDC Flow', () => {
 
     const [stored] = await db.select({ seq: attachmentsTable.seq }).from(attachmentsTable).where(eq(attachmentsTable.id, attachmentId));
     const [event] = created;
-    // One row, with the seq the worker stamped on it and the activity it was recorded as, its writer the inserter.
     expect(event.rows).toHaveLength(1);
     expect(event.rows[0].seq).toBe(stored.seq);
     expect(stored.seq).toBeGreaterThan(0);
     expect(event.rows[0].actorId).toBe(testUser.id);
-    // What decides who may read the row travels; its name and its file do not, and no whole row comes beside the list.
+    // The permission fields travel; the name, the file and a whole row beside the list do not.
     expect(event.rows[0].rowData).toMatchObject({ id: attachmentId, createdBy: testUser.id, ...plan.channelIdColumns });
     expect(event.rows[0].rowData).not.toHaveProperty('name');
     expect(JSON.stringify(event)).not.toContain('cdc-rows-test-name');
@@ -156,7 +154,7 @@ describe.skipIf(process.env.TEST_MODE !== 'full')('Full CDC Flow', () => {
     await db.insert(attachmentsTable).values(attachment as never);
 
     const counterKey = sql`${testOrg.id}::varchar`;
-    // f:attachment is the attachment frontier: it advances by 1 per stamp and equals that row's seq.
+    // `f:attachment` is the attachment frontier: it advances by 1 per stamp and equals the stamped row's seq.
     const readCounter = async () => {
       const [row] = await db
         .select({ s: sql<number>`(${channelCountersTable.counts}->>'e:f:attachment')::int` })

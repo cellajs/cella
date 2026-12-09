@@ -9,7 +9,6 @@ import { log } from '#/utils/logger';
 const { resyncStreams } = vi.hoisted(() => ({ resyncStreams: vi.fn(() => Promise.resolve()) }));
 vi.mock('#/modules/entities/helpers/session-streams', () => ({ resyncStreams }));
 
-/** A worker socket as the socket server uses one: it registers handlers and may be closed. The test fires the handlers. */
 const fakeSocket = () => {
   const handlers: Record<string, (...args: unknown[]) => void> = {};
   const close = vi.fn();
@@ -25,7 +24,6 @@ const fakeSocket = () => {
   };
 };
 
-/** Hands a socket to the socket server where an accepted upgrade does. */
 const connect = () => {
   const worker = fakeSocket();
   // A test double and a private entry: `accept` needs a real HTTP upgrade to get here.
@@ -38,7 +36,6 @@ const healthReport = (overrides: Partial<CdcWorkerHealth> = {}) => ({
   payload: { status: 'healthy', reasons: [], details: { replication: 'active' }, generation: 1, ...overrides } satisfies CdcWorkerHealth,
 });
 
-/** The activity of an attachment change as the worker records it. */
 const attachmentActivity = (id: string, action: 'update' | 'delete' = 'delete') =>
   mockActivity(`cdc-socket:${id}`, {
     entityType: 'attachment',
@@ -49,7 +46,6 @@ const attachmentActivity = (id: string, action: 'update' | 'delete' = 'delete') 
     subjectId: id,
   });
 
-/** A product row as the worker sends it: the activity it was recorded as, and its permission fields. */
 const messageRow = (id: string, extra: { seq?: number; rowData?: Record<string, unknown>; movedFrom?: Record<string, unknown> } = {}) => ({
   activityId: `act-${id}`,
   actorId: null,
@@ -59,10 +55,8 @@ const messageRow = (id: string, extra: { seq?: number; rowData?: Record<string, 
   ...extra,
 });
 
-/** A delete of attachments of one audience as the worker sends it: what the rows share, and every row. */
 const deleteMessage = (...ids: string[]) => ({ activity: attachmentActivity(ids[0]), rows: ids.map((id) => messageRow(id)) });
 
-/** The events of one type that reached the bus while `act` ran. */
 const onBus = (type: Parameters<typeof activityBus.on>[0], act: () => void): ActivityEvent[] => {
   const seen: ActivityEvent[] = [];
   const listener = (event: ActivityEvent) => void seen.push(event);
@@ -72,7 +66,6 @@ const onBus = (type: Parameters<typeof activityBus.on>[0], act: () => void): Act
   return seen;
 };
 
-/** The attachment deletes that reached the bus while `act` ran. */
 const deletesOnBus = (act: () => void) => onBus('attachment.deleted', act);
 
 afterEach(() => {
@@ -87,7 +80,6 @@ describe('CDC socket: a connection that was replaced', () => {
     expect(first.close).toHaveBeenCalledWith(1000, 'Replaced by new connection');
     second.send(healthReport());
 
-    // The close of the first socket arrives once the second is live.
     first.fireClose();
 
     expect(cdcWebSocketServer.getHealthStatus().cdcConnected).toBe(true);
@@ -229,7 +221,7 @@ describe('CDC socket: whether a worker reads, for the stream to tell its clients
 
   beforeEach(() => {
     vi.useFakeTimers();
-    // A worker that reads: whatever a case does starts from there.
+    // Each case starts with a worker that reads.
     connect().send(healthReport());
   });
 
@@ -278,7 +270,7 @@ describe('CDC socket: whether a worker reads, for the stream to tell its clients
     const worker = connect();
     worker.send(report);
     vi.advanceTimersByTime(MINUTE - 1000);
-    // The same report again, as every 15 seconds: the minute counts from the first.
+    // The same report again, sent every 15 seconds: the minute counts from the first report.
     worker.send(report);
     expect(cdcWebSocketServer.isWorkerAway()).toBe(false);
 

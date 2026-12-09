@@ -1,35 +1,32 @@
 import { isProduct, type YjsDocKey } from 'shared';
 
-// Database-free: the Yjs log's limits, keys, row shapes and notice codec, which the relay shares through `#/`.
+// Database-free: the relay shares this file through `#/`.
 
 /**
- * The channel appends and retirements notify on: a wake-up for relays, never content. The backend notifies in the
- * writing transaction; a relay announces its own appends once they committed, batched per document.
+ * The `pg_notify` name for appends and retirements: a wake-up for relays that never carries content.
+ * A write notifies inside its transaction; an HTTP push and a relay's own appends notify after they commit.
  */
 export const yjsLogChannel = 'yjs_log';
 
-/** Log ids one notice carries at most: at the longest keys and ids it stays below the 8,000-byte limit on a notification. */
+/** Keeps a notice with the longest keys and ids below the 8,000-byte `pg_notify` payload limit. */
 export const yjsLogNoticeMaxIds = 200;
 
-/** The largest update the log takes: the cap the relay's socket puts on one frame. */
+/** The largest update the log takes: the relay socket's cap on one frame. */
 export const yjsMaxUpdateBytes = 2 * 1024 * 1024;
 
 /**
- * The most a document may hold, base and log together, after an append: four full frames. Every handshake, compaction
- * and outside write reads and merges all of it, and a description past the materialize cap never folds its log.
+ * The most a document may hold after an append, base and log together: every handshake, compaction and outside write
+ * merges all of it.
  */
 export const yjsMaxDocumentBytes = 8 * 1024 * 1024;
 
 /** Server-origin rows one materialize request may name: the route refuses more with 400, which no retry overcomes. */
 export const yjsMaxServerRowIds = 10_000;
 
-/**
- * The largest update one HTTP push carries. Base64url-encoded, a third larger, it stays under the API's 1 MB JSON body
- * limit.
- */
+/** Base64url-encoded, a third larger, a chunk stays under the API's 1 MB JSON body limit. */
 export const yjsHttpChunkBytes = 512 * 1024;
 
-/** One logged update, in arrival order: a client's, under its sender, or a server-origin one with no user. */
+/** One logged update, in arrival order; `userId` is its sender, null for a server-origin update. */
 export interface LogRow {
   id: number;
   payload: Uint8Array;
@@ -44,13 +41,12 @@ export interface YjsDocumentRead {
 }
 
 /**
- * What a relay hears on yjsLogChannel: rows appended to a document's log, one or more and never none, or the document
- * retired. Keys only. A relay acts on a notice holding any row it has not relayed: rows of one batch can commit out of
- * id order, so a receiver may have read the newest while an older one was still uncommitted.
+ * Rows appended to a document's log (at least one) or the document's retirement, by keys only.
+ * A relay acts on a notice holding any row it has not relayed: rows of one batch can commit out of id order.
  */
 export type LogNotice = YjsDocKey & ({ logIds: number[] } | { retired: true });
 
-/** The payload of a notice: short keys, so it stays far below the 8,000-byte limit on a notification. */
+/** Encodes a notice with short keys to stay far below the 8,000-byte `pg_notify` payload limit. */
 export function encodeLogNotice(notice: LogNotice): string {
   const key = { t: notice.tenantId, e: notice.entityType, i: notice.entityId };
   if ('retired' in notice) return JSON.stringify({ ...key, retired: true });
@@ -60,10 +56,7 @@ export function encodeLogNotice(notice: LogNotice): string {
 const isKey = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
 const isLogId = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 
-/**
- * The notice a payload carries, or null for anything else, a type that is no product type of this app included. Never
- * throws: any session on the database may notify on the channel.
- */
+/** The notice in a payload, or null for anything else; never throws, because any database session may notify. */
 export function decodeLogNotice(payload: string): LogNotice | null {
   let parsed: unknown;
   try {

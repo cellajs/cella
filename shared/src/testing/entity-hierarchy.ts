@@ -37,8 +37,8 @@ export interface BuildTestEntityHierarchyPlanOptions {
 }
 
 /**
- * The channels a test row of `entityType` needs, seeded organization-first under `organizationId`, and the id columns
- * the row carries. A channel below the organization takes its id from `makeChannelId`; without one, it throws.
+ * The channels a test row of `entityType` needs, seeded organization-first, and the id columns the row carries.
+ * @throws Error when a channel below the organization is needed and `makeChannelId` is absent.
  */
 export const buildTestEntityHierarchyPlan = ({
   entityType,
@@ -47,7 +47,7 @@ export const buildTestEntityHierarchyPlan = ({
 }: BuildTestEntityHierarchyPlanOptions): TestEntityHierarchyPlan => {
   const ancestors = hierarchy.getOrderedAncestors(entityType);
   const channelIdsByType: Partial<Record<ChannelEntityType, string>> = {};
-  // A parameter keeps the type wide: where the organization is the only channel type, `channelType` past its branch is `never`.
+  // A parameter keeps the type wide: in an organization-only app, `channelType` narrows to `never` past its branch.
   const setChannelId = (channelType: ChannelEntityType, id: string) => {
     channelIdsByType[channelType] = id;
   };
@@ -115,18 +115,13 @@ export const buildTestEntityHierarchyPlan = ({
 /**
  * The channels a row needs when it homes at its deepest strict ancestor: that ancestor and every channel above it.
  * @param ancestors - The row's ancestor types, deepest first.
- * @param nullable - The ancestors the row may leave unset.
  */
 export const channelsDownToStrictHome = <T extends string>(ancestors: readonly T[], nullable: readonly T[]): T[] => {
   const deepestStrict = ancestors.findIndex((type) => !nullable.includes(type));
   return deepestStrict === -1 ? [] : ancestors.slice(deepestStrict);
 };
 
-/**
- * The plan of a row that homes at its deepest strict ancestor, the one place every app's hierarchy allows: the channels
- * below that ancestor are neither seeded nor set on the row. The same plan in the template, whose attachments live in
- * the organization.
- */
+/** `plan` with the row homed at its deepest strict ancestor, which every app's hierarchy allows as a home. */
 export const toStrictHomePlan = (plan: TestEntityHierarchyPlan): TestEntityHierarchyPlan => {
   const needed = channelsDownToStrictHome<ChannelEntityType>(
     hierarchy.getOrderedAncestors(plan.entityType),

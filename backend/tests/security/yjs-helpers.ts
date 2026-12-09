@@ -6,15 +6,11 @@ import { adminDb } from '../helpers';
 import { cleanupEntityHierarchy, insertAttachmentIn, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
 import type { TestTenant } from './helpers';
 
-/** A BlockNote document of one paragraph, as the relay materializes it. */
+/** A BlockNote document of one paragraph, in the shape the relay materializes. */
 export const paragraph = (text: string) =>
   JSON.stringify([{ id: generateId(), type: 'paragraph', props: {}, content: [{ type: 'text', text, styles: {} }], children: [] }]);
 
-/**
- * An attachment in the tenant's organization, written by `createdBy` (the tenant's user by default), its creator and
- * `members` members of its home. Attachments sit under RLS, so the row is arranged and read back on the admin
- * connection: under runtime_role a check on the test's own connection would pass vacuously.
- */
+/** Seeds an attachment and reads it on the admin connection: a check under `runtime_role` would pass vacuously. */
 export async function seedAttachment(
   { tenantId, organization, user }: TestTenant,
   { description, createdBy = user.id, members = [] }: { description: string; createdBy?: string; members?: string[] },
@@ -44,7 +40,7 @@ export async function seedAttachment(
   };
 }
 
-/** A transaction holding the attachment row FOR UPDATE until released, as a write in flight holds it. */
+/** Holds the attachment row FOR UPDATE until released, the way a write in flight holds it. */
 export async function holdAttachmentRow(id: string) {
   const held = Promise.withResolvers<void>();
   const released = Promise.withResolvers<void>();

@@ -6,8 +6,7 @@ import { exchangeFederationCode } from '#/modules/auth/flows/sso/helpers/federat
 import { completeSsoSignIn } from '#/modules/auth/flows/sso/operations/complete-sso-sign-in';
 
 /**
- * Resumes the round trip `state` names: the state cookie says which federation and connection it belongs to and holds
- * the verifier and nonce; the code is exchanged and verified, then the sign-in completes against the connection.
+ * Resumes the SSO round trip that `state` names, from the state cookie that holds its federation, verifier and nonce.
  * @throws AppError 400 `oauth_failed` when the federation answered an error, 401 `invalid_state` without a matching
  *   state cookie, and what the exchange and the completion throw.
  */

@@ -1,7 +1,5 @@
 ---
-# Disable lefthook's gradient banner / colored decorations. They render as
-# garbled ANSI escapes in VS Code's Source Control & Output panels (which don't
-# support 24-bit gradient codes). Keep only the meaningful summary + failures.
+# Colors render as garbled escapes in VS Code's Source Control and Output panels.
 colors: false
 output:
   - summary
@@ -17,9 +15,7 @@ pre-commit:
       run: pnpm biome check --write --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
       stage_fixed: true
     typescript:
-      # `pnpm sdk` regenerates from the working tree, unstaged edits included, and its output is staged with the commit.
-      # A commit that changes the SDK while tracked files outside sdk/gen hold unstaged edits is refused: that SDK may
-      # come from code the commit leaves out.
+      # `pnpm sdk` reads the working tree, unstaged edits included, and its output is staged with the commit.
       run: |
         pnpm sdk || exit 1
         if [ -n "$(git diff --name-only -- sdk/gen; git ls-files --others --exclude-standard -- sdk/gen)" ] && ! git diff --quiet -- . ':!sdk/gen'; then

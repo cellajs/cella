@@ -2,7 +2,7 @@ import { Parser } from 'htmlparser2';
 import { linkCardTextMax } from 'shared/documents/validate-block-media-urls';
 import type { LinkCardType } from '#/modules/link-cards/link-cards-schema';
 
-/** What a page's head says about it, as a card shows it: plain text within its caps, absolute URLs. */
+/** A page's head as a card shows it: plain text within its caps, absolute URLs. */
 export interface PageHead {
   title: string;
   description: string;
@@ -13,12 +13,11 @@ export interface PageHead {
   icon: string | null;
 }
 
-/** The icons a page may declare at once go up to a few hundred pixels; a card shows one far smaller. */
+/** A page may declare icons of a few hundred pixels; a card shows one far smaller. */
 const iconMaxPixels = 512;
 
 const charsetIn = (text: string) => /charset=["']?([\w-]+)/i.exec(text)?.[1];
 
-/** The page as text, in the charset its `Content-Type` names, else the one a `<meta>` in its first 2 KB names, else UTF-8. */
 const decodePage = (bytes: Buffer, contentType: string): string => {
   const label = charsetIn(contentType) ?? charsetIn(bytes.toString('latin1', 0, 2048)) ?? 'utf-8';
   try {
@@ -28,7 +27,6 @@ const decodePage = (bytes: Buffer, contentType: string): string => {
   }
 };
 
-/** A `<link>` icon's size in pixels: its largest `sizes` entry, or 180 for a touch icon that declares none; null for any other link. */
 const iconSize = ({ rel = '', sizes = '' }: Record<string, string>): number | null => {
   const rels = rel.toLowerCase().split(/\s+/);
   const touch = rels.some((token) => token.startsWith('apple-touch-icon'));
@@ -45,8 +43,7 @@ const cardTypeOf = (ogType: string): LinkCardType => {
 const plainText = (text: string, max: number) => text.replace(/\s+/g, ' ').trim().slice(0, max);
 
 /**
- * Reads a card from a page's head: OpenGraph first, then Twitter Cards, then `<title>` and `<meta name=description>`;
- * the icon is the largest `<link>` icon of at most 512 pixels. Parsing stops at `</head>` or `<body>`.
+ * Reads a card from a page's head, OpenGraph first, then Twitter Cards; parsing stops at `</head>` or `<body>`.
  * @param pageUrl The URL that answered, which relative URLs resolve against.
  */
 export const extractHead = (bytes: Buffer, contentType: string, pageUrl: string): PageHead => {

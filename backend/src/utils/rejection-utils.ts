@@ -3,7 +3,7 @@ type RejectionState = { rejectedIds: string[]; rejectionReasons: Record<string, 
 /** @public */
 export const createRejectionState = (): RejectionState => ({ rejectedIds: [], rejectionReasons: {} });
 
-/** No ids leaves the state untouched: clients read the reason keys, so a reason must not appear without ids. */
+/** A reason never appears without ids: clients read the reason keys to pick their error. */
 const rejectMany = (rejectionState: RejectionState, ids: string[], reason: string): RejectionState => {
   if (ids.length === 0) return rejectionState;
   const { rejectedIds, rejectionReasons } = rejectionState;
@@ -30,7 +30,7 @@ export const filterWithRejection = <T extends { id: string }>(
   return { items: passed, rejectionState: rejectMany(rejectionState, rejectedIds, reason) };
 };
 
-/** Takes the first `restriction` items and rejects the rest; a restriction below zero, as a count above its quota gives, takes none. */
+/** Takes the first `restriction` items and rejects the rest; a restriction below zero takes none. */
 export const takeWithRestriction = <T extends { id: string }>(
   items: T[],
   restriction: number,

@@ -17,11 +17,7 @@ export const runAsJob = <T>(name: string, fn: () => T): T => jobStorage.run(name
 
 const serverWrites = new AsyncLocalStorage<true>();
 
-/**
- * Runs writes the server makes on its own account inside a request, such as settling outside work the caller only
- * asked about: their context names the request but no actor or proof. The row's writer column then stands, null for a
- * server write.
- */
+/** Runs the server's own writes without the request's actor or proof: the activity takes the row's writer column. */
 export const runAsServer = <T>(fn: () => T): T => serverWrites.run(true, fn);
 
 /** One GeoIP lookup per request, however many transactions it writes. */
@@ -32,7 +28,7 @@ const activeTraceId = (): string | null => {
   return spanContext && isSpanContextValid(spanContext) ? spanContext.traceId : null;
 };
 
-/** Where a request came from, as its session stores it: the IP hashed with the actor's salt, and only with an actor. */
+/** A request's origin in the shape its session stores: the IP only hashed, and only with an actor. */
 const requestOrigin = async (ctx: Context<Env>, actorId: string | null): Promise<ActivityContext> => {
   const rawIp = getIp(ctx);
   const lookup = ipLookups.get(ctx) ?? lookupIp(rawIp);
@@ -60,7 +56,7 @@ export const currentWriteContext = async (actorOverride?: string): Promise<Write
     const { actor, requestId } = ctx.var;
     const serverWrite = serverWrites.getStore() === true;
     const proof = serverWrite ? undefined : ctx.var.proof;
-    // A route no guard proves, such as a sign-in, has no actor: the row's writer then stands.
+    // With no actor, e.g. on a route no guard proves, the activity takes the row's writer column.
     const actorId = serverWrite ? (actorOverride ?? null) : (actorOverride ?? actor?.id ?? null);
     return {
       source: 'request',
@@ -86,8 +82,8 @@ export const currentWriteContext = async (actorOverride?: string): Promise<Write
 };
 
 /**
- * The JSON text of the context a write transaction emits: who wrote, with which proof, in which request or job.
- * @returns Null outside a request and a job: the transaction emits nothing and the CDC worker records `source: 'none'`.
+ * The JSON text of the context a write transaction emits.
+ * @returns Null outside a request and a job: the transaction emits nothing and CDC records `source: 'none'`.
  */
 export const writeContextMessage = async (): Promise<string | null> => {
   const context = await currentWriteContext();

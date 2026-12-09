@@ -31,17 +31,13 @@ import { isExpiredDate } from '#/utils/is-expired-date';
 import { isoDateIn } from '#/utils/iso-date';
 import { TimeSpan } from '#/utils/time-span';
 
-// The host the app is served on: a passkey registered on one host never answers on another, staging's on production's included.
+// A passkey registered on one host never answers on another: a staging passkey fails on production.
 const relyingPartyId = new URL(appConfig.frontendUrl).hostname;
 const expectedOrigin = appConfig.frontendUrl;
 
-/** Challenges and passkeys are read and written on the base pool, whatever the route's context holds. */
 const dbCtx = { var: { db: baseDb } };
 
-/**
- * How long a challenge can be answered; its cookie and its row expire together. Ten minutes, the upper end of the
- * ceremony timeouts WebAuthn recommends (§13.4.3), so an autofill ceremony left open a while still answers in time.
- */
+/** The upper end of WebAuthn's recommended ceremony timeouts (§13.4.3): an autofill ceremony may stay open a while. */
 const challengeLifetime = new TimeSpan(10, 'm');
 
 /** WebAuthn §7.1 step 25: a registration with a longer credential id fails. */
@@ -57,20 +53,15 @@ const registrationFailed = (error?: unknown) =>
 
 interface IssuePasskeyChallengeOpts {
   purpose: PasskeyChallengePurpose;
-  /**
-   * The account whose passkey must answer the challenge, and whose passkeys it names: offered for an mfa or step-up
-   * challenge, excluded for a registration.
-   */
+  /** The account the challenge is for: its passkeys are offered for mfa or step-up, excluded for a registration. */
   userId?: string;
 }
 
 const isPasskeyTransport = (transport: string): transport is PasskeyTransport => passkeyTransportSchema.safeParse(transport).success;
 
 /**
- * Hands this browser a new challenge for `purpose`: its row stores the hash, the challenge itself travels in a signed
- * cookie and in the response. The challenge the browser held before is dropped; the nightly retention run drops expired ones.
- * @returns The challenge response: the challenge, 32 random bytes as base64url (the value the WebAuthn options take as
- *   they are), and `userId`'s passkeys with the transports their registration reported, none without one.
+ * Hands this browser a new challenge for `purpose` and drops its previous one; the row stores only the hash.
+ * @returns The challenge (32 random bytes, base64url) and `userId`'s passkeys with their reported transports.
  */
 export const issuePasskeyChallenge = async (ctx: Context<Env>, { purpose, userId }: IssuePasskeyChallengeOpts) => {
   const previous = getAuthCookie(ctx, 'passkey-challenge');
@@ -91,8 +82,7 @@ export const issuePasskeyChallenge = async (ctx: Context<Env>, { purpose, userId
 };
 
 /**
- * Takes the challenge this browser holds out of play before its response is checked: the cookie and the row go, so it
- * answers nothing a second time, whatever this check concludes.
+ * Deletes this browser's challenge before the response is checked: a challenge is answered once, pass or fail.
  * @throws AppError 401 `passkey_verification_failed` for a challenge that was never issued, is answered or expired,
  *   was issued for another purpose, or for another account than `userId`.
  */
@@ -109,10 +99,7 @@ const consumeChallenge = async (ctx: Context<Env>, purpose: PasskeyChallengePurp
 };
 
 /**
- * Verifies a passkey (WebAuthn) registration response against the registration challenge this browser holds for
- * `userId`: attestation, relying party, origin, challenge, user verification, algorithm and credential id length.
- * @returns The credential to store: its id, COSE public key (base64url), signature counter, the transports the browser
- *   reported (null for none), the authenticator's AAGUID, the attestation format and the backup flags.
+ * Verifies a passkey registration response against the registration challenge this browser holds for `userId`.
  * @throws AppError 401 `passkey_verification_failed` without a live registration challenge, 400
  *   `passkey_registration_failed` for a response that does not verify.
  */
@@ -151,13 +138,12 @@ export const verifyPasskeyRegistration = async (ctx: Context<Env>, attestation: 
 interface VerifyPasskeyAssertionOpts {
   assertion: WebAuthnAssertion;
   purpose: Exclude<PasskeyChallengePurpose, 'registration'>;
-  /** The account the passkey must belong to. Omitted for a sign-in, where the passkey names its account. */
+  /** The account the passkey must belong to; omitted for a sign-in, where the passkey names its account. */
   userId?: string;
 }
 
 /**
- * Verifies a passkey (WebAuthn) authentication response against the challenge of `purpose` this browser holds, which is
- * spent first: signature, relying party, origin, user verification and signature counter, which only moves forward.
+ * Verifies a passkey authentication response against the challenge of `purpose` this browser holds.
  * @returns The id of the account the passkey belongs to.
  * @throws AppError 401 `passkey_verification_failed`, or 404 `passkey_not_found` for a credential that is not
  *   registered (to the account `userId` names).
@@ -168,8 +154,7 @@ export const verifyPasskeyAssertion = async (ctx: Context<Env>, { assertion, pur
   const passkey = await findPasskeyByCredentialId(dbCtx, { credentialId: assertion.id, userId });
   if (!passkey) throw new AppError(404, 'passkey_not_found', 'warn');
 
-  // The library throws for most mismatches (challenge, origin, relying party, flags, counter) and answers false for a
-  // bad signature.
+  // The library throws for most mismatches and answers false for a bad signature.
   const { verified, authenticationInfo } = await verifyAuthenticationResponse({
     // The same gap as the registration's: `clientExtensionResults`.
     response: assertion as AuthenticationResponseJSON,

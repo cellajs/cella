@@ -9,10 +9,7 @@ import countries from '#json/countries.json';
 
 export { maxLength };
 
-/**
- * A boolean query param: `'true'`, `'false'` or a boolean, false when absent. Unnamed, so it inlines into each query
- * param and never shows as a component schema in the docs.
- */
+/** A boolean query param; left unnamed, it inlines into each param and gets no component schema in the docs. */
 export const booleanTransformSchema = z
   .union([z.enum(['true', 'false']), z.boolean()])
   .default('false')
@@ -24,13 +21,9 @@ export const channelEntityTypeSchema = z.enum(appConfig.channelEntityTypes);
 
 export const productEntityTypeSchema = z.enum(appConfig.productEntityTypes);
 
-/**
- * A zod error param translated when a value fails. Schemas are built while the routes import, before the server
- * initializes i18n, so a message translated at build time would stay zod's default.
- */
+/** A zod error param translated when a value fails: schemas are built before the server initializes i18n. */
 export const translatedError = (key: `error:${TemplateErrorKey}`, options: TOptions = {}) => ({ error: () => t(key, options) });
 
-/** The error of a field that holds `min` to `maxLength.field` characters. */
 const lengthError = (name: string, min: number) => translatedError('error:invalid_between_num', { name, min, max: maxLength.field });
 
 export const validIdSchema = z.string().max(maxLength.id);
@@ -79,7 +72,7 @@ export const tenantOnlyParamSchema = z.object({ tenantId: validIdSchema });
 /** Tenant- and organization-scoped params, for RLS-enabled routes. */
 export const tenantOrgParamSchema = z.object({ tenantId: validIdSchema, organizationId: validIdSchema });
 
-/** The path of one user: cross-tenant, a relatability check or system admin access decides. */
+/** The path of one user, across tenants: a relatability check or system admin access decides. */
 export const userIdParamSchema = z.object({ userId: validIdSchema });
 
 /** A channel entity by type and id. */
@@ -87,10 +80,7 @@ export const channelRefSchema = z.object({ channelId: validIdSchema, channelType
 
 export type ChannelRef = z.infer<typeof channelRefSchema>;
 
-/**
- * A non-negative integer query param, `integer` in the docs and the SDK. Only a string of digits converts, so `''`,
- * `-1` and `1.5` fail with `error`; `z.coerce` would turn `''` and null into 0.
- */
+/** Only a string of digits converts: `z.coerce` would turn `''` and null into 0. */
 const integerQuerySchema = (error?: ReturnType<typeof translatedError>) =>
   z.preprocess((value) => (typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value), z.int(error).min(0, error));
 
@@ -98,10 +88,7 @@ const orderSchema = z.enum(['asc', 'desc']);
 
 export type OrderDirection = z.infer<typeof orderSchema>;
 
-/**
- * The most results one page holds (AEP-158): absent or 0 reads the configured default, above `max` it coerces down to
- * `max`, and a negative value fails.
- */
+/** The most results one page holds (AEP-158): absent or 0 reads the default, above `max` reads `max`. */
 export const maxPageSizeSchema = (max: number) => {
   const fallback = Math.min(appConfig.pageSizes.default, max);
   return integerQuerySchema(translatedError('error:invalid_page_size'))
@@ -135,8 +122,7 @@ export const listQuerySchema = pageQuerySchema.extend({
 });
 
 /**
- * A list's `orderBy` (AEP-132): one of `fields`, then `asc` or `desc`, ascending when left out. Its values form an enum,
- * so the docs and the SDK name each one. It parses to the `sort` and `order` that `getOrderColumns` takes.
+ * A list's `orderBy` (AEP-132), parsed to the `sort` and `order` that `getOrderColumns` takes.
  * @param fallback the order when the param is absent
  */
 export const orderByQuerySchema = <const F extends readonly string[]>(fields: F, fallback: `${F[number]} ${OrderDirection}`) => {
@@ -186,14 +172,13 @@ const refineSeqRange = ({ afterSeq, untilSeq, afterId, q, pageToken, skip }: Seq
 };
 
 /**
- * A product list query: paging, search, `afterSeq`, `untilSeq` and `afterId`, and the product's own params in `shape`.
- * With both bounds it is a range read for sync: the rows stamped with a sequence position in (afterSeq, untilSeq], deleted
- * rows included, in sequence order; `afterId` moves the start to a row, unstamped ones included.
+ * A product list query, or with both bounds a range read: rows in (afterSeq, untilSeq], deleted rows included.
+ * `afterId` moves the start to a row, unstamped ones included.
  */
 export const productListQuerySchema = <T extends z.ZodRawShape>(shape: T) =>
   listQuerySchema
     .extend({ ...seqRangeShape, ...shape })
-    // TypeScript cannot see the range and paging keys through a generic `extend`; `shape` holds the product's own params.
+    // TypeScript cannot see the range and paging keys through a generic `extend`.
     .superRefine((query, ctx) => refineSeqRange(query as SeqRangeQuery, ctx));
 
 /**
@@ -206,8 +191,7 @@ const includeOptions = ['counts', 'membership', 'members', 'mfa'] as const;
 export type IncludeOption = (typeof includeOptions)[number];
 
 /**
- * A list in one query key, comma-separated: `?include=counts,membership`. Absent reads as an empty array and a value
- * `item` refuses answers 400.
+ * A comma-separated query param: absent reads as an empty array, and a value that `item` refuses answers 400.
  * @param item schema of one value, which holds no comma
  */
 export const csvQuerySchema = <T extends z.ZodType<unknown, string>>(item: T, maxItems = 50) =>
@@ -247,7 +231,7 @@ export const refineWithType =
     if (!check(val)) ctx.addIssue({ code: 'custom', message: t(`error:${errorType}`), input: val, params: { type: errorType } });
   };
 
-/** A bounded list of ids that names each row once: the ids a body picks, or the rows a host row relates to. */
+/** A bounded list of ids that names each row once. */
 export const uniqueIdsSchema = (maxItems = 50) =>
   validUuidSchema
     .array()
@@ -255,8 +239,7 @@ export const uniqueIdsSchema = (maxItems = 50) =>
     .refine((ids) => new Set(ids).size === ids.length, 'IDs must be unique');
 
 /**
- * A string-keyed record that holds at most `maxKeys` keys. `z.record` has no size check, so the count is checked before
- * any value parses: an oversized record fails with one issue, not one per failing value.
+ * A record of at most `maxKeys` keys, counted before any value parses: an oversized record fails with one issue.
  * @public
  */
 export const boundedRecord = <V extends z.ZodType>(value: V, maxKeys: number) =>
@@ -275,7 +258,7 @@ export const boundedRecord = <V extends z.ZodType>(value: V, maxKeys: number) =>
 /** A refine check: no two items share a slug. */
 export const noDuplicateSlugsRefine = (items: { slug: string }[]) => new Set(items.map((i) => i.slug)).size === items.length;
 
-/** Scheme and host are case-insensitive; userinfo, path, query and fragment are not, so they keep their case. */
+/** Scheme and host are case-insensitive; userinfo, path, query and fragment are not. */
 const lowercaseSchemeAndHost = (url: string) => {
   const match = /^([a-z][a-z\d+.-]*:\/\/)([^/\\?#]*)(.*)$/is.exec(url);
   if (!match) return url;
@@ -291,11 +274,7 @@ export const validUrlSchema = z
   .startsWith('https://', translatedError('error:invalid_url'))
   .transform((str) => lowercaseSchemeAndHost(str.trim()));
 
-/**
- * A name is free text: anything a person types except a control character (line break, tab) and the angle brackets of
- * markup. The control characters are the Unicode Cc ranges spelled as `\x` escapes, which every client's regex engine
- * reads from the spec (Python's `re` refuses `\p{Cc}`, and Go's RE2 refuses `\u`).
- */
+/** Control characters are `\x` escapes: Python's `re` refuses `\p{Cc}` and Go's RE2 refuses `\u`. */
 // biome-ignore lint/suspicious/noControlCharactersInRegex: the control characters are what the pattern refuses
 const namePattern = /^[^\x00-\x1F\x7F-\x9F<>]+$/;
 export const validNameSchema = z
@@ -329,9 +308,8 @@ export const validDomainSchema = z
   )
   .openapi({ type: 'string', format: 'hostname', minLength: 4, maxLength: maxLength.field, pattern: canonicalDomainPattern.source });
 
-// Both cases are spelled out: an OpenAPI pattern carries no flags, so a case-insensitive regex would publish a pattern
-// that refuses the upper-case slug this schema takes and lowers. Each group starts with a dash: a group that may start
-// without one splits a run of letters in every possible way, and a refused slug backtracks exponentially.
+// Both cases are spelled out: an OpenAPI pattern carries no flags, and this schema takes upper-case slugs.
+// Each group starts with a dash: otherwise a refused slug backtracks exponentially.
 const slugPattern = /^[a-zA-Z0-9]+(-{1,3}[a-zA-Z0-9]+)*$/;
 /** A slug of 2 to 255 characters, lowercased once it is checked. */
 export const validSlugSchema = z
@@ -341,10 +319,7 @@ export const validSlugSchema = z
   .regex(slugPattern, translatedError('error:invalid_slug'))
   .transform((str) => str.toLowerCase().trim());
 
-/**
- * superRefine, because the allowed CDN hosts come from runtime config and cannot be a static JSON-schema pattern.
- * Trimmed before the check, so the stored value is the one that was validated.
- */
+/** Trimmed before a superRefine checks the URL: the allowed CDN hosts come from runtime config. */
 export const validCDNUrlSchema = z
   .string()
   .trim()

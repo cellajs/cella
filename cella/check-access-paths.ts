@@ -13,7 +13,7 @@ const testFolders = ['backend/tests/security/', 'backend/tests/integration/'];
 
 const git = (...args: string[]) => execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8' });
 
-/** A path list in the checkout, or at a commit: a list the commit lacks reads as empty. */
+/** A path list in the checkout, or at `ref`; a missing list reads as empty. */
 const readList = (file: string, ref?: string): string => {
   if (!ref) return existsSync(join(repoRoot, file)) ? readFileSync(join(repoRoot, file), 'utf8') : '';
   return git('ls-tree', '--name-only', ref, '--', file).trim() ? git('show', `${ref}:${file}`) : '';

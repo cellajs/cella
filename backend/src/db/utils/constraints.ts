@@ -1,12 +1,12 @@
 /** Column length constraints, re-exported by `#/schemas` so Zod validation matches the DB. */
 export const maxLength = {
-  /** Max length for entity IDs, FKs, and ID-like references. */
+  /** Entity ids, foreign keys and other id-like references. */
   id: 50,
-  /** Max length for standard text fields (name, email, slug, etc.). */
+  /** Standard text fields such as name, email and slug. */
   field: 255,
-  /** Max length for rich text / HTML content. */
+  /** Rich text and HTML content. */
   html: 1_000_000,
-  /** Max length for URLs and storage keys. */
+  /** URLs and storage keys. */
   url: 2048,
 } as const;
 

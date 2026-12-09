@@ -5,10 +5,7 @@ import type { UserId } from '#/db/utils/ids';
 import { isoTimestampWithoutZone } from '#/db/utils/timestamp-columns';
 import { usersTable } from '#/modules/user/user-db';
 
-/**
- * Per-user product views inside the seen window (`seenWindowMs`). Partitioned, excluded from CDC, composite key; no
- * RLS, and `user_id` is its only foreign key.
- */
+/** Per-user product views inside the seen window (`seenWindowMs`); partitioned, excluded from CDC and without RLS. */
 export const seenByTable = snakeCase.table(
   'seen_by',
   {

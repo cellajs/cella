@@ -44,8 +44,7 @@ describe('shared rowToCheckFrom', () => {
   });
 });
 
-// Single-row enforcement requires the resolved row in `fields`. Missing row data
-// makes row-derived grants fail closed without an explicit error.
+// Without the row in `fields`, row-derived grants fail closed with no error.
 describe('rowToCheck: carries the row', () => {
   const product = hierarchy.productTypes.find((t) => hierarchy.getOrderedAncestors(t).length > 0);
   if (!product) throw new Error('No product entity types with ancestors found');

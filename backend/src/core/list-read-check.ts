@@ -15,10 +15,8 @@ export const recordListRead = (entityType: string): void => {
 };
 
 /**
- * Refuses a list page whose items carry a product or channel `entityType` that its request read through no builder
- * (`listedProductsWhere`, `ownDraftsWhere`, `boundRowsWhere`, `readableChannelsWhere`): the authoring check
- * `readListPage` runs in development and tests. It tells that a builder ran for the type, never that the query used its
- * SQL, and a page of projections without `entityType` escapes it.
+ * Refuses a list page with product or channel rows of a type the request read through no read builder.
+ * It proves a builder ran for the type, not that the query used its SQL; a row without `entityType` goes unchecked.
  * @throws AppError 500 `server_error` naming the type and its builder.
  */
 export const requireReadBuilder = (items: unknown[]): void => {

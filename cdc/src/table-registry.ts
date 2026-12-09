@@ -7,8 +7,8 @@ import { entityTables, resourceTables } from '#/tables';
 import type { TableMeta } from './types';
 
 /**
- * Varchar length at or above which a column is stripped from in-memory row data. Column lists are incompatible with
- * REPLICA IDENTITY FULL, and the publication carries every column. Stripping happens in the parser, after change detection.
+ * Varchar length from which the parser strips a column from row data, after change detection.
+ * The publication carries every column: a column list is incompatible with REPLICA IDENTITY FULL.
  */
 const cdcExcludeColumnLengthThreshold = 10_000;
 

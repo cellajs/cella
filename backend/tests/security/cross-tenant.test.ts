@@ -17,7 +17,7 @@ import { clearSecurityTestData, createTestTenant, type TestTenant } from './help
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
-// Verifies tenant guard isolation for authenticated users across tenants.
+// `tenantGuard` must refuse an authenticated user on another tenant's path.
 describe('Cross-tenant API isolation', async () => {
   const call = await createAppClient();
   let tenantA: TestTenant;
@@ -72,8 +72,6 @@ describe('Cross-tenant API isolation', async () => {
     });
   });
 
-  // ---- Write isolation: cross-tenant write attempts ----
-
   describe('Cross-tenant write denial', () => {
     it("must not create an attachment in Tenant B via User A's session", async () => {
       const { error, response } = await call(batchCreateAttachments, {
@@ -112,7 +110,7 @@ describe('Cross-tenant API isolation', async () => {
     });
   });
 
-  // ---- Tenant A's attachment: never signed for Tenant B. read-sweep.test.ts checks every list and id route ----
+  // Tenant A's attachment is never signed for Tenant B; read-sweep.test.ts checks every list and id route.
 
   describe("Cross-tenant signing of Tenant A's attachment", () => {
     const presignAttachmentId = '00000000-0000-4000-a000-0000000000a1';
@@ -159,7 +157,7 @@ describe('Cross-tenant API isolation', async () => {
         body: { items: [{ attachmentId: presignAttachmentId, variant: 'original' }] },
         headers: { ...defaultHeaders, Cookie: tenantB.sessionCookie },
       });
-      // A foreign id is indistinguishable from a nonexistent one: 200 + rejectedIds, no oracle.
+      // A foreign id answers like a nonexistent one: no oracle.
       expect(response.status).toBe(200);
       const result = data as PresignAttachmentUrlsResponse;
       expect(result.results).toEqual([]);

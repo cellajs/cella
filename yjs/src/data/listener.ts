@@ -3,7 +3,6 @@ import { decodeLogNotice, type LogNotice, yjsLogChannel } from '#/modules/yjs/he
 import { log } from '../lib/pino';
 import { createListenerClient } from './db';
 
-/** Reconnect delays: one second after a drop, doubling to thirty while the database stays unreachable. */
 const reconnectMinMs = 1000;
 const reconnectMaxMs = 30_000;
 
@@ -11,9 +10,8 @@ const reconnectMaxMs = 30_000;
 export type LogListenerStatus = 'listening' | 'connecting' | 'off';
 
 interface ListenerHandlers {
-  /** Each notice a notification on yjsLogChannel carries; a payload that is not one is ignored. */
   onNotice: (notice: LogNotice) => void;
-  /** After every LISTEN, the first included: whatever was notified while no connection listened never arrives. */
+  /** Runs after every LISTEN, the first too: notices sent while no connection listened never arrive. */
   onListening: () => void;
 }
 
@@ -29,10 +27,8 @@ export function logListenerStatus(): LogListenerStatus {
 }
 
 /**
- * Listens on the Yjs log channel on one dedicated connection per relay: every append and retirement, by the backend
- * or any relay, notifies there at commit. A dropped connection is replaced with backoff, and each new LISTEN is
- * followed by `onListening`, the relay's catch-up. Errors never reach the process: an uncaught one ends it, under
- * singleVM the whole API.
+ * Listens on the Yjs log channel, where every append and retirement, by the backend or any relay, notifies at commit.
+ * No error reaches the process: an uncaught error would end the relay, and under singleVM the whole API.
  */
 export function startLogListener(onNotice: ListenerHandlers['onNotice'], onListening: ListenerHandlers['onListening']): void {
   if (handlers) return;
@@ -77,7 +73,6 @@ async function connect(): Promise<void> {
   handlers.onListening();
 }
 
-/** Retires a connection that failed or ended, once, and schedules its replacement unless the listener stopped. */
 function drop(dead: pg.Client, err?: unknown): void {
   if (client !== dead) return;
   client = null;
@@ -87,6 +82,5 @@ function drop(dead: pg.Client, err?: unknown): void {
   const delay = Math.min(reconnectMaxMs, reconnectMinMs * 2 ** attempts++);
   log.warn(`Yjs log listener lost its connection: reconnecting in ${delay} ms`, { err });
   retryTimer = setTimeout(() => void connect(), delay);
-  // The listener never keeps the process alive at shutdown.
   retryTimer.unref();
 }

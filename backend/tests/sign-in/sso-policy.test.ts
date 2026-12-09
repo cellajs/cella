@@ -66,7 +66,7 @@ afterEach(async () => {
   await clearDatabase();
 });
 
-/** A tenant with its organization and a connection to an institution; `authStrategies` is the tenant's sign-in policy. */
+/** A tenant, its organization and an institution connection; `authStrategies` is the tenant's sign-in policy. */
 const seed = async (overrides: Partial<InsertConnectionModel> = {}, authStrategies: string[] = []) => {
   const organization = await createTestOrganization();
   const [connection] = await db
@@ -117,7 +117,6 @@ describe("the tenant's sign-in policy", async () => {
     });
     expect(viaSso.response.status).toBe(200);
 
-    // An external coach: a member with no institution account, bound by nothing.
     const coach = await createOrganizationAdminUser(`coach-${suffix()}@company.example`, organization.id, memberRole, organization.tenantId);
     const external = await call(getOrganization, {
       path,
@@ -125,7 +124,6 @@ describe("the tenant's sign-in policy", async () => {
     });
     expect(external.response.status).toBe(200);
 
-    // Without a policy the bound member signs in any way.
     await setPolicy(organization.tenantId, []);
     const unpoliced = await call(getOrganization, {
       path,
@@ -139,7 +137,7 @@ describe("the tenant's sign-in policy", async () => {
     const other = await seed({ name: 'Universiteit Utrecht', claimValues: ['uu.nl'], config: { idpEntityIds: ['https://idp.uu.nl'] } });
     const path = { tenantId: organization.tenantId, organizationId: organization.id };
 
-    // Offboarded at the tenant's institution, the member also holds an account at another connected one.
+    // Offboarded at the tenant's institution, the member also holds an account at another connected institution.
     const member = await createOrganizationAdminUser(`member-${suffix()}@hu.nl`, organization.id, memberRole, organization.tenantId);
     await linkIdentity(member, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
     await linkIdentity(member, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: other.connection.id });
@@ -207,7 +205,7 @@ describe("the tenant's sign-in policy", async () => {
 
     const updated = await call(updateTenant, {
       path: { tenantId: organization.tenantId },
-      // A new app's SDK names no federation: the test setup adds this one at run time.
+      // A new app's SDK names no federation: the test setup adds `surfconext` at run time.
       body: { authStrategies: ['surfconext'] as never },
       headers: { ...defaultHeaders, Cookie: await createTestSession(admin) },
     });
@@ -275,7 +273,7 @@ describe("the tenant's sign-in policy", async () => {
     );
     expect(await db.select().from(tokensTable).where(eq(tokensTable.userId, user.id))).toHaveLength(0);
 
-    // A browser that signed in to the account knows it exists, and is told directly.
+    // A browser that signed in to the account knows the account exists and gets the refusal directly.
     const deviceId = nanoid(24);
     await enrollDevice(user.id, deviceId);
     const ownBrowser = { ...defaultHeaders, Cookie: authCookie('device-id', deviceId, 400 * 24 * 60 * 60) };
@@ -283,13 +281,11 @@ describe("the tenant's sign-in policy", async () => {
     await expectRefusal(refused, 403, 'sso_required');
     expect(refused.error).toMatchObject({ connectionId: connection.id });
 
-    // The policy allows magic links again: the address is a sign-in identifier as before.
     await setPolicy(organization.tenantId, []);
     expect((await call(sendMagicLink, { body: { email }, headers: defaultHeaders })).response.status).toBe(204);
   });
 
-  // Bug: with the tenant whose institution proved an address suspended, its policy still refused the magic link, and its
-  // person could reach none of their other tenants. The policy governs the address again once the tenant is restored.
+  // Bug: a suspended tenant's policy still refused the magic link, which kept the person from their other tenants.
   it("lets an address governed by a suspended tenant sign in by magic link to the person's other tenants", async () => {
     const { organization: governing, connection } = await seed({}, ['surfconext']);
     const other = await createTestOrganization();
@@ -311,8 +307,7 @@ describe("the tenant's sign-in policy", async () => {
     await vi.waitFor(() => expect(mailsTo(email)).toMatchObject([{ template: magicLinkEmail }]));
     const { token } = mailedLink('magicLinkUrl', email);
 
-    // Restored, the tenant's policy governs the address again. Checked before the link signs in, which proves the
-    // address by its mailbox.
+    // The restored policy is checked before the link signs in, which proves the address by its mailbox.
     await setStatus('active');
     const deviceId = nanoid(24);
     await enrollDevice(user.id, deviceId);

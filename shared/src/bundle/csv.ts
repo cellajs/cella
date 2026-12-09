@@ -1,12 +1,9 @@
 import type { BundleTableCell } from './tables.ts';
 
-/** Text a spreadsheet runs as a formula (CWE-1236); one character alone, such as the `-` of a missing value, runs nothing. */
+/** Text a spreadsheet runs as a formula (CWE-1236); a lone character runs nothing. */
 const formulaStart = /^[=+\-@\t\r]./s;
 
-/**
- * A cell with a comma, quote or line break is quoted with its quotes doubled (RFC 4180); a list is one cell. Text that
- * starts like a formula gets a leading `'`, which a spreadsheet opens as text; a number stays a number.
- */
+/** Quotes per RFC 4180; a leading `'` makes a spreadsheet open formula-like text as text. */
 const csvCell = (value: unknown): string => {
   if (value === null || value === undefined) return '';
   const joined = Array.isArray(value) ? value.join(', ') : String(value);
@@ -14,7 +11,6 @@ const csvCell = (value: unknown): string => {
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 };
 
-/** A CSV document of a header row and body rows, one line each; a missing value is an empty cell. */
 const rowsToCsv = (header: readonly unknown[], rows: readonly (readonly unknown[])[]): string =>
   [header, ...rows].map((cells) => cells.map(csvCell).join(',')).join('\n');
 

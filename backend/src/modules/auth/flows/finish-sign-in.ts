@@ -7,12 +7,7 @@ import { type AuthStrategy, isSecondFactor } from '#/modules/auth/core/strategie
 import { initiateMfa } from '#/modules/auth/flows/mfa/operations/mfa-challenge';
 import type { UserWithActivity } from '#/modules/user/helpers/select';
 
-/**
- * Shared tail of every browser-navigated sign-in flow: start an MFA challenge when required, otherwise set the session,
- * then redirect to the resolved post-auth path. The redirect and the session extras (an SSO connection) are carried into
- * the MFA challenge so they survive it. A sign-in whose extras name a second factor already proven (an institution's
- * asserted MFA, or another authenticator's factor) is not challenged again: the session starts stepped up by it.
- */
+/** Ends every browser-navigated sign-in; a second factor already proven in `extras` skips the MFA challenge. */
 export const finishSignIn = async (
   ctx: Context<Env>,
   user: UserWithActivity,

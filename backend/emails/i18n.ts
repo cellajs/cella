@@ -3,11 +3,7 @@ import { appConfig } from 'shared';
 import { addI18nFormatters, i18nDefaultVariables } from 'shared/i18n-text';
 import { locales } from '#/lib/i18n-locales';
 
-/**
- * The email templates' own i18next instance, kept apart from the API's error messages (JSON text). Templates call
- * `i18n.t()` directly, so no React bindings are needed. Interpolated values are HTML-escaped by default, because bodies
- * and headers render as HTML: markup belongs in the translation string, never in a value.
- */
+/** The email templates' i18next instance; values are HTML-escaped by default: markup goes in the translation. */
 const i18n = i18next.createInstance();
 
 i18n.init({
@@ -22,10 +18,7 @@ i18n.init({
 });
 addI18nFormatters(i18n.services.formatter);
 
-/**
- * Spread into the options of a plain-text output that interpolates values (a subject, a preview, JSX text): the mail
- * header or the renderer escapes it, so escaping here too would show `&amp;` to the reader.
- */
+/** For a subject, preview or JSX text, which the header or the renderer escapes: a second escape shows `&amp;`. */
 export const plainText = { interpolation: { escapeValue: false } } as const;
 
 export { i18n };

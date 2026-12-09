@@ -7,7 +7,7 @@ export interface RenderEmailPreviewOptions {
   lng: string;
   /** One of the template's `previewVariants`; its default `preview` when absent. */
   variant?: string;
-  /** True renders per-recipient props as the Brevo placeholders the mailer uses (`brevoPlaceholder`). Default false. */
+  /** Renders per-recipient props as the Brevo placeholders the mailer sends. */
   placeholders?: boolean;
 }
 
@@ -21,8 +21,7 @@ export async function renderEmailPreview(name: EmailPreviewName, { lng, variant,
   if (!data) throw new Error(`Unknown preview variant of ${name}: ${variant}`);
 
   const htmlParams = { ...def.htmlParams };
-  // A per-recipient value in text `translate` writes and in the footer: the placeholder the mailer would leave, or the
-  // value Brevo would fill in, the sample address for `email`.
+  // A per-recipient value: the placeholder the mailer leaves, or the value Brevo would fill in.
   const param = (key: string) => {
     if (placeholders) return brevoPlaceholder(key, htmlParams);
     return key === 'email' ? previewRecipientEmail : (data.recipient[key] ?? brevoPlaceholder(key, htmlParams));

@@ -18,17 +18,16 @@ const dbCtx = { var: { db: baseDb } };
 type Props = { redirectPath?: string | null } & (
   | { userId: string; identityId: string }
   | {
-      /** A sign-up without an account yet: the account is created once this mail's link is clicked. */
       signUp: PendingSignUp;
       /** The address the provider asserted, where the mail goes. */
       email: string;
     }
 );
 
-/** The provider's name as people read it: an identity stores the strategy slug as its provider. */
+/** An identity stores the strategy slug as its provider. */
 const readableProviderName = (provider: string) => strategyLabels[provider as AuthStrategy] ?? provider;
 
-/** What the mail says and where it goes, with the token that stands for the verification. */
+/** The token to issue and what the mail says, for a sign-up or for an identity. */
 const verificationFor = async (props: Props) => {
   // Kept on the token row (not the emailed URL) so the deep link doesn't leak into email bodies
   const redirectPath = props.redirectPath || null;
@@ -63,11 +62,7 @@ const verificationFor = async (props: Props) => {
   return { token, name: user.name, lng: user.languageCode, providerName: readableProviderName(identity.provider), isNewUser: false };
 };
 
-/**
- * Email verification for an OAuth account, proving the OAuth account holder also owns the email address: for an
- * identity on an account, or for a sign-up that creates its account only once the link is clicked. A fresh mail
- * replaces the earlier ones for the same identity or signing-up provider account.
- */
+/** Mails a link proving the provider account's holder owns the mailed address; a fresh mail replaces earlier ones. */
 export const sendOAuthVerificationEmail = async (props: Props) => {
   const { token, name, lng, providerName, isNewUser } = await verificationFor(props);
 

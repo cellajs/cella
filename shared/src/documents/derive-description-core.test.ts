@@ -27,7 +27,6 @@ describe('countDescriptionBlocks', () => {
       media('file', 'seed/doc.pdf', a2),
       // External media URL: counted, but contributes no attachment id
       media('video', 'https://example.com/clip.mp4'),
-      // Duplicate reference stays unique
       media('image', a1, a1),
     ]);
 

@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { computeBatchUnifiedDeltas, signalVersionsOf } from '../utils/compute-unified-deltas';
 import { changeEvent, tableMetaOf } from './factories';
 
-// `attachment` parents on organization, so resolveChannelKey returns organizationId and seq plus
-// entity-count deltas collapse onto a single channelKey.
+// `attachment` parents on organization: its sequence and count deltas share one channel key, its `organizationId`.
 const attachmentEntry = () => tableMetaOf('entity', 'attachment');
 const membershipEntry = () => tableMetaOf('resource', 'membership');
 const invitationEntry = () => tableMetaOf('resource', 'invitation');
@@ -73,8 +72,6 @@ describe('membership count deltas (via computeBatchUnifiedDeltas)', () => {
   });
 });
 
-// ── computeBatchUnifiedDeltas ────────────────────────────────────────────────
-
 describe('computeBatchUnifiedDeltas', () => {
   it('batch of 5 attachment creates in same org: accumulates deltas', () => {
     const events = Array.from({ length: 5 }, (_, i) =>
@@ -83,12 +80,12 @@ describe('computeBatchUnifiedDeltas', () => {
 
     const plan = computeBatchUnifiedDeltas(events);
 
-    // One sequence group per organization; all product types share it.
+    // All product types share one sequence group per organization.
     expect(plan.orgSequenceGroups).toHaveLength(1);
     expect(plan.orgSequenceGroups[0].orgKey).toBe('org-1');
     expect(plan.orgSequenceGroups[0].events).toHaveLength(5);
 
-    // Accumulated across all 5 events, plus one activity stamp falling back to Date.now().
+    // Without `createdAt`, the activity stamp falls back to Date.now().
     expect(plan.countDeltasByChannelKey.get('org-1')).toEqual({
       'e:c:attachment': 5,
       'e:c:h:attachment': 5,
@@ -266,8 +263,7 @@ describe('activity stamps (e:li:h:{type} / e:lu:h:{type})', () => {
   });
 });
 
-// The publication row filter rewrites draft transitions at decode time: publish arrives as INSERT,
-// unpublish as DELETE carrying the old row, and plain draft edits never arrive.
+// The publication row filter delivers a publish as INSERT, an unpublish as DELETE, and no plain draft edit.
 describe('draft lifecycle count deltas (publication row filter delivery)', () => {
   const createdAt = '2026-07-01T10:00:00.000Z';
   const publishedAt = '2026-07-04T09:00:00.000Z';
@@ -342,7 +338,7 @@ describe('draft lifecycle count deltas (publication row filter delivery)', () =>
   });
 });
 
-/** The live signal carries the version its change gave it, so a client that heard it skips it at its next catchup. */
+/** A live signal carries its version: a client that heard the signal skips that version at its next catchup. */
 describe('signalVersionsOf: the version each change gives its signals', () => {
   const membership = (id: string, organizationId: string) =>
     changeEvent({ tableMeta: membershipEntry(), action: 'create', rowData: { id, organizationId, channelId: organizationId, role: 'member' } });

@@ -10,7 +10,7 @@ import { usersTable } from '#/modules/user/user-db';
 export const findVerifiedEmails = async (ctx: DbContext, { emails }: { emails: string[] }) =>
   ctx.var.db.select({ email: emailsTable.email }).from(emailsTable).where(inArray(emailsTable.email, emails));
 
-/** Members of the organizations who hold one of `roles` and take the newsletter: one row per user, however many of the organizations they belong to. */
+/** Members of these organizations with one of `roles` who take the newsletter, one row per user. */
 export const findNewsletterRecipients = async (ctx: DbContext, { organizationIds, roles }: { organizationIds: string[]; roles: EntityRole[] }) =>
   ctx.var.db
     .selectDistinct({ userId: usersTable.id, email: usersTable.email, name: usersTable.name })

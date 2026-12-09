@@ -19,7 +19,6 @@ const { recordSecurityEvent } = await import('#/modules/activities/record-securi
 
 const budget = { points: 5, duration: 60 * 60, blockDuration: 60 * 30 };
 
-/** A route behind a fresh limiter in `mode`, keyed by IP, whose handler answers as `answer` says. */
 function guardedRoute(mode: RateLimitMode, answer: (ctx: Context<Env>) => Response, limits = budget, failureEvent?: SecurityEventType) {
   const limiter = rateLimiter(mode, `tier_${nanoid(8)}`, ['ip'], { limits, failureEvent });
   const app = new Hono<Env>();
@@ -32,7 +31,6 @@ function guardedRoute(mode: RateLimitMode, answer: (ctx: Context<Env>) => Respon
 const json = (status: 200 | 401) => (ctx: Context<Env>) => ctx.json({}, status);
 const randomIp = () => `203.0.${Math.floor(Math.random() * 256)}.${1 + Math.floor(Math.random() * 254)}`;
 
-/** The attempts each of the limiter's buckets holds for `key`, in the limiter's order. */
 const counts = (limiter: RateLimiterHandler, key: string) =>
   Promise.all(limiter.buckets.map(async ({ store }) => (await store.get(key))?.consumedPoints ?? 0));
 
@@ -83,7 +81,6 @@ describe('the buckets a failure budget counts in', () => {
     const route = guardedRoute('failseries', (ctx) => ctx.json({}, status));
     const ip = randomIp();
 
-    // Four failures, then a success that ends the hourly series, 24 times over; then the day's last four failures.
     for (let round = 0; round < 24; round++) {
       status = 401;
       for (let attempt = 0; attempt < 4; attempt++) expect((await route.attempt(ip)).status).toBe(401);
@@ -96,7 +93,7 @@ describe('the buckets a failure budget counts in', () => {
     status = 200;
     const refused = await route.attempt(ip);
     expect(refused.status).toBe(429);
-    // Blocked for the 24-hour bucket's three hours while the hourly budget has room; that bucket gave the attempt back.
+    // Blocked for the 24-hour bucket's three hours; the hourly bucket, with room left, gave the attempt back.
     expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(3 * 60 * 60 - 60);
     expect(await counts(route.limiter, subjectSegment('ip', ip))).toEqual([4, 100]);
   });
@@ -112,11 +109,7 @@ describe('the buckets a failure budget counts in', () => {
   });
 });
 
-/**
- * Token links (invitations, magic links, unsubscribe) answer a failure with a redirect to the error page, so the
- * response status is 302 whatever went wrong. The failure budget must still see the failure, or a token can be guessed
- * without limit.
- */
+/** A failure answered with a redirect must still count, or a token link can be guessed without limit. */
 describe('rate limiter outcome behind a redirecting error', () => {
   it('must not let token guesses go uncounted via an error answered with a redirect', async () => {
     const route = guardedRoute('failseries', () => {
@@ -169,7 +162,6 @@ describe('rate limit status', () => {
 
     expect((await checkRateLimitStatus(route.limiter, subjectSegment('ip', ip))).isLimited).toBe(true);
     expect(memoryStores.has(`${route.limiter.keyPrefix}:slow`)).toBe(false);
-    // What the status announced: the next request is refused.
     expect((await route.attempt(ip)).status).toBe(429);
   });
 });

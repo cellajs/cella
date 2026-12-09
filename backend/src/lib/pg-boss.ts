@@ -5,24 +5,18 @@ import { sslCa } from '#/db/db';
 import { env } from '#/env';
 import { baseLog } from '#/lib/pino';
 
-/**
- * What a process does with the job store. `producer` only enqueues (the API), `consumer` also runs
- * handlers, `maintainer` additionally owns cron and queue supervision: one process per deployment,
- * the jobs worker. Each role is a superset of the one before it.
- */
+/** `producer` enqueues, `consumer` also runs handlers, and the one `maintainer` per deployment also runs cron. */
 type JobsRole = 'producer' | 'consumer' | 'maintainer';
 
 /** pg-boss schema; tests use their own so the shared test database never touches a development store. */
 export const jobsSchema = appConfig.mode === 'test' ? 'pgboss_test' : 'pgboss';
 
-/** Per-process listener connection on top of this pool: the budget in DB-DEV-S terms is 5 + 1 per worker. */
+/** A process that listens holds one connection beyond this pool: the DB-DEV-S budget is 5 + 1 per worker. */
 const poolMax: Record<JobsRole, number> = { producer: 2, consumer: 5, maintainer: 5 };
 
 /**
- * pg-boss options for a role on the runtime DSN. Every role runs with `migrate: false`: the migrate
- * companion installs and upgrades the schema on the admin DSN (`installJobsSchema`), and the runtime
- * role holds table privileges on it. `reindex` is off because index rebuilds need the table owner;
- * bloat is still detected and reported as a warning.
+ * pg-boss options on the runtime DSN; the migrate companion installs and upgrades the job store on the admin DSN.
+ * `reindex` is off because index rebuilds need the table owner.
  */
 export function jobsOptions(role: JobsRole, overrides: Partial<ConstructorOptions> = {}): ConstructorOptions {
   return {
@@ -53,7 +47,7 @@ export async function getPgBoss(role: JobsRole): Promise<PgBoss> {
   return instance;
 }
 
-/** Stops the instance started by {@link getPgBoss}; handlers finish their current jobs first. */
+/** Stops the pg-boss instance; handlers finish their current jobs first. */
 export async function stopPgBoss(): Promise<void> {
   if (!boss) return;
   const instance = boss;

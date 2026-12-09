@@ -3,15 +3,13 @@ import type { FederationConfig } from 'shared/config-builder/types';
 import { testDatabaseName, withDatabase } from 'shared/testing/test-db';
 import { vi } from 'vitest';
 
-// Each worker runs on its own database (global-setup.ts prepares one per worker), so test files run in parallel without
-// seeing each other's rows. The config's URLs name the shared database; swapped before any app module reads the env.
+// Swaps in the worker's own database, made by global-setup.ts, before any app module reads the env.
 for (const key of ['DATABASE_URL', 'DATABASE_ADMIN_URL'] as const) {
   const url = process.env[key];
   if (url) process.env[key] = withDatabase(url, testDatabaseName);
 }
 
-// The SSO suites sign in through `surfconext`. An app that declares no such federation gets this one for the test run,
-// added before any app module loads: schemas list the federation keys when they are imported.
+// Adds `surfconext` for the SSO suites before any app module loads: schemas list the federation keys on import.
 const federations: Record<string, FederationConfig> = appConfig.federations;
 federations.surfconext ??= {
   name: 'SURFconext',
@@ -28,8 +26,8 @@ federations.surfconext ??= {
 vi.mock('#/middlewares/rate-limiter/core', async () => (await import('./test-utils')).rateLimiterCoreMock());
 vi.mock('#/middlewares/rate-limiter/helpers', async (importOriginal) => (await import('./test-utils')).rateLimiterHelpersMock(importOriginal));
 
-// Every mail renders for real and is recorded for `sentMails`; test mode sends none. The config clears the record
-// before each test (`clearMocks`).
+// Every mail renders for real and is recorded for `sentMails`; test mode sends none.
+// The config's `clearMocks` empties the record before each test.
 vi.mock('#/lib/mailer', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#/lib/mailer')>();
   return { ...actual, mailer: { ...actual.mailer, sendEmails: vi.fn(actual.mailer.sendEmails) } };
@@ -42,8 +40,8 @@ vi.mock('#/lib/pg-boss', async (importOriginal) => {
   return { ...actual, getPgBoss: vi.fn(async () => producer) };
 });
 
-// No test reaches object storage, whose client sends over node:https: every key names a stored 1-byte object, and a
-// delete succeeds. A test of a missing object or a failed delete overrides one function with `vi.mocked`.
+// No test reaches object storage: by default every key names a stored 1-byte object and every delete succeeds.
+// Its client sends over `node:https`, which the `fetch` stub below does not cover.
 vi.mock('#/lib/object-storage', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#/lib/object-storage')>();
   return {
@@ -54,14 +52,13 @@ vi.mock('#/lib/object-storage', async (importOriginal) => {
   };
 });
 
-// The guarded fetch runs as itself; a test answers a host the network does not hold through `vi.mocked(guardedFetch)`.
+// `guardedFetch` runs for real; a test fakes a nonexistent host through `vi.mocked(guardedFetch)`.
 vi.mock('#/lib/guarded-fetch', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#/lib/guarded-fetch')>();
   return { ...actual, guardedFetch: vi.fn(actual.guardedFetch) };
 });
 
-// The app's outbound requests get an empty 200 (a Request's own JSON body as the answer), so no test reaches the
-// network. A test that needs real fetch calls `vi.unstubAllGlobals()`; `startTestOauthServer` does.
+// Every outbound request gets an empty 200: no test reaches the network unless it calls `vi.unstubAllGlobals()`.
 vi.stubGlobal(
   'fetch',
   vi.fn(async (input: unknown) => {

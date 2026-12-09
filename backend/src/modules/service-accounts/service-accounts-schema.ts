@@ -9,7 +9,7 @@ import { listQuerySchema, tenantOrgParamSchema, validIdSchema, validNameSchema }
 import { nullableActorRefSchema } from '#/schemas/actor-ref';
 import { auditShape } from '#/schemas/entity-base';
 
-/** Derived from the policy matrix: the only values a key may be narrowed to. */
+/** The only scopes a key may be narrowed to, from the policy matrix. */
 const scopeEnum = z.enum(accessScopes.offered);
 
 const roleBindingSchema = z.object({
@@ -20,7 +20,7 @@ const roleBindingSchema = z.object({
   role: z.enum(roles.all),
 });
 
-/** One role binding of a service account, the shape the engine and the guards read; stored on the account row. */
+/** A role binding of a service account, stored on the account row. */
 export type RoleBinding = z.infer<typeof roleBindingSchema>;
 
 /** The path of one service account in its organization. */
@@ -37,7 +37,7 @@ export const serviceAccountSchema = z
     bindings: z.array(roleBindingSchema),
     /** The role of the account's one organization binding. */
     role: z.enum(hierarchy.getRoles('organization')),
-    /** The last request one of the account's API keys or tokens authenticated, to five minutes; null until the first. */
+    /** Time of the account's last authenticated request, to five minutes; null until the first. */
     lastSeenAt: z.string().nullable(),
   })
   .openapi('ServiceAccount', {
@@ -64,12 +64,12 @@ export const createdApiKeySchema = apiKeySchema
 
 const apiKeyInputSchema = z.object({
   name: validNameSchema,
-  /** Mask over the account's bindings: the scopes the key may use, or `all` for every one there is at issue, people included. */
+  /** Mask over the account's bindings; `all` means every scope that exists when the key is issued, people included. */
   scopes: z.union([z.literal('all'), z.array(scopeEnum).min(1).max(accessScopes.all.length)]),
   expiresAt: z.string().max(64).pipe(z.iso.datetime()).openapi({ format: 'date-time' }).optional(),
 });
 
-/** Roll: the successor of an existing key, with its scopes and expiry. */
+/** Roll: a successor key that takes the existing key's scopes and expiry. */
 const rollApiKeyBodySchema = z.object({
   name: validNameSchema,
   rollFrom: validIdSchema,
@@ -77,7 +77,7 @@ const rollApiKeyBodySchema = z.object({
   rollOverlapDays: z.number().int().min(0).max(30).default(7),
 });
 
-// A body that names `rollFrom` is a roll whatever else it carries: the roll comes first.
+// The roll comes first in the union: any body that names `rollFrom` is a roll.
 export const createApiKeyBodySchema = z.union([rollApiKeyBodySchema, apiKeyInputSchema]);
 
 export const createServiceAccountBodySchema = z.object({

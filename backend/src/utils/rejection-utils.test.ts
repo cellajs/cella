@@ -22,7 +22,6 @@ describe('rejection utils', () => {
     expect(limited.rejectionState.rejectedIds).toEqual(['a', 'b', 'c']);
   });
 
-  // The client reads the reason keys to pick its error, so a reason without ids must not appear.
   it('adds no reason when nothing is rejected for it', () => {
     const filtered = filterWithRejection(items, () => false, 'slug_exists');
     const limited = takeWithRestriction(filtered.items, 1, 'org_limit_reached', filtered.rejectionState);

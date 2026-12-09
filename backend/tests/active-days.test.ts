@@ -22,11 +22,7 @@ afterEach(async () => {
   await clearDatabase();
 });
 
-/**
- * A monitor counts a user once in a range of days by the active day before each one, which every request names: a day,
- * `none`, or nothing when the app does not know. These rows pin the answer that must not depend on which request of a
- * day, or which process, gives it. `sends` absent is unknown.
- */
+/** Every request of a day, in any process, names the same active day before; `sends` absent means unknown. */
 const cases: { name: string; stored?: ActiveDays; day: string; sends?: string; stores: ActiveDays }[] = [
   { name: 'a first day', day: '2026-12-01', sends: noDayBefore, stores: { last: '2026-12-01', previous: null } },
   {
@@ -72,13 +68,13 @@ describe('nextActiveDays', () => {
     expect(write ?? stored).toEqual(stores);
   });
 
-  // A process that reads the pair after another's write of the same day answers as the one that wrote it.
+  // A process that reads the pair after another process's write that day answers as the writer did.
   it.each(cases)('answers $name alike from the pair its write leaves', ({ day, sends, stores }) => {
     expect(nextActiveDays(stores, day).previousDay).toBe(sends);
   });
 });
 
-// A missing zone and one the runtime does not know read UTC.
+// A null zone and a zone the runtime does not know read as UTC.
 describe('calendarDay', () => {
   it.each([
     ['Europe/Amsterdam', '2026-12-02'],
@@ -94,7 +90,7 @@ describe('calendarDay', () => {
 const ctx = { var: { db: baseDb } };
 let email = 0;
 
-/** A member and their organization, with `stored` as both the organization's pair and the user's pair over all organizations. */
+/** A member and their organization; `stored` seeds both the organization's pair and the user's pair. */
 const seed = async (stored?: ActiveDays, organizationOverrides?: { timeZone: string }) => {
   const organization = await createTestOrganization(organizationOverrides);
   const user = await createOrganizationAdminUser(`active-days-${email++}@example.com`, organization.id, memberRole, organization.tenantId);
@@ -119,7 +115,6 @@ const storedPairs = async (userId: string, organizationId: string) => {
   return { organization: organizationPair, user: userPair };
 };
 
-/** Waits until a statement of this database waits on a row lock. */
 const waitingOnLock = () =>
   vi.waitFor(
     async () => {
@@ -160,10 +155,7 @@ describe('stampActiveDays', () => {
     expect(await storedPairs(userId, organizationId)).toEqual({ organization: moved, user: moved });
   });
 
-  /**
-   * How often the spans count a user in a range from `from`: on a day whose day before is `none` or earlier than
-   * `from`. A span that names no day before counts nowhere: the monitor reads that day from its own rows.
-   */
+  /** A span that names no day before counts nowhere: the monitor reads the day before from its own rows. */
   const timesCounted = (spans: { day: string; previousDay?: string }[], from: string) =>
     spans.filter(({ day, previousDay }) => day >= from && previousDay && (previousDay === noDayBefore || previousDay < from)).length;
 
@@ -245,7 +237,7 @@ describe('usageDays', () => {
     expect(await usageDays(request(seeded), at)).toEqual({ day: '2026-12-02' });
   });
 
-  // A membership write holds the user's actors row until it commits; the first response of the day must not wait for it.
+  // A membership write holds the user's actors row until commit; the day's first response must not wait on that lock.
   it('names the day alone while a row lock holds the stamp, and the days once the stamp is done', async () => {
     const seeded = await seed({ last: '2026-12-01', previous: null });
 
@@ -273,7 +265,7 @@ describe('a request span', async () => {
   const unsampled = trace.wrapSpanContext({ traceId: '1'.repeat(32), spanId: '2'.repeat(16), traceFlags: TraceFlags.NONE });
   const unrecorded = <T>(send: () => Promise<T>) => context.with(trace.setSpan(context.active(), unsampled), send);
 
-  /** The UTC days before and after `send`, which answers `status`: its span names one of them. */
+  /** The UTC days before and after `send`: the request's span names one of them. */
   const daysAround = async (send: () => Promise<{ response: Response }>, status = 200) => {
     const days = [calendarDay(new Date(), 'UTC')];
     expect((await send()).response.status).toBe(status);

@@ -1,41 +1,27 @@
 name: CI
 
-# Deny-by-default: each job opts in to the scopes it actually needs.
+# Deny by default: each job opts in to the scopes it needs.
 permissions: {}
 
-# CI runs on pull requests (there is no merge queue) and nightly on main. Its tiers of checks:
-#   • Every PR: lint (with the schema cache-bust gate and what merging owes an operator), frontend-build,
-#     build-services, and docker-images when the image inputs changed. Cheap, for fast feedback. Once ready for review,
-#     build-services also runs `pnpm test:registry` when the PR changes a service or shared.
-#   • Release PR and an app's upgrade PR, once ready for review: the heavy suites (every test suite, every docker-images
-#     target). Merging the release PR cuts the release + deploy, so gating its merge gates production. On feature PRs
-#     these jobs are skipped.
-#   • Release PR only, once ready for review: release-applied, red while an environment that follows the releases owes an apply.
-#   • Nightly on main: the test suites alone. A feature PR that breaks a test fails main within a day, not at the next
-#     release or upgrade PR.
-# release-please opens the release PR as a draft and refreshes it on every merge to main. On a draft release PR every
-# job but `ci-passed` skips: main passed the cheap checks PR by PR, and marking the PR ready for review runs them all.
-# A check of a few seconds is a step of a job that runs anyway. GitHub bills each job by the started minute.
-# The required status check is `ci-passed`, the last job, which waits for all the others. The PR title has its
-# own workflow and check (pr-title.yml). Every job installs the workspace through .github/actions/install-workspace.
-# A label set or removed reruns every job, as a push does: a run of fewer jobs would replace the cancelled one and pass
-# `ci-passed` on jobs it skipped. The access path check in lint reads the labels.
+# GitHub bills each job by the started minute: a check of a few seconds is a step of a job that runs anyway.
+
+# A label change reruns every job: a run that skips jobs would cancel the full run and still pass `ci-passed`.
+# A closed pull request runs no job. release-please relabels its release PR after the merge, when the head is gone from every branch.
 on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
-  # 03:17 UTC, on the default branch: the only one GitHub runs a schedule on, and late when it is busy.
+  # In UTC, on the default branch alone: GitHub schedules no other branch, and runs late when it is busy.
   schedule:
     - cron: '17 3 * * *'
 
-# Cancel older runs of the same PR when a new push arrives.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   lint:
-    if: ${{ github.event_name == 'pull_request' && (!github.event.pull_request.draft || !startsWith(github.head_ref, 'release-please--branches--main')) }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.state == 'open' && (!github.event.pull_request.draft || !startsWith(github.head_ref, 'release-please--branches--main')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -44,7 +30,7 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
         with:
-          # Full history: lens:check compares dated lens modules against their first commit (append-only guard)
+          # lens:check compares each dated lens module with its first commit (append-only guard).
           fetch-depth: 0
           persist-credentials: false
 
@@ -54,8 +40,7 @@ jobs:
         with:
           env-files: true
 
-      # `pnpm check` ends with these fixes. One that is still open here gets applied in every app after
-      # its next upgrade, as a change in a file the app never touched.
+      # A fix left unapplied here changes every app at its next upgrade, in a file the app never touched.
       - name: Run Biome and check it has no fix left to apply
         run: pnpm biome check --write --unsafe --error-on-warnings && git diff --exit-code
 
@@ -68,24 +53,17 @@ jobs:
       - name: Check for unused files and dependencies
         run: pnpm unused
 
-      # The pre-commit hook regenerates sdk/gen and stages it; a commit made with --no-verify records a stale SDK, which
-      # the build-services typecheck and the schema-bust-gate (it reads the committed spec) would then judge in place of
-      # the routes. Here and not in build-services: this job ends a minute earlier.
+      # A --no-verify commit records a stale SDK, which the typecheck and the breaking-change gate below would judge.
       - name: Check the committed SDK matches the routes
         run: pnpm sdk && git diff --exit-code -- sdk/gen
 
-      # A new app starts from config.template.ts and the paths cella/create-cella.json names. The write also renders the
-      # app shape, so a moved leaf fails here and not on the release PR. In an app it does nothing. The policy table is
-      # written in every repo.
+      # A new app starts from config.template.ts; in an app the template write does nothing.
       - name: Check the config template and the policy table match the config
         run: pnpm template:write && pnpm permissions:write && git diff --exit-code -- shared/config
 
-      # The steps below judge the change against its base. They run whatever the checks above found, and one push
-      # reports every failure.
+      # The base comparisons below run after a failed check too: one push reports every failure.
 
-      # A change to a file that decides access (cella/access-paths.txt, the app's access-paths.app.txt) or a deleted
-      # security or integration test fails here until a person sets the label `access-change`. The job summary lists the
-      # matched files and the diff of the policy table. The labels come from the event payload through the environment.
+      # A changed access path or a deleted security or integration test fails here until a person sets `access-change`.
       - name: Access paths need the access-change label
         if: ${{ !cancelled() }}
         env:
@@ -94,10 +72,7 @@ jobs:
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
         run: node cella/check-access-paths.ts --base "$BASE_SHA" --head "$HEAD_SHA" --labels "$LABELS"
 
-      # Schema cache-bust gate: a breaking OpenAPI change to cached entity shapes
-      # must be accompanied by a `clientCacheVersion` bump (shared/config/config.default.ts)
-      # so offline clients wipe stale persisted query data. It compares the committed
-      # spec (sdk/gen/openapi.json, which the step above checks is fresh) of base and head.
+      # A breaking OpenAPI change needs a `clientCacheVersion` bump, which makes offline clients wipe their cached data.
       - name: Breaking-change gate
         if: ${{ !cancelled() }}
         run: |
@@ -147,10 +122,8 @@ jobs:
           echo "Raise appConfig.clientCacheVersion by one (e.g. 46 → 47) in $CFG and use a 'feat!' PR title so clients wipe stale cache."
           exit 1
 
-      # What merging owes an operator, said without a key (cella-cli:src/infra/tasks/privileged-check.ts): the base and the head each render, under mocks, the
-      # identities and the privileged resources they declare, and the job summary lists what an Owner moment or an apply must write before the
-      # next deploy. It holds no secret and passes either way; a head or a base the render cannot read fails it, and `ci-passed` with it. Last in the
-      # job: the base checkout lands inside the workspace the checks above scan.
+      # These steps list what merging owes an operator, hold no secret and fail only on an unreadable base or head.
+      # Last in the job: the base checkout sits inside the workspace the checks above scan.
       - name: Checkout the base
         if: ${{ !cancelled() }}
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
@@ -168,13 +141,9 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm --silent cella infra privileged-check --base "$GITHUB_WORKSPACE/.base"
 
-  # The frontend as the builder machine builds it at a deploy: the builder's own script (cella-cli:src/infra/lib/builder/builder-machine.ts), in the
-  # deployed mode, which generates the environment's OpenAPI spec from the example env first and then builds. Runs on every PR (~2 min),
-  # so a break only a deploy would meet (an env value a deployed mode requires that the example env lost, a repo-doc import the MDX
-  # include regex refuses, a broken relative import in a docs wrapper) fails here and not at the release deploy, which builds from the tag.
-  # Apps keep their release-please CHANGELOG.md at the repo root, a path cella itself never builds.
+  # ~2 min on every PR: a break only a deploy would meet fails here, not at the release deploy.
   frontend-build:
-    if: ${{ github.event_name == 'pull_request' && (!github.event.pull_request.draft || !startsWith(github.head_ref, 'release-please--branches--main')) }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.state == 'open' && (!github.event.pull_request.draft || !startsWith(github.head_ref, 'release-please--branches--main')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -195,11 +164,9 @@ jobs:
           pnpm --silent cella infra builder-script frontend > "$RUNNER_TEMP/builder-frontend.sh"
           bash -eo pipefail "$RUNNER_TEMP/builder-frontend.sh"
 
-  # Typecheck plus the three service bundles (backend, cdc, yjs), each booted once. Nothing else in CI typechecks (the
-  # pre-commit hook does, and --no-verify skips it), and the bundles are otherwise first built and started by the
-  # release deploy, where a package missing from the keep-on-disk list fails (0.12.1). ~2 min, every PR.
+  # CI's only typecheck, and the bundles' only build and boot before the release deploy (0.12.1 failed there); ~2 min.
   build-services:
-    if: ${{ github.event_name == 'pull_request' && (!github.event.pull_request.draft || !startsWith(github.head_ref, 'release-please--branches--main')) }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.state == 'open' && (!github.event.pull_request.draft || !startsWith(github.head_ref, 'release-please--branches--main')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -223,19 +190,16 @@ jobs:
       - name: Build service bundles
         run: pnpm --filter backend --filter cdc-worker --filter yjs-worker build
 
-      # A bundle can build and still crash at start (a workspace import left as a bare import), which a deploy finds
-      # only as a switch whose new machine never turns healthy. Migrates, boots and stops each service on the test database.
+      # A bundle can build and still crash at start, which a deploy shows only as a machine that never turns healthy.
       - name: Boot the service bundles
         run: pnpm boot:check
 
-      # A new app starts from config.template.ts: no federation and no `sso` method. This repo's own config
-      # has both, so code that leans on them passes the typecheck above and fails in every new app (0.16.0).
-      # `--tests` also runs the sign-in and connections suites under that config, on the database the boot used.
+      # config.template.ts has no federation and no `sso` method: code that leans on them breaks every new app (0.16.0).
+      # `--tests` runs the sign-in and connections suites on the database the boot step migrated.
       - name: Typecheck and run the sign-in tests as a new app
         run: pnpm template:check --tests
 
-      # The suites that iterate the app's own routes, types, tables and policy, under its own config, on the database the
-      # boot migrated. A draft skips them: marking it ready runs them.
+      # The suites run on the database the boot step migrated.
       - name: Run the suites that iterate the app's registries
         if: ${{ !github.event.pull_request.draft }}
         run: |
@@ -245,16 +209,12 @@ jobs:
             pnpm test:registry
           fi
 
-  # The test suites against PostgreSQL, one job per suite, so the release PR waits for the longest one. Heavy: runs on
-  # the release PR, and in an app on the upgrade PR (`cella/upgrade/<stamp>`, the branch `pnpm cella upgrade` opens), where
-  # upstream changes first meet the app's code, once the PR is ready for review. Each job starts the `db_test` compose
-  # container and applies migrations in the Vitest global setup, so it needs no service container.
-  # The suites also run nightly on main, the one run of this workflow that is no pull request.
+  # One job per suite, each starting its own `db_test` compose container: the release PR waits only for the longest.
+  # `cella/upgrade/` is the branch prefix `pnpm cella upgrade` opens, where upstream changes first meet an app's code.
   test:
-    # Same-repo branch only: release-please and the upgrade push their branches into this
-    # repo, so a PR from another repository (whose branch name its author fully controls)
-    # cannot spoof a prefix to trigger the heavy suites. The docker-images job repeats its pull request half.
-    if: github.event_name == 'schedule' || (github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft && (startsWith(github.head_ref, 'release-please--branches--main') || startsWith(github.head_ref, 'cella/upgrade/')))
+    # Same-repo branches only: another repository's PR names its own branch and could spoof a prefix to run the suites.
+    # The docker-images job repeats the pull request half of this condition.
+    if: github.event_name == 'schedule' || (github.event.pull_request.state == 'open' && github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft && (startsWith(github.head_ref, 'release-please--branches--main') || startsWith(github.head_ref, 'cella/upgrade/')))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -267,18 +227,15 @@ jobs:
           - suite: full
             run: pnpm docker:test && pnpm exec cross-env TEST_MODE=full vitest run --silent=passed-only
 
-          # RLS parity: the backend core suite again as the RLS-subject runtime_role. Allow and deny
-          # results must match the superuser run of the full suite, proving authorization does not lean on RLS.
+          # The core suite as runtime_role must match the superuser run: authorization does not lean on RLS.
           - suite: runtime
             run: pnpm test:core:runtime
 
-          # The core suites again with a config shaped like an app's: listed surfaces, another feature flag, a stricter
-          # member policy. A template test that leans on the template's own values fails here and not in an app's sync.
+          # A template test that leans on the template's own config values fails here, not in an app's upgrade.
           - suite: app-shape
             run: pnpm app-shape:check
 
-          # Storybook component tests (Vitest browser mode via Playwright). A story that breaks on a feature PR fails
-          # the release PR; run `pnpm test:storybook` before merging frontend work.
+          # A story a feature PR breaks fails the release PR: run `pnpm test:storybook` before merging frontend work.
           - suite: storybook
             run: pnpm --filter frontend exec playwright install --with-deps chromium chromium-headless-shell && pnpm test:storybook
     steps:
@@ -295,13 +252,9 @@ jobs:
       - name: Run the ${{ matrix.suite }} suite
         run: ${{ matrix.run }}
 
-  # The production images are otherwise built for the first time by the release deploy: 0.11.0 failed there on a
-  # Node 26 base image without corepack, 0.12.1 on a worker env leak and an undeclared dependency that crashed every
-  # image. A PR that changes the shared base stage's inputs (the Dockerfile, the package manager pin) builds that stage;
-  # the release PR and an app's upgrade PR build every target, without pushing. The targets start from the same stages,
-  # so one job builds them on one layer cache.
+  # The release deploy otherwise builds the images first: 0.11.0 and 0.12.1 failed there.
   docker-images:
-    if: ${{ github.event_name == 'pull_request' && (!github.event.pull_request.draft || !startsWith(github.head_ref, 'release-please--branches--main')) }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.state == 'open' && (!github.event.pull_request.draft || !startsWith(github.head_ref, 'release-please--branches--main')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -342,12 +295,10 @@ jobs:
         if: steps.scope.outputs.targets != ''
         run: docker run --rm manifests-check pnpm --version
 
-  # Whether merging the release deploys (cella-cli:src/infra/tasks/release-applied-check.ts), on the release PR alone: the head's description of the app,
-  # per environment that follows the releases, against the hash that environment's last apply published as a repository variable. It holds
-  # no secret. Equal, merging deploys. Otherwise the deploy would end at apply needed: the job fails, and `ci-passed` with it, until the
-  # apply from main publishes the hash and runs this job again once the run has ended.
+  # Holds no secret, and fails while an environment that follows the releases has not applied the head's description.
+  # The apply from main publishes that environment's hash as a repository variable and reruns this job.
   release-applied:
-    if: startsWith(github.head_ref, 'release-please--branches--main') && !github.event.pull_request.draft
+    if: startsWith(github.head_ref, 'release-please--branches--main') && github.event.pull_request.state == 'open' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -368,14 +319,12 @@ jobs:
           REPOSITORY_VARIABLES: ${{ toJSON(vars) }}
         run: pnpm --silent cella infra release-applied-check
 
-  # The `main` ruleset requires this job and `pr-title`, so a job of this workflow joins the merge gate by joining
-  # `needs`. A skipped job passes (the heavy suites skip on feature PRs); a failed or cancelled one fails the check.
-  # A draft's run reports under another name. GitHub creates this check only once the jobs it needs end, so a green
-  # `ci-passed` from a draft would let the PR merge while the run started by marking it ready is still testing.
+  # The `main` ruleset requires this check: a job of this workflow joins the merge gate by joining `needs`.
+  # A draft's run reports under another name: its green `ci-passed` would let the PR merge before the ready run ends.
   ci-passed:
     name: ${{ github.event.pull_request.draft && 'ci-passed (draft)' || 'ci-passed' }}
     if: always()
-    # One job per line: an app's extra job then merges beside an upstream change to the list
+    # One job per line: an app's extra job merges beside an upstream change to the list.
     needs:
       - lint
       - frontend-build

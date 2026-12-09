@@ -24,13 +24,11 @@ const nextNoonOn = (isoWeekday: number) => {
   return date;
 };
 
-// The weekly digest is the default cadence: an account that never opened its notification settings has no
-// preferences row and still gets it.
+// Weekly is the default cadence: an account without a preferences row still gets the digest.
 describe('Weekly digest by default', async () => {
   const call = await createAppClient();
   let tenant: TestTenant;
   let member: { id: string; email: string };
-  /** A member with nothing to digest: the run never walks it. */
   let idle: { id: string; email: string };
   const attachmentId = generateId();
 
@@ -51,7 +49,6 @@ describe('Weekly digest by default', async () => {
     expect(response.status).toBe(201);
     await adminDb.update(attachmentsTable).set({ name: 'Weekly item' }).where(eq(attachmentsTable.id, attachmentId));
 
-    // Undigested and never mailed instantly, an hour old.
     await db.insert(notificationsTable).values({
       createdAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
       userId: member.id,
@@ -99,15 +96,14 @@ describe('Weekly digest by default', async () => {
     expect(preferences?.digest).toBe('weekly');
     expect(preferences?.lastDigestAt).not.toBeNull();
 
-    // A user with nothing undigested is not due, so the run neither mails nor stamps it.
+    // A user with nothing undigested is not due: the run neither mails nor stamps that user.
     expect(mailsTo(idle.email)).toEqual([]);
     expect(await preferencesOf(idle.id)).toBeUndefined();
   });
 });
 
-// The window is Postgres's from end to end: it starts at the recipient's last run and ends at this run's start. A
-// JavaScript read of zone-less text would shift it by the process's zone, so a run outside UTC (TZ=Europe/Amsterdam)
-// catches one.
+// The window is Postgres's from end to end: from the recipient's last run to this run's start.
+// The root Vitest config sets a zone outside UTC, which catches a JavaScript read of zone-less text.
 describe('Digest window', async () => {
   const call = await createAppClient();
   let tenant: TestTenant;
@@ -116,7 +112,7 @@ describe('Digest window', async () => {
   const titles = { before: 'Before the last run', after: 'After the last run', during: 'During this run' };
   const subjectIds = { before: generateId(), after: generateId(), during: generateId() };
 
-  /** Noon UTC yesterday: past the send hour, and behind the wall clock at any hour, so a run stamped by the clock fails. The last daily digest ran a day earlier. */
+  /** Noon UTC yesterday: past the send hour, and behind the wall clock to catch a run stamped by the clock. */
   const thisRun = new Date();
   thisRun.setUTCHours(12, 0, 0, 0);
   thisRun.setUTCDate(thisRun.getUTCDate() - 1);
@@ -169,7 +165,7 @@ describe('Digest window', async () => {
     expect(first).not.toContain(titles.before);
     expect(first).not.toContain(titles.during);
 
-    // The run settled the window at its start: the next day's digest carries the row written during it, and no other.
+    // The first run ended its window at its start: the next digest carries only the row written during that run.
     await runDigest(new Date(thisRun.getTime() + 24 * hour));
     const [, second] = sectionsTo(member.email);
     expect(second).toContain(titles.during);

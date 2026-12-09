@@ -18,11 +18,7 @@ setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
 type SchemaNode = { $ref?: string; anyOf?: SchemaNode[]; items?: SchemaNode; properties?: Record<string, SchemaNode>; enum?: unknown[] };
 
-/**
- * A route with `sharedRangeAnswers` hands one reader's answer to every reader of its read class, which holds roles but
- * not who the reader is: two readers of one class, the rows' writer and one with another role elsewhere, get byte-equal
- * answers to the same range read. The table is every route the app's OpenAPI document lists the cache on.
- */
+/** Two readers of one read class get byte-equal answers to a range read from each `sharedRangeAnswers` route. */
 describe('Shared range answers', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
@@ -50,7 +46,7 @@ describe('Shared range answers', async () => {
   it.each(sharedRoutes)('$operationId answers two readers of one read class alike', async (route) => {
     const { entityType } = route;
     if (!entityType) throw new Error(`${route.operationId}: its items name no product entity type`);
-    // A product its most privileged role reads only where it wrote has no class to share.
+    // A product whose organization admin reads only own rows has no read class to share.
     if (buildPolicyIndex(policyMatrix, entityType).get(`organization:${adminRole}`)?.read === 'own') return;
     const adminDb = getAdminDb('test setup');
     const label = `shared-${entityType}-range`;
@@ -62,7 +58,7 @@ describe('Shared range answers', async () => {
 
     const table = getEntityTable(entityType);
     const now = new Date().toISOString();
-    // `seq` stands in for the CDC worker's stamp, which a test without the worker never gets.
+    // `seq` stands in for the stamp CDC writes; this test runs without CDC.
     const row = (seq: number) =>
       buildInsertableProduct(
         entityType,
@@ -97,7 +93,7 @@ describe('Shared range answers', async () => {
     expect(written.status).toBe(200);
     const writerBody = await written.text();
     expect(JSON.parse(writerBody).results).toHaveLength(2);
-    // The reader shares the writer's class: its fetch right after takes the kept answer.
+    // The reader shares the writer's class: the reader's fetch right after takes the kept answer.
     expect((await fetchRange(reader.sessionCookie)).headers.get('x-range-answer')).toBe('kept');
 
     clearRangeAnswers();

@@ -6,16 +6,11 @@ import { requestBooks } from '#/modules/entities/sync-requests';
 import { startSpinner, succeedSpinner } from '#/utils/console';
 import type { SeedScript } from '../types';
 
-// Seed scripts use the admin connection for privileged operations.
 const db = getSeedDb();
 
 /**
- * Makes the counters match the seeded rows. Whoever reads the replication slot owns the channel counters:
- * - no slot: no CDC worker has read this database, so the seed recounts them itself. A worker that starts later makes
- *   its slot at the current position and never sees the seed's rows.
- * - a slot: the worker receives the seed's rows as changes and counts them. The seed only asks it to rebuild its
- *   counters from the tables, which it does within seconds, or at its next start when it is not running.
- * View counts are the API's own and are recounted here in both cases.
+ * Makes the counters match the seeded rows; CDC keeps the channel counters once its replication slot exists.
+ * Without a slot the seed recounts them: a CDC that starts later never sees the seed's rows.
  */
 export const countersSeed = async () => {
   startSpinner('Recalculating counters...');

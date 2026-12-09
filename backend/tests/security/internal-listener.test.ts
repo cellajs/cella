@@ -21,7 +21,7 @@ const portOf = (server: ServerType) => {
   return typeof address === 'object' && address ? address.port : 0;
 };
 
-/** An upgrade with the request target sent exactly as given (a URL-based client normalizes dot segments); resolves the status. */
+/** Sends an upgrade with the request target unchanged: a URL-based client normalizes dot segments. */
 function upgradeStatus(port: number, target: string, headers: Headers): Promise<number> {
   return new Promise((resolve, reject) => {
     const socket = connect(port, '127.0.0.1');
@@ -47,7 +47,7 @@ function upgradeStatus(port: number, target: string, headers: Headers): Promise<
   });
 }
 
-/** A JSON POST with the request target sent exactly as given; resolves the status and the parsed body, if any. */
+/** A JSON POST with the request target unchanged; `body` is undefined when the answer is not JSON. */
 function post(port: number, target: string, body: unknown, headers: Headers): Promise<{ status: number; body?: unknown }> {
   return new Promise((resolve, reject) => {
     const req = request(
@@ -71,10 +71,7 @@ function post(port: number, target: string, body: unknown, headers: Headers): Pr
   });
 }
 
-/**
- * An upgrade as the listener's server emits it, from a peer address no test socket can have; the handler answers a
- * refusal on the socket at once, so the status line is read back synchronously.
- */
+/** Emits an upgrade from a peer address no test socket can have; the handler writes its refusal synchronously. */
 function emittedUpgradeStatus(server: ServerType, remoteAddress: string, headers: Headers): number {
   let statusLine = '';
   const socket = {
@@ -87,11 +84,7 @@ function emittedUpgradeStatus(server: ServerType, remoteAddress: string, headers
   return Number(statusLine.split(' ')[1]);
 }
 
-/**
- * Server-to-server routes live on their own listener, which the infra routes only from the private network: the CDC
- * worker's socket and the Yjs relay's materialize route. The public listener serves neither under any path, the
- * internal one admits private-network and loopback peers only, and each route still checks its own secret.
- */
+/** The CDC socket and the materialize route serve only on the internal listener, to private peers with their secret. */
 describe.skipIf(appConfig.services.yjs.enabled === false)('Internal listener', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
@@ -206,7 +199,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Internal listener', a
   });
 
   it('must not serve a peer outside the private network on any route of the internal listener, secret or not', async () => {
-    // The peer address is read from the socket alone; a test cannot connect from a public one, so it is injected there.
+    // The listener reads the peer address from the socket alone; a test cannot connect from a public address.
     const publicPeer = { incoming: { socket: { remoteAddress: '1.1.1.1' } } } as never;
     const materialize = await internalApp.request(
       '/internal/yjs/materialize',
@@ -221,11 +214,11 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Internal listener', a
     expect((await internalApp.request('/health', {}, publicPeer)).status).toBe(403);
     const upgrade = emittedUpgradeStatus(internal.server, '1.1.1.1', { 'x-cdc-secret': serviceSecret('CDC_SECRET') });
     expect(upgrade).toBe(403);
-    // The peer is refused before its secret is read, so a public peer cannot tell a wrong secret from a right one.
+    // The peer is refused before its secret is read: a public peer cannot tell a wrong secret from a right one.
     const withoutSecret = await internalApp.request('/internal/yjs/materialize', { method: 'POST' }, publicPeer);
     expect(withoutSecret.status).toBe(403);
     expect(emittedUpgradeStatus(internal.server, '1.1.1.1', {})).toBe(403);
-    // A 6to4 or NAT64 source is a real peer on some networks, whatever IPv4 address it carries.
+    // A 6to4 or NAT64 source can be an outside peer, even when the IPv4 address it embeds is private.
     for (const remoteAddress of ['2002:a00:1::1', '64:ff9b::a00:1']) {
       expect((await internalApp.request('/health', {}, { incoming: { socket: { remoteAddress } } } as never)).status, remoteAddress).toBe(403);
     }
@@ -233,8 +226,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Internal listener', a
   });
 
   it('answers the health path to a loopback peer, the private side of the refusals above', async () => {
-    // The pool's check asks the machine's agent, which probes the backend's public port (cella-cli:src/infra/agent/src/health.ts).
-    // This fetch is the private side of the refusals above: a loopback peer, as a co-hosted worker is, reaches `/health` here.
+    // A co-hosted service reaches the internal listener from loopback; the pool's check probes the public port.
     const response = await fetch(`http://127.0.0.1:${internalPort}/health`);
     expect(response.status).toBe(204);
   });

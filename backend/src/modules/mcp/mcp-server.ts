@@ -5,10 +5,7 @@ import type { Env } from '#/core/context';
 import { toClientError } from '#/lib/error';
 import type { McpTool } from '#/modules/mcp/mcp-tools';
 
-/**
- * The revisions this server implements, newest first: those that open with `initialize`. The stateless revision
- * (2026-07-28) is not served, and the HTTP+SSE transport of 2024-11-05 is not either.
- */
+/** Implemented revisions, newest first: those that open with `initialize`, never the stateless 2026-07-28. */
 export const protocolVersions = ['2025-11-25', '2025-06-18', '2025-03-26'] as const;
 
 /** Whether a revision a client names is one this server implements. */
@@ -56,11 +53,7 @@ const isJsonRpcResponse = (message: unknown) =>
   typeof message === 'object' && message !== null && !('method' in message) && ('result' in message || 'error' in message);
 
 /**
- * Model Context Protocol server over JSON-RPC 2.0 (Streamable HTTP, JSON responses): `initialize`, `tools/list`,
- * `tools/call`, `ping`. Tools are the routes carrying `xTool` whose config switch is on; the token's scopes gate
- * execution, and a call runs the route's own handler. Returns `null` for notifications (messages without an `id`) and
- * for responses the client posts, which must not get a reply, and answers anything else that is not a request object
- * with Invalid Request.
+ * Answers one MCP message over JSON-RPC 2.0; a notification or a response the client posts gets no reply (`null`).
  * @see https://modelcontextprotocol.io
  */
 export async function handleMcpMessage(ctx: Context<Env>, message: unknown, appTools: readonly McpTool[]): Promise<JsonRpcResponse | null> {
@@ -82,7 +75,7 @@ export async function handleMcpMessage(ctx: Context<Env>, message: unknown, appT
 
   switch (message.method) {
     case 'initialize': {
-      // The requested revision when this server implements it, else its newest, which the client may refuse.
+      // An unimplemented revision gets this server's newest, which the client may refuse.
       const requested = message.params?.protocolVersion;
       return respond({
         protocolVersion: isProtocolVersion(requested) ? requested : protocolVersions[0],
@@ -110,8 +103,7 @@ export async function handleMcpMessage(ctx: Context<Env>, message: unknown, appT
       const tool = tools.find((candidate) => candidate.name === name);
       if (!tool) return fail(-32602, `Unknown tool: ${name}`);
 
-      // The mask: a token names its scopes explicitly; a missing one is a step-up, never a refusal that leaves out the
-      // scope to ask for.
+      // A missing scope is a step-up naming the scope to ask for, never a plain refusal.
       if (!accessScopes.allows(ctx.var.actor.scopes, tool.entity, tool.action)) throw new InsufficientScopeError(tool.scope, id);
 
       try {
@@ -122,10 +114,8 @@ export async function handleMcpMessage(ctx: Context<Env>, message: unknown, appT
         const text = typeof output === 'string' ? output : JSON.stringify(output ?? null);
         return respond({ content: [{ type: 'text', text }], structuredContent: output ?? undefined });
       } catch (error) {
-        // The route's schemas refused the arguments: a JSON-RPC params error with the issues.
         if (error instanceof z.ZodError) return fail(-32602, 'Invalid params', error.issues);
-        // The call itself failed before the route answered. The model belongs to a third-party client, so a server
-        // error reaches it without its internals, in every mode.
+        // The model belongs to a third-party client: it gets no server error internals, in any mode.
         const { type, detail } = toClientError(error, { tool: name, organizationId: ctx.var.organizationId }, { exposeServerMessage: false });
         return respond({ content: [{ type: 'text', text: `${type}: ${detail}` }], isError: true });
       }

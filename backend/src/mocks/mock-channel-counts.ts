@@ -4,7 +4,7 @@ import { withFakerSeed } from '#/mocks/faker-seed';
 import { generateMockMembershipCounts } from '#/mocks/mock-membership-counts';
 import { mockRefDate } from '#/mocks/mock-timestamps';
 
-/** Scoped to the channel's configured descendants, matching `channelIncludedSchema`. The hierarchy controls the keys. */
+/** Counts for the channel's configured descendants, matching `channelIncludedSchema`. */
 export const generateMockChannelCounts = (channelType: ChannelEntityType, key: string) => {
   const descendants = hierarchy.getOrderedDescendants(channelType);
   const productDescendants = descendants.filter(isProduct);
@@ -19,7 +19,7 @@ export const generateMockChannelCounts = (channelType: ChannelEntityType, key: s
     }),
   );
 
-  // Home-only twin capped by the subtree count, so mocks stay internally consistent.
+  // Home-only counts, capped by the subtree count to stay consistent with `entities`.
   const entitiesSelf = withFakerSeed(`${key}:entitiesSelf`, () =>
     recordFromKeys(descendants, (entityType) => faker.number.int({ min: 0, max: entities[entityType] })),
   );

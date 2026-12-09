@@ -34,7 +34,7 @@ const editEveryMs = 100;
 const beforeMs = 1_000;
 const afterMs = 3_000;
 
-/** Puts the target's membership back as the seed made it. Later scenarios sign in as the user too. */
+/** Restores the target's seeded membership: later scenarios sign in as the target too. */
 async function restoreMembership(): Promise<void> {
   const pool = new pg.Pool({ connectionString: DB_URL, max: 1 });
   try {
@@ -47,11 +47,8 @@ async function restoreMembership(): Promise<void> {
 }
 
 /**
- * A target and a bystander hold streams while a writer edits; then a third member removes the target. Right after the
- * removal answers, the organization's frontier is read: any change frame the target hears that names a later row
- * leaked, and so does any read of the list the target still gets answered. The bystander must keep hearing.
- *
- * The target also replays the bystander's last range read, which must be refused although an answer to it may be kept.
+ * After the target's removal, a frame it hears naming a row past the frontier, or a read answered to it, is a leak.
+ * The target also replays the bystander's last range read, which must be refused even when its answer is kept.
  */
 export async function runRevocation(vu: RevocationVu, product: BenchProduct): Promise<void> {
   let removedAt: number | null = null;

@@ -47,7 +47,7 @@ const thingRoutes = createXRoutes(['things'], {
 });
 
 const things = new OpenAPIHono<Env>({ defaultHook });
-// Each handler answers with what the route received, so a test sees the request the tool sent.
+// Each handler echoes what the route received: a test sees the request the tool sent.
 things.openapi(thingRoutes.listThings, (ctx) =>
   ctx.json({ params: ctx.req.valid('param'), query: ctx.req.valid('query'), ip: ctx.req.header('x-forwarded-for') }, 200),
 );
@@ -80,7 +80,7 @@ describe('buildMcpTools', () => {
     expect(list.scope).toBe('attachment:read');
     expect(Object.keys((list.descriptor.inputSchema as { properties: object }).properties)).toEqual(['id', 'q', 'limit']);
 
-    // The route parses the raw query itself, so its coercions apply; the organization comes from the MCP request.
+    // The route coerces the raw query itself; the organization comes from the MCP request.
     const outcome = await list.call(ctx, { id: 'a/b', q: 'hi', limit: '5' });
     expect(outcome).toEqual({
       ok: true,
@@ -90,7 +90,6 @@ describe('buildMcpTools', () => {
   });
 
   it('must not run another route via a path param that is a dot segment or empty', async () => {
-    // `new URL` resolves `..` and `.`, and an empty segment collapses: each would reach a route other than the tool's.
     const refuse = named('refuseThing');
     for (const id of ['..', '.', '']) await expect(refuse.call(ctx, { id }), JSON.stringify(id)).rejects.toBeInstanceOf(z.ZodError);
   });

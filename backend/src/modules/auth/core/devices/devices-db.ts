@@ -4,10 +4,8 @@ import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
 import { usersTable } from '#/modules/user/user-db';
 
 /**
- * Browsers a user has signed in from, one row per (user, device id hash). Sessions live a week, so this is the only memory of
- * which browsers are familiar; a first insert is what makes a sign-in "new". The device id itself lives only in the browser's
- * cookie: the hash is a per-user HMAC, so one shared browser gives two users unrelated rows. What the browser looked like
- * at a sign-in (user agent, country, strategy) is the session row's snapshot and is not repeated here.
+ * Browsers a user signed in from, remembered after sessions expire; a first insert makes a sign-in new.
+ * The device id lives only in the browser's cookie: the hash is a per-user HMAC, unrelated between users.
  */
 export const devicesTable = snakeCase.table(
   'devices',

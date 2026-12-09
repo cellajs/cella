@@ -6,10 +6,7 @@ import type { TenantModel } from '#/modules/tenants/tenants-db';
 import { insertTenant } from '#/modules/tenants/tenants-queries';
 import { log } from '#/utils/logger';
 
-/**
- * Creates a `live` tenant for self-serve creation during organization onboarding; the creator's address goes in the
- * security notice, for a kind the operator hears of.
- */
+/** Creates a self-serve `live` tenant. */
 export async function createTenant(
   ctx: DbContext,
   { name, createdBy, userEmail }: { name: string; createdBy: string; userEmail: string },

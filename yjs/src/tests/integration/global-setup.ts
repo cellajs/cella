@@ -4,7 +4,7 @@ import { testDatabaseUrl } from 'shared/testing/test-db';
 // Always the dedicated test DB, with no external override, so integration tests have one predictable source.
 const databaseUrl = testDatabaseUrl;
 
-/** Migrations are owned by the backend package: run `pnpm vitest --project=backend` or root `pnpm test` first so the test DB schema is current. */
+/** Runs no migrations: run `pnpm vitest --project=backend` or root `pnpm test` first to bring the schema current. */
 export default async function globalSetup() {
   const client = new pg.Client({ connectionString: databaseUrl });
 

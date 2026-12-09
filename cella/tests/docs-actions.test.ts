@@ -9,7 +9,7 @@ const ids = Object.keys(operatorActions).filter(isOperatorActionId);
 const rowLabels = Object.values(menuRows).map((row) => row.label);
 const tasks = new Set<string>(documentedTasks);
 
-/** The template's docs that walk an operator through the infra CLI; the engine checks its own docs against the same table. */
+/** Template docs that walk an operator through the infra CLI; the engine checks its own docs against the same table. */
 const DOCS = [
   'cella/docs/DEPLOYMENT.md',
   'cella/docs/deployment/FRESH_INSTALLATION.md',
@@ -25,7 +25,7 @@ describe('the docs name the infra CLI as the engine does', () => {
     const unknown: string[] = [];
     for (const file of DOCS) {
       const text = readFileSync(path.join(repoRoot, file), 'utf8');
-      // `pnpm cella infra` → **Row** (→ **Action**), and the forms `pnpm cella infra <action>` and `pnpm cella infra <documented task>`.
+      // Matches `pnpm cella infra` → **Row** (→ **Action**) and `pnpm cella infra <action or documented task>`.
       for (const match of text.matchAll(/`pnpm cella infra` → \*\*([^*]+)\*\*(?: → \*\*([^*]+)\*\*)?/g)) {
         for (const name of [match[1], match[2]]) if (name && !known.has(name)) unknown.push(`${file}: ${name}`);
       }

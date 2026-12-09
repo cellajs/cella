@@ -6,16 +6,13 @@ import { listedProductsWhere } from '#/permissions/readable-rows';
 import type { CatchupOrganizationSummary, CatchupView, StreamCatchupResponse } from '#/schemas';
 import { getEntityTable } from '#/tables';
 
-/** The product types productEmbeddings config embeds in a host, each once however many hosts embed it. */
 const embeddedProductTypes = new Set(appConfig.productEmbeddings.map(({ embeddedProductType }) => embeddedProductType));
 
-/** The most changed rows one hint names, as many as one range read returns: past it the hint names none, and the client refetches the host lists. */
+/** The most rows one hint names, the size of one range read; with more, the client refetches the host lists. */
 export const maxHintRows = 1000;
 
 /**
- * An embedded product changed when the org's `e:f:{embeddedProductType}` frontier exceeds the client's org-view cursor:
- * the organization gets one hint for it. The ids come from a delta read in the caller's tenant that keeps the rows the
- * caller may read, as a list does, so a hint names no row the caller cannot fetch; tombstones return as removal hints.
+ * Sets each organization's `propagation` hints for embedded products; a hint names no row the caller cannot read.
  * @param orgCounters - The parsed counter row of each organization in `organizations`.
  */
 export async function buildPropagationHints(
@@ -26,7 +23,6 @@ export async function buildPropagationHints(
 ): Promise<void> {
   if (embeddedProductTypes.size === 0 || views.length === 0) return;
 
-  // Org-view cursors per (org, embeddedProductType).
   const cursorFor = new Map<string, number>();
   for (const { organizationId, productType, cursor } of views) {
     const key = `${organizationId}:${productType}`;

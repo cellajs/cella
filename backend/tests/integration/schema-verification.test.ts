@@ -5,7 +5,7 @@ import { baseDb as adminDb, getAdminDb } from '#/db/db';
 import { entityTables } from '#/tables';
 import { verifyBlock } from '../../scripts/migrations/99-verify.migration';
 
-/** Product entities with a parent org (tasks, labels, attachments) have RLS and composite FK. */
+/** Product tables carry RLS and the composite tenant foreign key. */
 const orgScopedProductTables = appConfig.productEntityTypes.map((t) => getTableName(entityTables[t as keyof typeof entityTables]));
 
 const channelTables = appConfig.channelEntityTypes.map((t) => getTableName(entityTables[t as keyof typeof entityTables]));
@@ -19,7 +19,7 @@ const membershipChannelTables = ['memberships', 'invitations', 'lti_resource_lin
 type ChannelReference = [table: string, column: string, channelTable: string];
 const referenceTo = (table: string, channelType: string): ChannelReference => [table, entityIdColumnName(channelType), tableOf(channelType)];
 
-/** Every column that names a channel below the organization: product and channel ancestors, membership channel columns. */
+/** Every column that names a channel below the organization. */
 const channelReferenceColumns: ChannelReference[] = [
   ...[...appConfig.productEntityTypes, ...subOrganizationTypes].flatMap((entityType) =>
     hierarchy
@@ -36,9 +36,7 @@ function getRows<T = Record<string, unknown>>(result: any): T[] {
   return [];
 }
 
-// The migration's verify block (scripts/migrations/99-verify) asserts RLS, ownership, the tenant policy, grants and
-// triggers. These checks cover what it leaves out: channel tables stay outside RLS, the composite tenant FK holds on
-// product tables, and every column naming a channel below the organization is keyed with the tenant.
+// Covers what the migration's verify block (`scripts/migrations/99-verify`) leaves out.
 describe('Schema verification', () => {
   describe('Channel entities stay outside RLS (app-layer isolation)', () => {
     it.each(channelTables)('should NOT have forced RLS on %s', async (tableName) => {
@@ -90,7 +88,7 @@ describe('Schema verification', () => {
       expect(columns, `Missing composite FK on ${tableName}`).toContain('organization_id');
     });
 
-    // Any other key on the column fails the check: a key by id alone beside the composite one lets a row name another tenant's channel.
+    // Any other key fails: a key by id alone beside the composite one lets a row name another tenant's channel.
     it.each(channelReferenceColumns)('should key %s.%s to %s by (tenant_id, id) alone, cascading', async (tableName, column, channelTable) => {
       const rows = getRows<{ columns: string[]; target: string; on_delete: string }>(
         await adminDb.execute(sql`
@@ -108,8 +106,7 @@ describe('Schema verification', () => {
     });
   });
 
-  // The template never trips these checks of the verify block: each runs after a change an app could make, on the admin
-  // connection, in a transaction that rolls back.
+  // The template never trips these checks: each test makes a change an app could, in a transaction that rolls back.
   describe('Verify block refusals', () => {
     const refusals: [name: string, change: string, finding: string][] = [
       [

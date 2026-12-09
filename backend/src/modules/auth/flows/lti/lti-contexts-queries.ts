@@ -30,7 +30,7 @@ interface LtiContextKey {
   contextId: string;
 }
 
-/** The row of a platform's LTI context in a tenant, whichever connection launched it; undefined before a launch mapped it. */
+/** A platform's LTI context row in a tenant, of any connection; undefined before a launch mapped the context. */
 export const findLtiContext = async (ctx: DbContext, { tenantId, issuer, contextId }: LtiContextKey) => {
   const [row] = await ctx.var.db
     .select()
@@ -47,12 +47,9 @@ export const findLtiContextById = async (ctx: DbContext, { id }: { id: string })
 };
 
 /**
- * Records an LTI context and the channel it maps to, with its label and title, written by `by`. A recorded
- * context keeps its channel: compare it with the one given. Only the connection that holds the row writes on it, or one
- * that takes over a row whose connection was deleted, with the membership address `values` names, none included. The
- * connection that holds it sets the address `values` names, and undefined keeps it.
- * @returns The row as stored; undefined when another live connection of the tenant and issuer holds it, which leaves
- *   it as it is.
+ * Records an LTI context; a recorded context keeps its channel, which the caller checks against `values.channelId`.
+ * Only the connection that holds the row writes it, or a connection that takes it over once the holder is deleted.
+ * @returns The row as stored; undefined, with the row unchanged, when another live connection holds it.
  */
 export const upsertLtiContext = async (ctx: DbContext, { values, by }: { values: Omit<InsertLtiContextModel, 'createdBy'>; by: UserId }) => {
   const { connectionId, label, title } = values;
@@ -79,11 +76,10 @@ export const upsertLtiContext = async (ctx: DbContext, { values, by }: { values:
 /** A membership a launch or an import of an LTI context gave or found. */
 export interface LtiAdmission {
   id: string;
-  /** The context gives it now: it made it, or took over one another membership brought along. */
+  /** True when this context made the membership, or took over a membership that another one brought along. */
   given: boolean;
 }
 
-/** The memberships of one user, for a condition on a membership id. */
 const membershipIdsOf = (ctx: DbContext, userId: string) =>
   ctx.var.db.select({ id: membershipsTable.id }).from(membershipsTable).where(eq(membershipsTable.userId, userId));
 
@@ -91,14 +87,13 @@ interface RecordLtiContextMembershipsOpts {
   contextId: string;
   userId: UserId;
   admissions: LtiAdmission[];
-  /** True for an import of the context's member list: every row of the context for the person becomes `listed`. */
+  /** True for a member list import: every row of the context for the person becomes `listed`. */
   listed: boolean;
   by: ActorId;
 }
 
 /**
- * Records that the context gave these memberships of a person it admits, now, as written by `by`: those it gives now,
- * and those a context recorded before. A membership given another way stays unrecorded. A launch leaves `listed` as it is.
+ * Records the memberships this context gives a person it admits; a membership given another way stays unrecorded.
  * Runs under the person's identity lock.
  */
 export const recordLtiContextMemberships = async (ctx: DbContext, { contextId, userId, admissions, listed, by }: RecordLtiContextMembershipsOpts) => {
@@ -120,13 +115,9 @@ export const recordLtiContextMemberships = async (ctx: DbContext, { contextId, u
     .where(and(eq(rows.contextId, contextId), eq(rows.listed, false), inArray(rows.membershipId, membershipIdsOf(ctx, userId))));
 };
 
-/** When a launch or an import of the context last admitted the person a row names. */
 const admittedAt = sql`coalesce(${ltiContextMembershipsTable.updatedAt}, ${ltiContextMembershipsTable.createdAt})`;
 
-/**
- * The people whose memberships the context gave after a list held them, and whom no launch or import of it admitted
- * since `before`, each once by the subject the context's platform knows them by.
- */
+/** People a member list of the context held, not admitted again since `before`, with their platform subject. */
 export const findLtiContextPeopleBefore = (
   ctx: DbContext,
   { context, before }: { context: Pick<LtiContextModel, 'id' | 'tenantId' | 'issuer'>; before: string },
@@ -147,9 +138,9 @@ export const findLtiContextPeopleBefore = (
     .where(and(eq(ltiContextMembershipsTable.contextId, context.id), eq(ltiContextMembershipsTable.listed, true), sql`${admittedAt} < ${before}`));
 
 /**
- * Releases what a list of the context once held for a person and no launch or import of it admitted since `before`:
- * the context's rows of memberships another context also gave go. Runs under the person's identity lock.
- * @returns The memberships only this context gave, whose rows stay: they go with their membership.
+ * Deletes the context's rows of listed memberships, not admitted since `before`, that another context also gave.
+ * Runs under the person's identity lock.
+ * @returns The memberships only this context gave; their rows stay and go with the membership.
  */
 export const releaseLtiContextMemberships = async (
   ctx: DbContext,
@@ -186,7 +177,7 @@ interface RecordLtiImportOpts {
   by: ActorId;
 }
 
-/** Records how the member import of a context ran: now, the people it read and why it stopped short, if it did. */
+/** Records a context's member import: when it ran, how many people it read and why it stopped short. */
 export const recordLtiImport = async (ctx: DbContext, { id, readCount, issue, forgetAddress, by }: RecordLtiImportOpts) => {
   const at = getIsoDate();
   await ctx.var.db
@@ -200,17 +191,13 @@ interface FindOrganizationLtiContextsOpts {
   organizationId: string;
   /** One connection's contexts; every connection's when omitted. */
   connectionId?: string;
-  /** By when a launch first recorded the context. */
+  /** Order by when a launch first recorded the context. */
   order: OrderDirection;
   offset: number;
   limit: number;
 }
 
-/**
- * A page of the LTI contexts mapped to the organization's channels, of one connection of its tenant or of all, each
- * with its channel, and the total. A context whose channel the caller cannot read is left out of the page and the total
- * alike: the caller may update the organization, and a channel below it decides its own read.
- */
+/** A page of the organization's LTI contexts and total, without contexts whose channel the caller cannot read. */
 export async function findOrganizationLtiContexts(
   ctx: DbContext & TenantOrgIdsContext & AccessContext,
   { tenantId, organizationId, connectionId, order, offset, limit }: FindOrganizationLtiContextsOpts,

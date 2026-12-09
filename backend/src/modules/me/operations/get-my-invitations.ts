@@ -5,10 +5,7 @@ import { dropLapsedInvitations } from '#/modules/memberships/operations/drop-lap
 import { channelBaseSchema } from '#/schemas/entity-base';
 import { pick } from '#/utils/pick';
 
-/**
- * The user's open invitations with their channels and inviters. One whose sender may no longer send it lapses here as
- * at its accept, and one whose inviter no longer resolves is left out.
- */
+/** The user's open invitations with channels and inviters; invitations their sender may no longer send lapse here. */
 export async function getMyInvitationsOp(ctx: UserContext) {
   const rawItems = await dropLapsedInvitations(ctx, await findPendingInvitationsByUser(ctx, { userId: ctx.var.user.id }));
   const invitations = await withActorRefs(

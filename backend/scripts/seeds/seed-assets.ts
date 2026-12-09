@@ -1,9 +1,6 @@
 import manifest from './seed-assets.json' with { type: 'json' };
 
-/**
- * Bucket prefix of the published seed asset set. Objects under a published prefix never change:
- * a changed set ships under the next version so older checkouts keep resolving their rows.
- */
+/** Bucket prefix of the seed assets; its objects never change: a changed set ships under the next version. */
 export const seedAssetsPrefix = 'seed/v1';
 
 /** One seeded attachment, as `pnpm seed:assets` writes it from `seeds/assets/<basename>/<variant>.<ext>`. */

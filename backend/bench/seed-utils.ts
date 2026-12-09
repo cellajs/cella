@@ -1,17 +1,16 @@
 import type pg from 'pg';
 import { type BenchSeed, getBenchSeedCleanupWhere, type TableBenchSeed } from './registry';
 
-/** Double-quotes a table name for raw SQL, escaping embedded quotes. */
 const quoteIdent = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
 const BATCH_SIZE = 200;
 
-/** snake_case column name for a camelCase key; inverse of `recordToRow`. Assumes snake_case DB columns (all bench tables). */
+/** Assumes every bench table names its columns in snake_case. */
 function camelToSnake(key: string): string {
   return key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
 }
 
-/** Columns in `pgArrayColumns` stay native JS arrays for the pg driver; other arrays and objects are JSON-stringified for json/jsonb. */
+/** Arrays outside `pgArrayColumns` and objects are JSON-stringified for json or jsonb columns. */
 function recordToRow(record: Record<string, unknown>, columns: string[], pgArrayColumns?: Set<string>): unknown[] {
   return columns.map((col) => {
     const key = col.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
@@ -43,7 +42,7 @@ async function batchInsert(pool: pg.Pool, table: string, columns: string[], rows
   }
 }
 
-/** STORED generated columns, present on mock shapes but rejected by INSERT with PG 428C9; drizzle skips them, this raw-SQL path filters them explicitly. */
+/** Generated columns: mocks carry them, but an INSERT naming them fails with Postgres error 428C9. */
 const generatedColumns = new Set(['path']);
 
 export async function insertSeedRows(pool: pg.Pool, seed: TableBenchSeed, rows: Record<string, unknown>[]) {

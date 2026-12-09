@@ -39,9 +39,8 @@ const asn: GeoipDatabase<AsnResponse> = {
 };
 
 /**
- * Where the DB-IP Lite databases (CC BY 4.0, attribution: IP geolocation by DB-IP, https://db-ip.com) are fetched
- * from, or null when the refresh is off (`GEOIP_SOURCE_URL=off`). The default is the `geoip/` prefix of the app's
- * public bucket, which in development is the shared template bucket.
+ * Where the DB-IP Lite databases are fetched from, or null when `GEOIP_SOURCE_URL=off`.
+ * CC BY 4.0, attribution: IP geolocation by DB-IP, https://db-ip.com
  */
 const geoipSourceUrl = (): string | null => {
   const configured = env.GEOIP_SOURCE_URL;
@@ -63,9 +62,8 @@ const loadReader = async <T extends MmdbResponse>(db: GeoipDatabase<T>): Promise
 };
 
 /**
- * Which address to geolocate. Local sign-ins come from loopback or a private range, which no database can place, so
- * development substitutes a sample public address and the tile and the sign-in notice show a country. The raw
- * address the session stores its hashes of is never touched.
+ * The address to geolocate: development swaps loopback and private ranges, which no database can place, for a sample.
+ * The raw address, whose hashes the session stores, stays untouched.
  */
 export const lookupTargetIp = (ip: string | null | undefined, { mode, sampleIp }: { mode: string; sampleIp: string }): string | null => {
   if (!ip) return null;
@@ -73,10 +71,7 @@ export const lookupTargetIp = (ip: string | null | undefined, { mode, sampleIp }
   return ip;
 };
 
-/**
- * ISO-3166 alpha-2 country code and ASN for an IP; either is null when its database is missing or the IP is unknown.
- * Never throws, so auth and session paths can call it directly.
- */
+/** ISO-3166 alpha-2 country code and ASN of an IP, each null when unknown or its database is missing; never throws. */
 export const lookupIp = async (ip: string | null | undefined): Promise<{ regionCode: string | null; asn: number | null }> => {
   const target = lookupTargetIp(ip, { mode: appConfig.mode, sampleIp: env.GEOIP_DEV_SAMPLE_IP });
   if (!target) return { regionCode: null, asn: null };
@@ -108,10 +103,7 @@ const readEtag = async (path: string): Promise<string | null> => {
   }
 };
 
-/**
- * Conditional download of one database: a 304 leaves the file alone, a 200 replaces it atomically (gunzip into a
- * temp file, rename) and drops the open reader so the next lookup opens the new data.
- */
+/** Conditional download of one database; a 200 replaces the file atomically through a temp file and a rename. */
 const refreshDatabase = async <T extends MmdbResponse>(db: GeoipDatabase<T>, source: string): Promise<'updated' | 'unchanged' | 'failed'> => {
   const url = `${source}/${db.object}`;
   const etag = existsSync(db.path) ? await readEtag(db.path) : null;
@@ -149,10 +141,7 @@ export const refreshGeoipDatabases = async (): Promise<Record<GeoipKind, 'update
   return { country: countryResult, asn: asnResult };
 };
 
-/**
- * Boot-time download plus a daily re-check, per process: every API replica keeps its own copy current. The timer is
- * unref'd so it never holds the process open; the returned handle stops it on shutdown.
- */
+/** Downloads the databases at boot and re-checks them daily, per process: every API replica keeps its own copy. */
 export const startGeoipRefresh = (intervalMs: number = refreshIntervalMs): (() => void) => {
   if (!geoipSourceUrl()) return () => {};
   void refreshGeoipDatabases();

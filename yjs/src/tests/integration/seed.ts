@@ -15,7 +15,7 @@ import { notifyYjsLog } from '#/modules/yjs/operations/notify-yjs-log';
 import { findYjsDocument } from '#/modules/yjs/yjs-queries';
 import { findDocument } from '../../data/storage';
 
-// Seeds rows as the superuser (bypassing RLS) for the relay's integration tests, whose code under test connects as yjs_role.
+// Seeds rows as the superuser, past RLS; the code under test connects as `yjs_role`.
 
 // The API's writes run on its own login, the runtime role, beside the relay's pool.
 const backendDb = createPgConnection(testRuntimeDatabaseUrl, { name: 'yjs-test-backend', max: 2 });
@@ -102,11 +102,7 @@ const joinRole = (plan: TestEntityHierarchyPlan, channelType: ChannelEntityType)
   return role;
 };
 
-/**
- * Makes `userId` a member of every channel the plan seeded, at `role` or else at `memberRoleIn` each. Below the
- * organization a member who is not elevated reaches a row through these memberships alone. None in the template, whose
- * plans seed no channel.
- */
+/** Makes `userId` a member of each seeded channel, a plain member's only path to rows below the organization. */
 export async function joinAttachmentHome(
   client: pg.Client,
   tenantId: string,
@@ -168,8 +164,8 @@ export async function seedAttachment(client: pg.Client, id: string, tenantId: st
 }
 
 /**
- * Deletes what the seed helpers and the relay wrote in `tenantIds`, and the seeded users. One transaction: the
- * organization-keeps-an-admin check is deferred to commit, when the organizations are gone too.
+ * Deletes what the seed helpers and the relay wrote in `tenantIds`, and the seeded users.
+ * One transaction: the deferred organization-keeps-an-admin check runs at commit, once the organizations are gone.
  */
 export async function cleanupSeed(
   client: pg.Client,
@@ -218,10 +214,7 @@ export function appendOutsideWrite(scope: YjsDocScope, update: Uint8Array, gener
   return asBackend(scope.tenantId, (tx) => appendYjsUpdate({ var: { db: tx } }, { doc: scope, update, userId: null, generation, notify }));
 }
 
-/**
- * A client's update pushed over HTTP, as the API's push makes it: appended under its sender in a transaction that
- * notifies nothing, then, unless `notice` is false, announced in one notification after the commit.
- */
+/** A push over HTTP like the API's: appended under its sender, announced after the commit unless `notice` is false. */
 export async function pushOverHttp(
   scope: YjsDocScope,
   update: Uint8Array,
@@ -240,9 +233,8 @@ export async function pushOverHttp(
 }
 
 /**
- * An outside write as the backend records it, in one transaction under the document's tenant: the entity row updated
- * when `updateEntity` (the row lock a seed's FOR SHARE meets), the document read FOR SHARE, the description diffed into
- * it and appended as a server-origin row, notified unless `notify` is false. Null when no document row exists.
+ * Records an outside write like the backend does; `updateEntity` takes the row lock a seed's FOR SHARE read meets.
+ * @returns null when no document row exists.
  */
 export function recordOutsideWrite(
   scope: YjsDocScope,

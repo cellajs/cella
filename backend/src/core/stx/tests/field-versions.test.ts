@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { filterNoOpFields, resolveFieldConflicts } from '#/core/stx/field-versions';
 
-// Covers HLC conflict resolution, untracked fields, and no-op filtering.
 describe('resolveFieldConflicts', () => {
   it('accepts all fields when no stored timestamps exist', () => {
     const incoming = { name: 'New', status: 'done' };

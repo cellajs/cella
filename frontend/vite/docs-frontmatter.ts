@@ -28,7 +28,7 @@ const FENCED_CODE_BLOCK = /^(```|~~~).*?^\1.*?$/gms;
 /** Relative md imports in .mdx wrappers (e.g. `import Content from '../../cella/docs/TESTING.md'`). */
 const RELATIVE_MD_IMPORT = /^import\s[^\n]*?from\s+['"](\.[^'"]+\.md)['"]/gm;
 
-/** A content heading (h2/h3/...) by its DOM id, which keeps the `spy-` prefix until the page module strips it to the bare hash slug. */
+/** A content heading; `id` is the DOM id with its `spy-` prefix, which the page module strips for the hash. */
 export type DocHeading = { id: string; text: string; depth: number };
 export type DocPageEntry = { frontmatter: unknown; headings: DocHeading[] };
 /** A plaintext body paragraph anchored to its nearest heading (null = intro before the first). */
@@ -36,7 +36,7 @@ export type DocSection = { headingId: string | null; text: string };
 /** Markdown characters and whitespace-separated words of a page body and the documents it imports. */
 export type DocSize = { chars: number; words: number };
 
-/** Site routes of imported repository documents, derived from the wrapper pages' imports: repo-relative path to /docs/page route. */
+/** Maps each repo document a wrapper page imports, by repo-relative path, to that page's `/docs/page` route. */
 export function repoDocRouteMap(contentDir: string, repoRoot: string): Record<string, string> {
   const routes: Record<string, string> = {};
   for (const file of collectPages(contentDir)) {
@@ -61,10 +61,7 @@ function collectPages(dir: string): string[] {
   });
 }
 
-/**
- * Heading text → the text content rehype-slug sees after the markdown compiles:
- * inline code/emphasis markers drop away, links and images reduce to their label.
- */
+/** Heading markdown to the text content rehype-slug sees once the markdown compiles. */
 function toTextContent(markdown: string): string {
   return markdown
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1') // links/images → label
@@ -74,10 +71,7 @@ function toTextContent(markdown: string): string {
     .trim();
 }
 
-/**
- * Body markdown → the plain text a reader sees: mdx imports/exports, JSX/HTML
- * tags, comments and markdown syntax drop away; links/images reduce to labels.
- */
+/** Body markdown to the plain text a reader sees. */
 function toPlainText(markdown: string): string {
   return markdown
     .replace(/<!--[\s\S]*?-->/g, ' ') // html comments
@@ -100,10 +94,7 @@ const HEADING_LINE_SINGLE = /^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/;
 /** Lookahead for a list-item start: each bullet indexes as its own section. */
 const LIST_ITEM_BOUNDARY = /\n(?=[ \t]*(?:[-*+]|\d+\.)[ \t])/;
 
-/**
- * Extract headings and sections with one slugger so anchors and duplicate suffixes agree.
- * Optionally strip the repository document H1 to match rendering.
- */
+/** Extracts headings and sections through one slugger, which keeps their anchors and duplicate suffixes in step. */
 export function extractStructure(source: string, { stripLeadingH1 = false } = {}): { headings: DocHeading[]; sections: DocSection[] } {
   const body = source.replace(FRONTMATTER_BLOCK, '').replace(FENCED_CODE_BLOCK, '');
   const slugger = new GithubSlugger();
@@ -114,8 +105,7 @@ export function extractStructure(source: string, { stripLeadingH1 = false } = {}
   let firstHeading = true;
 
   const flush = () => {
-    // Paragraph-level sections: split on blank lines before whitespace collapses, then at
-    // list-item starts so an uninterrupted list never collapses into one capped section.
+    // Split on blank lines first: `toPlainText` collapses whitespace.
     for (const paragraph of buffer.join('\n').split(/\n[ \t]*\n+/)) {
       for (const block of paragraph.split(LIST_ITEM_BOUNDARY)) {
         const text = toPlainText(block);
@@ -149,10 +139,7 @@ export function extractStructure(source: string, { stripLeadingH1 = false } = {}
   return { headings, sections };
 }
 
-/**
- * Extract headings from markdown source with the same ids rehype-slug assigns.
- * Exported for the slug-agreement unit test.
- */
+/** Extracts headings with the ids rehype-slug assigns to the same markdown. */
 export function extractHeadings(source: string, opts: { stripLeadingH1?: boolean } = {}): DocHeading[] {
   return extractStructure(source, opts).headings;
 }
@@ -170,13 +157,11 @@ function withUpdatedAt(frontmatter: unknown, files: string[], resolver: UpdatedA
   return updatedAt ? { ...record, updatedAt } : frontmatter;
 }
 
-/** Relative .md import targets of an .mdx wrapper, resolved to absolute paths. */
 function importTargets(file: string, source: string): string[] {
   if (!file.endsWith('.mdx')) return [];
   return [...source.matchAll(RELATIVE_MD_IMPORT)].map((m) => path.resolve(path.dirname(file), m[1]));
 }
 
-/** A page body as it reads: frontmatter, MDX module lines and bare component tags (`<Content />`) left out. */
 function pageBody(source: string): string {
   return source
     .replace(FRONTMATTER_BLOCK, '')
@@ -189,7 +174,7 @@ function pageSize(sources: string[]): DocSize {
   return { chars: text.length, words: text ? text.split(/\s+/).length : 0 };
 }
 
-/** Collect page and imported-document sections with per-module slugger scopes matching rehype. */
+/** Collects page and imported-document structure with a slugger per module, matching rehype-slug. */
 export function pageStructure(file: string, source: string): { headings: DocHeading[]; sections: DocSection[] } {
   const own = extractStructure(source);
   const imported = importTargets(file, source)
@@ -200,10 +185,7 @@ export function pageStructure(file: string, source: string): { headings: DocHead
   return { headings, sections };
 }
 
-/**
- * Exposes page metadata and search text as virtual modules without importing page components. With `llms`, it also
- * serves and emits `llms.txt` and a Markdown copy of each page (llms-txt.ts).
- */
+/** Exposes the docs index as virtual modules; with `llms`, it also serves and emits `llms.txt` and page Markdown. */
 export function docsFrontmatter(llms?: LlmsOptions): Plugin {
   let contentDir: string;
   let resolver: UpdatedAtResolver | undefined;
@@ -222,11 +204,10 @@ export function docsFrontmatter(llms?: LlmsOptions): Plugin {
       for (const target of imports) targets.add(target);
       const relative = path.relative(contentDir, file).replaceAll(path.sep, '/');
       const key = `/src/content/docs/${relative}`;
-      // updatedAt tracks the page plus its imported repo docs (wrapper pages render a
-      // repo doc as their body): a body edit in cella/docs/SYNC_ENGINE.md bumps the page.
+      // A wrapper page renders an imported repo doc as its body: an edit to the doc bumps the page's `updatedAt`.
       const parsed = parseFrontmatter(source);
       const frontmatter = resolver ? withUpdatedAt(parsed, [file, ...imports], resolver) : parsed;
-      // One read of each imported document serves the structure, the size and the llms copy alike.
+      // Each imported document is read once for the structure, the size and the llms copy.
       const imported = imports.filter((target) => existsSync(target)).map((target) => ({ file: target, source: readFileSync(target, 'utf8') }));
       const own = extractStructure(source);
       const importedStructures = imported.map((entry) => extractStructure(entry.source, { stripLeadingH1: true }));
@@ -237,8 +218,7 @@ export function docsFrontmatter(llms?: LlmsOptions): Plugin {
       pages.push({ relative, frontmatter: parsed, body: pageBody(source), imported });
       if (/^index\.mdx?$/.test(relative)) config = JSON.stringify(parsed);
 
-      // Search corpus: skip the root index (docs config, landing body) and pages
-      // excluded from navigation. Hidden and draft pages must not surface in search.
+      // Draft and hidden pages, and the root index (docs config and landing body), never reach the search corpus.
       const { draft, hidden } = (frontmatter ?? {}) as { draft?: boolean; hidden?: boolean };
       if (/^index\.mdx?$/.test(relative) || draft || hidden) continue;
       // Bare anchor ids: consumers navigate via hashes, which drop the DOM prefix.
@@ -256,7 +236,7 @@ export function docsFrontmatter(llms?: LlmsOptions): Plugin {
     };
   };
 
-  // One walk serves the three virtual modules and the llms files; dev rebuilds drop it.
+  // One walk serves the three virtual modules and the llms files; a dev rebuild clears the cache.
   let cache: ReturnType<typeof buildIndex> | undefined;
   const indexed = () => {
     cache ??= buildIndex();
@@ -279,9 +259,7 @@ export function docsFrontmatter(llms?: LlmsOptions): Plugin {
       if (id === SECTIONS_RESOLVED_ID) return `export const docsSectionsIndex = ${JSON.stringify(indexed().sections)};`;
       if (id === SIZES_RESOLVED_ID) return `export const docsSizes = ${JSON.stringify(indexed().sizes)};`;
     },
-    // Dev: a change to a page or an imported repo doc reaches the open app as a `docs:index` or `docs:sizes`
-    // event, which the app applies in place (modules/page/content.ts, table/doc-sizes.ts). Only an edit to the
-    // root index.mdx reloads: the docs config it holds is read once.
+    // Only a docs config change in the root index.mdx reloads the app: the app reads the config once.
     configureServer(server) {
       if (llms) {
         server.middlewares.use((req, res, next) => {
@@ -298,7 +276,7 @@ export function docsFrontmatter(llms?: LlmsOptions): Plugin {
       let index = JSON.stringify(initial.index);
       let sizes = JSON.stringify(initial.sizes);
       let config = initial.config;
-      // Imported repo docs live outside the frontend root, make sure they're watched.
+      // Imported repo docs live outside the frontend root and need an explicit watch.
       for (const target of initial.targets) server.watcher.add(target);
 
       // Debounce multi-file reparent bursts so the index never exposes a half-moved tree or sends duplicate updates.
@@ -314,9 +292,7 @@ export function docsFrontmatter(llms?: LlmsOptions): Plugin {
             server.watcher.add(target);
           }
         }
-        // Body edits change the search corpus: invalidate quietly so the next
-        // (re)load of the sections module is fresh. Without a reload, the search DB is
-        // memoized per session anyway, and body HMR shouldn't hard-refresh dev.
+        // Invalidate without a reload: a body edit must not hard-refresh dev.
         const sectionsMod = server.moduleGraph.getModuleById(SECTIONS_RESOLVED_ID);
         if (sectionsMod) server.moduleGraph.invalidateModule(sectionsMod);
 

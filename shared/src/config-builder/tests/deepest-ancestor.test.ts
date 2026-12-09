@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeDeepHierarchy } from '../../testing/deep-fixture.ts';
 
-/**
- * Variable-depth `item` rows attach at any depth, which template configs cannot express, so the
- * rule is proven on the deep fixture. `course` stays non-nullable here so possibleHomeChannels
- * can prove its first-non-nullable boundary.
- */
+/** Template configs lack variable-depth rows; `course` stays non-nullable to test where `possibleHomeChannels` ends. */
 describe('the deepest non-null ancestor rule of EntityHierarchy', () => {
   const h = makeDeepHierarchy(['project', 'courseSection']);
 
@@ -62,7 +58,6 @@ describe('the deepest non-null ancestor rule of EntityHierarchy', () => {
   });
 
   describe('ancestorIdsHomedAt', () => {
-    // A project of the organization itself: no course or section above it.
     const organizationProject = { id: 'p1', courseSectionId: null, courseId: null, organizationId: 'o1' };
 
     it('homes a new row at the channel: the ids above it copied, a null one too, the levels below it null', () => {

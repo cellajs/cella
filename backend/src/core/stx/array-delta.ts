@@ -3,7 +3,7 @@ import { arrayDeltaMaxItems } from 'shared/sync/fold-updates';
 
 export { type ArrayDelta, applyArrayDelta, isArrayDelta } from 'shared/sync/array-delta';
 
-/** Bounded AWSet delta schema for set-type update ops such as labels and assignedTo. */
+/** Bounded AWSet delta schema for set-type update ops. */
 export const arrayDeltaSchema = <T extends z.ZodType<string>>(itemSchema: T, maxItems = arrayDeltaMaxItems) => {
   const itemsSchema = z
     .array(itemSchema)

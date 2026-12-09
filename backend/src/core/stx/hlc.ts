@@ -1,9 +1,6 @@
 import { formatHlc } from 'shared/sync/hlc';
 
-/**
- * `millis:counter:sourceHash`: millis of up to 16 digits, a counter of 4 to 10 and a 5-character hash. `BigInt` parses
- * the digits, so the bound caps what a request stamp costs and what every later server stamp prints.
- */
+/** The digit bounds cap the `BigInt` cost of a request stamp and the length of every later server stamp. */
 const hlcPattern = /^(\d{1,16}):(\d{4,10}):([0-9a-z]{5})$/;
 
 /** The longest string hlcPattern takes. */
@@ -12,10 +9,7 @@ export const hlcMaxLength = 33;
 /** The largest counter hlcPattern takes: a server stamp at it moves to the next millisecond. */
 const maxCounter = 9_999_999_999n;
 
-/**
- * How far ahead of the server's wall clock a stamp's millis may lie and still count. A stamp beyond it moves no clock and
- * loses to the next write of its field, so one request cannot set the order of every later write on the process.
- */
+/** How far a stamp may run ahead of the wall clock and still count: one request cannot order every later write. */
 export const maxClockSkewMs = 60_000;
 
 interface ParsedHLC {
@@ -24,7 +18,6 @@ interface ParsedHLC {
   source: string;
 }
 
-/** Server-side HLC state (module-scoped singleton). */
 let lastTimestamp = 0n;
 let lastCounter = 0n;
 
@@ -78,11 +71,7 @@ export function compareHLC(a: string, b: string): -1 | 0 | 1 {
   return 0;
 }
 
-/**
- * Keeps server-initiated timestamps causally later than the client writes that trigger them. A stamp outside the HLC
- * form or beyond `maxClockSkewMs` moves nothing: a row may still store one, and the clock it set would reach every later
- * write on the process.
- */
+/** Keeps server-initiated timestamps causally later than the client writes that trigger them. */
 export function advanceClock(receivedHLC: string): void {
   const parsed = parseHLC(receivedHLC);
   if (!parsed || beyondClockSkew(parsed)) return;
@@ -95,7 +84,7 @@ export function advanceClock(receivedHLC: string): void {
   }
 }
 
-/** Generate a server HLC (uses Date.now()). */
+/** Generates a server HLC. */
 export const generateServerHLC = (sourceId = 'server'): string => createHLC(Date.now(), sourceId);
 
 /** Reset HLC state (for testing only). */

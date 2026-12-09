@@ -13,14 +13,7 @@ import { tenantRefusal } from '#/modules/tenants/tenant-serving';
 import { findUserByEmail, findUserById } from '#/modules/user/user-queries';
 import { log } from '#/utils/logger';
 
-/**
- * Re-sends the invitation one of its token ids names, for an invitee whose link expired; the id comes from that link,
- * so nothing else is asked. A pending membership invitation goes out as its inviter's resend does, within its tenant's
- * caps and in its organization's language, and one whose sender may no longer send it lapses as at its accept; a held
- * one has no link to name it. A system invitation whose address no account holds gets one fresh link. Every id gets
- * the same answer: anything else sends nothing, and neither does a tenant past its day or one the tenant guard would
- * refuse.
- */
+/** Re-sends the invitation an expired link's token names; the answer never shows whether a mail went out. */
 export async function resendInvitationByTokenOp(ctx: DbContext, tokenId: string): Promise<void> {
   const token = await findInvitationToken(ctx, { id: tokenId });
   if (!token) return;
@@ -43,7 +36,7 @@ export async function resendInvitationByTokenOp(ctx: DbContext, tokenId: string)
   });
 }
 
-/** A system invitation is every invitation token of its address outside a membership invitation: one fresh link replaces them all. */
+/** One fresh link replaces every invitation token of the address outside a membership invitation. */
 async function resendSystemInvitation(ctx: DbContext, oldToken: TokenRecord) {
   const { email, createdBy } = oldToken;
   if (await findUserByEmail(ctx, { email })) return;
@@ -51,7 +44,7 @@ async function resendSystemInvitation(ctx: DbContext, oldToken: TokenRecord) {
   const reissued = await ctx.var.db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
 
-    // The locked token is the invitation's anchor: a concurrent resend waits for this one.
+    // The token's row lock makes a concurrent resend wait for this transaction.
     const anchor = await findInvitationToken(txCtx, { id: oldToken.id, forUpdate: true });
     if (!anchor) return null;
 
@@ -61,7 +54,7 @@ async function resendSystemInvitation(ctx: DbContext, oldToken: TokenRecord) {
   });
   if (!reissued) return;
 
-  // Replies reach the inviter, as on the first invitation; without one it reads as a system invite.
+  // Replies reach the inviter; a mail without a sender reads as a system invite.
   const sender = createdBy ? await findUserById(ctx, { id: createdBy }) : undefined;
   await sendInvitationMails(ctx, { sender, invited: [{ email, rawToken: reissued.rawToken }] });
   log.info('System invitation has been resent', { tokenId: reissued.token.id });

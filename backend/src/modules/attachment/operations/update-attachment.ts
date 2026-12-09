@@ -17,10 +17,9 @@ import { log } from '#/utils/logger';
 type UpdateAttachmentInput = z.infer<typeof attachmentUpdateStxBodySchema>;
 
 /**
- * Writes one attachment's update in the caller's transaction, to a row read locked and checked: the row writer of the
- * single update and the batch.
- * @throws AppError 400 for a description with media outside the organization; 412 when a write landed after the
- * precondition check.
+ * Writes one attachment's update in the caller's transaction, to a row the caller read locked and checked.
+ * @throws AppError 400 for a description with media outside the organization.
+ * @throws AppError 412 when another write came between the precondition check and the update.
  */
 async function writeAttachmentUpdate(
   txCtx: ActorContext,
@@ -45,7 +44,7 @@ async function writeAttachmentUpdate(
   return { updated, changedFields: resolved.acceptedFieldNames };
 }
 
-/** Also the attachment's Yjs materializer: `materializeDescriptionOp` calls it for a collaborative description the relay posts. */
+/** Updates one attachment; it is also the Yjs materializer for a description the relay posts. */
 export async function updateAttachmentOp(ctx: ActorContext, id: string, input: UpdateAttachmentInput) {
   const { attachment, written } = await tenantContext(ctx, async (txCtx) => {
     // Locked: the merge below starts from this row, so no other write may commit between the read and the update.
@@ -57,8 +56,7 @@ export async function updateAttachmentOp(ctx: ActorContext, id: string, input: U
       return { attachment: entity, written: false };
     }
 
-    // Inside the transaction, `before`/`after` index-aligned as the mutation bus contract requires, with the fields
-    // this write wrote for the yjs module.
+    // Inside the transaction; the yjs module reads `changedFields` for the fields this write wrote.
     await dispatchMutation(txCtx, 'attachment.updated', { before: [entity], after: [write.updated], changedFields: [write.changedFields] });
     return { attachment: write.updated, written: true };
   });

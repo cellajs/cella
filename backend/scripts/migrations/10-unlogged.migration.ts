@@ -1,14 +1,10 @@
 import { appUnloggedTables } from '#/db/product-tables.app';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
-/** Regenerable tables converted to UNLOGGED, the app's after cella's; shared with the verification block. */
+/** Regenerable tables converted to UNLOGGED. */
 export const unloggedTables = ['rate_limits', ...appUnloggedTables];
 
-/**
- * Tables that were UNLOGGED once and are logged again, so a database made before the change is converted. The sync
- * engine's sequence counter and frontiers live in `channel_counters`, and nothing recounts `product_counters` by
- * itself: a crash must not empty either.
- */
+/** Set back to LOGGED: a crash must empty neither `channel_counters` (the sync sequence) nor `product_counters`. */
 export const loggedAgainTables = ['channel_counters', 'product_counters'];
 
 async function run(): Promise<SideEffectBlock> {

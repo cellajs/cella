@@ -5,10 +5,7 @@ import { storybookPort } from '../../shared/src/tool-ports.ts';
 
 const port = storybookPort();
 
-/**
- * Install Playwright's pinned Storybook browser idempotently at test startup.
- * Avoid postinstall so ignored scripts and supply-chain scanners do not disable setup.
- */
+/** Runs at test startup, not in postinstall, which ignored install scripts and supply-chain scanners would skip. */
 function ensurePlaywrightBrowsers() {
   try {
     execSync('playwright install chromium chromium-headless-shell', { stdio: 'inherit' });

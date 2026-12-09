@@ -31,17 +31,13 @@ import { scopeGuard } from '#/middlewares/guard/scope-guard';
 import { readLimiter } from '#/middlewares/rate-limiter/limiters';
 import { type ErrorCode, sharedErrorResponses } from '#/schemas/error-response-schemas';
 
-/**
- * A route that answers 302 or 303 is a browser navigation: whatever refuses the request, the config switch, a guard, a
- * limiter or the handler, answers with a redirect to the error page (`appErrorHandler`). Set before anything can
- * refuse; a handler may point it elsewhere.
- */
+/** On a 302 or 303 route, `appErrorHandler` redirects any refusal to this error page; a handler may set another. */
 const errorPageMiddleware: MiddlewareHandler<Env> = async (ctx, next) => {
   ctx.set('errorPagePath', '/auth/error');
   await next();
 };
 
-/** Names the operation on the request before anything can refuse it: the error handler checks its documented statuses and keys its denials by it. */
+/** Runs first: the error handler reads `operationId` to check the documented statuses and to key denials. */
 const operationMiddleware =
   (operationId: string): MiddlewareHandler<Env> =>
   async (ctx, next) => {
@@ -51,8 +47,7 @@ const operationMiddleware =
   };
 
 /**
- * Holds a 2xx JSON answer to its route's response schema where routes are written and tested. A range answer the cache
- * kept (`X-Range-Answer`) was held to it when its first reader got it.
+ * Checks a 2xx JSON answer against its response schema; a cached range answer was checked when first served.
  * @throws AppError 500 `server_error` naming the members the schema does not declare.
  */
 const requireDeclaredResponse = async (ctx: Context<Env>, operationId: string) => {
@@ -65,11 +60,11 @@ const requireDeclaredResponse = async (ctx: Context<Env>, operationId: string) =
 
 type RouteOptions = Parameters<typeof createRoute>[0] & XRouteProps & { operationId: string };
 
-/** A session is never narrowed, so of a route's security schemes only the key and the token carry its scope. */
+/** A session is never narrowed: only the API key and the access token schemes carry a route's scope. */
 const scopedSchemes = new Set(['apiKey', 'oauth2']);
 const takesKeyOrToken = (requirement: SecurityRequirement) => Object.keys(requirement).some((scheme) => scopedSchemes.has(scheme));
 
-/** A key's or token's requirement once per scope: the scopes of a list are alternatives, as OpenAPI reads requirements. */
+/** Repeats a key's or token's requirement once per scope: OpenAPI reads a list of requirements as alternatives. */
 const withScopes = (requirement: SecurityRequirement, scopes: AccessScope[]): SecurityRequirement[] =>
   takesKeyOrToken(requirement)
     ? scopes.map((scope) =>
@@ -77,16 +72,12 @@ const withScopes = (requirement: SecurityRequirement, scopes: AccessScope[]): Se
       )
     : [requirement];
 
-/**
- * The route `createXRoute` makes of a config: its own responses plus the shared error responses for the statuses it
- * leaves out. The type keeps every error status, which types only a handler's `ctx.json(body, status)`; the document
- * lists the statuses the route's chain and handler answer with.
- */
+/** Typed with every shared error status for `ctx.json(body, status)`; the document lists only the answered ones. */
 type XRoute<R extends Draft> = ReturnType<
   typeof createRoute<R['path'], Omit<R, ExtensionPropId> & { responses: Omit<typeof sharedErrorResponses, keyof R['responses']> }>
 >;
 
-/** Refuses a route at load where a guard, a cache or a limiter reads context (`requires`) that no guard before it provides. */
+/** Refuses a route at load where a middleware reads context (`requires`) that no earlier guard provides. */
 const validateGuardOrder = (route: string, chain: XMiddlewareHandler[]) => {
   const provided = new Set<GuardContext>();
   for (const mw of chain) {
@@ -100,10 +91,7 @@ const validateGuardOrder = (route: string, chain: XMiddlewareHandler[]) => {
   }
 };
 
-/**
- * Whether an anonymous session is kept out of the route: it reaches a tenant's routes through its memberships, which
- * the tenant guard binds it to, and every other route that authenticates it only when the route admits it (`xAnonymous`).
- */
+/** An anonymous session reaches tenant routes by membership, other authenticated routes only with `xAnonymous`. */
 const keepsAnonymousOut = (route: string, provided: Set<GuardContext>, admits: boolean): boolean => {
   const userLevel = provided.has('actor') && !provided.has('tenant');
   if (admits && !userLevel) {
@@ -114,12 +102,11 @@ const keepsAnonymousOut = (route: string, provided: Set<GuardContext>, admits: b
   return userLevel && !admits;
 };
 
-/** A literal path segment, and a custom verb: lowercase kebab-case. */
 const kebabCase = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 
 const capitalize = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
-/** Whether `operationId` leads with the verb's first word and holds its other words after it, in order: `mark-read` in `markNotificationsRead`. */
+/** Whether `operationId` leads with the verb's first word and holds its other words after it, in order. */
 const namesVerb = (operationId: string, verb: string) => {
   const [first, ...rest] = verb.split('-');
   let from = first.length;
@@ -133,12 +120,7 @@ const namesVerb = (operationId: string, verb: string) => {
   );
 };
 
-/**
- * Refuses at load a route that breaks the resource conventions of the API (aep.dev): an update is a `patch`, never a
- * `put`; a `get` or `delete` takes no body; a literal segment is lowercase kebab-case (the `-` wildcard parent and
- * `.well-known` aside); a custom method is the last segment `/~verb`, a kebab-case verb on a `post` or a bodiless `get`,
- * and its operationId leads with the verb.
- */
+/** Refuses at load a route that breaks the API's resource conventions (aep.dev). */
 const validateRouteShape = (route: string, { method, path, operationId, request }: RouteOptions) => {
   const refuse = (problem: string): never => {
     throw new Error(`[routes] ${route}: ${problem}`);
@@ -171,10 +153,7 @@ const validateRouteShape = (route: string, { method, path, operationId, request 
 const firstSegment = (path: string) => path.split('/').find(Boolean) ?? '';
 
 /**
- * Refuses at load a mount whose paths would let a param shadow a static path, and a mount path whose literal segments
- * are not lowercase kebab-case (a param is `:name`, `-` the wildcard parent). Mounts apply in registration order with
- * no phases, and a path whose first segment is a param would answer every request meant for a module mounted after
- * it: the mount path must start with a literal segment, and so must each route of an app mounted at `/`.
+ * Refuses at load a mount that lets a param shadow the modules mounted after it, or whose path is not kebab-case.
  * @param routePaths - The mounted app's own route paths, in Hono syntax (`/:id`).
  */
 export const validateMountPath = (path: string, routePaths: string[]) => {
@@ -219,29 +198,9 @@ const chainErrors = (config: RouteOptions, chain: XMiddlewareHandler[]): Map<Err
 };
 
 /**
- * Wraps `createRoute` with extension middleware, documented in OpenAPI as `x-*` properties. A request passes, in this
- * order:
- * - the error page of a 302 or 303 route;
- * - the config switch (`xEnabledBy`), which needs no caller: a route that is off answers before any guard shows how it
- *   authenticates;
- * - the first guard of `xGuard`, which proves who acts or is `publicGuard`, and whose `security` is the route's;
- * - the guards the route's declarations derive, which no route lists: `anonymousGuard` on a user-level route that does
- *   not admit an anonymous session (`xAnonymous`, documented as `x-anonymous`), `scopeGuard` on a route a key or token
- *   reaches;
- * - the other guards of `xGuard`, then `xCache`, then `xRateLimiter`, where a GET route that declares no limiter takes
- *   `readLimiter`;
- * - the preconditions of a route for one channel or product (`preconditionTarget`: entity tags and `If-Match`, unless
- *   the app names the route in `appGateExceptions`);
- * - the route's own `middleware`, which may read the actor, then validation and the handler.
- *
- * A cache hit answers ahead of the route's own `middleware`, its preconditions and validation: a route that declares
- * `xCache` beside either of the first two is refused at load. So is a route where a guard, a cache or a limiter reads
- * context (`requires`) that no guard before it provides. A limiter a guard runs itself (`limiters`) is documented on
- * every route that lists the guard.
- * The route documents the error statuses its chain answers with (`chainErrors`) beside its own responses, where
- * `errors()` lists what the handler throws; a status the route declares keeps the route's own response. `errors()` of
- * a status the chain already answers is refused at load: every listed status has one owner. The error handler
- * answers an undocumented status as a 500 in tests.
+ * Wraps `createRoute` with the extension middleware, documented in OpenAPI as `x-*` properties.
+ * The config switch runs ahead of the guards: a route that is off never shows how it authenticates.
+ * The route's own `middleware` runs after the guards and the preconditions: it may read the actor.
  * @link https://github.com/honojs/middleware/tree/main/packages/zod-openapi#configure-middleware-for-each-endpoint
  */
 export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'path'> & { path: P }>(config: R): XRoute<R> => {
@@ -274,13 +233,13 @@ export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'pat
   if (!guardSecurity) throw new Error(`[routes] ${route}: ${authGuard.name} declares no schemes it accepts. Give its xMiddleware a security.`);
   const declared = config.xScope ?? (config.xTool && accessScopes.required(config.xTool.entity, toolAction(config.method)));
   const scopes = declared ? [declared].flat() : [];
-  // The guard decides who reaches the route, whatever its own security documents.
+  // The first guard's security decides who reaches the route; the route's own `security` does not.
   const keyReachable = guardSecurity.some(takesKeyOrToken);
   if (keyReachable && !scopes.length) {
     throw new Error(`[routes] ${route}: an API key or access token reaches it, but it declares no scope. Give it xScope, or xTool for an MCP tool.`);
   }
 
-  // An anonymous session and a key or token outside the route's scopes are refused for what they are, ahead of the guards after the first.
+  // Ahead of the listed guards: an anonymous session, or a key or token outside the scopes, is refused for that reason.
   const provided = new Set(config.xGuard.flatMap((guard) => guard.__provides ?? []));
   const derived = [
     ...(keepsAnonymousOut(route, provided, config.xAnonymous === true) ? [anonymousGuard] : []),
@@ -295,7 +254,7 @@ export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'pat
   const xMiddlewares = chain.filter(isMarked).flatMap((mw) => [mw, ...(mw.__limiters ?? [])]);
   validateGuardOrder(route, xMiddlewares);
 
-  // Every refusal finds the operation name and the error page, the config switch's included: both run first.
+  // The operation name and the error page are set ahead of the config switch: every refusal finds both.
   const errorPage = '302' in config.responses || '303' in config.responses ? [errorPageMiddleware] : [];
   const middleware = [operationMiddleware(config.operationId), ...errorPage, ...chain];
   const specificationExtensions = createSpecificationExtensions((key) =>
@@ -319,7 +278,7 @@ export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'pat
 
   const security = scopes.length ? guardSecurity.flatMap((requirement) => withScopes(requirement, scopes)) : guardSecurity;
 
-  // An MCP call carries the caller's access token and nothing else, so a tool route whose guards take none can never run.
+  // An MCP call carries only the caller's access token: a tool route whose guards take none can never run.
   const accepted = config.security ?? security;
   if (config.xTool && accepted.length && !accepted.some((requirement) => 'oauth2' in requirement)) {
     const schemes = accepted.flatMap((requirement) => Object.keys(requirement)).join(', ');
@@ -329,7 +288,7 @@ export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'pat
     );
   }
 
-  // Extension props leave the route config: middleware runs, metadata returns under its `x-*` key, `xScope` went into security.
+  // Extension props leave the route config: middleware, `x-*` keys and `security` carry them.
   const {
     xCache: _cache,
     xGuard: _guard,
@@ -349,27 +308,20 @@ export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'pat
 type JsonResponse<S extends z.ZodType> = { description: string; content: { 'application/json': { schema: S; example?: z.output<S> } } };
 
 /**
- * A JSON response: `ctx.json(data, status)` is typed from `schema`. Give `example` only where this response differs
- * from the schema's own example or where the schema is inline and has none.
- * @param description A label of a few words, then optionally a blank line and a detail the docs show when the row opens.
+ * A JSON response; pass `example` only when the schema's own example does not fit, or an inline schema has none.
+ * @param description A label of a few words; after a blank line, an optional detail the docs show when the row opens.
  */
 export const json = <S extends z.ZodType>(description: string, schema: S, example?: z.output<S>): JsonResponse<S> => ({
   description,
   content: { 'application/json': example === undefined ? { schema } : { schema, example } },
 });
 
-/**
- * The shared error responses of the statuses a route's handler throws, to spread into `responses` beside the route's
- * own. The statuses its guards, limiters, switch and validation answer with are documented without it.
- */
+/** Shared error responses for the statuses a handler throws; `createXRoute` documents the chain's statuses itself. */
 export const errors = <C extends ErrorCode>(...codes: C[]): Pick<typeof sharedErrorResponses, C> => pickShared(codes);
 
 type JsonBody<S extends z.ZodType> = { required: true; content: { 'application/json': { schema: S; example?: unknown } } };
 
-/**
- * A required JSON request body: `ctx.req.valid('json')` is typed from `schema`. An `example` shows a caller a valid body,
- * and it must parse with `schema` when the route module loads.
- */
+/** A required JSON request body; an `example` that does not parse with `schema` throws when the module loads. */
 export const jsonBody = <S extends z.ZodType>(schema: S, example?: z.input<S>): JsonBody<S> => {
   if (example === undefined) return { required: true, content: { 'application/json': { schema } } };
   const parsed = schema.safeParse(example);
@@ -387,9 +339,6 @@ type XRoutes<T extends Record<string, Draft>> = { [K in keyof T]: XRoute<T[K]> }
 /** One route of a `createXRoutes` module: keeps its literal types. */
 export const xRoute = <P extends string, R extends DraftOptions & { path: P }>(config: R) => config;
 
-/**
- * Finishes a module's routes with `createXRoute`: `operationId` defaults to the route's key and `tags` to the module's,
- * both ahead of the draft's own keys so the document keeps its key order.
- */
+/** Defaults `operationId` to the route's key and `tags` to the module's, both ahead of the draft's own keys. */
 export const createXRoutes = <T extends Record<string, Draft>>(tags: string[], drafts: T): XRoutes<T> =>
   Object.fromEntries(Object.entries(drafts).map(([key, draft]) => [key, createXRoute({ operationId: key, tags, ...draft })])) as XRoutes<T>;

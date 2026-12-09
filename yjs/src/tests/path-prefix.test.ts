@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { stripYjsPrefix } from '../server/path-prefix';
 
-// The LB path route ('/yjs' matchPathBegin) forwards without stripping, so the
-// server normalizes both origins to the same internal paths.
+// The load balancer's `/yjs` route forwards without stripping: the server maps both origins to the same paths.
 describe('stripYjsPrefix', () => {
   it('leaves legacy subdomain paths untouched', () => {
     expect(stripYjsPrefix('/health')).toBe('/health');

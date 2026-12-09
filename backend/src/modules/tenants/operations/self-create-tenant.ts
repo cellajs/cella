@@ -25,9 +25,7 @@ export async function selfCreateTenantOp(ctx: UserContext, input: SelfCreateTena
     const txCtx = { var: { db: tx } };
     await lockTenantCreation(txCtx, { createdBy });
 
-    // A user may own several tenants, each holding exactly one org. Reuse a tenant this user created that holds no
-    // organization yet, so retries do not pile up empty tenants. A retry may carry another name (its organization was
-    // renamed): the reused tenant takes it.
+    // Reuse this user's tenant that holds no organization yet: retries pile up no empty tenants.
     const orphanTenant = await findOrphanTenant(txCtx, { createdBy });
     if (orphanTenant?.name === input.name) return orphanTenant.id;
     if (orphanTenant) return (await updateTenant(txCtx, { id: orphanTenant.id, values: { name: input.name }, by: createdBy })).id;

@@ -1,8 +1,7 @@
 import type { RowData, TableMeta } from '../types';
 
 /**
- * The old and the new value of each audited column a change moved, compared as JSON like `getChangedFields`. Expects
- * camelCase keys, so run convertRowKeys first.
+ * The old and new value of each audited column a change moved; the rows need camelCase keys (`convertRowKeys`).
  * @param before - The row as it was; null for a create.
  * @param after - The row as it is; null for a delete.
  * @returns null when the change moved no audited column.

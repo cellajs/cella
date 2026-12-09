@@ -6,10 +6,7 @@ import { serviceSecret } from '#/env';
 
 let signingKey: KeyObject | undefined;
 
-/**
- * Ed25519-signed token naming the entity the user may edit and its scope, so the relay verifies access without a backend
- * call and cannot mint one.
- */
+/** Signs an Ed25519 token for the entity the user may edit: the relay verifies it but cannot mint one. */
 export function signYjsToken(params: Omit<YjsTokenPayload, 'exp' | 'userId'> & { userId: UserId }): string {
   signingKey ??= yjsTokenSigningKey(serviceSecret('YJS_TOKEN_PRIVATE_KEY'));
   return signToken(params, signingKey, yjsTokenTtlMs);

@@ -28,7 +28,7 @@ onBackendModuleRegister((module) => {
 
 interface SecurityEventFacts {
   outcome: ActivityOutcome;
-  /** The actor where the request proves none yet: a sign-in's user, a sign-out's. Else the request's or none. */
+  /** The actor when the request proves none yet, e.g. a sign-in's user; defaults to the request's actor, if any. */
   actorId?: string;
   subject?: { entityType: EntityType; id: string } | { resourceType: ResourceType; id: string };
   tenantId?: string | null;
@@ -38,10 +38,8 @@ interface SecurityEventFacts {
 }
 
 /**
- * Records a security event as an activity of its own, once its outcome is known: a non-transactional message on the
- * pool, flushed to the WAL, which the CDC worker turns into a row. It outlives the rollback of the request it is
- * about. Outside a request and a job the event records `source: 'none'` and no context. Never throws: an undeclared
- * type and a failed emit are logged and dropped, since the act it reports stands.
+ * Records a security event as an activity of its own, through a non-transactional message that outlives a rollback.
+ * Never throws: an undeclared type and a failed emit are logged and dropped.
  */
 export async function recordSecurityEvent(type: SecurityEventType, facts: SecurityEventFacts): Promise<void> {
   const declaration = declared.get(type);
@@ -87,13 +85,12 @@ export async function recordSecurityEvent(type: SecurityEventType, facts: Securi
 const denialWindowMs = 60 * 60 * 1000;
 const maxDenialKeys = 10_000;
 
-/** When each denial key recorded in this process may record again, in insertion order: the oldest goes first on overflow. */
+/** Denial key to the moment it may record again, in insertion order: the oldest key is evicted first. */
 const recordedDenials = new Map<string, number>();
 
 /**
- * Records a 403 as `authz.denied`, the first per actor (the subnet without one), operation and error type per hour in
- * this process; a later refusal in the window has its log line alone. The key names no path, whose ids would make
- * each refusal a key of its own.
+ * Records a 403 as `authz.denied` once an hour per actor (else subnet), operation and error type, in this process.
+ * The key names no path: ids in a path would give each refusal a key of its own.
  */
 export function recordDenial(ctx: Context<Env>, errorType: string): void {
   const { actor, operationId } = ctx.var;

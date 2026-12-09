@@ -12,7 +12,7 @@ import { checkMark, durationSuffix } from '#/utils/console';
 import { defaultAdminUser } from '../fixtures';
 import type { SeedScript } from '../types';
 
-// Set mock context for seed script - UUIDs get '00000000-' prefix, nanoids get 'gen-' prefix
+// UUIDs get a '00000000-' prefix and nanoids a 'gen-' prefix
 setMockContext('script');
 
 const isProduction = appConfig.mode === 'production';
@@ -27,34 +27,26 @@ const isUserSeeded = async () => {
 };
 
 /**
- * Seed an admin user for first-time app access. Uses ADMIN_EMAIL, which is required in production:
- * a missing value throws and fails the migrate companion, so production is never left without an
- * admin. Outside production it falls back to the fixture default (admin-test@cellajs.com). Idempotent:
- * skips when the users table is already populated.
+ * Seeds an admin user while the users table is empty.
+ * In production a missing `ADMIN_EMAIL` fails the migrate companion: production is never left without an admin.
  */
 export const initSeed = async () => {
   const startedAt = performance.now();
-  // ADMIN_EMAIL is required in production: throw when it is missing.
   if (isProduction && !env.ADMIN_EMAIL) {
     throw new Error('ADMIN_EMAIL is required for production seeding.');
   }
 
-  // Determine admin email: env var takes precedence, then fixture default (non-production only)
   const adminEmail = env.ADMIN_EMAIL ?? defaultAdminUser.email;
 
-  // Records already exist → skip seeding
   if (await isUserSeeded()) return console.warn('Users table is not empty → skip seeding');
 
-  // Make admin user → Insert into the database
   const adminId = isProduction ? undefined : defaultAdminUser.id;
   const adminRecord = mockAdmin(adminId, adminEmail);
 
   const [adminUser] = await insertUsers({ var: { db } }, { users: [adminRecord], onConflictDoNothing: true });
 
-  // Insert system role row into the database
   await db.insert(systemRolesTable).values({ userId: adminUser.id, role: 'admin' }).onConflictDoNothing();
 
-  // Make email row, then insert into the database
   const emailRecord = mockEmail(adminUser);
   await db.insert(emailsTable).values(emailRecord).onConflictDoNothing();
 

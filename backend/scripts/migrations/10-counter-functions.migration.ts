@@ -1,12 +1,7 @@
 import { maxMergeKeySql } from '#/modules/entities/counter-keys';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
-/**
- * PL/pgSQL function merging JSONB count deltas into channel_counters rows. Fixed-shape SQL
- * lets the CDC worker use prepared statements for counter upserts.
- *
- * Increments add up with no floor: a count below zero is a counting bug the verify finds.
- */
+/** Increments have no floor: a count below zero is a counting bug the verify block finds. */
 async function run(): Promise<SideEffectBlock> {
   const migrationSql = `-- Counter Functions Setup
 -- PL/pgSQL helper for JSONB counter delta merging.

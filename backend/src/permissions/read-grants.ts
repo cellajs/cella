@@ -17,8 +17,8 @@ import { publishedWhere } from '#/db/utils/draft-rows';
 export type ChannelRow = { id: string } & Partial<ChannelIdColumns>;
 
 /**
- * A channel's id and the ids of the channels above it, by channel type: what `readsWholeChannel` asks about.
- * @throws Error for a row that names no organization: a narrowed select must not read as a channel outside every one.
+ * A channel's id and the ids of the channels above it, keyed by channel type.
+ * @throws Error for a row that names no organization: a narrowed select must not read as a channel in no organization.
  */
 export const channelIdsAt = (channelType: ChannelEntityType, channel: ChannelRow) => {
   const organization = channelType === 'organization' ? channel.id : channel.organizationId;
@@ -34,7 +34,7 @@ const columnOf = (table: AnyPgTable, columnName: string, reader: string): PgColu
   return column;
 };
 
-/** A row condition as SQL, the same match `matchesRowCondition` makes for one row; a visitor never matches one that names an actor. */
+/** A row condition as SQL: the same match `matchesRowCondition` makes for one row. */
 const rowConditionWhere = (name: RowConditionName, table: AnyPgTable, actorId: string | undefined): SQL => {
   switch (name) {
     case 'own':
@@ -46,10 +46,8 @@ const rowConditionWhere = (name: RowConditionName, table: AnyPgTable, actorId: s
 };
 
 /**
- * Grants as SQL over a table of `entityType` rows, the same match the engine makes for one row: per grant, its
- * channel's id column in its ids (the row's own `id` on a channel table of that type), its row condition, and NULL in
- * the id columns of the channel types the grant keeps out (`notIn`). No row for an empty list: a missing grant never
- * becomes a missing filter.
+ * Grants as SQL over a table of `entityType` rows, the same match the engine makes for one row.
+ * An empty list matches no row: a missing grant never becomes a missing filter.
  * @param actorId - The actor a row condition names, absent for a visitor.
  */
 export const grantsWhere = (grants: readonly Grant[], table: AnyPgTable, entityType: string, actorId: string | undefined): SQL => {
@@ -62,17 +60,14 @@ export const grantsWhere = (grants: readonly Grant[], table: AnyPgTable, entityT
       ...notIn.map((below) => isNull(idColumn(below))),
     ),
   );
-  // A fresh SQL each time: a caller may append to the one it gets.
+  // A fresh SQL per call: a caller may append to the SQL it gets.
   return or(...clauses) ?? sql`false`;
 };
 
-/** The rows among `granted` a list holds: published and bound to no host, since a bound row is read only through its host. */
+/** The published, unbound rows among `granted` that a list holds: a bound row is read only through its host. */
 export const listedWhere = (granted: SQL, table: AnyPgTable): SQL => and(granted, unboundWhere(table), publishedWhere(table)) ?? granted;
 
-/**
- * The drafts `actorId` wrote among `granted`, bound to no host: a draft is its author's alone, and no list holds it.
- * No row for a visitor and for a table without drafts or `createdBy`.
- */
+/** The unbound drafts `actorId` wrote among `granted`: a draft is its author's alone, and no list holds it. */
 export const ownDraftsAmong = (granted: SQL, table: AnyPgTable, actorId: string | undefined): SQL => {
   const columns: Record<string, PgColumn | undefined> = getColumns(table);
   const { createdBy, publishedAt } = columns;
@@ -81,9 +76,8 @@ export const ownDraftsAmong = (granted: SQL, table: AnyPgTable, actorId: string 
 };
 
 /**
- * The read grants of a channel type as SQL over its table: the rows `read` reaches, a draft among them only where
- * `drafts` reaches it too.
- * @returns undefined where the grants read every row, as a system admin's do.
+ * A channel type's read grants as SQL: rows `read` reaches, a draft among them only where `drafts` reaches it too.
+ * @returns undefined where the grants read every row, e.g. a system admin's.
  */
 export const channelGrantsWhere = (
   { everyRow, read, drafts }: ChannelReadGrants,

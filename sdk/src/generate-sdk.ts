@@ -17,7 +17,6 @@ const rootDir = resolve(sdkDir, '..');
 const lockFilePath = resolve(srcDir, '.generate-sdk.lock');
 const specHashFile = resolve(srcDir, '.spec-hash');
 const specPath = resolve(rootDir, 'backend/openapi.cache.json');
-// Single generated output tree: SDK code and the backend's openapi.json live here.
 const finalOutputPath = resolve(sdkDir, 'gen');
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -33,7 +32,7 @@ const acquireLock = async (maxWaitMs = 30000): Promise<boolean> => {
         writeFileSync(lockFilePath, pid, { flag: 'wx' });
         return true;
       } catch {
-        // Another process won the create, so wait and retry.
+        // Another process created the lock between the check and the write: wait and retry.
         await delay(100);
         continue;
       }
@@ -51,7 +50,6 @@ const acquireLock = async (maxWaitMs = 30000): Promise<boolean> => {
         rmSync(lockFilePath, { force: true });
       }
     } catch {
-      // Error reading lock file, try to remove it
       rmSync(lockFilePath, { force: true });
     }
   }
@@ -98,7 +96,6 @@ const hashDirectory = (dir: string): string => {
   return hash.digest('hex');
 };
 
-/** Hash the spec file content to detect actual changes. */
 const hashSpec = (): string => {
   try {
     const content = readFileSync(specPath, 'utf-8');
@@ -123,14 +120,13 @@ const saveSpecHash = () => {
   } catch {}
 };
 
-/** Check if spec content has actually changed since last generation. */
 const specChanged = (): boolean => {
   const current = hashSpec();
   if (!current) return true;
   return current !== readStoredHash();
 };
 
-/** Generates into a temp folder and overwrites `sdk/gen` only when the output differs, so unchanged runs trigger no HMR. */
+/** Generates into a temp folder and writes `sdk/gen` only when the output differs: an unchanged run triggers no HMR. */
 const generate = async () => {
   const lockAcquired = await acquireLock();
   if (!lockAcquired) {
@@ -162,7 +158,7 @@ const generate = async () => {
     // The backend's spec as written: hey-api's own copy of its input adds a non-standard `key` to security schemes.
     cpSync(specPath, resolve(tempOutputPath, 'openapi.json'));
 
-    // The temp folder is gitignored, so `--vcs-use-ignore-file=false` keeps biome from skipping it and leaving hey-api's raw output; a non-zero exit is fine, zero files processed is not.
+    // The temp folder is gitignored: without `--vcs-use-ignore-file=false` biome skips it and leaves the raw output.
     const biomeResult = spawnSync('pnpm', ['biome', 'check', '--write', '--vcs-use-ignore-file=false', tempOutputPath], {
       cwd: rootDir,
       encoding: 'utf-8',
@@ -201,7 +197,7 @@ const generate = async () => {
 
       for (const oldFile of oldFiles) {
         if (!newFiles.has(oldFile)) {
-          const oldFilePath = resolve(finalPath, oldFile.slice(1)); // Remove leading slash
+          const oldFilePath = resolve(finalPath, oldFile.slice(1));
           if (existsSync(oldFilePath)) {
             rmSync(oldFilePath);
           }
@@ -220,8 +216,6 @@ const generate = async () => {
     releaseLock();
   }
 };
-
-// ── Entry point ──────────────────────────────────────────────────────
 
 if (watchMode) {
   let running = false;

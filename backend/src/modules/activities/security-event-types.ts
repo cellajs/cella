@@ -1,10 +1,6 @@
 import type { ActivityCategory } from '#/modules/activities/activities-db';
 
-/**
- * The security event types, as keys: a module declares each one it records in `securityEvents`, and the recorder
- * refuses any other. An app adds its own with `declare module '#/modules/activities/security-event-types'`. A type
- * names the act and its result goes in the activity's `outcome`: one filter by type shows attempts and results.
- */
+/** Security event types, extended by an app through module augmentation; a type names the act, never its result. */
 export interface SecurityEventTypes {
   'auth.sign_in': true;
   'auth.sign_out': true;
@@ -22,7 +18,7 @@ export interface SecurityEventTypes {
 
 export type SecurityEventType = keyof SecurityEventTypes;
 
-/** A security event a module records: its type, the category it is kept and filtered under, and the keys of its details. */
+/** How a module declares a security event it records. */
 export interface SecurityEventDeclaration {
   type: SecurityEventType;
   category: Exclude<ActivityCategory, 'content'>;

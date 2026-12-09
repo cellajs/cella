@@ -13,19 +13,16 @@ export interface OtelLogTransportOptions {
   exporterOptions: { url?: string; headers?: Record<string, string> };
 }
 
-/** What pino sends a transport before the first line: the message key and the level labels. */
+/** The config pino sends a transport before the first line. */
 interface PinoConfig {
   messageKey: string;
   levels: { labels: Record<number, string> };
 }
 
-/** OTel SeverityNumber per pino level: the lowest number of each range, as the log data model advises. */
+/** The OTel SeverityNumber of each pino level: the lowest number of its range, which the log data model advises. */
 const severityNumbers: Record<number, number> = { 10: 1, 20: 5, 30: 9, 40: 13, 50: 17, 60: 21 };
 
-/**
- * The `exception.*` attributes of a line's serialized `err` or `error`; none without one. The type follows a span's
- * `recordException` (the error's `code`, else its `name`): one exception has one name on both signals.
- */
+/** A line's `err` or `error` as `exception.*` attributes, typed the way a span's `recordException` types it. */
 export function exceptionAttributes(line: Record<string, unknown>): Attributes {
   const error = line.err ?? line.error;
   if (!error || typeof error !== 'object') return {};
@@ -40,10 +37,8 @@ export function exceptionAttributes(line: Record<string, unknown>): Attributes {
 }
 
 /**
- * The names a line's ids leave under. Code writes camelCase keys; a record names the tenant, the organization and the
- * user as spans do and the request as `request.id`, and a monitor joins the two by them. A dotted key the line holds
- * itself wins over its camelCase twin: one attribute per fact. The sign-in session's id stays on the line:
- * `session.id` names the page load on spans and in the browser.
+ * The span attribute names a line's camelCase ids export under: a monitor joins logs and spans by them.
+ * `sessionId` is never exported: `session.id` names the page load on spans and in the browser.
  */
 const exportedIdNames: Record<string, string | null> = {
   tenantId: 'tenant.id',
@@ -54,7 +49,6 @@ const exportedIdNames: Record<string, string | null> = {
   sessionId: null,
 };
 
-/** A line's fields with its ids under their exported names (`exportedIdNames`). */
 function withExportedIdNames(fields: Attributes): Attributes {
   const attributes: Attributes = {};
   for (const [key, value] of Object.entries(fields)) {
@@ -64,11 +58,7 @@ function withExportedIdNames(fields: Attributes): Attributes {
   return attributes;
 }
 
-/**
- * The OTel log record for one pino line: the message as body, the level as severity, the other fields as attributes,
- * its ids renamed (`exportedIdNames`). `createLogger`'s mixin stamps the active span onto each line; with all three
- * ids the record joins that trace.
- */
+/** The OTel log record of a pino line, in the trace whose ids `createLogger`'s mixin stamped on the line. */
 export function toLogRecord(line: Record<string, unknown>, { messageKey, levels }: PinoConfig) {
   const { time, level, hostname, pid, [messageKey]: body, trace_id, span_id, trace_flags, ...fields } = line;
   const linked = typeof trace_id === 'string' && typeof span_id === 'string' && typeof trace_flags === 'number';
@@ -84,13 +74,9 @@ export function toLogRecord(line: Record<string, unknown>, { messageKey, levels 
   };
 }
 
-/**
- * The pino transport that ships log lines to the OTLP sink over HTTP. `createLogger` (./pino.ts) starts it in pino's
- * worker thread with the sink's exporter options and the service's resource attributes; a service build emits it as
- * its own bundle entry next to the service bundle.
- */
+/** The pino transport that ships log lines to the OTLP sink; each service build emits it as its own bundle entry. */
 export default async function otelLogTransport({ resourceAttributes, exporterOptions }: OtelLogTransportOptions) {
-  // Gzipped, as ./otel.ts sets it for traces and metrics.
+  // Gzip, the compression ./otel.ts sets for traces and metrics.
   // biome-ignore lint/style/noProcessEnv: the OTel exporter reads this env var itself; writing it is the only way to pass the setting through
   process.env.OTEL_EXPORTER_OTLP_COMPRESSION ??= 'gzip';
   const provider = new LoggerProvider({

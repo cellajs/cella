@@ -29,7 +29,6 @@ import { clearSecurityTestData, createFactorOrgUser } from './security/helpers';
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
-// The template's answers in the files an app fills: an app's own answers leave these tests as they are.
 vi.mock('#/modules/auth/flows/lti/lti-context-channel.app', async (importOriginal) =>
   (await import('./lti-template-answers')).templateLtiContextChannel(await importOriginal()),
 );
@@ -70,7 +69,6 @@ describe('LTI platform', async () => {
     return { answer, url, token: url?.searchParams.get('registration_token') ?? '' };
   }
 
-  /** An LTI tool posting its registration to the worker, as the app itself registers. */
   const register = (token: string, body: object = ltiRegistrationRequest(generateId(), appConfig.slug)) =>
     fetch(`${oauth.issuer}/lti/register`, {
       method: 'POST',
@@ -95,7 +93,7 @@ describe('LTI platform', async () => {
     const { url } = await startRegistration(platformAdmin, (link.data as { url: string } | undefined)?.url);
     expect(url?.searchParams.get('openid_configuration')).toBe(`${appConfig.oauthUrl}/lti/openid-configuration`);
 
-    // The worker answers in-process, on its own listener, at the addresses the configuration names.
+    // `oauth` answers in-process, on its own listener, at the addresses the configuration names.
     const transport: GuardedTransport = ({ url: target, method, headers, body }) =>
       fetch(new URL(`${target.pathname}${target.search}`, oauth.issuer), { method, headers, body, redirect: 'manual' });
     const connection = await registerLtiPlatformOp(
@@ -126,8 +124,7 @@ describe('LTI platform', async () => {
     });
   });
 
-  // Contract: LTI Dynamic Registration 1.0 admits each of these registrations (sections 2.2.1 and 2.2.3). Each is
-  // accepted, and the registration answer says what the platform recorded, each member where the request had it.
+  // Contract: LTI Dynamic Registration 1.0 admits each registration below (sections 2.2.1 and 2.2.3).
   it('takes a registration without a resource link message, with more types, and with addresses off its domain', async () => {
     const admin = await orgWithUser();
     const request = ltiRegistrationRequest(generateId(), appConfig.slug);
@@ -147,7 +144,7 @@ describe('LTI platform', async () => {
     const { messages: _messages, ...withoutMessages } = config;
     expect((await registered({ ...request, [ltiToolConfigurationMember]: withoutMessages }))[ltiToolConfigurationMember].messages).toEqual([]);
 
-    // Response and grant types hold what the platform needs beside others; it answers the ones it records.
+    // Extra response and grant types are accepted; the answer names only the ones the platform records.
     const moreTypes = await registered({
       ...request,
       response_types: ['code', 'id_token'],
@@ -155,7 +152,7 @@ describe('LTI platform', async () => {
     });
     expect(moreTypes).toMatchObject({ response_types: ['id_token'], grant_types: ['implicit', 'client_credentials'] });
 
-    // The domain is a label: the admin sees every origin a launch goes to and the key set's, and the pages it names.
+    // The domain is a label: the admin sees each launch origin, the key set's origin and each page the request names.
     const offDomain = await registered({
       ...request,
       initiate_login_uri: 'https://login.example.org/lti',
@@ -245,7 +242,7 @@ describe('LTI platform', async () => {
     expect(released.data).toMatchObject({ status: 'active', requestedFields: ['name'], releasedFields: ['name'] });
   });
 
-  // An installation acts only once approved, and only through its registration: never switched on as an account, never by a key.
+  // An installation acts only once approved, and only through its registration.
   it('refuses enabling a pending installation as a service account, and an API key for an approved one', async () => {
     const admin = await orgWithUser();
     const { installationId } = await pendingInstallation(admin);

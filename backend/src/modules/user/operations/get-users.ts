@@ -9,9 +9,8 @@ import type { PageWindow } from '#/utils/list-page';
 type GetUsersInput = z.infer<typeof userListQuerySchema>;
 
 /**
- * A page of the users the caller sees (themself, and whoever holds a membership row the caller may read), or of every
- * account with a proven address for a system admin, who may also list the anonymous ones (`includeAnonymous`). Only a system admin gets each user's
- * system `role`, and only they may filter or sort by it.
+ * The caller and the users whose membership rows the caller may read; for a system admin, every proven account, and
+ * the anonymous ones too with `includeAnonymous`. Only a system admin gets each user's system `role`.
  * @throws AppError 403 `forbidden` (`meta.reason: 'system_role'`) for anyone else filtering or sorting by role, or
  * asking for anonymous accounts.
  */
