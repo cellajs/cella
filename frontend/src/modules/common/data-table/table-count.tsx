@@ -10,16 +10,15 @@ interface TableCountProps {
   count: number | null;
   /** The count is what a search found: "3 members found". */
   found?: boolean;
-  className?: string;
   children?: ReactNode;
 }
 
-export function TableCount({ count, found, label, className, children }: TableCountProps) {
+export function TableCount({ count, found, label, children }: TableCountProps) {
   const { t } = useTranslation();
 
   return (
     // `sr-only` keeps the hidden count's status region in the accessibility tree.
-    <div className={cn('flex min-w-0 items-center gap-1.5 text-sm', (typeof count !== 'number' || (found && count === 0)) && 'sr-only', className)}>
+    <div className={cn('flex min-w-0 items-center gap-1.5 text-sm', (typeof count !== 'number' || (found && count === 0)) && 'sr-only')}>
       <div role="status" className="text-muted-foreground truncate">
         {typeof count === 'number' && countText(t, { count, resource: label }, { found })}
       </div>

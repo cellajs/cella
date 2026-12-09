@@ -11,7 +11,6 @@ export type BlockNoteContentFormFieldProps<TFieldValues extends FieldValues> = B
   /** `media.upload` turns uploads on. */
   baseBlockNoteProps: Omit<CommonBlockNoteProps, 'defaultValue'>;
   autoFocus?: boolean;
-  containerClassName?: string;
   /** False drops the input frame, for a host whose own chrome frames the editor. */
   framed?: boolean;
   contentApiRef?: RefObject<BlockNoteContentApi | null>;
@@ -28,7 +27,6 @@ export function BlockNoteContentFormField<TFieldValues extends FieldValues>({
   required,
   disabled,
   autoFocus,
-  containerClassName,
   framed = true,
   contentApiRef,
   baseBlockNoteProps,
@@ -43,7 +41,7 @@ export function BlockNoteContentFormField<TFieldValues extends FieldValues>({
         const emptyValue = typeof blank === 'string' && blocknoteHasContent(blank) ? '' : blank;
 
         return (
-          <FormItem name={name} disabled={disabled} className={containerClassName}>
+          <FormItem name={name} disabled={disabled}>
             {label && (
               <FormLabel required={required} onClick={focusEditor}>
                 {label}

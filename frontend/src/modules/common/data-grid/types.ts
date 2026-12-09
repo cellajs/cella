@@ -159,7 +159,6 @@ interface BaseCellRendererProps<TRow, TSummaryRow = unknown> extends Omit<React.
 export interface CellRendererProps<TRow, TSummaryRow> extends BaseCellRendererProps<TRow, TSummaryRow> {
   column: CalculatedColumn<TRow, TSummaryRow>;
   row: TRow;
-  isDraggedOver: boolean;
   isCellSelected: boolean;
   onRowChange: (column: CalculatedColumn<TRow, TSummaryRow>, rowIdx: number, newRow: TRow) => void;
 }
@@ -193,7 +192,6 @@ export interface RenderRowProps<TRow, TSummaryRow = unknown> extends BaseRenderR
   animateReorder?: boolean;
   selectedCellEditor: ReactElement<RenderEditCellProps<TRow>> | undefined;
   onRowChange: (column: CalculatedColumn<TRow, TSummaryRow>, rowIdx: number, newRow: TRow) => void;
-  rowClass: Maybe<(row: TRow, rowIdx: number) => Maybe<string>>;
   renderCell: (key: Key, props: CellRendererProps<TRow, TSummaryRow>) => ReactNode;
 }
 
@@ -246,8 +244,3 @@ export interface SelectCellOptions {
 export type ColumnWidths = ReadonlyMap<string, number>;
 
 export type ResizedWidth = number | 'max-content';
-
-export type DefaultColumnOptions<R, SR> = Pick<
-  Column<R, SR>,
-  'renderCell' | 'renderHeaderCell' | 'width' | 'minWidth' | 'maxWidth' | 'resizable' | 'sortable'
->;

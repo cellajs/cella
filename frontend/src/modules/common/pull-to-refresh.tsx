@@ -13,6 +13,9 @@ const exitDuration = 450;
 const activationThreshold = 30;
 // Pull distance that shows only the empty circle before progress starts (px).
 const emptyPhase = 30;
+// Pull past the empty circle that refreshes, and the farthest the indicator follows (px).
+const refreshThreshold = 90;
+const maximumPullLength = 200;
 // The full ring is cut into this many rounded pieces, this thick (viewBox units), filling this share of the ring.
 const pieceCount = 8;
 const pieceStroke = 5;
@@ -33,12 +36,10 @@ function getScrollingAncestor(element: Element | null): Element | null {
 
 interface PullToRefreshProps {
   onRefresh: () => void | Promise<void>;
-  refreshThreshold?: number;
-  maximumPullLength?: number;
   isDisabled?: boolean;
 }
 
-export function PullToRefresh({ onRefresh, refreshThreshold = 90, maximumPullLength = 200, isDisabled }: PullToRefreshProps) {
+export function PullToRefresh({ onRefresh, isDisabled }: PullToRefreshProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [pullPosition, setPullPosition] = useState(0);
@@ -140,7 +141,7 @@ export function PullToRefresh({ onRefresh, refreshThreshold = 90, maximumPullLen
       // An overlay opening mid-pull disables the effect: drop the pull to keep it from freezing on screen
       cancelPull();
     };
-  }, [disabled, maximumPullLength, refreshThreshold]);
+  }, [disabled]);
 
   useBodyClass({ 'overflow-hidden': isPulling });
 

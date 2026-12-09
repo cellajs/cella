@@ -35,7 +35,6 @@ export const useAttachmentsUploadDialog = (
 
     const resource = i18n.t('c:attachment_other');
     uploader.getState().create({
-      personalUpload: false,
       organizationId,
       templateId: 'attachment',
       restrictions: { maxNumberOfFiles, maxTotalFileSize, allowedFileTypes: ['*/*'] },

@@ -83,8 +83,6 @@ export type CommonBlockNoteProps = {
   zipName?: string;
   /** Separates two documents' file groups that start at the same block id; editor and read-only render share it. */
   documentKey?: string;
-  /** Wrapped lines past which a paste becomes a file, in attachment modes only. Default `pastedTextMaxLines`. */
-  pastedTextMaxLines?: number;
   onFocus?: () => void;
   /** Called on Escape, after the commit. */
   onEscape?: () => void;

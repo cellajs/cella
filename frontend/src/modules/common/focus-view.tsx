@@ -13,7 +13,6 @@ import { cn } from '~/utils/cn';
 interface FocusViewContainerProps {
   children: ReactNode;
   className?: string;
-  disabled?: boolean;
 }
 
 /** Toggles focus view mode, which hides non-essential UI. */
@@ -45,19 +44,17 @@ export function FocusView({ className = '', iconOnly }: { className?: string; ic
  * Focus view hides the rest of its `.focus-view-scope`; chrome outside the scope opts in with `focus-view:hidden`.
  * Carries the page's `container` class: a second `container` inside doubles the side gutter.
  */
-export function FocusViewContainer({ children, className = '', disabled }: FocusViewContainerProps) {
+export function FocusViewContainer({ children, className = '' }: FocusViewContainerProps) {
   const focusView = useUIStore((state) => state.focusView);
 
-  const isActive = focusView && !disabled;
-
-  useBodyClass({ 'focus-view': isActive });
+  useBodyClass({ 'focus-view': focusView });
 
   return (
     <div
       className={cn(
         'focus-view-container container flex min-h-svh flex-col gap-2 pt-3',
         className,
-        isActive && 'min-h-full w-full max-w-none min-w-full',
+        focusView && 'min-h-full w-full max-w-none min-w-full',
       )}
     >
       {children}

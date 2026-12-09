@@ -4,7 +4,7 @@ import type { ChannelModuleConfig, ProductModuleConfig } from '~/lib/entity-modu
 import type { Tool } from '~/lib/placements';
 import type { StreamSignalHandler } from '~/query/sync/stream-signals';
 
-interface FrontendModule extends ModuleConfig {
+interface FrontendModule extends Omit<ModuleConfig, 'hidden'> {
   tools?: Tool[];
   channel?: ChannelModuleConfig;
   product?: ProductModuleConfig;

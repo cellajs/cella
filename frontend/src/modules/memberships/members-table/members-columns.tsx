@@ -28,7 +28,7 @@ export const useColumns = (canUpdate: boolean, canRemove: boolean, isSheet: bool
       // An embedded page mounts no user sheet: a profile leads out of the frame.
       renderCell: ({ row, tabIndex }) => <UserCell user={row} email={row.email} tabIndex={tabIndex} className="font-medium" readOnly={isEmbedded} />,
     },
-    emailColumn({ name: t('c:email'), minBreakpoint: 'md', resizable: true, cellClass: 'text-muted-foreground' }),
+    emailColumn({ name: t('c:email'), minBreakpoint: 'md', cellClass: 'text-muted-foreground' }),
     {
       key: 'role',
       name: t('c:role'),

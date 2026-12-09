@@ -55,47 +55,33 @@ export function SheetContent({
   children,
   side = 'right',
   overlay = true,
-  container,
   autoScrollOnDrag,
   keepMounted,
   ...props
 }: SheetPrimitive.Popup.Props & {
   side?: 'top' | 'right' | 'bottom' | 'left';
   overlay?: boolean;
-  container?: HTMLElement | null;
   autoScrollOnDrag?: boolean | 'vertical' | 'horizontal';
   keepMounted?: boolean;
 }) {
-  const content = (
-    <SheetPrimitive.Popup
-      data-slot="sheet-content"
-      data-sheet-layer
-      className={cn(
-        // Color a sheet through `--sheet-bg`: a bounce of the scroll area reveals the popup behind the content.
-        'flex flex-col bg-(--sheet-bg) shadow-lg [--sheet-bg:var(--background)] focus-visible:outline-hidden',
-        container ? 'relative size-full' : sheetSideVariants({ side }),
-        className,
-      )}
-      {...props}
-    >
-      <ScrollArea className="size-full" viewportClassName="touch-pan-y overscroll-none" autoScrollOnDrag={autoScrollOnDrag}>
-        {children}
-      </ScrollArea>
-    </SheetPrimitive.Popup>
-  );
-
-  if (container) {
-    return (
-      <SheetPortal container={container} keepMounted={keepMounted}>
-        {content}
-      </SheetPortal>
-    );
-  }
-
   return (
     <SheetPortal keepMounted={keepMounted}>
       {overlay && <SheetOverlay />}
-      {content}
+      <SheetPrimitive.Popup
+        data-slot="sheet-content"
+        data-sheet-layer
+        className={cn(
+          // Color a sheet through `--sheet-bg`: a bounce of the scroll area reveals the popup behind the content.
+          'flex flex-col bg-(--sheet-bg) shadow-lg [--sheet-bg:var(--background)] focus-visible:outline-hidden',
+          sheetSideVariants({ side }),
+          className,
+        )}
+        {...props}
+      >
+        <ScrollArea className="size-full" viewportClassName="touch-pan-y overscroll-none" autoScrollOnDrag={autoScrollOnDrag}>
+          {children}
+        </ScrollArea>
+      </SheetPrimitive.Popup>
     </SheetPortal>
   );
 }

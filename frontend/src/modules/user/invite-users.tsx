@@ -166,16 +166,14 @@ interface InviteUsersProps {
   channel?: EnrichedChannel;
   /** Rendered in the `invite-users` dialog, which a send closes once nothing is left to send again. */
   dialog?: boolean;
-  /** Skips the chooser. Without the dialog's title there is no way back to it. */
-  mode?: InviteMode;
 }
 
 /** A mode switch swaps only the field: the form, its draft and a running send survive the switch. */
-export function InviteUsers({ channel, dialog, mode: initialMode }: InviteUsersProps) {
+export function InviteUsers({ channel, dialog }: InviteUsersProps) {
   const { t } = useTranslation();
   const formRef = useRef<HTMLFormElement>(null);
 
-  const [inviteMode, setInviteMode] = useState<InviteMode | null>(initialMode ?? null);
+  const [inviteMode, setInviteMode] = useState<InviteMode | null>(null);
   const [report, setReport] = useState<InviteReport | null>(null);
 
   const form = useInviteFormDraft(channel?.id, channel?.entityType);
@@ -240,7 +238,7 @@ export function InviteUsers({ channel, dialog, mode: initialMode }: InviteUsersP
           <AnimatePresence mode="popLayout">
             {inviteMode && Field ? (
               <motion.div key="invite-form" {...scaleInMotion} className="flex flex-col gap-6">
-                <Field channel={channel} check={check} list={list} autoFocus={!initialMode} onToEmail={() => chooseMode('email')} />
+                <Field channel={channel} check={check} list={list} autoFocus onToEmail={() => chooseMode('email')} />
                 {channel && <InviteRoleField form={form} channel={channel} held={held} />}
                 {/* Stays mounted, so a report is announced */}
                 <p role="status" className={cn('flex items-center gap-2 text-sm', !shownReport && 'sr-only')}>

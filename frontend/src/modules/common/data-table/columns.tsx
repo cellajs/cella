@@ -29,7 +29,6 @@ type DateValue = string | Date | null | undefined;
 interface DateColumnOptions<T> {
   name: string;
   sortable?: boolean;
-  newestFirst?: boolean;
   /** Null shows the column at every width */
   minBreakpoint?: BreakpointKey | null;
   hidden?: boolean;
@@ -39,18 +38,11 @@ interface DateColumnOptions<T> {
 /** Short relative date with the exact moment on hover; exports write the full date. */
 export const dateColumn = <T,>(
   key: string,
-  {
-    name,
-    sortable = true,
-    newestFirst = true,
-    minBreakpoint = 'md',
-    hidden,
-    get = (row) => (row as Record<string, DateValue>)[key],
-  }: DateColumnOptions<T>,
+  { name, sortable = true, minBreakpoint = 'md', hidden, get = (row) => (row as Record<string, DateValue>)[key] }: DateColumnOptions<T>,
 ): ColumnOrColumnGroup<T> => ({
   key,
   name,
-  ...(sortable && { sortable, ...(newestFirst && { sortDescendingFirst: true }) }),
+  ...(sortable && { sortable, sortDescendingFirst: true }),
   hidden,
   ...(minBreakpoint && { minBreakpoint }),
   minWidth: 120,
@@ -92,8 +84,6 @@ export const countColumn = <T,>(key: string, { name, icon = BoxIcon, hidden, get
 interface EmailColumnOptions {
   name: string;
   minBreakpoint?: BreakpointKey;
-  /** In px; defaults to a share of the free width */
-  width?: number;
   resizable?: boolean;
   cellClass?: string;
 }
@@ -101,6 +91,7 @@ interface EmailColumnOptions {
 export const emailColumn = <T extends { email?: string | null }>(options: EmailColumnOptions): ColumnOrColumnGroup<T> => ({
   key: 'email',
   minWidth: 140,
+  resizable: true,
   placeholderValue: '-',
   ...options,
   renderCell: ({ row, tabIndex }) =>

@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { extractHeadings, extractStructure, pageStructure } from './docs-frontmatter.ts';
+import { extractStructure, pageStructure } from './docs-frontmatter.ts';
 
 /** Pins heading ids to those rehype-slug (prefix `spy-`) assigns when vite.config.ts compiles the same markdown. */
-describe('extractHeadings', () => {
+describe('extractStructure headings', () => {
   it('slugs plain headings with depth', () => {
     const src = '# Title\n\n## Running tests\n\nbody\n\n### Running a subset\n';
-    expect(extractHeadings(src)).toEqual([
+    expect(extractStructure(src).headings).toEqual([
       { id: 'spy-title', text: 'Title', depth: 1 },
       { id: 'spy-running-tests', text: 'Running tests', depth: 2 },
       { id: 'spy-running-a-subset', text: 'Running a subset', depth: 3 },
@@ -16,7 +16,7 @@ describe('extractHeadings', () => {
 
   it('strips the leading h1 of repo docs, but only the first heading', () => {
     const src = '# Repo Doc\n\n## Section\n\n# Another h1\n';
-    expect(extractHeadings(src, { stripLeadingH1: true })).toEqual([
+    expect(extractStructure(src, { stripLeadingH1: true }).headings).toEqual([
       { id: 'spy-section', text: 'Section', depth: 2 },
       { id: 'spy-another-h1', text: 'Another h1', depth: 1 },
     ]);
@@ -40,7 +40,7 @@ describe('extractHeadings', () => {
       '',
       '## After',
     ].join('\n');
-    expect(extractHeadings(src).map((h) => h.id)).toEqual(['spy-real', 'spy-after']);
+    expect(extractStructure(src).headings.map((h) => h.id)).toEqual(['spy-real', 'spy-after']);
   });
 
   it('derives text content like the compiled markdown: code, links, emphasis', () => {
@@ -50,7 +50,7 @@ describe('extractHeadings', () => {
       '## **Bold** and *italic* words',
       '## Café & crème: 100% "quoted"',
     ].join('\n\n');
-    expect(extractHeadings(src)).toEqual([
+    expect(extractStructure(src).headings).toEqual([
       { id: 'spy-the-spy--prefix', text: 'The spy- prefix', depth: 2 },
       { id: 'spy-see-rehype-slug-docs', text: 'See rehype-slug docs', depth: 2 },
       { id: 'spy-bold-and-italic-words', text: 'Bold and italic words', depth: 2 },
@@ -60,12 +60,12 @@ describe('extractHeadings', () => {
 
   it('dedupes duplicate headings like github-slugger (-1 suffixes)', () => {
     const src = '## Setup\n\n## Setup\n\n## Setup\n';
-    expect(extractHeadings(src).map((h) => h.id)).toEqual(['spy-setup', 'spy-setup-1', 'spy-setup-2']);
+    expect(extractStructure(src).headings.map((h) => h.id)).toEqual(['spy-setup', 'spy-setup-1', 'spy-setup-2']);
   });
 
   it('extracts from a real repo doc (wrapper page body)', () => {
     const source = readFileSync(path.resolve(import.meta.dirname, '../../cella/docs/TESTING.md'), 'utf8');
-    const headings = extractHeadings(source, { stripLeadingH1: true });
+    const headings = extractStructure(source, { stripLeadingH1: true }).headings;
     const ids = headings.map((h) => h.id);
     expect(ids).toContain('spy-running-tests');
     expect(ids).toContain('spy-storybook');

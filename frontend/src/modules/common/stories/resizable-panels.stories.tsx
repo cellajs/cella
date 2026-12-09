@@ -7,7 +7,7 @@ import { ScrollArea } from '~/modules/ui/scroll-area';
 // Rule ids are those of resizable-panels.md. These are stories, not unit tests, because jsdom measures no layout.
 
 type Layout = Record<string, number>;
-type PanelSpec = string | { id: string; minWidth?: number; collapsedWidth?: number; collapsible?: boolean };
+type PanelSpec = string | { id: string; minWidth?: number; collapsedWidth?: number };
 
 interface BoardState {
   width: number;
@@ -129,10 +129,10 @@ function PanelBoard({ board }: { board: Board }) {
       }}
     >
       {panels.map((spec, index) => {
-        const { minWidth = 300, collapsedWidth = 50, collapsible = true } = typeof spec === 'string' ? {} : spec;
+        const { minWidth = 300, collapsedWidth = 50 } = typeof spec === 'string' ? {} : spec;
         return (
           <div key={specId(spec)} className="relative flex shrink-0">
-            <ResizablePanel id={specId(spec)} minWidth={minWidth} collapsedWidth={collapsedWidth} collapsible={collapsible} label={specId(spec)} />
+            <ResizablePanel id={specId(spec)} minWidth={minWidth} collapsedWidth={collapsedWidth} label={specId(spec)} />
             {index < panels.length - 1 && <ResizableSeparator index={index} className="bg-border mx-[0.02rem] w-1.5" />}
           </div>
         );
@@ -454,19 +454,6 @@ export const SecondaryButtonIsIgnored = scenario({ width: 1200, panels: ['a', 'b
   await expect(board.widths()).toEqual({ a: 600, b: 593 });
   await board.pointerUp();
 });
-
-export const NonCollapsiblePanelHoldsItsMin = scenario(
-  { width: 1200, panels: ['a', { id: 'b', collapsible: false }], layout: wide },
-  async (board) => {
-    await board.drag(800);
-    await expect(board.widths()).toEqual({ a: 893, b: 300 });
-    board.api?.togglePanel('b');
-    await settle();
-    await expect(board.widths()).toEqual({ a: 893, b: 300 });
-    await board.press('End');
-    await expect(board.widths()).toEqual({ a: 893, b: 300 });
-  },
-);
 
 export const MixedSizesFit = scenario(
   {

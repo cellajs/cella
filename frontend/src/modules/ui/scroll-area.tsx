@@ -12,7 +12,6 @@ export function ScrollArea({
   horizontalScroll,
   autoScrollOnDrag,
   disableTrackClick,
-  focusableViewport = true,
   ...props
 }: ScrollAreaPrimitive.Root.Props & {
   viewportRef?: React.RefObject<HTMLDivElement | null>;
@@ -21,8 +20,6 @@ export function ScrollArea({
   horizontalScroll?: boolean;
   autoScrollOnDrag?: boolean | 'vertical' | 'horizontal';
   disableTrackClick?: boolean;
-  /** `false` drops the viewport from the tab order: only for content whose own tab stops scroll it. */
-  focusableViewport?: boolean;
 }) {
   const internalViewportRef = React.useRef<HTMLDivElement | null>(null);
   const viewportRef = externalViewportRef ?? internalViewportRef;
@@ -63,7 +60,6 @@ export function ScrollArea({
         data-slot="scroll-area-viewport"
         id={id ? `${id}-viewport` : undefined}
         ref={viewportRef}
-        tabIndex={focusableViewport ? undefined : -1}
         className={cn('focus-effect focus-inset size-full touch-manipulation rounded-[inherit] outline-hidden', viewportClassName)}
       >
         <ScrollAreaPrimitive.Content style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: horizontalScroll ? undefined : 0 }}>

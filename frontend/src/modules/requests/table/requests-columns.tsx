@@ -32,7 +32,7 @@ export const useColumns = () => {
         );
       },
     },
-    emailColumn({ name: t('c:email'), resizable: true }),
+    emailColumn({ name: t('c:email') }),
     {
       key: 'message',
       name: t('c:message'),

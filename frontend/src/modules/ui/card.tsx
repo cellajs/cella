@@ -11,13 +11,12 @@ export function Card({ className, ...props }: React.ComponentProps<'div'>) {
   );
 }
 
-export function CardHeader({ className, divided, ...props }: React.ComponentProps<'div'> & { divided?: boolean }) {
+export function CardHeader({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="card-header"
-      data-divided={divided || undefined}
       className={cn(
-        '@container/card-header grid auto-rows-min grid-rows-[auto_auto] items-start gap-2 px-3 has-data-[slot=card-action]:grid-cols-[1fr_auto] data-divided:border-b data-divided:pb-3 sm:px-6 sm:data-divided:pb-6',
+        '@container/card-header grid auto-rows-min grid-rows-[auto_auto] items-start gap-2 px-3 has-data-[slot=card-action]:grid-cols-[1fr_auto] sm:px-6',
         className,
       )}
       {...props}
@@ -39,13 +38,6 @@ export function CardContent({ className, ...props }: React.ComponentProps<'div'>
   return <div data-slot="card-content" className={cn('px-3 sm:px-6', className)} {...props} />;
 }
 
-export function CardFooter({ className, divided, ...props }: React.ComponentProps<'div'> & { divided?: boolean }) {
-  return (
-    <div
-      data-slot="card-footer"
-      data-divided={divided || undefined}
-      className={cn('flex items-center px-3 data-divided:border-t data-divided:pt-3 sm:px-6 sm:data-divided:pt-6', className)}
-      {...props}
-    />
-  );
+export function CardFooter({ className, ...props }: React.ComponentProps<'div'>) {
+  return <div data-slot="card-footer" className={cn('flex items-center px-3 sm:px-6', className)} {...props} />;
 }

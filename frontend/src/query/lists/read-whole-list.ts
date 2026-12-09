@@ -86,13 +86,11 @@ const passTotal = (first: number, last: number) => Math.min(first, last);
 
 const idOf = (row: unknown) => (typeof row === 'object' && row !== null && 'id' in row && typeof row.id === 'string' ? row.id : null);
 
-interface ReadWholeListOptions<T> {
+interface ReadWholeListOptions {
   /** Names the list in the error a failed read throws. */
   list: string;
   signal?: AbortSignal;
-  /** A rejected row still counts toward the list's total. */
-  keep?: (row: T) => boolean;
-  /** Called after each page with the number of rows kept so far, which never decreases. */
+  /** Called after each page with the number of rows read so far, which never decreases. */
   onProgress?: (rows: number) => void;
 }
 
@@ -100,38 +98,29 @@ interface ReadWholeListOptions<T> {
  * Every row, each `id` once; paged by `readListPage` in an order no edit changes, it misses no row live throughout.
  * @throws IncompleteReadError or ShiftedReadError when the last pass fails; the signal's reason once it aborts.
  */
-export async function readWholeList<T>(fetchPage: FetchPage<T>, { list, signal, keep, onProgress }: ReadWholeListOptions<T>): Promise<T[]> {
+export async function readWholeList<T>(fetchPage: FetchPage<T>, { list, signal, onProgress }: ReadWholeListOptions): Promise<T[]> {
   let reported = 0;
   for (let pass = 1; ; pass++) {
-    const ids = new Set<string>();
-    const kept = new Map<string, T>();
+    const keyed = new Map<string, T>();
     const unkeyed: T[] = [];
-    let unkeyedRead = 0;
     let lost = false;
     let first: number | undefined;
     let last = 0;
     for await (const page of listPages(fetchPage, signal)) {
       for (const row of page.results) {
         const id = idOf(row);
-        const wanted = !keep || keep(row);
-        if (id === null) {
-          unkeyedRead++;
-          if (wanted) unkeyed.push(row);
-        } else {
-          ids.add(id);
-          if (wanted) kept.set(id, row);
-          else kept.delete(id);
-        }
+        if (id === null) unkeyed.push(row);
+        else keyed.set(id, row);
       }
       lost ||= page.positionLost === true;
       first ??= page.totalSize;
       last = page.totalSize;
-      reported = Math.max(reported, kept.size + unkeyed.length);
+      reported = Math.max(reported, keyed.size + unkeyed.length);
       onProgress?.(reported);
     }
-    const held = ids.size + unkeyedRead;
+    const held = keyed.size + unkeyed.length;
     const total = passTotal(first ?? 0, last);
-    if (!lost && held >= total) return [...kept.values(), ...unkeyed];
+    if (!lost && held >= total) return [...keyed.values(), ...unkeyed];
     if (pass >= listPasses) {
       if (held < total) throw new IncompleteReadError(list, held, total);
       throw new ShiftedReadError(list, pass);

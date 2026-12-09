@@ -166,7 +166,7 @@ export function BoardLayout({
           {reorderable && dropIndicator?.panelId === panelId && dropIndicator.edge === 'left' && (
             <DropIndicator edge="left" gap={i === 0 ? 0 : 0.6} />
           )}
-          <ResizablePanel id={panelId} minWidth={panelMinWidth} collapsedWidth={collapsedPanelMinWidth} collapsible fade={panelFade} label={label}>
+          <ResizablePanel id={panelId} minWidth={panelMinWidth} collapsedWidth={collapsedPanelMinWidth} fade={panelFade} label={label}>
             <PanelCollapseScope panelId={panelId} onToggle={handlePanelToggle}>
               {reorderable ? (
                 <PanelDragWrapper

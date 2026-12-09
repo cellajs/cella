@@ -65,9 +65,7 @@ const renderEditor = async (props: {
   withMedia?: boolean;
 }) => {
   await act(async () =>
-    root.render(
-      createElement(BlockNote, { id: 'doc', updateData: () => {}, media: props.withMedia ? media : undefined, pastedTextMaxLines: 40, ...props }),
-    ),
+    root.render(createElement(BlockNote, { id: 'doc', updateData: () => {}, media: props.withMedia ? media : undefined, ...props })),
   );
   return editorIn(container);
 };

@@ -53,7 +53,7 @@ import { type DocumentFill, documentGuardExtension } from '~/modules/common/bloc
 import { EditorStatus } from '~/modules/common/blocknote/editor-status';
 import { findClickedMediaBlockId, getParsedContent } from '~/modules/common/blocknote/helpers/blocknote-helpers';
 import { openAttachment } from '~/modules/common/blocknote/helpers/open-attachment';
-import { pastedTextMaxLines as defaultPastedTextMaxLines } from '~/modules/common/blocknote/helpers/pasted-text';
+import { pastedTextMaxLines } from '~/modules/common/blocknote/helpers/pasted-text';
 import { shadCNComponents } from '~/modules/common/blocknote/helpers/shad-cn';
 import { isToggleStoredOpen, notifyToggleStates, toggleBlockId, toggleButtonSelector } from '~/modules/common/blocknote/helpers/toggle-state';
 import { useEditorKeyboard } from '~/modules/common/blocknote/hooks/use-editor-keyboard';
@@ -174,7 +174,6 @@ export function BlockNote({
   media,
   zipName,
   documentKey,
-  pastedTextMaxLines = defaultPastedTextMaxLines,
   commitOnEveryChange = false,
   collaboration,
   contentApiRef,
@@ -205,7 +204,6 @@ export function BlockNote({
 
   // Pasted or dropped files and long pastes become attachment rows; a mode without rows leaves files to the dialog.
   const getAttachmentMedia = useLatestCallback(() => (isAttachmentMedia(uploadingMedia) ? uploadingMedia : undefined));
-  const getPastedTextMaxLines = useLatestCallback(() => pastedTextMaxLines);
   const getMediaOrganizationId = useLatestCallback(() => media?.organizationId);
   // The API reads a card in the document's organization, which only a document of a tenant has.
   const getLinkCardScope = useLatestCallback(() =>
@@ -236,7 +234,7 @@ export function BlockNote({
       ...(appConfig.has.linkCards ? [linkCardPasteExtension({ getScope: getLinkCardScope })] : []),
     ],
     // Created once with the editor, but a host's `persist` changes per render: media and the limit are read per paste.
-    pasteHandler: (context: PasteContext) => pasteByKind(context, getAttachmentMedia(), getPastedTextMaxLines()),
+    pasteHandler: (context: PasteContext) => pasteByKind(context, getAttachmentMedia(), pastedTextMaxLines),
     dropCursor: { hooks: { computeDropPosition: fileGroupDropPosition } },
     // Tiptap's mark paste rules are looser than Markdown (`a * b * c` loses its stars); only its link rule stays.
     _tiptapOptions: { enablePasteRules: ['link'] },

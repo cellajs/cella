@@ -3,14 +3,7 @@ import { type Key, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isNetworkError } from '~/lib/api';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
-import {
-  type CellRendererProps,
-  type ColumnWidths,
-  DataGrid,
-  type DataGridProps,
-  type RenderRowProps,
-  type RowsChangeData,
-} from '~/modules/common/data-grid';
+import { type ColumnWidths, DataGrid, type DataGridProps, type RenderRowProps, type RowsChangeData } from '~/modules/common/data-grid';
 import { EditStatusContext, useEditStatus } from '~/modules/common/data-grid/cell-renderers';
 import { defaultRenderRow } from '~/modules/common/data-grid/row';
 import { InfiniteLoader } from '~/modules/common/data-table/infinite-loader';
@@ -35,12 +28,10 @@ type ForwardedGridProps<TData> = Pick<
   | 'onSortColumnsChange'
   | 'isCompact'
   | 'hideHeader'
-  | 'headerRowHeight'
   | 'onRowReorder'
   | 'onRowReparent'
   | 'canDropRow'
   | 'renderRowDragPreview'
-  | 'rowClass'
   | 'treeRow'
   | 'enableStickyHeader'
   | 'enableDragAutoScroll'
@@ -72,8 +63,6 @@ interface DataTableProps<TData> extends ForwardedGridProps<TData> {
   /** Not called for a selection over `maxSelectableRows`; the table toasts a warning. */
   onSelectedRowsChange?: (selectedRows: Set<string>) => void;
 
-  renderRow?: (key: Key, props: RenderRowProps<TData, unknown>) => ReactNode;
-  renderCell?: (key: Key, props: CellRendererProps<TData, unknown>) => ReactNode;
   /** Marks this row `aria-current`, e.g. the row an open sheet shows. */
   currentRowKey?: string | null;
 
@@ -104,8 +93,6 @@ export function DataTable<TData>({
   enableVirtualization,
   selectedRows,
   onSelectedRowsChange,
-  renderRow,
-  renderCell,
   currentRowKey,
   rowHeight = 52,
   ...gridProps
@@ -114,7 +101,7 @@ export function DataTable<TData>({
 
   // Only the old and new current row get new props: the other memoized rows skip a render.
   const renderRowWithCurrent = (key: Key, props: RenderRowProps<TData, unknown>) =>
-    (renderRow ?? defaultRenderRow)(key, key === currentRowKey ? { ...props, 'aria-current': true } : props);
+    defaultRenderRow(key, key === currentRowKey ? { ...props, 'aria-current': true } : props);
 
   // The grid div remounts after an empty state; held in state, each new element gets the tooltip listeners
   const [gridElement, setGridElement] = useState<HTMLDivElement | null>(null);
@@ -190,7 +177,7 @@ export function DataTable<TData>({
             selectedRows={selectedRows}
             onSelectedRowsChange={handleSelectedRowsChange}
             onNearEndChange={enableVirtualization ? setNearEnd : undefined}
-            renderers={{ renderRow: currentRowKey == null ? renderRow : renderRowWithCurrent, renderCell }}
+            renderers={currentRowKey == null ? undefined : { renderRow: renderRowWithCurrent }}
           />
         </EditStatusContext>
         {!isPending && (hasNextPage || !hideEndMarker) && (

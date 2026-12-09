@@ -795,8 +795,6 @@ interface ResizablePanelProps {
   minWidth: number;
   /** In pixels, below `minWidth` */
   collapsedWidth?: number;
-  /** Dragged past its snap point, the panel collapses (G2) */
-  collapsible?: boolean;
   /** What a resize hint fades: all content (default), or only elements carrying `hintFadeOut` / `hintFadeIn` */
   fade?: 'all' | 'marked';
   /** Named, the panel is a region landmark; unnamed it stays generic */
@@ -804,7 +802,7 @@ interface ResizablePanelProps {
   children?: ReactNode;
 }
 
-export function ResizablePanel({ id, minWidth, collapsedWidth = 0, collapsible = false, fade = 'all', label, children }: ResizablePanelProps) {
+export function ResizablePanel({ id, minWidth, collapsedWidth = 0, fade = 'all', label, children }: ResizablePanelProps) {
   const context = useContext(PanelGroupContext);
   const panelRef = useRef<HTMLElement>(null);
   const domId = useId();
@@ -812,10 +810,10 @@ export function ResizablePanel({ id, minWidth, collapsedWidth = 0, collapsible =
   useLayoutEffect(() => {
     const element = panelRef.current;
     if (!element || !context) return;
-    const entry: PanelEntry = { id, element, minWidth, collapsedWidth, collapsible };
+    const entry: PanelEntry = { id, element, minWidth, collapsedWidth, collapsible: true };
     context.registerPanel(entry);
     return () => context.unregisterPanel(id);
-  }, [id, minWidth, collapsedWidth, collapsible, context]);
+  }, [id, minWidth, collapsedWidth, context]);
 
   return (
     <section
@@ -848,11 +846,9 @@ interface ResizableSeparatorProps {
   /** 0-based among the separators: separator i sits between panels i and i + 1 */
   index: number;
   className?: string;
-  /** Name the panel it resizes */
-  'aria-label'?: string;
 }
 
-export function ResizableSeparator({ index, className, 'aria-label': ariaLabel }: ResizableSeparatorProps) {
+export function ResizableSeparator({ index, className }: ResizableSeparatorProps) {
   const { t } = useTranslation();
   const context = useContext(PanelGroupContext);
   const separatorRef = useRef<HTMLDivElement>(null);
@@ -886,7 +882,7 @@ export function ResizableSeparator({ index, className, 'aria-label': ariaLabel }
       ref={separatorRef}
       // biome-ignore lint/a11y/useAriaPropsForRole: the group writes aria-valuenow once panels register (updateSeparatorAria)
       role="separator"
-      aria-label={ariaLabel ?? t('c:resize_panels')}
+      aria-label={t('c:resize_panels')}
       // The bar stands upright between two side-by-side panels and moves left and right
       aria-orientation="vertical"
       tabIndex={0}

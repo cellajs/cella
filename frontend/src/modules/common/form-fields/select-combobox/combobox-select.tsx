@@ -4,7 +4,6 @@ import type { FieldValues } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { TKey } from '~/lib/i18n-locales';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
-import { InputTriggerButton } from '~/modules/common/form-fields/input-trigger-button';
 import type { BaseFormFieldProps } from '~/modules/common/form-fields/types';
 import {
   Combobox,
@@ -44,13 +43,11 @@ export interface ComboboxSelectProps<TOption extends ComboboxOption = ComboboxOp
   renderOption?: (option: TOption) => ReactNode;
   clearable?: boolean;
   disabled?: boolean;
-  searchableTrigger?: boolean;
-  placeholders?: { trigger?: TKey; search?: TKey; notFound?: TKey; resource?: TKey };
+  placeholders?: { trigger?: TKey; notFound?: TKey; resource?: TKey };
 }
 
 const defaultPlaceholders = {
   trigger: 'c:select',
-  search: 'c:placeholder.search',
   notFound: 'c:no_resource_found',
   resource: 'c:item',
 } satisfies ComboboxSelectProps['placeholders'];
@@ -65,7 +62,6 @@ export function ComboboxSelect<TOption extends ComboboxOption>({
   renderOption,
   clearable = false,
   disabled = false,
-  searchableTrigger,
   placeholders: passedPlaceholders,
 }: ComboboxSelectProps<TOption>) {
   const { t } = useTranslation();
@@ -118,33 +114,16 @@ export function ComboboxSelect<TOption extends ComboboxOption>({
       onOpenChange={setOpen}
       disabled={disabled}
     >
-      {searchableTrigger ? (
-        <ComboboxInput
-          placeholder={triggerText}
-          showClear={clearable && !!selectedOption}
-          detail={showPicked && selectedOption.detail}
-          disabled={disabled}
-          className="w-full"
-        >
-          {showPicked && selectedOption.icon && <InputGroupAddon>{selectedOption.icon}</InputGroupAddon>}
-        </ComboboxInput>
-      ) : (
-        <ComboboxPrimitive.Trigger
-          data-slot="combobox-trigger"
-          render={<InputTriggerButton aria-haspopup="listbox" className="w-full truncate" disabled={disabled} />}
-        >
-          {selectedOption ? (
-            <div className="flex items-center gap-2 truncate">
-              {selectedOption.icon}
-              <span className="truncate">{selectedOption.label}</span>
-            </div>
-          ) : (
-            <span className="text-muted-foreground truncate">{triggerText}</span>
-          )}
-        </ComboboxPrimitive.Trigger>
-      )}
+      <ComboboxInput
+        placeholder={triggerText}
+        showClear={clearable && !!selectedOption}
+        detail={showPicked && selectedOption.detail}
+        disabled={disabled}
+        className="w-full"
+      >
+        {showPicked && selectedOption.icon && <InputGroupAddon>{selectedOption.icon}</InputGroupAddon>}
+      </ComboboxInput>
       <ComboboxContent>
-        {!searchableTrigger && <ComboboxInput placeholder={t(placeholders.search)} showTrigger={false} />}
         <ComboboxList>
           {groups
             ? (group: OptionGroup<TOption>, index: number) => (
@@ -168,7 +147,7 @@ export function ComboboxSelect<TOption extends ComboboxOption>({
 
 interface ComboboxFormFieldProps<TFieldValues extends FieldValues, TOption extends ComboboxOption>
   extends Pick<BaseFormFieldProps<TFieldValues>, 'control' | 'name' | 'disabled'>,
-    Omit<ComboboxSelectProps<TOption>, 'value' | 'onChange' | 'disabled' | 'searchableTrigger'> {
+    Omit<ComboboxSelectProps<TOption>, 'value' | 'onChange' | 'disabled'> {
   /** Without a label, the field renders an empty `FormLabel`. */
   label?: string;
   required?: boolean;
@@ -200,7 +179,6 @@ export function ComboboxFormField<TFieldValues extends FieldValues, TOption exte
               onSelect?.(nextValue);
             }}
             disabled={disabled}
-            searchableTrigger
           />
           <FormMessage />
         </FormItem>

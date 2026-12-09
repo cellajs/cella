@@ -7,7 +7,6 @@ import { bodyCellFocusRing, cn, createCellEvent, getCellClassname, getCellStyle,
 function Cell<R, SR>({
   column,
   isCellSelected,
-  isDraggedOver,
   row,
   rowIdx,
   className,

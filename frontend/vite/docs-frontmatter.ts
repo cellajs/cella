@@ -139,11 +139,6 @@ export function extractStructure(source: string, { stripLeadingH1 = false } = {}
   return { headings, sections };
 }
 
-/** Extracts headings with the ids rehype-slug assigns to the same markdown. */
-export function extractHeadings(source: string, opts: { stripLeadingH1?: boolean } = {}): DocHeading[] {
-  return extractStructure(source, opts).headings;
-}
-
 function parseFrontmatter(source: string): unknown {
   const match = FRONTMATTER_BLOCK.exec(source);
   return match ? parse(match[1]) : {};

@@ -55,7 +55,6 @@ interface ViewMenuProps<TRow extends object> {
   setColumns?: Dispatch<SetStateAction<ColumnOrColumnGroup<TRow>[]>>;
   /** A CSV export shows only with `columns`, which name what it writes. */
   export?: ViewMenuExport<TRow>;
-  className?: string;
   /** App rows after the built-in sections, made of dropdowner items like `DropdownToggleItem`. */
   children?: ReactNode;
 }
@@ -68,7 +67,7 @@ function isShownAt<TRow>(column: ColumnOrColumnGroup<TRow>, bp: number) {
 }
 
 /** One dropdowner menu: a popup from `sm` up and a drawer below. */
-export function ViewMenu<TRow extends object>({ sort, columns, setColumns, export: exportOptions, className, children }: ViewMenuProps<TRow>) {
+export function ViewMenu<TRow extends object>({ sort, columns, setColumns, export: exportOptions, children }: ViewMenuProps<TRow>) {
   const { t } = useTranslation();
   const isOnline = useOnlineManager();
   const breakpoint = useCurrentBreakpoint();
@@ -190,7 +189,7 @@ export function ViewMenu<TRow extends object>({ sort, columns, setColumns, expor
   const open = () => dropdowner.getState().create(content, { id, triggerId: id, triggerRef, align: 'end', kind: 'menu', popupClassName: 'min-w-56' });
 
   return (
-    <TooltipButton className={className} toolTipContent={t('c:view')}>
+    <TooltipButton toolTipContent={t('c:view')}>
       <Button ref={triggerRef} variant="outline" className="data-dropdowner-active:bg-accent relative flex" onClick={open}>
         {hasHidden && <StatusDot variant="brand" pulse={false} className="absolute -top-1 -right-1 z-10" />}
         <SlidersHorizontalIcon />

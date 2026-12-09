@@ -166,9 +166,6 @@ export function FieldError({
   );
 }
 
-export type LabelDirection = 'top' | 'left';
-const LabelDirectionContext = React.createContext<LabelDirection>('top');
-
 interface FieldStateContextValue {
   invalid: boolean;
   isDirty: boolean;
@@ -180,22 +177,10 @@ const FieldStateContext = React.createContext<FieldStateContextValue>({ invalid:
 
 const useFieldState = () => React.useContext(FieldStateContext);
 
-type FormProps<TFieldValues extends FieldValues, TContext = unknown, TTransformedValues extends FieldValues = TFieldValues> = FormProviderProps<
-  TFieldValues,
-  TContext,
-  TTransformedValues
-> & { labelDirection?: LabelDirection };
-
-export function Form<TFieldValues extends FieldValues, TContext = unknown, TTransformedValues extends FieldValues = TFieldValues>({
-  children,
-  labelDirection = 'top',
-  ...props
-}: FormProps<TFieldValues, TContext, TTransformedValues>) {
-  return (
-    <FormProvider {...props}>
-      <LabelDirectionContext.Provider value={labelDirection}>{children}</LabelDirectionContext.Provider>
-    </FormProvider>
-  );
+export function Form<TFieldValues extends FieldValues, TContext = unknown, TTransformedValues extends FieldValues = TFieldValues>(
+  props: FormProviderProps<TFieldValues, TContext, TTransformedValues>,
+) {
+  return <FormProvider {...props} />;
 }
 
 export function FormField<TFieldValues extends FieldValues = FieldValues, TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>>({
@@ -223,7 +208,6 @@ export function FormField<TFieldValues extends FieldValues = FieldValues, TName 
 }
 
 export function FormItem({ className, name, ...props }: Omit<React.ComponentProps<'div'>, 'name'> & { name?: string; disabled?: boolean }) {
-  const labelDirection = React.useContext(LabelDirectionContext);
   const { invalid, isDirty, isTouched } = useFieldState();
 
   return (
@@ -234,7 +218,7 @@ export function FormItem({ className, name, ...props }: Omit<React.ComponentProp
       invalid={invalid}
       dirty={isDirty}
       touched={isTouched}
-      className={cn('flex gap-2', labelDirection === 'top' ? 'flex-col' : 'items-center', className)}
+      className={cn('flex flex-col gap-2', className)}
       {...props}
     />
   );

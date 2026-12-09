@@ -2,8 +2,10 @@ import type { UploadTemplateId } from 'shared';
 import { create } from 'zustand';
 import type { CustomUppyOptions, Plugins, UploadResults } from '~/modules/common/uploader/types';
 
-interface CommonUploadData {
+interface UploadData {
   templateId: UploadTemplateId;
+  /** Absent for a personal upload. */
+  organizationId?: string;
   plugins?: Plugins;
   restrictions?: Partial<CustomUppyOptions['restrictions']>;
   onComplete?: (results: UploadResults<UploadTemplateId>) => void | Promise<void>;
@@ -13,10 +15,6 @@ interface CommonUploadData {
   /** Replaces the description with a link that deletes the image being changed. */
   onDeleteImage?: () => void;
 }
-
-type UploadData =
-  | (CommonUploadData & { personalUpload: true; organizationId?: never })
-  | (CommonUploadData & { personalUpload: false; organizationId: string });
 
 interface UploadStoreState {
   uploadData: UploadData | null;

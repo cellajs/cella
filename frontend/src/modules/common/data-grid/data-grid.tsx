@@ -32,7 +32,6 @@ import type {
   CellRendererProps,
   ColumnOrColumnGroup,
   ColumnWidths,
-  DefaultColumnOptions,
   Maybe,
   Position,
   Renderers,
@@ -63,8 +62,8 @@ import {
 /** Matches the default row height of `DataTable`; a header over taller rows stays this tall. */
 const maxHeaderRowHeight = 52;
 
-const getHeaderRowHeight = (rowHeight: number | ((row: never) => number), headerRowHeight?: Maybe<number>) =>
-  headerRowHeight ?? Math.min(typeof rowHeight === 'number' ? rowHeight : 35, maxHeaderRowHeight);
+const getHeaderRowHeight = (rowHeight: number | ((row: never) => number)) =>
+  Math.min(typeof rowHeight === 'number' ? rowHeight : 35, maxHeaderRowHeight);
 
 interface SelectCellState extends Position {
   readonly mode: 'SELECT';
@@ -91,8 +90,6 @@ export interface DataGridProps<R, SR = unknown, K extends Key = Key> extends Sha
 
   /** In px */
   rowHeight?: Maybe<number | ((row: NoInfer<R>) => number)>;
-  /** In px */
-  headerRowHeight?: Maybe<number>;
   columnWidths?: Maybe<ColumnWidths>;
   onColumnWidthsChange?: Maybe<(columnWidths: ColumnWidths) => void>;
 
@@ -101,10 +98,8 @@ export interface DataGridProps<R, SR = unknown, K extends Key = Key> extends Sha
   onSelectedRowsChange?: Maybe<(selectedRows: Set<NoInfer<K>>) => void>;
   sortColumns?: Maybe<readonly SortColumn[]>;
   onSortColumnsChange?: Maybe<(sortColumns: SortColumn[]) => void>;
-  defaultColumnOptions?: Maybe<DefaultColumnOptions<NoInfer<R>, NoInfer<SR>>>;
 
   onCellClick?: CellMouseEventHandler<R, SR>;
-  onScroll?: Maybe<(event: React.UIEvent<HTMLDivElement>) => void>;
   /** Turns on row drag by the `rowDragHandle` column. */
   onRowReorder?: Maybe<(fromIdx: number, toIdx: number, edge: 'top' | 'bottom') => void>;
   /** Makes the middle half of each row a drop zone that reparents, for tree data. */
@@ -122,17 +117,12 @@ export interface DataGridProps<R, SR = unknown, K extends Key = Key> extends Sha
 
   /** Level-triggered near-end state, reported as false on exit and on unmount. */
   onNearEndChange?: Maybe<(nearEnd: boolean) => void>;
-  /** Rows from the end at which onNearEndChange reports true; defaults to 25% of rows, between 10 and 50 */
-  nearEndThreshold?: Maybe<number>;
 
   renderers?: Maybe<Renderers<NoInfer<R>, NoInfer<SR>>>;
-  rowClass?: Maybe<(row: NoInfer<R>, rowIdx: number) => Maybe<string>>;
   /** Makes the grid a treegrid; each row takes the attributes returned for its index. */
   treeRow?: Maybe<(rowIdx: number) => TreeRowAttributes>;
   isCompact?: Maybe<boolean>;
   hideHeader?: Maybe<boolean>;
-  'data-testid'?: Maybe<string>;
-  'data-cy'?: Maybe<string>;
 }
 
 const emptyColumnWidths: ReadonlyMap<string, number> = new Map();
@@ -160,7 +150,6 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
     rowKeyGetter,
     onRowsChange,
     rowHeight: rawRowHeight,
-    headerRowHeight: rawHeaderRowHeight,
     columnWidths: columnWidthsRaw,
     onColumnWidthsChange: onColumnWidthsChangeRaw,
     selectedRows,
@@ -168,9 +157,7 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
     onSelectedRowsChange,
     sortColumns,
     onSortColumnsChange,
-    defaultColumnOptions,
     onCellClick,
-    onScroll,
     onRowReorder,
     onRowReparent,
     canDropRow,
@@ -179,10 +166,8 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
     enableStickyHeader: rawEnableStickyHeader,
     enableDragAutoScroll: rawEnableDragAutoScroll,
     onNearEndChange,
-    nearEndThreshold: rawNearEndThreshold,
     renderers,
     className,
-    rowClass,
     treeRow,
     'aria-label': ariaLabel,
     'aria-labelledby': ariaLabelledBy,
@@ -191,12 +176,10 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
     'aria-rowcount': rawAriaRowCount,
     isCompact,
     hideHeader,
-    'data-testid': testId,
-    'data-cy': dataCy,
   } = props;
 
   const baseRowHeight = rawRowHeight ?? 35;
-  const headerRowHeight = hideHeader ? 0 : getHeaderRowHeight(baseRowHeight, rawHeaderRowHeight);
+  const headerRowHeight = hideHeader ? 0 : getHeaderRowHeight(baseRowHeight);
   const userRenderRow = renderers?.renderRow ?? defaultRenderRow;
   const userRenderCell = renderers?.renderCell ?? defaultRenderCell;
   // Latest refs keep the row-drag config stable when consumers pass non-memoized callbacks.
@@ -258,7 +241,7 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
 
   const { gridRef, viewportHeight, scrollTop, measured } = useGridDimensions(undefined, enableVirtualization);
 
-  const { columns, templateColumns } = useCalculatedColumns({ rawColumns, defaultColumnOptions, getColumnWidth, currentBreakpoint, activeModes });
+  const { columns, templateColumns } = useCalculatedColumns({ rawColumns, getColumnWidth, currentBreakpoint, activeModes });
 
   // Motion-animated reorder needs every row mounted: virtualized rows unmount mid-scroll and break FLIP.
   const animateReorder = rowDragEnabled && !enableVirtualization;
@@ -499,7 +482,7 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
     if (selectedPosition.mode === 'EDIT') editCommittedRef.current = false;
   }, [selectedPosition.mode]);
 
-  useNearEnd({ totalRows: rows.length, rowOverscanEndIdx, measured, onNearEndChange, threshold: rawNearEndThreshold });
+  useNearEnd({ totalRows: rows.length, rowOverscanEndIdx, measured, onNearEndChange });
 
   function handleCellCopy(event: React.ClipboardEvent<HTMLDivElement>) {
     if (!selectedCellIsWithinViewportBounds) return;
@@ -671,7 +654,6 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
           isRowSelectionDisabled: isRowSelectionDisabled?.(row) ?? false,
           isRowSelected,
           onCellClick: onCellClickLatest,
-          rowClass,
           animateReorder,
           gridRowStart,
           // Not the measured height: a cell sized from `--rdg-row-height` would hold the row at its tallest
@@ -738,11 +720,8 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
       }}
       dir="ltr"
       ref={gridRef}
-      onScroll={onScroll ?? undefined}
       onKeyDown={handleKeyDown}
       onCopy={handleCellCopy}
-      data-testid={testId}
-      data-cy={dataCy}
       data-is-compact={isCompact || undefined}
       data-tiled={(activeModes.mobile && columns.some((column) => column.mergedSlots != null)) || undefined}
     >

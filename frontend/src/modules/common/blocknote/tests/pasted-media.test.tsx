@@ -18,6 +18,14 @@ const uploadAttachmentFiles = vi.fn();
 vi.mock('~/modules/attachment/helpers/upload-file', () => ({ uploadAttachmentFiles: (files: File[]) => uploadAttachmentFiles(files) }));
 const toaster = vi.hoisted(() => ({ error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() }));
 vi.mock('~/modules/common/toaster/toaster', () => ({ toaster }));
+// The paste limit the editor reads, which a test sets before it renders the editor.
+const pasteLimit = vi.hoisted(() => ({ lines: 2 }));
+vi.mock('~/modules/common/blocknote/helpers/pasted-text', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/common/blocknote/helpers/pasted-text')>()),
+  get pastedTextMaxLines() {
+    return pasteLimit.lines;
+  },
+}));
 const cachedAttachments: Attachment[] = [];
 vi.mock('~/modules/attachment/query', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/modules/attachment/query')>()),
@@ -71,9 +79,8 @@ afterEach(async () => {
 
 const contentApiRef = createRef<BlockNoteContentApi>();
 const renderEditor = async (maxLines = 2, collaboration?: Parameters<typeof BlockNote>[0]['collaboration']) => {
-  await act(async () =>
-    root.render(createElement(BlockNote, { id: 'doc', updateData: () => {}, media, pastedTextMaxLines: maxLines, collaboration, contentApiRef })),
-  );
+  pasteLimit.lines = maxLines;
+  await act(async () => root.render(createElement(BlockNote, { id: 'doc', updateData: () => {}, media, collaboration, contentApiRef })));
   const editor = editorIn(container);
   await act(async () => editor.setTextCursorPosition(editor.document[editor.document.length - 1], 'end'));
   return editor;
