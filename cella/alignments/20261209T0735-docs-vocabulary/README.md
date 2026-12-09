@@ -16,7 +16,7 @@ Identifiers said `worker`, `placement`, `reject` and `scope` where the docs say 
 
 ## Blast radius
 
-Every app: about 350 exported names, 45 moved files, the config key `operatorMails`, the pinned `modules.app.ts`, `health.app.ts`, `lti-context-channel.app.ts` and two renamed pinned files. Breaking on the wire: renamed fields, two auth paths, SDK operation names. `clientCacheVersion` goes up; no lens, no database change.
+Every app: about 370 exported names, 50 moved files, the config key `operatorMails`, the pinned `modules.app.ts`, `health.app.ts`, `lti-context-channel.app.ts` and two renamed pinned files. Breaking on the wire: renamed fields, two auth paths, SDK operation names. `clientCacheVersion` goes up; no lens, no database change.
 
 ## Run
 

@@ -24,11 +24,11 @@ No script: manual.
 
 ## Manual steps
 
-1. In the app's config files, `enabledAuthStrategies` becomes `enabledAuthMethods`; a `tokenKinds` override names `mfa-challenge` for `confirm-mfa`.
+1. A `tokenKinds` override in the app's config files names `mfa-challenge` for `confirm-mfa`.
 2. A module's `securityEvents` declaration says `kind:` for `category:`.
 3. Code that compares an actor's or an `ActorRef`'s kind with `'service'` takes `'service_account'`; an OAuth client kind `'service'` stays.
 4. Code, tests and locale overrides that name `confirm-mfa`, `confirm-mfa_expired` or `confirm-mfa_not_found` take `mfa-challenge`.
-5. Rename `AuthStrategy` to `AuthMethod`, `isStrategyEnabled` to `isAuthMethodEnabled`, `authStrategy` to `authMethod`, `verifiedAt` to `provenAt`, `mailedAt` to `emailedAt`, and imports of `auth/core/strategies` and `auth/*-strategy` to `auth-methods` and `*-method`.
+5. The codemod of `20261209T0735-docs-vocabulary` renames the exports, files and the config key `enabledAuthStrategies`. Where app code reads the template's columns, rename `verifiedAt`, `lastVerifiedAt` and `lastVerifiedVia` to `provenAt`, `lastProvenAt` and `lastProvenVia`, and `mailedAt` to `emailedAt`: the codemod leaves them, since an app table may hold its own.
 6. A route's `xEnabledBy: { strategy }` and `requireSwitchOn({ strategy })` say `authMethod`, and so does an error's meta `strategy`; `forbidden_strategy` is `forbidden_auth_method`.
 7. Code that reads a bundle reads `channel`, a volume's `status`, the status `pending`, and the refusal `bundle_status` with `reason`; locale overrides of `export.status.draft` and `export.scope` take `export.status.pending` and `export.channel`.
 8. Raw SQL of the app's own that names a renamed column takes the new name.
