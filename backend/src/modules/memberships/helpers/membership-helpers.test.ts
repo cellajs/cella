@@ -1,14 +1,6 @@
 import { type Binding, createEntityHierarchy, hierarchy, mayAssignRole } from 'shared';
 import { getAllDecisions } from 'shared/testing/policies';
-import {
-  configureWidePermissions,
-  makeWideHierarchy,
-  type WideRole,
-  wideBinding,
-  wideOverrides,
-  wideRoles,
-  wideRow,
-} from 'shared/testing/wide-fixture';
+import { configureWidePermissions, makeWideHierarchy, type WideRole, wideBinding, wideRoles, wideRow } from 'shared/testing/wide-fixture';
 import { describe, expect, it } from 'vitest';
 import { membershipsBroughtAlong, resolveMenuParentRole, resolveOrganizationMembershipRole } from './membership-helpers';
 
@@ -67,9 +59,9 @@ describe("must not create an organization or parent-channel role above the invit
       .filter((grant) => {
         const channelIds = grant.channelType === 'organization' ? {} : { organization: project.organizationId };
         const row = wideRow({ entityType: grant.channelType, id: grant.channelId, channelIds });
-        const options = { ...wideOverrides, hierarchy };
-        const allows = (memberships: Binding[]) => getAllDecisions(policyMatrix, memberships, row, options).can.update;
-        return !mayAssignRole(inviter, { channel: row, role: grant.role, action: 'update' }, allows, options);
+        const options = { hierarchy };
+        const allows = (bindings: Binding[]) => getAllDecisions(policyMatrix, { bindings }, row, options).can.update;
+        return !mayAssignRole({ bindings: inviter }, { channel: row, role: grant.role, action: 'update' }, allows, options);
       })
       .map(({ channelType }) => channelType);
 
@@ -96,7 +88,7 @@ describe('must not hand out the default role through the least role every invite
   const row = wideRow({ entityType: 'organization', id: 'org-1', channelIds: {} });
   const noAncestorGrant = () => false;
   const mayGrant = (role: WideRole, inviterRole: WideRole) =>
-    mayAssignRole([wideBinding('organization', 'org-1', inviterRole)], { channel: row, role, action: 'update' }, noAncestorGrant, {
+    mayAssignRole({ bindings: [wideBinding('organization', 'org-1', inviterRole)] }, { channel: row, role, action: 'update' }, noAncestorGrant, {
       hierarchy: startsAtMember,
     });
 

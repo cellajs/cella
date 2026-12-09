@@ -5,8 +5,9 @@ import { allActionsDenied, createActionRecord } from '../action-records.ts';
 import { boundHostIdOf } from '../bound-rows.ts';
 import { type ConditionActor, conditionRowOf, isRowCondition, matchesRowCondition, type RowConditionName } from '../row-conditions.ts';
 import type { EntityActionPermissions, PolicyMatrix } from '../types.ts';
-import { type HierarchyOverrides, resolveHierarchy } from './resolve-hierarchy.ts';
-import type { Binding, PermissionCheckOptions, PermissionDecision, RowToCheck } from './types.ts';
+import type { VisitorViews } from '../visitor-views.ts';
+import { type HierarchyOverrides, type ResolvedHierarchy, resolveHierarchy } from './resolve-hierarchy.ts';
+import type { Binding, EngineAccess, PermissionCheckOptions, PermissionDecision, RowToCheck } from './types.ts';
 import { validateBinding, validateRowToCheck } from './validation.ts';
 
 /** One role's bindings on one channel type: the ids of the channels it is held in. */
@@ -67,14 +68,13 @@ const channelIdAt = (row: RowToCheck, channelType: ChannelEntityType): string | 
 };
 
 /**
- * A narrowed select must not read as published, but a `served` row without `publishedAt` does.
- * @throws Error when a drafting type's row has `fields` but no `publishedAt`, and is not `served`.
+ * A narrowed select must not read as published.
+ * @throws Error when a drafting type's row has `fields` but no `publishedAt`.
  */
 const isDraftRow = (row: RowToCheck, hierarchy: EntityHierarchy): boolean => {
   if (!row.fields || !hierarchy.canDraft(row.entityType)) return false;
   const { publishedAt } = row.fields;
   if (publishedAt === undefined) {
-    if (row.served) return false;
     throw new Error(`[Permission] A ${row.entityType} row without publishedAt: its type declares drafts, so every check selects it.`);
   }
   return publishedAt === null;
@@ -151,10 +151,10 @@ const decide = <T extends Binding>(
   grants: GrantsByAction,
   row: RowToCheck,
   channels: readonly ChannelEntityType[],
-  hierarchy: EntityHierarchy,
-  options: PermissionCheckOptions,
+  { actorId, shareCode }: EngineAccess<T>,
+  { hierarchy, productBindings }: ResolvedHierarchy,
+  visitorViews: VisitorViews | undefined,
 ): PermissionDecision<T> => {
-  const { actorId, visitorViews, shareCode } = options;
   const primaryChannel = channels[0];
   if (primaryChannel === undefined) throw new Error(`[Permission] ${row.entityType} has no channel to check`);
 
@@ -162,7 +162,7 @@ const decide = <T extends Binding>(
   const binding = (primaryChannelId && index.byChannel.get(`${primaryChannel}:${primaryChannelId}`)?.[0]) || null;
 
   // A bound row reads where its host row reads, which this row cannot tell: refused here.
-  if (boundHostIdOf(row, options.productBindings) !== null) return { can: { ...allActionsDenied }, membership: binding };
+  if (boundHostIdOf(row, productBindings) !== null) return { can: { ...allActionsDenied }, membership: binding };
   if (hidesProductDraft(row, actorId, hierarchy)) return { can: { ...allActionsDenied }, membership: binding };
 
   const conditionRow = conditionRowOf(row);
@@ -185,13 +185,6 @@ const decide = <T extends Binding>(
   }
   return { can, membership: binding };
 };
-
-/** One actor's inputs to a decision; a visitor holds no bindings and no `actorId`. */
-export interface EngineAccess<T extends Binding = Binding> {
-  bindings: T[];
-  actorId?: string;
-  shareCode?: string;
-}
 
 /** A binding that names its organization. */
 export type OrganizationBinding = Binding & { organizationId: string };
@@ -249,19 +242,19 @@ export const readsWholeChannel = (grants: readonly Grant[], idAt: Partial<Record
 /** For an array of rows, the `Map` is keyed by row id, or `_idx:<position>` for a row without one. */
 export function getAllDecisions<T extends Binding>(
   policies: PolicyMatrix,
-  bindings: T[],
+  access: EngineAccess<T>,
   rows: RowToCheck,
   options?: PermissionCheckOptions,
 ): PermissionDecision<T>;
 export function getAllDecisions<T extends Binding>(
   policies: PolicyMatrix,
-  bindings: T[],
+  access: EngineAccess<T>,
   rows: RowToCheck[],
   options?: PermissionCheckOptions,
 ): Map<string, PermissionDecision<T>>;
 export function getAllDecisions<T extends Binding>(
   policies: PolicyMatrix,
-  bindings: T[],
+  access: EngineAccess<T>,
   rows: RowToCheck | RowToCheck[],
   options?: PermissionCheckOptions,
 ): PermissionDecision<T> | Map<string, PermissionDecision<T>> {
@@ -270,13 +263,13 @@ export function getAllDecisions<T extends Binding>(
   // An empty batch decides nothing and validates no binding.
   if (list.length === 0) return results;
 
-  const { hierarchy, orderedChannels } = resolveHierarchy(options);
+  const resolvedHierarchy = resolveHierarchy(options);
+  const { hierarchy, orderedChannels } = resolvedHierarchy;
   list.forEach((row, i) => {
     validateRowToCheck(row, i, hierarchy);
   });
 
-  const index = getBindingIndex(bindings);
-  const engineOptions = options ?? {};
+  const index = getBindingIndex(access.bindings);
 
   const perEntityType = new Map<EntityType, { grants: GrantsByAction; channels: ChannelEntityType[] }>();
   const decideOne = (row: RowToCheck): PermissionDecision<T> => {
@@ -287,7 +280,7 @@ export function getAllDecisions<T extends Binding>(
       resolved = { grants: grantsFrom(policyIndex, index.byRole.values(), row.entityType, channels, hierarchy), channels };
       perEntityType.set(row.entityType, resolved);
     }
-    return decide(index, resolved.grants, row, resolved.channels, hierarchy, engineOptions);
+    return decide(index, resolved.grants, row, resolved.channels, access, resolvedHierarchy, options?.visitorViews);
   };
 
   if (!Array.isArray(rows)) return decideOne(rows);
@@ -308,20 +301,21 @@ export const getDecisionsForAccesses = <T extends Binding>(
   row: RowToCheck,
   options?: PermissionCheckOptions,
 ): Record<EntityActionType, boolean>[] => {
-  const { hierarchy, orderedChannels } = resolveHierarchy(options);
+  const resolvedHierarchy = resolveHierarchy(options);
+  const { hierarchy, orderedChannels } = resolvedHierarchy;
   validateRowToCheck(row, undefined, hierarchy);
 
   const channels = orderedChannels(row.entityType);
   const policyIndex = buildPolicyIndex(policies, row.entityType);
 
-  return accesses.map(({ bindings, actorId, shareCode }) => {
+  return accesses.map((access) => {
     let index: BindingIndex<T>;
     try {
-      index = getBindingIndex(bindings);
+      index = getBindingIndex(access.bindings);
     } catch {
       return allActionsDenied;
     }
     const grants = grantsFrom(policyIndex, index.byRole.values(), row.entityType, channels, hierarchy);
-    return decide(index, grants, row, channels, hierarchy, { ...options, actorId, shareCode }).can;
+    return decide(index, grants, row, channels, access, resolvedHierarchy, options?.visitorViews).can;
   });
 };

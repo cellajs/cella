@@ -1,5 +1,5 @@
 import { resolveHierarchy } from './resolve-hierarchy.ts';
-import type { Binding, PermissionCheckOptions, RowToCheck } from './types.ts';
+import type { Binding, EngineAccess, PermissionCheckOptions, RowToCheck } from './types.ts';
 
 /** A role handed out on a channel: `update` gives it, `delete` removes a member who holds it. */
 export interface RoleAssignment {
@@ -14,7 +14,7 @@ export interface RoleAssignment {
  * @param allows - The engine's decision: whether a subset of the actor's bindings allows the action on the channel.
  */
 export const mayAssignRole = <T extends Binding>(
-  bindings: T[],
+  { bindings }: EngineAccess<T>,
   { channel: row, role }: RoleAssignment,
   allows: (bindings: T[]) => boolean,
   options: PermissionCheckOptions = {},

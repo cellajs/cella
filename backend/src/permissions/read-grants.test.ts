@@ -183,7 +183,7 @@ const rowToCheckOf = (row: ParityRow): RowToCheck => ({
 const engineReadableIds = (scenario: Scenario): Set<string> => {
   const readable = new Set<string>();
   for (const row of parityRows) {
-    const { can } = getAllDecisions(scenario.policies, scenario.memberships, rowToCheckOf(row), { actorId: scenario.userId });
+    const { can } = getAllDecisions(scenario.policies, { bindings: scenario.memberships, actorId: scenario.userId }, rowToCheckOf(row));
     if (can.read) readable.add(row.id);
   }
   return readable;
@@ -347,10 +347,8 @@ const deepRowToCheckOf = (row: DeepParityRow, entityType: ProductEntityType | 'u
 const deepEngineReadableIds = (scenario: DeepScenario, deepHierarchy: EntityHierarchy): Set<string> => {
   const readable = new Set<string>();
   for (const row of deepRows) {
-    const { can } = getAllDecisions(scenario.policies, scenario.memberships, deepRowToCheckOf(row, scenario.entityType), {
-      actorId: scenario.userId,
-      hierarchy: deepHierarchy,
-    });
+    const access = { bindings: scenario.memberships, actorId: scenario.userId };
+    const { can } = getAllDecisions(scenario.policies, access, deepRowToCheckOf(row, scenario.entityType), { hierarchy: deepHierarchy });
     if (can.read) readable.add(row.id);
   }
   return readable;

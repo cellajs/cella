@@ -37,18 +37,18 @@ const file = (row: Record<string, unknown> = { bundleId: 'b1' }, createdBy = 'pl
 
 describe('a bound row asked about directly', () => {
   it('is refused for every role, and for row data without the host column or with no id in it', () => {
+    const options = { productBindings: bindings };
     for (const asked of [author, otherAdmin, plainMember]) {
-      const options = { productBindings: bindings, actorId: asked.actorId };
-      expect(getAllDecisions(policyMatrix, asked.bindings, file(), options).can.read).toBe(false);
-      expect(getAllDecisions(policyMatrix, asked.bindings, file({}), options).can.read).toBe(false);
-      expect(getAllDecisions(policyMatrix, asked.bindings, file({ bundleId: 42 }), options).can.read).toBe(false);
+      expect(getAllDecisions(policyMatrix, asked, file(), options).can.read).toBe(false);
+      expect(getAllDecisions(policyMatrix, asked, file({}), options).can.read).toBe(false);
+      expect(getAllDecisions(policyMatrix, asked, file({ bundleId: 42 }), options).can.read).toBe(false);
     }
   });
 
   it('is not one when it names no host, or when the row is not written yet', () => {
-    const options = { productBindings: bindings, actorId: 'author' };
-    expect(getAllDecisions(policyMatrix, author.bindings, file({ bundleId: null }), options).can.read).toBe(true);
-    expect(getAllDecisions(policyMatrix, author.bindings, { entityType: 'attachment', channelIds }, options).can.create).toBe(true);
+    const options = { productBindings: bindings };
+    expect(getAllDecisions(policyMatrix, author, file({ bundleId: null }), options).can.read).toBe(true);
+    expect(getAllDecisions(policyMatrix, author, { entityType: 'attachment', channelIds }, options).can.create).toBe(true);
   });
 });
 
