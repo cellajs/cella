@@ -23,6 +23,10 @@ a self-join and an LTI launch. `menuParentType` in `shared` names the parent typ
 An app whose menu nests a channel whose rows carry the parent's id column. raak: nothing, its project rows carry no
 `workspaceId`. projectcampus: sections. The `InviteOutcome` enum grows, so `clientCacheVersion` rose. No database change.
 
+The rule also holds the other way: a membership in the parent that ends, by an admin's removal, a leave or an LTI
+roster sync, ends its holder's memberships nested under it in the same transaction (`deleteNestedMemberships`). A
+projectcampus member who leaves a course now leaves its sections too; projectcampus has no removal logic of its own to drop.
+
 ## Run
 
 No script: manual.

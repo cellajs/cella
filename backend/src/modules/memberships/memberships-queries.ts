@@ -1,7 +1,7 @@
 import type { z } from '@hono/zod-openapi';
-import { and, count, eq, exists, inArray, lte, ne, notExists, or, type SQL, sql } from 'drizzle-orm';
+import { and, count, eq, exists, getColumns, inArray, lte, ne, notExists, or, type SQL, sql } from 'drizzle-orm';
 import { type AnyPgColumn, alias } from 'drizzle-orm/pg-core';
-import type { Access, ChannelEntityType, EntityRole } from 'shared';
+import { type Access, appConfig, type ChannelEntityType, type EntityRole, menuNestedTypes } from 'shared';
 import type { ActorBinding, DbContext, OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { keepOrganizationAdminConstraint } from '#/db/membership-rules';
@@ -146,8 +146,42 @@ export const clearBroughtAlong = async (ctx: DbContext, { userIds, channelId, by
   );
 };
 
+const removedColumns = {
+  id: membershipsTable.id,
+  userId: membershipsTable.userId,
+  channelType: membershipsTable.channelType,
+  channelId: membershipsTable.channelId,
+};
+
 /**
- * Deletes memberships of the request's organization by id; an organization one removes its user's memberships below.
+ * Deletes each user's memberships in the channels `menuStructure` nests under a parent they lost: the rows of a nested
+ * type that carry the parent's id. Run in the transaction that deleted the parent's, so both commit together.
+ * @param lost - Memberships just deleted; one of a type nothing nests under needs nothing.
+ * @returns The memberships it deleted.
+ */
+export const deleteNestedMemberships = async (
+  ctx: DbContext,
+  { lost }: { lost: { userId: string; channelType: ChannelEntityType; channelId: string }[] },
+) => {
+  const columns = getColumns(membershipsTable);
+  const nested = lost.flatMap(({ userId, channelType, channelId }) => {
+    const nestedTypes = menuNestedTypes(channelType);
+    if (!nestedTypes.length) return [];
+    const parentId = columns[appConfig.entityIdColumnKeys[channelType]];
+    return [and(eq(membershipsTable.userId, userId), inArray(membershipsTable.channelType, nestedTypes), eq(parentId, channelId))];
+  });
+  if (!nested.length) return [];
+  return writeTransaction(ctx, (txCtx) =>
+    txCtx.var.db
+      .delete(membershipsTable)
+      .where(or(...nested))
+      .returning(removedColumns),
+  );
+};
+
+/**
+ * Deletes memberships of the request's organization by id; an organization one removes its user's memberships below,
+ * and a menu parent's those nested under it (`deleteNestedMemberships`).
  * @returns Every membership it deleted, those below included.
  * @throws AppError 409 `write_conflict` when a row named with its role has gone or holds another: nothing is deleted.
  */
@@ -171,17 +205,13 @@ export const deleteMembershipsByIds = async (
     const deleted = await db
       .delete(membershipsTable)
       .where(and(ofOrganization, or(named, inArray(membershipsTable.userId, leaving))))
-      .returning({
-        id: membershipsTable.id,
-        userId: membershipsTable.userId,
-        channelType: membershipsTable.channelType,
-        channelId: membershipsTable.channelId,
-      });
+      .returning(removedColumns);
     const changed = rows.filter((row) => row.checkedRole !== undefined && !deleted.some((gone) => gone.id === row.id));
     if (changed.length)
       throw new AppError(409, 'write_conflict', 'warn', { entityType: 'user', meta: { memberships: changed.map((row) => row.id) } });
+    // The parent's row covers the nested channels' open invitations: they carry its id.
     await deleteOpenInvitationsOfRemoved({ var: { db } }, { removed: deleted });
-    return deleted;
+    return [...deleted, ...(await deleteNestedMemberships({ var: { db } }, { lost: deleted }))];
   });
 };
 

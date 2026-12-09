@@ -8,3 +8,7 @@ export const menuParentType = (channelType: string): ChannelEntityType | null =>
   const parentType = menuSections.find((section) => section.nestedType === channelType)?.entityType;
   return parentType && parentType !== 'organization' ? parentType : null;
 };
+
+/** The channel types whose `menuParentType` is `channelType`: a membership in the parent ends theirs under it. */
+export const menuNestedTypes = (channelType: string): ChannelEntityType[] =>
+  menuSections.flatMap(({ nestedType }) => (nestedType && menuParentType(nestedType) === channelType ? [nestedType] : []));

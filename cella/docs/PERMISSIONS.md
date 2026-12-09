@@ -163,7 +163,7 @@ A membership is written through a path its channel's managers allow, such as an 
 
 Such a row is marked `broughtAlong`, and ends after the commit that ends its holder's last membership below it, a channel's delete included. A membership given directly never ends this way, whatever its role.
 
-A channel the menu nests under another takes only members of that parent, when its row names the parent. Invite a person to the parent first. Every way in refuses anyone else: an add, an accepted invitation, a channel's creation for its creator, a self-join and an LTI launch. An invite leaves such an address out and emails it nothing.
+A channel the menu nests under another takes only members of that parent, when its row names the parent. Invite a person to the parent first. Every way in refuses anyone else: an add, an accepted invitation, a channel's creation for its creator, a self-join and an LTI launch. An invite leaves such an address out and emails it nothing. Leaving the parent, or a removal from it, ends the memberships nested under it in the same commit.
 
 A role change, an invitation of its holder to its channel and a launch from its channel's own LTI context make a marked row direct. A marked organization row that is the organization's last admin stays when it would end, and loses its mark.
 

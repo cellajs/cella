@@ -1,11 +1,12 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import type { ChannelEntityType } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import type { MembershipChannel } from '#/lib/module';
+import { deleteMyMembership } from '#/modules/me/me-queries';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
-import { findMembershipsByUserIds } from '#/modules/memberships/memberships-queries';
+import { deleteMembershipsByIds, findMembershipsByUserIds } from '#/modules/memberships/memberships-queries';
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
 import { planInvites } from '#/modules/memberships/operations/plan-invites';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
@@ -18,15 +19,27 @@ import { clearSecurityTestData } from './helpers';
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 // The template's menu nests no channel: this fixture nests a section under a course, as an app's `menuStructure` does.
-vi.mock('shared', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('shared')>()),
-  menuParentType: (channelType: string) => (channelType === 'section' ? 'course' : null),
-}));
+vi.mock('shared', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('shared')>();
+  return {
+    ...actual,
+    menuParentType: (channelType: string) => (channelType === 'section' ? 'course' : null),
+    menuNestedTypes: (channelType: string) => (channelType === 'course' ? ['section'] : []),
+    appConfig: { ...actual.appConfig, entityIdColumnKeys: { ...actual.appConfig.entityIdColumnKeys, course: 'courseId' } },
+  };
+});
+
+// Membership and invitation rows carry their course's id, as an app's do: `beforeAll` adds the column.
+vi.mock('#/db/utils/channel-relation-columns', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('#/db/utils/channel-relation-columns')>();
+  const { uuid } = await import('drizzle-orm/pg-core');
+  return { ...actual, membershipChannelColumns: () => ({ ...actual.membershipChannelColumns(), courseId: uuid() }) };
+});
 
 /**
  * A person enters a nested channel only as a member of its menu parent. Whoever manages the section reaches no section
  * membership for someone outside the course: not by an add, an accepted invitation, a creation or a launch, which all
- * insert through `insertMemberships`, and the invite plan mails them nothing.
+ * insert through `insertMemberships`, and the invite plan mails them nothing. Losing the course ends the section too.
  */
 describe('a nested channel takes only members of its menu parent', () => {
   let org: OrganizationModel;
@@ -34,13 +47,15 @@ describe('a nested channel takes only members of its menu parent', () => {
   const courseId = generateId();
   let section: MembershipChannel;
 
-  // The template declares no course or section type: the `channel_id` check is off until the rows are gone.
+  // The template declares no course or section type: the `channel_id` check is off and `course_id` on until the rows are gone.
   beforeAll(async () => {
     const { rows } = await adminDb.execute<{ definition: string }>(
       sql`SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conname = 'memberships_channel_id_check'`,
     );
     channelIdCheck = rows[0].definition;
     await adminDb.execute(sql`ALTER TABLE memberships DROP CONSTRAINT memberships_channel_id_check`);
+    for (const table of ['memberships', 'invitations'])
+      await adminDb.execute(sql.raw(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS course_id uuid`));
     org = await createTestOrganization();
     // Test mock: a section row the hierarchy does not type, carrying its course's id as an app's row does.
     section = { entityType: 'section', id: generateId(), organizationId: org.id, tenantId: org.tenantId, courseId } as unknown as MembershipChannel;
@@ -49,16 +64,21 @@ describe('a nested channel takes only members of its menu parent', () => {
   afterAll(async () => {
     await clearSecurityTestData();
     await adminDb.execute(sql.raw(`ALTER TABLE memberships ADD CONSTRAINT memberships_channel_id_check ${channelIdCheck}`));
+    for (const table of ['memberships', 'invitations']) await adminDb.execute(sql.raw(`ALTER TABLE ${table} DROP COLUMN IF EXISTS course_id`));
   });
 
   const orgMember = async (name: string, role = memberRole) =>
     createOrganizationAdminUser(`menu-parent-${name}-${generateId()}@example.com`, org.id, role, org.tenantId);
 
-  const joinCourse = (userId: string) =>
-    db.execute(sql`
-      INSERT INTO memberships (id, tenant_id, organization_id, user_id, channel_type, channel_id, role, display_order, created_by)
-      VALUES (${generateId()}, ${org.tenantId}, ${org.id}, ${userId}, 'course', ${courseId}, ${memberRole}, 2, ${userId})
+  const join = async (userId: string, channelType: 'course' | 'section', channelId: string) => {
+    const id = generateId();
+    await db.execute(sql`
+      INSERT INTO memberships (id, tenant_id, organization_id, user_id, channel_type, channel_id, course_id, role, display_order, created_by)
+      VALUES (${id}, ${org.tenantId}, ${org.id}, ${userId}, ${channelType}, ${channelId}, ${courseId}, ${memberRole}, 2, ${userId})
     `);
+    return id;
+  };
+  const joinCourse = (userId: string) => join(userId, 'course', courseId);
 
   const insertInSection = (userIds: string[]) =>
     db.transaction((tx) =>
@@ -104,5 +124,27 @@ describe('a nested channel takes only members of its menu parent', () => {
         { email: insider.email, outcome: held ? 'invite' : 'add' },
       ]);
     }
+  });
+
+  it('ends the section membership with the course membership, whether an admin removes it or its holder leaves', async () => {
+    const nestedMember = async (name: string) => {
+      const { id: userId } = await orgMember(name);
+      return { userId, course: await joinCourse(userId), section: await join(userId, 'section', section.id) };
+    };
+    const heldBelowOrganization = (userId: string) =>
+      db
+        .select({ id: membershipsTable.id })
+        .from(membershipsTable)
+        .where(and(eq(membershipsTable.userId, userId), ne(membershipsTable.channelType, 'organization')));
+
+    const removed = await nestedMember('removed');
+    const ended = await deleteMembershipsByIds({ var: { db, organizationId: org.id } }, { rows: [{ id: removed.course }] });
+    // Every ended row reaches `afterMembershipsRemoved`: the section's stops streaming with the course's.
+    expect(ended.map(({ id }) => id).sort()).toEqual([removed.course, removed.section].sort());
+    expect(await heldBelowOrganization(removed.userId)).toEqual([]);
+
+    const leaver = await nestedMember('leaver');
+    await deleteMyMembership({ var: { db } }, { userId: leaver.userId, channelType: 'course' as ChannelEntityType, channelId: courseId });
+    expect(await heldBelowOrganization(leaver.userId)).toEqual([]);
   });
 });

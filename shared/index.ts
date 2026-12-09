@@ -32,7 +32,7 @@ export type {
 } from './src/config-builder/types.ts';
 export { tenantKindValues } from './src/config-builder/types.ts';
 export { nonEmpty, recordFromKeys, typedEntries } from './src/config-builder/utils.ts';
-export { menuParentType } from './src/menu-parent.ts';
+export { menuNestedTypes, menuParentType } from './src/menu-parent.ts';
 export type {
   AncestorChannelIds,
   Binding,
