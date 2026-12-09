@@ -25,8 +25,9 @@ import type {
   BundleSection,
   BundleSectionContext,
   BundleSectionTable,
-  ChannelBundleProgress,
   ChannelBundleScope,
+  ExportEntriesOptions,
+  ExportLevel,
 } from '~/modules/bundle/types';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { getEntityRangeFetch } from '~/query/lists/entity-query-registry';
@@ -34,10 +35,6 @@ import { readRequest } from '~/query/lists/read-whole-list';
 import type { RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
 import type { ChannelListQuery, ListPage, PageParam } from '~/query/types';
-
-type ChannelBundleOptions = Pick<RowsBundleOptions, 'includeFiles' | 'includeDocuments' | 'signal'> & {
-  onProgress?: (progress: ChannelBundleProgress) => void;
-};
 
 type ManifestPerson = BundleManifest['people'][number];
 
@@ -185,7 +182,7 @@ async function readAttachmentRows({ tenantId, organizationId }: ChannelBundleSco
 /** Yields the JSON Lines, documents and files of the scope's channels and readable product types. */
 export async function* channelBundleEntries(
   scope: ChannelBundleScope,
-  { includeFiles = true, includeDocuments = true, signal = new AbortController().signal, onProgress }: ChannelBundleOptions = {},
+  { level, signal, onProgress }: ExportEntriesOptions,
 ): AsyncGenerator<BundleEntry, BundleManifestContent> {
   const createdAt = new Date().toISOString();
   const { tenantId, organizationId } = scope;
@@ -206,16 +203,16 @@ export async function* channelBundleEntries(
       const rows = await readAllRows(
         entityType,
         { tenantId, organizationId, channelId },
-        { signal, onProgress: (rows) => onProgress?.({ entityType, rows }) },
+        { signal, onProgress: (rows) => onProgress({ entityType, rows }) },
       );
       rowsByType.set(entityType, rows);
     } catch (error) {
       if (!isForbidden(error)) throw error;
       typesLeftOut.push({ entityType, reason: 'forbidden' });
-      onProgress?.({ entityType, rows: 0 });
+      onProgress({ entityType, rows: 0 });
     }
   }
-  return yield* rowsBundleEntries(scope, rowsByType, { createdAt, typesLeftOut, includeFiles, includeDocuments, signal });
+  return yield* rowsBundleEntries(scope, rowsByType, { createdAt, typesLeftOut, level, signal });
 }
 
 interface RowsBundleOptions {
@@ -223,13 +220,11 @@ interface RowsBundleOptions {
   channels?: BundleManifestChannel[];
   /** Product types the caller left out of `rowsByType`, and why. */
   typesLeftOut?: BundleManifestContent['typesLeftOut'];
-  /** False leaves every file out, and documents show a file by its name. */
-  includeFiles?: boolean;
-  /** False writes the records and tables alone: no documents, and no files. */
-  includeDocuments?: boolean;
+  /** Below `files` documents show a file by its name; `data` writes the records and tables alone. */
+  level: ExportLevel;
   /** When the first read began: every change before it is in the export. */
-  createdAt?: string;
-  signal?: AbortSignal;
+  createdAt: string;
+  signal: AbortSignal;
 }
 
 /** Each row once, the last read winning, in id order: two exports of the same rows read alike. */
@@ -260,17 +255,11 @@ const channelSectionRows = (scope: ChannelBundleScope, reads: readonly ChannelRe
 export async function* rowsBundleEntries(
   scope: ChannelBundleScope,
   givenRows: ReadonlyMap<ProductEntityType, readonly RowBase[]>,
-  {
-    channels: givenChannels,
-    typesLeftOut = [],
-    includeFiles: filesAsked = true,
-    includeDocuments = true,
-    createdAt = new Date().toISOString(),
-    signal = new AbortController().signal,
-  }: RowsBundleOptions = {},
+  { channels: givenChannels, typesLeftOut = [], level, createdAt, signal }: RowsBundleOptions,
 ): AsyncGenerator<BundleEntry, BundleManifestContent> {
   const { organizationId } = scope;
-  const includeFiles = filesAsked && includeDocuments;
+  const includeFiles = level === 'files';
+  const includeDocuments = level !== 'data';
   const rowsByType = new Map([...givenRows].map(([entityType, rows]) => [entityType, uniqueRows(rows)]));
 
   // A row's documents link a file homed elsewhere only once its attachment row is read here

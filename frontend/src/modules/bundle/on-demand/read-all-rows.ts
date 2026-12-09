@@ -12,7 +12,7 @@ type RowScope = QueryOrgContext & {
 };
 
 interface ReadAllRowsOptions {
-  signal?: AbortSignal;
+  signal: AbortSignal;
   /** Called after each chunk with the number of live rows read so far. */
   onProgress?: (rows: number) => void;
 }
@@ -33,11 +33,7 @@ export const isGone = (row: RowBase) => {
 };
 
 /** Reads every live row of `entityType` the caller can read in `scope`, without touching the query cache. */
-export async function readAllRows(
-  entityType: ProductEntityType,
-  scope: RowScope,
-  { signal, onProgress }: ReadAllRowsOptions = {},
-): Promise<RowBase[]> {
+export async function readAllRows(entityType: ProductEntityType, scope: RowScope, { signal, onProgress }: ReadAllRowsOptions): Promise<RowBase[]> {
   const rangeFetch = getEntityRangeFetch(entityType);
   if (!rangeFetch) throw new Error(`${entityType} registers no range read`);
 

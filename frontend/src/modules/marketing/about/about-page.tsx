@@ -12,12 +12,12 @@ import { Hero } from '~/modules/marketing/about/hero';
 import { InfoCards } from '~/modules/marketing/about/info-cards';
 // import { Pricing } from '~/modules/marketing/about/pricing';
 import { Showcase } from '~/modules/marketing/about/showcase';
+import { StackGrid } from '~/modules/marketing/about/stack-grid';
 import '~/modules/marketing/glow.css';
 import { AboutSection } from '~/modules/marketing/about/section';
 import { Standards } from '~/modules/marketing/about/standards';
 import { Why } from '~/modules/marketing/about/why';
 import { MarketingFooter } from '~/modules/marketing/footer';
-import { InfoGrid } from '~/modules/marketing/info-grid';
 import { stackItems } from '~/modules/marketing/marketing-config';
 import { MarketingNav } from '~/modules/marketing/nav';
 import { Button } from '~/modules/ui/button';
@@ -88,14 +88,7 @@ export function AboutPage() {
         </AboutSection>
 
         <AboutSection sectionId="stack" title="about:stack.title" text="about:stack.text" alternate>
-          <InfoGrid
-            namespace="stack"
-            items={stackItems}
-            image
-            expandable
-            tileClassName="bg-background"
-            className="sm:grid-cols-2 md:auto-rows-fr md:grid-cols-3"
-          />
+          <StackGrid items={stackItems} />
         </AboutSection>
 
         <AboutSection

@@ -49,19 +49,19 @@ const liveIds = () => ids(server.rows.filter((row) => row.deletedAt === null));
 describe('readAllRows and rows CDC has not stamped', () => {
   it('reads a row whose seq is 0 through the range read', async () => {
     reset([live(1, 0), live(2, 0), live(3, 7)]);
-    expect(ids(await readAllRows('attachment', scope))).toEqual([id(1), id(2), id(3)]);
+    expect(ids(await readAllRows('attachment', scope, { signal: new AbortController().signal }))).toEqual([id(1), id(2), id(3)]);
   });
 
   it('reads every row when more rows are unstamped than one chunk holds, and stamped ones follow', async () => {
     reset([...Array.from({ length: rangeChunkSize + 3 }, (_, n) => live(n, 0)), live(9000, 4), live(9001, 9)]);
-    const read = await readAllRows('attachment', scope);
+    const read = await readAllRows('attachment', scope, { signal: new AbortController().signal });
     expect(read).toHaveLength(rangeChunkSize + 5);
     expect(ids(read)).toEqual(liveIds());
   });
 
   it('leaves out a draft and an unstamped tombstone', async () => {
     reset([live(1, 0), { ...live(2, 0), publishedAt: null }, { ...live(3, 0), deletedAt: '2026-12-01T00:00:00.000Z' }, live(4, 4)]);
-    expect(ids(await readAllRows('attachment', scope))).toEqual([id(1), id(4)]);
+    expect(ids(await readAllRows('attachment', scope, { signal: new AbortController().signal }))).toEqual([id(1), id(4)]);
   });
 });
 
@@ -74,13 +74,13 @@ describe('readAllRows and writes during the read', () => {
       touch(server.rows[1]);
       touch(server.rows[rangeChunkSize + 1]);
     };
-    expect(ids(await readAllRows('attachment', scope))).toEqual(liveIds());
+    expect(ids(await readAllRows('attachment', scope, { signal: new AbortController().signal }))).toEqual(liveIds());
   });
 
   it('drops a row deleted after the read passed it', async () => {
     reset([...Array.from({ length: rangeChunkSize }, (_, n) => live(n, n + 1)), live(9000, 0)]);
     server.beforeChunk = (served) => served === 1 && touch(server.rows[3], true);
-    const read = ids(await readAllRows('attachment', scope));
+    const read = ids(await readAllRows('attachment', scope, { signal: new AbortController().signal }));
     expect(read).toEqual(liveIds());
     expect(read).not.toContain(id(3));
     expect(read).toContain(id(9000));

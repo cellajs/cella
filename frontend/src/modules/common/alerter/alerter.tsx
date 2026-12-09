@@ -1,9 +1,9 @@
 import type { ComponentType } from 'react';
 import { alertsConfig } from '~/alert-config.app';
-import { AlertBanner, type AlertContextMode } from '~/modules/common/alerter/alert-banner';
+import { AlertBanner, type AlertConfigEntry, type AlertContextMode } from '~/modules/common/alerter/alert-banner';
 
 /** An entry of `alertsConfig`: a banner, or a component that decides itself whether and how it shows. */
-type AppAlert = AlertBanner | { id: string; modes?: AlertContextMode[]; component: ComponentType };
+type AppAlert = AlertConfigEntry | { id: string; modes?: AlertContextMode[]; component: ComponentType };
 
 export function Alerter({ mode }: { mode: AlertContextMode }) {
   // Widened here, so an app whose config lists banners alone keeps compiling
@@ -17,7 +17,7 @@ export function Alerter({ mode }: { mode: AlertContextMode }) {
 
         const { id, modes: _modes, children, ...alertProps } = alert;
         return (
-          <AlertBanner key={id} id={id} contextMode={mode} {...alertProps}>
+          <AlertBanner key={id} id={id} seenIn={mode} {...alertProps}>
             {children}
           </AlertBanner>
         );

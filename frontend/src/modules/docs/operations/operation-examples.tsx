@@ -1,5 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import i18n from 'i18next';
+import { useTranslation } from 'react-i18next';
 import type { GenOperationSummary } from 'sdk/docs-types';
 import { openDocsSheet } from '~/modules/docs/open-docs-sheet';
 import { ResponsesAccordion } from '~/modules/docs/operations/operation-responses';
@@ -15,11 +16,13 @@ export const openExamplesSheet = (operation: GenOperationSummary, trigger: HTMLB
 
 /** Suspends; `openExamplesSheet` gives it the Suspense boundary. */
 export function OperationExamples({ operationId, tagName }: { operationId: string; tagName: string }) {
+  const { t } = useTranslation();
   const { data: tagDetails } = useSuspenseQuery(tagDetailsQueryOptions(tagName));
 
   const detail = tagDetails.find((entry) => entry.operationId === operationId);
   // The sheet is titled "Success response": error examples stay on the operation page.
-  const successResponses = (detail?.responses ?? []).filter((response) => response.status >= 200 && response.status < 300);
+  const examples = (detail?.responses ?? []).filter((response) => response.status >= 200 && response.status < 300 && response.example !== undefined);
 
-  return <ResponsesAccordion examplesOnly responses={successResponses} operationId={operationId} />;
+  if (examples.length === 0) return <div className="text-muted-foreground py-2 text-sm">{t('c:docs.no_examples_defined')}</div>;
+  return <ResponsesAccordion view="example" responses={examples} operationId={operationId} />;
 }

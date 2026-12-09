@@ -108,19 +108,14 @@ export interface SearchChipsFieldProps extends SearchFilters {
   id?: string;
   /** For the typed word's row: the match count, or the list's total when nothing narrows it. */
   resultCount?: ResultCount;
-  /** Also shows the count at the field's end. */
-  isCountInField?: boolean;
   /** The spinner replaces the search icon. */
   isSearching?: boolean;
   disabled?: boolean;
-  /** Hides the X at rest. In use the X shows: the options cover the bar that clears the search. */
-  hideClear?: boolean;
-  /** On a phone, a search button while no chip is active: the row has other content to keep. */
-  compactOnPhone?: boolean;
-  /** No edge at rest; the options keep their edges. */
-  edgeless?: boolean;
-  /** From `sm` up, a labeled filter's heading stands beside its values. */
-  headingsBeside?: boolean;
+  /**
+   * Fills its row: the count stands at the field's end, a filter's heading beside its values, and the X shows at rest.
+   * Otherwise a phone shows a search button while no chip is active, and below `lg` the X shows only in use.
+   */
+  wide?: boolean;
   /** Classes for the field's root. */
   className?: string;
 }

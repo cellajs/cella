@@ -24,30 +24,21 @@ interface MenuSheetHiddenToggleProps {
   variant?: 'hidden' | 'archived';
   count: number;
   isOpen: boolean;
-  /** Channels the unseen count sums; absent while the menu is edited. */
-  channelIds?: string[];
-  /** Rows that may drop on the toggle to cross; absent outside edit mode. */
-  dropItems?: UserMenuItem[];
+  /** In view the unseen count sums `channelIds`; in edit `dropItems` may drop on the toggle to cross. */
+  mode: { type: 'view'; channelIds: string[] } | { type: 'edit'; dropItems?: UserMenuItem[] };
 }
 
 const emptyChannelIds: string[] = [];
 
-function MenuSheetHiddenToggle({
-  entityType,
-  isSubmenu = false,
-  onToggle,
-  variant,
-  count,
-  channelIds = emptyChannelIds,
-  dropItems,
-  isOpen,
-}: MenuSheetHiddenToggleProps) {
+function MenuSheetHiddenToggle({ entityType, isSubmenu = false, onToggle, variant, count, mode, isOpen }: MenuSheetHiddenToggleProps) {
   const { t } = useTranslation();
+  const isArchived = variant === 'archived';
+  const channelIds = mode.type === 'view' ? mode.channelIds : emptyChannelIds;
+  const dropItems = mode.type === 'edit' && !isArchived ? mode.dropItems : undefined;
   const unseenCount = useUnseenCount(channelIds);
   const dropRef = useRef<HTMLDivElement>(null);
   const [dropAction, setDropAction] = useState<'hide' | 'show' | null>(null);
 
-  const isArchived = variant === 'archived';
   const Icon = isArchived ? ArchiveIcon : EyeOffIcon;
   const label = dropAction ? t(`c:drop_to_${dropAction}`) : t(isArchived ? 'c:archived' : 'c:hidden');
   const showsBadge = unseenCount > 0 && !isOpen;
@@ -55,7 +46,7 @@ function MenuSheetHiddenToggle({
 
   useEffect(() => {
     const element = dropRef.current;
-    if (!element || !dropItems || isArchived) return;
+    if (!element || !dropItems) return;
     return dropTargetForElements({
       element,
       canDrop: ({ source: { data } }) =>
@@ -67,7 +58,7 @@ function MenuSheetHiddenToggle({
       onDragLeave: () => setDropAction(null),
       onDrop: () => setDropAction(null),
     });
-  }, [dropItems, isArchived]);
+  }, [dropItems]);
 
   return (
     <div

@@ -72,8 +72,7 @@ export function OpenApiSpecViewer() {
         <JsonViewer
           key={resetKey}
           value={data}
-          openapiMode="spec"
-          rootName={false}
+          openapi={{ mode: 'spec' }}
           enableClipboard
           searchText={searchText}
           showKeyQuotes={false}

@@ -125,7 +125,13 @@ export const useColumns = (reorder: ColumnOrColumnGroup<PageTreeRow> | null) => 
         editable: true,
         editorOptions: enumSelectEditorOptions,
         renderEditCell: (props) => (
-          <RenderEnumSelect {...props} field="renderMode" options={docRenderModes} renderOption={(mode) => <RenderModeLabel mode={mode} />} />
+          <RenderEnumSelect
+            {...props}
+            options={docRenderModes}
+            currentValue={props.row.renderMode}
+            setValue={(row, renderMode) => ({ ...row, renderMode })}
+            renderOption={(mode) => <RenderModeLabel mode={mode} />}
+          />
         ),
       }),
     },

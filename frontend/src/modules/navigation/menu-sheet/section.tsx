@@ -259,8 +259,11 @@ function SectionView({ items, options, hasSiblings = false, organizationId, surf
                     isOpen={isHiddenVisible}
                     onToggle={handleToggleHidden}
                     count={hiddenCount}
-                    channelIds={isEditing ? undefined : hiddenItems.flatMap((item) => menuUnseenChannelIds(item, true))}
-                    dropItems={isEditing ? items : undefined}
+                    mode={
+                      isEditing
+                        ? { type: 'edit', dropItems: items }
+                        : { type: 'view', channelIds: hiddenItems.flatMap((item) => menuUnseenChannelIds(item, true)) }
+                    }
                   >
                     {isEditing ? (
                       <MenuSheetItemsListEdit entityType={options.entityType} items={items} group="hidden" />
@@ -278,7 +281,9 @@ function SectionView({ items, options, hasSiblings = false, organizationId, surf
                     isOpen={isArchivedVisible}
                     onToggle={() => setSectionOpen(archivedSectionKey, !isArchivedVisible)}
                     count={archivedItems.length}
-                    channelIds={isEditing ? undefined : archivedItems.flatMap((item) => menuUnseenChannelIds(item, true))}
+                    mode={
+                      isEditing ? { type: 'edit' } : { type: 'view', channelIds: archivedItems.flatMap((item) => menuUnseenChannelIds(item, true)) }
+                    }
                   >
                     {isEditing ? (
                       <MenuSheetItemsListEdit entityType={options.entityType} items={items} group="archived" />

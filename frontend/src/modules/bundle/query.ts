@@ -32,8 +32,8 @@ const keys = createProductKeys<Record<string, never>>('bundle');
 registerEntityQueryKeys(keys, ({ organizationId, tenantId, query }) => listBundles({ path: { tenantId, organizationId }, query }));
 export const bundleQueryKeys = keys;
 
-/** `quiet` reports nothing and takes a bundle that is gone already as deleted. */
-type DeleteBundleVars = DeleteVariables<Bundle> & { quiet?: boolean };
+/** Outside `keys.delete`: a key under it would also take the delete's defaults. */
+const discardKey = ['bundle', 'discard'] as const;
 
 type BundlePath = QueryOrgContext & { bundleId: string };
 
@@ -92,40 +92,40 @@ export const bundleRefreshOptions = ({ id, tenantId, organizationId }: Pick<Bund
 /** A signed link to one volume's zip, valid for a few minutes. */
 export const bundleDownloadLink = async (path: BundlePath, volume: number) => (await downloadBundle({ path, body: { volume } })).url;
 
-const sendDelete = ({ tenantId, organizationId, rows, stx }: DeleteBundleVars) =>
+const sendDelete = ({ tenantId, organizationId, rows, stx }: DeleteVariables<Bundle>) =>
   batchDeleteBundles({ path: { tenantId, organizationId }, body: { ids: rows.map((row) => row.id), stx } });
 
 const deleteOptions = productDeleteOptions({ keys, send: sendDelete });
 
-const bundleDeleteOptions: typeof deleteOptions = {
-  ...deleteOptions,
-  // A quiet delete reports nothing and puts nothing back: the list refetch after a refusal shows what the server kept.
-  onError: (error, variables, ...rest) => (variables.quiet ? undefined : deleteOptions.onError?.(error, variables, ...rest)),
-  onSuccess: (answer, variables, ...rest) =>
-    variables.quiet ? removeDeletedRows('bundle', variables.organizationId, variables.rows) : deleteOptions.onSuccess?.(answer, variables, ...rest),
-};
+const { onError: _reportsAndRestores, onSuccess: _restoresRefused, ...deleteSteps } = deleteOptions;
 
-const prepareDelete = (context: QueryOrgContext, bundles: Bundle[], quiet?: boolean): DeleteBundleVars | null => {
-  const variables = productDeleteVariables(context, bundles);
-  return variables && { ...variables, ...(quiet && { quiet }) };
+/**
+ * Discards an export the run began: it reports nothing and puts nothing back, and the list read after a refusal shows
+ * what the server kept. A bundle gone already counts as deleted.
+ */
+const discardOptions: typeof deleteOptions = {
+  ...deleteSteps,
+  mutationKey: discardKey,
+  onSuccess: (_answer, { organizationId, rows }) => removeDeletedRows('bundle', organizationId, rows),
 };
 
 export const useBundleDeleteMutation = (context: QueryOrgContext) => {
-  const mutation = useMutation(bundleDeleteOptions);
-  return withVariablesFrom(mutation, (bundles: Bundle[]) => prepareDelete(context, bundles));
+  const mutation = useMutation(deleteOptions);
+  return withVariablesFrom(mutation, (bundles: Bundle[]) => productDeleteVariables(context, bundles));
 };
 
 /** Deletes through the mutation queue: offline, the delete waits for its replay. */
 export function discardBundle(context: QueryOrgContext, bundleId: string): Promise<void> {
   // A create whose answer was lost left no row in the cache: the delete needs its id alone
   const row = findInCache<Bundle>('bundle', bundleId) ?? createOptimisticRow(zBundle, { id: bundleId, ...context });
-  const variables = prepareDelete(context, [row], true);
+  const variables = productDeleteVariables(context, [row]);
   if (!variables) return Promise.resolve();
   return queryClient
     .getMutationCache()
-    .build(queryClient, { mutationKey: keys.delete })
+    .build(queryClient, { mutationKey: discardKey })
     .execute(variables)
     .then(() => undefined);
 }
 
-queryClient.setMutationDefaults(keys.delete, bundleDeleteOptions);
+queryClient.setMutationDefaults(keys.delete, deleteOptions);
+queryClient.setMutationDefaults(discardKey, discardOptions);

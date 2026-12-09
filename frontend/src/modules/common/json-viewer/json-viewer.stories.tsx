@@ -26,9 +26,9 @@ const arrayData = {
 const longStringData = {
   title: 'Short title',
   description:
-    'This is a very long description that should be truncated when displayed in the JSON viewer. It contains a lot of text to demonstrate the string collapsing functionality that helps keep the view clean and readable.',
+    'This is a very long description that should be truncated when displayed in the JSON viewer. It contains a lot of text to demonstrate the string collapsing functionality that helps keep the view clean and readable. A string over two hundred characters collapses.',
   content:
-    'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris.',
+    'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.',
 };
 
 const openApiSchemaData = {
@@ -59,11 +59,9 @@ const meta = {
   argTypes: {
     value: { control: 'object', description: 'The JSON data to display' },
     defaultInspectDepth: { control: { type: 'number', min: 0, max: 10 }, description: 'Default depth to expand nodes' },
-    rootName: { control: 'text', description: 'Root node name (false to hide)' },
     enableClipboard: { control: 'boolean', description: 'Enable copy to clipboard button' },
     indentWidth: { control: { type: 'number', min: 1, max: 8 }, description: 'Indentation width in characters' },
-    collapseStringsAfterLength: { control: { type: 'number', min: 10, max: 200 }, description: 'Truncate strings after this length' },
-    openapiMode: { control: 'select', options: [undefined, 'spec', 'schema'], description: 'OpenAPI display mode' },
+    openapi: { control: 'object', description: 'OpenAPI display mode' },
     searchText: { control: 'text', description: 'Text to search and highlight' },
     expandAll: { control: 'boolean', description: 'Expand all nodes' },
     showKeyQuotes: { control: 'boolean', description: 'Show quotes around object keys' },
@@ -71,10 +69,8 @@ const meta = {
   args: {
     value: simpleObject,
     defaultInspectDepth: 3,
-    rootName: 'root',
     enableClipboard: false,
     indentWidth: 2,
-    collapseStringsAfterLength: 50,
     expandAll: false,
     showKeyQuotes: true,
   },
@@ -93,19 +89,15 @@ export const NestedObject: Story = { args: { value: nestedObject, defaultInspect
 export const WithArrays: Story = { args: { value: arrayData, defaultInspectDepth: 3 } };
 
 /** Single-line primitive arrays in schema mode. */
-export const SingleLineArrays: Story = { args: { value: arrayData, openapiMode: 'schema', defaultInspectDepth: 3 } };
+export const SingleLineArrays: Story = { args: { value: arrayData, openapi: { mode: 'schema' }, defaultInspectDepth: 3 } };
 
 /** Copy to clipboard enabled on hover. */
 export const WithClipboard: Story = { args: { value: nestedObject, enableClipboard: true } };
 
 /** Long strings are truncated with click to expand. */
-export const LongStrings: Story = { args: { value: longStringData, collapseStringsAfterLength: 50 } };
+export const LongStrings: Story = { args: { value: longStringData } };
 
 export const WithoutKeyQuotes: Story = { args: { value: simpleObject, showKeyQuotes: false } };
-
-export const HiddenRootName: Story = { args: { value: simpleObject, rootName: false } };
-
-export const CustomRootName: Story = { args: { value: simpleObject, rootName: 'userData' } };
 
 /** All nodes expanded regardless of depth. */
 export const ExpandAll: Story = { args: { value: nestedObject, expandAll: true } };
@@ -137,7 +129,9 @@ export const WithSearch: Story = {
 };
 
 /** OpenAPI schema mode with type labels and required indicators. */
-export const OpenApiSchemaMode: Story = { args: { value: openApiSchemaData, openapiMode: 'schema', showKeyQuotes: false, defaultInspectDepth: 4 } };
+export const OpenApiSchemaMode: Story = {
+  args: { value: openApiSchemaData, openapi: { mode: 'schema' }, showKeyQuotes: false, defaultInspectDepth: 4 },
+};
 
 export const ComplexApiResponse: Story = {
   args: {
@@ -212,7 +206,7 @@ export const AllFeatures: Story = {
 export const ShouldExpandOnClick: Story = {
   name: 'when collapsed node is clicked, should expand to show children',
   tags: ['!dev', '!autodocs'],
-  args: { value: nestedObject, defaultInspectDepth: 1, rootName: false },
+  args: { value: nestedObject, defaultInspectDepth: 1 },
   play: async ({ canvas, step }) => {
     await step('Click to expand user node', async () => {
       const userNode = await canvas.findByText('"user"');
@@ -226,7 +220,7 @@ export const ShouldExpandOnClick: Story = {
 export const ShouldCollapseOnClick: Story = {
   name: 'when expanded node is clicked, should collapse',
   tags: ['!dev', '!autodocs'],
-  args: { value: nestedObject, defaultInspectDepth: 2, rootName: false },
+  args: { value: nestedObject, defaultInspectDepth: 2 },
   play: async ({ canvas, step }) => {
     await waitFor(() => expect(canvas.queryByText('"id"')).toBeVisible());
 
@@ -242,7 +236,7 @@ export const ShouldCollapseOnClick: Story = {
 export const ShouldShowCopyOnHover: Story = {
   name: 'when node is hovered, should show copy button',
   tags: ['!dev', '!autodocs'],
-  args: { value: simpleObject, enableClipboard: true, rootName: false, defaultInspectDepth: 0 },
+  args: { value: simpleObject, enableClipboard: true, defaultInspectDepth: 0 },
   play: async ({ canvas, step }) => {
     const copyButton = await canvas.findByRole('button', { name: /copy/i });
 
@@ -266,7 +260,7 @@ export const ShouldShowCopyOnHover: Story = {
 export const ShouldExpandLongString: Story = {
   name: 'when truncated string is clicked, should expand full text',
   tags: ['!dev', '!autodocs'],
-  args: { value: longStringData, collapseStringsAfterLength: 30, defaultInspectDepth: 2, rootName: false },
+  args: { value: longStringData, defaultInspectDepth: 2 },
   play: async ({ canvas, step }) => {
     await step('Verify string is truncated', async () => {
       const ellipses = canvas.queryAllByText('…');
@@ -285,7 +279,7 @@ export const ShouldExpandLongString: Story = {
 export const ShouldHighlightSearchMatches: Story = {
   name: 'when search text matches, should highlight matches',
   tags: ['!dev', '!autodocs'],
-  args: { value: simpleObject, searchText: 'john', defaultInspectDepth: 2, rootName: false },
+  args: { value: simpleObject, searchText: 'john', defaultInspectDepth: 2 },
   play: async ({ canvas, step }) => {
     await step('Verify search match is highlighted', async () => {
       const johnText = await canvas.findByText('John');
@@ -298,7 +292,7 @@ export const ShouldHighlightSearchMatches: Story = {
 export const ShouldMarkCurrentMatch: Story = {
   name: 'when searchMatchPath points into a collapsed node, should expand it and mark the row current',
   tags: ['!dev', '!autodocs'],
-  args: { value: nestedObject, searchText: 'john', searchMatchPath: ['user', 'profile', 'firstName'], defaultInspectDepth: 1, rootName: false },
+  args: { value: nestedObject, searchText: 'john', searchMatchPath: ['user', 'profile', 'firstName'], defaultInspectDepth: 1 },
   play: async ({ canvas, step }) => {
     await step('Verify the row along the path is expanded and current', async () => {
       const johnText = await canvas.findByText('John');
@@ -308,13 +302,12 @@ export const ShouldMarkCurrentMatch: Story = {
 };
 
 export const ShouldRenderSingleLineArrays: Story = {
-  name: 'when openapiMode is schema, primitive arrays render inline',
+  name: 'when openapi mode is schema, primitive arrays render inline',
   tags: ['!dev', '!autodocs'],
   args: {
     value: { numbers: [1, 2, 3, 4, 5] },
-    openapiMode: 'schema',
+    openapi: { mode: 'schema' },
     defaultInspectDepth: 2,
-    rootName: false,
   },
   play: async ({ canvas, step }) => {
     await step('Verify array is on single line', async () => {
@@ -326,9 +319,9 @@ export const ShouldRenderSingleLineArrays: Story = {
 };
 
 export const ShouldShowTypeLabelsInSchemaMode: Story = {
-  name: 'when openapiMode is schema, should show type labels',
+  name: 'when openapi mode is schema, should show type labels',
   tags: ['!dev', '!autodocs'],
-  args: { value: openApiSchemaData, openapiMode: 'schema', defaultInspectDepth: 2, rootName: false, showKeyQuotes: false },
+  args: { value: openApiSchemaData, openapi: { mode: 'schema' }, defaultInspectDepth: 2, showKeyQuotes: false },
   play: async ({ canvas, step }) => {
     await step('Verify type label is displayed', async () => {
       const objectLabels = await canvas.findAllByText('object');

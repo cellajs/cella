@@ -1,6 +1,7 @@
 import { type FocusEvent, type KeyboardEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { useEventListener } from '~/hooks/use-event-listener';
 import { countText } from '~/modules/common/search-chips/count-text';
 import { FilterChip, MoreChipsButton, WordChip } from '~/modules/common/search-chips/search-chip-items';
@@ -48,21 +49,20 @@ export function InlineSearchChips({
   name,
   id,
   resultCount,
-  isCountInField,
+  wide,
   isSearching = false,
   disabled,
-  hideClear,
-  edgeless,
   groups,
   chips,
   recents = [],
   onSearchEnd,
   fold,
   syntax,
-  headingsBeside,
   className,
 }: SearchChipsFieldProps) {
   const { t } = useTranslation();
+  // Below `lg` the line under a table bar offers the clear at rest; the options cover that line in use
+  const isCompact = useBreakpointBelow('lg');
   const inputRef = useRef<HTMLInputElement>(null);
   const fieldRef = useRef<HTMLDivElement>(null);
   const highlightedRef = useRef<SearchSelection | undefined>(undefined);
@@ -262,7 +262,7 @@ export function InlineSearchChips({
           // Input and clear addon fit inside the border, so one line stands as tall as the h-10 buttons beside it
           render={
             <InputGroup
-              className={cn('absolute inset-x-0 top-0 h-auto min-h-10 flex-col items-stretch', isConnected ? connectedClass : edgeless && 'edgeless')}
+              className={cn('absolute inset-x-0 top-0 h-auto min-h-10 flex-col items-stretch', isConnected ? connectedClass : 'edgeless')}
             />
           }
           onClick={({ target }) => {
@@ -345,12 +345,12 @@ export function InlineSearchChips({
             </div>
 
             <InputGroupAddon className="h-9.5 gap-0.5 py-0 pr-1.5 has-[>button]:mr-0" align="inline-end">
-              {isCountInField && (
+              {wide && (
                 <span role="status" className="text-muted-foreground mr-1 text-sm font-normal whitespace-nowrap tabular-nums">
                   {resultCount && countText(t, resultCount)}
                 </span>
               )}
-              {(!hideClear || isInUse) && (
+              {(wide || !isCompact || isInUse) && (
                 <SearchClearButton
                   aria-label={hasSearch ? t('c:clear_search') : t('c:close')}
                   className={cn(!hasSearch && !isInUse && 'invisible')}
@@ -363,9 +363,10 @@ export function InlineSearchChips({
           {isConnected && (
             <ComboboxList className="max-h-[min(24rem,60dvh)] border-t p-0 [--search-icon-start:1rem]">
               <SearchOptionsList
-                {...{ pickingChip, pickingGroup, typingWord, groups, recents, hasChips, fold, headingsBeside }}
+                {...{ pickingChip, pickingGroup, typingWord, groups, recents, hasChips, fold }}
+                headingsBeside={wide}
                 // A count in the field is already in view above the rows
-                resultCount={isCountInField ? undefined : resultCount}
+                resultCount={wide ? undefined : resultCount}
                 isResultPending={isSearching || search.isPending}
               />
             </ComboboxList>

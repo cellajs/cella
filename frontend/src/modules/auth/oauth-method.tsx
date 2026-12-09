@@ -5,10 +5,9 @@ import { appConfig, type EnabledOAuthProvider, isAuthMethodEnabled } from 'share
 import type { BaseOAuthProviders } from 'shared/config-builder/types';
 import { safeRedirectPath } from 'shared/utils/safe-redirect-path';
 import { useEventListener } from '~/hooks/use-event-listener';
-import type { AuthAlternative } from '~/modules/auth/auth-alternatives';
+import type { AuthAlternative, AuthVerb } from '~/modules/auth/auth-alternatives';
 import { useAuthStore } from '~/modules/auth/auth-store';
 import { invitationResumePath } from '~/modules/auth/post-auth-redirect';
-import type { AuthStep } from '~/modules/auth/types';
 import type { IconComponent } from '~/modules/common/icons/types';
 import { cn } from '~/utils/cn';
 
@@ -27,7 +26,7 @@ export function OAuthProviderIcon({ id }: { id: EnabledOAuthProvider }) {
   );
 }
 
-export function useOAuthAlternatives(authStep: AuthStep): AuthAlternative[] {
+export function useOAuthAlternatives(verb: AuthVerb): AuthAlternative[] {
   const { t } = useTranslation();
   const { tokenId, redirect } = useSearch({ from: '/_public/auth/authenticate' });
   const inviteOtherAccount = useAuthStore((state) => state.inviteOtherAccount);
@@ -39,7 +38,7 @@ export function useOAuthAlternatives(authStep: AuthStep): AuthAlternative[] {
     if (event.persisted) setLoadingProvider(null);
   });
 
-  const labelKey = authStep === 'signIn' ? 'c:sign_in_with' : 'c:continue_with';
+  const labelKey = `c:${verb}_with` as const;
 
   const authenticateWithProvider = (provider: EnabledOAuthProvider) => {
     setLoadingProvider(provider);

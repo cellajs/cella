@@ -4,7 +4,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { totpKeyQueryOptions, useCreateTotpMutation } from '~/modules/auth/account/query';
-import { TotpConfirmationForm } from '~/modules/auth/totp-confirmation-form';
+import { OneTimeCodeForm } from '~/modules/auth/one-time-code-form';
 import { dialoger } from '~/modules/common/dialoger/use-dialoger';
 import { InlineLinkButton } from '~/modules/common/inline-link-button';
 import { useOverlayClose } from '~/modules/common/overlay-close';
@@ -74,7 +74,7 @@ export function TotpSetup({ onDone, onCancel }: TotpSetupProps) {
           </Button>
         </div>
       ) : (
-        <TotpConfirmationForm key={formVersion} onSubmit={onSubmit} loading={isPending} onCancel={onCancel ?? closeSetup} />
+        <OneTimeCodeForm key={formVersion} label={t('c:totp_verify')} onSubmit={onSubmit} loading={isPending} onCancel={onCancel ?? closeSetup} />
       )}
     </div>
   );

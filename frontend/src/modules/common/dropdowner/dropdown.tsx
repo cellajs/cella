@@ -114,7 +114,7 @@ export function DropdownerDropdown({ dropdown }: { dropdown: InternalDropdown })
         finalFocus={triggerFocusRef}
         aria-label={dropdown.triggerLabel}
       >
-        <FocusTrap initialFocus returnFocus containFocus>
+        <FocusTrap strict>
           <div className="contents">
             <DropdownerContent dropdown={dropdown} surface="panel">
               {dropdown.content}

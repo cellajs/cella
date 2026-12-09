@@ -3,7 +3,7 @@ import type { BundleEntry } from 'shared/bundle/entries';
 import type { BundleManifestContent } from 'shared/bundle/manifest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, NetworkError } from '~/lib/api';
-import type { ExportLevel } from '~/modules/bundle/on-demand/run-export';
+import type { ExportLevel } from '~/modules/bundle/types';
 
 const events: string[] = [];
 const failingPaths = new Set<string>();
@@ -173,7 +173,7 @@ describe('runExport', () => {
     };
     const outcome = await runExport(dataOnly, options('data'));
 
-    expect(asked).toMatchObject([{ includeFiles: false, includeDocuments: false }]);
+    expect(asked).toMatchObject([{ level: 'data' }]);
     expect(outcome).toMatchObject({ kind: 'saved' });
     expect(events).toEqual([]);
   });

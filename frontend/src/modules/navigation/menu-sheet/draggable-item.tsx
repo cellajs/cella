@@ -144,7 +144,7 @@ export function MenuSheetDraggableItem({ item, siblings, listItems, isSubitem, i
                   isOpen={isSubmenuHiddenVisible}
                   onToggle={() => setSubmenuHiddenVisible(!isSubmenuHiddenVisible)}
                   count={hiddenSubitemCount}
-                  dropItems={item.submenu}
+                  mode={{ type: 'edit', dropItems: item.submenu }}
                   movesWithRow
                 >
                   <MenuSheetItemsListEdit entityType={item.submenu[0].entityType} items={item.submenu ?? []} group="hidden" isSubmenu />
@@ -157,6 +157,7 @@ export function MenuSheetDraggableItem({ item, siblings, listItems, isSubitem, i
                     isOpen={isSubmenuArchivedVisible}
                     onToggle={() => setSubmenuArchivedVisible(!isSubmenuArchivedVisible)}
                     count={archivedSubitemCount}
+                    mode={{ type: 'edit' }}
                     movesWithRow
                   >
                     <MenuSheetItemsListEdit entityType={item.submenu[0].entityType} items={item.submenu ?? []} group="archived" isSubmenu />

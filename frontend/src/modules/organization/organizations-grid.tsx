@@ -1,7 +1,7 @@
 import { useSearchParams } from '~/hooks/use-search-params';
 import { useInfiniteRows } from '~/modules/common/data-table/use-infinite-rows';
 import { SearchScope } from '~/modules/common/match-highlight/match-scope';
-import { BaseEntityGrid, ChannelTile, EntityGridBar, gridSortDefaults, gridSortOptions } from '~/modules/entities/entity-grid';
+import { BaseEntityGrid, ChannelTile, ChannelTileMembership, EntityGridBar, gridSortDefaults, gridSortOptions } from '~/modules/entities/entity-grid';
 import { organizationsListQueryOptions } from '~/modules/organization/query';
 import { useUserStore } from '~/modules/user/user-store';
 
@@ -41,7 +41,7 @@ export function OrganizationsGrid({ memberUserId }: { memberUserId: string }) {
         <BaseEntityGrid
           {...{ list, isFiltered }}
           label="c:organization"
-          renderTile={(entity) => <ChannelTile entity={entity} hideOwnRole={ofAnotherUser} />}
+          renderTile={(entity) => <ChannelTile entity={entity} membership={ofAnotherUser ? null : <ChannelTileMembership />} />}
           onResetFilters={() => setSearch({ q: '' })}
           queryKey={queryOptions.queryKey}
         />

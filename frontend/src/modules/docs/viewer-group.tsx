@@ -70,19 +70,15 @@ export function ViewerGroup({ schema, zodCode, typeCode, example, defaultInspect
               <JsonViewer
                 value={schema}
                 showKeyQuotes={false}
-                openapiMode="schema"
-                rootName={false}
+                openapi={{ mode: 'schema', hideDescriptions: !descriptionsOpen, renderRef, renderDescription: renderSpecText }}
                 defaultInspectDepth={defaultInspectDepth}
                 indentWidth={3}
-                hideDescriptions={!descriptionsOpen}
-                renderRef={renderRef}
-                renderDescription={renderSpecText}
               />
             )}
             {viewMode === 'zod' && zodCode && <CodeViewer code={zodCode} />}
             {viewMode === 'type' && typeCode && <CodeViewer code={typeCode} />}
             {viewMode === 'example' && example !== undefined && (
-              <JsonViewer value={example} rootName={false} defaultInspectDepth={defaultInspectDepth} indentWidth={3} />
+              <JsonViewer value={example} defaultInspectDepth={defaultInspectDepth} indentWidth={3} />
             )}
           </motion.div>
         </AnimatePresence>

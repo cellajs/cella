@@ -156,7 +156,15 @@ export const useColumns = () => {
       editable: true,
       editorOptions: enumSelectEditorOptions,
       renderCell: ({ row }) => <span className={cn('font-medium', statusTextClasses[row.status])}>{t(`c:${row.status}`)}</span>,
-      renderEditCell: (props) => <RenderEnumSelect {...props} field="status" options={statusOptions} renderOption={(status) => t(`c:${status}`)} />,
+      renderEditCell: (props) => (
+        <RenderEnumSelect
+          {...props}
+          options={statusOptions}
+          currentValue={props.row.status}
+          setValue={(row, status) => ({ ...row, status })}
+          renderOption={(status) => t(`c:${status}`)}
+        />
+      ),
     },
     {
       key: 'kind',

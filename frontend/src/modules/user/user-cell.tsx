@@ -12,8 +12,6 @@ interface UserCellProps {
   tabIndex: number;
   compactable?: boolean;
   className?: string;
-  /** Drops the sheet link, for layouts that mount no user sheet. */
-  readOnly?: boolean;
   /** Below `md`, which hides the email column, a search match in the email shows under the name. */
   email?: string | null;
 }
@@ -21,13 +19,13 @@ interface UserCellProps {
 // DataGrid sets `data-is-compact` on its root and merged slots.
 const compactUserNameClass = tw('in-data-[is-compact=true]:sr-only');
 
-export function UserCell({ user, tabIndex, compactable, className, readOnly, email }: UserCellProps) {
+export function UserCell({ user, tabIndex, compactable, className, email }: UserCellProps) {
   const openUserSheet = useOpenUserSheet();
 
   // A compacted cell hides the name visually: the compact-scoped table tooltip shows it.
   const compactTooltip = compactable && user.name ? { 'data-tooltip': 'compact', 'data-tooltip-content': user.name } : undefined;
 
-  if (readOnly || !openUserSheet) {
+  if (!openUserSheet) {
     return (
       <div className={cn('flex items-center gap-2', className)} {...compactTooltip}>
         <EntityAvatar entity={user} className="size-8" />

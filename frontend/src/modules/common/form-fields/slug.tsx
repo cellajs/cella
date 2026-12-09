@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { UndoIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { type FieldValues, type Path, useFormContext, useWatch } from 'react-hook-form';
+import { useFormContext, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 // biome-ignore lint/style/noRestrictedImports: colocated mutation; single-use validator hook scoped to this form field.
 import { type CheckSlugData, type CheckSlugResponse, checkSlug } from 'sdk';
@@ -18,37 +18,27 @@ import { cn } from '~/utils/cn';
 // The shape of a stored slug: the input lowercases typing, like the API does with an upper-case slug.
 const slugPattern = /^[a-z0-9]+(-{1,3}[a-z0-9]+)*$/;
 
-type SlugFormFieldProps<TFieldValues extends FieldValues> = Omit<BaseFormFieldProps<TFieldValues>, 'name'> & {
-  entityType: ChannelEntityType | 'user';
-  tenantId?: string;
+type SlugFormFieldProps = Omit<BaseFormFieldProps<{ slug: string }>, 'name' | 'control'> & {
+  /** Checks the slug's availability while it is typed; without it the submit's answer names a taken slug. */
+  checkIn?: { tenantId: string; entityType: ChannelEntityType };
   nameValue?: string;
   description?: string;
-  previousSlug?: string;
   prefix?: string;
 };
 
-/** Derives the slug from `nameValue` until the user edits it, and checks its availability. */
-export function SlugFormField<TFieldValues extends FieldValues>({
-  control,
-  label,
-  required = true,
-  disabled,
-  previousSlug,
-  description,
-  nameValue,
-  entityType,
-  tenantId,
-  prefix,
-}: SlugFormFieldProps<TFieldValues>) {
+/** Derives the slug from `nameValue` until the user edits it, and checks its availability in `checkIn`. */
+export function SlugFormField({ label, required = true, disabled, description, nameValue, checkIn, prefix }: SlugFormFieldProps) {
   const { t } = useTranslation();
   const isOnline = useOnlineManager();
 
   const name = 'slug';
+  const form = useFormContext<{ slug: string }>();
+  const storedSlug = useFormState({ control: form.control }).defaultValues?.slug;
 
   const [isDeviating, setIsDeviating] = useState(false);
   // Appended to a derived slug that is too short or taken: the user never fixes a field they did not type in.
   const [suffix] = useState(() => Math.random().toString(36).slice(2, 6));
-  const isDerived = !previousSlug && !isDeviating;
+  const isDerived = !storedSlug && !isDeviating;
   const [availability, setAvailability] = useState<'available' | 'blank' | 'notAvailable'>('blank');
   // Availability responses for a value the user has since replaced are ignored.
   const latestSlugRef = useRef('');
@@ -59,18 +49,13 @@ export function SlugFormField<TFieldValues extends FieldValues>({
     availability === 'notAvailable' && 'ring-destructive focus-ring:has-[[data-slot=input-group-control]:focus-visible]:ring-destructive ring-2',
   );
 
-  const form = useFormContext<{ slug: string }>();
-
   const slug = useWatch({ control: form.control, name: name });
 
-  const { mutate: checkAvailability } = useMutation<CheckSlugResponse, ApiError, NonNullable<CheckSlugData['body']>>({
+  const { mutate: checkAvailability } = useMutation<CheckSlugResponse, ApiError, NonNullable<CheckSlugData['body']> & { tenantId: string }>({
     mutationKey: [name],
     // Never toasts: the check runs while the user types, and the field shows a taken slug.
     meta: { suppressGlobalErrorToast: true },
-    mutationFn: async (body) => {
-      if (!tenantId) return;
-      return await checkSlug({ path: { tenantId }, body });
-    },
+    mutationFn: ({ tenantId, ...body }) => checkSlug({ path: { tenantId }, body }),
     onSuccess: (_, variables) => {
       if (variables.slug !== latestSlugRef.current) return;
       // Clears only the manual availability error; resolver errors on the value stay.
@@ -80,7 +65,7 @@ export function SlugFormField<TFieldValues extends FieldValues>({
     onError: (error, variables) => {
       if (variables.slug !== latestSlugRef.current) return;
       if (error.status !== 409) return setAvailability('blank');
-      if (isDerived && !variables.slug.endsWith(`-${suffix}`)) return form.setValue(name, `${variables.slug}-${suffix}`);
+      if (isDerived && !variables.slug.endsWith(suffix)) return form.setValue(name, `${variables.slug}-${suffix}`);
       form.setError(name, { type: 'manual', message: t('error:slug_exists') });
       setAvailability('notAvailable');
     },
@@ -90,27 +75,26 @@ export function SlugFormField<TFieldValues extends FieldValues>({
     const value = slug ?? '';
     latestSlugRef.current = value;
 
-    if (value.length < 2 || value === previousSlug) return setAvailability('blank');
+    if (value.length < 2 || value === storedSlug) return setAvailability('blank');
     if (!slugPattern.test(value)) return setAvailability('notAvailable');
 
-    // User slugs are globally unique and checked by the update API.
     setAvailability('blank');
-    if (!isOnline || entityType === 'user' || !tenantId) return;
-    checkAvailability({ slug: value, entityType });
+    if (!isOnline || !checkIn) return;
+    checkAvailability({ slug: value, ...checkIn });
   }, [slug]);
 
   useEffect(() => {
     if (!isDerived) return;
     const derived = slugify(nameValue || '', { lower: true, strict: true });
     // A name of one letter, or of letters slugify cannot spell, still gets a valid slug.
-    const fallback = `${derived || slugify(entityType, { lower: true })}-${suffix}`;
+    const fallback = derived ? `${derived}-${suffix}` : suffix;
     form.setValue(name, derived.length >= 2 || !nameValue?.trim() ? derived : fallback);
   }, [nameValue]);
 
   return (
     <FormField
-      control={control}
-      name={name as Path<TFieldValues>}
+      control={form.control}
+      name={name}
       render={({ field: { value: formFieldValue, onChange, ...rest } }) => (
         <FormItem name={name} disabled={disabled}>
           <FormLabel help={description} required={required}>
@@ -131,7 +115,7 @@ export function SlugFormField<TFieldValues extends FieldValues>({
               </InputGroupAddon>
             )}
 
-            {previousSlug && previousSlug !== slug && (
+            {storedSlug && storedSlug !== slug && (
               <InputGroupAddon align="inline-end">
                 <Button variant="ghost" size="sm" aria-label={t('c:revert_handle')} onClick={() => form.resetField(name)} className="h-full">
                   <UndoIcon />

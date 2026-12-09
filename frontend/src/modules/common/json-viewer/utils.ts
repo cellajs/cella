@@ -1,7 +1,7 @@
 import { isRecord } from 'shared/utils/as-record';
 import { foldText } from 'shared/utils/text-match';
 import type { SchemaConstraints, SchemaLabelsProps } from '~/modules/common/json-viewer/schema-labels';
-import type { JsonViewerProps } from '~/modules/common/json-viewer/types';
+import type { JsonViewerOpenapi } from '~/modules/common/json-viewer/types';
 
 export type JsonPath = (string | number)[];
 
@@ -73,7 +73,7 @@ export function hasDescriptionKeyword(value: unknown): boolean {
 /** In schema mode, keywords become labels and an array schema's item properties are hoisted. */
 export function describeNode(
   value: Record<string, unknown> | unknown[],
-  openapiMode: JsonViewerProps['openapiMode'],
+  openapiMode: JsonViewerOpenapi['mode'] | undefined,
   isPropertiesNode: boolean,
   hideDescriptions: boolean,
 ): NodeDescription {

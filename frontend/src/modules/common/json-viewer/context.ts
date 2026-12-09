@@ -1,13 +1,13 @@
 import { createContext, type ReactNode, useContext } from 'react';
-import type { DataType } from '~/modules/common/json-viewer/types';
+import type { DataType, JsonViewerOpenapi } from '~/modules/common/json-viewer/types';
 import type { JsonPath } from '~/modules/common/json-viewer/utils';
 
 export interface JsonViewerContextValue {
   indentWidth: number;
   defaultInspectDepth: number;
   enableClipboard: boolean;
-  valueTypes: DataType[];
-  collapseStringsAfterLength: number;
+  /** The mode's own renderer: a `$ref` link in spec mode, an `extendsRef` in schema mode with `renderRef` */
+  dataType: DataType | null;
   /** Path from $ref navigation; nodes along it expand, the node at its end scrolls into view and flashes */
   targetPath: string[] | null;
   setTargetPath: (path: string[]) => void;
@@ -16,7 +16,7 @@ export interface JsonViewerContextValue {
   expandAll: boolean;
   showKeyQuotes: boolean;
   hideDescriptions: boolean;
-  openapiMode?: 'spec' | 'schema';
+  openapiMode?: JsonViewerOpenapi['mode'];
   renderRef?: (ref: string) => ReactNode;
   renderDescription?: (text: string) => ReactNode;
 }

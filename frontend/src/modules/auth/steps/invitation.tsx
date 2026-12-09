@@ -29,7 +29,7 @@ export function InvitationStep({ tokenData, federations }: { tokenData: Redeemed
   const { email, invitation, inviterName, ssoConnectionId } = tokenData;
 
   const sso = useSsoAlternatives(ssoConnectionId, federations);
-  const oauth = useOAuthAlternatives('invitation');
+  const oauth = useOAuthAlternatives('continue');
 
   const { mutate: sendLink, isPending } = useMutation({
     mutationFn: () => sendMagicLink({ body: { email, redirectPath: redirect } }),
@@ -80,7 +80,7 @@ export function InvitationStep({ tokenData, federations }: { tokenData: Redeemed
         )
       )}
 
-      <AuthAlternatives authStep="invitation" items={[...(institution && emailWay ? [emailWay] : []), ...sso.federations, ...oauth]} />
+      <AuthAlternatives verb="continue" items={[...(institution && emailWay ? [emailWay] : []), ...sso.federations, ...oauth]} />
 
       {tokenData.invitationId && (
         <p className="text-center">

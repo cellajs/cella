@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query';
-import { createElement } from 'react';
 import type { ActorRef } from 'sdk';
 import type { EntityActionType, EntityType } from 'shared';
 import { type ArrangedChannel, channelSlotConfig, type PlacementGrant } from '~/lib/placements';
@@ -7,7 +6,6 @@ import type { NavTabOptions } from '~/modules/common/page/tab-nav';
 import { heldContextRoles } from '~/modules/entities/context-roles';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { type CanRow, canAccess, currentAccess, useCan } from '~/modules/entities/use-can';
-import { AddLtiTab } from '~/modules/lti-platform/add-lti-tab';
 import { useLtiTabs } from '~/modules/lti-platform/lti-tabs';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 
@@ -39,6 +37,5 @@ export function useChannelTabOptions(channel: TabsChannel): NavTabOptions {
     pairs: heldContextRoles(channel, myMemberships?.results ?? []),
     slotConfig: channelSlotConfig(channel, `${channel.entityType}.tabs`),
     dataTabs: tabs,
-    addTabControl: createElement(AddLtiTab, { channel }),
   };
 }

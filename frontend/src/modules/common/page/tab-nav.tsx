@@ -31,8 +31,6 @@ export type PageTab = TabLabel & {
 
 export interface NavTabOptions extends ResolveRowHomeOptions {
   dataTabs?: readonly DataTab[];
-  /** Shown at the end of the bar, and only on a layout where `hostsDataTabs` is true. */
-  addTabControl?: ReactNode;
 }
 
 // Cast: generated FileRoutesById is a closed interface without index signature
@@ -207,10 +205,36 @@ export function useNavTabRedirect(parentRouteId: string, options: NavTabOptions 
 }
 
 interface PageTabNavProps extends NavTabOptions {
-  /** Takes precedence over `parentRouteId`. */
-  tabs?: PageTab[];
   /** Derives the tabs from this route's children (`staticData.navTab`) and its tabs slot. */
-  parentRouteId?: string;
+  parentRouteId: string;
+  title?: string;
+  avatar?: AvatarEntity;
+  /** At the end of the bar, only where the route hosts data tabs. */
+  end?: ReactNode;
+  className?: string;
+}
+
+/** The tab bar of a page whose tabs are its route's children. */
+export function PageTabNav({ parentRouteId, title, avatar, end, className, ...placementOptions }: PageTabNavProps) {
+  useNavTabRedirect(parentRouteId, placementOptions);
+
+  // The menu lists these tabs; the redirect above still keeps the page off a disabled tab
+  const slot = getTabsSlot(parentRouteId);
+  if (slot && showsTabsInMenu(slot)) return null;
+
+  return (
+    <LinkTabNav
+      tabs={resolveNavTabs(parentRouteId, placementOptions)}
+      title={title}
+      avatar={avatar}
+      end={hostsDataTabs(parentRouteId) ? end : undefined}
+      className={className}
+    />
+  );
+}
+
+interface LinkTabNavProps {
+  tabs: PageTab[];
   title?: string;
   avatar?: AvatarEntity;
   /** Marks the first tab active as well, for a location that matches none of the tabs. */
@@ -219,28 +243,14 @@ interface PageTabNavProps extends NavTabOptions {
   activeId?: string;
   /** While set, each change of its value centers the active tab in the row. */
   centerKey?: string;
+  end?: ReactNode;
   className?: string;
 }
 
-export function PageTabNav({
-  tabs: explicitTabs,
-  parentRouteId,
-  title,
-  avatar,
-  fallbackToFirst,
-  activeId,
-  centerKey,
-  className,
-  addTabControl,
-  ...placementOptions
-}: PageTabNavProps) {
+/** A tab bar of links the caller lists. */
+export function LinkTabNav({ tabs, title, avatar, fallbackToFirst, activeId, centerKey, end, className }: LinkTabNavProps) {
   const isMobile = useBreakpointBelow('sm', false);
   const hasStarted = useDelayedFlag(true, settledAfterMountMs);
-
-  const tabs = explicitTabs ?? resolveNavTabs(parentRouteId ?? '', placementOptions);
-
-  // Explicit tab lists opt out of route derivation
-  useNavTabRedirect(explicitTabs ? '' : (parentRouteId ?? ''), placementOptions);
 
   const indicator = useTabIndicator();
   const firstTabRef = useRef<HTMLAnchorElement>(null);
@@ -259,18 +269,8 @@ export function PageTabNav({
 
   const scrollToResetOnNavigate = useScrollResetOnNavigate();
 
-  // The menu lists these tabs; the redirect above still keeps the page off a disabled tab
-  const slot = parentRouteId ? getTabsSlot(parentRouteId) : undefined;
-  if (!explicitTabs && slot && showsTabsInMenu(slot)) return null;
-
   return (
-    <TabNavShell
-      title={title}
-      avatar={avatar}
-      className={className}
-      indicator={indicator}
-      end={parentRouteId && hostsDataTabs(parentRouteId) ? addTabControl : undefined}
-    >
+    <TabNavShell title={title} avatar={avatar} className={className} indicator={indicator} end={end}>
       {tabs.map(({ id, path, icon, search = {}, params = true, activeOptions = { exact: true, includeSearch: false }, ...caption }, index) => {
         const isMarked = activeId === undefined ? fallbackToFirst && index === 0 : activeId === id;
 

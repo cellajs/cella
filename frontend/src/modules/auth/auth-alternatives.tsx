@@ -1,7 +1,6 @@
 import { ChevronRightIcon, LoaderCircleIcon } from 'lucide-react';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { AuthStep } from '~/modules/auth/types';
 import type { IconComponent } from '~/modules/common/icons/types';
 import { Button, glassClass } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
@@ -17,25 +16,27 @@ export interface AuthAlternative {
   loading?: boolean;
 }
 
+/** What the other ways in say they do: sign in, or continue into an invitation or a sign-up. */
+export type AuthVerb = 'sign_in' | 'continue';
+
 interface AuthAlternativesProps {
   items: AuthAlternative[];
-  authStep: AuthStep;
+  verb: AuthVerb;
 }
 
-export function AuthAlternatives({ items, authStep }: AuthAlternativesProps) {
+export function AuthAlternatives({ items, verb }: AuthAlternativesProps) {
   const { t } = useTranslation();
   const captionId = useId();
 
   if (!items.length) return null;
 
   const single = items.length === 1 ? items[0] : undefined;
-  const caption = authStep === 'signIn' ? 'c:or_sign_in_with' : 'c:or_continue_with';
 
   return (
     <>
       <div id={captionId} className="text-muted-foreground flex items-center gap-3 text-xs">
         <span className="bg-foreground/15 h-px flex-1" />
-        {single ? t('c:or') : t(caption)}
+        {single ? t('c:or') : t(`c:or_${verb}_with`)}
         <span className="bg-foreground/15 h-px flex-1" />
       </div>
 

@@ -19,7 +19,7 @@ function SlugForm() {
   const form = useForm({ defaultValues: { slug: '' } });
   return (
     <Form {...form}>
-      <SlugFormField control={form.control} label="Handle" entityType="organization" tenantId="ten-1" />
+      <SlugFormField label="Handle" checkIn={{ tenantId: 'ten-1', entityType: 'organization' }} />
     </Form>
   );
 }

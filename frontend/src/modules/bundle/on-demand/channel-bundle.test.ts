@@ -5,7 +5,7 @@ import { browserZipLimits } from 'shared/bundle/limits';
 import type { BundleManifestContent } from 'shared/bundle/manifest';
 import { asRecord } from 'shared/utils/as-record';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { BundleSection } from '~/modules/bundle/types';
+import type { BundleSection, ExportLevel } from '~/modules/bundle/types';
 import type { RowBase } from '~/query/lists/types';
 
 const rows: Record<string, Record<string, unknown>[]> = {};
@@ -63,6 +63,8 @@ const deep = () => {
   return JSON.stringify(blocks);
 };
 
+const options = (level: ExportLevel = 'files') => ({ level, signal: new AbortController().signal, onProgress: () => {} });
+
 afterEach(() => {
   rows.attachment = [];
   delete declared.attachment;
@@ -80,7 +82,7 @@ describe('channelBundleEntries of hostile rows', () => {
       row('a4', 'Fine', JSON.stringify([paragraph('Fine', [paragraph('kept child')]), paragraph('body')])),
     ];
 
-    const { entries, content } = await collectBundle(channelBundleEntries(scope));
+    const { entries, content } = await collectBundle(channelBundleEntries(scope, options()));
     // A section that declares no folder writes its documents in a folder named after its type
     expect(pathsIn(entries, 'attachment/')).toEqual([
       'attachment/Null block.md',
@@ -106,7 +108,7 @@ describe('channelBundleEntries of hostile rows', () => {
       },
     };
 
-    const { entries, content } = await collectBundle(channelBundleEntries(scope));
+    const { entries, content } = await collectBundle(channelBundleEntries(scope, options()));
     expect(entries.find(({ path }) => path === 'data/attachment.jsonl')).toMatchObject({ text: expect.stringContaining('"name":"Breaks"') });
     expect(pathsIn(entries, 'attachment/')).toEqual(['attachment/a2.md']);
     expect(sectionOf(content, 'attachment')).toEqual({
@@ -120,7 +122,7 @@ describe('channelBundleEntries of hostile rows', () => {
 
   it('writes a hostile name as plain text in its heading', async () => {
     rows.attachment = [row('a1', '<img src=x onerror=alert(1)> [x](javascript:alert(1))\n# forged', '[]')];
-    const { entries } = await collectBundle(channelBundleEntries(scope));
+    const { entries } = await collectBundle(channelBundleEntries(scope, options()));
     const document = entries.find((entry) => entry.path.startsWith('attachment/'));
     expect(document && 'text' in document && document.text.split('\n')[4]).toBe(
       '# \\<img src=x onerror=alert(1)> \\[x\\](javascript:alert(1)) # forged',
@@ -138,12 +140,12 @@ describe('channelBundleEntries reserved paths', () => {
       table: { name: 'attachments', columns: ['Name'], cells: (attachment) => [String(asRecord(attachment).name)] },
     };
 
-    const { entries } = await collectBundle(channelBundleEntries(scope));
+    const { entries } = await collectBundle(channelBundleEntries(scope, options()));
     // On a case-insensitive file system `readme.md` is the bundle's own README.md
     expect(pathsIn(entries, 'readme')).toEqual(['readme (2).md', 'readme (3).md']);
 
     rows.attachment = [];
-    const empty = await collectBundle(channelBundleEntries(scope));
+    const empty = await collectBundle(channelBundleEntries(scope, options()));
     expect(empty.entries.some(({ path }) => path.endsWith('.csv'))).toBe(false);
     expect(sectionOf(empty.content, 'attachment')).toEqual({ entityType: 'attachment', version: 1, count: 0, data: [] });
   });
@@ -161,7 +163,7 @@ describe('channelBundleEntries files', () => {
       { id: 'a1', filename: 'kept.pdf', bucketName: appConfig.s3.privateBucketName, keys: { original: 'o/u/kept.pdf' }, organizationId: 'o' },
       { id: 'a2', filename: 'seed.pdf', bucketName: appConfig.s3.publicBucketName, keys: { original: 'seed/v1/seed.pdf' }, organizationId: 'o' },
     ];
-    const { entries, content } = await collectBundle(channelBundleEntries(scope));
+    const { entries, content } = await collectBundle(channelBundleEntries(scope, options()));
     expect(entries.filter((entry) => 'attachmentId' in entry).map(({ path }) => path)).toEqual(['files/kept.pdf']);
     expect(content.filesLeftOut).toBe(1);
   });
@@ -181,7 +183,7 @@ describe('channelBundleEntries channel sections', () => {
       stx: { mutationId: 'm1' },
     };
 
-    const { entries, content } = await collectBundle(channelBundleEntries(scope));
+    const { entries, content } = await collectBundle(channelBundleEntries(scope, options()));
     const lines = entries.find(({ path }) => path === 'data/organization.jsonl');
     expect(lines && 'text' in lines && JSON.parse(lines.text)).toEqual({ id: 'o', name: 'Acme', createdBy: cleo });
     expect(content.sections[0]).toEqual({ entityType: 'organization', version: 1, count: 1, data: ['data/organization.jsonl'] });
@@ -190,13 +192,13 @@ describe('channelBundleEntries channel sections', () => {
 
   it('writes no row of a scope it may not read, still under its name, and fails on any other failure', async () => {
     organizationRead.failures = [403];
-    const { content } = await collectBundle(channelBundleEntries(scope));
+    const { content } = await collectBundle(channelBundleEntries(scope, options()));
     expect(content.channels).toEqual([{ entityType: 'organization', id: 'o', name: 'Acme', parentId: null }]);
     expect(sectionOf(content, 'organization')).toBeUndefined();
 
     organizationRead.row = { id: 'o', name: 'Acme' };
     organizationRead.failures = [500];
-    await expect(collectBundle(channelBundleEntries(scope))).rejects.toMatchObject({ status: 500 });
+    await expect(collectBundle(channelBundleEntries(scope, options()))).rejects.toMatchObject({ status: 500 });
   });
 });
 
@@ -211,10 +213,10 @@ describe('channelBundleEntries without documents', () => {
       table: { name: 'attachments', columns: ['ID'], cells: (attachment) => [attachment.id] },
     };
 
-    const withDocuments = await collectBundle(channelBundleEntries(scope, { includeFiles: false }));
+    const withDocuments = await collectBundle(channelBundleEntries(scope, options('documents')));
     expect(finishBundle(withDocuments.entries, withDocuments.content, browserZipLimits)).toHaveProperty('refusal');
 
-    const dataOnly = await collectBundle(channelBundleEntries(scope, { includeFiles: true, includeDocuments: false }));
+    const dataOnly = await collectBundle(channelBundleEntries(scope, options('data')));
     expect(dataOnly.entries.map(({ path }) => path)).toEqual(['data/attachment.jsonl', 'attachments.csv']);
     expect(dataOnly.content.dataOnly).toBe(true);
     const finished = finishBundle(dataOnly.entries, dataOnly.content, browserZipLimits);
@@ -227,7 +229,7 @@ describe('channelBundleEntries document folders', () => {
   it("numbers a declared folder that meets data/, files/ or an earlier section's folder, in any letter case", async () => {
     const { defaultBundleSection } = await import('~/modules/bundle/sections');
     const documentPaths = async () => {
-      const { entries } = await collectBundle(channelBundleEntries(scope));
+      const { entries } = await collectBundle(channelBundleEntries(scope, options()));
       return entries.map(({ path }) => path).filter((path) => path.endsWith('.md'));
     };
     organizationRead.row = { id: 'o', name: 'Acme', description: '[]' };
@@ -259,7 +261,7 @@ describe('rowsBundleEntries tables', () => {
   });
   const exportRows = async () => {
     const bundleRows = new Map([['attachment' as const, [row('a1', 'Brief', '[]'), row('a2', 'Breaks', '[]')]]]);
-    const { entries, content } = await collectBundle(rowsBundleEntries(scope, bundleRows));
+    const { entries, content } = await collectBundle(rowsBundleEntries(scope, bundleRows, { ...options(), createdAt: new Date().toISOString() }));
     const finished = finishBundle(entries, content);
     if ('refusal' in finished) throw new Error(finished.refusal);
     const readme = finished.volumes[0].textEntries.find(({ path }) => path === 'README.md')?.text ?? '';

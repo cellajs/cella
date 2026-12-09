@@ -104,12 +104,9 @@ export function UpdateOrganizationForm({ organization, callback }: UpdateOrganiz
           placeholder={t('c:placeholder.type_input', { inputLabel: t('c:short_name') })}
         />
         <SlugFormField
-          control={form.control}
-          entityType="organization"
-          tenantId={organization.tenantId}
+          checkIn={{ tenantId: organization.tenantId, entityType: 'organization' }}
           label={t('c:resource_handle', { resource: t('c:organization') })}
           description={t('c:resource_handle.text')}
-          previousSlug={organization.slug}
           prefix={`/${organization.tenantId}/`}
         />
         <InputFormField

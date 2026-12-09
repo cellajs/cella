@@ -79,9 +79,6 @@ function CreateOrganizationForm({ callback }: CreateOrganizationFormProps) {
           required
         />
         <SlugFormField
-          control={form.control}
-          entityType="organization"
-          tenantId=""
           label={t('c:resource_handle', { resource: t('c:organization') })}
           description={t('c:resource_handle.text')}
           nameValue={name}

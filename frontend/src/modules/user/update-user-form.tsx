@@ -70,13 +70,7 @@ export function UpdateUserForm({ user }: UpdateUserFormProps) {
           </div>
         )}
 
-        <SlugFormField
-          control={form.control}
-          entityType="user"
-          label={t('c:resource_handle', { resource: t('c:user') })}
-          description={t('c:user_handle.text')}
-          previousSlug={user.slug}
-        />
+        <SlugFormField label={t('c:resource_handle', { resource: t('c:user') })} description={t('c:user_handle.text')} />
 
         {isSelf && (
           <>

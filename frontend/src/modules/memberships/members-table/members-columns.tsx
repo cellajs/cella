@@ -1,7 +1,6 @@
 import { ShieldCheckIcon, ShieldMinusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { appConfig, type ChannelEntityType, hierarchy, isChannel, isSwitchOn } from 'shared';
-import { isEmbedded } from '~/lib/embedded-context';
 import { getMemberStatIcon, isMemberCountHidden } from '~/lib/entity-modules';
 import { enumSelectEditorOptions, RenderEnumSelect } from '~/modules/common/data-grid/cell-renderers';
 import { CheckboxColumn } from '~/modules/common/data-table/checkbox-column';
@@ -32,8 +31,7 @@ export const useColumns = ({ canUpdate, canRemove, ownsPage, entityType }: Membe
       minWidth: 200,
       sortable: true,
       resizable: true,
-      // An embedded page mounts no user sheet: a profile leads out of the frame.
-      renderCell: ({ row, tabIndex }) => <UserCell user={row} email={row.email} tabIndex={tabIndex} className="font-medium" readOnly={isEmbedded} />,
+      renderCell: ({ row, tabIndex }) => <UserCell user={row} email={row.email} tabIndex={tabIndex} className="font-medium" />,
     },
     emailColumn({ name: t('c:email'), minBreakpoint: 'md', cellClass: 'text-muted-foreground' }),
     {

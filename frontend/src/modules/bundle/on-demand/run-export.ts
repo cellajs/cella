@@ -10,15 +10,20 @@ import { reportHandledError } from '~/lib/monitoring';
 import { uploadVolumeTexts } from '~/modules/bundle/on-demand/upload-volume-texts';
 import { ZipRefusedError, zipToDisk } from '~/modules/bundle/on-demand/zip-to-disk';
 import { createBundleOf, discardBundle, startBundleVolumeOf } from '~/modules/bundle/query';
-import type { ExportDefinition, ExportGaps, ExportOutcome, ExportProgress, ExportRefusal, ExportServerRefusal } from '~/modules/bundle/types';
+import type {
+  ExportDefinition,
+  ExportGaps,
+  ExportLevel,
+  ExportOutcome,
+  ExportProgress,
+  ExportRefusal,
+  ExportServerRefusal,
+} from '~/modules/bundle/types';
 import { openZipTarget, type ZipTarget } from '~/modules/bundle/zip-target';
 import { createStxForCreate } from '~/query/writes/stx';
 import { pause } from '~/utils/wait-for';
 
-/** Each level includes the level before it; only `files` stores the export on the server. */
-export const exportLevels = ['data', 'documents', 'files'] as const;
-
-export type ExportLevel = (typeof exportLevels)[number];
+export const exportLevels: readonly ExportLevel[] = ['data', 'documents', 'files'];
 
 const startRetryDelaysMs = [1000, 2000, 4000, 8000];
 
@@ -50,15 +55,9 @@ const isStartRetryable = (error: unknown) => {
 
 const isAbort = (error: unknown) => error instanceof DOMException && error.name === 'AbortError';
 
-async function collect(
-  definition: ExportDefinition,
-  { includeFiles, includeDocuments }: { includeFiles: boolean; includeDocuments: boolean },
-  signal: AbortSignal,
-  onProgress: (progress: ExportProgress) => void,
-) {
+async function collect(definition: ExportDefinition, level: ExportLevel, signal: AbortSignal, onProgress: (progress: ExportProgress) => void) {
   const source = definition.entries({
-    includeFiles,
-    includeDocuments,
+    level,
     signal,
     onProgress: ({ entityType, rows }) => onProgress({ phase: 'reading', entityType, rows }),
   });
@@ -173,11 +172,11 @@ async function plan(
   entries: BundleEntry[],
   content: BundleManifestContent,
   {
-    includeFiles,
+    level,
     target,
     signal,
     onProgress,
-  }: { includeFiles: boolean; target: ZipTarget | null; signal: AbortSignal; onProgress: (progress: ExportProgress) => void },
+  }: { level: ExportLevel; target: ZipTarget | null; signal: AbortSignal; onProgress: (progress: ExportProgress) => void },
 ): Promise<ExportOutcome> {
   const gaps: ExportGaps = {
     filesLeftOut: content.filesLeftOut ?? 0,
@@ -185,7 +184,7 @@ async function plan(
   };
   const file = entries.find(isFileEntry);
   // An export asked without files stores nothing, even when its source yields a file entry
-  if (!includeFiles && file) return { kind: 'refused', refusal: { source: 'zip', reason: 'file_entry', path: file.path } };
+  if (level !== 'files' && file) return { kind: 'refused', refusal: { source: 'zip', reason: 'file_entry', path: file.path } };
 
   const finished = finishBundle(entries, content, file ? bundleLimits : browserZipLimits);
   if ('refusal' in finished) return { kind: 'refused', refusal: { source: 'plan', reason: finished.refusal, path: finished.path } };
@@ -211,21 +210,19 @@ export async function runExport(
   definition: ExportDefinition,
   { level, signal, onProgress }: { level: ExportLevel; signal: AbortSignal; onProgress: (progress: ExportProgress) => void },
 ): Promise<ExportOutcome> {
-  const includeDocuments = level !== 'data';
-  const includeFiles = level === 'files';
-  const target = includeFiles ? null : await openZipTarget(zipFileName(definition));
-  if (!includeFiles && !target) return { kind: 'not_saved' };
+  const target = level === 'files' ? null : await openZipTarget(zipFileName(definition));
+  if (level !== 'files' && !target) return { kind: 'not_saved' };
 
   let outcome: ExportOutcome;
   try {
-    const { entries, content } = await collect(definition, { includeFiles, includeDocuments }, signal, onProgress);
+    const { entries, content } = await collect(definition, level, signal, onProgress);
     onProgress({ phase: 'planning' });
-    outcome = await plan(definition, entries, content, { includeFiles, target, signal, onProgress });
+    outcome = await plan(definition, entries, content, { level, target, signal, onProgress });
   } catch (error) {
     await target?.abort().catch(() => undefined);
     if (!isAbort(error) && !signal.aborted) {
       console.error('[export] the export failed', error);
-      if (!(error instanceof ApiError)) reportHandledError('export', error, { scopeType: definition.scope.entityType, includeFiles });
+      if (!(error instanceof ApiError)) reportHandledError('export', error, { scopeType: definition.scope.entityType, level });
     }
     throw error;
   }

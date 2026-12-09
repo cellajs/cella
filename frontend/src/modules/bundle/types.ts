@@ -51,11 +51,15 @@ export type ChannelBundleScope = QueryOrgContext & { entityType: ChannelEntityTy
 /** A product type's live rows read so far. */
 export type ChannelBundleProgress = { entityType: ProductEntityType; rows: number };
 
+/** Each level includes the level before it; only `files` stores the export on the server. */
+export type ExportLevel = 'data' | 'documents' | 'files';
+
 export interface ExportEntriesOptions {
-  /** False asks for no file entries: the browser zips the text itself and refuses any file entry. */
-  includeFiles: boolean;
-  /** False asks for records and tables alone: an app's `entries` must yield no document and no file entry. */
-  includeDocuments: boolean;
+  /**
+   * Below `files` the browser zips the text itself and refuses any file entry; at `data` an app's `entries` yields the
+   * records and tables alone, no document.
+   */
+  level: ExportLevel;
   signal: AbortSignal;
   onProgress: (progress: ChannelBundleProgress) => void;
 }

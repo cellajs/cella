@@ -24,7 +24,7 @@ const { Textarea } = await import('~/modules/ui/textarea');
 const { Form, FormField, FormItem } = await import('~/modules/ui/field');
 const { SelectRoleRadio } = await import('~/modules/common/form-fields/select-role-radio');
 const { SelectRoles } = await import('~/modules/common/form-fields/select-roles');
-const { TotpConfirmationForm } = await import('~/modules/auth/totp-confirmation-form');
+const { OneTimeCodeForm } = await import('~/modules/auth/one-time-code-form');
 const { useForm } = await import('react-hook-form');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -230,7 +230,7 @@ describe('TOTP confirmation form', () => {
     const onSubmit = vi.fn();
 
     try {
-      const el = await render(<TotpConfirmationForm label="Code" onSubmit={onSubmit} onCancel={() => {}} />);
+      const el = await render(<OneTimeCodeForm label="Code" onSubmit={onSubmit} onCancel={() => {}} />);
       const inputs = [...el.querySelectorAll('input')];
       const label = el.querySelector('label');
 

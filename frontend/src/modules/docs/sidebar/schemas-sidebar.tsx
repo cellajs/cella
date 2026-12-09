@@ -5,7 +5,7 @@ import { usePrerenderTrigger } from '~/hooks/use-prerender';
 import { useCurrentSection } from '~/hooks/use-scroll-spy';
 import { schemaAnchor, schemaLinkOptions } from '~/modules/docs/helpers/reference-links';
 import { schemasByTagQueryOptions, schemaTagsQueryOptions } from '~/modules/docs/query';
-import { CollapsibleTagItem } from '~/modules/docs/sidebar/collapsible-tag-item';
+import { CollapsibleTagItem, type TagRowLink } from '~/modules/docs/sidebar/collapsible-tag-item';
 import { SidebarHashItem } from '~/modules/docs/sidebar/sidebar-hash-item';
 import { SidebarMenu } from '~/modules/ui/sidebar';
 
@@ -18,6 +18,8 @@ function SchemaItemBase({ schema, isActive }: { schema: GenComponentSchema; isAc
 }
 
 export const SchemaItem = memo(SchemaItemBase);
+
+const schemaTagLink: TagRowLink = { to: '/docs/schemas', tagParam: 'schemaTag' };
 
 const itemKey = (schema: GenComponentSchema) => schema.name;
 const renderItem = (schema: GenComponentSchema, isActive: boolean) => <SchemaItem schema={schema} isActive={isActive} />;
@@ -40,8 +42,9 @@ export function SchemasSidebar({ activeTag, isOnRoute }: { activeTag?: string; i
 
         return (
           <CollapsibleTagItem
-            type="schemas"
             key={tag.name}
+            link={schemaTagLink}
+            label={tag.name}
             items={tagSchemas}
             isExpanded={activeTag === tag.name}
             {...{ tag, layoutId, isActive, isAtTag, isOnRoute, renderItem, itemKey }}

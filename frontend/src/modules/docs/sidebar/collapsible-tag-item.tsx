@@ -2,27 +2,25 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { memo, type ReactNode } from 'react';
 import { scrollToSectionById } from '~/hooks/scroll-spy-store';
 import { expandRowLinkClass, handleExpandKeys, RowExpandToggle } from '~/modules/common/row-expand-toggle';
-import { clearedOperationSearch } from '~/modules/docs/operations/operations-filter';
-import { StruckText } from '~/modules/docs/operations/switched-off-badge';
 import { ActiveIndicator } from '~/modules/docs/sidebar/active-indicator';
 import { SidebarRail } from '~/modules/docs/sidebar/docs-sidebar-section';
 import { Collapsible, CollapsibleContent } from '~/modules/ui/collapsible';
 import { SidebarMenuItem } from '~/modules/ui/sidebar';
 import { cn } from '~/utils/cn';
 
-const tagTypeConfig = {
-  operations: {
-    linkTo: '/docs/operations' as const,
-    getSearch: (collapse: boolean, name: string) => ({ operationTag: collapse ? undefined : name }),
-  },
-  schemas: {
-    linkTo: '/docs/schemas' as const,
-    getSearch: (collapse: boolean, name: string) => ({ schemaTag: collapse ? undefined : name }),
-  },
-};
+/** The page a tag row links to and the search param that opens the tag there. */
+export interface TagRowLink {
+  to: '/docs/operations' | '/docs/schemas';
+  tagParam: 'operationTag' | 'schemaTag';
+  /** Search the link clears, for a tag the page's search hides */
+  clearSearch?: Record<string, undefined>;
+}
 
 interface CollapsibleTagItemProps<T> {
-  type: keyof typeof tagTypeConfig;
+  /** A module constant: the row's `memo` compares it by identity. */
+  link: TagRowLink;
+  /** The tag's name as the row shows it. */
+  label: ReactNode;
   tag: { name: string; count: number };
   items: T[];
   isExpanded: boolean;
@@ -32,10 +30,6 @@ interface CollapsibleTagItemProps<T> {
   isAtTag: boolean;
   /** True on the tag's page. Elsewhere the row only links to the page. */
   isOnRoute: boolean;
-  /** The page's search hides this tag: its link clears the search. */
-  isHidden?: boolean;
-  /** Every operation under the tag is switched off. */
-  isOff?: boolean;
   activeItemIndex: number;
   layoutId: string;
   renderItem: (item: T, isActive: boolean) => ReactNode;
@@ -45,15 +39,14 @@ interface CollapsibleTagItemProps<T> {
 }
 
 function CollapsibleTagItemBase<T>({
-  type,
+  link,
+  label,
   tag,
   items,
   isExpanded,
   isActive,
   isAtTag,
   isOnRoute,
-  isHidden,
-  isOff,
   activeItemIndex,
   layoutId,
   renderItem,
@@ -61,21 +54,21 @@ function CollapsibleTagItemBase<T>({
   onPrerender,
 }: CollapsibleTagItemProps<T>) {
   const navigate = useNavigate();
-  const { linkTo, getSearch } = tagTypeConfig[type];
+  const tagSearch = (collapse: boolean) => ({ [link.tagParam]: collapse ? undefined : tag.name });
   const hash = `tag/${tag.name}`;
   // A click collapses the tag only at the tag itself; elsewhere the click scrolls to the tag and keeps it open
   const collapseOnClick = isExpanded && isAtTag;
 
   // The page opens the tag's details from the same search param, which gives each item a section to scroll to
   const toggle = () =>
-    navigate({ to: '.', search: (prev) => ({ ...prev, ...getSearch(isExpanded, tag.name) }), hash: true, replace: true, resetScroll: false });
+    navigate({ to: '.', search: (prev) => ({ ...prev, ...tagSearch(isExpanded) }), hash: true, replace: true, resetScroll: false });
 
   return (
     <Collapsible open={isExpanded} render={<SidebarMenuItem className="group/tag" data-expanded={isExpanded} data-active={isActive} />}>
       <div className="group/expand-row relative" onMouseEnter={!isExpanded ? onPrerender : undefined}>
         <Link
-          to={linkTo}
-          search={(prev) => ({ ...prev, ...getSearch(collapseOnClick, tag.name), ...(isHidden && clearedOperationSearch) })}
+          to={link.to}
+          search={(prev) => ({ ...prev, ...tagSearch(collapseOnClick), ...link.clearSearch })}
           hash={hash}
           replace
           resetScroll={false}
@@ -90,9 +83,7 @@ function CollapsibleTagItemBase<T>({
           // Leaves the mobile sheet open, so expanding a tag shows its items
           onClick={() => requestAnimationFrame(() => scrollToSectionById(hash))}
         >
-          <span className="truncate">
-            <StruckText struck={isOff}>{tag.name}</StruckText>
-          </span>
+          <span className="truncate">{label}</span>
           <span className="text-faint-foreground text-xs opacity-0 transition-opacity group-data-[expanded=true]/tag:hidden sm:group-hover/expand-row:opacity-100">
             {tag.count}
           </span>
@@ -113,12 +104,11 @@ function CollapsibleTagItemBase<T>({
 }
 
 const collapsibleTagItemEqual = <T,>(prev: CollapsibleTagItemProps<T>, next: CollapsibleTagItemProps<T>) =>
-  prev.type === next.type &&
+  prev.link === next.link &&
+  prev.label === next.label &&
   prev.isActive === next.isActive &&
   prev.isAtTag === next.isAtTag &&
   prev.isOnRoute === next.isOnRoute &&
-  prev.isHidden === next.isHidden &&
-  prev.isOff === next.isOff &&
   prev.isExpanded === next.isExpanded &&
   prev.activeItemIndex === next.activeItemIndex &&
   prev.tag === next.tag &&

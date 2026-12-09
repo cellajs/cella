@@ -66,8 +66,8 @@ export function AuthenticatePage() {
   const passkeySignIn = usePasskeySignIn('authentication');
   const sso = useSsoAlternatives(tokenData?.ssoConnectionId, healthData?.federations);
   // With sign-up closed the email step only signs in, and the other ways in say so.
-  const alternativesStep = step === 'checkEmail' && !appConfig.has.selfRegistration ? 'signIn' : step;
-  const oauth = useOAuthAlternatives(alternativesStep);
+  const verb = step === 'signIn' || (step === 'checkEmail' && !appConfig.has.selfRegistration) ? 'sign_in' : 'continue';
+  const oauth = useOAuthAlternatives(verb);
 
   // Opened offline, the guard missed the session check: it runs on reconnect, with retries while the network settles.
   useEffect(() => {
@@ -140,7 +140,7 @@ export function AuthenticatePage() {
 
       {isSigningIn && (
         <>
-          <AuthAlternatives authStep={alternativesStep} items={[...passkeyWays, ...ssoWays, ...oauth]} />
+          <AuthAlternatives verb={verb} items={[...passkeyWays, ...ssoWays, ...oauth]} />
           {inviteOtherAccount && (
             <Button variant="glass" className="self-center" onClick={() => setInviteOtherAccount(false)}>
               <ArrowLeftIcon />

@@ -6,9 +6,9 @@ import { useTranslation } from 'react-i18next';
 import { getStepUp, type StepUpData, sendStepUpCode, stepUp } from 'sdk';
 import { isAuthMethodEnabled } from 'shared';
 import { useCreatePasskeyMutation } from '~/modules/auth/account/query';
+import { OneTimeCodeForm } from '~/modules/auth/one-time-code-form';
 import { getPasskeyStepUpCredential } from '~/modules/auth/passkey-credentials';
 import { StepUpDismissedError, type StepUpMethod } from '~/modules/auth/step-up-retry';
-import { TotpConfirmationForm } from '~/modules/auth/totp-confirmation-form';
 import { dialoger } from '~/modules/common/dialoger/use-dialoger';
 import { InlineLinkButton } from '~/modules/common/inline-link-button';
 import { NamedText } from '~/modules/common/named-text';
@@ -88,7 +88,8 @@ function StepUpDialog({ methods, onStepUp }: { methods: StepUpMethod[]; onStepUp
 
   if (view === 'totp') {
     return (
-      <TotpConfirmationForm
+      <OneTimeCodeForm
+        label={t('c:totp_verify')}
         loading={proving}
         onSubmit={({ code }) => prove({ totpCode: code }, { onSuccess: onStepUp })}
         onCancel={() => setView('choose')}
@@ -99,7 +100,7 @@ function StepUpDialog({ methods, onStepUp }: { methods: StepUpMethod[]; onStepUp
   if (view === 'code') {
     return (
       <div className="flex flex-col gap-3">
-        <TotpConfirmationForm
+        <OneTimeCodeForm
           key={codeVersion}
           label={t('c:step_up_code_label')}
           loading={proving}

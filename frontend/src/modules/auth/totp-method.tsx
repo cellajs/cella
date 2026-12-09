@@ -1,9 +1,11 @@
 import { useMutation } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { type SignInWithTotpData, signInWithTotp } from 'sdk';
+import { OneTimeCodeForm } from '~/modules/auth/one-time-code-form';
 import { useNavigateAfterAuth } from '~/modules/auth/post-auth-redirect';
-import { TotpConfirmationForm } from '~/modules/auth/totp-confirmation-form';
 
 export function TotpSignInForm({ onCancel }: { onCancel: () => void }) {
+  const { t } = useTranslation();
   const navigateAfterAuth = useNavigateAfterAuth();
 
   const { mutate: totpSignIn, isPending } = useMutation({
@@ -11,5 +13,5 @@ export function TotpSignInForm({ onCancel }: { onCancel: () => void }) {
     onSuccess: navigateAfterAuth,
   });
 
-  return <TotpConfirmationForm onSubmit={totpSignIn} onCancel={onCancel} loading={isPending} size="block" cancelVariant="glass" />;
+  return <OneTimeCodeForm label={t('c:totp_verify')} onSubmit={totpSignIn} onCancel={onCancel} loading={isPending} layout="page" />;
 }
