@@ -11,7 +11,7 @@ import {
   redeemLinkToken,
   sendMagicLink,
 } from 'sdk';
-import type { ApiError } from '~/lib/api';
+import { ApiError } from '~/lib/api';
 import { decideConsent, getConsentDetails } from '~/lib/oauth-interaction';
 import { type MagicLinkMode, useAuthStore } from '~/modules/auth/auth-store';
 import { invitationResumePath } from '~/modules/auth/post-auth-redirect';
@@ -103,7 +103,7 @@ export const useSendMagicLinkMutation = () => {
     onSuccess: (_, { email, mode }) => setMagicLinkSent(email, mode),
     // An address an institution governs sends no link: its entry page takes over, keeping the redirect.
     onError: (error) => {
-      const connectionId = error.type === 'sso_required' ? error.connectionId : undefined;
+      const connectionId = error instanceof ApiError && error.type === 'sso_required' ? error.connectionId : undefined;
       if (typeof connectionId !== 'string') return;
       navigate({ to: '/auth/sso/$connectionId', params: { connectionId }, search: redirect ? { redirect } : {}, replace: true });
     },

@@ -3,11 +3,12 @@ import type { CreateClientConfig } from 'sdk/client.gen';
 import { appConfig } from 'shared';
 import { embeddedSessionHeader } from 'shared/embedded-session';
 import { currentSchemaVersion } from 'shared/schema-evolution';
-import { ApiError, type ApiErrorInit, gatewayStatuses } from '~/lib/api';
+import { ApiError, type ApiErrorInit, gatewayStatuses, NetworkError } from '~/lib/api';
 import { embeddedSessionToken, isEmbedded } from '~/lib/embedded-context';
-import { recordReportedBudgets } from '~/lib/reported-budgets';
+import { noteOwnWrite } from '~/lib/own-writes';
+import { recordReportedBudgets, reportsSpent, untilReadBudget } from '~/lib/reported-budgets';
 import { alertStore } from '~/modules/common/alerter/alert-store';
-import { reportNetworkFailure, reportReachable } from '~/query/offline/connectivity';
+import { reportNetworkFailure, reportReachable } from '~/query/connectivity';
 
 /** A 4xx gets no `type`: its status describes the error. */
 const apiErrorFromStatus = (status: number) => {
@@ -41,19 +42,20 @@ const jsonBodyLimitMs = 30_000;
 const waitingRequests = new Set<AbortController>();
 
 /** Aborts with a network error: a write pauses and is stored for replay, a read stops waiting. */
-const abortUnreachable = (controller: AbortController) => controller.abort(new TypeError('Failed to fetch: the API is unreachable'));
+const abortUnreachable = (controller: AbortController) => controller.abort(new NetworkError('Failed to fetch: the API is unreachable'));
 
 onlineManager.subscribe((online) => {
   if (!online) for (const controller of waitingRequests) abortUnreachable(controller);
 });
 
-/** Reports what each response says about the service and throws a failed response as an `ApiError`. */
-export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-  // OTel's FetchInstrumentation drops `init` when the input is a `Request`.
-  const request = new Request(input, { ...init, credentials: 'include' });
-  request.headers.set('x-client-version', String(currentSchemaVersion));
-  // With this header the API reads only the embedded session; the token stays empty until the handoff.
-  if (isEmbedded) request.headers.set(embeddedSessionHeader, embeddedSessionToken());
+/** Most resends of a read the read budget refused: other tabs and devices spend the budget too. */
+const maxReadResends = 2;
+
+/**
+ * Sends a request once and reports what its answer says about the service and the budgets.
+ * @throws {NetworkError} Without a response, or a JSON body, within its limit.
+ */
+const send = async (request: Request): Promise<Response> => {
   const unreachable = new AbortController();
   const slowResponse = onlineManager.isOnline()
     ? setTimeout(() => (onlineManager.isOnline() ? void reportNetworkFailure() : abortUnreachable(unreachable)), responseWaitMs)
@@ -66,6 +68,7 @@ export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => 
 
   try {
     response = await fetch(new Request(request, { signal: AbortSignal.any([request.signal, unreachable.signal]) }));
+    if (!['GET', 'HEAD'].includes(request.method)) noteOwnWrite(response.headers.get('x-request-id'));
     clearTimeout(slowResponse);
     clearTimeout(noResponse);
     // A JSON body is read here to enforce `jsonBodyLimitMs`, and parsed later from memory.
@@ -76,8 +79,9 @@ export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => 
     }
   } catch (error) {
     // An abort by `unreachable` throws its reason, not the body read's error.
-    const failure = unreachable.signal.aborted ? unreachable.signal.reason : error;
-    if (failure instanceof TypeError) void reportNetworkFailure();
+    let failure: unknown = unreachable.signal.aborted ? unreachable.signal.reason : error;
+    if (failure instanceof TypeError) failure = new NetworkError(failure.message, { cause: failure });
+    if (failure instanceof NetworkError) void reportNetworkFailure();
     throw failure;
   } finally {
     clearTimeout(slowResponse);
@@ -87,12 +91,31 @@ export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => 
   }
   // A gateway status does not prove the API is reachable; the connectivity probe reads it the same way.
   if (!gatewayStatuses.has(response.status)) reportReachable();
-  // Below 500 the API itself answered; a 5xx leaves a raised alert in place.
+  // Below 500 the API itself answered: the service is back.
   if (response.status < 500) alertStore.getState().setDownAlert(false);
   recordReportedBudgets(response);
+  return response;
+};
 
-  if (response.ok) return response;
-  throw await failedResponseError(response);
+/** A GET the read budget refuses goes again: its caller sees that refusal only after `maxReadResends` resends. */
+export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+  // OTel FetchInstrumentation drops the init argument when the input is a Request: credentials go on the Request.
+  const request = new Request(input, { ...init, credentials: 'include' });
+  request.headers.set('x-client-version', String(currentSchemaVersion));
+  // With this header the API reads only the embedded session; the token stays empty until the handoff.
+  if (isEmbedded) request.headers.set(embeddedSessionHeader, embeddedSessionToken());
+  const isRead = request.method === 'GET';
+
+  for (let resends = 0; ; ) {
+    // The wait runs before the request's own limits start.
+    const asksAgain = isRead && (await untilReadBudget(request.signal));
+    const response = await send(request);
+    if (response.ok) return response;
+    // A refusal reports the budget of the limiter that refused: a route's own limiter says nothing of the read budget.
+    const refusedByReadBudget = isRead && response.status === 429 && reportsSpent(response, 'read');
+    // A read that asked again for every held read keeps its resends.
+    if (!refusedByReadBudget || (!asksAgain && ++resends > maxReadResends)) throw await failedResponseError(response);
+  }
 };
 
 /** Runtime config the generated SDK client reads: {@link https://heyapi.dev/openapi-ts/get-started} */

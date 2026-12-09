@@ -5,7 +5,7 @@ import type { BundleManifest, BundleManifestContent } from 'shared/bundle/manife
 import type { BundleTableCell } from 'shared/bundle/tables';
 import type { VolumeRefusal } from 'shared/bundle/volumes';
 import type { ZipRefusal } from '~/modules/bundle/on-demand/zip-to-disk';
-import type { ItemData } from '~/query/basic/types';
+import type { RowBase } from '~/query/lists/types';
 import type { QueryOrgContext } from '~/query/types';
 
 export type BundleManifestChannel = BundleManifest['channels'][number];
@@ -31,9 +31,9 @@ export interface BundleSection {
   /** A fixed folder name for the documents; defaults to the type's name. */
   folder?: string;
   /** The row's line in the section's JSON Lines. */
-  record: (row: ItemData) => Record<string, unknown>;
+  record: (row: RowBase) => Record<string, unknown>;
   /** The row's documents, each at a path of `safeFileName` segments, and the file entries they link. */
-  documents: (row: ItemData, context: BundleSectionContext) => BundleEntry[];
+  documents: (row: RowBase, context: BundleSectionContext) => BundleEntry[];
   table?: BundleSectionTable;
 }
 
@@ -43,7 +43,7 @@ export interface BundleSectionTable {
   name: string;
   columns: readonly string[];
   /** A value per column: a date as a `Date`, a list as its strings, null for an empty cell. */
-  cells: (row: ItemData, context: BundleSectionContext) => readonly BundleTableCell[];
+  cells: (row: RowBase, context: BundleSectionContext) => readonly BundleTableCell[];
 }
 
 export type ChannelBundleScope = QueryOrgContext & { entityType: ChannelEntityType; id: string; name: string };

@@ -20,27 +20,25 @@ import { channelCreateOptions, channelUpdateOptions } from '~/modules/entities/c
 import { organizationsSearchDefaults } from '~/modules/organization/search-params-schemas';
 import type { EnrichedOrganization } from '~/modules/organization/types';
 import { tenantKindsParam } from '~/modules/tenants/query';
-import { cacheUpdate } from '~/query/basic/cache-mutations';
-import { createEntityKeys } from '~/query/basic/create-query-keys';
-import { registerEntityQueryKeys } from '~/query/basic/entity-query-registry';
-import type { PageRequest } from '~/query/basic/fetch-all-pages';
-import { createCacheFinder } from '~/query/basic/find-in-list-cache';
-import { pageQuery, refetchOnMountForIncluded, tokenPaging } from '~/query/basic/infinite-query-options';
-import { invalidateIfLastMutation } from '~/query/basic/invalidation-helpers';
-import { preserveIncluded } from '~/query/basic/preserve-included';
-import type { ListFilters, MutationData, QueryData } from '~/query/types';
+import { cacheUpdate } from '~/query/lists/cache-mutations';
+import { createEntityKeys } from '~/query/lists/create-query-keys';
+import { registerEntityQueryKeys } from '~/query/lists/entity-query-registry';
+import type { PageRequest } from '~/query/lists/fetch-all-pages';
+import { findInCache } from '~/query/lists/find-in-list-cache';
+import { refetchOnMountForIncluded, tokenPaging } from '~/query/lists/infinite-query-options';
+import { preserveIncluded } from '~/query/lists/preserve-included';
+import type { ListFilters, ListPage, MutationData } from '~/query/types';
+import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 
 /** `kind` is a list here; the request joins it with commas. */
 type OrganizationFilters = Omit<ListFilters<NonNullable<ListOrganizationsData['query']>>, 'kind'> & { kind?: TenantKind[] };
 
 const keys = createEntityKeys<OrganizationFilters>('organization');
 
-registerEntityQueryKeys('organization', keys);
-
-const findOrganizationInCache = createCacheFinder<Organization>('organization');
+registerEntityQueryKeys(keys);
 
 export const findOrganizationByIdOrSlug = (idOrSlug: string, tenantId: string) =>
-  findOrganizationInCache((org) => org.id === idOrSlug || (org.slug === idOrSlug && org.tenantId === tenantId));
+  findInCache<Organization>('organization', (org) => org.id === idOrSlug || (org.slug === idOrSlug && org.tenantId === tenantId));
 
 export const readOrganization = ({ id, tenantId }: ChannelReadParams) => getOrganization({ path: { tenantId, organizationId: id } });
 
@@ -71,33 +69,25 @@ const fetchOrganizationsPage = async (
   { kind, ...query }: ReturnType<typeof withDefaults> & Pick<OrganizationFilters, 'include'>,
   page: PageRequest,
   signal?: AbortSignal,
-): Promise<QueryData<EnrichedOrganization>> => listOrganizations({ query: { ...query, kind: tenantKindsParam(kind), ...page }, signal });
+): Promise<ListPage<EnrichedOrganization>> => listOrganizations({ query: { ...query, kind: tenantKindsParam(kind), ...page }, signal });
 
 export const organizationsListQueryOptions = ({ include, limit = appConfig.pageSizes.organizations, ...params }: OrganizationsListParams) => {
   const filters = withDefaults(params);
 
   return infiniteQueryOptions({
     queryKey: keys.list.filtered(filters),
-    ...tokenPaging((pageToken, signal) => fetchOrganizationsPage({ ...filters, include }, pageQuery(limit, pageToken), signal)),
+    ...tokenPaging(limit, (page, signal) => fetchOrganizationsPage({ ...filters, include }, page, signal)),
     refetchOnMount: refetchOnMountForIncluded(include),
   });
 };
 
-export const useOrganizationCreateMutation = () => {
-  const queryClient = useQueryClient();
-  return useMutation(
-    channelCreateOptions(queryClient, 'organization', ({ path, body }: MutationData<BatchCreateOrganizationsData>) =>
-      batchCreateOrganizations({ path, body }),
-    ),
+export const useOrganizationCreateMutation = () =>
+  useMutation(
+    channelCreateOptions('organization', ({ path, body }: MutationData<BatchCreateOrganizationsData>) => batchCreateOrganizations({ path, body })),
   );
-};
 
-export const useOrganizationUpdateMutation = () => {
-  const queryClient = useQueryClient();
-  return useMutation(
-    channelUpdateOptions(queryClient, 'organization', ({ path, body }: MutationData<UpdateOrganizationData>) => updateOrganization({ path, body })),
-  );
-};
+export const useOrganizationUpdateMutation = () =>
+  useMutation(channelUpdateOptions('organization', ({ path, body }: MutationData<UpdateOrganizationData>) => updateOrganization({ path, body })));
 
 export const useOrganizationPublishMutation = () => {
   const queryClient = useQueryClient();
@@ -110,7 +100,7 @@ export const useOrganizationPublishMutation = () => {
       cacheUpdate(listKey, [organization]);
       queryClient.setQueryData(keys.detail.byId(organization.id), organization);
     },
-    onSettled: () => invalidateIfLastMutation(queryClient, keys.all, listKey),
+    onSettled: () => invalidateIfLastMutation(keys.all, listKey),
   });
 };
 

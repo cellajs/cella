@@ -26,7 +26,10 @@ const t0 = Date.now();
 const log = (tab, kind, detail) => {
   const entry = { ms: Date.now() - t0, tab, kind, detail };
   evidence.push(entry);
-  if (kind !== 'console' || /CacheOps|handleEntity|handleApp|TabCoordinator|stream|sync|seq|yjs/i.test(String(detail?.text ?? ''))) {
+  if (
+    kind !== 'console' ||
+    /CacheOps|handleProductChange|Catchup|BackgroundFill|TabCoordinator|stream|sync|seq|yjs/i.test(String(detail?.text ?? ''))
+  ) {
     console.log(`+${String(entry.ms).padStart(6)}ms [${tab}] ${kind}: ${JSON.stringify(detail).slice(0, 400)}`);
   }
 };

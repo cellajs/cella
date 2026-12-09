@@ -16,13 +16,13 @@ import { DeleteQuestion } from '~/modules/common/popconfirm';
 import { openEditSheet } from '~/modules/common/sheeter/open-edit-sheet';
 import type { TriggerRef } from '~/modules/common/sheeter/use-sheeter';
 import { DeleteChannels } from '~/modules/entities/delete-channels';
+import { findMembership } from '~/modules/me/memberships-cache';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { deleteOrganizations } from '~/modules/organization/query';
 import type { OrganizationRow } from '~/modules/organization/types';
 import { UpdateOrganizationForm } from '~/modules/organization/update-organization-form';
 import { Button } from '~/modules/ui/button';
 import { ActorCell } from '~/modules/user/actor-cell';
-import { findMembership } from '~/query/enrichment/helpers';
 
 const descendants = hierarchy.getOrderedDescendants('organization');
 const organizationRoles = hierarchy.getRoles('organization');

@@ -1,13 +1,18 @@
 import { getSerwist } from 'virtual:serwist';
-import { onlineManager, useIsMutating } from '@tanstack/react-query';
+import { type MutationFilters, onlineManager, useIsMutating } from '@tanstack/react-query';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import { toaster } from '~/modules/common/toaster/toaster';
+import { queryClient } from '~/query/query-client';
 import { checkForUpdate, reloadApp } from '~/utils/app-update';
 import { blockIdleTakeover, watchForIdleTakeover } from '~/utils/idle-takeover';
+
+/** A paused write whose key has mutation defaults: it is stored and a reload restores it with its `mutationFn`. */
+const replaysAfterReload: NonNullable<MutationFilters['predicate']> = ({ state, options }) =>
+  state.isPaused && !!options.mutationKey && !!queryClient.getMutationDefaults(options.mutationKey).mutationFn;
 
 const swUpdateInterval = 15 * 60 * 1000;
 const reloadToastId = 'reload-prompt';
@@ -17,7 +22,7 @@ export function ReloadPrompt() {
   const { t } = useTranslation();
   const [waiting, setWaiting] = useState(false);
   const isOnline = useOnlineManager();
-  const isWriting = useIsMutating() > 0;
+  const isWriting = useIsMutating({ predicate: (mutation) => !replaysAfterReload(mutation) }) > 0;
 
   useEffect(() => {
     // The dev server serves no worker; main.tsx unregisters leftovers.

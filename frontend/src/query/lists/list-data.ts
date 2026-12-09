@@ -1,0 +1,53 @@
+import type { QueryKey } from '@tanstack/react-query';
+import { isRecord } from 'shared/utils/as-record';
+import type { RowBase } from '~/query/lists/types';
+import { queryClient } from '~/query/query-client';
+import type { ListData, ListPage, PagedList } from '~/query/types';
+
+export const isListPage = <TItem>(data: unknown): data is ListPage<TItem> =>
+  typeof data === 'object' && data !== null && 'results' in data && 'totalSize' in data;
+
+export const isPagedList = <TItem>(data: unknown): data is PagedList<TItem> =>
+  typeof data === 'object' && data !== null && 'pages' in data && 'pageParams' in data;
+
+/** A row a later page repeats shows once, on the earlier page: a row entering ahead of a page shifts later pages. */
+export function listRows<TItem>(data: ListPage<TItem> | { pages: ListPage<TItem>[] }): TItem[];
+export function listRows<TItem>(data: unknown): TItem[];
+export function listRows(data: unknown): unknown[] {
+  if (isListPage(data)) return data.results;
+  // Pages count without their params: the typed overload takes `{ pages }` alone
+  if (!isRecord(data) || !Array.isArray(data.pages)) return [];
+  const seen = new Set<unknown>();
+  return data.pages
+    .flatMap((page: unknown) => (isRecord(page) && Array.isArray(page.results) ? page.results : []))
+    .filter((row) => {
+      const id = isRecord(row) ? row.id : undefined;
+      if (id === undefined) return true;
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+}
+
+export function forEachListQuery<TItem = RowBase>(prefix: QueryKey, visit: (queryKey: QueryKey, data: ListData<TItem>) => void): void {
+  for (const [queryKey, data] of queryClient.getQueriesData({ queryKey: prefix })) {
+    if (isListPage<TItem>(data) || isPagedList<TItem>(data)) visit(queryKey, data);
+  }
+}
+
+/** Keeps the page object when `mapItems` returns the same array, and the data object when no page changed. */
+export function mapListRows<TItem>(data: ListData<TItem>, mapItems: (items: TItem[], pageIndex: number) => TItem[], totalDelta = 0): ListData<TItem> {
+  if (isListPage<TItem>(data)) {
+    const results = mapItems(data.results, 0);
+    return results === data.results && !totalDelta ? data : { ...data, results, totalSize: data.totalSize + totalDelta };
+  }
+
+  let changed = false;
+  const pages = data.pages.map((page, index) => {
+    const results = mapItems(page.results, index);
+    if (results === page.results && !totalDelta) return page;
+    changed = true;
+    return { ...page, results, totalSize: page.totalSize + totalDelta };
+  });
+  return changed ? { ...data, pages } : data;
+}

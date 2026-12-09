@@ -6,10 +6,10 @@ import { type ChannelBase, leaveMembership } from 'sdk';
 import { appConfig } from 'shared';
 import type { CallbackArgs } from '~/modules/common/data-table/types';
 import { toaster, toastOffline } from '~/modules/common/toaster/toaster';
-import { cacheRemove } from '~/query/basic/cache-mutations';
-import { getEntityQueryKeys } from '~/query/basic/entity-query-registry';
+import { invalidateMemberships } from '~/modules/me/memberships-cache';
+import { cacheRemove } from '~/query/lists/cache-mutations';
+import { getEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { queryClient } from '~/query/query-client';
-import { invalidateMemberships } from '~/query/realtime/membership-ops';
 
 interface LeaveChannelOptions {
   /** Where to navigate after leaving; `null` stays on the page. */

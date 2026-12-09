@@ -157,33 +157,51 @@ and the renderers.
 Run `pnpm sdk` first: the module imports its types, client functions and Zod schemas from `sdk`.
 
 - `query.ts` from attachment's:
-  - `createEntityKeys<Filters>('<name>')` and `registerEntityQueryKeys('<name>', keys, rangeFetch)`,
-    where `rangeFetch` spreads the whole `query` it receives (range, `afterId` and chunk limit) into
-    the list request. Without the registration the first stream event for the type throws; without
-    `rangeFetch` an export leaves the type out as unreadable.
+  - `createProductKeys<Filters>('<name>')` and `registerEntityQueryKeys(keys, rangeFetch)`, where
+    `rangeFetch` spreads the whole `query` it receives (range, `afterId` and chunk limit) into the list
+    request and passes the `channelId` it gets as the list's channel filter: a sync read names none and
+    reads the organization, an export of one channel names it. Without the registration the first stream
+    event for the type throws; without `rangeFetch` an export leaves the type out as unreadable. A
+    channel entity takes `createEntityKeys`.
   - The canonical options (one list per parent channel, which sync keeps fresh, read whole through
-    `fetchAllPages`), the list options (`tokenPaging`, whose key holds the table's `orderBy` as the
-    route's search holds it, and whose fetch sends it unchanged) and the detail options. The list
-    fetches end in `.then(liveItems)`, which types their rows.
-    Both list options are wrapped in `syncedListOptions` (`~/query/basic/synced-list-options`), so a
-    list read keeps rows with a pending mutation as cached and runs on when the screen that started it
-    leaves. The canonical one also passes its scope, `organizationId` and `tenantId`, plus the home
-    `channelId` for a product homed below the organization, and its read merges the changes it overlapped.
-  - Create, update and delete mutations: placeholders from `createOptimisticEntity`, variables typed
-    `CreateVariables`, `UpdateVariables` and `DeleteVariables` (`~/query/offline/mutation-variables`),
-    the stx built when the edit is made (`createStxForCreate`, `createStxForUpdate`,
-    `createStxForDelete`) and passed in the variables. They write and cancel through `~/query/basic/cache-mutations`
-    (`cacheUpdate`, `cacheRemove`, `writeKeepingMark` for a detail, `cancelKeepingMark` in
-    `onMutate`), never `setQueryData` or `cancelQueries`. A query then keeps its refetch mark.
-  - The update's options come from `productUpdateOptions` and its prepare step from `prepareProductUpdate`
-    (`~/query/offline/product-update`), as attachment's do. The options take the single and the batch
-    request, which `sendQueuedUpdates` sends: updates queued behind one go as one batch, and `batchable`
-    sends ops with a block field alone. A column the server stamps when another one is written goes in
-    `derivedKeys` (a description's columns come from `registerDescriptionColumns`). The prepare step takes
-    the keys of the create item schema: an edit of a create not yet sent folds into it. An update whose
-    response stubs keys writes its own options and names them in `mergeServerResponse`'s `skipKeys`.
-  - At the end of the file, `queryClient.setMutationDefaults(…)` for all three and `setQueryDefaults` for the detail
-    ([Paused writes](../../docs/SYNC_ENGINE.md#paused-writes)), as attachment's `query.ts` sets them.
+    `fetchAllPages((page) => …)`), the list options (`tokenPaging(limit, (page, signal) => …)`, whose
+    key holds the table's `orderBy` as the route's search holds it, and whose fetch sends it unchanged)
+    and the detail options, which spread `detailSeed<Row>('<name>', id)`. Each fetch spreads `page` into its
+    query and ends in `.then(liveRows)`, which types its rows.
+    Both list options are wrapped in `syncedListOptions` (`~/query/lists/synced-list-options`): a list
+    read keeps rows with a pending mutation as cached and runs on when the screen that started it
+    leaves. The canonical one also passes its home, `organizationId` and `tenantId`: its read merges
+    the changes it overlapped, and it stays fresh for as long as sync does, with no `staleTime` of its
+    own. The other list names `staleTime: syncStaleTime`, or a time of its own where its rows bring no
+    change frame, as bound rows do.
+  - Create, update and delete options are constants, and a callback that needs the query client reads
+    `context.client`. Variables are typed `CreateVariables`, `UpdateVariables` and `DeleteVariables`
+    (`~/query/writes/mutation-variables`), with the stx built when the edit is made and passed in the
+    variables. Rows reach the cache through `writeRows` (`~/query/lists/write-rows`), never
+    `setQueryData`: a query then keeps its refetch mark. No `onMutate` cancels a list read.
+  - Each hook returns `withVariablesFrom(mutation, toVariables)` (`~/query/writes/prepared-mutation`):
+    its `mutate` takes what the caller knows, and `toVariables` adds the organization and the stx, which
+    the create builds with `createStxForCreate()`.
+  - The create shows placeholders from `createOptimisticRow` through `writeRows`, settles with
+    `writeCreatedRows` and rolls back with `removeCreatedRows` (`~/query/writes/product-create`). Its
+    options name `scope: { id: '<name>' }`, as the update's and the delete's do: an edit queued behind an
+    unsent create is then sent after it. They set `meta: { suppressGlobalErrorToast: true }` and toast
+    through `createResourceError('<name>')`.
+  - The update's options come from `productUpdateOptions` and its variables from `productUpdateVariables`
+    (`~/query/writes/product-update`). The options take the single request and, where the product has a
+    batch route, the batch request: updates queued behind one go as one batch, a row's offline edits as
+    one update, and `batchable` sends ops with a block field alone. A column the server stamps when
+    another one is written goes in `derivedKeys` (a description's columns come from
+    `registerDescriptionColumns`). An update with needs of its own composes the same steps: `patchRow`,
+    `restoreRow` and `writeAnsweredRow`.
+  - The delete's options come from `productDeleteOptions` and its variables from `productDeleteVariables`
+    (`~/query/writes/product-delete`). A delete with needs of its own composes `removeDeletedRows` and
+    `restoreDeletedRows`.
+  - These steps keep the copies in step that host rows embed (`appConfig.productEmbeddings`): a module
+    calls no propagation of its own.
+  - At the end of the file, `queryClient.setMutationDefaults(keys.create, …)` for all three and
+    `setQueryDefaults` for the detail ([Paused writes](../../docs/SYNC_ENGINE.md#paused-writes)), as
+    attachment's `query.ts` sets them.
   - Lists filtered on a row column: `registerEqualityFilterKeys('<name>', ['<column>'])`, so a new
     row refetches only the lists it can belong to.
 - `query-mutations.ts` from attachment's, for a product the client creates, updates and deletes: the variable types and

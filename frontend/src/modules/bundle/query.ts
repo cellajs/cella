@@ -1,6 +1,4 @@
-import type { QueryClient, UseMutationOptions } from '@tanstack/react-query';
-import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
-import i18n from 'i18next';
+import { queryOptions, useMutation } from '@tanstack/react-query';
 import {
   type Bundle,
   batchDeleteBundles,
@@ -13,35 +11,26 @@ import {
   startBundleVolume,
 } from 'sdk';
 import { zBundle } from 'sdk/zod.gen';
-import type { ApiError } from '~/lib/api';
-import { toaster } from '~/modules/common/toaster/toaster';
 import { canAccess, userAccess } from '~/modules/entities/use-can';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { userStore } from '~/modules/user/user-store';
-import { insertEntitiesIntoHome } from '~/query/basic/apply-entity-to-lists';
-import { cacheRemove, cancelKeepingMark, removeDetailQueriesById } from '~/query/basic/cache-mutations';
-import { createOptimisticEntity } from '~/query/basic/create-optimistic';
-import { createEntityKeys } from '~/query/basic/create-query-keys';
-import { registerEntityQueryKeys, syncChunkSize } from '~/query/basic/entity-query-registry';
-import { fetchAllPages } from '~/query/basic/fetch-all-pages';
-import { createCacheFinder } from '~/query/basic/find-in-list-cache';
-import { liveItems } from '~/query/basic/infinite-query-options';
-import { invalidateIfLastMutation, removePendingMutations } from '~/query/basic/invalidation-helpers';
-import { syncStaleTime } from '~/query/basic/sync-stale-state';
-import { syncedListOptions } from '~/query/basic/synced-list-options';
-import type { DeleteVariables } from '~/query/offline/mutation-variables';
-import { prepareProductDelete } from '~/query/offline/prepare-delete';
-import { buildPreparedHandlers, type PreparedVars } from '~/query/offline/prepared-mutation';
-import { createStxForDelete } from '~/query/offline/stx-utils';
+import { createProductKeys } from '~/query/lists/create-query-keys';
+import { registerEntityQueryKeys } from '~/query/lists/entity-query-registry';
+import { fetchAllPages } from '~/query/lists/fetch-all-pages';
+import { findInCache } from '~/query/lists/find-in-list-cache';
+import { liveRows } from '~/query/lists/infinite-query-options';
+import { syncedListOptions } from '~/query/lists/synced-list-options';
+import { writeRows } from '~/query/lists/write-rows';
 import { queryClient } from '~/query/query-client';
 import type { QueryOrgContext } from '~/query/types';
-import { createResourceError } from '~/utils/resource-error';
+import { createOptimisticRow } from '~/query/writes/create-optimistic';
+import type { DeleteVariables } from '~/query/writes/mutation-variables';
+import { withVariablesFrom } from '~/query/writes/prepared-mutation';
+import { productDeleteOptions, productDeleteVariables, removeDeletedRows } from '~/query/writes/product-delete';
 
-const keys = createEntityKeys<Record<string, never>>('bundle');
-registerEntityQueryKeys('bundle', keys, ({ organizationId, tenantId, query }) => listBundles({ path: { tenantId, organizationId }, query }));
+const keys = createProductKeys<Record<string, never>>('bundle');
+registerEntityQueryKeys(keys, ({ organizationId, tenantId, query }) => listBundles({ path: { tenantId, organizationId }, query }));
 export const bundleQueryKeys = keys;
-
-const handleError = createResourceError('bundle');
 
 /** `quiet` reports nothing and takes a bundle that is gone already as deleted. */
 type DeleteBundleVars = DeleteVariables<Bundle> & { quiet?: boolean };
@@ -53,13 +42,10 @@ export const bundlesCanonicalOptions = ({ organizationId, tenantId }: QueryOrgCo
   syncedListOptions(
     queryOptions({
       queryKey: keys.list.home(organizationId),
-      queryFn: async () => fetchAllPages((page) => listBundles({ path: { tenantId, organizationId }, query: page }).then(liveItems), syncChunkSize),
-      staleTime: syncStaleTime,
+      queryFn: async () => fetchAllPages((page) => listBundles({ path: { tenantId, organizationId }, query: page }).then(liveRows)),
     }),
     { organizationId, tenantId },
   );
-
-export const findBundleInCache = createCacheFinder<Bundle>('bundle');
 
 /** Decides from the cached memberships; false until they load. */
 export function mayCreateBundleIn(organizationId: string): boolean {
@@ -69,7 +55,7 @@ export function mayCreateBundleIn(organizationId: string): boolean {
   return canAccess(userAccess(user, isSystemAdmin, memberships), 'create', 'bundle', { id: organizationId, entityType: 'organization' });
 }
 
-const writeBundleToCache = (bundle: Bundle) => insertEntitiesIntoHome(queryClient, [bundle]);
+const writeBundleToCache = (bundle: Bundle) => writeRows([bundle]);
 
 /** Not a queued mutation: a replay could not start the bundle's volumes. */
 export async function createBundleOf(context: QueryOrgContext, body: CreateBundleData['body']) {
@@ -106,77 +92,40 @@ export const bundleRefreshOptions = ({ id, tenantId, organizationId }: Pick<Bund
 /** A signed link to one volume's zip, valid for a few minutes. */
 export const bundleDownloadLink = async (path: BundlePath, volume: number) => (await downloadBundle({ path, body: { volume } })).url;
 
-const deleteBundlesMutationFn = ({ tenantId, organizationId, rows, stx }: DeleteBundleVars) =>
+const sendDelete = ({ tenantId, organizationId, rows, stx }: DeleteBundleVars) =>
   batchDeleteBundles({ path: { tenantId, organizationId }, body: { ids: rows.map((row) => row.id), stx } });
 
-type DeleteData = Awaited<ReturnType<typeof deleteBundlesMutationFn>>;
+const deleteOptions = productDeleteOptions({ keys, send: sendDelete });
 
-const bundleDeleteOptions = (queryClient: QueryClient): UseMutationOptions<DeleteData, ApiError, DeleteBundleVars, { deleted: Bundle[] }> => ({
-  mutationKey: keys.delete,
-  scope: { id: 'bundle' },
-  mutationFn: deleteBundlesMutationFn,
-  meta: { suppressGlobalErrorToast: true },
-  onMutate: async ({ organizationId, rows }) => {
-    const orgKey = keys.list.org(organizationId);
-    const ids = rows.map((row) => row.id);
-    removePendingMutations(queryClient, keys.update, ids);
-    await cancelKeepingMark(queryClient, orgKey);
-    cacheRemove(orgKey, rows);
-    removeDetailQueriesById(queryClient, keys.detail.base, ids);
-    return { deleted: rows };
-  },
-  onError: (error, variables, context) => {
-    if (variables.quiet) return;
-    handleError('delete', error);
-    if (context?.deleted) insertEntitiesIntoHome(queryClient, context.deleted);
-  },
-  onSuccess: (result, variables) => {
-    const rejected = new Set(variables.quiet ? [] : (result?.rejectedIds ?? []));
-    const deleted = variables.rows.filter((row) => !rejected.has(row.id));
-    cacheRemove(keys.list.org(variables.organizationId), deleted);
-    removeDetailQueriesById(
-      queryClient,
-      keys.detail.base,
-      deleted.map(({ id }) => id),
-    );
-    if (rejected.size === 0) return;
-    insertEntitiesIntoHome(
-      queryClient,
-      variables.rows.filter((row) => rejected.has(row.id)),
-    );
-    toaster.info(i18n.t('c:resources_delete_denied', { count: rejected.size, total: variables.rows.length }));
-  },
-  onSettled: (data, error, variables) => {
-    if (error || data?.rejectedIds?.length) invalidateIfLastMutation(queryClient, keys.all, keys.list.org(variables.organizationId));
-  },
-});
+const bundleDeleteOptions: typeof deleteOptions = {
+  ...deleteOptions,
+  // A quiet delete reports nothing and puts nothing back: the list refetch after a refusal shows what the server kept.
+  onError: (error, variables, ...rest) => (variables.quiet ? undefined : deleteOptions.onError?.(error, variables, ...rest)),
+  onSuccess: (answer, variables, ...rest) =>
+    variables.quiet ? removeDeletedRows('bundle', variables.organizationId, variables.rows) : deleteOptions.onSuccess?.(answer, variables, ...rest),
+};
 
-const prepareDelete = ({ tenantId, organizationId }: QueryOrgContext, bundles: Bundle[], quiet?: boolean): PreparedVars<DeleteBundleVars> =>
-  prepareProductDelete(queryClient, keys, keys.list.org(organizationId), bundles, (rows) => ({
-    tenantId,
-    organizationId,
-    rows,
-    stx: createStxForDelete(),
-    ...(quiet && { quiet }),
-  }));
+const prepareDelete = (context: QueryOrgContext, bundles: Bundle[], quiet?: boolean): DeleteBundleVars | null => {
+  const variables = productDeleteVariables(context, bundles);
+  return variables && { ...variables, ...(quiet && { quiet }) };
+};
 
 export const useBundleDeleteMutation = (context: QueryOrgContext) => {
-  const queryClient = useQueryClient();
-  const mutation = useMutation(bundleDeleteOptions(queryClient));
-  return { ...mutation, ...buildPreparedHandlers(mutation, (bundles: Bundle[]) => prepareDelete(context, bundles)) };
+  const mutation = useMutation(bundleDeleteOptions);
+  return withVariablesFrom(mutation, (bundles: Bundle[]) => prepareDelete(context, bundles));
 };
 
 /** Deletes through the mutation queue: offline, the delete waits for its replay. */
 export function discardBundle(context: QueryOrgContext, bundleId: string): Promise<void> {
   // A create whose answer was lost left no row in the cache: the delete needs its id alone
-  const row = findBundleInCache(bundleId) ?? createOptimisticEntity(zBundle, { id: bundleId, ...context });
-  const prepared = prepareDelete(context, [row], true);
-  if (prepared.kind !== 'run') return Promise.resolve();
+  const row = findInCache<Bundle>('bundle', bundleId) ?? createOptimisticRow(zBundle, { id: bundleId, ...context });
+  const variables = prepareDelete(context, [row], true);
+  if (!variables) return Promise.resolve();
   return queryClient
     .getMutationCache()
     .build(queryClient, { mutationKey: keys.delete })
-    .execute(prepared.vars)
+    .execute(variables)
     .then(() => undefined);
 }
 
-queryClient.setMutationDefaults(keys.delete, bundleDeleteOptions(queryClient));
+queryClient.setMutationDefaults(keys.delete, bundleDeleteOptions);

@@ -8,7 +8,7 @@ import { unseenCountsQueryOptions } from '~/modules/seen/query';
 import { userStore } from '~/modules/user/user-store';
 import { localUserStorageReady } from '~/query/local-user-storage';
 import { queryClient } from '~/query/query-client';
-import { streamManager } from '~/query/realtime/stream-manager';
+import { streamManager } from '~/query/sync/stream-manager';
 
 type RouteCause = 'preload' | 'enter' | 'stay';
 

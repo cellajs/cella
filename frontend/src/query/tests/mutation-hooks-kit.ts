@@ -3,6 +3,7 @@ import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { vi } from 'vitest';
+import { NetworkError } from '~/lib/api';
 
 // Import this first, mock `sdk`, then import the module's `query.ts`: its hooks run under the app's own query client.
 export const { queryClient } = await import('~/query/query-client');
@@ -25,12 +26,12 @@ export function callHook<T>(useHook: () => T): T {
 /** A spy on an SDK call, as far as going offline needs it. */
 type SdkSpy = { mockImplementation: (implementation: () => Promise<never>) => unknown };
 
-/** Each given SDK call fails like a browser fetch without a network, which parks its mutation in the offline queue. */
+/** Each given SDK call fails with a `NetworkError`, which queues its mutation offline. */
 export function goOffline(...sdkCalls: SdkSpy[]): void {
   onlineManager.setOnline(false);
   for (const sdkCall of sdkCalls) {
     sdkCall.mockImplementation(async () => {
-      throw new TypeError('Failed to fetch');
+      throw new NetworkError('Failed to fetch');
     });
   }
 }

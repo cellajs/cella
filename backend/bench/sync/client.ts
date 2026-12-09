@@ -7,10 +7,10 @@ import { ORG_PATH } from '../bench-user';
 import { ORG_ID } from '../seeds/ids';
 import type { BenchProduct } from './product';
 
-/** The frontend's fallback spread window (`fetch-prioritizer.ts`) and its background ceiling (`sync-priority.ts`). */
+/** The frontend's fallback spread window (`fetch-prioritizer.ts`) and its background ceiling (`on-screen.ts`). */
 const defaultSpreadWindowMs = 15_000;
 const spreadCeilingMs = 30_000;
-/** Rows per range read: the frontend's `syncChunkSize`, also the list's page cap. */
+/** Rows per range read: the frontend's `rangeChunkSize`, also the list's page cap. */
 const chunkSize = 1000;
 /** A failed connect must not hang a scenario: a stream that sends no `offset` frame within this time counts as open. */
 const openTimeoutMs = 10_000;

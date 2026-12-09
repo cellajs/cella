@@ -1,4 +1,4 @@
-import { isReachable } from '~/query/offline/connectivity';
+import { isReachable } from '~/query/connectivity';
 
 // Milliseconds the waiting worker gets to take control before the takeover gives up.
 const activateTimeout = 5000;

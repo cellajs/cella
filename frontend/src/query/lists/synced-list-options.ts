@@ -1,0 +1,268 @@
+import { type QueryClient, type QueryKey, type QueryMeta, replaceEqualDeep, type SkipToken } from '@tanstack/react-query';
+import { hierarchy, type ProductEntityType } from 'shared';
+import { productTypeOf } from '~/query/cache-migration';
+import { getEntityRangeFetch, rangeChunkSize, rowOutsideRange, seqOf } from '~/query/lists/entity-query-registry';
+import { isListPage, isPagedList, listRows } from '~/query/lists/list-data';
+import { syncStaleTime } from '~/query/lists/sync-stale-state';
+import type { RowBase } from '~/query/lists/types';
+import { isTombstone } from '~/query/lists/write-rows';
+import { excludingRangeFetches } from '~/query/sync/fetch-prioritizer';
+import { syncStore } from '~/query/sync/sync-store';
+import type { ListPage, PagedList, PageParam } from '~/query/types';
+import { rowIdsOfMutations, succeededSince } from '~/query/writes/mutation-queue';
+import { createRowsOf, deletedIdsOf } from '~/query/writes/mutation-variables';
+
+/** Only a canonical list passes its home: a range row cannot be checked against a server filter. */
+interface ListHome {
+  organizationId: string;
+  tenantId: string;
+}
+
+/** Query context of a synced list's read; its `signal` never aborts. */
+interface ListReadContext<TKey> {
+  client: QueryClient;
+  queryKey: TKey;
+  meta: QueryMeta | undefined;
+  signal: AbortSignal;
+}
+
+interface PageReadContext<TKey> extends ListReadContext<TKey> {
+  pageParam: PageParam;
+  direction: 'forward' | 'backward';
+}
+
+type List = ListPage<RowBase>;
+type Read<TContext> = (context: TContext) => List | Promise<List>;
+
+type ListOptions<T extends { queryKey: QueryKey }> = { queryKey: QueryKey; queryFn?: SkipToken | Read<ListReadContext<T['queryKey']>> };
+type PagedListOptions<T extends { queryKey: QueryKey }> = {
+  queryKey: QueryKey;
+  getNextPageParam: unknown;
+  queryFn?: SkipToken | Read<PageReadContext<T['queryKey']>>;
+};
+type AnyListOptions = ListOptions<{ queryKey: QueryKey }> | PagedListOptions<{ queryKey: QueryKey }>;
+
+/** Query-core cancels a read that took the query's own signal once its last observer leaves, discarding the read. */
+const neverAborted = new AbortController().signal;
+
+/** The newest read's token per query hash: an older read's range loop stops once a newer read starts. */
+const newestReads = new Map<string, object>();
+
+/** Fails a read whose overlapped changes could not be read: the cache keeps its patched list, marked, with no toast. */
+class OverlappedChangesError extends Error {}
+
+/** The rows of the entity type's mutations that a list read must not undo. */
+interface PendingRows {
+  ids: Set<string>;
+  deleted: Set<string>;
+  created: Set<string>;
+}
+
+const createdIdsOf = (variables: unknown): string[] => createRowsOf(variables).flatMap(({ id }) => (typeof id === 'string' ? [id] : []));
+
+/** The rows of pending mutations, and with `readStartedAt` (epoch ms) of those that started and succeeded since. */
+function pendingRows(client: QueryClient, entityType: ProductEntityType, readStartedAt = Number.POSITIVE_INFINITY): PendingRows {
+  const rowIds = (idsOf?: (variables: unknown) => string[]) =>
+    rowIdsOfMutations(
+      client,
+      entityType,
+      { predicate: (mutation) => mutation.state.status === 'pending' || succeededSince(mutation, readStartedAt) },
+      idsOf,
+    );
+  return { ids: rowIds(), deleted: rowIds(deletedIdsOf), created: rowIds(createdIdsOf) };
+}
+
+const union = (a: PendingRows, b: PendingRows): PendingRows => ({
+  ids: new Set([...a.ids, ...b.ids]),
+  deleted: new Set([...a.deleted, ...b.deleted]),
+  created: new Set([...a.created, ...b.created]),
+});
+
+function fitsList(entityType: ProductEntityType, queryKey: QueryKey, row: RowBase): boolean {
+  if (isTombstone(row)) return false;
+  // A home key ends with its channel's id (`createEntityKeys`); a key that spans homes ends with its filters.
+  const [, , , homeChannelId] = queryKey;
+  return typeof homeChannelId !== 'string' || hierarchy.resolveDeepestAncestorId(entityType, row) === homeChannelId;
+}
+
+/** Applies a range read after `read`: range rows replace their copies and leave where they no longer fit. */
+function withRange(read: List, rows: RowBase[], fits: (row: RowBase) => boolean): List {
+  if (!rows.length) return read;
+  const ranged = new Map(rows.map((row) => [row.id, row]));
+  const results = read.results.flatMap((item) => {
+    const row = ranged.get(item.id);
+    if (!row) return [item];
+    return fits(row) ? [row] : [];
+  });
+  const readIds = new Set(read.results.map(({ id }) => id));
+  const entered = rows.filter((row) => !readIds.has(row.id) && fits(row));
+  return { ...read, results: [...entered, ...results], totalSize: read.totalSize + entered.length + results.length - read.results.length };
+}
+
+/**
+ * The rows of the organization its cursor moved past since `afterSeq`, read a chunk at a time and again from the cursor
+ * each time it moved meanwhile, until it stops or `isCurrent` says a newer read or a cancel replaced this one.
+ * @throws {OverlappedChangesError} When a range read fails or answers rows outside its range.
+ */
+async function readOverlapped(entityType: ProductEntityType, home: ListHome, afterSeq: number, isCurrent: () => boolean): Promise<RowBase[]> {
+  const rangeFetch = getEntityRangeFetch(entityType);
+  const { organizationId, tenantId } = home;
+  const ranged = new Map<string, RowBase>();
+  let fromSeq = afterSeq;
+  let untilSeq = syncStore.getState().getCursor(organizationId, entityType);
+
+  while (rangeFetch && fromSeq < untilSeq && isCurrent()) {
+    const query = { afterSeq: fromSeq, untilSeq, maxPageSize: rangeChunkSize };
+    const answer = await rangeFetch({ organizationId, tenantId, query }).catch((cause) => {
+      throw new OverlappedChangesError('The changes a list read overlapped could not be read', { cause });
+    });
+    if (rowOutsideRange(answer.results, query)) throw new OverlappedChangesError('A range read answered rows outside its range');
+    for (const row of answer.results) ranged.set(row.id, row);
+
+    // A full chunk reads on after its newest row: each row change has a position of its own.
+    const full = answer.results.length >= rangeChunkSize;
+    const newest = Math.max(fromSeq, ...answer.results.flatMap((row) => seqOf(row) ?? []));
+    if (full && newest === fromSeq) throw new OverlappedChangesError('A full range chunk carried no positions');
+    fromSeq = full ? newest : untilSeq;
+    // Changes may have arrived while the range was read.
+    if (fromSeq >= untilSeq) untilSeq = syncStore.getState().getCursor(organizationId, entityType);
+  }
+  return [...ranged.values()];
+}
+
+/** Marks the query once `list` is cached: a success clears any mark the queryFn set on its own result. */
+function markOnceCached(client: QueryClient, queryHash: string, list: List): void {
+  // A cache listener runs within the success that caches the read; a microtask from the queryFn runs before it.
+  const unsubscribe = client.getQueryCache().subscribe((event) => {
+    if (event.query.queryHash !== queryHash) return;
+    const settled = event.type === 'updated' && (event.action.type === 'error' || (event.action.type === 'success' && !event.action.manual));
+    if (event.type !== 'removed' && !settled) return;
+    unsubscribe();
+    // A list that held data caches a structurally shared copy of the read.
+    if (replaceEqualDeep(list, event.query.state.data) === list) event.query.invalidate();
+  });
+}
+
+/**
+ * Merges the changes the cursor moved past during the read: the read's result overwrites their patches.
+ * @param finish - Turns the merged read into what the query caches, the list the mark waits for.
+ * @throws {OverlappedChangesError} When the overlapped changes cannot be read and the list has data, which stays.
+ */
+async function readAgainstDeltas(
+  client: QueryClient,
+  read: () => Promise<List>,
+  finish: (list: List) => List,
+  entityType: ProductEntityType,
+  queryKey: QueryKey,
+  home: ListHome,
+): Promise<List> {
+  const queryHash = client.defaultQueryOptions({ queryKey }).queryHash;
+  const token = {};
+  newestReads.set(queryHash, token);
+  const isCurrent = () => newestReads.get(queryHash) === token && client.getQueryCache().get(queryHash)?.state.fetchStatus === 'fetching';
+
+  try {
+    const startCursor = syncStore.getState().getCursor(home.organizationId, entityType);
+    const data = await read();
+    if (syncStore.getState().getCursor(home.organizationId, entityType) <= startCursor) return finish(data);
+    let unreadChanges = startCursor === 0;
+    // The chase holds other range reads; a second pass reads to where a read already in flight moved the cursor.
+    const chase = () => readOverlapped(entityType, home, startCursor, isCurrent);
+    const rows = unreadChanges
+      ? []
+      : await excludingRangeFetches(entityType, home.organizationId, chase).catch((error) => {
+          // A list with no data takes the read and a mark, the engine's answer to a range it cannot read.
+          if (client.getQueryData(queryKey) !== undefined) throw error;
+          unreadChanges = true;
+          return [];
+        });
+    const list = finish(withRange(data, rows, (row) => fitsList(entityType, queryKey, row)));
+    if (unreadChanges) markOnceCached(client, queryHash, list);
+    return list;
+  } finally {
+    if (newestReads.get(queryHash) === token) newestReads.delete(queryHash);
+  }
+}
+
+/** Adds each row of `ids` the cached page holds and `results` lacks, after the row it follows in the cached page. */
+function withCachedRows(results: RowBase[], cachedPage: RowBase[], ids: Set<string>): RowBase[] {
+  const resultIds = new Set(results.map(({ id }) => id));
+  const following = new Map<string | undefined, RowBase[]>();
+  let previous: string | undefined;
+  for (const row of cachedPage) {
+    if (resultIds.has(row.id)) previous = row.id;
+    else if (ids.has(row.id)) following.set(previous, [...(following.get(previous) ?? []), row]);
+  }
+  return [...(following.get(undefined) ?? []), ...results.flatMap((row) => [row, ...(following.get(row.id) ?? [])])];
+}
+
+/** A later page of a refetch has no copy: a sealed token never repeats. */
+const cachedCopyOf = (cached: PagedList<RowBase>, pageParam: PageParam): RowBase[] =>
+  cached.pages.find((_, index) => cached.pageParams[index] === pageParam)?.results ?? [];
+
+/**
+ * A row a mutation held during the read shows as the cache holds it, or not at all when a delete removed it.
+ * A page takes back only a create's rows its cached copy holds; other created rows show once their create settles.
+ */
+function keepPendingRows(client: QueryClient, queryKey: QueryKey, read: List, atStart: PendingRows, atEnd: PendingRows, pageParam?: PageParam): List {
+  const cached = client.getQueryData(queryKey);
+  const pending = union(atStart, atEnd);
+  if ((!isListPage<RowBase>(cached) && !isPagedList<RowBase>(cached)) || !pending.ids.size) return read;
+
+  const cachedRows = new Map(
+    listRows(cached)
+      .filter(({ id }) => pending.ids.has(id))
+      .map((row) => [row.id, row]),
+  );
+  const hidden = new Set(read.results.filter(({ id }) => pending.deleted.has(id) && !cachedRows.has(id)).map(({ id }) => id));
+  const results = read.results.flatMap((row) => (hidden.has(row.id) ? [] : [cachedRows.get(row.id) ?? row]));
+  if (pageParam !== undefined) {
+    const page = withCachedRows(results, isPagedList<RowBase>(cached) ? cachedCopyOf(cached, pageParam) : [], pending.created);
+    return { ...read, results: page, totalSize: read.totalSize + page.length - read.results.length };
+  }
+
+  const readIds = new Set(read.results.map(({ id }) => id));
+  const takenBack = [...cachedRows.values()].filter(({ id }) => !readIds.has(id));
+  return { ...read, results: [...takenBack, ...results], totalSize: read.totalSize + takenBack.length - hidden.size };
+}
+
+/** A marked list is incomplete: it refetches on mount even when the global `refetchOnMount` is false. */
+const refetchOnMount = true;
+
+/** Only a canonical list passes `home` and stays fresh with sync; any other list names its own `staleTime`. */
+export function syncedListOptions<T extends ListOptions<T>>(options: T, home?: ListHome): T;
+export function syncedListOptions<T extends PagedListOptions<T>>(options: T): T;
+export function syncedListOptions(options: AnyListOptions, home?: ListHome): AnyListOptions {
+  const { queryKey } = options;
+  // A key that names no product has no cursor or queued writes for the sync rules to read.
+  const entityType = productTypeOf(queryKey);
+  if (!entityType) return options;
+  const synced = home ? { staleTime: syncStaleTime, ...options } : { ...options };
+
+  if ('getNextPageParam' in options) {
+    const { queryFn: readPage } = options;
+    if (typeof readPage !== 'function') return synced;
+    return Object.assign(synced, {
+      refetchOnMount,
+      queryFn: async ({ client, meta, pageParam, direction }: Omit<PageReadContext<QueryKey>, 'queryKey' | 'signal'>) => {
+        const startedAt = Date.now();
+        const pendingAtStart = pendingRows(client, entityType);
+        const page = await readPage({ client, queryKey, meta, pageParam, direction, signal: neverAborted });
+        return keepPendingRows(client, queryKey, page, pendingAtStart, pendingRows(client, entityType, startedAt), pageParam);
+      },
+    });
+  }
+
+  const { queryFn: readList } = options;
+  if (typeof readList !== 'function') return synced;
+  return Object.assign(synced, {
+    refetchOnMount,
+    queryFn: async ({ client, meta }: Omit<ListReadContext<QueryKey>, 'queryKey' | 'signal'>) => {
+      const startedAt = Date.now();
+      const pendingAtStart = pendingRows(client, entityType);
+      const read = async () => readList({ client, queryKey, meta, signal: neverAborted });
+      const keepPending = (list: List) => keepPendingRows(client, queryKey, list, pendingAtStart, pendingRows(client, entityType, startedAt));
+      return home ? readAgainstDeltas(client, read, keepPending, entityType, queryKey, home) : keepPending(await read());
+    },
+  });
+}

@@ -37,11 +37,11 @@ vi.mock('@uppy/core', () => ({
   },
 }));
 
-const insertEntitiesIntoHome = vi.fn();
-vi.mock('~/query/basic/apply-entity-to-lists', () => ({ insertEntitiesIntoHome: (...args: unknown[]) => insertEntitiesIntoHome(...args) }));
+const writeRows = vi.fn();
+vi.mock('~/query/lists/write-rows', () => ({ writeRows: (...args: unknown[]) => writeRows(...args) }));
 vi.mock('~/modules/attachment/query', () => ({ findAttachmentInCache: () => ({ tenantId: 'tenant-1' }) }));
 vi.mock('~/query/query-client', () => ({ queryClient: {} }));
-vi.mock('~/query/basic/org-tenant-ids', () => ({ getTenantIdForOrg: () => 'tenant-1' }));
+vi.mock('~/query/lists/org-tenant-ids', () => ({ getTenantIdForOrg: () => 'tenant-1' }));
 vi.mock('~/lib/tracing', () => ({ reportCriticalError: vi.fn() }));
 
 import { ApiError } from '~/lib/api';
@@ -96,7 +96,7 @@ describe('uploadService: files uploaded after their row was created', () => {
       path: { tenantId: 'tenant-1', organizationId: 'org-1', attachmentId },
       body: { keys: { original: storedKey }, convertedContentType: null },
     });
-    expect(insertEntitiesIntoHome).toHaveBeenCalledWith({}, [{ id: attachmentId }]);
+    expect(writeRows).toHaveBeenCalledWith([{ id: attachmentId }]);
     expect(await blob()).toMatchObject({ uploadStatus: 'uploaded', cloudKeys: { original: storedKey }, keysLinkedAt: expect.any(Date) });
   });
 

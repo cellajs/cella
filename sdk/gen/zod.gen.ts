@@ -470,6 +470,7 @@ export const zStreamSignal = z.object({
   organizationId: z.string().nullable(),
   subjectId: z.string().nullable(),
   version: z.int().optional(),
+  requestId: z.uuid().optional(),
   spreadWindow: z.int().optional(),
 });
 

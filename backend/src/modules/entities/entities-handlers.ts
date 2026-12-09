@@ -1,7 +1,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { context } from '@opentelemetry/api';
 import { streamSSE } from 'hono/streaming';
-import { workerAwayPing } from 'shared/sync/stream-ping';
+import { cdcAwayPing } from 'shared/sync/stream-ping';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { cdcWebSocketServer } from '#/lib/cdc-websocket';
@@ -108,7 +108,7 @@ app.openapi(entityRoutes.getMyStream, async (ctx) => {
     if (await membershipsChangedSince(subscriber, memberships)) return closeStreams([{ subscriber, reason: 'memberships_changed' }]);
 
     // A ping flags an absent CDC: live changes are late and the client falls back to a stale time.
-    await keepAlive(stream, () => (cdcWebSocketServer.isWorkerAway() ? workerAwayPing : ''));
+    await keepAlive(stream, () => (cdcWebSocketServer.isWorkerAway() ? cdcAwayPing : ''));
   });
 });
 

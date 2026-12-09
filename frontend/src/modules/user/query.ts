@@ -17,12 +17,12 @@ import { useUpdateSelfMutation } from '~/modules/me/query';
 import { type accountSetValues, usersSearchDefaults } from '~/modules/user/search-params-schemas';
 import type { BaseUser } from '~/modules/user/types';
 import { useUserStore } from '~/modules/user/user-store';
-import { cacheRemove, cacheUpdate, removeDetailQueriesById } from '~/query/basic/cache-mutations';
-import { createEntityKeys } from '~/query/basic/create-query-keys';
-import { createCacheFinder } from '~/query/basic/find-in-list-cache';
-import { pageQuery, tokenPaging } from '~/query/basic/infinite-query-options';
-import { invalidateIfLastMutation } from '~/query/basic/invalidation-helpers';
+import { cacheRemove, cacheUpdate, removeDetailQueriesById } from '~/query/lists/cache-mutations';
+import { createEntityKeys } from '~/query/lists/create-query-keys';
+import { findInCache } from '~/query/lists/find-in-list-cache';
+import { tokenPaging } from '~/query/lists/infinite-query-options';
 import type { ListFilters, MutationData } from '~/query/types';
+import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 
 type UserFilters = ListFilters<NonNullable<ListUsersData['query']>>;
 /** Route params: `accounts` replaces `includeAnonymous`, which the request derives from it. */
@@ -32,14 +32,12 @@ const keys = { ...createEntityKeys<UserFilters>('user'), pendingSystemInvites: [
 
 export const userQueryKeys = keys;
 
-const findUserInCache = createCacheFinder<User>('user');
-
 export const userQueryOptions = (id: string) =>
   queryOptions({
     queryKey: keys.detail.byId(id),
     // include=mfa: the profile header shows the MFA setting whenever the API returns it.
     queryFn: ({ signal }) => getUser({ path: { userId: id }, query: { include: 'mfa' }, signal }),
-    placeholderData: () => findUserInCache(id),
+    placeholderData: () => findInCache<User>('user', id),
   });
 
 export const usersListQueryOptions = (params: UsersListParams) => {
@@ -50,7 +48,7 @@ export const usersListQueryOptions = (params: UsersListParams) => {
 
   return infiniteQueryOptions({
     queryKey: keys.list.filtered(filters),
-    ...tokenPaging((pageToken, signal) => listUsers({ query: { ...filters, ...pageQuery(limit, pageToken) }, signal })),
+    ...tokenPaging(limit, (page, signal) => listUsers({ query: { ...filters, ...page }, signal })),
   });
 };
 
@@ -69,7 +67,7 @@ const useUserUpdateMutation = () => {
       cacheUpdate(listKey, [updatedUser]);
       queryClient.invalidateQueries({ queryKey: keys.detail.base });
     },
-    onSettled: () => invalidateIfLastMutation(queryClient, keys.all, listKey),
+    onSettled: () => invalidateIfLastMutation(keys.all, listKey),
     gcTime: 1000 * 10,
   });
 };
@@ -91,7 +89,6 @@ export const useUpdateUser = (userId: string) => {
 };
 
 export const useUserDeleteMutation = () => {
-  const queryClient = useQueryClient();
   const listKey = keys.list.base;
 
   return useMutation<void, ApiError, BaseUser[]>({
@@ -103,8 +100,8 @@ export const useUserDeleteMutation = () => {
     onSuccess: (_, users) => {
       cacheRemove(listKey, users);
       const ids = users.map(({ id }) => id);
-      removeDetailQueriesById(queryClient, keys.detail.base, ids);
+      removeDetailQueriesById(keys.detail.base, ids);
     },
-    onSettled: () => invalidateIfLastMutation(queryClient, keys.all, listKey),
+    onSettled: () => invalidateIfLastMutation(keys.all, listKey),
   });
 };

@@ -1,12 +1,13 @@
-import type { QueryClient, UseMutationOptions } from '@tanstack/react-query';
+import type { UseMutationOptions } from '@tanstack/react-query';
 import type { MembershipBase } from 'sdk';
 import { type ChannelEntityType, hierarchy } from 'shared';
 import { ApiError } from '~/lib/api';
+import { invalidateOnMembershipChange } from '~/modules/entities/channel-caches';
 import { addMyMembershipCache, getApiIncludedMembership, upsertMyMembershipCache } from '~/modules/memberships/query-mutations';
-import { cacheCreate, cacheUpdate } from '~/query/basic/cache-mutations';
-import { createEntityKeys } from '~/query/basic/create-query-keys';
-import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/basic/entity-query-registry';
-import { invalidateIfLastMutation, invalidateOnMembershipChange } from '~/query/basic/invalidation-helpers';
+import { cacheCreate, cacheUpdate } from '~/query/lists/cache-mutations';
+import { createEntityKeys } from '~/query/lists/create-query-keys';
+import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
+import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 
 /** `rejectionReasons` maps a reason to the ids of the rows the batch create rejected. */
 type CreateAnswer<TRow> = { results: TRow[]; rejectionReasons?: Record<string, string[]> };
@@ -22,7 +23,6 @@ export function createdChannelOrThrow<TRow>({ results, rejectionReasons }: Creat
 }
 
 export function channelCreateOptions<TRow extends CreatedChannel, TVariables>(
-  queryClient: QueryClient,
   entityType: ChannelEntityType,
   send: (variables: TVariables) => Promise<CreateAnswer<TRow>>,
 ): UseMutationOptions<TRow, ApiError, TVariables> {
@@ -38,12 +38,12 @@ export function channelCreateOptions<TRow extends CreatedChannel, TVariables>(
       if (membership) addMyMembershipCache(membership);
       cacheCreate(keys.list.base, [created]);
     },
-    onSettled: () => invalidateIfLastMutation(queryClient, keys.all, keys.list.base),
+    onSettled: () => invalidateIfLastMutation(keys.all, keys.list.base),
   };
 }
 
+/** The `channel.updated` signal refetches the row's other caches, in the writer's tab too. */
 export function channelUpdateOptions<TRow extends { id: string }, TVariables>(
-  queryClient: QueryClient,
   entityType: ChannelEntityType,
   send: (variables: TVariables) => Promise<TRow>,
 ): UseMutationOptions<TRow, ApiError, TVariables> {
@@ -52,32 +52,30 @@ export function channelUpdateOptions<TRow extends { id: string }, TVariables>(
   return {
     mutationKey: keys.update,
     mutationFn: send,
-    onSuccess: (updated) => {
+    onSuccess: (updated, _variables, _onMutateResult, context) => {
       cacheUpdate(keys.list.base, [updated]);
       // Keeps beforeLoad from rewriting the URL with a stale slug
-      queryClient.setQueryData(keys.detail.byId(updated.id), updated);
+      context.client.setQueryData(keys.detail.byId(updated.id), updated);
     },
-    onSettled: () => invalidateIfLastMutation(queryClient, keys.all, keys.list.base),
   };
 }
 
 /** @public */
 export function channelJoinOptions<TVariables>(
-  queryClient: QueryClient,
   entityType: ChannelEntityType,
   send: (variables: TVariables) => Promise<MembershipBase>,
 ): UseMutationOptions<MembershipBase, ApiError, TVariables> {
   return {
     mutationKey: [entityType, 'join'],
     mutationFn: send,
-    onSuccess: (membership) => {
+    onSuccess: (membership, _variables, _onMutateResult, context) => {
       const { channelType, channelId, organizationId } = membership;
       upsertMyMembershipCache(membership);
-      invalidateOnMembershipChange(queryClient, channelType, channelId, organizationId);
+      invalidateOnMembershipChange(channelType, channelId, organizationId);
       // Product lists of the channel read before the join hold none of its rows
       for (const type of hierarchy.getChildren(channelType)) {
         if (hierarchy.isProduct(type) && hasEntityQueryKeys(type)) {
-          queryClient.invalidateQueries({ queryKey: getEntityQueryKeys(type).list.home(organizationId, channelId) });
+          context.client.invalidateQueries({ queryKey: getEntityQueryKeys(type).list.home(organizationId, channelId) });
         }
       }
     },

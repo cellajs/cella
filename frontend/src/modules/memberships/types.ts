@@ -1,16 +1,17 @@
+import type { QueryKey } from '@tanstack/react-query';
 import type { BatchDeleteMembersData, InviteMembersData, ListInvitationsResponse, ListMembersResponse, UpdateMembershipData } from 'sdk';
 import type { ChannelEntityType } from 'shared';
 import type { z } from 'zod';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import type { membersRouteSearchParamsSchema } from '~/modules/memberships/search-params-schemas';
-import type { BaseQueryResponse, MutationData } from '~/query/types';
+import type { ListData, MutationData } from '~/query/types';
 
 export type MembersRouteSearchParams = z.infer<typeof membersRouteSearchParamsSchema>;
 
 export type Member = ListMembersResponse['results'][number];
 export type ChannelInvitation = ListInvitationsResponse['results'][number];
 
-export type MemberListSnapshot = BaseQueryResponse<Member>;
+export type MemberListSnapshot = [QueryKey, ListData<Member> | undefined];
 
 export type MemberUpdateContext = { previousLists: MemberListSnapshot[]; toastMessage: string };
 

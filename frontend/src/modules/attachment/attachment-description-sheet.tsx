@@ -12,7 +12,7 @@ import { sheeter, type TriggerRef } from '~/modules/common/sheeter/use-sheeter';
 import { useCan } from '~/modules/entities/use-can';
 import { membersListQueryOptions } from '~/modules/memberships/query';
 import type { Member } from '~/modules/memberships/types';
-import { flattenInfiniteData } from '~/query/basic/flatten';
+import { listRows } from '~/query/lists/list-data';
 import { cn } from '~/utils/cn';
 import { isTouchInteraction } from '~/utils/input-modality';
 import { tw } from '~/utils/tw';
@@ -40,7 +40,7 @@ function AttachmentDescriptionForm({ attachment: openedRow }: { attachment: Atta
     ...membersListQueryOptions({ channelId: homeId, channelType: homeType, tenantId, organizationId }),
     enabled: readsPeople,
   });
-  const members = flattenInfiniteData<Member>(membersQuery.data);
+  const members = listRows<Member>(membersQuery.data);
 
   const { mutate } = useAttachmentUpdateMutation(tenantId, organizationId);
   const updateData = createDescriptionUpdater('attachment', attachment, (ops) => mutate({ id: attachment.id, ops }));

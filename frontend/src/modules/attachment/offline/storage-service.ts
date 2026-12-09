@@ -8,10 +8,12 @@ import {
   type UploadContext,
   type UploadStatus,
 } from '~/modules/attachment/offline/attachments-db';
+import { downloadQueue } from '~/modules/attachment/offline/download-queue';
 import { groupBy } from '~/modules/attachment/offline/group-by';
 import { isUploadCandidate } from '~/modules/attachment/offline/is-upload-candidate';
 import type { OfflineFilesRules } from '~/modules/attachment/offline/offline-files-store';
 import type { CustomUppyFile } from '~/modules/common/uploader/types';
+import { getLocalUserDb } from '~/query/local-user-db';
 
 /** A download, or an upload whose file and keys already reached the cloud. */
 const isEvictable = (blob: AttachmentBlob) =>
@@ -342,3 +344,11 @@ class AttachmentStorageService {
 }
 
 export const attachmentStorage = new AttachmentStorageService();
+
+/** Drops the stored blobs and queued downloads of gone attachments: none is uploaded, linked or downloaded again. */
+export function removeStoredFiles(attachmentIds: string[]): void {
+  if (!attachmentIds.length || !getLocalUserDb()) return;
+  attachmentStorage.deleteBlobs(attachmentIds).catch((error) => console.error('[AttachmentStorage] Failed to delete local blobs:', error));
+  // The queue logs its own failure and never rejects
+  void downloadQueue.remove(attachmentIds);
+}

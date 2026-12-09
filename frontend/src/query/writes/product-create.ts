@@ -1,0 +1,39 @@
+import type { QueryKey } from '@tanstack/react-query';
+import type { ProductEntityType } from 'shared';
+import { cacheRemove } from '~/query/lists/cache-mutations';
+import { invalidateEmbeddingHosts } from '~/query/lists/embedding-hosts';
+import { getEntityQueryKeys } from '~/query/lists/entity-query-registry';
+import type { OrgRow, RowBase } from '~/query/lists/types';
+import { writeRows } from '~/query/lists/write-rows';
+import { withQueuedEdits } from '~/query/writes/product-update';
+
+interface CreatedRows {
+  stored: OrgRow[];
+  /** The rows the create showed until the server answered; none on a replay, whose `onMutate` ran before a reload. */
+  optimistic?: RowBase[];
+  /** The organization's list across homes, which a stored row enters besides its home list (`writeRows`). */
+  spanningList?: QueryKey;
+}
+
+/** A failed create's rollback: the hosts that may name its optimistic rows read again. */
+export function removeCreatedRows(entityType: ProductEntityType, organizationId: string, optimistic: RowBase[] = []): void {
+  if (optimistic.length) cacheRemove(getEntityQueryKeys(entityType).list.org(organizationId), optimistic);
+  invalidateEmbeddingHosts(entityType, organizationId);
+}
+
+/** Stored rows enter with the edits queued behind the create; an optimistic row the answer lacks was refused. */
+export function writeCreatedRows(
+  entityType: ProductEntityType,
+  organizationId: string,
+  { stored, optimistic = [], spanningList }: CreatedRows,
+): void {
+  const keys = getEntityQueryKeys(entityType);
+  if (optimistic.length) cacheRemove(keys.list.org(organizationId), optimistic);
+  writeRows(
+    stored.map((row) => withQueuedEdits(keys.update, row)),
+    spanningList,
+  );
+
+  const storedIds = new Set(stored.map(({ id }) => id));
+  if (optimistic.some(({ id }) => !storedIds.has(id))) invalidateEmbeddingHosts(entityType, organizationId);
+}

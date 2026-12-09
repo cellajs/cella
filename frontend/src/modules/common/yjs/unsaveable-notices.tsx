@@ -11,7 +11,7 @@ import { toaster } from '~/modules/common/toaster/toaster';
 import { firstLineOf, yDocLabel } from '~/modules/common/yjs/ydoc-label';
 import type { YjsConnection } from '~/modules/common/yjs/yjs-connections';
 import { Button } from '~/modules/ui/button';
-import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/basic/entity-query-registry';
+import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { getLocalUserDb, type UnsaveableReason, type UnsaveableYDocRecord } from '~/query/local-user-db';
 import { queryClient } from '~/query/query-client';
 
