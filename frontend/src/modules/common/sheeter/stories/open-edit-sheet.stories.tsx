@@ -81,7 +81,7 @@ async function openAndClose(canvasElement: HTMLElement, { id, title, container }
   await expect(form).not.toBeNull();
   await expect(form?.closest('.container')?.className).toBe(container);
 
-  // Edit sheets show no close button; Escape is the keyboard way out.
+  // Escape is the keyboard way out.
   await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(body.queryByRole('dialog')).toBeNull());
   await waitFor(() => expect(trigger).toHaveFocus());
@@ -91,7 +91,7 @@ async function openAndClose(canvasElement: HTMLElement, { id, title, container }
 export const User: Story = {
   args: { open: (triggerRef) => openUpdateUserSheet(user, triggerRef) },
   play: async ({ canvasElement }) => {
-    const sheet = await openAndClose(canvasElement, { id: 'update-user', title: 'Edit user', container: 'container' });
+    const sheet = await openAndClose(canvasElement, { id: 'update-user', title: 'Edit user', container: 'container w-full' });
     await expect(sheet.querySelectorAll('[data-slot="card"]')).toHaveLength(1);
   },
 };

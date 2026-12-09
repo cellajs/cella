@@ -19,7 +19,6 @@ export const openUpdateUserSheet = (user: BaseUser, triggerRef: TriggerRef) =>
     id: 'update-user',
     resource: 'c:user',
     triggerRef,
-    className: 'container',
     children: (
       <div className="flex flex-col gap-8">
         <UpdateUserForm user={user} sheet />

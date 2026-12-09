@@ -31,7 +31,7 @@ export function UserSheetHandler() {
     searchParamKey: 'userSheetId',
     renderContent: (id, organizationId) => <UserSheet id={id} organizationId={organizationId} />,
     // The title names the sheet for assistive technology; the profile shows the user's own name as its heading.
-    options: { side: 'right', title: t('c:profile'), headerClassName: 'hidden', className: tw('max-w-full p-0 lg:max-w-4xl') },
+    options: { side: 'right', title: t('c:profile'), titleHidden: true, className: tw('max-w-full p-0 lg:max-w-4xl') },
   });
 
   return null;

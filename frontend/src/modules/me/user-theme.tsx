@@ -101,7 +101,6 @@ export function UserTheme({ buttonClassName, tooltip }: UserThemeProps) {
       </div>,
       {
         id: 'user-theme',
-        triggerId: 'user-theme-trigger',
         triggerRef,
         kind: 'menu',
       },

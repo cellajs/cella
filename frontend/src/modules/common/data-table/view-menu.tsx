@@ -186,7 +186,7 @@ export function ViewMenu<TRow extends object>({ sort, columns, setColumns, expor
 
   if (!sections.length) return null;
 
-  const open = () => dropdowner.getState().create(content, { id, triggerId: id, triggerRef, align: 'end', kind: 'menu', popupClassName: 'min-w-56' });
+  const open = () => dropdowner.getState().create(content, { id, triggerRef, align: 'end', kind: 'menu', popupClassName: 'min-w-56' });
 
   return (
     <TooltipButton toolTipContent={t('c:view')}>

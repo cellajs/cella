@@ -7,25 +7,31 @@ import { finalFocusFor, type OverlayCloseDetails, touchInitialFocus, useRemoveAf
 import { searchDialogLayout } from '~/modules/common/search-dialog-bar';
 import { sheetLayerOf } from '~/modules/common/sheeter/sheet-layer';
 import { spotlightLift, useSpotlight } from '~/modules/common/spotlighter/use-spotlighter';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/modules/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, type DialogPlacement, DialogTitle } from '~/modules/ui/dialog';
 import { cn } from '~/utils/cn';
 import { isHoverContentOpen } from '~/utils/is-hover-content-open';
 
 export function DialogerDialog({ dialog }: { dialog: InternalDialog }) {
-  const { id, open, description, title, titleContent = title, outsideScroll = false, className, searchLayout, dock, layer } = dialog;
+  const { id, open, description, title, layout, className, layer } = dialog;
 
   // A phone has no room beside the form: below `sm` the dialog ignores its container and fills the screen.
   const isMobile = useBreakpointBelow('sm');
   const container = isMobile ? undefined : dialog.container;
   const containerElement = isMobile ? undefined : dialog.containerElement;
   const inline = !!container;
+  const isSearch = layout === 'search';
+  const isDock = layout === 'dock';
 
-  const removeDialog = () => dialoger.getState().remove(id);
+  const placement: DialogPlacement = containerElement
+    ? { type: 'inline', container: containerElement }
+    : isDock
+      ? { type: 'dock', layer }
+      : { type: layout === 'page' ? 'scroll-outside' : 'center' };
 
-  const { close: closeDialog, onOpenChangeComplete } = useRemoveAfterExit(() => dialoger.getState().hide(id), removeDialog);
-
-  // URL-driven dialogs remove in the same tick, so the exit animation cannot reopen them
-  const dismiss = dialog.instantClose ? removeDialog : closeDialog;
+  const { close: dismiss, onOpenChangeComplete } = useRemoveAfterExit(
+    () => dialoger.getState().hide(id),
+    () => dialoger.getState().remove(id),
+  );
 
   const handleOpenChange = (_nextOpen: boolean, eventDetails: OverlayCloseDetails) => {
     if (eventDetails.reason === 'escape-key' && isHoverContentOpen()) return;
@@ -43,20 +49,27 @@ export function DialogerDialog({ dialog }: { dialog: InternalDialog }) {
       <DialogContent
         ref={popupRef}
         id={String(id)}
-        container={containerElement}
-        {...{ layer, outsideScroll, dock }}
-        viewportClassName={searchLayout ? searchDialogLayout.viewportClassName : undefined}
-        className={cn(className, searchLayout && searchDialogLayout.className, containerElement && (container?.overlay ? spotlightLift : 'z-40'))}
+        placement={placement}
+        viewportClassName={isSearch ? searchDialogLayout.viewportClassName : undefined}
+        className={cn(
+          isSearch && ['shadow-floating border-0 p-0 sm:mb-4', searchDialogLayout.className],
+          className,
+          containerElement && (container?.overlay ? spotlightLift : 'z-40'),
+        )}
         initialFocus={() => touchInitialFocus(popupRef)}
         finalFocus={() => finalFocusFor(dialog.triggerRef, String(id))}
       >
         {title && (
           // Inline, the page has no padding: top-4 keeps the stuck header off the window's edge
-          <DialogHeader sticky closeButton={!dock} className={cn(dock && 'justify-center', dialog.headerClassName, inline && 'sm:top-4')}>
-            <DialogTitle className="h-6 min-w-0 truncate leading-6">{titleContent}</DialogTitle>
+          <DialogHeader
+            sticky
+            closeButton={!isDock}
+            className={cn(isDock && 'justify-center', (dialog.titleHidden || isSearch) && 'hidden', inline && 'sm:top-4')}
+          >
+            <DialogTitle className="h-6 min-w-0 truncate leading-6">{title}</DialogTitle>
           </DialogHeader>
         )}
-        {description && <DialogDescription className={cn(dock && 'text-center')}>{description}</DialogDescription>}
+        {description && <DialogDescription className={cn(isDock && 'text-center')}>{description}</DialogDescription>}
         <OverlayCloseContext.Provider value={{ close: dismiss, back: dismiss }}>{dialog.content}</OverlayCloseContext.Provider>
       </DialogContent>
     </Dialog>

@@ -79,7 +79,6 @@ export function SelectLanguages({ value, onChange, id }: SelectLanguagesProps) {
   const openDropdown = () => {
     dropdowner.getState().create(<SelectLanguagesContent initialValue={value} onChange={onChange} triggerWidth={bounds.width} />, {
       id: 'select-languages',
-      triggerId: 'select-languages',
       triggerRef,
     });
   };

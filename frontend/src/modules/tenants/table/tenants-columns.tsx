@@ -1,9 +1,11 @@
 import { Link } from '@tanstack/react-router';
+import i18n from 'i18next';
 import { Link2OffIcon } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Tenant } from 'sdk';
 import { isAuthMethodEnabled } from 'shared';
+import { CopyChip } from '~/modules/common/copy-chip';
 import { enumSelectEditorOptions, RenderEnumSelect } from '~/modules/common/data-grid/cell-renderers';
 import { CellLabel, dateColumn } from '~/modules/common/data-table/columns';
 import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
@@ -11,8 +13,8 @@ import { useColumnVisibility } from '~/modules/common/data-table/use-column-visi
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { NamedText } from '~/modules/common/named-text';
-import { openEditSheet } from '~/modules/common/sheeter/open-edit-sheet';
-import type { TriggerRef } from '~/modules/common/sheeter/use-sheeter';
+import { sheeter, type TriggerRef } from '~/modules/common/sheeter/use-sheeter';
+import { ToolCard } from '~/modules/common/tool-card';
 import { ConnectionsCard } from '~/modules/tenants/connections/connections-card';
 import { statusOptions, UpdateTenantForm } from '~/modules/tenants/update-tenant-form';
 import { Badge } from '~/modules/ui/badge';
@@ -25,21 +27,31 @@ const statusTextClasses: Record<Tenant['status'], string> = { active: 'text-succ
 
 const kindVariants: Record<Tenant['kind'], BadgeVariant> = { live: 'success', test: 'secondary', demo: 'warning' };
 
-export const openUpdateTenantSheet = (tenant: Tenant, triggerRef: TriggerRef) =>
-  openEditSheet({
-    id: 'update-tenant',
-    resource: 'c:tenant',
-    description: tenant.organization ? (
-      <NamedText i18nKey="c:update_tenant.text" name={tenant.organization.name} />
-    ) : (
-      <NamedText i18nKey="c:update_tenant_no_organization.text" />
-    ),
-    identifier: tenant.id,
-    triggerRef,
-    section: { label: 'c:general', id: 'update-tenant-general' },
-    children: <UpdateTenantForm tenant={tenant} sheet />,
-    after: isAuthMethodEnabled('sso') ? <ConnectionsCard tenant={tenant} className="mb-20" /> : undefined,
-  });
+export const openUpdateTenantSheet = (tenant: Tenant, triggerRef: TriggerRef) => {
+  const hasConnections = isAuthMethodEnabled('sso');
+
+  sheeter.getState().create(
+    <div className="container w-full">
+      {/* The section's unsaved badge tracks the form whose `formContainerId` is the card's id */}
+      <ToolCard label="c:general" unsaved id="update-tenant-general" className={hasConnections ? 'mb-4' : 'mb-20'}>
+        <UpdateTenantForm tenant={tenant} sheet />
+      </ToolCard>
+      {hasConnections && <ConnectionsCard tenant={tenant} className="mb-20" />}
+    </div>,
+    {
+      id: 'update-tenant',
+      triggerRef,
+      side: 'right',
+      title: i18n.t('c:edit_resource', { resource: i18n.t('c:tenant') }),
+      titleAside: <CopyChip value={tenant.id} />,
+      description: tenant.organization ? (
+        <NamedText i18nKey="c:update_tenant.text" name={tenant.organization.name} />
+      ) : (
+        <NamedText i18nKey="c:update_tenant_no_organization.text" />
+      ),
+    },
+  );
+};
 
 export const useColumns = () => {
   const { t } = useTranslation();

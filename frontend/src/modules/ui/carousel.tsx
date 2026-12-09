@@ -13,7 +13,8 @@ type CarouselOptions = UseCarouselParameters[0];
 type CarouselPlugin = UseCarouselParameters[1];
 
 type CarouselProps = {
-  isDialog?: boolean;
+  /** Arrow keys page the slides also without the pointer or focus inside, as in a dialog that holds the carousel alone. */
+  arrowKeysAlways?: boolean;
   opts?: CarouselOptions;
   plugins?: CarouselPlugin;
   orientation?: 'horizontal' | 'vertical';
@@ -46,7 +47,7 @@ function useCarousel() {
 
 export function Carousel({
   orientation = 'horizontal',
-  isDialog,
+  arrowKeysAlways,
   opts,
   setApi,
   plugins,
@@ -90,7 +91,7 @@ export function Carousel({
 
   const [pointerInside, setPointerInside] = React.useState(false);
   const [focusInside, setFocusInside] = React.useState(false);
-  const arrowKeysActive = !!api && (isDialog || pointerInside || focusInside);
+  const arrowKeysActive = !!api && (arrowKeysAlways || pointerInside || focusInside);
 
   useEventListener(
     'keydown',

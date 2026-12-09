@@ -128,12 +128,10 @@ export function DocsSearch() {
             ref={focusRef}
             value={searchValue}
             isSearching={isSearching}
-            spinnerDelay={0}
             enterKeyHint="search"
             // The field's size-5 icon centers on the rows' size-4 icons, and its text lines up with the rows' text
-            className="-ml-0.5 h-12 text-lg"
-            size="lg"
-            wrapClassName="h-12 flex-1 border-b-0 pl-3.5"
+            className="-ml-0.5 text-lg"
+            wrapClassName="pl-3.5"
             placeholder={placeholder}
           />
         </SearchDialogBar>

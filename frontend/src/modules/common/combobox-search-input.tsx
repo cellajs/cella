@@ -3,25 +3,20 @@ import { ComboboxPrimitive } from '~/modules/ui/combobox';
 import { skipPasswordManagers } from '~/modules/ui/input';
 import { cn } from '~/utils/cn';
 
-interface ComboboxSearchInputProps extends Omit<ComboboxPrimitive.Input.Props, 'value' | 'size'> {
+interface ComboboxSearchInputProps extends Omit<ComboboxPrimitive.Input.Props, 'value'> {
   value: string;
   /** Brightens the search icon. */
   hasSearch?: boolean;
-  /** `lg` draws the search icon at size-5. */
-  size?: 'default' | 'lg';
   wrapClassName?: string;
   isSearching?: boolean;
-  spinnerDelay?: number;
   /** Truncates the placeholder with an ellipsis, which a focused input's native placeholder never gets. */
   truncatePlaceholder?: boolean;
 }
 
 export function ComboboxSearchInput({
   className,
-  size = 'default',
   wrapClassName,
   isSearching = false,
-  spinnerDelay,
   value,
   hasSearch,
   placeholder,
@@ -56,12 +51,8 @@ export function ComboboxSearchInput({
   );
 
   return (
-    <div
-      data-slot="combobox-search-input-wrapper"
-      data-size={size}
-      className={cn('group/search-input relative flex h-10 items-center border-b px-3', wrapClassName)}
-    >
-      <SearchSpinner isSearching={isSearching} hasSearch={hasSearch ?? value.length > 0} appearDelay={spinnerDelay} />
+    <div data-slot="combobox-search-input-wrapper" className={cn('relative flex h-10 items-center border-b px-3', wrapClassName)}>
+      <SearchSpinner isSearching={isSearching} hasSearch={hasSearch ?? value.length > 0} />
       {truncatePlaceholder ? (
         <div className="relative flex min-w-0 flex-1 items-center">
           {input}

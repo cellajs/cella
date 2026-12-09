@@ -100,7 +100,6 @@ export function LtiTabAudience({ channel, row, tabIndex }: { channel: EnrichedCh
   const open = () =>
     dropdowner.getState().create(<LtiAudienceChoice current={audience} onChoose={choose} />, {
       id,
-      triggerId: id,
       triggerRef,
       align: 'start',
       kind: 'menu',

@@ -121,7 +121,7 @@ export function AttachmentsCarousel({ items, isDialog = false, itemIndex = 0, sa
 
   return (
     <BaseCarousel
-      isDialog={isDialog}
+      arrowKeysAlways={isDialog}
       opts={{ duration: 20, loop: true, startIndex: start.index, watchDrag: items.length > 1 }}
       plugins={
         isDialog

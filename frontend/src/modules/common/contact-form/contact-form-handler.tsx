@@ -6,8 +6,7 @@ export const contactFormHandler = (ref: TriggerRef) => {
   dialoger.getState().create(<ContactForm dialog />, {
     id: contactFormDialogId,
     triggerRef: ref,
-    drawerOnMobile: false,
-    outsideScroll: true,
+    layout: 'page',
     className: 'sm:max-w-5xl lg:p-0',
   });
 };

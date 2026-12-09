@@ -78,16 +78,16 @@ export function DocsLayout() {
     side: 'left',
     triggerRef,
     title: t('c:docs'),
-    headerClassName: 'hidden',
+    titleHidden: true,
     className: tw('w-72 p-0 [--sheet-bg:var(--card)]'),
-    closeSheetOnRouteChange: false,
+    keepOnRouteChange: true,
     keepMounted: true,
   };
 
   // Below `md` the sheet mounts closed at idle: a menu tap only has to slide it in
   useEffect(() => {
     if (isDesktop) return;
-    const handle = scheduleIdle(() => sheeter.getState().mount(sidebarContent, sidebarSheet), 1000);
+    const handle = scheduleIdle(() => sheeter.getState().create(sidebarContent, { ...sidebarSheet, open: false }), 1000);
     return () => {
       cancelIdle(handle);
       sheeter.getState().unmount(docsSidebarSheetId);

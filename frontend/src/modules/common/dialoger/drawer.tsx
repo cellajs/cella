@@ -7,7 +7,7 @@ import { cn } from '~/utils/cn';
 import { isTouchInteraction } from '~/utils/input-modality';
 
 export function DialogerDrawer({ dialog }: { dialog: InternalDialog }) {
-  const { id, content, open, description, title, titleContent = title, className, headerClassName } = dialog;
+  const { id, content, open, description, title, titleHidden, className } = dialog;
 
   const isDropdownOpen = useDropdowner((state) => !!state.dropdown);
 
@@ -34,8 +34,11 @@ export function DialogerDrawer({ dialog }: { dialog: InternalDialog }) {
       >
         {/* Above a row group, the description alone heads the sheet and the title stays for screen readers */}
         {title && (
-          <DrawerHeader sticky className={cn(description && 'group-has-data-[slot=drawer-row-group]/drawer-content:sr-only', headerClassName)}>
-            <DrawerTitle className="h-6 min-w-0 truncate leading-6">{titleContent}</DrawerTitle>
+          <DrawerHeader
+            sticky
+            className={cn(description && 'group-has-data-[slot=drawer-row-group]/drawer-content:sr-only', titleHidden && 'hidden')}
+          >
+            <DrawerTitle className="h-6 min-w-0 truncate leading-6">{title}</DrawerTitle>
           </DrawerHeader>
         )}
         {description && (

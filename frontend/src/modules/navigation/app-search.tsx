@@ -196,11 +196,9 @@ export function AppSearch() {
             ref={focusRef}
             value={searchValue}
             isSearching={isFetching}
-            spinnerDelay={0}
             enterKeyHint="search"
-            className="h-12 pl-1.5 text-lg"
-            size="lg"
-            wrapClassName="h-12 flex-1 border-b-0 pl-5.5"
+            className="pl-1.5 text-lg"
+            wrapClassName="pl-5.5"
             placeholder={t('c:placeholder.search')}
           />
         </SearchDialogBar>

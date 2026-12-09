@@ -120,7 +120,6 @@ export function OrganizationSwitcher({ organization }: { organization: UserMenuI
   const openMenu = () => {
     dropdowner.getState().create(<OrganizationSwitcherMenu organization={organization} triggerRef={triggerRef} />, {
       id: 'organization-switcher',
-      triggerId: 'organization-switcher',
       triggerRef,
       kind: 'menu',
       popupClassName: 'max-w-80',

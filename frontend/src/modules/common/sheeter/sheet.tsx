@@ -1,11 +1,11 @@
 import { type KeyboardEvent, useRef } from 'react';
 import { dialoger } from '~/modules/common/dialoger/use-dialoger';
 import { isDropdownOpen } from '~/modules/common/dropdowner/use-dropdowner';
+import { OverlayCloseContext } from '~/modules/common/overlay-close';
 import { finalFocusFor, type OverlayCloseDetails, touchInitialFocus } from '~/modules/common/overlay-store-helpers';
 import { ContentKeyTransition } from '~/modules/common/sheeter/content-key-transition';
-import { type InternalSheet, navSheetId, sheeter } from '~/modules/common/sheeter/use-sheeter';
+import { type InternalSheet, sheeter } from '~/modules/common/sheeter/use-sheeter';
 import { uploader } from '~/modules/common/uploader/use-uploader';
-import { useNavigationStore } from '~/modules/navigation/navigation-store';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '~/modules/ui/sheet';
 import { cn } from '~/utils/cn';
 import { isHoverContentOpen } from '~/utils/is-hover-content-open';
@@ -39,12 +39,9 @@ function wrapTab(event: KeyboardEvent<HTMLElement>) {
 }
 
 export function SheeterSheet({ sheet, onExited }: { sheet: InternalSheet; onExited?: () => void }) {
-  const { id, modal, title, titleContent = title, description, closeSheetOnEsc = true } = sheet;
+  const { id, modal, title, description, pinned, closeSheetOnEsc = true } = sheet;
 
   const popupRef = useRef<HTMLDivElement>(null);
-
-  // A pinned sheet keeps the page beside it usable: a modal popup would hide that page from assistive technology
-  const isPinned = useNavigationStore((state) => state.keepNavOpen) && id === navSheetId;
 
   // The provider keeps the removed sheet rendered until it has slid out
   const closeSheet = () => {
@@ -68,11 +65,9 @@ export function SheeterSheet({ sheet, onExited }: { sheet: InternalSheet; onExit
       // A press in a dropdown or a dialog keeps the sheet open; the uploader's dialog sits outside the dialoger
       if (isDropdownOpen() || uploader.getState().uploadData || dialoger.getState().dialogs.some((dialog) => dialog.open)) return;
 
-      // The nav button's own click handler toggles the nav sheet; closing here makes it reopen
-      if (sheet.id === navSheetId) {
-        const target = eventDetails.event?.target;
-        if (target instanceof Element && target.closest('#sidebar-nav, #bottom-bar-nav')) return;
-      }
+      // A button that toggles this sheet closes it with its own click: closing here makes that click reopen it
+      const target = eventDetails.event?.target;
+      if (target instanceof Element && target.closest(`[data-toggles-sheet="${id}"]`)) return;
     }
 
     closeSheet();
@@ -83,9 +78,10 @@ export function SheeterSheet({ sheet, onExited }: { sheet: InternalSheet; onExit
       open={sheet.open}
       onOpenChange={handleOpenChange}
       onOpenChangeComplete={(isOpen) => !isOpen && onExited?.()}
-      modal={isPinned ? false : modal}
+      // A modal popup would hide the page beside a pinned sheet from assistive technology
+      modal={pinned ? false : modal}
       // Also keeps a non-modal popup open when focus leaves it
-      disablePointerDismissal={isPinned || sheet.disablePointerDismissal}
+      disablePointerDismissal={pinned || sheet.disablePointerDismissal}
     >
       <SheetContent
         ref={popupRef}
@@ -96,19 +92,20 @@ export function SheeterSheet({ sheet, onExited }: { sheet: InternalSheet; onExit
         initialFocus={() => touchInitialFocus(popupRef)}
         finalFocus={() => finalFocusFor(sheet.triggerRef, String(id))}
         // A pinned sheet wraps Tab by hand: Base UI's trap hides the page beside it, and its focus bridges lead out
-        onKeyDown={isPinned ? wrapTab : undefined}
-        autoScrollOnDrag={sheet.autoScrollOnDrag}
+        onKeyDown={pinned ? wrapTab : undefined}
         keepMounted={sheet.keepMounted}
       >
         {title && (
-          <SheetHeader sticky className={sheet.headerClassName}>
+          <SheetHeader sticky className={sheet.titleHidden ? 'hidden' : undefined}>
             {/* Clips only sideways: an avatar or a tile in the title stands taller than the line and shows whole */}
-            <SheetTitle className="h-6 min-w-0 overflow-x-clip leading-6 text-ellipsis whitespace-nowrap">{titleContent}</SheetTitle>
+            <SheetTitle className="h-6 min-w-0 overflow-x-clip leading-6 text-ellipsis whitespace-nowrap">{title}</SheetTitle>
             {sheet.titleAside}
           </SheetHeader>
         )}
         {description && <SheetDescription>{description}</SheetDescription>}
-        <ContentKeyTransition contentKey={sheet.contentKey}>{sheet.content}</ContentKeyTransition>
+        <OverlayCloseContext.Provider value={{ close: closeSheet, back: closeSheet }}>
+          <ContentKeyTransition contentKey={sheet.contentKey}>{sheet.content}</ContentKeyTransition>
+        </OverlayCloseContext.Provider>
       </SheetContent>
     </Sheet>
   );

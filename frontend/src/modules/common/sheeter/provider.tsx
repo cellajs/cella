@@ -4,9 +4,7 @@ import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { useOnPathChange, useOverlayLock } from '~/modules/common/overlay-store-helpers';
 import { SheeterDrawer } from '~/modules/common/sheeter/drawer';
 import { SheeterSheet } from '~/modules/common/sheeter/sheet';
-import { type InternalSheet, navSheetId, sheeter, useSheeter } from '~/modules/common/sheeter/use-sheeter';
-import { navigationStore } from '~/modules/navigation/navigation-store';
-import { getRouter } from '~/routes/-router-instance';
+import { type InternalSheet, sheeter, useSheeter } from '~/modules/common/sheeter/use-sheeter';
 
 /** Keeps a removed sheet rendered with `open: false` until Base UI reports its exit done: every close animates out. */
 function useExitingSheets(sheets: InternalSheet[], mode: string) {
@@ -57,12 +55,7 @@ export function Sheeter() {
   // Dialogs opened from a sheet stack above it through this class
   useBodyClass({ 'sheeter-open': hasOpenSheet });
 
-  useOnPathChange((pathname) => {
-    const { navSheetOpen, keepNavOpen } = navigationStore.getState();
-    const [targetRoutes] = getRouter().getMatchedRoutes(pathname);
-    const keepsNavSheet = keepNavOpen || !!targetRoutes.at(-1)?.options.staticData?.keepNavSheet;
-    sheeter.getState().removeOnRouteChange({ isCleanup: true, keepId: navSheetOpen && keepsNavSheet ? navSheetId : undefined });
-  });
+  useOnPathChange((pathname) => sheeter.getState().removeOnRouteChange(pathname));
 
   if (!sheets.length && !exiting.length) return null;
 

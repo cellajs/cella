@@ -55,8 +55,7 @@ export function OrganizationsTableBar({
       id: newsletterFormId,
       side: 'right',
       triggerRef: newsletterButtonRef,
-      title: t('c:newsletter'),
-      titleContent: <UnsavedBadge title={t('c:newsletter')} />,
+      title: <UnsavedBadge title={t('c:newsletter')} />,
       description: t('c:newsletter.text'),
       onClose: clearSelection,
     });

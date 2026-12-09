@@ -9,23 +9,23 @@ export type DialogData = {
   id: number | string;
   triggerRef: TriggerRef;
   description?: ReactNode;
+  /** Below `sm` a bottom drawer; defaults to true unless the layout is `search` or `page`. */
   drawerOnMobile?: boolean;
-  /** Pinned to the top below `sm`; its content renders a `SearchDialogBar`, whose close X closes the dialog. */
-  searchLayout?: boolean;
-  /** Docks at the bottom of the sheet holding the trigger, else of the screen; the header has no close X. */
-  dock?: 'bottom';
-  outsideScroll?: boolean;
-  /** Remove immediately on dismissal so externally owned open state cannot flash the dialog back. */
-  instantClose?: boolean;
+  /**
+   * `search` shows no header, and below `sm` pins its content's `SearchDialogBar`, whose X closes it, to the top.
+   * `page` scrolls a tall dialog through the viewport. `dock` docks at the bottom of the sheet holding the trigger,
+   * else of the screen, without a close X.
+   */
+  layout?: 'search' | 'page' | 'dock';
   className?: string;
-  headerClassName?: string;
   container?: {
     ref: RefObject<HTMLDivElement | null>;
     /** Dims the page, or the sheet the dialog is in, through the spotlight; a backdrop click closes the dialog. */
     overlay?: boolean;
   };
   title?: ReactNode;
-  titleContent?: ReactNode;
+  /** Names the dialog for assistive technology alone: the header and its close X stay out of view. */
+  titleHidden?: boolean;
   onClose?: (isCleanup?: boolean) => void;
   /** Asked on a user's dismissal; true keeps the dialog open. */
   keepOpen?: () => boolean;
@@ -51,9 +51,9 @@ export const useDialoger = create<DialogStoreState>((set, get) => ({
   create: (content, data) => {
     blurAndStashTrigger();
 
-    const defaults = { drawerOnMobile: true, open: true };
+    const defaults = { drawerOnMobile: data.layout !== 'search' && data.layout !== 'page', open: true };
     const containerElement = data.container?.ref.current ?? undefined;
-    const layer = data.dock ? sheetLayerOf(data.triggerRef.current) : null;
+    const layer = data.layout === 'dock' ? sheetLayerOf(data.triggerRef.current) : null;
 
     set((state) => ({
       dialogs: [...state.dialogs.filter((dialog) => dialog.id !== data.id), { ...withDefaults(defaults, data), content, containerElement, layer }],

@@ -5,14 +5,14 @@ import { appConfig } from 'shared';
 import { useBodyClass } from '~/hooks/use-body-class';
 import { useBreakpointAbove, useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { settledAfterMountMs, useDelayedFlag } from '~/hooks/use-delayed-flag';
-import { navSheetId, useSheeter } from '~/modules/common/sheeter/use-sheeter';
+import { sheeter, useSheeter } from '~/modules/common/sheeter/use-sheeter';
 import type { UserMenuItem } from '~/modules/me/types';
 import { FloatingNav, type FloatingNavItem } from '~/modules/navigation/floating-nav/floating-nav';
 import { buildMenuFromCache } from '~/modules/navigation/menu-sheet/helpers/build-menu-from-cache';
 import { menuOrganizations, openOrganizationLobby, pickMenuOrganization } from '~/modules/navigation/menu-sheet/helpers/menu-organizations';
 import { BottomBarNavItemButton } from '~/modules/navigation/nav-buttons';
 import { barItemIds, barNavItemsFor, navItems } from '~/modules/navigation/nav-items';
-import { closeNavSheet, openNavSheet } from '~/modules/navigation/nav-sheet';
+import { closeNavSheet, navSheetId, openNavSheet } from '~/modules/navigation/nav-sheet';
 import { navigationStore, useNavigationStore } from '~/modules/navigation/navigation-store';
 import { SidebarNav } from '~/modules/navigation/sidebar-nav';
 import type { NavItem, NavItemId, TriggerNavItemFn, TriggerOrganizationFn } from '~/modules/navigation/types';
@@ -55,6 +55,7 @@ function BottomBarNav({ onNavItemClick }: { onNavItemClick: TriggerNavItemFn }) 
   return (
     <nav
       id="bottom-bar-nav"
+      data-toggles-sheet={navSheetId}
       data-started={hasStarted}
       className="chrome-hidden:translate-y-full bg-sidebar focus-view:hidden fixed bottom-0 z-100 w-full pb-[env(safe-area-inset-bottom,0px)] shadow-xs transition-transform ease-out select-none [-webkit-touch-callout:none] data-[started=false]:translate-y-full"
     >
@@ -129,6 +130,7 @@ export function AppNav() {
     if (!(isMenuAlwaysOpen || isDesktop) && navigationStore.getState().keepNavOpen) closeNavSheet();
     const shouldPin = (isMenuAlwaysOpen || (isDesktop && keepOpenPreference)) && !!navSheetOpen;
     if (navigationStore.getState().keepNavOpen !== shouldPin) setKeepNavOpen(shouldPin);
+    if (!!sheeter.getState().get(navSheetId)?.pinned !== shouldPin) sheeter.getState().update(navSheetId, { pinned: shouldPin });
   }, [isMenuAlwaysOpen, isDesktop, keepOpenPreference, navSheetOpen, setKeepNavOpen]);
 
   // Reopens the menu after another nav sheet on top of it closes

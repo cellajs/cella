@@ -2,10 +2,11 @@ import { type CSSProperties, Suspense } from 'react';
 import { appConfig } from 'shared';
 import { useBreakpointAbove } from '~/hooks/use-breakpoints';
 import { settledAfterMountMs, useDelayedFlag } from '~/hooks/use-delayed-flag';
-import { navSheetId, useSheeter } from '~/modules/common/sheeter/use-sheeter';
+import { useSheeter } from '~/modules/common/sheeter/use-sheeter';
 import { FocusBridge, FocusTarget } from '~/modules/navigation/focus-bridge';
 import { SidebarNavItemButton } from '~/modules/navigation/nav-buttons';
 import { barItemIds, barNavItemsFor, navItems } from '~/modules/navigation/nav-items';
+import { navSheetId } from '~/modules/navigation/nav-sheet';
 import { useNavigationStore } from '~/modules/navigation/navigation-store';
 import { SidebarOrganizationButtons } from '~/modules/navigation/organization-buttons';
 import type { NavItem, NavItemId, TriggerNavItemFn, TriggerOrganizationFn } from '~/modules/navigation/types';
@@ -83,6 +84,7 @@ export function SidebarNav({ onNavItemClick, onOrganizationClick }: SidebarNavPr
       />
       <Sidebar
         id="sidebar-nav"
+        data-toggles-sheet={navSheetId}
         data-started={hasStarted}
         className="focus-view:hidden fixed inset-y-0 left-0 z-100 transition-[width] duration-200 ease-linear data-[started=false]:-translate-x-full"
       >

@@ -1,12 +1,16 @@
 import i18n from 'i18next';
 import type { ReactNode, RefObject } from 'react';
 import { appConfig } from 'shared';
-import { navSheetId, type SheetData, sheeter } from '~/modules/common/sheeter/use-sheeter';
+import { type SheetData, sheeter } from '~/modules/common/sheeter/use-sheeter';
 import type { UserMenuItem } from '~/modules/me/types';
 import { navigationStore } from '~/modules/navigation/navigation-store';
 import type { NavItemId } from '~/modules/navigation/types';
+import { getRouter } from '~/routes/-router-instance';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
+
+/** The nav bars' sheet, which the nav pins beside the page while it is kept open. */
+export const navSheetId = 'nav-sheet';
 
 const navSheetClassName = cn(
   tw(
@@ -20,37 +24,41 @@ type SheetOrganization = Pick<UserMenuItem, 'id' | 'name'>;
 /** The content key omits the organization: the menu sheet fades between organizations itself. */
 const navSheetIdentity = (id: NavItemId, organization?: SheetOrganization) => ({ title: organization?.name ?? i18n.t(`c:${id}`), contentKey: id });
 
+const navSheetData = (id: NavItemId, triggerRef: RefObject<HTMLButtonElement | null>, organization?: SheetOrganization): Omit<SheetData, 'id'> => ({
+  triggerRef,
+  ...navSheetIdentity(id, organization),
+  side: 'left',
+  titleHidden: true,
+  modal: 'trap-focus',
+  className: navSheetClassName,
+  onClose: () => navigationStore.getState().setNavSheetOpen(null),
+});
+
+/** A route with `keepNavSheet` keeps the open nav sheet. */
+const keepsNavSheet = (pathname: string) => {
+  const [targetRoutes] = getRouter().getMatchedRoutes(pathname);
+  return !!targetRoutes.at(-1)?.options.staticData?.keepNavSheet;
+};
+
 interface OpenNavSheetOptions {
   /** The organization the menu sheet shows alone. */
   organization?: SheetOrganization;
-  /** Opens over the menu sheet, for a layout with no nav bar to open this sheet from. */
-  stacked?: boolean;
 }
 
 export function openNavSheet(
   id: NavItemId,
   content: ReactNode,
   triggerRef: RefObject<HTMLButtonElement | null>,
-  { organization, stacked = false }: OpenNavSheetOptions = {},
+  { organization }: OpenNavSheetOptions = {},
 ) {
   navigationStore.getState().setNavSheetOpen(id, organization?.id);
+  sheeter.getState().replace(content, { ...navSheetData(id, triggerRef, organization), id: navSheetId, keepOnRouteChange: keepsNavSheet });
+}
 
-  const data: Omit<SheetData, 'id'> = {
-    triggerRef,
-    ...navSheetIdentity(id, organization),
-    side: 'left',
-    headerClassName: 'hidden',
-    modal: 'trap-focus',
-    className: navSheetClassName,
-    onClose: () => navigationStore.getState().setNavSheetOpen(null),
-  };
-
-  if (stacked) {
-    sheeter.getState().create(content, { ...data, id: `${id}-sheet`, disablePointerDismissal: true });
-    return;
-  }
-  // The sheeter disables outside-press while pinned; `true` here would suppress outside presses in every state.
-  sheeter.getState().replace(content, { ...data, id: navSheetId, disablePointerDismissal: false, autoScrollOnDrag: 'vertical' });
+/** Opens `id` over the menu sheet, for a layout with no nav bar to open it from. */
+export function openStackedNavSheet(id: NavItemId, content: ReactNode, triggerRef: RefObject<HTMLButtonElement | null>) {
+  navigationStore.getState().setNavSheetOpen(id);
+  sheeter.getState().create(content, { ...navSheetData(id, triggerRef), id: `${id}-sheet`, disablePointerDismissal: true });
 }
 
 /** Shows `organization` alone in the open menu sheet. */

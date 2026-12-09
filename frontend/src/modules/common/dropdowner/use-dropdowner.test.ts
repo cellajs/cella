@@ -10,12 +10,7 @@ const trigger = (): RefObject<HTMLButtonElement | null> => {
   return ref;
 };
 
-const dropdown = (triggerId: string, data: Partial<DropdownData> = {}): DropdownData => ({
-  id: triggerId,
-  triggerId,
-  triggerRef: trigger(),
-  ...data,
-});
+const dropdown = (id: string, data: Partial<DropdownData> = {}): DropdownData => ({ id, triggerRef: trigger(), ...data });
 
 const isDone = (ref: TriggerRef) => ref.current?.hasAttribute('data-dropdowner-done');
 
@@ -23,7 +18,7 @@ describe('dropdowner store', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(10_000);
-    dropdowner.setState({ dropdown: null, lastRemovedTriggerId: null, lastRemovedAt: 0, done: null });
+    dropdowner.setState({ dropdown: null, lastRemovedTrigger: null, lastRemovedAt: 0, done: null });
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -35,7 +30,7 @@ describe('dropdowner store', () => {
     dropdowner.getState().create(null, data);
     dropdowner.getState().remove();
     dropdowner.getState().create(null, { ...data, programmatic: true });
-    expect(dropdowner.getState().dropdown?.triggerId).toBe('t1');
+    expect(dropdowner.getState().dropdown?.id).toBe('t1');
 
     dropdowner.getState().remove();
     dropdowner.getState().create(null, data);
@@ -49,7 +44,7 @@ describe('dropdowner store', () => {
     dropdowner.getState().create(null, dropdown('t1'));
     dropdowner.getState().update({ align: 'end', content: 'next' });
 
-    expect(dropdowner.getState().dropdown).toMatchObject({ align: 'end', content: 'next', triggerId: 't1' });
+    expect(dropdowner.getState().dropdown).toMatchObject({ align: 'end', content: 'next', id: 't1' });
   });
 
   it('push steps into new content and back returns to it, then closes', () => {

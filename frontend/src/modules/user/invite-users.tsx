@@ -53,8 +53,7 @@ export function openInviteDialog({ channel, description, triggerRef, containerRe
     drawerOnMobile: false,
     className: tw('w-auto max-w-4xl border shadow-none'),
     container: { ref: containerRef, overlay: true },
-    title: i18n.t('c:invite'),
-    titleContent: <UnsavedBadge title={i18n.t('c:invite')} />,
+    title: <UnsavedBadge title={i18n.t('c:invite')} />,
     description,
   });
 }
@@ -204,7 +203,7 @@ export function InviteUsers({ channel, dialog }: InviteUsersProps) {
   const chooseMode = (mode: InviteMode | null) => {
     list.leaveField();
     setInviteMode(mode);
-    if (dialog) dialoger.getState().update(inviteDialogId, { titleContent: <InviteTitle mode={mode} onBack={() => chooseMode(null)} /> });
+    if (dialog) dialoger.getState().update(inviteDialogId, { title: <InviteTitle mode={mode} onBack={() => chooseMode(null)} /> });
   };
 
   // Searching people needs a channel to check them against.

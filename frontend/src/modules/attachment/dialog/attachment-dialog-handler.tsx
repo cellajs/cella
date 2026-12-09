@@ -33,10 +33,11 @@ export function AttachmentDialogHandler() {
           id: attachmentUrlDialogId,
           triggerRef: fallbackContentRef,
           onClose: (isCleanup) => {
-            if (!isCleanup) close();
+            if (isCleanup) return;
+            // The URL holds the open state: removing the dialog at once, without its exit, keeps a re-open from flashing
+            dialoger.getState().remove(attachmentUrlDialogId);
+            close();
           },
-          // The URL holds the open state: an instant close clears the param before a re-open can flash.
-          instantClose: true,
         }),
       );
     });

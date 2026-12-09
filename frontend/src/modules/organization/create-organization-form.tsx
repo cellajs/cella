@@ -121,8 +121,7 @@ export function openCreateOrganizationDialog(triggerRef: TriggerRef, onCreated?:
     id: formContainerId,
     triggerRef,
     className: 'md:max-w-2xl',
-    title,
-    titleContent: <UnsavedBadge title={title} />,
+    title: <UnsavedBadge title={title} />,
     description: i18n.t('c:create_organization.text'),
   });
 }

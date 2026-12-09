@@ -42,7 +42,7 @@ interface SelectionActionBarProps {
 /** Portaled to the body or the sheet's layer: a sticky or transformed ancestor would trap the floating bar. */
 export function SelectionActionBar({ count, onClear, receipt, onReceiptEnd, children }: SelectionActionBarProps) {
   const { t } = useTranslation();
-  const confirming = useDialoger((state) => state.dialogs.some((dialog) => dialog.dock && dialog.open));
+  const confirming = useDialoger((state) => state.dialogs.some((dialog) => dialog.layout === 'dock' && dialog.open));
 
   const anchorRef = useRef<HTMLSpanElement>(null);
   const [sheetLayer, setSheetLayer] = useState<HTMLElement | null>(null);

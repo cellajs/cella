@@ -60,7 +60,6 @@ function PricingPlanCard({ plan: { id, className, featureCount, popular, discoun
       dialoger.getState().create(<WaitlistForm dialog />, {
         id: waitlistDialogId,
         triggerRef: buttonRef,
-        drawerOnMobile: true,
         className: 'sm:max-w-2xl',
         title: t('c:waitlist_request'),
         description: t('c:waitlist_request.text'),

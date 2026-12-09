@@ -55,13 +55,11 @@ export function SheetContent({
   children,
   side = 'right',
   overlay = true,
-  autoScrollOnDrag,
   keepMounted,
   ...props
 }: SheetPrimitive.Popup.Props & {
   side?: 'top' | 'right' | 'bottom' | 'left';
   overlay?: boolean;
-  autoScrollOnDrag?: boolean | 'vertical' | 'horizontal';
   keepMounted?: boolean;
 }) {
   return (
@@ -78,7 +76,8 @@ export function SheetContent({
         )}
         {...props}
       >
-        <ScrollArea className="size-full" viewportClassName="touch-pan-y overscroll-none" autoScrollOnDrag={autoScrollOnDrag}>
+        {/* A drag near the top or bottom edge, such as a reorder, scrolls the sheet */}
+        <ScrollArea className="size-full" viewportClassName="touch-pan-y overscroll-none" autoScrollOnDrag="vertical">
           {children}
         </ScrollArea>
       </SheetPrimitive.Popup>

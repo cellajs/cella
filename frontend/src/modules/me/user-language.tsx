@@ -38,7 +38,7 @@ export function UserLanguage() {
           </DropdownSelectItem>
         ))}
       </div>,
-      { id: 'user-language', triggerId: 'user-language-trigger', triggerRef, kind: 'menu' },
+      { id: 'user-language', triggerRef, kind: 'menu' },
     );
 
   return (
