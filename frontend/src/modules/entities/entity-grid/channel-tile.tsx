@@ -269,13 +269,13 @@ interface ChannelTileProps {
 }
 
 /** The default tile, composed from the parts. */
-export function ChannelTile({ entity, membership = <ChannelTileMembership /> }: ChannelTileProps) {
+export function ChannelTile({ entity, membership }: ChannelTileProps) {
   return (
     <ChannelTileCard entity={entity}>
       <ChannelTileBanner overlay={<ChannelTileMembers />} />
       <ChannelTileFooter>
         <ChannelTileDescription />
-        {membership}
+        {membership === undefined ? <ChannelTileMembership /> : membership}
         <ChannelTileMemberCount />
       </ChannelTileFooter>
     </ChannelTileCard>
