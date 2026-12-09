@@ -1,8 +1,7 @@
 import { SearchParamError } from '@tanstack/react-router';
 import i18n from 'i18next';
-import { ApiError } from '~/lib/api';
+import { ApiError, isNetworkError } from '~/lib/api';
 import { isTKey, type TKey } from '~/lib/i18n-locales';
-import { isNetworkError } from '~/query/offline/network-retry';
 
 type ErrorNoticeError = ApiError | Error | null;
 

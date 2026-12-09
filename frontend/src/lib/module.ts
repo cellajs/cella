@@ -2,7 +2,7 @@ import type { ModuleConfig } from 'shared/module-registry';
 import type { StreamSignalType } from 'shared/sync/stream-signal-types';
 import type { ChannelModuleConfig, ProductModuleConfig } from '~/lib/entity-modules';
 import type { Tool } from '~/lib/placements';
-import type { StreamSignalHandler } from '~/query/realtime/signal-handlers';
+import type { StreamSignalHandler } from '~/query/sync/stream-signals';
 
 interface FrontendModule extends ModuleConfig {
   tools?: Tool[];

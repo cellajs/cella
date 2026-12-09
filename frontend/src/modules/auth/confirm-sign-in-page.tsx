@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { LogInIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
+import { ApiError } from '~/lib/api';
 import { AuthHeader } from '~/modules/auth/auth-header';
 import { heldMagicLinkQueryOptions } from '~/modules/auth/query';
 import { ServerUnavailableAlert } from '~/modules/auth/server-unavailable-alert';
@@ -20,7 +21,7 @@ export function ConfirmSignInPage() {
   if (isLoading) return <Spinner size="lg" />;
 
   // The route answers a 401 for a link that is gone: any other failure says nothing about the link.
-  if (error?.status === 401) {
+  if (error instanceof ApiError && error.status === 401) {
     return (
       <>
         <AuthHeader title={t('c:confirm_sign_in_expired')} description={t('c:confirm_sign_in_expired.text')} />

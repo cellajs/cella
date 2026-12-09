@@ -1,4 +1,4 @@
-import { isRateLimited } from '~/lib/api';
+import { pause } from '~/utils/wait-for';
 
 export { userReadShare } from 'shared/sync/sync-pace';
 
@@ -33,8 +33,12 @@ export const recordReportedBudgets = (response: Response) => {
     const quota = policies.get(name)?.q;
     if (!quota || !Number.isFinite(r) || !Number.isFinite(t)) continue;
     budgets.set(name, { quota, remaining: r, resetsAt: Date.now() + t * 1000 });
+    if (name === 'read') wakeHeldReads(r > 0);
   }
 };
+
+/** Whether the response itself reports `policy` with nothing left, as the refusal of that limiter does. */
+export const reportsSpent = (response: Response, policy: string) => parseMembers(response.headers.get('ratelimit')).get(policy)?.r === 0;
 
 /** Milliseconds until `policy` has more than `share` of its quota left; 0 for an unreported policy. */
 export const msUntilBudget = (policy: string, share: number) => {
@@ -44,5 +48,44 @@ export const msUntilBudget = (policy: string, share: number) => {
   return msLeft;
 };
 
-/** True for a 429 of the read budget, false for a 429 of a route's limiter. */
-export const isReadBudgetRefusal = (error: unknown) => isRateLimited(error) && msUntilBudget('read', 0) > 0;
+let reportHeld: (heldMs: number) => void = () => {};
+/** The end of the hold that was reported; 0 while reads go. */
+let reportedUntil = 0;
+/** Held reads wait this long before one of them asks the API again: the record that holds them can be wrong. */
+const askAgainMs = 15_000;
+let askAgainAt = 0;
+let wake = () => {};
+let reported = new Promise<void>((resolve) => (wake = resolve));
+
+/** Wakes the held reads to read the record again: with reads left (`hasReads`) the next hold is reported anew. */
+function wakeHeldReads(hasReads: boolean) {
+  if (hasReads) reportedUntil = 0;
+  wake();
+  reported = new Promise<void>((resolve) => (wake = resolve));
+}
+
+/** Sets what hears that reads are held: once per hold, with the wait in ms. */
+export const onReadsHeld = (listener: (heldMs: number) => void) => {
+  reportHeld = listener;
+};
+
+/**
+ * Waits while the read budget is spent, until its window ends or an answer reports reads left.
+ * @returns true for the one held read that asks again ahead of the window's end, false for a read free to go.
+ * @throws the signal's reason once it aborts.
+ */
+export async function untilReadBudget(signal?: AbortSignal): Promise<boolean> {
+  for (let heldMs = msUntilBudget('read', 0); heldMs > 0; heldMs = msUntilBudget('read', 0)) {
+    const now = Date.now();
+    if (now >= reportedUntil) {
+      reportedUntil = now + heldMs;
+      askAgainAt = now + askAgainMs;
+      reportHeld(heldMs);
+    } else if (now >= askAgainAt) {
+      askAgainAt = now + askAgainMs;
+      return true;
+    }
+    await Promise.race([pause(Math.min(heldMs, askAgainAt - now), signal), reported]);
+  }
+  return false;
+}

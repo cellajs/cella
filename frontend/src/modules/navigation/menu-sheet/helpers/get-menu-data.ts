@@ -1,9 +1,9 @@
 import { appConfig } from 'shared';
+import { isNetworkError } from '~/lib/api';
 import { getChannelListQuery } from '~/lib/entity-modules';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { buildMenuFromCache } from '~/modules/navigation/menu-sheet/helpers/build-menu-from-cache';
 import { getCurrentUser } from '~/modules/user/user-store';
-import { isNetworkError } from '~/query/offline/network-retry';
 import { queryClient } from '~/query/query-client';
 
 /** Enough pages for any member's lists: a fetch stops at the last page, and a refetch keeps the pages it holds. */

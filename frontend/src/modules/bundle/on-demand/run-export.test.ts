@@ -2,7 +2,7 @@ import '~/query/tests/query-client-env';
 import type { BundleEntry } from 'shared/bundle/entries';
 import type { BundleManifestContent } from 'shared/bundle/manifest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '~/lib/api';
+import { ApiError, NetworkError } from '~/lib/api';
 import type { ExportLevel } from '~/modules/bundle/on-demand/run-export';
 
 const events: string[] = [];
@@ -201,7 +201,7 @@ describe('runExport', () => {
   it('sends a start again whose answer never came, and the run goes on', async () => {
     sdk.startBundleVolume.mockImplementationOnce(async () => {
       events.push('start:1');
-      throw new TypeError('Failed to fetch: the API is unreachable');
+      throw new NetworkError('Failed to fetch: the API is unreachable');
     });
     const outcome = await runExport(definition(oneVolume), options('files'));
 
@@ -246,9 +246,9 @@ describe('runExport', () => {
   it('deletes by id a bundle whose create answer was lost, which the server may hold', async () => {
     sdk.createBundle.mockImplementationOnce(async ({ body }: { body: { id: string } }) => {
       events.push(`create:${body.id}`);
-      throw new TypeError('Failed to fetch: the API is unreachable');
+      throw new NetworkError('Failed to fetch: the API is unreachable');
     });
-    await expect(runExport(definition(oneVolume), options('files'))).rejects.toBeInstanceOf(TypeError);
+    await expect(runExport(definition(oneVolume), options('files'))).rejects.toBeInstanceOf(NetworkError);
     await settle();
 
     const createdId = events[0].slice('create:'.length);

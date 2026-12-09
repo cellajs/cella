@@ -4,9 +4,9 @@ import { type ArchiveChannelData, type ArchiveChannelResponse, archiveChannel, u
 import type { ChannelEntityType } from 'shared';
 import type { ApiError } from '~/lib/api';
 import { toaster } from '~/modules/common/toaster/toaster';
+import { invalidateChannelsInside } from '~/modules/entities/channel-caches';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import type { EnrichedChannel } from '~/modules/entities/types';
-import { invalidateChannelsInside } from '~/query/realtime/membership-ops';
 
 /** The channel types the archive route takes: those below the organization, none in an app without them. */
 type ArchivableChannelType = ArchiveChannelData['body']['channelType'];

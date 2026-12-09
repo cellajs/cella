@@ -6,7 +6,7 @@ import type { BundleManifestContent } from 'shared/bundle/manifest';
 import { asRecord } from 'shared/utils/as-record';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BundleSection } from '~/modules/bundle/types';
-import type { ItemData } from '~/query/basic/types';
+import type { RowBase } from '~/query/lists/types';
 
 const rows: Record<string, Record<string, unknown>[]> = {};
 const declared: Record<string, BundleSection> = {};
@@ -23,7 +23,7 @@ vi.mock('~/modules/bundle/on-demand/read-all-rows', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   readAllRows: async (entityType: string) => (rows[entityType] ?? []).map((row) => ({ ...row })),
 }));
-vi.mock('~/query/basic/entity-query-registry', async (importOriginal) => {
+vi.mock('~/query/lists/entity-query-registry', async (importOriginal) => {
   const actual: object = await importOriginal();
   return {
     ...actual,
@@ -247,7 +247,7 @@ describe('channelBundleEntries document folders', () => {
 describe('rowsBundleEntries tables', () => {
   const bom = String.fromCharCode(0xfeff);
   const created = new Date('2026-11-01T09:00:00Z');
-  const cells = vi.fn((row: ItemData) => {
+  const cells = vi.fn((row: RowBase) => {
     if (row.id === 'a2') throw new TypeError('section bug');
     return [String(asRecord(row).name), created, true];
   });

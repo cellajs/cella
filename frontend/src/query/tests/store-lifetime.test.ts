@@ -18,7 +18,7 @@ const isPersisted = (value: unknown): value is PersistedStore =>
 
 // A session end and the dev reset clear only the stores these rules cover: a store that breaks one outlives its user.
 it("must give every persisted store a lifetime: a localStorage one carries the app's prefix, a per-user one is listed", async () => {
-  const kvKeys = Object.values(sources).flatMap((source) => [...source.matchAll(/idbKvStorage\('([\w-]+)'/g)].map(([, key]) => key));
+  const kvKeys = Object.values(sources).flatMap((source) => [...source.matchAll(/KvStorage\('([\w-]+)'/g)].map(([, key]) => key));
   const { localUserStores } = await import('~/query/local-user-storage');
   const listed = (localUserStores as unknown as PersistedStore[]).map((store) => store.persist.getOptions().name);
   expect(new Set(kvKeys)).toEqual(new Set(listed));

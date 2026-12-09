@@ -2,8 +2,8 @@ import i18n from 'i18next';
 import type { ProductEntityType } from 'shared';
 import { yjsFragmentName } from 'shared/documents/yjs-protocol';
 import * as Y from 'yjs';
-import { getRegisteredProductEntityTypes } from '~/query/basic/entity-query-registry';
-import { findInCache } from '~/query/basic/find-in-list-cache';
+import { getRegisteredProductEntityTypes } from '~/query/lists/entity-query-registry';
+import { findInCache } from '~/query/lists/find-in-list-cache';
 
 const maxLineLength = 60;
 

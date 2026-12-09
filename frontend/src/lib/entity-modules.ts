@@ -4,15 +4,12 @@ import { onFrontendModuleRegister } from '~/lib/module';
 import type { BundleSection } from '~/modules/bundle/types';
 import type { IconComponent } from '~/modules/common/icons/types';
 import type { MenuSectionOptions } from '~/modules/navigation/menu-sheet/section';
-import type {
-  ChannelListParams,
-  ChannelListQuery,
-  ChannelListQueryMap,
-  ChannelListQueryOptions,
-  QueryOptionsWithKey,
-  QueryOrgContext,
-} from '~/query/types';
+import type { ChannelListParams, ChannelListQuery, ChannelListQueryOptions, QueryOrgContext } from '~/query/types';
 import type { ChannelRoute, ProductLocation } from '~/utils/channel-route';
+
+export type QueryOptionsWithKey = { queryKey: readonly unknown[] };
+
+export type ChannelListQueryMap = Partial<Record<ChannelEntityType, ChannelListQuery>>;
 
 /** Declared by the channel's module: an app adding a channel edits no central map. */
 export interface ChannelModuleConfig {

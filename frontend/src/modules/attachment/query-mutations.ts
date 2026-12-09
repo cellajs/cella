@@ -2,10 +2,10 @@ import type { Attachment, BatchCreateAttachmentsData, UpdateAttachmentData } fro
 import { batchCreateAttachments, batchDeleteAttachments, batchUpdateAttachments, shareAttachment, unshareAttachment, updateAttachment } from 'sdk';
 import { zBatchCreateAttachmentsBody, zBatchUpdateAttachmentsBody } from 'sdk/zod.gen';
 import { appConfig, type EntityIdColumnKey, type HomeChannelType, hierarchy } from 'shared';
-import type { QueuedUpdateItem } from '~/query/offline/batched-update';
-import type { CreateVariables, DeleteVariables, UpdateVariables } from '~/query/offline/mutation-variables';
-import { createStxForUpdate } from '~/query/offline/stx-utils';
 import type { QueryOrgContext } from '~/query/types';
+import type { QueuedUpdateItem } from '~/query/writes/batched-update';
+import type { CreateVariables, DeleteVariables, UpdateVariables } from '~/query/writes/mutation-variables';
+import { createStxForUpdate } from '~/query/writes/stx';
 
 type CreateAttachmentItem = BatchCreateAttachmentsData['body'][number];
 /** Id keys of the ancestors below the organization that can home an attachment; null means org-homed. */
@@ -23,9 +23,6 @@ export type UpdateAttachmentVars = { id: string; ops: UpdateAttachmentFields };
 export type CreateAttachmentVars = CreateVariables<CreateAttachmentInput[number]>;
 type UpdateAttachmentFullVars = UpdateVariables<UpdateAttachmentFields>;
 export type DeleteAttachmentVars = DeleteVariables<Attachment>;
-
-/** An edit of any other field cannot fold into a queued create. */
-export const attachmentCreateKeys = Object.keys(zBatchCreateAttachmentsBody.element.shape);
 
 export async function createAttachmentsMutationFn({ tenantId, organizationId, data, stx }: CreateAttachmentVars) {
   const body = data.map((item) => {

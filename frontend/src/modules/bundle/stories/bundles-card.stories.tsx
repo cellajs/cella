@@ -7,7 +7,7 @@ import { locales } from '~/lib/i18n-locales';
 import { BundlesCard } from '~/modules/bundle/on-demand/bundles-card';
 import { bundleQueryKeys } from '~/modules/bundle/query';
 import { userStore } from '~/modules/user/user-store';
-import { getSchemaDefaults } from '~/query/basic/create-optimistic';
+import { getSchemaDefaults } from '~/query/writes/create-optimistic';
 import { withApp } from '~/stories/with-app';
 
 const me = { id: 'me', name: 'Ada', thumbnailUrl: null, kind: 'user' as const, slug: 'ada' };

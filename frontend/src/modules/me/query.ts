@@ -27,8 +27,9 @@ import { toaster } from '~/modules/common/toaster/toaster';
 import { getAndSetMe } from '~/modules/me/helpers';
 import { userQueryKeys } from '~/modules/user/query';
 import { userStore } from '~/modules/user/user-store';
-import { getEntityQueryKeys, syncChunkSize } from '~/query/basic/entity-query-registry';
-import { fetchAllPages } from '~/query/basic/fetch-all-pages';
+import { cacheRemove } from '~/query/lists/cache-mutations';
+import { getEntityQueryKeys } from '~/query/lists/entity-query-registry';
+import { fetchAllPages } from '~/query/lists/fetch-all-pages';
 import { queryClient } from '~/query/query-client';
 import type { MutationData } from '~/query/types';
 
@@ -56,11 +57,11 @@ export const readMe = () => queryClient.query({ ...meQueryOptions(), staleTime: 
 export const meConnectedAppsQueryOptions = () =>
   queryOptions({
     queryKey: meKeys.connectedApps,
-    queryFn: () => fetchAllPages((page) => listConnectedApps({ query: page }), syncChunkSize),
+    queryFn: () => fetchAllPages((page) => listConnectedApps({ query: page })),
   });
 
 export const meInvitationsQueryOptions = () =>
-  queryOptions({ queryKey: meKeys.invites, queryFn: () => fetchAllPages((page) => listMyInvitations({ query: page }), syncChunkSize) });
+  queryOptions({ queryKey: meKeys.invites, queryFn: () => fetchAllPages((page) => listMyInvitations({ query: page })) });
 
 export const useUpdateSelfMutation = () =>
   useMutation<User, ApiError, UpdateMeData['body']>({
@@ -86,7 +87,7 @@ export const applyUpdatedSelf = (updatedUser: User) => {
 export const myMembershipsQueryOptions = () =>
   queryOptions({
     queryKey: meKeys.memberships,
-    queryFn: () => fetchAllPages((page) => listMyMemberships({ query: page }), syncChunkSize),
+    queryFn: () => fetchAllPages((page) => listMyMemberships({ query: page })),
     staleTime: Number.POSITIVE_INFINITY,
   });
 
@@ -141,11 +142,7 @@ export const useRevokeConnectedAppMutation = () =>
     mutationKey: meKeys.delete.connectedApp,
     mutationFn: ({ path }) => deleteConnectedApp({ path }),
     onSuccess: (_data, { path: { connectedAppId } }) => {
-      queryClient.setQueryData(meConnectedAppsQueryOptions().queryKey, (oldData) => {
-        if (!oldData) return oldData;
-        const results = oldData.results.filter((item) => item.id !== connectedAppId);
-        return { ...oldData, results, totalSize: oldData.totalSize - (oldData.results.length - results.length) };
-      });
+      cacheRemove(meKeys.connectedApps, [{ id: connectedAppId }]);
       toaster.success(t('c:success.revoke_resource', { resource: t('c:connected_app') }));
     },
     onError: (error) => console.error('Error revoking connected app:', error),

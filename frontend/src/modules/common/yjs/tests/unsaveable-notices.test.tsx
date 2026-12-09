@@ -31,13 +31,13 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 const { parkUnsaveable, showUnsaveableNotice } = await import('~/modules/common/yjs/unsaveable-notices');
 const { getHeadlessEditor } = await import('~/modules/common/blocknote/helpers/blocknote-helpers');
 const { bindLocalUserDb } = await import('~/query/local-user-db');
-const { registerEntityQueryKeys } = await import('~/query/basic/entity-query-registry');
-const { createEntityKeys } = await import('~/query/basic/create-query-keys');
+const { registerEntityQueryKeys } = await import('~/query/lists/entity-query-registry');
+const { createEntityKeys } = await import('~/query/lists/create-query-keys');
 const { queryClient } = await import('~/query/query-client');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-registerEntityQueryKeys('attachment', createEntityKeys('attachment'));
+registerEntityQueryKeys(createEntityKeys('attachment'));
 const db = bindLocalUserDb('user-notices');
 
 const scope = { entityType: 'attachment', entityId: 'att-1', tenantId: 'tenant-1', organizationId: 'org-1' } as const;

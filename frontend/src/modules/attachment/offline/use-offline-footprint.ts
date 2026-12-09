@@ -4,9 +4,8 @@ import i18n from 'i18next';
 import { useEffect } from 'react';
 import { offlineFilesRules, offlineFilesTiers } from '~/modules/attachment/offline/offline-files-store';
 import { attachmentStorage } from '~/modules/attachment/offline/storage-service';
-import { writeKeepingMark } from '~/query/basic/cache-mutations';
+import { writeKeepingMark } from '~/query/lists/cache-mutations';
 import { getLocalUserDb } from '~/query/local-user-db';
-import { queryClient } from '~/query/query-client';
 
 const readFootprint = async () => (getLocalUserDb() ? attachmentStorage.tierFootprint(offlineFilesTiers.map(offlineFilesRules)) : null);
 
@@ -23,8 +22,8 @@ export function useOfflineFootprint() {
   useEffect(() => {
     const { queryKey } = footprintQueryOptions;
     const subscription = liveQuery(readFootprint).subscribe({
-      next: (next) => writeKeepingMark(queryClient, queryKey, () => next),
-      error: () => writeKeepingMark(queryClient, queryKey, () => null),
+      next: (next) => writeKeepingMark(queryKey, () => next),
+      error: () => writeKeepingMark(queryKey, () => null),
     });
     return () => subscription.unsubscribe();
   }, []);

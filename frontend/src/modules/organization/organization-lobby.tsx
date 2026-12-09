@@ -9,13 +9,13 @@ import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { swapMotion } from '~/modules/common/motion-presets';
 import { CenteredPage } from '~/modules/common/page/centered-page';
+import { findMembership } from '~/modules/me/memberships-cache';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { navItems } from '~/modules/navigation/nav-items';
 import { openNavSheet } from '~/modules/navigation/nav-sheet';
 import { useNavigationStore } from '~/modules/navigation/navigation-store';
 import { organizationQueryOptions } from '~/modules/organization/query';
 import { Button } from '~/modules/ui/button';
-import { findMembership } from '~/query/enrichment/helpers';
 import { getChannelRoute } from '~/utils/channel-route';
 
 const lobbyRouteApi = getRouteApi('/_app/$tenantId/$organizationSlug/');

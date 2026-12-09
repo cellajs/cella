@@ -3,8 +3,8 @@ import { stubLocalStorage } from '~/query/tests/query-client-env';
 
 stubLocalStorage();
 
-const { createEntityKeys } = await import('~/query/basic/create-query-keys');
-const { registerEntityQueryKeys } = await import('~/query/basic/entity-query-registry');
+const { createEntityKeys } = await import('~/query/lists/create-query-keys');
+const { registerEntityQueryKeys } = await import('~/query/lists/entity-query-registry');
 const { queryClient } = await import('~/query/query-client');
 const { registerDescriptionDerivation } = await import('~/modules/common/description/description-derivation');
 const { patchCollaborativeDescription } = await import('~/modules/common/description/description-updater');
@@ -12,7 +12,7 @@ const { patchCollaborativeDescription } = await import('~/modules/common/descrip
 type Row = { id: string; organizationId: string; description: string | null; summary: string; name: string };
 
 const keys = createEntityKeys('attachment');
-registerEntityQueryKeys('attachment', keys);
+registerEntityQueryKeys(keys);
 
 const row: Row = { id: 'att-1', organizationId: 'org-1', description: 'before', summary: 'before', name: 'Photo' };
 const detailKey = keys.detail.byId(row.id);

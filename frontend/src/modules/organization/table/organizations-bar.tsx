@@ -14,8 +14,8 @@ import type { OrganizationRow, OrganizationsRouteSearchParams } from '~/modules/
 import { CreateNewsletterForm, newsletterFormId } from '~/modules/system/create-newsletter-form';
 import { NewsletterPreview } from '~/modules/system/newsletter-preview';
 import { useTenantKindFilter } from '~/modules/tenants/use-tenant-kind-filter';
-import type { PageRequest } from '~/query/basic/fetch-all-pages';
-import { useListQueryTotal } from '~/query/basic/use-list-query-total';
+import type { PageRequest } from '~/query/lists/fetch-all-pages';
+import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
 type OrganizationsTableBarProps = BaseTableBarProps<OrganizationRow, OrganizationsRouteSearchParams>;
 

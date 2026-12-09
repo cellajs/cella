@@ -5,9 +5,12 @@ import { batchDeleteMembers, deleteInvitation, inviteMembers, updateMembership }
 import { getHideMoveOrder } from 'shared/utils/display-order';
 import type { ApiError } from '~/lib/api';
 import { toaster, toastOffline } from '~/modules/common/toaster/toaster';
+import { invalidateOnMembershipChange } from '~/modules/entities/channel-caches';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import type { EnrichedChannel } from '~/modules/entities/types';
+import { findMembership, getCachedMemberships } from '~/modules/me/memberships-cache';
 import { meKeys } from '~/modules/me/query';
+import { noteAnsweredMembership } from '~/modules/memberships/member-refresh';
 import { memberQueryKeys, sendInBatches } from '~/modules/memberships/query';
 import type {
   DeleteMembershipsVariables,
@@ -18,12 +21,10 @@ import type {
   UpdateMembershipVariables,
 } from '~/modules/memberships/types';
 import { getCurrentUser } from '~/modules/user/user-store';
-import { invalidateOnMembershipChange } from '~/query/basic/invalidation-helpers';
-import { forEachListQuery, getQueryItems, getSimilarQueries, isInfiniteQueryData, mapListItems } from '~/query/basic/mutate-query';
-import { findMembership, getCachedMemberships } from '~/query/enrichment/helpers';
+import { cancelKeepingMark } from '~/query/lists/cache-mutations';
+import { forEachListQuery, isPagedList, listRows, mapListRows } from '~/query/lists/list-data';
 import { queryClient } from '~/query/query-client';
-import { noteOwnMembershipWrite } from '~/query/realtime/membership-ops';
-import type { QueryData } from '~/query/types';
+import type { ListPage } from '~/query/types';
 
 const getMembershipChannelKey = (membership: Pick<MembershipBase, 'tenantId' | 'userId' | 'channelType' | 'channelId'>) =>
   [membership.tenantId, membership.userId, membership.channelType, membership.channelId].join(':');
@@ -33,7 +34,7 @@ export const getApiIncludedMembership = (entity: { included?: { membership?: Mem
 
 /** An uncached list starts empty, or stays uncached with `onlyIfCached`. */
 const writeMyMemberships = (write: (items: MembershipBase[]) => MembershipBase[], onlyIfCached = false) => {
-  queryClient.setQueryData<QueryData<MembershipBase>>(meKeys.memberships, (oldData) => {
+  queryClient.setQueryData<ListPage<MembershipBase>>(meKeys.memberships, (oldData) => {
     const results = write(oldData?.results ?? []);
     if (!oldData) return onlyIfCached ? oldData : { results, totalSize: results.length };
     return { ...oldData, results, totalSize: results.length };
@@ -45,7 +46,7 @@ const updateMyMembershipCache = (updatedMembership: Partial<MembershipBase> & { 
 
 /** The membership's stream echo refetches nothing: the create puts its channel in the lists. */
 export const addMyMembershipCache = (newMembership: MembershipBase) => {
-  noteOwnMembershipWrite(newMembership.id);
+  noteAnsweredMembership(newMembership.id);
   writeMyMemberships((items) => [...items, newMembership]);
 };
 
@@ -62,9 +63,9 @@ const patchMemberLists = (key: QueryKey, mapItems: (members: Member[]) => Member
   const previous: MemberListSnapshot[] = [];
   forEachListQuery<Member>(key, (queryKey, data) => {
     // A list's total moves only by the rows the write drops from that list.
-    const items = getQueryItems(data);
-    const next = mapListItems(data, mapItems, mapItems(items).length - items.length);
-    const emptied = isInfiniteQueryData(next) && !getQueryItems(next).length;
+    const items = listRows(data);
+    const next = mapListRows(data, mapItems, mapItems(items).length - items.length);
+    const emptied = isPagedList(next) && !listRows(next).length;
     const emptyPage = { pages: [{ results: [], totalSize: 0 }], pageParams: [''] };
     queryClient.setQueryData(queryKey, emptied ? emptyPage : next);
     previous.push([queryKey, data]);
@@ -77,10 +78,9 @@ const restoreMemberLists = (previousLists: MemberListSnapshot[] = []) => {
 };
 
 const invalidateInvites = ({ id: channelId, entityType: channelType, organizationId }: EnrichedChannel) => {
-  const entityPendingTableQueries = getSimilarQueries(memberQueryKeys.list.similarPending({ channelId, channelType }));
-  for (const [queryKey] of entityPendingTableQueries) queryClient.invalidateQueries({ queryKey, refetchType: 'all' });
+  queryClient.invalidateQueries({ queryKey: memberQueryKeys.list.similarPending({ channelId, channelType }), refetchType: 'all' });
   queryClient.invalidateQueries({ queryKey: memberQueryKeys.check(channelId) });
-  invalidateOnMembershipChange(queryClient, channelType, channelId, organizationId);
+  invalidateOnMembershipChange(channelType, channelId, organizationId);
 };
 
 export const useInviteMemberMutation = () =>
@@ -147,13 +147,13 @@ export const useMemberUpdateMutation = () =>
       updateMyMembershipCache(membershipInfo);
 
       const similarKey = memberQueryKeys.list.similarMembers({ channelId, channelType, tenantId, organizationId });
-      await queryClient.cancelQueries({ queryKey: similarKey });
+      await cancelKeepingMark(similarKey);
       context.previousLists = patchMemberLists(similarKey, (members) => updateMembers(members, membershipInfo));
 
       return context;
     },
     onSuccess: async (updatedMembership, { channelId, channelType, path: { tenantId, organizationId } }, { toastMessage }) => {
-      noteOwnMembershipWrite(updatedMembership.id);
+      noteAnsweredMembership(updatedMembership.id);
       updateMyMembershipCache(updatedMembership);
       // A memberships read in flight may predate this write and overwrite it: a fresh read replaces the running one.
       // Catchup, which awaits the running read, gets the fresh one.
@@ -173,7 +173,7 @@ export const useMemberUpdateMutation = () =>
         });
       }
 
-      invalidateOnMembershipChange(queryClient, channelType, channelId, organizationId);
+      invalidateOnMembershipChange(channelType, channelId, organizationId);
 
       toaster.success(toastMessage);
     },
@@ -199,12 +199,12 @@ export const useMembershipsDeleteMutation = () =>
       const ids = members.map(({ id }) => id);
 
       const similarKey = memberQueryKeys.list.similarMembers({ channelId, channelType, tenantId, organizationId });
-      await queryClient.cancelQueries({ queryKey: similarKey });
+      await cancelKeepingMark(similarKey);
 
       return patchMemberLists(similarKey, (members) => members.filter(({ id }) => !ids.includes(id)));
     },
     onSuccess: (_, { query: { channelId, channelType }, path: { organizationId } }) => {
-      invalidateOnMembershipChange(queryClient, channelType, channelId, organizationId);
+      invalidateOnMembershipChange(channelType, channelId, organizationId);
       toaster.success(t('c:success.remove_members'));
     },
     onError: (_, __, previousLists) => restoreMemberLists(previousLists),

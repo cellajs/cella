@@ -9,8 +9,8 @@ import { Sheeter } from '~/modules/common/sheeter/provider';
 import { ParkedNoticesOnBoot } from '~/modules/common/yjs/parked-notices-on-boot';
 import { SeenTracker } from '~/modules/seen/seen-tracker';
 import { useUserStore } from '~/modules/user/user-store';
-import { StreamSync } from '~/query/realtime/stream-sync';
-import { TabCoordinator } from '~/query/realtime/tab-coordinator';
+import { BackgroundFill } from '~/query/sync/background-fill';
+import { TabCoordinator } from '~/query/sync/tab-coordinator';
 import { lazyNamed } from '~/utils/lazy-named';
 
 // Both render null until opened: lazy loading defers each to the interaction that opens it.
@@ -32,7 +32,7 @@ export function EmbedLayout() {
       </main>
       <TabCoordinator />
       <ParkedNoticesOnBoot />
-      <StreamSync />
+      <BackgroundFill />
       <SeenTracker />
       <Suspense fallback={null}>
         <Uploader />

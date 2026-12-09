@@ -17,7 +17,7 @@ import { ResendInvitationButton } from '~/modules/memberships/resend-invitation-
 import type { ChannelInvitation } from '~/modules/memberships/types';
 import { Accordion } from '~/modules/ui/accordion';
 import { Button } from '~/modules/ui/button';
-import { useListQueryTotal } from '~/query/basic/use-list-query-total';
+import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 import { queryClient } from '~/query/query-client';
 import { dateRelative } from '~/utils/date-mini';
 import { dateShort } from '~/utils/date-short';

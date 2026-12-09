@@ -7,6 +7,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
+import { NetworkError } from '~/lib/api';
 
 /** Connections with the real store and per-user database; yjs-connections.test.ts covers the socket ledger. */
 
@@ -158,7 +159,7 @@ vi.mock('~/modules/common/yjs/unsaveable-notices', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/modules/common/yjs/unsaveable-notices')>()),
   showUnsaveableNotice: shownNotices,
 }));
-vi.mock('~/query/realtime/tab-coordinator', () => ({ isLeader: () => false, tabCoordinatorStore: { subscribe: () => () => {} } }));
+vi.mock('~/query/sync/tab-coordinator', () => ({ isLeader: () => false, tabCoordinatorStore: { subscribe: () => () => {} } }));
 vi.mock('~/modules/common/yjs/yjs-store', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/modules/common/yjs/yjs-store')>();
   return {
@@ -598,7 +599,7 @@ describe('yjs connection with the store: boot resume', () => {
   it('parks the stored edits only when the token route refuses, the entity gone or edit rights lost, never on a network failure', async () => {
     // A network failure: the next reconnect resumes the stored edits.
     await seedStored('resume-offline', 'waiting', { unsynced: true });
-    tokenQuery.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    tokenQuery.mockRejectedValueOnce(new NetworkError('Failed to fetch'));
     await resumeConnection((await db.yDocs.get(keyPath('resume-offline')))!);
     await settled();
     expect(await db.yDocs.get(keyPath('resume-offline'))).toMatchObject({ unsynced: 1 });

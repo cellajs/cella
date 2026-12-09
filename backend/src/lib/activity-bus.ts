@@ -40,6 +40,8 @@ export interface RowActivityEvent extends ActivityEventBase, Pick<WireActivity, 
   rows: null;
   /** Versions of the signals this change moved: empty when it moved none, absent when delivered again. */
   signalVersions?: Record<string, number>;
+  /** The request that wrote the change; absent on a write no request made. */
+  requestId?: string;
 }
 
 /** In-memory CDC event of product rows one audience may read; a row holds its permission fields and no content. */

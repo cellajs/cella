@@ -15,6 +15,7 @@ import { uploadStorage } from 'shared/upload-visibility';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
 import slugify from 'slugify';
+import { isNetworkError } from '~/lib/api';
 import { makeBlobKey, type UploadStatus } from '~/modules/attachment/offline/attachments-db';
 import { attachmentStorage } from '~/modules/attachment/offline/storage-service';
 import { toaster, toastOffline } from '~/modules/common/toaster/toaster';
@@ -46,7 +47,7 @@ export const createUppy = async (uppyOptions: CustomUppyOptions, tokenQuery: Upl
       if (!hasCloudUpload) localStatus = 'local-only';
     }
   } catch (error) {
-    if (!(error instanceof Error && error.message.includes('Failed to fetch'))) console.error('Failed to get upload token:', error);
+    if (!isNetworkError(error)) console.error('Failed to get upload token:', error);
   }
 
   // Others read a public image from the public bucket, so a copy on this device serves no one

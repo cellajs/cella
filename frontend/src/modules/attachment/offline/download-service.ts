@@ -14,14 +14,14 @@ import {
   offlineFilesStore,
   offlineFilesTiers,
 } from '~/modules/attachment/offline/offline-files-store';
-import { attachmentStorage } from '~/modules/attachment/offline/storage-service';
+import { attachmentStorage, removeStoredFiles } from '~/modules/attachment/offline/storage-service';
 import { attachmentQueryKeys, findAttachmentInCache } from '~/modules/attachment/query';
 import { isPersisted } from '~/modules/attachment/types';
-import { flattenInfiniteData } from '~/query/basic/flatten';
+import { listRows } from '~/query/lists/list-data';
 import { getLocalUserDb, subscribeLocalUserChange } from '~/query/local-user-db';
-import { entityIdsOf } from '~/query/offline/mutation-variables';
 import { queryClient } from '~/query/query-client';
-import { onChangeEvent, onSyncedRows } from '~/query/realtime/sync-events';
+import { onRowsRemoved, onSyncedRows } from '~/query/sync/sync-events';
+import { rowIdsOf } from '~/query/writes/mutation-variables';
 
 const matchesMimePattern = (mimeType: string, pattern: string): boolean =>
   pattern === '*' || pattern === '*/*' || (pattern.endsWith('/*') ? mimeType.startsWith(pattern.slice(0, -1)) : mimeType === pattern);
@@ -78,22 +78,22 @@ class AttachmentDownloadService {
       if (event.type !== 'updated' || event.action.type !== 'success') return;
       if (!matchQuery({ queryKey: attachmentQueryKeys.list.base }, event.query)) return;
 
-      const attachments = flattenInfiniteData<Attachment>(event.query.state.data);
+      const attachments = listRows<Attachment>(event.query.state.data);
       if (attachments.length > 0) this.queueForDownload(attachments);
     });
 
     this.mutationUnsubscribe = queryClient.getMutationCache().subscribe((event) => {
       if (event.type !== 'updated' || !matchMutation({ mutationKey: attachmentQueryKeys.delete, status: 'success' }, event.mutation)) return;
-      this.purge(entityIdsOf(event.mutation.state.variables));
+      removeStoredFiles(rowIdsOf(event.mutation.state.variables));
     });
 
     // Deletes made elsewhere arrive through sync: tombstone rows, hard deletes and moves out of this reader's reach.
     this.syncUnsubscribes = [
       onSyncedRows(({ productType, rows }) => {
-        if (productType === 'attachment') this.purge(rows.filter((row) => row.deletedAt).map((row) => row.id));
+        if (productType === 'attachment') removeStoredFiles(rows.filter((row) => row.deletedAt).map((row) => row.id));
       }),
-      onChangeEvent(({ productType, action, subjectId }) => {
-        if (productType === 'attachment' && (action === 'delete' || action === 'moveOut') && subjectId) this.purge([subjectId]);
+      onRowsRemoved(({ productType, ids }) => {
+        if (productType === 'attachment') removeStoredFiles(ids);
       }),
     ];
 
@@ -117,14 +117,6 @@ class AttachmentDownloadService {
       },
       error: (error) => console.error('[DownloadService] Queue liveQuery error:', error),
     });
-  }
-
-  /** Drops a deleted attachment's blobs and queue row: a kept row would only grow the dedupe registry. */
-  private purge(ids: string[]): void {
-    if (!ids.length || !getLocalUserDb()) return;
-    attachmentStorage.deleteBlobs(ids).catch((error) => console.error('[DownloadService] Failed to delete local blobs:', error));
-    // The queue logs its own failure and never rejects
-    void downloadQueue.remove(ids);
   }
 
   /** Revives finished entries only for a grown tier: reviving them always would refetch files the budget dropped. */

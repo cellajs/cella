@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { appConfig, isAuthMethodEnabled } from 'shared';
 import { useShallow } from 'zustand/react/shallow';
 import { useDelayedFlag } from '~/hooks/use-delayed-flag';
+import { ApiError, isNetworkError } from '~/lib/api';
 import { type AuthAlternative, AuthAlternatives } from '~/modules/auth/auth-alternatives';
 import { useAuthStore } from '~/modules/auth/auth-store';
 import { useOAuthAlternatives } from '~/modules/auth/oauth-method';
@@ -26,7 +27,6 @@ import { meQueryOptions } from '~/modules/me/query';
 import { Alert, AlertDescription, AlertTitle } from '~/modules/ui/alert';
 import { Button } from '~/modules/ui/button';
 import { userStore, useUserStore } from '~/modules/user/user-store';
-import { isNetworkError } from '~/query/offline/network-retry';
 import { queryClient } from '~/query/query-client';
 
 const healthSlowMs = 5000;
@@ -96,7 +96,7 @@ export function AuthenticatePage() {
   const nothingToConfirm = !!signedInUser && !!tokenId && !isTokenLoading && !tokenData?.invitationId;
   useEffect(() => {
     if (!nothingToConfirm) return;
-    if (tokenError?.status === 401) toaster.info(t('c:invite_link_spent'));
+    if (tokenError instanceof ApiError && tokenError.status === 401) toaster.info(t('c:invite_link_spent'));
     navigate({ to: appConfig.defaultRedirectPath, replace: true });
   }, [nothingToConfirm]);
 

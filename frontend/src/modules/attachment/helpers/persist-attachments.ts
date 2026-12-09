@@ -1,8 +1,8 @@
 import { onlineManager } from '@tanstack/react-query';
 import type { Attachment } from 'sdk';
 import { attachmentCreateOptions, attachmentDeleteOptions, prepareAttachmentDelete } from '~/modules/attachment/query';
-import { createStxForCreate } from '~/query/offline/stx-utils';
 import { queryClient } from '~/query/query-client';
+import { createStxForCreate } from '~/query/writes/stx';
 
 /** Uses the upload table's queued create to keep a block's id pointing at a row. */
 export function persistAttachments(
@@ -23,7 +23,7 @@ export function persistAttachments(
 ): Promise<void> {
   if (!attachments.length) return Promise.resolve();
   const data = attachments.map((attachment) => ({ ...attachment, ...placement, draft }));
-  const mutation = queryClient.getMutationCache().build(queryClient, attachmentCreateOptions(queryClient));
+  const mutation = queryClient.getMutationCache().build(queryClient, attachmentCreateOptions);
   const created = mutation.execute({ tenantId, organizationId, data, stx: createStxForCreate() }).then(() => {});
   // The mutation's onError already reports a failed create.
   created.catch(() => {});
@@ -33,8 +33,8 @@ export function persistAttachments(
 
 /** Deletes the rows no document took, through the queued delete. */
 export function discardAttachments(attachments: Attachment[], { tenantId, organizationId }: { tenantId: string; organizationId: string }) {
-  const prepared = prepareAttachmentDelete(queryClient, { tenantId, organizationId }, attachments);
-  if (prepared.kind !== 'run') return;
-  const mutation = queryClient.getMutationCache().build(queryClient, attachmentDeleteOptions(queryClient));
-  mutation.execute(prepared.vars).catch(() => {});
+  const variables = prepareAttachmentDelete({ tenantId, organizationId }, attachments);
+  if (!variables) return;
+  const mutation = queryClient.getMutationCache().build(queryClient, attachmentDeleteOptions);
+  mutation.execute(variables).catch(() => {});
 }

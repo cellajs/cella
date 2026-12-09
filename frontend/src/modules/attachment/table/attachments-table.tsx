@@ -20,7 +20,7 @@ import { useRowSelection } from '~/modules/common/data-table/use-row-selection';
 import { SearchScope } from '~/modules/common/match-highlight/match-scope';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import type { EnrichedChannel } from '~/modules/entities/types';
-import { isDefaultListView } from '~/query/basic/create-query-keys';
+import { isDefaultListView } from '~/query/lists/create-query-keys';
 
 const [defaultField, defaultOrder = 'asc'] = attachmentsSearchDefaults.orderBy.split(' ');
 const defaultSortKey = zAttachment.keyof().parse(defaultField);

@@ -12,12 +12,12 @@ import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
 import { HelpText } from '~/modules/common/help-text';
 import { getNavTabCandidates, getTabsRouteId, hostsDataTabs } from '~/modules/common/page/tab-nav';
 import { ToolCard } from '~/modules/common/tool-card';
+import { invalidateChannelsInside } from '~/modules/entities/channel-caches';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { LtiTabAudience, LtiTabReads, LtiTabRefusal, type LtiTabRow, LtiTabSwitch, useLtiTabRows } from '~/modules/lti-platform/lti-tab-rows';
 import { LtiToolOrigin } from '~/modules/lti-platform/lti-tool-origin';
 import { Button } from '~/modules/ui/button';
 import { Switch } from '~/modules/ui/switch';
-import { invalidateChannelsInside } from '~/query/realtime/membership-ops';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 

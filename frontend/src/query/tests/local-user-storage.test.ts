@@ -1,6 +1,5 @@
 import 'fake-indexeddb/auto';
 import { MutationObserver, onlineManager } from '@tanstack/react-query';
-import { persistQueryClientSave } from '@tanstack/react-query-persist-client';
 import { Dexie } from 'dexie';
 import { appConfig } from 'shared';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -13,14 +12,14 @@ vi.mock('~/routes/-router-instance', () => ({ getRouter: () => ({ state: { match
 
 stubLocalStorage();
 
-const { ApiError } = await import('~/lib/api');
+const { ApiError, NetworkError } = await import('~/lib/api');
 /** What the API client throws for a gateway's 503. */
 const gatewayError = () => new ApiError({ status: 503, type: 'service_unavailable', severity: 'error' });
 const { userStore, userStorageKey } = await import('~/modules/user/user-store');
 const { getLocalUserDb } = await import('~/query/local-user-db');
 const { onError } = await import('~/query/on-error');
 const { queryClient } = await import('~/query/query-client');
-const { persister, persistOptions } = await import('~/query/persister');
+const { flushPersister } = await import('~/query/persister');
 const { localUserStorageReady } = await import('~/query/local-user-storage');
 const { endSession } = await import('~/modules/auth/end-session');
 
@@ -42,11 +41,8 @@ afterEach(async () => {
   for (const owner of [admin.id, target.id]) await Dexie.delete(dbName(owner));
 });
 
-/** What the provider's cache subscription writes after a cache change, without the write throttle. */
-const persistCache = async () => {
-  await persistQueryClientSave({ queryClient, persister, dehydrateOptions: persistOptions.dehydrateOptions });
-  await persister.flush();
-};
+/** What the persister writes after a cache change, without the write throttle. */
+const persistCache = () => flushPersister();
 const storedQueue = async () =>
   (await getLocalUserDb()!.meta.where('key').startsWith('rq:mut:').toArray()).flatMap(({ mutations = [] }) => mutations.map(({ state }) => state));
 const pausedInMemory = () =>
@@ -56,7 +52,7 @@ const pausedInMemory = () =>
     .filter(({ state }) => state.isPaused)
     .map(({ state }) => state.variables);
 
-/** An edit made offline, parked in the queue; once online its request waits for `answer`. */
+/** An edit made offline, held in the queue; once online its request waits for `answer`. */
 function queueOfflineEdit(variables: { name: string; stx?: { mutationId: string } }) {
   const request = { answer: (_error: Error) => {} };
   onlineManager.setOnline(false);
@@ -64,7 +60,7 @@ function queueOfflineEdit(variables: { name: string; stx?: { mutationId: string 
     mutationKey: ['thing', 'queued'],
     retryDelay: 0,
     mutationFn: async () => {
-      if (!onlineManager.isOnline()) throw new TypeError('Failed to fetch');
+      if (!onlineManager.isOnline()) throw new NetworkError('Failed to fetch');
       await new Promise((_resolve, reject) => (request.answer = reject));
     },
   })
@@ -82,7 +78,7 @@ describe('the per-user database follows who is signed in', () => {
       mutationKey: ['thing', 'update'],
       retryDelay: 0,
       mutationFn: async () => {
-        if (!onlineManager.isOnline()) throw new TypeError('Failed to fetch');
+        if (!onlineManager.isOnline()) throw new NetworkError('Failed to fetch');
         sent.push(target.id);
       },
     });
@@ -170,9 +166,11 @@ describe('the per-user database follows who is signed in', () => {
     request.answer(Object.assign(new Error('Unauthorized'), { status: 401, type: 'session_expired' }));
     await vi.waitFor(() => expect(getLocalUserDb()).toBeNull());
 
+    // Online, the restored replay goes out at once: it is in memory, and stored as paused until it settles.
     userStore.setState({ user: target as never });
     await localUserStorageReady();
-    expect(pausedInMemory()).toMatchObject([{ name: 'offline edit' }]);
+    const inMemory = queryClient.getMutationCache().getAll();
+    expect(inMemory.map(({ state }) => state.variables)).toMatchObject([{ name: 'offline edit' }]);
     expect(await storedQueue()).toMatchObject([{ isPaused: true, variables: { name: 'offline edit' } }]);
   });
 
@@ -187,9 +185,9 @@ describe('the per-user database follows who is signed in', () => {
     new MutationObserver<unknown, Error, { name: string; stx: { mutationId: string } }>(queryClient, {
       mutationKey: ['thing', 'queued'],
       // A gateway's answer waits out the probe's attempts, like the default backoff.
-      retryDelay: (_failureCount, error) => (error instanceof TypeError ? 0 : 800),
+      retryDelay: (_failureCount, error) => (error instanceof NetworkError ? 0 : 800),
       mutationFn: async () => {
-        if (!onlineManager.isOnline()) throw new TypeError('Failed to fetch');
+        if (!onlineManager.isOnline()) throw new NetworkError('Failed to fetch');
         throw gatewayError();
       },
     })
@@ -219,7 +217,7 @@ describe('the per-user database follows who is signed in', () => {
       mutationKey: ['thing', 'queued'],
       retryDelay: 0,
       mutationFn: async () => {
-        if (!onlineManager.isOnline()) throw new TypeError('Failed to fetch');
+        if (!onlineManager.isOnline()) throw new NetworkError('Failed to fetch');
         deploy.sends++;
         if (!deploy.over) throw gatewayError();
       },

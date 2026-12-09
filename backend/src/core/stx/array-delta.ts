@@ -1,10 +1,10 @@
 import { z } from '@hono/zod-openapi';
-import type { ArrayDelta } from 'shared/sync/array-delta';
+import { arrayDeltaMaxItems } from 'shared/sync/fold-updates';
 
-export { type ArrayDelta, isArrayDelta } from 'shared/sync/array-delta';
+export { type ArrayDelta, applyArrayDelta, isArrayDelta } from 'shared/sync/array-delta';
 
 /** Bounded AWSet delta schema for set-type update ops. */
-export const arrayDeltaSchema = <T extends z.ZodType<string>>(itemSchema: T, maxItems = 50) => {
+export const arrayDeltaSchema = <T extends z.ZodType<string>>(itemSchema: T, maxItems = arrayDeltaMaxItems) => {
   const itemsSchema = z
     .array(itemSchema)
     .max(maxItems)
@@ -17,16 +17,3 @@ export const arrayDeltaSchema = <T extends z.ZodType<string>>(itemSchema: T, max
     }
   });
 };
-
-/** Removes first, then appends. Order is preserved and repeated applications are idempotent. */
-export function applyArrayDelta(current: string[], delta: ArrayDelta): string[] {
-  const removeSet = new Set(delta.remove);
-  const filtered = current.filter((id) => !removeSet.has(id));
-  const existingSet = new Set(filtered);
-  const toAdd = delta.add.filter((id) => {
-    if (existingSet.has(id)) return false;
-    existingSet.add(id);
-    return true;
-  });
-  return [...filtered, ...toAdd];
-}

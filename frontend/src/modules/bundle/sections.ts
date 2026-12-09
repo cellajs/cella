@@ -6,7 +6,7 @@ import { type DescriptionBlock, inlineTextFromBlock, parseBlocks } from 'shared/
 import { asRecord, isRecord } from 'shared/utils/as-record';
 import { getDeclaredBundleSection, getDeclaredChannelBundleSection } from '~/lib/entity-modules';
 import type { BundleSection, BundleSectionContext } from '~/modules/bundle/types';
-import type { ItemData } from '~/query/basic/types';
+import type { RowBase } from '~/query/lists/types';
 
 // A live row's tombstone fields are empty
 const syncFields = new Set(['stx', 'seq', 'deletedAt', 'deletedBy']);
@@ -14,7 +14,7 @@ const syncFields = new Set(['stx', 'seq', 'deletedAt', 'deletedBy']);
 // Fields a read adds for its reader: `included` holds their membership, the counts and the members
 const channelReaderFields = new Set(['included', 'ancestorSlugs']);
 
-const withoutKeys = (row: ItemData, ...sets: ReadonlySet<string>[]) =>
+const withoutKeys = (row: RowBase, ...sets: ReadonlySet<string>[]) =>
   Object.fromEntries(Object.entries(asRecord(row)).filter(([key]) => !sets.some((set) => set.has(key))));
 
 const attachmentColumns = (entityType: BundleSectionContext['entityType']) =>
@@ -46,12 +46,12 @@ const heldFileIds = (entityType: BundleSectionContext['entityType'], fields: Rec
     ...attachmentColumns(entityType).flatMap((column) => idsIn(fields[column])),
   ]);
 
-export const fileIdsOf = (entityType: ProductEntityType, row: ItemData): string[] => {
+export const fileIdsOf = (entityType: ProductEntityType, row: RowBase): string[] => {
   const fields = asRecord(row);
   return [...heldFileIds(entityType, fields, descriptionBlocks(fields))];
 };
 
-const documents = (row: ItemData, { folder, entityType, file }: BundleSectionContext): BundleEntry[] => {
+const documents = (row: RowBase, { folder, entityType, file }: BundleSectionContext): BundleEntry[] => {
   const fields = asRecord(row);
   const blocks = descriptionBlocks(fields);
   const files = [...heldFileIds(entityType, fields, blocks)].flatMap((attachmentId) => file(attachmentId) ?? []);

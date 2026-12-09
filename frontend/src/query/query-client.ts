@@ -1,13 +1,21 @@
 import { MutationCache, onlineManager, QueryCache, QueryClient } from '@tanstack/react-query';
 import { isRecord } from 'shared/utils/as-record';
-import type { ApiError } from '~/lib/api';
+import { ApiError, type NetworkError } from '~/lib/api';
+import { onReadsHeld } from '~/lib/reported-budgets';
 import { productTypeOf } from '~/query/cache-migration';
-import { reportLostReplay } from '~/query/offline/lost-replays';
-import { mutationRetry, replayRetry } from '~/query/offline/network-retry';
-import type { QueryMeta } from '~/query/react-query';
+import type { QueryMeta } from '~/query/query-meta';
+import { mutationRetry, mutationRetryDelay, replayRetry } from '~/query/writes/mutation-retry';
+import { reportReplacedFields } from '~/query/writes/replaced-fields';
 
 // A static import closes a cycle through on-error and end-session: HMR re-evaluation hits a TDZ error on `onError`.
-const handleError = (error: ApiError, meta: QueryMeta | undefined) => import('~/query/on-error').then(({ onError }) => onError(error, meta));
+const handleError = (error: ApiError | NetworkError, meta: QueryMeta | undefined) =>
+  import('~/query/on-error').then(({ onError }) => onError(error, meta));
+
+// Reads held for the read budget show their wait in a toast, once per budget window.
+onReadsHeld((heldMs) => {
+  const refusal = new ApiError({ status: 429, type: 'too_many_requests', severity: 'warn', retryAfter: Math.ceil(heldMs / 1000) });
+  void handleError(refusal, undefined);
+});
 
 export const defaultStaleTime = 30 * 1000;
 /** Not `'static'`: an invalidated query still refetches. */
@@ -29,7 +37,7 @@ function flagReplays(client: QueryClient): void {
   });
 }
 
-/** Swaps the default retry for `replayRetry`: a sync write outlasts a lost answer, a replay outlasts an outage. */
+/** Swaps the default retry for `replayRetry`, which reads the variables query-core never passes to `retry`. */
 function retryReplays(client: QueryClient): void {
   client.getMutationCache().subscribe((event) => {
     if (event.type !== 'added' || event.mutation.options.retry !== mutationRetry) return;
@@ -44,7 +52,7 @@ export const queryClient: QueryClient =
   new QueryClient({
     mutationCache: new MutationCache({
       onError: (error, _variables, _onMutateResult, mutation) => handleError(error, mutation.meta),
-      onSuccess: (data, _variables, _onMutateResult, mutation) => reportLostReplay(mutation, data),
+      onSuccess: (data, _variables, _onMutateResult, mutation) => reportReplacedFields(mutation, data),
     }),
     queryCache: new QueryCache({
       onError: (error, query) => handleError(error, query.meta),
@@ -64,6 +72,7 @@ export const queryClient: QueryClient =
         // A connectivity failure persists for replay; a server error toasts and rolls back at once, without a retry.
         networkMode: 'offlineFirst',
         retry: mutationRetry,
+        retryDelay: mutationRetryDelay,
       },
     },
   });

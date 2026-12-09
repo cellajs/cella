@@ -11,13 +11,13 @@ import { NamedText } from '~/modules/common/named-text';
 import { ToolCard } from '~/modules/common/tool-card';
 import { useArchiveChannelMutation } from '~/modules/entities/query';
 import type { EnrichedChannel } from '~/modules/entities/types';
+import { findMembership } from '~/modules/me/memberships-cache';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { buildMembershipUpdate } from '~/modules/memberships/build-membership-update';
 import { canShowNow, useMemberUpdateMutation } from '~/modules/memberships/query-mutations';
 import { Button } from '~/modules/ui/button';
 import { Label } from '~/modules/ui/label';
 import { Switch } from '~/modules/ui/switch';
-import { findMembership } from '~/query/enrichment/helpers';
 
 /** A module spreads these bases into its `tools` with a `slot` and a `render`; its own tools default to order 50. */
 export const generalToolBase = { id: 'general', label: 'c:general', order: 10, locked: true, requires: 'update' } satisfies PlacementDescriptor;

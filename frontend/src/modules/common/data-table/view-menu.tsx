@@ -18,9 +18,9 @@ import { StatusDot } from '~/modules/common/status-dot';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { TooltipButton } from '~/modules/common/tooltip-button';
 import { Button } from '~/modules/ui/button';
-import type { PageRequest } from '~/query/basic/fetch-all-pages';
-import { readWholeList } from '~/query/basic/read-whole-list';
-import type { QueryData } from '~/query/types';
+import type { PageRequest } from '~/query/lists/fetch-all-pages';
+import { readWholeList } from '~/query/lists/read-whole-list';
+import type { ListPage } from '~/query/types';
 
 export interface ViewMenuSort {
   options: readonly { name: TKey; value: string; icon: IconComponent }[];
@@ -38,7 +38,7 @@ interface ViewMenuExportRows<TRow> {
 interface ViewMenuCsvExport<TRow> extends ViewMenuExportRows<TRow> {
   /** Without extension. */
   filename: string;
-  fetchRows: (page: PageRequest) => Promise<QueryData<TRow>>;
+  fetchRows: (page: PageRequest) => Promise<ListPage<TRow>>;
 }
 
 /** An app's own export: `format` labels it, and `onExport` receives the selected rows, or null for every row. */

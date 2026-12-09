@@ -141,10 +141,10 @@ export function useResolvedAttachments(items: ResolvableItem[]): ResolvedAttachm
   }, []);
 
   // Name and description follow the input items live: the items key covers only what resolves a URL.
-  const liveItems = resolvedItems.map((resolved) => {
+  const liveRows = resolvedItems.map((resolved) => {
     const item = items.find(({ id }) => id === resolved.id);
     return { ...resolved, name: item?.name ?? resolved.name, description: item?.description ?? resolved.description };
   });
 
-  return { items: liveItems, isLoading: isLoading || resolvedKey !== itemsKey, errorIds };
+  return { items: liveRows, isLoading: isLoading || resolvedKey !== itemsKey, errorIds };
 }

@@ -1,14 +1,12 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { persistQueryClientSubscribe } from '@tanstack/react-query-persist-client';
 import { type ReactNode, useEffect } from 'react';
 import { downloadService } from '~/modules/attachment/offline/download-service';
 import { startYjsStore } from '~/modules/common/yjs/yjs-store';
-import { initChannelEnrichment } from '~/query/enrichment/init-channel-enrichment';
+import { initChannelEnrichment } from '~/query/lists/channel-enrichment';
 // Side-effect import: binds the user's database and restores the query cache before any route `beforeLoad` runs.
 import '~/query/local-user-storage';
+import { startConnectivity } from '~/query/connectivity';
 import { getLocalUserDb, subscribeLocalUserChange } from '~/query/local-user-db';
-import { startConnectivity } from '~/query/offline/connectivity';
-import { persistOptions } from '~/query/persister';
 import { queryClient } from '~/query/query-client';
 import { cancelIdle, scheduleIdle } from '~/utils/schedule-idle';
 
@@ -27,10 +25,8 @@ if (import.meta.hot) {
   });
 }
 
+/** Provides the query client and starts the services that work from it. */
 export function PersistedQueryProvider({ children }: { children: ReactNode }) {
-  // The cache is restored where a user's database binds; a save before that restore completes writes nothing.
-  useEffect(() => persistQueryClientSubscribe({ queryClient, ...persistOptions }), []);
-
   useEffect(() => startYjsStore(), []);
 
   useEffect(() => {
