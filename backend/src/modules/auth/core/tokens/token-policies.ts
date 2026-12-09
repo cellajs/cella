@@ -24,7 +24,7 @@ export type TokenPolicy =
   | { carrier: 'handoff'; ttl: TimeSpan };
 
 /**
- * A new token kind also needs a `replacementSubjects` entry, and a link kind a handler in `open-link-token.ts`.
+ * A new token kind also needs a `replacedTokensWhere` entry, and a link kind a handler in `open-link-token.ts`.
  * - `invitation`: its single-use window outlasts a magic-link sign-in plus a second-factor challenge.
  * - `invitation`, `oauth-verification` and `oauth-connect` are Lax: an OAuth provider's callback reads them.
  */
@@ -49,7 +49,7 @@ type TokenKindCarriedBy<C extends TokenPolicy['carrier']> = {
 /** Token kinds carried by an emailed link. */
 export type LinkTokenKind = TokenKindCarriedBy<'link'>;
 
-/** The emailed link URL; `scrubUrl` redacts its secret from logs and traces by the `/invoke-token/` path. */
+/** The emailed link URL; `redactUrl` redacts its secret from logs and traces by the `/invoke-token/` path. */
 export const tokenLinkUrl = (kind: LinkTokenKind, rawToken: string) => `${appConfig.backendAuthUrl}/invoke-token/${kind}/${rawToken}`;
 
 /** Link kinds a GET only holds; a magic link signs in on a GET only in the browser that asked for it. */

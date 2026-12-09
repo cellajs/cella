@@ -1,0 +1,160 @@
+import type { Context } from 'hono';
+import type { AccessScope } from 'shared';
+import type { Env } from '#/core/context';
+import { AppError } from '#/core/error';
+import { xMiddleware } from '#/core/x-middleware';
+import { baseDb } from '#/db/db';
+import { setAdmittedServiceActor, setAdmittedUserActor } from '#/middlewares/guard/admitted-bindings';
+import { loadCachedApiKey } from '#/middlewares/guard/api-key-cache';
+import { loadMemberships } from '#/middlewares/guard/membership-cache';
+import { routeTarget } from '#/middlewares/guard/route-target';
+import { loadCachedTokenGrant, type TokenGrantEntry, type UserToken } from '#/middlewares/guard/token-grant-cache';
+import { machineBurstLimiter } from '#/middlewares/rate-limiter/limiters';
+import { updateLastSeenAt } from '#/middlewares/update-last-seen';
+import { usedGrantRefusal } from '#/modules/oauth-server/grant-policy';
+import { findLiveGrantBindings } from '#/modules/oauth-server/oauth-server-queries';
+import { bearerChallenge, type ResourceRef } from '#/modules/oauth-server/resources';
+import { bearerJwtFrom, type VerifiedAccessToken, verifyAccessToken } from '#/modules/oauth-server/verify-access-token';
+import { apiKeyFrom, apiKeyRefusal, parseApiKey } from '#/modules/service-accounts/helpers/api-key';
+import type { ServiceAccountModel } from '#/modules/service-accounts/service-accounts-db';
+import { findApiKeyWithAccount } from '#/modules/service-accounts/service-accounts-queries';
+import type { UserModel } from '#/modules/user/user-db';
+import { findUserModelsByIds } from '#/modules/user/user-queries';
+
+/** The 401 that refuses a machine proof, naming why in `meta.reason`. */
+export const unauthorized = (reason: string) => new AppError(401, 'unauthorized', 'warn', { meta: { reason } });
+
+/** Runs `check`; a 401 from it gets the `invalid_token` challenge with the reason (RFC 6750 §3.1). */
+export const challengeRefusal = async <T>(ctx: Context<Env>, ref: ResourceRef, check: () => Promise<T>): Promise<T> => {
+  try {
+    return await check();
+  } catch (error) {
+    if (error instanceof AppError && error.status === 401) {
+      const description = String(error.meta?.reason ?? 'invalid_token');
+      ctx.header('WWW-Authenticate', bearerChallenge(ref, { error: 'invalid_token', description }));
+    }
+    throw error;
+  }
+};
+
+/** Sets the service account as actor, its bindings masked by the scopes of its `proof`, and never as system admin. */
+export const setServiceActor = async (
+  ctx: Context<Env>,
+  account: ServiceAccountModel,
+  scopes: readonly AccessScope[],
+  proof: NonNullable<Env['Variables']['proof']>,
+) => {
+  ctx.set('proof', proof);
+  ctx.set('isSystemAdmin', false);
+  ctx.set('db', baseDb);
+  await setAdmittedServiceActor(ctx, { kind: 'service', id: account.id, tenantId: account.tenantId, bindings: account.bindings, scopes });
+};
+
+/** Sets the token's consenting user or `client_credentials` service account as actor, never as system admin. */
+export const setActorFromToken = async (ctx: Context<Env>, jwt: string, scope: { tenantId: string; organizationId?: string }): Promise<void> => {
+  const token = await verifyAccessToken(jwt, scope);
+  if (token.kind === 'installation') throw unauthorized('lti_installation_token');
+
+  if (token.kind === 'user') {
+    const { user, bindingsVersion } = await resolveUserToken(token);
+    const held = await loadMemberships(user.id, bindingsVersion);
+    ctx.set('user', user);
+    ctx.set('proof', { type: 'access_token', id: token.grantId });
+    ctx.set('isSystemAdmin', false);
+    ctx.set('db', baseDb);
+    const actor = {
+      kind: 'user' as const,
+      id: user.id,
+      bindings: [],
+      scopes: token.scopes,
+      authStrategy: token.authStrategy,
+      connectionId: token.connectionId,
+    };
+    await setAdmittedUserActor(
+      ctx,
+      actor,
+      held.filter(({ tenantId }) => tenantId === token.tenantId),
+    );
+  } else {
+    await setServiceActor(ctx, await resolveServiceToken(token), token.scopes, { type: 'access_token', id: token.keyId });
+  }
+};
+
+/** A revoked grant stops the token, and a membership change narrows it, at the next request in every process. */
+const resolveUserToken = async (token: UserToken): Promise<{ user: UserModel; bindingsVersion: string }> => {
+  const live = await findLiveGrantBindings({ var: { db: baseDb } }, { grantId: token.grantId, userId: token.actorId });
+  if (!live) throw unauthorized('grant_revoked');
+
+  const { bindingsVersion } = live;
+  const entry = await loadCachedTokenGrant(token, bindingsVersion, () => readTokenGrant(token));
+  if (entry.refusal !== null) throw unauthorized(entry.refusal);
+  return { user: entry.user, bindingsVersion };
+};
+
+const readTokenGrant = async (token: UserToken): Promise<TokenGrantEntry> => {
+  const refusal = await usedGrantRefusal({ userId: token.actorId, clientId: token.clientId, tenantId: token.tenantId }, token.connectionId);
+  const [user] = refusal ? [] : await findUserModelsByIds({ var: { db: baseDb } }, { ids: [token.actorId] });
+  return user ? { refusal: null, user } : { refusal: refusal ?? 'unknown_user' };
+};
+
+/** A revoked or expired key, a disabled account or an issuer without standing stops the token at its next request. */
+const resolveServiceToken = async (token: Extract<VerifiedAccessToken, { kind: 'service' }>) => {
+  const found = await findApiKeyWithAccount({ var: { db: baseDb } }, { key: { id: token.keyId }, actorId: token.actorId });
+  if (!found) throw unauthorized('invalid_api_key');
+  const refusal = apiKeyRefusal(found);
+  if (refusal) throw unauthorized(refusal);
+  updateLastSeenAt(found.account.id);
+  return found.account;
+};
+
+/** Cached by hash; a revoke, roll or disable invalidates the account's cached keys. */
+const resolveApiKey = (hash: string) => loadCachedApiKey(hash, () => findApiKeyWithAccount({ var: { db: baseDb } }, { key: { hash } }));
+
+const setActorFromApiKey = async (ctx: Context<Env>, raw: string): Promise<void> => {
+  const parsed = parseApiKey(raw);
+  if (parsed?.type !== 'secret') throw unauthorized('invalid_api_key');
+
+  const resolved = await resolveApiKey(parsed.hash);
+  if (!resolved) throw unauthorized('invalid_api_key');
+  const refusal = apiKeyRefusal(resolved);
+  if (refusal) throw unauthorized(refusal);
+  const { apiKey, account } = resolved;
+  updateLastSeenAt(account.id);
+  await setServiceActor(ctx, account, apiKey.scopes, { type: 'api_key', id: apiKey.id });
+};
+
+/** Sets the actor from a secret API key or an access token; `tenantGuard` checks the URL's tenant afterwards. */
+export const machineGuard = xMiddleware(
+  {
+    functionName: 'machineGuard',
+    type: 'x-guard',
+    errors: [401, 403],
+    security: [{ apiKey: [] }, { oauth2: [] }],
+    provides: ['actor'],
+    limiters: [machineBurstLimiter],
+    name: 'Service',
+    description:
+      'Works with a secret API key or an access token, no session. The request acts as the service account, or the user who gave consent, within the scopes granted.',
+  },
+  async (ctx, next) => {
+    const target = routeTarget(ctx);
+    const ref: ResourceRef = { face: 'api', tenantId: target.tenantId };
+    const jwt = bearerJwtFrom(ctx);
+    if (jwt) {
+      await challengeRefusal(ctx, ref, () => setActorFromToken(ctx, jwt, target));
+      return machineBurstLimiter(ctx, next);
+    }
+
+    const raw = apiKeyFrom(ctx);
+    if (!raw) {
+      ctx.header('WWW-Authenticate', bearerChallenge(ref));
+      throw unauthorized('missing_api_key');
+    }
+
+    // Secret keys are for servers: a request from a browser page carries an Origin and is refused outright.
+    if (ctx.req.header('origin')) throw new AppError(403, 'forbidden', 'warn', { meta: { reason: 'browser_origin' } });
+
+    await challengeRefusal(ctx, ref, () => setActorFromApiKey(ctx, raw));
+    return machineBurstLimiter(ctx, next);
+  },
+);

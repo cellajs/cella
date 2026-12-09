@@ -51,19 +51,19 @@ export const resourceLimits = {
      * The most changes of a source transaction CDC holds, buffering it whole until its commit at about 2 KB a change.
      * A larger one is discarded where it passes this, and the books are rebuilt at its commit.
      */
-    maxTransactionEvents: 100_000,
+    maxTransactionChanges: 100_000,
   },
 
   health: {
     /** CDC reports unhealthy once the API is away this long: an outage of sync, not a restart. */
     apiAwayUnhealthyMs: 5 * 60e3,
     /** CDC reports unhealthy once it has reread this long without getting past a failure of any kind. */
-    rereadUnhealthyMs: 10 * 60e3,
+    stuckUnhealthyMs: 10 * 60e3,
     /** Slot lag from which the worker reports degraded: it is behind, and the WAL still holds everything. */
     walLagDegradedBytes: 50 * 1024 * 1024,
     walLagWarnBytes: 1 * 1024 * 1024 * 1024,
     /**
-     * Slot lag from which CDC reports unhealthy, and drops its slot once also stalled for `rereadUnhealthyMs`.
+     * Slot lag from which CDC reports unhealthy, and drops its slot once also stalled for `stuckUnhealthyMs`.
      * Far below the database volume (`general.database` in `cella/infra/description.yml`).
      */
     walLagUnhealthyBytes: 2 * 1024 * 1024 * 1024,

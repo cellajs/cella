@@ -19,9 +19,9 @@ import {
 const storage = fakeStorage();
 vi.mock('../data/storage', () => storage);
 
-const { getCollab, joinCollab, leaveCollab } = await import('../sync/session-manager');
-const { handleMessage, runCompaction } = await import('../sync/relay');
-const { materializeOrphanedLogs } = await import('../sync/sweep');
+const { getCollab, joinCollab, leaveCollab } = await import('../collab/session-manager');
+const { handleMessage, runCompaction } = await import('../collab/relay');
+const { materializeOrphanedLogs } = await import('../collab/sweep');
 
 const grace = 5 * 60 * 1000;
 const fetchMock = vi.fn();
@@ -73,7 +73,7 @@ describe('a refused materialize keeps the edits', () => {
 
     // Positive control: once the backend accepts, the sweep writes the edits and the row stays.
     fetchMock.mockResolvedValue({ ok: true, status: 200 });
-    storage.findStaleDocuments.mockResolvedValueOnce([ctx]);
+    storage.findOrphanedLogs.mockResolvedValueOnce([ctx]);
     await materializeOrphanedLogs();
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(storage.retireDocument).not.toHaveBeenCalled();
@@ -87,7 +87,7 @@ describe('a refused materialize keeps the edits', () => {
     leaveCollab(ctx, ws as never);
     // The relay crashed before cleanup: only the rows remain.
     if (collab?.finishTimer) clearTimeout(collab.finishTimer);
-    storage.findStaleDocuments.mockResolvedValueOnce([
+    storage.findOrphanedLogs.mockResolvedValueOnce([
       { entityType: ctx.entityType, entityId: `${ctx.entityId}-orphan`, tenantId: ctx.tenantId, organizationId: ctx.organizationId },
     ]);
     const orphanKey = `${key}-orphan`;
@@ -252,7 +252,7 @@ describe("a deleted entity's rows go", () => {
     const orphan = mockScope({ entityId: `gone-${++counter}` });
     storage.bases.set(storageKey(orphan), mapUpdate('seed', true));
     await storage.appendUpdate(orphan, 'user-1', mapUpdate('a', 1));
-    storage.findStaleDocuments.mockResolvedValueOnce([orphan]);
+    storage.findOrphanedLogs.mockResolvedValueOnce([orphan]);
     fetchMock.mockResolvedValue({ ok: false, status: 410 });
 
     await materializeOrphanedLogs();

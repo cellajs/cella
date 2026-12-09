@@ -1,4 +1,4 @@
-import { getTokenData } from 'sdk';
+import { getRedeemedLink } from 'sdk';
 import { afterEach, describe, it } from 'vitest';
 import { defaultHeaders } from '../fixtures';
 import { createTestOrganization, createTestUser, expectRefusal } from '../helpers';
@@ -19,7 +19,7 @@ describe('Invitation token data', async () => {
     const held = await createInvitation({ token: 'invoked', email: 'held@example.com', organization, createdBy: inviter.id });
     const other = await createInvitation({ email: 'other@example.com', organization, createdBy: inviter.id });
 
-    const { response, error } = await call(getTokenData, {
+    const { response, error } = await call(getRedeemedLink, {
       path: { kind: 'invitation', id: other.token.id },
       headers: { ...defaultHeaders, Cookie: held.invitationCookie },
     });

@@ -1,7 +1,7 @@
 import { onlineManager } from '@tanstack/react-query';
 import { liveQuery } from 'dexie';
 import { useEffect, useState } from 'react';
-import { appConfig, type ProductEntityType, type YjsDocScope } from 'shared';
+import { appConfig, type ProductEntityType, type YjsDocRef } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
 import type * as Y from 'yjs';
 import { warnOnStoragePressure } from '~/modules/common/yjs/storage-warning';
@@ -57,7 +57,7 @@ export interface LoadedYDoc {
 }
 
 /** A document whose edits no server holds: stored with unsynced edits, or parked as unsaveable. */
-export interface UnsavedYDoc extends YjsDocScope {
+export interface UnsavedYDoc extends YjsDocRef {
   /** Why the edits can never be saved, once parked; null while they are stored and wait for a server. */
   parked: UnsaveableReason | null;
 }
@@ -198,7 +198,7 @@ class StoreWriter implements YDocWriter {
   readonly key: YDocKey;
 
   constructor(
-    private readonly scope: YjsDocScope,
+    private readonly scope: YjsDocRef,
     private readonly db: LocalUserDatabase,
     private readonly doc: Y.Doc,
     /** The history the stored rows belong to. */
@@ -480,7 +480,7 @@ export async function loadYDoc(key: YDocKey): Promise<LoadedYDoc | null> {
 }
 
 /** Starts storing `doc` of history `generation` on the bound user's database; null while no database is bound. */
-export function createYDocWriter(scope: YjsDocScope, doc: Y.Doc, generation: string, options: YDocWriterOptions = {}): YDocWriter | null {
+export function createYDocWriter(scope: YjsDocRef, doc: Y.Doc, generation: string, options: YDocWriterOptions = {}): YDocWriter | null {
   const db = getLocalUserDb();
   if (!db) return null;
   void loadYjs();

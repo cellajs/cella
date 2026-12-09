@@ -2,7 +2,7 @@ import type { ChannelEntityType, EntityActionType } from 'shared';
 import { checkAccess, rowToCheck } from 'shared';
 import type { ActorBinding, TenantDbContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { checkPreconditions, type PreconditionContext } from '#/core/preconditions';
+import { type PreconditionContext, requirePreconditions } from '#/core/preconditions';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { type AccessContext, accessFrom } from '#/permissions/access';
 import { type ArchiveContext, requireUnarchived } from '#/permissions/archive';
@@ -61,7 +61,7 @@ export const getValidChannel = async <T extends ChannelEntityType>(
 
   const { allowed, membership } = action === 'read' ? read : checkAccess(access, action, row);
   if (!allowed) throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { action } });
-  checkPreconditions(ctx, entityType, entity);
+  requirePreconditions(ctx, entityType, entity);
 
   return { entity, membership };
 };

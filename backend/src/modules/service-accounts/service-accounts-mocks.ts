@@ -4,14 +4,14 @@ import { mockPaginated, mockPastIsoDate, mockTenantId, mockUuid, withFakerSeed }
 import type { WithActorRefs } from '#/modules/actors/actor-refs';
 import type { ApiKeyModel } from '#/modules/service-accounts/api-keys-db';
 import { checksumOf } from '#/modules/service-accounts/helpers/api-key';
-import type { ServiceAccountWithActivity } from '#/modules/service-accounts/service-accounts-queries';
+import type { ServiceAccountWithLastSeen } from '#/modules/service-accounts/service-accounts-queries';
 import { mockActorRef } from '#/schemas/entity-base-mocks';
 
 export const mockServiceAccountResponse = (
   key = 'serviceAccount:default',
-): WithActorRefs<ServiceAccountWithActivity> & { role: OrganizationRole } => {
+): WithActorRefs<ServiceAccountWithLastSeen> & { role: OrganizationRole } => {
   const role = hierarchy.getDefaultRole('organization');
-  const account = withFakerSeed<Omit<ServiceAccountWithActivity, 'createdBy' | 'updatedBy'>>(key, () => {
+  const account = withFakerSeed<Omit<ServiceAccountWithLastSeen, 'createdBy' | 'updatedBy'>>(key, () => {
     const organizationId = mockUuid();
     const createdAt = mockPastIsoDate();
     return {

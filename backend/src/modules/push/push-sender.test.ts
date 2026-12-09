@@ -18,11 +18,11 @@ function makeDeps(overrides: Partial<PushSendDeps> = {}) {
       sent.push(sub.endpoint);
     },
     findSubscriptions: async (userIds) => userIds.map((id) => subscription(endpointOf(id))),
-    pruneEndpoints: async (endpoints) => {
+    deleteGoneEndpoints: async (endpoints) => {
       pruned.push(...endpoints);
     },
     isOnline: () => false,
-    pausedServices: new Map(),
+    throttledServices: new Map(),
     ...overrides,
   };
   return { deps, sent, pruned };

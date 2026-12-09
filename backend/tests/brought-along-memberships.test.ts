@@ -17,7 +17,7 @@ import { setTestConfig } from './test-utils';
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
 // The template declares no course or section type: this fixture takes the shape `menuStructure` gives them in an app.
-const sections = [{ entityType: 'course', subentityType: 'section' }] as unknown as MenuSection[];
+const sections = [{ entityType: 'course', nestedType: 'section' }] as unknown as MenuSection[];
 
 describe('endBroughtAlongMemberships', () => {
   let org: OrganizationModel;

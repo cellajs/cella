@@ -7,7 +7,7 @@ import type { TotpUser } from '#/modules/auth/flows/totps/operations/totp-budget
 import { testTotpSecret, totpCode, wrongTotpCode } from '../../../../../../tests/helpers';
 
 // In-memory limiter stores let a test arrange a day's failures.
-vi.mock('#/middlewares/rate-limiter/helpers', async (importOriginal) =>
+vi.mock('#/middlewares/rate-limiter/buckets', async (importOriginal) =>
   (await import('#/middlewares/rate-limiter/tests/memory-stores')).memoryStoresMock(importOriginal),
 );
 vi.mock('#/modules/auth/core/general/helpers/send-account-security-email', () => ({ sendAccountSecurityEmail: vi.fn() }));

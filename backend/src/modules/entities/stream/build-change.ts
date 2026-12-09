@@ -1,7 +1,7 @@
 import { appConfig, hierarchy, pathHomeId } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
 import type { ActivityRow } from '#/lib/activity-bus';
-import { maxStreamChangeIds, maxStreamChangeRows } from '#/modules/entities/stream/helpers';
+import { maxStreamChangeIds, maxStreamChangeRows } from '#/modules/entities/stream/frames';
 import { computeSpreadWindow } from '#/modules/entities/stream/subscriber-manager';
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
 import type { StreamChange } from '#/schemas';
@@ -27,7 +27,7 @@ export function buildStreamChange(event: StreamProductEvent, rows: ActivityRow[]
   const { entityType } = event;
 
   // Home channel id for fetch prioritizing and unseen grouping; the org sequence does not key on it.
-  const channelId = hierarchy.resolveDeepestAncestorId(entityType, asRecord(event));
+  const channelId = hierarchy.resolveHomeId(entityType, asRecord(event));
   const path = hierarchy.computeProductPath(entityType, asRecord(event)) ?? event.organizationId;
 
   const entries = rows.map(({ rowData, seq, stx, actorId }) => ({

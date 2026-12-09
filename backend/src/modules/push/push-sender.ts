@@ -84,10 +84,10 @@ interface SendableSubscription {
 export interface PushSendDeps {
   send: (subscription: SendableSubscription, payload: string, topic: string) => Promise<void>;
   findSubscriptions: (userIds: string[]) => Promise<SendableSubscription[]>;
-  pruneEndpoints: (endpoints: string[]) => Promise<void>;
+  deleteGoneEndpoints: (endpoints: string[]) => Promise<void>;
   isOnline: (userId: string) => boolean;
   /** Throttled hosts, each with the epoch ms its `Retry-After` ends; send passes skip a host until that moment. */
-  pausedServices: Map<string, number>;
+  throttledServices: Map<string, number>;
 }
 
 /** The sender runs from the fan-out, outside any request. */
@@ -100,10 +100,10 @@ const defaultDeps: PushSendDeps = {
     await sendNotification({ endpoint, keys: { p256dh, auth } }, payload, { TTL: 60 * 60 * 24, timeout: sendTimeoutMs, topic, vapidDetails });
   },
   findSubscriptions: (userIds) => findSubscriptionsByUserIds(dbCtx, { userIds }),
-  pruneEndpoints: (endpoints) => deleteSubscriptionsByEndpoints(dbCtx, { endpoints }),
+  deleteGoneEndpoints: (endpoints) => deleteSubscriptionsByEndpoints(dbCtx, { endpoints }),
   // A live SSE connection keeps the inbox current: a push would only spend the browser's silent-push budget.
   isOnline: (userId) => streamSubscriberManager.getByTopic(userTopic(userId)).length > 0,
-  pausedServices: new Map(),
+  throttledServices: new Map(),
 };
 
 /**
@@ -133,9 +133,9 @@ export async function sendNotificationPush(userIds: string[], payload: Notificat
     const dropped = new Map<string, number>();
     const drop = (service: string) => dropped.set(service, (dropped.get(service) ?? 0) + 1);
     const isPaused = (service: string) => {
-      const end = deps.pausedServices.get(service);
-      if (end !== undefined && end <= Date.now()) deps.pausedServices.delete(service);
-      return throttled.has(service) || deps.pausedServices.has(service);
+      const end = deps.throttledServices.get(service);
+      if (end !== undefined && end <= Date.now()) deps.throttledServices.delete(service);
+      return throttled.has(service) || deps.throttledServices.has(service);
     };
 
     for (const batch of chunks(subscriptions, concurrency)) {
@@ -161,7 +161,7 @@ export async function sendNotificationPush(userIds: string[], payload: Notificat
               throttled.add(service);
               drop(service);
               const end = retryAfterEnd(error, Date.now());
-              if (end !== null) deps.pausedServices.set(service, end);
+              if (end !== null) deps.throttledServices.set(service, end);
             }
             // The error holds the endpoint, which is never logged; the body holds the push service's reason.
             else log.warn('Push delivery failed', { statusCode, body: String(error.body).slice(0, 500), activityId: payload.activityId });
@@ -170,7 +170,7 @@ export async function sendNotificationPush(userIds: string[], payload: Notificat
       );
     }
 
-    await deps.pruneEndpoints(gone);
+    await deps.deleteGoneEndpoints(gone);
     if (refused > 0) {
       log.warn('Push services refused the VAPID token (403): mismatched VAPID keys, or keys changed after these subscriptions', {
         count: refused,

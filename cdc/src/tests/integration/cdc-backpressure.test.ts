@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { activitiesTable } from '#/modules/activities/activities-db';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { mockAttachment } from '#/modules/attachment/attachment-mocks';
-import { recalculateCounters } from '#/modules/entities/counters-queries';
+import { recountChannelCounters } from '#/modules/entities/counters-queries';
 import { syncBulkMarkersTable, syncIncidentsTable } from '#/modules/entities/sync-state-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { mockOrganization } from '#/modules/organization/organization-mocks';
@@ -141,7 +141,7 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
       .insert(organizationsTable)
       .values({ ...mockOrganization(), id: organizationId, tenantId: organizationTenantId, slug: `bp-${organizationTenantId}`, createdBy: null });
     home = await seedAttachmentHome({ id: organizationId, tenantId: organizationTenantId });
-    await recalculateCounters({ var: { db: cdcDb } });
+    await recountChannelCounters({ var: { db: cdcDb } });
 
     harness = await startCdcPipeline();
   }, 30_000);

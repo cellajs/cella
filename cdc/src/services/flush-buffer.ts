@@ -1,6 +1,6 @@
 import { resourceLimits } from '../constants';
 import { log } from '../lib/pino';
-import type { PendingItem } from '../types';
+import type { PendingEntry } from '../types';
 
 /**
  * Batches whole source transactions in commit order into flushes at least a window apart, or at once at the batch size.
@@ -9,7 +9,7 @@ import type { PendingItem } from '../types';
  */
 export class FlushBuffer {
   /** Source transactions in commit order, each with its surviving changes, and security events, each alone. */
-  private pending: PendingItem[][] = [];
+  private pending: PendingEntry[][] = [];
   private pendingCount = 0;
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   /** By `performance.now()`. */
@@ -22,7 +22,7 @@ export class FlushBuffer {
   private turns = 0;
   private closedByFailure = false;
 
-  private processFlush: (transactions: PendingItem[][]) => Promise<void>;
+  private processFlush: (transactions: PendingEntry[][]) => Promise<void>;
   private acknowledge: (position: string) => Promise<void>;
   private windowMs: number;
   private batchSize: number;
@@ -38,7 +38,7 @@ export class FlushBuffer {
    * @param batchSize - Pending changes from which a flush starts at once and the caller is held.
    */
   constructor(
-    processFlush: (transactions: PendingItem[][]) => Promise<void>,
+    processFlush: (transactions: PendingEntry[][]) => Promise<void>,
     acknowledge: (position: string) => Promise<void>,
     windowMs: number,
     batchSize: number = resourceLimits.buffers.flushBatchSize,
@@ -50,7 +50,7 @@ export class FlushBuffer {
   }
 
   /** At the batch size, resolves only after the flush: the wait holds back the replication stream. */
-  async enqueue(events: PendingItem[]): Promise<void> {
+  async enqueue(events: PendingEntry[]): Promise<void> {
     if (events.length === 0 || this.closedByFailure) return;
 
     this.pending.push(events);

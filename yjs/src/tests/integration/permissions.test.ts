@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import pg from 'pg';
-import { hierarchy, type YjsDocScope } from 'shared';
+import { hierarchy, type YjsDocRef } from 'shared';
 import { buildTestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/entity-hierarchy';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { testDatabaseUrl } from 'shared/testing/test-db';
@@ -32,7 +32,7 @@ const hierarchyC = toStrictHomePlan(
   buildTestEntityHierarchyPlan({ entityType: 'attachment', organizationId: orgC, makeChannelId: () => randomUUID() }),
 );
 
-function requested(overrides: Partial<YjsDocScope>): YjsDocScope {
+function requested(overrides: Partial<YjsDocRef>): YjsDocRef {
   return { entityType: 'attachment', entityId: attachmentA, tenantId: tenantA, organizationId: orgA, ...overrides };
 }
 

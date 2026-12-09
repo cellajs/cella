@@ -9,9 +9,9 @@ import type { LtiReleasableField } from '#/modules/lti-platform/lti-installation
 import {
   approveLtiInstallation,
   deleteTenantLtiRegistration,
-  type LtiInstallationGrants,
   type LtiInstallationRecord,
   lockLtiInstallation,
+  type UpdateLtiInstallationInput,
   updateLtiInstallationGrant,
 } from '#/modules/lti-platform/lti-platform-queries';
 import { toLtiInstallation } from '#/modules/lti-platform/operations/get-lti-installations';
@@ -88,7 +88,7 @@ const changedValues = <T>(next: T[] | undefined, stored: T[]) => {
  *   of the tenant, 409 `lti_installation_not_approved` while it waits for an approval, and what
  *   `getManagedServiceAccount` throws.
  */
-export async function updateLtiInstallationOp(ctx: UserContext, id: string, changes: LtiInstallationGrants) {
+export async function updateLtiInstallationOp(ctx: UserContext, id: string, changes: UpdateLtiInstallationInput) {
   const { tenantId } = ctx.var;
   await getManagedServiceAccount(ctx, id);
 

@@ -30,7 +30,7 @@ describe('Health endpoint', () => {
     const components = body.components as Record<string, any>;
 
     // No CDC worker connects in tests.
-    expect(components.cdc).toMatchObject({ status: 'unhealthy', reason: 'worker_disconnected' });
+    expect(components.cdc).toMatchObject({ status: 'unhealthy', reason: 'cdc_disconnected' });
     expect(body.status).toBe('unhealthy');
     expect(res.status).toBe(503);
     expect(res.headers.get('cache-control')).toContain('max-age=5');
@@ -57,14 +57,14 @@ describe('Health endpoint', () => {
   });
 
   it("must not show a CDC flush failure's query text in the unauthenticated diagnostics", async () => {
-    const { cdcWebSocketServer } = await import('#/lib/cdc-websocket');
+    const { cdcSocket } = await import('#/lib/cdc-socket');
     const socket = { on: (_event: string, _handler: (data: Buffer) => void) => {}, close: () => {} };
     const handlers: Record<string, (data: Buffer) => void> = {};
     socket.on = (event, handler) => {
       handlers[event] = handler;
     };
     // A cast to reach the private `handleConnection`: `accept` needs a real HTTP upgrade.
-    (cdcWebSocketServer as unknown as { handleConnection: (ws: typeof socket) => void }).handleConnection(socket);
+    (cdcSocket as unknown as { handleConnection: (ws: typeof socket) => void }).handleConnection(socket);
     const failure = { position: '0/1', count: 2, since: new Date().toISOString(), error: 'Failed query: select x from cdc_marker' };
     const payload = { status: 'degraded', reasons: ['reading_again'], details: { failure }, generation: 1 };
     handlers.message(Buffer.from(JSON.stringify({ _control: 'health', payload })));
@@ -74,12 +74,12 @@ describe('Health endpoint', () => {
       expect(text).not.toContain('cdc_marker');
       expect(JSON.parse(text).components.cdc).toEqual({ status: 'degraded', reason: 'reading_again' });
     } finally {
-      cdcWebSocketServer.close();
+      cdcSocket.close();
     }
   });
 
   it("GET /health?depth=full passes the CDC worker's own grade and reasons on", async () => {
-    const { cdcWebSocketServer } = await import('#/lib/cdc-websocket');
+    const { cdcSocket } = await import('#/lib/cdc-socket');
     const handlers: Record<string, (data: Buffer) => void> = {};
     const socket = {
       on: (event: string, handler: (data: Buffer) => void) => {
@@ -88,7 +88,7 @@ describe('Health endpoint', () => {
       close: () => {},
     };
     // A cast to reach the private `handleConnection`: `accept` needs a real HTTP upgrade.
-    (cdcWebSocketServer as unknown as { handleConnection: (ws: typeof socket) => void }).handleConnection(socket);
+    (cdcSocket as unknown as { handleConnection: (ws: typeof socket) => void }).handleConnection(socket);
     const payload = {
       status: 'degraded',
       reasons: ['reading_again', 'wal_lag_high'],
@@ -103,7 +103,7 @@ describe('Health endpoint', () => {
 
       expect(cdc).toEqual({ status: 'degraded', reason: 'reading_again,wal_lag_high' });
     } finally {
-      cdcWebSocketServer.close();
+      cdcSocket.close();
     }
   });
 });

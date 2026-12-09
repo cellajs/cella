@@ -48,7 +48,7 @@ export function spliceEntitiesIntoListCaches(
   if (entities.length === 0) return result;
 
   const listPrefix = getEntityQueryKeys(entityType).list.org(organizationId);
-  const homed = entities.map((entity) => ({ entity, homeChannelId: hierarchy.resolveDeepestAncestorId(entityType, entity) }));
+  const homed = entities.map((entity) => ({ entity, homeChannelId: hierarchy.resolveHomeId(entityType, entity) }));
 
   for (const [queryKey, queryData] of queryClient.getQueriesData({ queryKey: listPrefix })) {
     result.sawFilteredList ||= queryKey.slice(2).some(isFilterSegment);

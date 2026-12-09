@@ -1,7 +1,7 @@
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import type { TokenRecord } from '#/modules/auth/core/tokens/tokens-queries';
-import { handleMembershipInvitationOp } from '#/modules/memberships/operations/handle-membership-invitation';
+import type { TokenModel } from '#/modules/auth/core/tokens/tokens-queries';
+import { answerInvitationOp } from '#/modules/memberships/operations/answer-invitation';
 import { findUserByEmail } from '#/modules/user/user-queries';
 
 /**
@@ -11,7 +11,7 @@ import { findUserByEmail } from '#/modules/user/user-queries';
  * @throws AppError 403 `invitation_address_unproven` for an account without the address and a token not linked to it.
  * @throws AppError 403 `anonymous_account` from the accept for an account without a proven address.
  */
-export async function acceptInvitationTokenOp(ctx: UserContext, tokenRecord: TokenRecord) {
+export async function acceptInvitationTokenOp(ctx: UserContext, tokenRecord: TokenModel) {
   const { invitationId, email, userId } = tokenRecord;
   if (!invitationId) throw new AppError(400, 'invalid_request', 'warn');
 
@@ -26,5 +26,5 @@ export async function acceptInvitationTokenOp(ctx: UserContext, tokenRecord: Tok
   // A token linked to this account at issue reached it through the invited inbox.
   if (!holder && userId !== user.id) throw new AppError(403, 'invitation_address_unproven', 'info', { meta: { email } });
 
-  return handleMembershipInvitationOp(ctx, invitationId, 'accept', { viaToken: true });
+  return answerInvitationOp(ctx, invitationId, 'accept', { viaToken: true });
 }

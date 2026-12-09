@@ -5,8 +5,8 @@ import { signUpUser } from '../fixtures';
 import { createTestUser, sessionsOf } from '../helpers';
 import { clearDatabase } from '../test-utils';
 
-vi.mock('#/modules/auth/core/devices/operations/enroll-device', () => ({
-  enrollDevice: vi.fn().mockRejectedValue(new Error('devices table unavailable')),
+vi.mock('#/modules/auth/core/devices/operations/record-device', () => ({
+  recordDevice: vi.fn().mockRejectedValue(new Error('devices table unavailable')),
 }));
 
 afterEach(async () => await clearDatabase());

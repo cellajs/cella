@@ -1,8 +1,8 @@
 import { type ActivityAction, appConfig, boundHostIdOf, checkAccessPerActor, type ProductEntityType, rowToCheck } from 'shared';
-import { deriveDocument } from 'shared/documents/derive-description-core';
+import { deriveDescription } from 'shared/documents/derive-description-core';
 import { buildNotificationLink } from 'shared/notification-link';
 import { baseDb } from '#/db/db';
-import { tenantReadById } from '#/db/tenant-context';
+import { tenantReadById } from '#/db/tenant-transaction';
 import { homeChannelOf } from '#/db/utils/home-channel';
 import type { ActivityRow, ProductActivityEvent } from '#/lib/activity-bus';
 import type { NotificationSubjectRow } from '#/lib/module';
@@ -15,7 +15,7 @@ import {
   type NotificationInsert,
   type WrittenNotification,
 } from '#/modules/notification/notification-queries';
-import { getNotificationSource, loadSubjectRows, type NotificationSource } from '#/modules/notification/notification-sources';
+import { findSubjectRows, getNotificationSource, type NotificationSource } from '#/modules/notification/notification-sources';
 import { sendInstantEmails } from '#/modules/notification/operations/send-instant-emails';
 import { isPushSendConfigured, sendNotificationPush } from '#/modules/push/push-sender';
 import { findBoundHosts } from '#/permissions/bound-hosts';
@@ -51,7 +51,7 @@ export async function fanOutNotifications(event: ProductActivityEvent): Promise<
   // An event carries only the rows' permission columns: the rows are re-read with their body.
   const subjectIds = [...new Set(changes.map(({ subjectId }) => subjectId))];
   const subjects = new Map(
-    (await tenantReadById(tenantId, (tx) => loadSubjectRows(source, tx, subjectIds, { body: true }))).map((subject) => [subject.id, subject]),
+    (await tenantReadById(tenantId, (tx) => findSubjectRows(source, tx, subjectIds, { body: true }))).map((subject) => [subject.id, subject]),
   );
 
   const ids: EventIds = { organizationId, tenantId };
@@ -98,7 +98,7 @@ async function fanOutRow(
     if (!candidates.has(userId)) candidates.set(userId, { userId, kind });
   };
 
-  if (readsMentions) for (const mentioned of deriveDocument(row.description).mentions) add(mentioned, 'mention');
+  if (readsMentions) for (const mentioned of deriveDescription(row.description).mentions) add(mentioned, 'mention');
 
   const { resolveRecipients, resolveContextId } = source.declaration;
   if (resolveRecipients) {

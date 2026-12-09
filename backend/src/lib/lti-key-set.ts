@@ -22,7 +22,7 @@ const rsaSigningKeySchema = z.object({
 });
 
 /** The other side of an LTI connection: a platform's connection or an LTI tool's registration. */
-interface LtiKeySetOwner {
+interface LtiSigner {
   /** The connection or registration id. */
   id: string;
   jwksUri: string;
@@ -36,10 +36,10 @@ type KeySetState = { good?: { keySet: JSONWebKeySet; readAt: number }; read?: { 
 /** Per owner and address, in this process. */
 const keySets = new Map<string, KeySetState>();
 
-const keySetUnavailable = (reason: string, owner: LtiKeySetOwner) =>
+const keySetUnavailable = (reason: string, owner: LtiSigner) =>
   new AppError(400, 'outbound_request_failed', 'warn', { meta: { reason, ...owner.meta } });
 
-const fetchKeySet = async (owner: LtiKeySetOwner): Promise<JSONWebKeySet> => {
+const fetchKeySet = async (owner: LtiSigner): Promise<JSONWebKeySet> => {
   const response = await guardedFetch(owner.jwksUri, { headers: { Accept: 'application/json' } });
   if (response.status !== 200) throw keySetUnavailable('key_set_status', owner);
   const parsed = keySetSchema.safeParse(parseJson(response.text));
@@ -51,7 +51,7 @@ const fetchKeySet = async (owner: LtiKeySetOwner): Promise<JSONWebKeySet> => {
  * Reads the RS256 keys an LTI connection's other side publishes; a read in flight or failed never replaces a good set.
  * @throws AppError 400 `outbound_request_failed` when the key set cannot be read, and what `guardedFetch` throws.
  */
-export const readLtiKeySet = async (owner: LtiKeySetOwner, kid: string | undefined): Promise<JSONWebKeySet> => {
+export const readLtiKeySet = async (owner: LtiSigner, kid: string | undefined): Promise<JSONWebKeySet> => {
   const cacheKey = `${owner.id} ${owner.jwksUri}`;
   const state = keySets.get(cacheKey) ?? {};
   keySets.set(cacheKey, state);

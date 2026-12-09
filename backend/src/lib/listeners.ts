@@ -5,7 +5,7 @@ import { type ServerType, serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { listenHost } from 'shared/service/listen-host';
 import type { Env } from '#/core/context';
-import { cdcSecretRefusal, cdcWebSocketServer } from '#/lib/cdc-websocket';
+import { cdcSecretRefusal, cdcSocket } from '#/lib/cdc-socket';
 import { appErrorHandler } from '#/lib/error';
 import { healthApp } from '#/lib/health';
 import { instrumentRequest } from '#/middlewares/app';
@@ -22,7 +22,7 @@ interface ListenOptions {
 }
 
 /** The public listener: it attaches no upgrade handler, and `/internal/*` answers 404 in any encoding. */
-export function serveApi(
+export function servePublic(
   { fetch, port, hostname = listenHost() }: ListenOptions & { fetch: FetchHandler },
   onListening?: (info: AddressInfo) => void,
 ): ServerType {
@@ -90,12 +90,12 @@ export function serveInternal(
       log.warn('CDC WebSocket auth failed', { ip: peer, reason: secretRefusal });
       return refuseUpgrade(socket, 401);
     }
-    cdcWebSocketServer.accept(request, socket, head);
+    cdcSocket.accept(request, socket, head);
   });
   return {
     server,
     close: () => {
-      cdcWebSocketServer.close();
+      cdcSocket.close();
       server.close();
     },
   };

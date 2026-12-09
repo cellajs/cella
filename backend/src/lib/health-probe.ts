@@ -1,5 +1,5 @@
 import { appConfig } from 'shared';
-import type { ProbeResult } from '#/lib/health-helpers';
+import type { ProbeResult } from '#/lib/health-grades';
 import { TTLCache } from '#/lib/ttl-cache';
 
 /** Bounds a stall: a probe goes over the sibling's real network path. */
@@ -9,7 +9,7 @@ const probeTimeoutMs = 2_000;
 const probeCache = new TTLCache<ProbeResult>({ maxSize: 3, defaultTtl: 10_000 });
 
 /** Probes a sibling worker's `/health?depth=full`, cached per URL for 10 s; concurrent callers share one probe. */
-export const probeWorker = (baseUrl: string): Promise<ProbeResult> => probeCache.load(baseUrl, () => runProbe(baseUrl));
+export const probeService = (baseUrl: string): Promise<ProbeResult> => probeCache.load(baseUrl, () => runProbe(baseUrl));
 
 async function runProbe(baseUrl: string): Promise<ProbeResult> {
   const startedAt = Date.now();
@@ -37,7 +37,7 @@ function extractOauthDetails(body: Record<string, unknown>): Record<string, unkn
 }
 
 /** Sibling workers the api process probes, in the health response's order; yjs and mcp give no details. */
-export const probedWorkers = [
+export const probedServices = [
   { name: 'yjs', url: appConfig.yjsUrl, details: () => ({}) },
   { name: 'mcp', url: appConfig.mcpUrl, details: () => ({}) },
   { name: 'oauth', url: appConfig.oauthUrl, details: extractOauthDetails },

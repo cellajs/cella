@@ -199,14 +199,14 @@ describe('Role grants above the actor', async () => {
       const shared = await fixture('again');
       const { data, response } = await invite(shared, shared.member, shared.topInvitee, memberRole);
       expect(response.status).toBe(200);
-      expect(data).toMatchObject({ outcomes: [], rejectedEmails: [shared.topInvitee] });
+      expect(data).toMatchObject({ outcomes: [], refusedEmails: [shared.topInvitee] });
       expect((await invitationsTo(shared.topInvitee)).map(({ role, mailedAt }) => ({ role, mailedAt }))).toEqual([
         { role: adminRole, mailedAt: null },
       ]);
 
       // Rightful control: an invitation at their own role goes out again.
       const again = await invite(shared, shared.member, shared.invitee, memberRole);
-      expect(again.data).toMatchObject({ outcomes: [{ email: shared.invitee, outcome: 'resend' }], rejectedEmails: [] });
+      expect(again.data).toMatchObject({ outcomes: [{ email: shared.invitee, outcome: 'resend' }], refusedEmails: [] });
     });
   });
 
@@ -362,7 +362,7 @@ describe('Role grants above the actor', async () => {
       expect((await setRole(shared, shared.otherAdmin, shared.admin, memberRole)).response.status).toBe(200);
 
       const { data } = await invite(shared, shared.otherAdmin, invitee.email, memberRole);
-      expect(data).toMatchObject({ outcomes: [{ email: invitee.email, outcome: 'resend' }], rejectedEmails: [] });
+      expect(data).toMatchObject({ outcomes: [{ email: invitee.email, outcome: 'resend' }], refusedEmails: [] });
       const accepted = await call(acceptInvitation, {
         path: { invitationId: inactiveMembership.id },
         headers: headers({ sessionCookie: await createTestSession(invitee) }),

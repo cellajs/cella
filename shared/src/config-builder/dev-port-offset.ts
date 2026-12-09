@@ -13,7 +13,7 @@ export const shiftLocalPort = (url: string, by: number): string =>
  * @param isRunning - Whether something listens on a slot's ports; asked only once every slot is held.
  * @throws Error naming the holders when every slot's stack runs.
  */
-export function claimSlot(fs: typeof import('node:fs'), slotsDir: string, worktree: string, isRunning: (slot: number) => boolean): number {
+export function claimPortOffset(fs: typeof import('node:fs'), slotsDir: string, worktree: string, isRunning: (slot: number) => boolean): number {
   fs.mkdirSync(slotsDir, { recursive: true });
   const file = (slot: number) => `${slotsDir}/${slot}`;
   const holderOf = (slot: number) => (fs.existsSync(file(slot)) ? fs.readFileSync(file(slot), 'utf8') : null);
@@ -72,7 +72,7 @@ const linkedWorktree = (): { slotsDir: string; worktree: string } | null => {
 /**
  * `DEV_PORT_OFFSET` when set, else 0 in the main checkout and a claimed slot's offset in a linked git worktree.
  * @param services - The configured services, whose ports tell whether a slot's stack runs.
- * @throws Error when `DEV_PORT_OFFSET` is negative or not whole, and from `claimSlot` when every slot's stack runs.
+ * @throws Error when `DEV_PORT_OFFSET` is negative or not whole, and from `claimPortOffset` when every slot's stack runs.
  */
 export function resolveDevPortOffset(services: { port: number; internalPort?: number }[]): number {
   const explicit = process.env.DEV_PORT_OFFSET;
@@ -95,5 +95,5 @@ export function resolveDevPortOffset(services: { port: number; internalPort?: nu
     const running = listening;
     return ports.some((port) => running.has(port + slot * slotSize));
   };
-  return claimSlot(process.getBuiltinModule('node:fs'), checkout.slotsDir, checkout.worktree, isRunning) * slotSize;
+  return claimPortOffset(process.getBuiltinModule('node:fs'), checkout.slotsDir, checkout.worktree, isRunning) * slotSize;
 }

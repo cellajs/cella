@@ -154,7 +154,7 @@ describe('Share visitor read', async () => {
   it("must not sign a file of the share's organization beyond the shared row", async () => {
     const signed: PresignAttachmentShareUrlsResponse = await (await presign(live.tenantId, code, [sharedId, siblingId])).json();
     expect(signed.results.map(({ attachmentId }) => attachmentId)).toEqual([sharedId]);
-    expect(signed.rejectedIds).toEqual([siblingId]);
+    expect(signed.refusedIds).toEqual([siblingId]);
   });
 
   it("must not sign a file under a share for more than 15 minutes, nor past the share's end", async () => {

@@ -1,8 +1,8 @@
 import type { Access } from 'shared';
 import { checkAccessPerRow, rowToCheck } from 'shared';
-import { tenantReadById } from '#/db/tenant-context';
+import { tenantReadById } from '#/db/tenant-transaction';
 import type { NotificationModel } from '#/modules/notification/notification-db';
-import { getNotificationSource, groupByTenantAndType, loadSubjectRows } from '#/modules/notification/notification-sources';
+import { findSubjectRows, getNotificationSource, groupByTenantAndType } from '#/modules/notification/notification-sources';
 import { findBoundHosts } from '#/permissions/bound-hosts';
 
 type NotificationRef = Pick<NotificationModel, 'tenantId' | 'productType' | 'subjectId'>;
@@ -14,7 +14,7 @@ export async function findReadableSubjectIds(access: Access, refs: NotificationR
     const source = getNotificationSource(productType);
     if (!source) continue;
     const { subjects: rows, hosts } = await tenantReadById(tenantId, async (tx) => {
-      const rows = await loadSubjectRows(source, tx, ids);
+      const rows = await findSubjectRows(source, tx, ids);
       const toCheck = rows.map((row) => rowToCheck(source.entityType, row));
       return { subjects: toCheck, hosts: await findBoundHosts({ var: { db: tx, tenantId } }, toCheck) };
     });

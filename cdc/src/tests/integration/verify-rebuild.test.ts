@@ -5,16 +5,16 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { activitiesTable } from '#/modules/activities/activities-db';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { mockAttachment } from '#/modules/attachment/attachment-mocks';
-import { recalculateCounters } from '#/modules/entities/counters-queries';
+import { recountChannelCounters } from '#/modules/entities/counters-queries';
 import { awaitBooksAnswer, clearBooksRequest, findBooksRequest, requestBooks } from '#/modules/entities/sync-requests';
 import { type SyncCorrection, syncIncidentsTable, syncStateTable } from '#/modules/entities/sync-state-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { mockOrganization } from '#/modules/organization/organization-mocks';
 import { cdcPublicationName, cdcSlotName, resourceLimits } from '../../constants';
 import { cdcDb } from '../../lib/db';
-import { gradeWorker } from '../../network/health';
-import { ensureReplicationSlot, settleLostCases } from '../../pipeline/replication';
-import { answerBooksRequests, rebuildBooks, restoreBooksState, startBooksSchedule, stopBooksSchedule, verifyBooks } from '../../pipeline/verify';
+import { gradeHealth } from '../../network/health';
+import { provisionReplicationSlot, settleLostCases } from '../../pipeline/replication';
+import { answerBooksRequests, readSyncState, rebuildBooks, startBooksSchedule, stopBooksSchedule, verifyBooks } from '../../pipeline/verify';
 import { metrics } from '../../services/cdc-metrics';
 import { fence } from '../../services/fence';
 import { replicationState } from '../../services/replication-state';
@@ -179,7 +179,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
     homes[organizationId] = await seedAttachmentHome({ id: organizationId, tenantId });
     homes[smallOrganizationId] = await seedAttachmentHome({ id: smallOrganizationId, tenantId: smallTenantId });
     // Other suites leave rows and counters of their own: the books start from what the tables hold.
-    await recalculateCounters({ var: { db: cdcDb } });
+    await recountChannelCounters({ var: { db: cdcDb } });
     await cdcDb.update(syncStateTable).set({ fence: null, requested: null }).where(eq(syncStateTable.id, 'sync'));
 
     harness = await startCdcPipeline();
@@ -380,7 +380,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       fence.close();
       expect((await syncState()).fence).not.toBeNull();
 
-      await restoreBooksState();
+      await readSyncState();
       await settleLostCases(false);
       // The second call stands for the subscription after the first.
       await settleLostCases(false);
@@ -401,7 +401,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       await stopReading();
       const since = await dbNow();
 
-      await restoreBooksState();
+      await readSyncState();
       await settleLostCases(false);
 
       expect(await rebuildsSince(since)).toEqual([]);
@@ -439,7 +439,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
     const whileStalled = async (fn: () => Promise<void>) => {
       replicationState.recordFailure('0/AB', refused);
       vi.useFakeTimers({ toFake: ['Date'] });
-      vi.setSystemTime(Date.now() + resourceLimits.health.rereadUnhealthyMs + 1000);
+      vi.setSystemTime(Date.now() + resourceLimits.health.stuckUnhealthyMs + 1000);
       try {
         await fn();
       } finally {
@@ -488,10 +488,10 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       const position = await confirmedPosition();
 
       await whileStalled(async () => {
-        expect(await ensureReplicationSlot()).toBe('present');
+        expect(await provisionReplicationSlot()).toBe('present');
         await settleLostCases(false);
-        expect(gradeWorker().status).toBe('unhealthy');
-        expect(gradeWorker().reasons).toContain('reading_again');
+        expect(gradeHealth().status).toBe('unhealthy');
+        expect(gradeHealth().reasons).toContain('reading_again');
       });
 
       expect(await rebuildsSince(since)).toEqual([]);
@@ -512,7 +512,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
 
       await whileStalled(async () => {
         metrics.lagBytes = resourceLimits.health.walLagUnhealthyBytes;
-        expect(await ensureReplicationSlot()).toBe('created');
+        expect(await provisionReplicationSlot()).toBe('created');
         await settleLostCases(true);
       });
 
@@ -540,7 +540,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       await cdcDb.execute(sql`SELECT pg_drop_replication_slot(${cdcSlotName})`);
 
       // Asked for before the slot exists: a worker that dies right after making it finds the request.
-      expect(await ensureReplicationSlot()).toBe('created');
+      expect(await provisionReplicationSlot()).toBe('created');
       expect(await findBooksRequest(cdcDb)).toBe('rebuild');
 
       // The rebuild for the new slot does not commit, and the next attempt finds the slot present.

@@ -9,7 +9,7 @@ import { testDatabaseUrl } from 'shared/testing/test-db';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
-import { subjectSegment } from '#/middlewares/rate-limiter/helpers';
+import { keyPartOf } from '#/middlewares/rate-limiter/buckets';
 import { yjsHttpLimiter } from '#/middlewares/rate-limiter/limiters';
 import { rateLimitsTable } from '#/middlewares/rate-limiter/rate-limits-db';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
@@ -415,7 +415,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
       const attachment = await arrange(paragraph('original'));
       const { generation, update } = await pulled(pull(owner.sessionCookie, attachment.id));
       const answer = await push(owner.sessionCookie, attachment.id, randomUUID(), typeInto(docOf(update), 'stale '));
-      await expectRefusal(answer, 409, 'sync_document_replaced');
+      await expectRefusal(answer, 409, 'document_reseeded');
       expect(membersOf(answer.error)).toEqual({ generation });
       expect((await stored(attachment.id)).rows).toEqual([]);
     });
@@ -425,7 +425,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
       const offline = docOf();
       offline.getXmlFragment(yjsFragmentName).insert(0, [new Y.XmlText('offline')]);
       const answer = await push(owner.sessionCookie, attachment.id, randomUUID(), Y.encodeStateAsUpdate(offline));
-      await expectRefusal(answer, 409, 'sync_document_replaced');
+      await expectRefusal(answer, 409, 'document_reseeded');
       expect(membersOf(answer.error)).toEqual({ generation: null });
       expect(await stored(attachment.id)).toEqual({ generation: null, rows: [], state: null });
 
@@ -455,7 +455,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
       const own = await arrange(paragraph('theirs'), { createdBy: limited.id });
       expect((await pull(limited.sessionCookie, own.id)).response.status).toBe(200);
 
-      const key = `${yjsHttpLimiter.keyPrefix}:${subjectSegment('actorId', limited.id)}`;
+      const key = `${yjsHttpLimiter.keyPrefix}:${keyPartOf('actorId', limited.id)}`;
       const [bucket] = await adminDb
         .update(rateLimitsTable)
         .set({ points: yjsHttpLimiter.buckets[0].limits.points })

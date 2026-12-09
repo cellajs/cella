@@ -24,4 +24,4 @@ export const storableSlots = (entityType: string, entityHierarchy: EntityHierarc
 };
 
 /** The app's arrangement of a surface, or undefined when it arranges none. */
-export const surfaceArrangement = (slot: Slot): SurfaceArrangement | undefined => appConfig.surfaces[slot];
+export const slotArrangement = (slot: Slot): SurfaceArrangement | undefined => appConfig.surfaces[slot];

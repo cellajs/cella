@@ -2,7 +2,7 @@ import { hierarchy } from './config/config.default.ts';
 
 export { hierarchy, roles } from './config/config.default.ts';
 export { appConfig, originEnvName, syncAwayMarginDays, withConfiguredDevPorts } from './src/config-builder/app-config.ts';
-export { appWorkerPaths, authPath, servicePaths } from './src/config-builder/service-paths.ts';
+export { appBackendServicePaths, authPath, servicePaths } from './src/config-builder/service-paths.ts';
 export type { AppServiceConfig, ConfigMode } from './src/config-builder/types.ts';
 export { type ConfigSwitch, isStrategyEnabled, isSwitchOn } from './src/config-switch.ts';
 
@@ -114,7 +114,7 @@ export type {
   UploadTemplateId,
   UserFlags,
   YjsDocKey,
-  YjsDocScope,
+  YjsDocRef,
 } from './types.ts';
 export { actionToVerb, activityActions, menuSections, severityLevels, trackedEventTypes } from './types.ts';
 

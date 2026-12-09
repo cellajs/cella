@@ -10,7 +10,7 @@ import { withApp } from '~/stories/with-app';
 
 const { document: toggleDocument, forget: forgetToggles, stored: storedToggle, store: storeToggle, arrow: toggleArrow } = toggleFixture('full-html');
 
-/** A one-block document like the summary `deriveDocument` stores. */
+/** A one-block document like the summary `deriveDescription` stores. */
 const summary = (type: string, value: string, props: Record<string, unknown> = {}) =>
   JSON.stringify([{ id: 'summary', type, props: { ...blockProps, ...props }, content: text(value), children: [] }]);
 

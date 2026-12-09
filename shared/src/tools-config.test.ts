@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { type SlotToolsConfig, stackSlotConfigs } from './tools-config.ts';
+import { mergeSlotArrangements, type SlotToolsConfig } from './tools-config.ts';
 
-describe('stackSlotConfigs', () => {
+describe('mergeSlotArrangements', () => {
   it.each<[string, (SlotToolsConfig | undefined)[], SlotToolsConfig | undefined]>([
     ['no layer', [], undefined],
     ['only empty layers', [undefined, {}, { order: [], hidden: [] }], undefined],
@@ -26,6 +26,6 @@ describe('stackSlotConfigs', () => {
       { order: ['b', 'a'], hidden: ['x'] },
     ],
   ])('%s', (_, layers, expected) => {
-    expect(stackSlotConfigs(...layers)).toEqual(expected);
+    expect(mergeSlotArrangements(...layers)).toEqual(expected);
   });
 });

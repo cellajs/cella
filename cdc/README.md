@@ -53,7 +53,7 @@ The API receives the messages on its internal listener and fans them out to clie
 - `cdc/src/`: the service
 - `cdc/src/pipeline/`: the steps above
 - `cdc/src/constants.ts`: its limits
-- `backend/src/lib/cdc-websocket.ts`: the API's receiving side
+- `backend/src/lib/cdc-socket.ts`: the API's receiving side
 
 ## Normal flow
 
@@ -111,14 +111,14 @@ Each row names its answers per level.
 
 | What fails | Core | Mid | Lost case |
 | --- | --- | --- | --- |
-| A flush fails, whatever the cause: a connection, a lock or statement timeout, a constraint, a send lost when the API left | | The service stops (`onFailed`) and the subscription loop reads again after a growing delay (`subscribeWithReconnect`) | Still failing at the WAL bound: the slot is dropped (`ensureReplicationSlot`) and the books rebuilt. A CDC process that crash-loops never drops it: each restart starts the failure over (`recordFailure`) |
+| A flush fails, whatever the cause: a connection, a lock or statement timeout, a constraint, a send lost when the API left | | The service stops (`onFailed`) and the subscription loop reads again after a growing delay (`subscribeWithReconnect`) | Still failing at the WAL bound: the slot is dropped (`provisionReplicationSlot`) and the books rebuilt. A CDC process that crash-loops never drops it: each restart starts the failure over (`recordFailure`) |
 | A change can never be processed: refused or unparseable | | The same read again, held there, and unhealthy after a while (`stalled`) | The same drop at the WAL bound |
 | A source transaction over the limit, or one whose first change is the marker row a migration writes | | | Discarded as it arrives, nothing of it recorded; at its commit the books are rebuilt, every client refetches, and the incident names the transaction and its changes per table (`TransactionBuffer`, `rebuildBooks`) |
 | A subscription attempt fails: another CDC process holds the slot during a deploy, the connection is refused, the slot cannot be made, or it was made by hand before its publication | | The loop records the failure and tries again after the same delay (`recordFailure`) | The same drop at the WAL bound |
-| The slot lookup or the drop at the WAL bound fails | | The attempt subscribes without the check (`ensureReplicationSlot` answers `unknown`). Open finding, a second answer: a failed subscribe reads again | |
+| The slot lookup or the drop at the WAL bound fails | | The attempt subscribes without the check (`provisionReplicationSlot` answers `unknown`). Open finding, a second answer: a failed subscribe reads again | |
 | The setup does not match: the publication, its row filters, replica identity, `wal_level` or the role | The check before every subscription refuses to read (`checkReplicationSetup`) | Read again until a person reruns the CDC migration. The WAL bound is not checked meanwhile | |
 | A draft would reach CDC | The publication's row filter, which the setup check compares (`checkReplicationSetup`) | | |
-| The slot is missing or Postgres invalidated it | | | A new slot (`ensureReplicationSlot`), then a rebuild while the database holds activities (`settleLostCases`). A slot lost after a quiet spell longer than activity retention is made without one, and the daily verify finds the books wrong |
+| The slot is missing or Postgres invalidated it | | | A new slot (`provisionReplicationSlot`), then a rebuild while the database holds activities (`settleLostCases`). A slot lost after a quiet spell longer than activity retention is made without one, and the daily verify finds the books wrong |
 | The API is away | Nothing is recorded and the stream is held until the socket is back (`whenConnected`) | A send lost as the API left fails its flush, which is read again | |
 | A change is delivered again | An activity's id comes from its commit position, so recording inserts and counts nothing twice (`recordFlush`) | | |
 | A recount races the stream | The fence counts a change that commits during the recount once (`fence`) | | |
@@ -128,17 +128,17 @@ Each row names its answers per level.
 | CDC stops inside a rebuild | | | The fence it stored makes the next start rebuild (`rebuildWasInterrupted`) |
 | Clients hold cursors from before a rebuild | | | A new generation: the API ends every stream and clients refetch once (`noteGeneration`) |
 | A stream state protocol 1 never sends: a change outside a transaction, a BEGIN or COMMIT without its position, an update without its old row | | Refused (`TransactionBuffer`, `parseUpdate`), then read again | |
-| A logical message CDC cannot read: a context outside a transaction, a security event inside one or naming an organization outside its tenant, a body that is no JSON or does not parse | Dropped with a warning and counted in the health answer; the next change is recorded (`refuseMessage`) | | |
+| A logical message CDC cannot read: a context outside a transaction, a security event inside one or naming an organization outside its tenant, a body that is no JSON or does not parse | Dropped with a warning and counted in the health answer; the next change is recorded (`dropMessage`) | | |
 | A product row names no organization | | Its flush fails (`organizationOf`, `buildProductMessage`) | |
 | A channel delete cascades to its rows | The cascaded deletes are dropped and counted on the channel's delete (`isCascadedDelete`); clients hear `channel.deleted`, and the API ends the memberships nothing in the organization brings along any more (`endBroughtAlongMemberships`) | | A discarded transaction hands over no channel delete: the memberships its deletes brought along end at the organization's next channel delete |
 | CDC's own write comes back through the WAL, or an update changes no field | Changed fields come from the WAL without `stx`, `seq` and `path`, and an update of only `updatedAt` records nothing (`parseUpdate`). The embedding strip is recognized (`isReferenceStripWrite`) | | |
 | An embedded row is deleted while hosts reference it | Its id is stripped from the hosts (`stripEmbeddingReferences`) | | None for a row deleted by its channel's cascade: it is dropped before the strip (`isCascadedDelete`), and a host outside that channel keeps its id |
 | A column a migration just added reaches a CDC process of the previous release | Its key is converted without the schema (`convertRowKeys`) | | |
 | The WAL moves on while CDC has nothing to record | CDC acknowledges the keepalive position (`acknowledgeIdlePosition`) | | |
-| A flush outlasts the server's `wal_sender_timeout` | The status timer repeats the last acknowledgement (`createReplicationService`) | | |
+| A flush outlasts the server's `wal_sender_timeout` | The status timer repeats the last acknowledgement (`createReplicationClient`) | | |
 | The API cannot read a CDC message, as during a deploy | | The API drops and counts it (`cdcMessageSchema`); clients get the change at their next catchup | |
-| The sync state cannot be read when CDC starts | | Taken as generation 1 (`restoreBooksState`). Open finding, a second answer: read again before the lost cases (`ensureBooksStateRestored`) | |
-| CDC reads nothing for a minute | The API's pings tell clients `worker_away` (`isWorkerAway`) | | |
+| The sync state cannot be read when CDC starts | | Taken as generation 1 (`readSyncState`). Open finding, a second answer: read again before the lost cases (`readSyncStateIfMissing`) | |
+| CDC reads nothing for a minute | The API's pings tell clients `cdc_away` (`isCdcAway`) | | |
 
 ## Verify and rebuild
 

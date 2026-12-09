@@ -2,7 +2,7 @@ import { appConfig, type ChannelEntityType, type ProductEntityType } from 'share
 import { blocksToMarkdown, escapeMarkdownText } from 'shared/bundle/blocks-to-markdown';
 import { type BundleEntry, relativeHref, safeFileName } from 'shared/bundle/entries';
 import { countDescriptionBlocks } from 'shared/documents/derive-description-core';
-import { type DescriptionBlock, getInlineTextFromBlock, parseBlocks } from 'shared/documents/text-from-block';
+import { type DescriptionBlock, inlineTextFromBlock, parseBlocks } from 'shared/documents/text-from-block';
 import { asRecord, isRecord } from 'shared/utils/as-record';
 import { getDeclaredBundleSection, getDeclaredChannelBundleSection } from '~/lib/entity-modules';
 import type { BundleSection, BundleSectionContext } from '~/modules/bundle/types';
@@ -32,7 +32,7 @@ const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
 const firstBlockText = (blocks: DescriptionBlock[]) => {
   // A malformed first block has no title to match
   try {
-    return oneLine(getInlineTextFromBlock(blocks[0]));
+    return oneLine(inlineTextFromBlock(blocks[0]));
   } catch {
     return '';
   }

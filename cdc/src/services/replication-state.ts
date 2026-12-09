@@ -3,7 +3,7 @@ import { getIsoDate } from '#/utils/iso-date';
 import { resourceLimits } from '../constants';
 
 const { delaysMs } = resourceLimits.reread;
-const { rereadUnhealthyMs } = resourceLimits.health;
+const { stuckUnhealthyMs } = resourceLimits.health;
 
 /** The failure CDC rereads the stream from; a type alias because the health report's record rejects an interface. */
 export type ReplicationFailure = {
@@ -45,7 +45,7 @@ class ReplicationStateManager {
 
   /** When stalled, health reports CDC unhealthy and WAL is kept until the slot is dropped at the WAL bound. */
   get stalled(): boolean {
-    return this.failure !== null && Date.now() - Date.parse(this.failure.since) > rereadUnhealthyMs;
+    return this.failure !== null && Date.now() - Date.parse(this.failure.since) > stuckUnhealthyMs;
   }
 
   /** Records a failed flush, or a failed subscription at the position of the failure CDC rereads from. */
@@ -61,7 +61,7 @@ class ReplicationStateManager {
     this.failuresInARow = 0;
   }
 
-  get rereadDelayMs(): number {
+  get readAgainDelayMs(): number {
     return delaysMs[Math.min(Math.max(this.failuresInARow, 1), delaysMs.length) - 1];
   }
 

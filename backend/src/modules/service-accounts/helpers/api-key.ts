@@ -13,21 +13,21 @@ import { hashToken } from '#/utils/hash-token';
 import { isExpiredDate } from '#/utils/is-expired-date';
 
 /** `secret` keys authenticate a service account; `publishable` keys (later) identify a tenant and authorize nothing. */
-const apiKeyTypes = ['secret', 'publishable'] as const;
-export type ApiKeyType = (typeof apiKeyTypes)[number];
+const apiKeyKinds = ['secret', 'publishable'] as const;
+export type ApiKeyKind = (typeof apiKeyKinds)[number];
 
 const base62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 const secretLength = 32;
 const checksumLength = 6;
 
-const wireTags = { secret: 'sk', publishable: 'pk' } as const satisfies Record<ApiKeyType, string>;
-type WireTag = (typeof wireTags)[ApiKeyType];
-const typeOfTag = Object.fromEntries(Object.entries(wireTags).map(([type, tag]) => [tag, type])) as Record<WireTag, ApiKeyType>;
+const wireTags = { secret: 'sk', publishable: 'pk' } as const satisfies Record<ApiKeyKind, string>;
+type WireTag = (typeof wireTags)[ApiKeyKind];
+const kindOfTag = Object.fromEntries(Object.entries(wireTags).map(([type, tag]) => [tag, type])) as Record<WireTag, ApiKeyKind>;
 
-type KeyEnv = 'live' | 'test';
+type KeyMode = 'live' | 'test';
 
 /** What a well-formed key of this app says about itself. */
-export type ParsedApiKey = Pick<InsertApiKeyModel, 'prefix' | 'last4' | 'hash'> & { type: ApiKeyType; env: KeyEnv };
+export type ParsedApiKey = Pick<InsertApiKeyModel, 'prefix' | 'last4' | 'hash'> & { type: ApiKeyKind; env: KeyMode };
 
 const toBase62 = (n: number, length: number): string => {
   let out = '';
@@ -52,8 +52,8 @@ export const checksumOf = (body: string): string => toBase62(crc32(body), checks
 const keyPattern = new RegExp(`^${appConfig.slug}_(sk|pk)_(live|test)_([0-9A-Za-z]{${secretLength}})([0-9A-Za-z]{${checksumLength}})$`);
 
 /** Mints `<app>_sk_live_<32 base62><6 base62 crc32>`; returns the plaintext (shown once) and its stored parts. */
-export function generateApiKey(type: ApiKeyType): { key: string; parsed: ParsedApiKey } {
-  const env: KeyEnv = appConfig.mode === 'production' ? 'live' : 'test';
+export function mintApiKey(type: ApiKeyKind): { key: string; parsed: ParsedApiKey } {
+  const env: KeyMode = appConfig.mode === 'production' ? 'live' : 'test';
   const body = `${appConfig.slug}_${wireTags[type]}_${env}_${randomBase62(secretLength)}`;
   const key = `${body}${checksumOf(body)}`;
   const parsed = parseApiKey(key);
@@ -66,11 +66,11 @@ export function parseApiKey(key: string): ParsedApiKey | null {
   const match = keyPattern.exec(key);
   if (!match) return null;
   // A RegExp match types every group as a string; `keyPattern` admits only the wire tags and envs above.
-  const [, tag, env, secret, checksum] = match as unknown as [string, WireTag, KeyEnv, string, string];
+  const [, tag, env, secret, checksum] = match as unknown as [string, WireTag, KeyMode, string, string];
   const body = `${appConfig.slug}_${tag}_${env}_${secret}`;
   if (checksumOf(body) !== checksum) return null;
   return {
-    type: typeOfTag[tag],
+    type: kindOfTag[tag],
     env,
     prefix: `${appConfig.slug}_${tag}_${env}_${secret.slice(0, 4)}`,
     last4: secret.slice(-4),

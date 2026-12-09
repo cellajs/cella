@@ -194,7 +194,7 @@ describe('Block media references', async () => {
         tenantId: owner.tenantId,
         organizationId: owner.organization.id,
         editors: [owner.user.id],
-        serverRowIds: [],
+        outsideWriteIds: [],
         description: documentOf(...refused, ...valid),
       });
 
@@ -211,7 +211,7 @@ describe('Block media references', async () => {
         tenantId: owner.tenantId,
         organizationId: owner.organization.id,
         editors: [owner.user.id],
-        serverRowIds: [],
+        outsideWriteIds: [],
         description: JSON.stringify([
           linkCardBlock({ image: 'https://evil.example/pixel.png', icon: asset }),
           linkCardBlock({ url: 'javascript:alert(1)', image: asset }),

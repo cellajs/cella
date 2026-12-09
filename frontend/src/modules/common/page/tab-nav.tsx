@@ -9,7 +9,7 @@ import {
   getSlotDescriptors,
   isPlacementHidden,
   type PlacementDescriptor,
-  type ResolvePlacementOptions,
+  type ResolveRowHomeOptions,
   resolvePlacementList,
   type Slot,
 } from '~/lib/placements';
@@ -29,7 +29,7 @@ export type PageTab = TabLabel & {
   activeOptions?: LinkComponentProps['activeOptions'];
 };
 
-export interface NavTabOptions extends ResolvePlacementOptions {
+export interface NavTabOptions extends ResolveRowHomeOptions {
   dataTabs?: readonly DataTab[];
   /** Shown at the end of the bar, and only on a layout where `hostsDataTabs` is true. */
   addTabControl?: ReactNode;

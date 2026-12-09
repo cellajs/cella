@@ -10,7 +10,7 @@ import { writeTransaction } from '#/db/write-transaction';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { normalizeRestrictions } from '#/modules/tenants/tenant-restrictions';
-import { servingTenantRow } from '#/modules/tenants/tenant-serving';
+import { tenantServesWhere } from '#/modules/tenants/tenant-serving';
 import { type InsertTenantModel, type TenantModel, tenantsTable } from '#/modules/tenants/tenants-db';
 import type { tenantListQuerySchema } from '#/modules/tenants/tenants-schema';
 import { minimalBaseColumns, toMinimalBase } from '#/schemas/minimal-base';
@@ -58,7 +58,7 @@ const toTenant = ({ organization, ...tenant }: TenantRow) => ({
 });
 
 /** Admits a row whose tenant (the `tenantId` column) is of one of `kinds`; an empty `kinds` admits no row. */
-export const tenantOfKind = (tenantId: AnyPgColumn, kinds: TenantKind[]): SQL =>
+export const tenantKindWhere = (tenantId: AnyPgColumn, kinds: TenantKind[]): SQL =>
   kinds.length === 0
     ? sql`false`
     : sql`EXISTS (SELECT 1 FROM ${tenantsTable} WHERE ${tenantsTable.id} = ${tenantId} AND ${inArray(tenantsTable.kind, kinds)})`;
@@ -122,7 +122,7 @@ export const findOrphanTenant = async (ctx: DbContext, { createdBy }: TenantCrea
 export const findDemoTenant = async (ctx: DbContext, { userId }: { userId: string }) => {
   const memberOf = ctx.var.db.select({ tenantId: membershipsTable.tenantId }).from(membershipsTable).where(eq(membershipsTable.userId, userId));
   // A demo past its end or deleted is over before the sweep removes it
-  return findTenant(ctx, { where: and(inArray(tenantsTable.id, memberOf), eq(tenantsTable.kind, 'demo'), servingTenantRow()) });
+  return findTenant(ctx, { where: and(inArray(tenantsTable.id, memberOf), eq(tenantsTable.kind, 'demo'), tenantServesWhere()) });
 };
 
 /** Serializes demo creations until the transaction ends: a burst at the day's cap is counted one at a time. */
@@ -217,7 +217,7 @@ export const findDueTenants = async (ctx: DbContext, opts: DueTenantsOpts) =>
  * and a restore that comes later waits for the delete, then finds no row.
  * @returns Whether the tenant was still due and is deleted.
  */
-export const deleteDueTenant = async (ctx: DbContext, { tenantId }: { tenantId: string }): Promise<boolean> =>
+export const removeDueTenant = async (ctx: DbContext, { tenantId }: { tenantId: string }): Promise<boolean> =>
   writeTransaction(ctx, async ({ var: { db: tx } }) => {
     const { rows } = await tx.execute<{ removed: boolean }>(sql`SELECT public.remove_due_tenant(${tenantId}) AS removed`);
     return rows[0].removed;

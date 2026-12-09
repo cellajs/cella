@@ -2,7 +2,7 @@ import { appConfig } from 'shared';
 import { defaultOrder, orderGap } from 'shared/utils/display-order';
 import type { DbContext } from '#/core/context';
 import type { ActorId } from '#/db/utils/ids';
-import { type MembershipColumnsResolver, type MembershipEntity, type MembershipModuleColumns, onBackendModuleRegister } from '#/lib/module';
+import { type MembershipChannel, type MembershipColumnsResolver, type MembershipModuleColumns, onBackendModuleRegister } from '#/lib/module';
 import { channelIdColumnsOf, findMenuParent, membershipsBroughtAlong } from '#/modules/memberships/helpers/membership-helpers';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import type { InsertMembershipModel, MembershipModel } from '#/modules/memberships/memberships-db';
@@ -22,14 +22,14 @@ onBackendModuleRegister(({ membershipColumns }) => {
 
 const resolveMembershipModuleColumns = async (
   ctx: DbContext,
-  { userId, role, entity }: { userId: string; role: MembershipModel['role']; entity: MembershipEntity },
+  { userId, role, entity }: { userId: string; role: MembershipModel['role']; entity: MembershipChannel },
 ) => {
   const columns: MembershipModuleColumns = {};
   for (const resolve of columnResolvers) Object.assign(columns, await resolve(ctx, { userId, role, entity }));
   return columns;
 };
 
-interface InsertMultipleProps<T> {
+interface MembershipToInsert<T> {
   userId: string;
   role: MembershipModel['role'];
   entity: T;
@@ -44,9 +44,9 @@ interface InsertMultipleProps<T> {
  * Locks the users' memberships first, like `endBroughtAlongMemberships`: none commits without the rows it brings along.
  * A caller that locks other users' memberships first locks these in the same statement.
  */
-export const insertMemberships = async <T extends MembershipEntity>(
+export const insertMemberships = async <T extends MembershipChannel>(
   ctx: DbContext,
-  { items: givenItems }: { items: Array<InsertMultipleProps<T>> },
+  { items: givenItems }: { items: Array<MembershipToInsert<T>> },
 ): Promise<Array<MembershipBaseModel>> => {
   if (!givenItems.length) return [];
 
@@ -55,7 +55,7 @@ export const insertMemberships = async <T extends MembershipEntity>(
   }
 
   // Before the order baseline is read: a resolver may insert memberships, and this run's order continues after them.
-  const items: Array<InsertMultipleProps<T>> = [];
+  const items: Array<MembershipToInsert<T>> = [];
   for (const item of givenItems) {
     items.push({ ...item, extraFields: item.extraFields ?? (await resolveMembershipModuleColumns(ctx, item)) });
   }

@@ -5,11 +5,11 @@ import pino from 'pino';
 import type { z } from 'zod';
 import type { Severity } from '../../types.ts';
 import { appConfig } from '../config-builder/app-config.ts';
-import type { workerEnvBase } from '../service/worker-env.ts';
+import type { serviceEnvBase } from '../service/service-env.ts';
 import { failedQueryReason, isFailedQueryMessage, replaceInStack } from './failed-query.ts';
 import type { OtelLogTransportOptions } from './otel-log-transport.ts';
 import { type OtlpSink, type OtlpSinkEnv, resolveOtlpSink } from './otlp-sink.ts';
-import { scrubText, scrubUrl } from './scrub-url.ts';
+import { redactText, redactUrl } from './redact-url.ts';
 
 interface CreateLoggerOptions {
   /** Absent, tests log nothing and other modes log at `info`. */
@@ -47,14 +47,14 @@ const redactSerializedError = (node: unknown, depth = 0): void => {
 
   if (isFailedQueryMessage(message)) {
     const reason = failedQueryReason(error.cause);
-    error.message = scrubUrl(reason);
+    error.message = redactUrl(reason);
     if (typeof stack === 'string') error.stack = replaceInStack(stack, message, reason);
     delete error.query;
     delete error.params;
   } else {
-    error.message = scrubText(message);
+    error.message = redactText(message);
   }
-  if (typeof error.stack === 'string') error.stack = scrubText(error.stack);
+  if (typeof error.stack === 'string') error.stack = redactText(error.stack);
   for (const field of valueQuotingFields) delete error[field];
 
   redactSerializedError(error.cause, depth + 1);
@@ -134,7 +134,7 @@ export const createLogger = ({
       serializers: {
         err: serializeError,
         error: serializeError,
-        url: (url: unknown) => (typeof url === 'string' ? scrubUrl(url) : url),
+        url: (url: unknown) => (typeof url === 'string' ? redactUrl(url) : url),
       },
       // The OTel transport links a record to its span only when it finds all three keys.
       mixin() {
@@ -205,7 +205,7 @@ export const createLog = (logger: pino.Logger): Log => {
         ...(err !== undefined && { err: toError(err) }),
         ...(repeated && { repeated }),
         // A message can quote a URL.
-        msg: scrubUrl(msg),
+        msg: redactUrl(msg),
       });
     };
 
@@ -219,10 +219,10 @@ export const createLog = (logger: pino.Logger): Log => {
   };
 };
 
-type WorkerLogEnv = Pick<z.infer<typeof workerEnvBase>, 'NODE_ENV' | 'PINO_LOG_LEVEL' | 'RELEASE_SHA'> & OtlpSinkEnv;
+type ServiceLogEnv = Pick<z.infer<typeof serviceEnvBase>, 'NODE_ENV' | 'PINO_LOG_LEVEL' | 'RELEASE_SHA'> & OtlpSinkEnv;
 
 /** A service's `Log`; pass the backend's `redactPaths` export so that the service censors the keys the API does. */
-export const createWorkerLog = (serviceSuffix: string, env: WorkerLogEnv, redactPaths: readonly string[]): Log =>
+export const createServiceLog = (serviceSuffix: string, env: ServiceLogEnv, redactPaths: readonly string[]): Log =>
   createLog(
     createLogger({
       level: env.PINO_LOG_LEVEL,

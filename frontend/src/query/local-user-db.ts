@@ -1,6 +1,6 @@
 import type { DehydratedState } from '@tanstack/react-query';
 import { Dexie, type EntityTable } from 'dexie';
-import type { ProductEntityType, YjsDocKey, YjsDocScope } from 'shared';
+import type { ProductEntityType, YjsDocKey, YjsDocRef } from 'shared';
 import { sharedNamePrefix } from '~/lib/embedded-context';
 import type { AttachmentBlob, DownloadQueueEntry } from '~/modules/attachment/offline/attachments-db';
 
@@ -39,7 +39,7 @@ export interface PersistedMetaRecord {
 export type YDocKey = Pick<YjsDocKey, 'entityType' | 'entityId'>;
 
 /** Document metadata, kept apart from its state: eviction, the byte budget and the sign-out list read no state. */
-export interface YDocRecord extends YjsDocScope {
+export interface YDocRecord extends YjsDocRef {
   /** The generation the relay announced; a different generation means the server reseeded the document. */
   generation: string;
   /** The offline seed's base: a server document of another generation takes the seeded edits as blocks. */
@@ -70,7 +70,7 @@ export interface YDocUpdateRecord extends YDocKey {
 export type UnsaveableReason = 'deleted' | 'denied' | 'replaced' | 'refused';
 
 /** Edits that can never be saved, kept until the user copies or discards them. */
-export interface UnsaveableYDocRecord extends YjsDocScope {
+export interface UnsaveableYDocRecord extends YjsDocRef {
   id?: number;
   generation: string;
   reason: UnsaveableReason;

@@ -1,18 +1,18 @@
 import { appConfig } from 'shared';
+import { setupGracefulShutdown } from 'shared/service/service-lifecycle';
 import { waitForBackend } from 'shared/service/wait-for-backend';
-import { setupGracefulShutdown } from 'shared/service/worker-lifecycle';
+import { onLogNotice, relayUnseenEverywhere } from './collab/relay';
+import { materializeOrphanedLogs, startPeriodicSweep } from './collab/sweep';
 import { startLogListener } from './data/listener';
 import { env } from './env';
 import { log } from './lib/pino';
 import { otel } from './lib/tracing';
 import { closeWsServer, startWsServer } from './server/ws-server';
-import { onLogNotice, relayUnseenEverywhere } from './sync/relay';
-import { materializeOrphanedLogs, startPeriodicSweep } from './sync/sweep';
 
 let stopSweep: (() => void) | undefined;
 
-/** `inProcess` marks the backend's single-VM boot, where the API's cleanup calls `shutdownYjsWorker`. */
-export async function startYjsWorker(options: { inProcess?: boolean } = {}): Promise<void> {
+/** `inProcess` marks the backend's single-VM boot, where the API's cleanup calls `stopYjsRelay`. */
+export async function startYjsRelay(options: { inProcess?: boolean } = {}): Promise<void> {
   if (appConfig.services.yjs.enabled === false) {
     log.info('Yjs server disabled by appConfig');
     return;
@@ -35,7 +35,7 @@ export async function startYjsWorker(options: { inProcess?: boolean } = {}): Pro
     setupGracefulShutdown({
       name: 'yjs',
       cleanup: async () => {
-        await shutdownYjsWorker();
+        await stopYjsRelay();
         await otel.shutdown();
       },
       flush: otel.forceFlush,
@@ -57,7 +57,7 @@ export async function startYjsWorker(options: { inProcess?: boolean } = {}): Pro
 }
 
 /** Stops the periodic sweep first, then every socket and the relay's database connections. */
-export async function shutdownYjsWorker(): Promise<void> {
+export async function stopYjsRelay(): Promise<void> {
   stopSweep?.();
   await closeWsServer();
 }

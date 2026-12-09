@@ -33,9 +33,9 @@ describe('System Invitation', async () => {
       const { response: res, data } = await makeInviteRequest(['user1@example.com', 'user2@example.com'], sessionCookie);
 
       expect(res.status).toBe(200);
-      const response = data as { results: any[]; rejectedIds: string[]; invitationCount: number };
+      const response = data as { results: any[]; refusedIds: string[]; invitationCount: number };
       expect(response.invitationCount).toBe(2);
-      expect(response.rejectedIds).toHaveLength(0);
+      expect(response.refusedIds).toHaveLength(0);
 
       const tokens = await db.select().from(tokensTable).where(eq(tokensTable.kind, 'invitation'));
       expect(tokens).toHaveLength(2);
@@ -49,9 +49,9 @@ describe('System Invitation', async () => {
       const { response: res, data } = await makeInviteRequest(['existing@example.com', 'newuser@example.com'], sessionCookie);
 
       expect(res.status).toBe(200);
-      const response = data as { results: any[]; rejectedIds: string[]; invitationCount: number };
+      const response = data as { results: any[]; refusedIds: string[]; invitationCount: number };
       expect(response.invitationCount).toBe(1);
-      expect(response.rejectedIds).toContain('existing@example.com');
+      expect(response.refusedIds).toContain('existing@example.com');
     });
 
     it('should handle duplicate emails in single request', async () => {
@@ -59,9 +59,9 @@ describe('System Invitation', async () => {
       const { response: res, data } = await makeInviteRequest(['user@example.com', 'user@example.com'], sessionCookie);
 
       expect(res.status).toBe(200);
-      const response = data as { results: any[]; rejectedIds: string[]; invitationCount: number };
+      const response = data as { results: any[]; refusedIds: string[]; invitationCount: number };
       expect(response.invitationCount).toBe(1);
-      expect(response.rejectedIds).toHaveLength(0);
+      expect(response.refusedIds).toHaveLength(0);
     });
   });
 
@@ -100,9 +100,9 @@ describe('System Invitation', async () => {
       const { response: secondRes, data } = await makeInviteRequest(['user@example.com'], sessionCookie);
       expect(secondRes.status).toBe(200);
 
-      const response = data as { results: any[]; rejectedIds: string[]; invitationCount: number };
+      const response = data as { results: any[]; refusedIds: string[]; invitationCount: number };
       expect(response.invitationCount).toBe(0);
-      expect(response.rejectedIds).toContain('user@example.com');
+      expect(response.refusedIds).toContain('user@example.com');
     });
   });
 });

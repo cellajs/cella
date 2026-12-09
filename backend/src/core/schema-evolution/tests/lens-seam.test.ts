@@ -26,7 +26,7 @@ vi.mock('shared/schema-evolution', async (importOriginal) => {
 });
 
 import type { ProductEntityType } from 'shared';
-import { normalizeCreateItem, widenBodySchema } from '#/core/schema-evolution/lens-seam';
+import { normalizeCreateItem, widenBodySchema } from '#/core/schema-evolution/body-lenses';
 import { createUpdateSchema } from '#/core/schema-evolution/update-schema';
 import { applyArrayDelta, arrayDeltaSchema } from '#/core/stx/array-delta';
 import { _resetHLC, compareHLC, maxClockSkewMs } from '#/core/stx/hlc';

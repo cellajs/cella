@@ -3,7 +3,7 @@ import { stepUpGuard, sysAdminGuard, userGuard } from '#/middlewares/guard';
 import { bulkPointsLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
 import {
   factorRemovedSchema,
-  meAuthDataSchema,
+  meAuthSchema,
   recoverableFactorParamSchema,
   sessionsRevokedSchema,
   toggleMfaBodySchema,
@@ -21,7 +21,7 @@ export const authAccountRoutes = createXRoutes(['auth', 'cella'], {
     xAnonymous: true,
     summary: 'Get auth data',
     description: 'Returns authentication related data of current user, including sessions, passkeys, TOTP and the enabled sign-in providers.',
-    responses: { 200: json('Sign-in methods and sessions', meAuthDataSchema) },
+    responses: { 200: json('Sign-in methods and sessions', meAuthSchema) },
   }),
   revokeMySessions: xRoute({
     method: 'post',

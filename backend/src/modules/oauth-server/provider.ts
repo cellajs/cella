@@ -6,13 +6,13 @@ import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { guardedFetch } from '#/lib/guarded-fetch';
 import { ltiNrps } from '#/lib/lti-vocabulary';
-import { chargeLimiter } from '#/middlewares/rate-limiter/helpers';
+import { chargeLimiter } from '#/middlewares/rate-limiter/buckets';
 import { clientMetadataFetchLimiter } from '#/middlewares/rate-limiter/limiters';
 import { amrOf, authStrategiesEnum, cookieSecrets, stepUpProofs } from '#/modules/auth/core';
 import { appClientProperties, clientKindOf, DrizzleAdapter, ltiInstallationOf } from '#/modules/oauth-server/adapter';
 import { usedGrantRefusal } from '#/modules/oauth-server/grant-policy';
 import { appInteractionPolicy } from '#/modules/oauth-server/interaction-policy';
-import { loadSigningJwks } from '#/modules/oauth-server/keystore';
+import { readSigningJwks } from '#/modules/oauth-server/keystore';
 import { findGrantSignIn } from '#/modules/oauth-server/oauth-server-queries';
 import { parseResource, resourceUri } from '#/modules/oauth-server/resources';
 import { revokeGrant } from '#/modules/oauth-server/revoke-grant';
@@ -91,7 +91,7 @@ const amrOfStamp = (authStrategy: string | null, proof: string | null) => {
 type GrantSource = { clientId?: string; grantId?: string; resource?: unknown };
 
 /** Whether the grant policy lets this code exchange or refresh go on; only a policy refusal revokes the grant. */
-async function accountMayUseGrant(sub: string, source: GrantSource | undefined): Promise<boolean> {
+async function userMayUseGrant(sub: string, source: GrantSource | undefined): Promise<boolean> {
   if (!source) {
     const [user] = await baseDb.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, sub)).limit(1);
     return !!user;
@@ -143,7 +143,7 @@ async function providerFetch(input: string | URL | Request, init: RequestInit = 
 
 /** The authorization server: `node-oidc-provider` on the app's keystore and store. */
 export async function createProvider(): Promise<Provider> {
-  const jwks = await loadSigningJwks();
+  const jwks = await readSigningJwks();
 
   const configuration: Configuration = {
     adapter: DrizzleAdapter,
@@ -221,7 +221,7 @@ export async function createProvider(): Promise<Provider> {
       // Same origin as the API: the interaction cookie is scoped to this path, and the page under it reads the session.
       url: (_ctx, interaction) => `/oauth/interaction/${interaction.uid}`,
     },
-    findAccount: async (_ctx, sub, token) => ((await accountMayUseGrant(sub, token)) ? { accountId: sub, claims: async () => ({ sub }) } : undefined),
+    findAccount: async (_ctx, sub, token) => ((await userMayUseGrant(sub, token)) ? { accountId: sub, claims: async () => ({ sub }) } : undefined),
     extraTokenClaims: async (ctx, token) => {
       const aud = Array.isArray(token.aud) ? token.aud[0] : token.aud;
       const resource = parseResource(aud ?? '');

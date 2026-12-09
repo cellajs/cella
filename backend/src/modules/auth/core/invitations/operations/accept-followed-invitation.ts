@@ -3,9 +3,9 @@ import type { NotificationLinkSearch } from 'shared/notification-link';
 import type { Env } from '#/core/context';
 import { baseDb } from '#/db/db';
 import { readMemberships } from '#/middlewares/guard/membership-cache';
-import { findLiveBoundToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { findLiveCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { findInvitationById } from '#/modules/memberships/invitations-queries';
-import { handleMembershipInvitationOp } from '#/modules/memberships/operations/handle-membership-invitation';
+import { answerInvitationOp } from '#/modules/memberships/operations/answer-invitation';
 import type { UserModel } from '#/modules/user/user-db';
 import { log } from '#/utils/logger';
 
@@ -21,7 +21,7 @@ export interface FollowedInvitation {
  * Read it before the sign-in proves the inbox: that proof's claim deletes the links of the invitations it binds.
  */
 export const findFollowedInvitation = async (ctx: Context<Env>): Promise<FollowedInvitation | null> => {
-  const token = await findLiveBoundToken(ctx, 'invitation');
+  const token = await findLiveCookieToken(ctx, 'invitation');
   if (!token?.invitationId) return null;
   return { invitationId: token.invitationId, email: token.email };
 };
@@ -52,7 +52,7 @@ export const acceptFollowedInvitation = async (
     const invitation = await findInvitationById({ var: { db: baseDb } }, { id: invitationId });
     if (!invitation) return null;
     const { memberships } = await readMemberships(user.id);
-    await handleMembershipInvitationOp({ var: { db: baseDb, user, memberships } }, invitationId, 'accept');
+    await answerInvitationOp({ var: { db: baseDb, user, memberships } }, invitationId, 'accept');
     const { tenantId, organizationId, channelId, channelType } = invitation;
     return { tenantId, organizationId, channelId, channelType };
   } catch (err) {

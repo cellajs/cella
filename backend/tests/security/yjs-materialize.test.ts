@@ -118,8 +118,8 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
   it('refuses a body the schema rejects as every route does', async () => {
     const bodies = [
       { ...bodyFor(ownScope(), 'no editors'), editors: [] },
-      { ...bodyFor(ownScope(), 'fractional row id'), serverRowIds: [1.5] },
-      { ...bodyFor(ownScope(), 'too many row ids'), serverRowIds: Array.from({ length: 10_001 }, (_, i) => i + 1) },
+      { ...bodyFor(ownScope(), 'fractional row id'), outsideWriteIds: [1.5] },
+      { ...bodyFor(ownScope(), 'too many row ids'), outsideWriteIds: Array.from({ length: 10_001 }, (_, i) => i + 1) },
     ];
     for (const refused of bodies) await expectRefusal(await materialize(refused), 400, 'invalid_request', refused.description);
     expect((await stored())?.description).toBe(original);
@@ -204,8 +204,8 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
 
     // A relay from before release 2 sends no ids, which reads as none.
     const legacy = bodyFor(ownScope(), 'stale merge', [owner.user.id], live.id);
-    for (const serverRowIds of [[], [serverRow + 1], undefined]) {
-      await expectRefusal(await materialize({ ...legacy, serverRowIds }), 409, 'field_conflict', String(serverRowIds));
+    for (const outsideWriteIds of [[], [serverRow + 1], undefined]) {
+      await expectRefusal(await materialize({ ...legacy, outsideWriteIds }), 409, 'field_conflict', String(outsideWriteIds));
     }
     expect((await live.read())?.description).toContain('written outside');
   });
@@ -213,20 +213,20 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
   it('writes a merge whose window holds every server row of the document (13, positive control)', async () => {
     const live = await withDocument();
     expect((await writeOutside(live.id, 'written outside')).response.status).toBe(200);
-    const serverRowIds = await serverRowsOf(live.id);
-    expect(serverRowIds).toHaveLength(1);
+    const outsideWriteIds = await serverRowsOf(live.id);
+    expect(outsideWriteIds).toHaveLength(1);
 
     // At the cap: the ids the window merged, and ids of rows long folded.
-    const atCap = [...serverRowIds, ...Array.from({ length: 10_000 - serverRowIds.length }, (_, i) => Number.MAX_SAFE_INTEGER - i)];
-    const { status } = await materialize({ ...bodyFor(ownScope(), 'merged with the write', [owner.user.id], live.id), serverRowIds: atCap });
+    const atCap = [...outsideWriteIds, ...Array.from({ length: 10_000 - outsideWriteIds.length }, (_, i) => Number.MAX_SAFE_INTEGER - i)];
+    const { status } = await materialize({ ...bodyFor(ownScope(), 'merged with the write', [owner.user.id], live.id), outsideWriteIds: atCap });
     expect(status).toBe(200);
     expect((await live.read())?.description).toContain('merged with the write');
     // The relay's own write records nothing.
-    expect(await serverRowsOf(live.id)).toEqual(serverRowIds);
+    expect(await serverRowsOf(live.id)).toEqual(outsideWriteIds);
   });
 
   it('must not let a merge in flight overwrite an outside write that commits first: the row ends as the write, in both orders (14, X4)', async () => {
-    const staleMerge = (entityId: string) => materialize({ ...bodyFor(ownScope(), 'stale merge', [owner.user.id], entityId), serverRowIds: [] });
+    const staleMerge = (entityId: string) => materialize({ ...bodyFor(ownScope(), 'stale merge', [owner.user.id], entityId), outsideWriteIds: [] });
 
     // The write takes the row first and commits its server row; the merge lacks that row and is refused.
     const first = await withDocument();

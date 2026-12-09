@@ -227,7 +227,7 @@ export const zChannelBase = z.object({
 /**
  * How the signed-in user signs in: connected OAuth identities, the institutions of their organizations (connected or not), passkeys, TOTP, and their live sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.
  */
-export const zMeAuthData = z.object({
+export const zMeAuth = z.object({
   oauthIdentities: z.array(
     z.object({
       provider: z.enum(['github']),
@@ -1225,8 +1225,8 @@ export const zPresignAttachmentUrlsResponse = z.object({
       url: z.string(),
     }),
   ),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zGetAttachmentHeaders = z.object({
@@ -1299,13 +1299,13 @@ export const zBatchCreateAttachmentsPath = z.object({
 export const zBatchCreateAttachmentsResponse = z.union([
   z.object({
     results: z.array(zAttachment),
-    rejectedIds: z.array(z.string()),
-    rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+    refusedIds: z.array(z.string()),
+    refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
   }),
   z.object({
     results: z.array(zAttachment),
-    rejectedIds: z.array(z.string()),
-    rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+    refusedIds: z.array(z.string()),
+    refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
   }),
 ]);
 
@@ -1332,8 +1332,8 @@ export const zBatchUpdateAttachmentsPath = z.object({
  */
 export const zBatchUpdateAttachmentsResponse = z.object({
   results: z.array(zAttachment),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zLinkAttachmentKeysBody = z.object({
@@ -1381,8 +1381,8 @@ export const zBatchDeleteAttachmentsPath = z.object({
  */
 export const zBatchDeleteAttachmentsResponse = z.object({
   results: z.array(z.unknown()).max(0),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zShareAttachmentBody = z.object({
@@ -1486,8 +1486,8 @@ export const zPresignAttachmentShareUrlsResponse = z.object({
       url: z.string(),
     }),
   ),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 /**
@@ -1523,7 +1523,7 @@ export const zCheckEmailResponse = z.object({
  *
  * The address of the account the held MFA challenge signs in to.
  */
-export const zGetPendingMfaResponse = z.object({
+export const zGetMfaChallengeResponse = z.object({
   email: z.string(),
 });
 
@@ -1545,7 +1545,7 @@ export const zRedeemLinkTokenResponse = z.object({
   redirectUrl: z.string(),
 });
 
-export const zGetTokenDataPath = z.object({
+export const zGetRedeemedLinkPath = z.object({
   kind: z.enum(['oauth-verification', 'invitation', 'magic']),
   id: z.string().max(50),
 });
@@ -1553,7 +1553,7 @@ export const zGetTokenDataPath = z.object({
 /**
  * Token is valid
  */
-export const zGetTokenDataResponse = z.object({
+export const zGetRedeemedLinkResponse = z.object({
   email: z.email(),
   userId: z.string().optional(),
   invitationId: z.string().optional(),
@@ -1603,7 +1603,7 @@ export const zSignOutResponse = z.void();
 /**
  * Sign-in methods and sessions
  */
-export const zGetMyAuthResponse = zMeAuthData;
+export const zGetMyAuthResponse = zMeAuth;
 
 export const zToggleMfaBody = z.object({
   mfaRequired: z.boolean(),
@@ -1646,8 +1646,8 @@ export const zRevokeMySessionsResponse = z.object({
       steppedUpVia: z.enum(['passkey', 'totp', 'email', 'sso']).nullable(),
     }),
   ),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zRevokeUserSessionsPath = z.object({
@@ -1691,7 +1691,7 @@ export const zSendMagicLinkResponse = z.void();
  *
  * The full address the held link signs in to, as the confirm page shows it.
  */
-export const zGetPendingMagicLinkResponse = z.object({
+export const zGetHeldMagicLinkResponse = z.object({
   email: z.string(),
 });
 
@@ -2016,7 +2016,7 @@ export const zGetStepUpResponse = z.object({
 });
 
 export const zStepUpBody = z.object({
-  passkeyData: z
+  passkeyAssertion: z
     .object({
       id: z.string().max(2048),
       rawId: z.string().max(2048),
@@ -2316,8 +2316,8 @@ export const zBatchDeleteBundlesPath = z.object({
  */
 export const zBatchDeleteBundlesResponse = z.object({
   results: z.array(z.unknown()).max(0),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zCheckSlugBody = z.object({
@@ -2352,12 +2352,12 @@ export const zArchiveChannelPath = z.object({
 /**
  * Channel archived
  *
- * `rejectedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.
+ * `refusedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.
  */
 export const zArchiveChannelResponse = z.object({
   results: z.array(z.unknown()).max(0),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zUnarchiveChannelBody = z.object({
@@ -2374,12 +2374,12 @@ export const zUnarchiveChannelPath = z.object({
 /**
  * Channel unarchived
  *
- * `rejectedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.
+ * `refusedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.
  */
 export const zUnarchiveChannelResponse = z.object({
   results: z.array(z.unknown()).max(0),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 /**
@@ -2473,14 +2473,14 @@ export const zImportLinkImagePath = z.object({
  */
 export const zImportLinkImageResponse = zImageAsset;
 
-export const zPreviewShareLinkPath = z.object({
+export const zOpenShareLinkPath = z.object({
   code: z
     .string()
     .max(12)
     .regex(/^[0-9][a-z0-9]*$/),
 });
 
-export const zPreviewLabeledShareLinkPath = z.object({
+export const zOpenLabeledShareLinkPath = z.object({
   code: z
     .string()
     .max(12)
@@ -2806,9 +2806,9 @@ export const zGetMcpProtectedResourceMetadataPath = z.object({
  */
 export const zGetMcpProtectedResourceMetadataResponse = zProtectedResourceMetadata;
 
-export const zHandleMcpBody = z.union([z.array(z.unknown()).max(20), z.unknown()]).nullable();
+export const zReceiveMcpMessageBody = z.union([z.array(z.unknown()).max(20), z.unknown()]).nullable();
 
-export const zHandleMcpPath = z.object({
+export const zReceiveMcpMessagePath = z.object({
   tenantId: z.string().max(50),
   organizationId: z.string().max(50),
 });
@@ -3047,7 +3047,7 @@ export const zInviteMembersResponse = z.object({
     }),
   ),
   outcomes: z.array(zInviteOutcome),
-  rejectedEmails: z.array(z.email().min(4).max(255)),
+  refusedEmails: z.array(z.email().min(4).max(255)),
   held: z.boolean(),
 });
 
@@ -3093,8 +3093,8 @@ export const zBatchDeleteMembersQuery = z.object({
  */
 export const zBatchDeleteMembersResponse = z.object({
   results: z.array(z.unknown()).max(0),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zUpdateMembershipBody = z.object({
@@ -3511,8 +3511,8 @@ export const zBatchCreateOrganizationsResponse = z.object({
       }),
     ),
   ),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zGetOrganizationHeaders = z.object({
@@ -3640,8 +3640,8 @@ export const zBatchDeleteOrganizationsPath = z.object({
  */
 export const zBatchDeleteOrganizationsResponse = z.object({
   results: z.array(z.unknown()).max(0),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 /**
@@ -3730,8 +3730,8 @@ export const zBatchDeleteRequestsBody = z.object({
  */
 export const zBatchDeleteRequestsResponse = z.object({
   results: z.array(z.unknown()).max(0),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 /**
@@ -3931,8 +3931,8 @@ export const zInviteUsersBody = z.object({
  */
 export const zInviteUsersResponse = z.object({
   results: z.array(z.unknown()).max(0),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
   invitationCount: z.number(),
 });
 
@@ -3952,8 +3952,8 @@ export const zBatchDeleteUsersBody = z.object({
  */
 export const zBatchDeleteUsersResponse = z.object({
   results: z.array(z.unknown()).max(0),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zGetUserPath = z.object({

@@ -12,10 +12,10 @@ const leaderLockName = `${sharedNamePrefix}-tab-leader`;
 const hasWebLocks = !isEmbedded && typeof navigator !== 'undefined' && 'locks' in navigator;
 const hasBroadcastChannel = !isEmbedded && typeof BroadcastChannel !== 'undefined';
 
-/** Live delivery health from the leader's stream: `workerAway` is true while the server's CDC does not read. */
+/** Live delivery health from the leader's stream: `cdcAway` is true while the server's CDC does not read. */
 export interface SyncHealth {
   streamHealthy: boolean;
-  workerAway: boolean;
+  cdcAway: boolean;
 }
 
 export type LeaderMessage =
@@ -193,7 +193,7 @@ export function onLeaderMessage(handler: (message: LeaderMessage) => void): void
 export function postToFollowers(message: LeaderMessage): void {
   if (message.type === 'sync-health') {
     const { health } = message;
-    if (lastSyncHealth?.streamHealthy === health.streamHealthy && lastSyncHealth.workerAway === health.workerAway) return;
+    if (lastSyncHealth?.streamHealthy === health.streamHealthy && lastSyncHealth.cdcAway === health.cdcAway) return;
     lastSyncHealth = health;
   }
   broadcastChannel?.postMessage(message);

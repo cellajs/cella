@@ -114,7 +114,7 @@ describe('Tenant access', async () => {
       headers: { ...defaultHeaders, Cookie: sessionCookie },
     });
     expect(response.status).toBe(201);
-    expect(data).toMatchObject({ results: [{ slug: acme.slug, tenantId: globex.id }], rejectedIds: [] });
+    expect(data).toMatchObject({ results: [{ slug: acme.slug, tenantId: globex.id }], refusedIds: [] });
   });
 
   it("must not leave the tenant's one organization without its creator when the create fails halfway", async () => {

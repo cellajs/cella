@@ -4,7 +4,7 @@ import { parseEnv as parseDotenv } from 'node:util';
 import { appConfig, severityLevels } from 'shared';
 import { localDatabaseUrl } from 'shared/local-database';
 import { checkoutRelease } from 'shared/service/checkout-release';
-import { loadRootEnv, nodeEnvs } from 'shared/service/worker-env';
+import { loadRootEnv, nodeEnvs } from 'shared/service/service-env';
 import { defaultCdcSlotName } from 'shared/sync/replication';
 import { envFlag, parseEnv } from 'shared/utils/parse-env';
 import { z } from 'zod';

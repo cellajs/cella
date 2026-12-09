@@ -10,8 +10,8 @@ import { nullChannelIds } from '../services/create-activity';
 import type { SecurityActivity } from '../types';
 
 /** Drops, counts and logs a message CDC cannot record: a throw would end the subscription and replay the message. */
-export function refuseMessage(prefix: string, reason: string): void {
-  metrics.refusedMessages += 1;
+export function dropMessage(prefix: string, reason: string): void {
+  metrics.droppedMessages += 1;
   log.warn('A logical message was refused', { prefix, reason });
 }
 
@@ -20,12 +20,12 @@ function parseBody<T>(prefix: string, content: Uint8Array, schema: z.ZodType<T>)
   try {
     body = JSON.parse(new TextDecoder().decode(content));
   } catch {
-    refuseMessage(prefix, 'not JSON');
+    dropMessage(prefix, 'not JSON');
     return null;
   }
   const parsed = schema.safeParse(body);
   if (parsed.success) return parsed.data;
-  refuseMessage(prefix, parsed.error.issues.map(({ path, message }) => `${path.join('.')}: ${message}`).join('; '));
+  dropMessage(prefix, parsed.error.issues.map(({ path, message }) => `${path.join('.')}: ${message}`).join('; '));
   return null;
 }
 
@@ -52,7 +52,7 @@ export async function parseSecurityEvent(content: Uint8Array): Promise<SecurityA
   const event = parseBody(securityEventPrefix, content, securityEventMessageSchema);
   if (!event) return null;
   if (event.organizationId && !(event.tenantId && (await isOrganizationOfTenant(event.organizationId, event.tenantId)))) {
-    refuseMessage(securityEventPrefix, 'an organization outside its tenant');
+    dropMessage(securityEventPrefix, 'an organization outside its tenant');
     return null;
   }
   const { at, ...recorded } = event;

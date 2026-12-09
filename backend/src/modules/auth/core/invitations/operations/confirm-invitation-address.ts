@@ -3,7 +3,7 @@ import { AppError } from '#/core/error';
 import { mailer } from '#/lib/mailer';
 import { issueToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { tokenLinkUrl } from '#/modules/auth/core/tokens/token-policies';
-import type { TokenRecord } from '#/modules/auth/core/tokens/tokens-queries';
+import type { TokenModel } from '#/modules/auth/core/tokens/tokens-queries';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { findPendingInvitation } from '#/modules/memberships/invitations-queries';
 import { findUserByEmail, isProvenAccount } from '#/modules/user/user-queries';
@@ -17,7 +17,7 @@ import { invitationAddressEmail } from '../../../../../../emails';
  * @throws AppError 400 `invalid_request` when the account holds the address already.
  * @throws AppError 404 `not_found` for an invitation no longer pending.
  */
-export async function confirmInvitationAddressOp(ctx: UserContext, tokenRecord: TokenRecord) {
+export async function confirmInvitationAddressOp(ctx: UserContext, tokenRecord: TokenModel) {
   const { invitationId, email, userId, createdBy } = tokenRecord;
   if (!invitationId) throw new AppError(400, 'invalid_request', 'warn');
 

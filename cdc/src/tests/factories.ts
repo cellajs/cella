@@ -3,7 +3,7 @@ import { unboundColumns } from 'shared/testing/unbound-columns';
 import { mockActivity } from '../../../backend/src/modules/activities/activities-mocks';
 import type { CdcActivity, DmlMessage, ParseMessageResult } from '../pipeline/parse-message';
 import type { ProductRow } from '../services/api-messages';
-import type { PendingEvent, TableMeta } from '../types';
+import type { PendingChange, TableMeta } from '../types';
 import { channelIdColumnKeys } from '../utils/channel-columns';
 
 /** A DML message as pgoutput delivers it; the cast stands in for relation metadata that nothing under test reads. */
@@ -77,7 +77,7 @@ export function mockParseResult(
 type Row = Record<string, unknown> & { id?: string };
 
 /** A change as the transaction buffer hands it on, alone in a source transaction that commits at its LSN. */
-export const pendingEvent = (lsn: string, result: ParseMessageResult): PendingEvent => ({
+export const pendingEvent = (lsn: string, result: ParseMessageResult): PendingChange => ({
   lsn,
   commitLsn: lsn,
   commitEndLsn: lsn,
@@ -101,7 +101,7 @@ export function changeEvent({
   oldRowData?: Row | null;
   organizationId?: string | null;
   lsn?: string;
-}): PendingEvent {
+}): PendingChange {
   const entity = tableMeta.kind === 'entity';
   return pendingEvent(lsn, {
     activity: mockCdcActivity({
@@ -116,7 +116,7 @@ export function changeEvent({
   });
 }
 
-/** PendingEvent fixture. */
+/** PendingChange fixture. */
 export function mockPendingEvent(overrides: {
   lsn: string;
   action?: CdcActivity['action'];
@@ -125,7 +125,7 @@ export function mockPendingEvent(overrides: {
   subjectId?: string;
   organizationId?: string | null;
   tableMeta?: 'entity' | 'resource';
-}): PendingEvent {
+}): PendingChange {
   return pendingEvent(overrides.lsn, mockParseResult(overrides));
 }
 

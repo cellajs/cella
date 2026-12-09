@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
-import { appConfig, type YjsDocScope } from 'shared';
+import { appConfig, type YjsDocRef } from 'shared';
 import { testDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { decodeLogNotice, type LogNotice, yjsLogChannel } from '#/modules/yjs/helpers/yjs-log';
@@ -20,14 +20,14 @@ const tenantId = 'yjs-notices-tenant';
 const organizationId = '00000000-0000-4000-a000-0000000000c1';
 const userId = '00000000-0000-4000-a000-0000000000c2';
 
-const scopeOf = (): YjsDocScope => ({ entityType: appConfig.productEntityTypes[0], entityId: randomUUID(), tenantId, organizationId });
+const scopeOf = (): YjsDocRef => ({ entityType: appConfig.productEntityTypes[0], entityId: randomUUID(), tenantId, organizationId });
 
 let admin: pg.Client;
 let listener: pg.Client;
 /** Payloads heard on the log channel, in commit order. */
 const heard: string[] = [];
 
-const heardFor = ({ entityId }: YjsDocScope) =>
+const heardFor = ({ entityId }: YjsDocRef) =>
   heard.map(decodeLogNotice).filter((notice): notice is LogNotice => notice !== null && notice.entityId === entityId);
 
 /** Returns once a notice sent now is heard: notices arrive in commit order, and every earlier one has arrived too. */
@@ -37,7 +37,7 @@ async function barrier(): Promise<void> {
   await until(() => heard.includes(token), 5000);
 }
 
-async function appended(scope: YjsDocScope, generation: string, key: string): Promise<number> {
+async function appended(scope: YjsDocRef, generation: string, key: string): Promise<number> {
   const result = await appendUpdate(scope, userId, mapUpdate(key, 1), generation);
   if (result.status !== 'appended') throw new Error(`append ${result.status}`);
   return result.id;

@@ -24,13 +24,13 @@ meter
 meter
   .createObservableGauge('yjs.documents.active', { description: 'Active collaborative document sessions', unit: '{document}' })
   .addCallback(async (result) => {
-    const { getActiveDocumentCount } = await import('../sync/session-manager');
-    result.observe(getActiveDocumentCount());
+    const { getSessionCount } = await import('../collab/session-manager');
+    result.observe(getSessionCount());
   });
 
 meter
   .createObservableGauge('yjs.clients.active', { description: 'Total clients across all document sessions', unit: '{client}' })
   .addCallback(async (result) => {
-    const { getActiveClientCount } = await import('../sync/session-manager');
-    result.observe(getActiveClientCount());
+    const { getJoinedSocketCount } = await import('../collab/session-manager');
+    result.observe(getJoinedSocketCount());
   });

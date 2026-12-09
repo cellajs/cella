@@ -16,9 +16,9 @@ app.openapi(authAccountRoutes.toggleMfa, async (ctx) => ctx.json(await toggleMfa
 
 app.openapi(authAccountRoutes.revokeMySessions, async (ctx) => {
   const { ids } = ctx.req.valid('json');
-  const { results, rejectedIds, signedOut } = await revokeMySessionsOp(ctx, ids);
+  const { results, refusedIds, signedOut } = await revokeMySessionsOp(ctx, ids);
   if (signedOut) deleteAuthCookie(ctx, 'session');
-  return ctx.json({ results, rejectedIds }, 200);
+  return ctx.json({ results, refusedIds }, 200);
 });
 
 app.openapi(authAccountRoutes.revokeUserSessions, async (ctx) => ctx.json(await revokeUserSessionsOp(ctx, ctx.req.valid('param').userId), 200));

@@ -1,4 +1,4 @@
-import type { MeAuthData } from 'sdk';
+import type { MeAuth } from 'sdk';
 
-export type Session = MeAuthData['sessions'][number];
-export type Passkey = MeAuthData['passkeys'][number];
+export type Session = MeAuth['sessions'][number];
+export type Passkey = MeAuth['passkeys'][number];

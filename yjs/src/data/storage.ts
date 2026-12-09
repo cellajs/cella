@@ -1,5 +1,5 @@
 import { and, eq, inArray, lt, max, sql, TransactionRollbackError } from 'drizzle-orm';
-import type { YjsDocKey, YjsDocScope } from 'shared';
+import type { YjsDocKey, YjsDocRef } from 'shared';
 import type { YjsSeed } from 'shared/documents/yjs-seed';
 import { chunks } from 'shared/utils/chunks';
 import type { Tx } from '#/db/create-connection';
@@ -31,7 +31,7 @@ export async function findDocument(doc: YjsDocKey): Promise<YjsDocumentRead | nu
  * Seeds the document from its entity row; concurrent seeds on any relay or the API converge on the first.
  * Null, with nothing inserted, when the entity has no live row: a deleted entity's document must not come back.
  */
-export async function seedDocument(scope: YjsDocScope, toSeed: (description: string | null) => YjsSeed): Promise<YjsDocumentRead | null> {
+export async function seedDocument(scope: YjsDocRef, toSeed: (description: string | null) => YjsSeed): Promise<YjsDocumentRead | null> {
   return asSystem(scope.tenantId, (tx) => seedYjsDocument({ var: { db: tx } }, { doc: scope, toSeed }));
 }
 
@@ -41,7 +41,7 @@ export async function seedDocument(scope: YjsDocScope, toSeed: (description: str
  * `onLogged` gets the row id before the commit: the session counts the row as relayed before its notice arrives.
  */
 export async function appendUpdate(
-  scope: YjsDocScope,
+  scope: YjsDocRef,
   userId: string | null,
   payload: Uint8Array,
   generation: string,
@@ -136,7 +136,7 @@ export async function stampDocumentLive(doc: YjsDocKey): Promise<LiveStamp> {
 /** Tenants swept concurrently; bounds the sweep's query fan-out on large installs. */
 const sweepTenantConcurrency = 4;
 
-async function findStaleDocumentsOfTenant(tenantId: string, olderThanMs: number): Promise<YjsDocScope[]> {
+async function findOrphanedLogsOfTenant(tenantId: string, olderThanMs: number): Promise<YjsDocRef[]> {
   const cutoff = sql`now() - (${olderThanMs}::bigint * interval '1 millisecond')`;
   const sameDocument = sql`${yjsUpdatesTable.entityType} = ${yjsDocumentsTable.entityType}
               AND ${yjsUpdatesTable.entityId} = ${yjsDocumentsTable.entityId}
@@ -169,12 +169,12 @@ async function findStaleDocumentsOfTenant(tenantId: string, olderThanMs: number)
 }
 
 /** Documents of every tenant with an uncompacted log, and no row stamp or log row younger than `olderThanMs`. */
-export async function findStaleDocuments(olderThanMs: number): Promise<YjsDocScope[]> {
+export async function findOrphanedLogs(olderThanMs: number): Promise<YjsDocRef[]> {
   // `tenants` sits outside RLS, so the relay's role lists it without context.
   const tenantIds = (await db.select({ id: tenantsTable.id }).from(tenantsTable)).map((row) => row.id);
-  const stale: YjsDocScope[] = [];
+  const stale: YjsDocRef[] = [];
   for (const batch of chunks(tenantIds, sweepTenantConcurrency)) {
-    const perTenant = await Promise.all(batch.map((tenantId) => findStaleDocumentsOfTenant(tenantId, olderThanMs)));
+    const perTenant = await Promise.all(batch.map((tenantId) => findOrphanedLogsOfTenant(tenantId, olderThanMs)));
     for (const rows of perTenant) stale.push(...rows);
   }
   return stale;

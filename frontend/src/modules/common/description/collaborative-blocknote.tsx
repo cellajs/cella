@@ -1,6 +1,6 @@
 import { type ComponentProps, type ReactNode, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { YjsDocScope } from 'shared';
+import type { YjsDocRef } from 'shared';
 import type { YjsRefusal } from 'shared/documents/yjs-protocol';
 import { useDelayedFlag } from '~/hooks/use-delayed-flag';
 import { useOnlineManager } from '~/hooks/use-online-manager';
@@ -19,7 +19,7 @@ import { getRandomColor } from '~/utils/random-color';
 type PassthroughProps = Omit<ComponentProps<typeof BlockNote>, 'collaboration' | 'defaultValue' | 'updateData' | 'onBeforeLoad' | 'id'>;
 
 type CollaborativeBlockNoteProps = PassthroughProps &
-  YjsDocScope & {
+  YjsDocRef & {
     /**
      * Unconditional update permission, which the relay checks again.
      * Without it no token is fetched and no connection opens.
@@ -34,7 +34,7 @@ type CollaborativeBlockNoteProps = PassthroughProps &
   };
 
 type CollaborativeHostProps = PassthroughProps &
-  Pick<CollaborativeBlockNoteProps, 'updateData' | 'description'> & { scope: YjsDocScope; staticView: ReactNode };
+  Pick<CollaborativeBlockNoteProps, 'updateData' | 'description'> & { scope: YjsDocRef; staticView: ReactNode };
 
 /** Delay before "connecting" shows: a connection quicker than this swaps to the editor without a reflow. */
 const connectingNoticeMs = 1_000;

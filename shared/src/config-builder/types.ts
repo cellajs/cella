@@ -66,7 +66,7 @@ export interface PageSizesConfig {
   [key: string]: number;
 }
 
-export interface HasFlagsConfig {
+export interface FeaturesConfig {
   pwa: boolean;
   /** Web Push delivery for notifications; sending also needs VAPID_* backend env vars. */
   push: boolean;
@@ -108,7 +108,7 @@ export interface TenantKindConfig<Q extends string = string> {
   /** May share with the public: a share link to a product row, a link preview of its content. */
   publicSharing: boolean;
   /** The operator hears of a tenant of this kind being created or removed. */
-  operatorNotices: boolean;
+  operatorMails: boolean;
   /** Laid over `defaultRestrictions` when a tenant of this kind is created. */
   restrictions?: {
     quotas?: Partial<Record<Q, RestrictionCap>>;
@@ -130,8 +130,8 @@ export interface AppServiceConfig {
   internalPort?: number;
 }
 
-/** A worker of the backend's bundle that the app runs (`appWorkers`). */
-export interface AppWorker {
+/** A worker of the backend's bundle that the app runs (`appBackendServices`). */
+export interface AppBackendService {
   /** The path it serves under the origin; absent when it serves only its health check. */
   path?: `/${string}`;
   /** The service-bound secrets it reads (`serviceSecrets` in backend/src/env-service-secrets.ts). */
@@ -325,7 +325,7 @@ export interface ProductBinding<P extends string = string> {
 /** Lists type `C` with type `S` under each item; a nested type's own section lists its memberships under no parent. */
 export interface MenuStructureItem<C extends string = string, S extends string = C> {
   entityType: C;
-  subentityType: S | null;
+  nestedType: S | null;
   /**
    * The auto-created parent membership takes the invited role if the parent has it; unset, the least-privileged role.
    * An invitation whose carried role outranks the inviter's own on the parent is refused.
@@ -412,7 +412,7 @@ export interface RequiredConfig<T extends ConfigStringArrays = ConfigStringArray
   navigation: NavigationConfig<T['channelEntityTypes'][number] & string>;
   surfaces: Partial<Record<SlotOf<T['channelEntityTypes'][number] & string>, SurfaceArrangement>>;
   attachmentUploadTargets: readonly (T['channelEntityTypes'][number] & string)[];
-  memberStatProductTypes: readonly (T['productEntityTypes'][number] & string)[];
+  memberCountProductTypes: readonly (T['productEntityTypes'][number] & string)[];
   /** Product types the app does not offer: a route that names one in `xEnabledBy` answers 404. */
   switchedOffProductTypes: readonly (T['productEntityTypes'][number] & string)[];
   /** Product types numbered per home channel, each with the lowercase letter its share links carry: `/{code}/a7`. */
@@ -461,7 +461,7 @@ export interface RequiredConfig<T extends ConfigStringArrays = ConfigStringArray
   senderEmail: string;
   securityEmail: string;
 
-  has: HasFlagsConfig;
+  has: FeaturesConfig;
   /** Unset, the app takes no shares. */
   shareTarget?: ShareTargetConfig;
   /** Unset, system messages go out by mail. */

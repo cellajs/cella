@@ -40,7 +40,7 @@ export const mcpRoutes = createXRoutes(['mcp', 'cella'], {
     request: { params: tenantOrgParamSchema },
     responses: { 200: json('Protected resource metadata', protectedResourceSchema, mockProtectedResourceResponse('mcp')) },
   }),
-  handleMcp: xRoute({
+  receiveMcpMessage: xRoute({
     method: 'post',
     path: '/',
     xEnabledBy: { service: 'mcp' },

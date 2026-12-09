@@ -3,11 +3,11 @@ import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { requireNoWriteBetween, requirePreconditionsChecked } from '#/core/preconditions';
 import { filterNoOpFields } from '#/core/stx/field-versions';
-import { tenantContext } from '#/db/tenant-context';
+import { tenantWrite } from '#/db/tenant-transaction';
 import { updateStamps } from '#/db/utils/stamps';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
-import { releaseReplacedImages } from '#/modules/attachment/operations/release-replaced-images';
+import { deleteReplacedImages } from '#/modules/attachment/operations/delete-replaced-images';
 import { checkSlugAvailable } from '#/modules/entities/operations/check-slug';
 import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
 import { toOrganizationResponse } from '#/modules/organization/operations/to-organization-response';
@@ -28,7 +28,7 @@ export async function updateOrganizationOp(ctx: ActorContext, id: string, rawInp
   const { organizationFlags, setupConfig, toolsConfig, ...input } = organizationContract.normalizeBody(rawInput);
   const actorId = ctx.var.actor.id;
 
-  const { organization, membership, updatedRecord, written } = await tenantContext(
+  const { organization, membership, updatedRecord, written } = await tenantWrite(
     ctx,
     async (txCtx) => {
       // Locked: no other write may commit between the read and the update, since the patches below merge into this row.
@@ -76,7 +76,7 @@ export async function updateOrganizationOp(ctx: ActorContext, id: string, rawInp
 
   if (written) {
     invalidateCache.org(organization.tenantId, organization.id);
-    await releaseReplacedImages({ holder: { organizationId: organization.id, tenantId: organization.tenantId }, before: organization, after: input });
+    await deleteReplacedImages({ holder: { organizationId: organization.id, tenantId: organization.tenantId }, before: organization, after: input });
     log.info('Organization updated', { organizationId: organization.id });
   }
 

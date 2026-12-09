@@ -31,7 +31,7 @@ class Metrics {
   /** pg_replication_slots.wal_status: 'reserved', 'extended', 'unreserved' or 'lost'; null until the first poll. */
   slotStatus: string | null = null;
   /** Logical messages from the API dropped since the process started: unparsable or out of place. */
-  refusedMessages = 0;
+  droppedMessages = 0;
   private buckets: Bucket[] = [];
   private lagInterval: ReturnType<typeof setInterval> | null = null;
   private hasWarned = false;
@@ -90,7 +90,7 @@ class Metrics {
         avg: avgBatchSize,
         max: sortedBatch.length ? sortedBatch[sortedBatch.length - 1] : 0,
       },
-      refusedMessages: this.refusedMessages,
+      droppedMessages: this.droppedMessages,
     };
   }
 
@@ -159,7 +159,7 @@ export interface MetricsSnapshot {
   processingLatency: { avg: number; p50: number; p95: number; p99: number };
   batchSize: { avg: number; max: number };
   /** Since the process started, not in the window. */
-  refusedMessages: number;
+  droppedMessages: number;
 }
 
 /** CDC's rolling minute of flushes and the last poll of its replication slot. */

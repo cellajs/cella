@@ -29,7 +29,7 @@ vi.mock('../pipeline/parse-message', () => ({
 import { activityContextPrefix, securityEventPrefix } from 'shared/sync/replication';
 import { resourceLimits } from '../constants';
 import { log } from '../lib/pino';
-import { flushHasFailed, handleDataMessage, resetBuffers } from '../pipeline/handle-message';
+import { collectMessage, flushHasFailed, resetBuffers } from '../pipeline/handle-message';
 import { metrics } from '../services/cdc-metrics';
 import { fence } from '../services/fence';
 import { replicationState } from '../services/replication-state';
@@ -42,8 +42,8 @@ const { rebuildBooks } = await import('../pipeline/verify');
 
 const mockDmlMessage = (tag: 'insert' | 'update' | 'delete', id: string) => dmlMessage(tag, 'tasks', { id });
 
-const begin = (commitLsn: string) => handleDataMessage(commitLsn, { tag: 'begin', xid: 7, commitLsn, commitTime: BigInt(0) });
-const commit = (commitEndLsn: string) => handleDataMessage(commitEndLsn, { tag: 'commit', commitEndLsn } as never);
+const begin = (commitLsn: string) => collectMessage(commitLsn, { tag: 'begin', xid: 7, commitLsn, commitTime: BigInt(0) });
+const commit = (commitEndLsn: string) => collectMessage(commitEndLsn, { tag: 'commit', commitEndLsn } as never);
 
 /** A service that takes every acknowledgement, as an open subscription does. */
 const serviceWith = (acknowledge = vi.fn(async () => true)) => {
@@ -58,25 +58,25 @@ beforeEach(async () => {
   vi.clearAllMocks();
 });
 
-describe('handleDataMessage: a worker that is behind', () => {
+describe('collectMessage: a worker that is behind', () => {
   it('measures how far it is behind from the commit time of the transaction it reads', async () => {
     // As the replication client reports it: microseconds since the Unix epoch.
     const commitTime = BigInt(Date.now() - 15_000) * 1000n;
 
-    await handleDataMessage('0/1', { tag: 'begin', xid: 7, commitLsn: '0/9', commitTime });
+    await collectMessage('0/1', { tag: 'begin', xid: 7, commitLsn: '0/9', commitTime });
 
     expect(replicationState.lagMs).toBeGreaterThanOrEqual(15_000);
     expect(replicationState.lagMs).toBeLessThan(20_000);
   });
 });
 
-describe('handleDataMessage: a change the parser drops', () => {
+describe('collectMessage: a change the parser drops', () => {
   it('acknowledges nothing for it: the idle acknowledgement moves the slot past it', async () => {
     const { acknowledge } = serviceWith();
 
     await begin('0/90');
     mocked.mockReturnValueOnce(null);
-    await handleDataMessage('0/7', mockDmlMessage('insert', 'usr-1'));
+    await collectMessage('0/7', mockDmlMessage('insert', 'usr-1'));
 
     // A position inside a source transaction acknowledges nothing a slot can use.
     expect(acknowledge).not.toHaveBeenCalled();
@@ -85,7 +85,7 @@ describe('handleDataMessage: a change the parser drops', () => {
   });
 });
 
-describe('handleDataMessage: what a flush acknowledges', () => {
+describe('collectMessage: what a flush acknowledges', () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -99,13 +99,13 @@ describe('handleDataMessage: what a flush acknowledges', () => {
 
     // The first transaction is flushed at once: the next two wait for the rest of its window.
     await begin('0/80');
-    await handleDataMessage('0/05', mockDmlMessage('insert', 'usr-0'));
+    await collectMessage('0/05', mockDmlMessage('insert', 'usr-0'));
     await commit('0/88');
     await begin('0/90');
-    await handleDataMessage('0/10', mockDmlMessage('insert', 'usr-1'));
+    await collectMessage('0/10', mockDmlMessage('insert', 'usr-1'));
     await commit('0/98');
     await begin('0/A0');
-    await handleDataMessage('0/20', mockDmlMessage('insert', 'usr-2'));
+    await collectMessage('0/20', mockDmlMessage('insert', 'usr-2'));
     await commit('0/A8');
     await vi.runAllTimersAsync();
 
@@ -120,11 +120,11 @@ describe('handleDataMessage: what a flush acknowledges', () => {
 
     // A long transaction wrote first and committed last: its changes lie before the commit of the short one.
     await begin('0/90');
-    await handleDataMessage('0/50', mockDmlMessage('insert', 'usr-1'));
+    await collectMessage('0/50', mockDmlMessage('insert', 'usr-1'));
     await commit('0/98');
     await vi.runAllTimersAsync();
     await begin('0/200');
-    await handleDataMessage('0/10', mockDmlMessage('insert', 'usr-2'));
+    await collectMessage('0/10', mockDmlMessage('insert', 'usr-2'));
     await commit('0/208');
     await vi.runAllTimersAsync();
 
@@ -137,7 +137,7 @@ describe('handleDataMessage: what a flush acknowledges', () => {
     replicationState.recordFailure('0/10', new Error('refused'));
 
     await begin('0/90');
-    await handleDataMessage('0/10', mockDmlMessage('insert', 'usr-1'));
+    await collectMessage('0/10', mockDmlMessage('insert', 'usr-1'));
     await commit('0/98');
     await vi.runAllTimersAsync();
 
@@ -145,7 +145,7 @@ describe('handleDataMessage: what a flush acknowledges', () => {
   });
 });
 
-describe("handleDataMessage: a change's place in its transaction", () => {
+describe("collectMessage: a change's place in its transaction", () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -162,10 +162,10 @@ describe("handleDataMessage: a change's place in its transaction", () => {
   it('gives each change its transaction commit position and its index there', async () => {
     await begin('0/90');
     // A COPY writes a page of rows in one WAL record: each arrives with that record's LSN, and its own index.
-    for (const id of ['usr-1', 'usr-2', 'usr-3']) await handleDataMessage('0/10', mockDmlMessage('insert', id));
+    for (const id of ['usr-1', 'usr-2', 'usr-3']) await collectMessage('0/10', mockDmlMessage('insert', id));
     await commit('0/90');
     await begin('0/A0');
-    await handleDataMessage('0/20', mockDmlMessage('insert', 'usr-4'));
+    await collectMessage('0/20', mockDmlMessage('insert', 'usr-4'));
     await commit('0/A0');
     await vi.runAllTimersAsync();
 
@@ -175,8 +175,8 @@ describe("handleDataMessage: a change's place in its transaction", () => {
   it('counts a change it skips, so the next one has the same index on every delivery', async () => {
     await begin('0/90');
     mocked.mockReturnValueOnce(null);
-    await handleDataMessage('0/10', mockDmlMessage('insert', 'usr-1'));
-    await handleDataMessage('0/11', mockDmlMessage('insert', 'usr-2'));
+    await collectMessage('0/10', mockDmlMessage('insert', 'usr-1'));
+    await collectMessage('0/11', mockDmlMessage('insert', 'usr-2'));
     await commit('0/90');
     await vi.runAllTimersAsync();
 
@@ -185,11 +185,11 @@ describe("handleDataMessage: a change's place in its transaction", () => {
 
   it('counts from the start again for a new subscription', async () => {
     await begin('0/90');
-    await handleDataMessage('0/10', mockDmlMessage('insert', 'usr-1'));
+    await collectMessage('0/10', mockDmlMessage('insert', 'usr-1'));
     // The stream starts over at the acknowledged position and delivers the same transaction again.
     await resetBuffers();
     await begin('0/90');
-    await handleDataMessage('0/10', mockDmlMessage('insert', 'usr-1'));
+    await collectMessage('0/10', mockDmlMessage('insert', 'usr-1'));
     await commit('0/90');
     await vi.runAllTimersAsync();
 
@@ -197,9 +197,9 @@ describe("handleDataMessage: a change's place in its transaction", () => {
   });
 });
 
-describe('handleDataMessage: the marker of a recount', () => {
+describe('collectMessage: the marker of a recount', () => {
   const marker = (content: string) =>
-    handleDataMessage('0/C0', { tag: 'message', prefix: 'sync-fence', content: new TextEncoder().encode(content) } as never);
+    collectMessage('0/C0', { tag: 'message', prefix: 'sync-fence', content: new TextEncoder().encode(content) } as never);
 
   afterEach(() => {
     fence.close();
@@ -215,10 +215,10 @@ describe('handleDataMessage: the marker of a recount', () => {
 
     // A committed transaction waits in the flush buffer for the window of the one before it to end.
     await begin('0/90');
-    await handleDataMessage('0/80', mockDmlMessage('update', 'usr-0'));
+    await collectMessage('0/80', mockDmlMessage('update', 'usr-0'));
     await commit('0/98');
     await begin('0/B0');
-    await handleDataMessage('0/A0', mockDmlMessage('update', 'usr-1'));
+    await collectMessage('0/A0', mockDmlMessage('update', 'usr-1'));
     await commit('0/B8');
     await marker('marker-1');
     await Promise.resolve();
@@ -243,7 +243,7 @@ describe('handleDataMessage: the marker of a recount', () => {
     );
 
     await begin('0/B0');
-    await handleDataMessage('0/A0', mockDmlMessage('update', 'usr-1'));
+    await collectMessage('0/A0', mockDmlMessage('update', 'usr-1'));
     await commit('0/B8');
     const handled = marker('marker-1');
     // The loop starts the next subscription: the flush in flight is waited for.
@@ -256,14 +256,14 @@ describe('handleDataMessage: the marker of a recount', () => {
   });
 });
 
-describe('handleDataMessage: a message it cannot handle', () => {
+describe('collectMessage: a message it cannot handle', () => {
   it('fails the subscription at that position: the stream is read again, nothing is dropped', async () => {
     const { stop } = serviceWith();
     mocked.mockImplementationOnce(() => {
       throw new Error('column "payload" has a value the parser cannot read');
     });
 
-    await handleDataMessage('0/30', mockDmlMessage('insert', 'usr-1'));
+    await collectMessage('0/30', mockDmlMessage('insert', 'usr-1'));
 
     expect(stop).toHaveBeenCalledTimes(1);
     expect(replicationState.failure).toMatchObject({ position: '0/30' });
@@ -276,11 +276,11 @@ describe('handleDataMessage: a message it cannot handle', () => {
       mocked.mockImplementationOnce(() => {
         throw new Error('unreadable');
       });
-      await handleDataMessage('0/30', mockDmlMessage('insert', 'usr-1'));
+      await collectMessage('0/30', mockDmlMessage('insert', 'usr-1'));
 
       // The service still delivers what it had queued.
       await begin('0/90');
-      await handleDataMessage('0/40', mockDmlMessage('insert', 'usr-2'));
+      await collectMessage('0/40', mockDmlMessage('insert', 'usr-2'));
       await commit('0/98');
       await vi.runAllTimersAsync();
 
@@ -307,7 +307,7 @@ describe('handleDataMessage: a message it cannot handle', () => {
         );
       // The window ends and its flush starts: it waits for the API.
       await begin('0/90');
-      await handleDataMessage('0/10', mockDmlMessage('insert', 'usr-1'));
+      await collectMessage('0/10', mockDmlMessage('insert', 'usr-1'));
       await commit('0/98');
       await vi.advanceTimersByTimeAsync(resourceLimits.buffers.flushWindowMs);
       expect(processFlush).toHaveBeenCalledOnce();
@@ -315,7 +315,7 @@ describe('handleDataMessage: a message it cannot handle', () => {
       mocked.mockImplementationOnce(() => {
         throw new Error('unreadable');
       });
-      await handleDataMessage('0/30', mockDmlMessage('insert', 'usr-2'));
+      await collectMessage('0/30', mockDmlMessage('insert', 'usr-2'));
       release();
       await vi.runAllTimersAsync();
 
@@ -327,9 +327,9 @@ describe('handleDataMessage: a message it cannot handle', () => {
   });
 });
 
-describe('handleDataMessage: a bulk transaction', () => {
+describe('collectMessage: a bulk transaction', () => {
   // As the migrate companion writes it, as the owner: only the owner may write the table.
-  const markerRow = (label: string) => handleDataMessage('0/C0', dmlMessage('insert', 'sync_bulk_markers', { id: 'marker-1', label }));
+  const markerRow = (label: string) => collectMessage('0/C0', dmlMessage('insert', 'sync_bulk_markers', { id: 'marker-1', label }));
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -344,16 +344,16 @@ describe('handleDataMessage: a bulk transaction', () => {
 
     // A committed transaction waits in the flush buffer for the window of the one before it to end.
     await begin('0/90');
-    await handleDataMessage('0/80', mockDmlMessage('update', 'usr-0'));
+    await collectMessage('0/80', mockDmlMessage('update', 'usr-0'));
     await commit('0/98');
     await begin('0/B0');
-    await handleDataMessage('0/A0', mockDmlMessage('update', 'usr-1'));
+    await collectMessage('0/A0', mockDmlMessage('update', 'usr-1'));
     await commit('0/B8');
 
     await begin('0/D0');
     await markerRow('migrate:20261109_backfill');
     mocked.mockClear();
-    for (const id of ['usr-2', 'usr-3', 'usr-4']) await handleDataMessage('0/D1', mockDmlMessage('update', id));
+    for (const id of ['usr-2', 'usr-3', 'usr-4']) await collectMessage('0/D1', mockDmlMessage('update', id));
     // The marker of the next migration in the same transaction is no tracked change.
     await markerRow('migrate:20261110_backfill');
     await commit('0/D8');
@@ -388,7 +388,7 @@ describe('handleDataMessage: a bulk transaction', () => {
     serviceWith();
 
     await begin('0/D0');
-    await handleDataMessage('0/D1', mockDmlMessage('update', 'usr-2'));
+    await collectMessage('0/D1', mockDmlMessage('update', 'usr-2'));
     await markerRow('migrate:late');
     await commit('0/D8');
     await vi.runAllTimersAsync();
@@ -402,13 +402,13 @@ describe('handleDataMessage: a bulk transaction', () => {
     serviceWith();
 
     await begin('0/D0');
-    await handleDataMessage('0/C1', {
+    await collectMessage('0/C1', {
       tag: 'message',
       prefix: 'sync-bulk',
       transactional: true,
       content: new TextEncoder().encode('forged'),
     } as never);
-    await handleDataMessage('0/D1', mockDmlMessage('insert', 'mem-1'));
+    await collectMessage('0/D1', mockDmlMessage('insert', 'mem-1'));
     await commit('0/D8');
     await vi.runAllTimersAsync();
 
@@ -419,9 +419,9 @@ describe('handleDataMessage: a bulk transaction', () => {
   });
 });
 
-describe('handleDataMessage: a message of the API that does not hold', () => {
+describe('collectMessage: a message of the API that does not hold', () => {
   const apiMessage = (prefix: string, body: string, transactional: boolean) =>
-    handleDataMessage('0/C0', { tag: 'message', prefix, transactional, messageLsn: '0/C0', content: new TextEncoder().encode(body) } as never);
+    collectMessage('0/C0', { tag: 'message', prefix, transactional, messageLsn: '0/C0', content: new TextEncoder().encode(body) } as never);
 
   const context = {
     source: 'request',
@@ -444,19 +444,19 @@ describe('handleDataMessage: a message of the API that does not hold', () => {
   it('drops a forged or malformed one with a warning, and records the change that follows', async () => {
     serviceWith();
     const warn = vi.spyOn(log, 'warn');
-    const refusedBefore = metrics.refusedMessages;
+    const refusedBefore = metrics.droppedMessages;
 
     // Anyone with the API's SQL role can emit these: a context outside a transaction, one that is no JSON,
     // and a security event without its moment.
     await apiMessage(activityContextPrefix, JSON.stringify(context), false);
     await begin('0/D0');
     await apiMessage(activityContextPrefix, '{"source": "request",', true);
-    await handleDataMessage('0/D1', mockDmlMessage('update', 'usr-1'));
+    await collectMessage('0/D1', mockDmlMessage('update', 'usr-1'));
     await commit('0/D8');
     await apiMessage(securityEventPrefix, JSON.stringify({ ...context, type: 'auth.sign_in', category: 'auth', outcome: 'failed' }), false);
     await vi.runAllTimersAsync();
 
-    expect(metrics.refusedMessages - refusedBefore).toBe(3);
+    expect(metrics.droppedMessages - refusedBefore).toBe(3);
     expect(warn.mock.calls.map(([, details]) => (details as { prefix: string }).prefix)).toEqual([
       activityContextPrefix,
       activityContextPrefix,

@@ -2,7 +2,7 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { appConfig } from 'shared';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
-import { deviceColumns, deviceInfo } from '#/lib/device-info';
+import { deviceColumns, requestDevice } from '#/lib/request-device';
 import { recordSecurityEvent } from '#/modules/activities/record-security-event';
 import { sendAccountSecurityEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';
 import { setUserSession } from '#/modules/auth/core/sessions/operations/create-session';
@@ -10,7 +10,7 @@ import { findSession } from '#/modules/auth/core/sessions/operations/resolve-ses
 import { stampStepUp } from '#/modules/auth/core/step-up/operations/stamp-step-up';
 import { spendCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { mfaFactorRules } from '#/modules/auth/flows/mfa/operations/factor-rules';
-import { completeMfaChallenge, validateConfirmMfaToken } from '#/modules/auth/flows/mfa/operations/mfa-challenge';
+import { completeMfaChallenge, readMfaChallenge } from '#/modules/auth/flows/mfa/operations/mfa-challenge';
 import {
   issuePasskeyChallenge,
   verifyPasskeyAssertion,
@@ -31,7 +31,7 @@ app.openapi(authPasskeysRoutes.createPasskey, async (ctx) => {
 
   // A credential id names one account: registering a known credential id again is refused.
   const newPasskey = await insertPasskey(ctx, {
-    values: { userId: user.id, ...credential, userHandle, nameOnDevice, ...deviceColumns(deviceInfo(ctx)) },
+    values: { userId: user.id, ...credential, userHandle, nameOnDevice, ...deviceColumns(requestDevice(ctx)) },
   });
   if (!newPasskey) throw new AppError(409, 'resource_already_exists', 'warn');
 
@@ -72,7 +72,7 @@ app.openapi(authPasskeysRoutes.generatePasskeyChallenge, async (ctx) => {
   const { kind } = ctx.req.valid('json');
 
   // A sign-in challenge names no account: the account comes from the passkey the browser picks.
-  const user = kind === 'mfa' ? (await validateConfirmMfaToken(ctx)).user : kind === 'registration' ? (await findSession(ctx))?.user : undefined;
+  const user = kind === 'mfa' ? (await readMfaChallenge(ctx)).user : kind === 'registration' ? (await findSession(ctx))?.user : undefined;
 
   return ctx.json(await issuePasskeyChallenge(ctx, { purpose: kind, userId: user?.id }), 200);
 });

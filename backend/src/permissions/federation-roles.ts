@@ -11,7 +11,7 @@ export const roleCells = (policies: PolicyMatrix, grantKey: string, types: reado
 const administeredBy = (channelType: string, role: string, entityHierarchy: EntityHierarchy, policies: PolicyMatrix) => {
   const { hierarchy: resolved, channelEntityTypes } = resolveHierarchy({ hierarchy: entityHierarchy });
   const cells = roleCells(policies, `${channelType}:${role}`, channelEntityTypes, ['update', 'delete']);
-  return resolved.elevatedGrants.has(`${channelType}:${role}`) ? ['elevated', ...cells] : cells;
+  return resolved.elevatedRoles.has(`${channelType}:${role}`) ? ['elevated', ...cells] : cells;
 };
 
 /**

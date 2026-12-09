@@ -1,12 +1,12 @@
 import { queryOptions, skipToken, useMutation } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import {
-  type GetTokenDataData,
+  type GetRedeemedLinkData,
   getAuthHealth,
-  getPendingMagicLink,
-  getPendingMfa,
+  getHeldMagicLink,
+  getMfaChallenge,
+  getRedeemedLink,
   getSsoEntry,
-  getTokenData,
   type RedeemLinkTokenData,
   redeemLinkToken,
   sendMagicLink,
@@ -17,7 +17,7 @@ import { type MagicLinkMode, useAuthStore } from '~/modules/auth/auth-store';
 import { invitationResumePath } from '~/modules/auth/post-auth-redirect';
 import { withStepUp } from '~/modules/auth/step-up';
 
-type TokenKind = GetTokenDataData['path']['kind'];
+type TokenKind = GetRedeemedLinkData['path']['kind'];
 
 const authKeys = {
   health: ['auth', 'health'] as const,
@@ -47,7 +47,7 @@ export const authHealthQueryOptions = queryOptions({
 export const tokenDataQueryOptions = (kind: TokenKind, tokenId?: string) =>
   queryOptions({
     queryKey: authKeys.token(kind, tokenId),
-    queryFn: tokenId ? ({ signal }) => getTokenData({ path: { kind, id: tokenId }, signal }) : skipToken,
+    queryFn: tokenId ? ({ signal }) => getRedeemedLink({ path: { kind, id: tokenId }, signal }) : skipToken,
     gcTime: 0,
     meta: { persist: false },
   });
@@ -55,14 +55,14 @@ export const tokenDataQueryOptions = (kind: TokenKind, tokenId?: string) =>
 /** Never persisted: the pending link may sign in to another account than the one signed in here. */
 export const pendingMagicLinkQueryOptions = queryOptions({
   queryKey: authKeys.pendingMagicLink,
-  queryFn: ({ signal }) => getPendingMagicLink({ signal }),
+  queryFn: ({ signal }) => getHeldMagicLink({ signal }),
   meta: { persist: false, suppressGlobalErrorToast: isNotRateLimit },
 });
 
 /** The MFA route refetches this per visit and redirects when no challenge is pending, hence no toast. */
 export const pendingMfaQueryOptions = queryOptions({
   queryKey: authKeys.pendingMfa,
-  queryFn: ({ signal }) => getPendingMfa({ signal }),
+  queryFn: ({ signal }) => getMfaChallenge({ signal }),
   staleTime: Number.POSITIVE_INFINITY,
   meta: { persist: false, suppressGlobalErrorToast: true },
 });

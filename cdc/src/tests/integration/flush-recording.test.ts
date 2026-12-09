@@ -20,12 +20,12 @@ import { mockUser } from '#/modules/user/user-mocks';
 import { cdcPublicationName } from '../../constants';
 import { cdcDb } from '../../lib/db';
 import { wsClient } from '../../network/websocket-client';
-import { drainBuffers, flushHasFailed, handleDataMessage, resetBuffers } from '../../pipeline/handle-message';
+import { collectMessage, drainBuffers, flushHasFailed, resetBuffers } from '../../pipeline/handle-message';
 import { parseMessage } from '../../pipeline/parse-message';
 import { processFlush } from '../../pipeline/process-flush';
 import { generateActivityId, securityEventId } from '../../services/api-messages';
 import { replicationState } from '../../services/replication-state';
-import type { PendingEvent } from '../../types';
+import type { PendingChange } from '../../types';
 import { dmlMessage, pendingEvent } from '../factories';
 import { type AttachmentHome, seedAttachmentHome } from './pipeline-harness';
 
@@ -130,14 +130,14 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
   };
 
   const deliver = async (stream: { lsn: string; message: Pgoutput.Message }[]) => {
-    for (const { lsn, message } of stream) await handleDataMessage(lsn, message);
+    for (const { lsn, message } of stream) await collectMessage(lsn, message);
     await drainBuffers();
   };
 
   /** The row as pgoutput delivers it: snake_case columns. */
   const storedRow = async (id: string) => (await cdcDb.execute<Record<string, unknown>>(sql`SELECT * FROM attachments WHERE id = ${id}`)).rows[0];
 
-  const eventFor = async (tag: 'insert' | 'update', id: string, lsn: string, oldRow?: Record<string, unknown>): Promise<PendingEvent> => {
+  const eventFor = async (tag: 'insert' | 'update', id: string, lsn: string, oldRow?: Record<string, unknown>): Promise<PendingChange> => {
     const result = parseMessage(dmlMessage(tag, 'attachments', await storedRow(id), oldRow));
     if (!result) throw new Error(`The parser dropped the ${tag} of ${id}`);
     // The transaction buffer stamps an activity with its transaction's commit time: the same on every delivery.
@@ -424,7 +424,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
   it('hands rows that are no product to the API one at a time, in commit order', async () => {
     const [firstTenant, secondTenant] = [nanoidTenant(), nanoidTenant()];
     for (const id of [firstTenant, secondTenant]) await cdcDb.execute(sql`INSERT INTO tenants (id, name) VALUES (${id}, ${`order-${id}`})`);
-    const tenantEvent = async (tag: 'insert' | 'update', id: string): Promise<PendingEvent> => {
+    const tenantEvent = async (tag: 'insert' | 'update', id: string): Promise<PendingChange> => {
       const row = (await cdcDb.execute<Record<string, unknown>>(sql`SELECT * FROM tenants WHERE id = ${id}`)).rows[0];
       // An update without a changed column is no event: the old row carries another name.
       const result = parseMessage(dmlMessage(tag, 'tenants', row, tag === 'update' ? { ...row, name: 'before' } : undefined));
@@ -487,7 +487,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     const id = await insertAttachment();
     const template = await eventFor('insert', id, nextLsn());
     // 2,500 events of one row: more than one chunk of activity rows, one row to stamp.
-    const events: PendingEvent[] = Array.from({ length: 2500 }, () =>
+    const events: PendingChange[] = Array.from({ length: 2500 }, () =>
       pendingEvent(nextLsn(), { ...template.result, activity: { ...template.result.activity }, rowData: { ...template.result.rowData } }),
     );
     const before = await counts();

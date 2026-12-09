@@ -1,7 +1,7 @@
 import type { AnyValue, Attributes } from '@opentelemetry/api';
 import type { ReadableSpan, SpanProcessor } from '@opentelemetry/sdk-trace';
 import { isFailedQueryMessage, redactedFailedQuery, replaceInStack } from '../failed-query.ts';
-import { scrubText, scrubUrl } from '../scrub-url.ts';
+import { redactText, redactUrl } from '../redact-url.ts';
 
 function isStringArray(value: AnyValue): value is (string | null | undefined)[] {
   return Array.isArray(value) && value.some((item: unknown) => typeof item === 'string');
@@ -11,23 +11,23 @@ function isStringArray(value: AnyValue): value is (string | null | undefined)[] 
 const ipAttributes = ['client.address', 'network.peer.address', 'network.peer.port', 'http.client_ip', 'net.peer.ip', 'net.sock.peer.addr'];
 
 /** A failed query's whole message is replaced: its values may span any number of lines. */
-function scrubMessage(message: string): string {
-  return isFailedQueryMessage(message) ? redactedFailedQuery : scrubText(message);
+function redactMessage(message: string): string {
+  return isFailedQueryMessage(message) ? redactedFailedQuery : redactText(message);
 }
 
-function scrubAttributes(attributes: Attributes): void {
+function redactAttributes(attributes: Attributes): void {
   for (const [key, value] of Object.entries(attributes)) {
-    if (typeof value === 'string') attributes[key] = scrubText(value);
+    if (typeof value === 'string') attributes[key] = redactText(value);
     else if (value !== undefined && isStringArray(value)) {
-      attributes[key] = value.map((item) => (typeof item === 'string' ? scrubText(item) : item));
+      attributes[key] = value.map((item) => (typeof item === 'string' ? redactText(item) : item));
     }
   }
 }
 
-function scrubException(attributes: Attributes): void {
+function redactException(attributes: Attributes): void {
   const message = attributes['exception.message'];
   if (typeof message !== 'string') return;
-  const scrubbed = scrubMessage(message);
+  const scrubbed = redactMessage(message);
   attributes['exception.message'] = scrubbed;
   const stack = attributes['exception.stacktrace'];
   if (typeof stack === 'string') attributes['exception.stacktrace'] = replaceInStack(stack, message, scrubbed);
@@ -41,16 +41,16 @@ export function createRedactingSpanProcessor(): SpanProcessor {
   return {
     onStart(): void {},
     onEnd(span: ReadableSpan): void {
-      const name = scrubUrl(span.name);
+      const name = redactUrl(span.name);
       if (name !== span.name) Object.assign(span, { name });
       for (const key of ipAttributes) delete span.attributes[key];
-      scrubAttributes(span.attributes);
+      redactAttributes(span.attributes);
       for (const event of span.events) {
         if (!event.attributes) continue;
-        scrubException(event.attributes);
-        scrubAttributes(event.attributes);
+        redactException(event.attributes);
+        redactAttributes(event.attributes);
       }
-      if (span.status.message) span.status.message = scrubMessage(span.status.message);
+      if (span.status.message) span.status.message = redactMessage(span.status.message);
     },
     async forceFlush(): Promise<void> {},
     async shutdown(): Promise<void> {},

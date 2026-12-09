@@ -14,7 +14,7 @@ vi.mock('shared', () => {
 // Lens engine mock: the release is at schema v1 with a single attachment rename name → title.
 vi.mock('shared/schema-evolution', () => ({
   currentSchemaVersion: 1,
-  migrateCachedEntity: vi.fn(async (_entityType: string, entity: Record<string, unknown>) => {
+  migrateCachedRow: vi.fn(async (_entityType: string, entity: Record<string, unknown>) => {
     if ('name' in entity) {
       const { name, ...rest } = entity;
       return { ...rest, title: name };
@@ -42,7 +42,7 @@ vi.stubGlobal('sessionStorage', {
 const { persister } = await import('~/query/persister');
 const { bindLocalUserDb, getLocalUserDb, sweepLocalUserDbs } = await import('~/query/local-user-db');
 const { isReleaseStale, resetReleaseStale } = await import('~/query/schema-version-guard');
-const { migrateCachedEntity } = await import('shared/schema-evolution');
+const { migrateCachedRow } = await import('shared/schema-evolution');
 
 const queuedMutation = (variables: Record<string, unknown>) => ({
   mutationKey: ['attachment', 'update'] as unknown[],
@@ -104,9 +104,9 @@ describe('persister lens boot migration', () => {
     // The pointer advanced on disk: a second restore runs no migration.
     const meta = await getLocalUserDb()!.meta.get('rq');
     expect(meta!.schemaVersion).toBe(1);
-    vi.mocked(migrateCachedEntity).mockClear();
+    vi.mocked(migrateCachedRow).mockClear();
     await persister.restoreClient();
-    expect(migrateCachedEntity).not.toHaveBeenCalled();
+    expect(migrateCachedRow).not.toHaveBeenCalled();
   });
 
   it('leaves a store a newer release migrated as it is: restores nothing from it and never writes to it', async () => {

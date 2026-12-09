@@ -1,7 +1,7 @@
 import type { z } from '@hono/zod-openapi';
 import { eq, type SQL } from 'drizzle-orm';
 import type { OrgContext } from '#/core/context';
-import { tenantRead } from '#/db/tenant-context';
+import { tenantRead } from '#/db/tenant-transaction';
 import { withActorRefs } from '#/modules/actors/actor-refs';
 import { bundlesTable } from '#/modules/bundle/bundle-db';
 import { findBundlesPaginated } from '#/modules/bundle/bundle-queries';

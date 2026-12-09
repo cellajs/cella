@@ -7,7 +7,7 @@ import { env } from '#/env';
 import { ltiClaims, ltiNrps } from '#/lib/lti-vocabulary';
 import { loadArchivedChannelIds } from '#/middlewares/guard/archived-channels-cache';
 import { spendHandoffToken } from '#/modules/auth/core';
-import { linkContext, ltiTabClosure } from '#/modules/lti-platform/helpers/context-channel';
+import { linkContext, ltiTabRefusal } from '#/modules/lti-platform/helpers/context-channel';
 import { signLtiIdToken } from '#/modules/lti-platform/helpers/id-token';
 import { launchCustom, launchNamesRoleService, launchOrigins, launchTargetLinkUri } from '#/modules/lti-platform/helpers/launch-message';
 import { ltiLaunchRoles } from '#/modules/lti-platform/helpers/lti-roles';
@@ -94,7 +94,7 @@ const requireLaunchAllowed = async ({ personId, target }: { personId: string; ta
   const { resourceLink } = target;
   const { tenantId, organizationId } = resourceLink;
   const archivedChannelIds = await loadArchivedChannelIds(dbCtx, { tenantId, organizationId });
-  const closure = ltiTabClosure({ ...target, link: resourceLink, archivedChannelIds });
+  const closure = ltiTabRefusal({ ...target, link: resourceLink, archivedChannelIds });
   if (closure === 'lti_installation_not_active') throw new LaunchError('unauthorized_client', 'the installation is not active');
   if (closure) throw new LaunchError('access_denied', `the tab does not open: ${closure}`);
 

@@ -19,7 +19,7 @@ const asInserted = (row: RowToCheck, actorId: string | undefined): RowToCheck =>
 
 /**
  * Create check with no fallback to a channel above: `rowToCheck` and `rowToCheckFrom` refuse an omitted ancestor id.
- * `resolvePlacement` calls it after answering 404 to a caller who cannot read the home channel.
+ * `resolveRowHome` calls it after answering 404 to a caller who cannot read the home channel.
  * @param host - For a bound row, its host loaded by the caller (`findBoundHosts`); without it the create is refused.
  * @throws AppError 403 `forbidden` when the placement denies the create.
  * @throws AppError 403 `channel_archived` when the channel the new row would be homed in, or one above it, is archived.

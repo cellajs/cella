@@ -1,8 +1,8 @@
 import { z } from '@hono/zod-openapi';
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { publicGuard } from '#/middlewares/guard';
-import { isNoBot } from '#/middlewares/is-no-bot';
 import { magicLinkLimiter, recognizedMagicLinkLimiter, spamLimiter, tokenLimiter } from '#/middlewares/rate-limiter/limiters';
+import { requireNoBot } from '#/middlewares/require-no-bot';
 import { magicLinkBodySchema } from '#/modules/auth/flows/magic/magic-schema';
 import { locationSchema } from '#/schemas';
 
@@ -13,7 +13,7 @@ export const authMagicLinkRoutes = createXRoutes(['auth', 'cella'], {
     xEnabledBy: { strategy: 'magic' },
     xGuard: [publicGuard],
     xRateLimiter: [magicLinkLimiter, recognizedMagicLinkLimiter, spamLimiter],
-    middleware: isNoBot,
+    middleware: requireNoBot,
     summary: 'Send magic link',
     description:
       "Sends a magic link sign-in email to the specified address. Returns 204 whether or not the address has an account. An account whose organization requires its institution's sign-in gets a mail pointing there; only a browser that signed in to that account gets 403 `sso_required` instead.",
@@ -26,7 +26,7 @@ export const authMagicLinkRoutes = createXRoutes(['auth', 'cella'], {
       ...errors(403),
     },
   }),
-  getPendingMagicLink: xRoute({
+  getHeldMagicLink: xRoute({
     method: 'get',
     path: '/pending-magic-link',
     xEnabledBy: { strategy: 'magic' },

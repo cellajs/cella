@@ -91,9 +91,9 @@ interface MailWithinCapsOpts extends Omit<MailInvitationsOpts, 'ids'> {
  */
 export async function mailWithinCaps(ctx: DbContext & InvitationMailsContext, { invitations, taken, ...opts }: MailWithinCapsOpts) {
   const take = taken ?? (await takeInvitationMails(ctx, { mailNow: invitations.map(({ email }) => email) }));
-  const { emails, heldBack } = take;
+  const { emails, mailedInLastDay } = take;
 
-  const toMail = invitations.filter(({ email }) => !heldBack.has(email));
+  const toMail = invitations.filter(({ email }) => !mailedInLastDay.has(email));
   const mailed = await mailInvitations(ctx, { ...opts, ids: toMail.map(({ id }) => id) });
   const mailedEmails = new Set(mailed.map(({ email }) => email));
   await refundInvitationMails(

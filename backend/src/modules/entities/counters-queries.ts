@@ -96,7 +96,7 @@ const channelCounterSelects = (): string[] => {
       GROUP BY t.organization_id
     `);
 
-    const homeExpr = hierarchy.deepestAncestorSql(entityType, 't');
+    const homeExpr = hierarchy.homeIdSql(entityType, 't');
     if (!homeExpr) continue;
     // Home node only, with no fan-out to ancestors.
     selects.push(`
@@ -121,7 +121,7 @@ const channelCounterSelects = (): string[] => {
 
   // A channel below the organization counts at its deepest ancestor too, like a product row in CDC.
   for (const channelType of hierarchy.channelTypes.filter((type) => type !== 'organization')) {
-    const homeExpr = hierarchy.deepestAncestorSql(channelType, 't');
+    const homeExpr = hierarchy.homeIdSql(channelType, 't');
     if (!homeExpr) continue;
     selects.push(`
       SELECT ${homeExpr}, jsonb_build_object('e:c:h:${channelType}', COUNT(*)::int), NOW()
@@ -157,7 +157,7 @@ export const computeChannelCounters = async (ctx: DbContext): Promise<Map<string
  * Run it in one transaction: no reader outside it sees the counts at zero.
  * @returns How many channels have a counter row afterwards.
  */
-export const recalculateCounters = async (ctx: DbContext) => {
+export const recountChannelCounters = async (ctx: DbContext) => {
   const { db } = ctx.var;
   // Zero every plain count first: the selects below write only the counts the tables give a row for.
   await db.execute(
@@ -177,7 +177,7 @@ export const recalculateCounters = async (ctx: DbContext) => {
  * Recounts each product's view count from `seen_by`: its unique users within `appConfig.retention.activityDays`.
  * @returns How many products have a view count afterwards.
  */
-export const recalculateViewCounts = async (ctx: DbContext) => {
+export const recountViewCounts = async (ctx: DbContext) => {
   const { db } = ctx.var;
   await db.delete(productCountersTable);
   await db.execute(

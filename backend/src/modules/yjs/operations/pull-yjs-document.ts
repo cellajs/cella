@@ -2,7 +2,7 @@ import type { ProductEntityType } from 'shared';
 import * as Y from 'yjs';
 import type { OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { tenantContext } from '#/db/tenant-context';
+import { tenantWrite } from '#/db/tenant-transaction';
 import { mergeLog } from '#/modules/yjs/helpers/yjs-state';
 import { authorizeYjsEditor } from '#/modules/yjs/operations/authorize-yjs-editor';
 import { seedYjsDocument } from '#/modules/yjs/operations/seed-yjs-document';
@@ -46,7 +46,7 @@ export async function pullYjsDocumentOp(ctx: OrgContext, { entityType, entityId,
     throw new AppError(400, 'invalid_request', 'warn', { entityType, meta: { reason: 'The state vector does not decode' } });
   }
 
-  const document = await tenantContext(ctx, async (txCtx) => {
+  const document = await tenantWrite(ctx, async (txCtx) => {
     const found = await findYjsDocument(txCtx, { doc });
     if (found) return found;
     // BlockNote loads on the first seed only.

@@ -1,5 +1,5 @@
 {
-  "name": "yjs-worker",
+  "name": "yjs-relay",
   "version": "0.0.1",
   "description": "Yjs WebSocket relay for collaborative editing and document persistence",
   "type": "module",
@@ -10,7 +10,7 @@
     "node": "26.x"
   },
   "scripts": {
-    "dev": "cross-env NODE_ENV=development tsx --no-experimental-webstorage --watch src/yjs-worker.ts",
+    "dev": "cross-env NODE_ENV=development tsx --no-experimental-webstorage --watch src/main.ts",
     "build": "cross-env NODE_ENV=production rolldown -c",
     "ts": "tsgo --pretty",
     "tsperf": "tsgo --noEmit --incremental false --extendedDiagnostics",

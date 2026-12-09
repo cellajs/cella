@@ -1,17 +1,17 @@
-import type { YjsDocScope } from 'shared';
+import type { YjsDocRef } from 'shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { yjsFinishDelayMs } from '../constants';
 import { deferred, flushMicrotasks, mockScope, mockWebSocket, storageMock } from './helpers';
 
 vi.mock('../data/storage', () => storageMock());
-vi.mock('../sync/compaction', () => ({ compactDocument: vi.fn().mockResolvedValue('ok') }));
+vi.mock('../collab/compaction', () => ({ compactDocument: vi.fn().mockResolvedValue('ok') }));
 
-const { materializeOrphanedLogs, startPeriodicSweep } = await import('../sync/sweep');
-const { findStaleDocuments, retireDocument } = await import('../data/storage');
-const { compactDocument } = await import('../sync/compaction');
-const { getCollab, joinCollab, withDocumentLock } = await import('../sync/session-manager');
+const { materializeOrphanedLogs, startPeriodicSweep } = await import('../collab/sweep');
+const { findOrphanedLogs, retireDocument } = await import('../data/storage');
+const { compactDocument } = await import('../collab/compaction');
+const { getCollab, joinCollab, withDocumentLock } = await import('../collab/session-manager');
 
-const staleRow = (overrides: Partial<YjsDocScope> = {}): YjsDocScope => ({
+const staleRow = (overrides: Partial<YjsDocRef> = {}): YjsDocRef => ({
   entityType: 'attachment',
   entityId: 'entity-1',
   tenantId: 'tenant-1',
@@ -25,7 +25,7 @@ beforeEach(() => {
 
 describe('materializeOrphanedLogs', () => {
   it('must not delete the document rows it writes: every unwritten log goes through the shared routine, and the rows stay', async () => {
-    vi.mocked(findStaleDocuments).mockResolvedValueOnce([staleRow(), staleRow({ entityId: 'entity-2', organizationId: 'org-2' })]);
+    vi.mocked(findOrphanedLogs).mockResolvedValueOnce([staleRow(), staleRow({ entityId: 'entity-2', organizationId: 'org-2' })]);
 
     await materializeOrphanedLogs();
 
@@ -38,14 +38,14 @@ describe('materializeOrphanedLogs', () => {
   });
 
   it('deletes the rows of a document whose entity is gone', async () => {
-    vi.mocked(findStaleDocuments).mockResolvedValueOnce([staleRow()]);
+    vi.mocked(findOrphanedLogs).mockResolvedValueOnce([staleRow()]);
     vi.mocked(compactDocument).mockResolvedValueOnce('gone');
     await materializeOrphanedLogs();
     expect(retireDocument).toHaveBeenCalledWith(staleRow());
   });
 
   it('keeps the log when it was not written or compaction throws', async () => {
-    vi.mocked(findStaleDocuments).mockResolvedValueOnce([staleRow(), staleRow({ entityId: 'entity-2' })]);
+    vi.mocked(findOrphanedLogs).mockResolvedValueOnce([staleRow(), staleRow({ entityId: 'entity-2' })]);
     vi.mocked(compactDocument).mockResolvedValueOnce('retry').mockRejectedValueOnce(new Error('db down'));
     await materializeOrphanedLogs();
     expect(retireDocument).not.toHaveBeenCalled();
@@ -54,7 +54,7 @@ describe('materializeOrphanedLogs', () => {
   it('skips a document that has a live session in this process', async () => {
     const live = mockScope({ entityId: 'entity-live' });
     joinCollab(live, mockWebSocket() as never);
-    vi.mocked(findStaleDocuments).mockResolvedValueOnce([staleRow({ entityId: 'entity-live' })]);
+    vi.mocked(findOrphanedLogs).mockResolvedValueOnce([staleRow({ entityId: 'entity-live' })]);
     await materializeOrphanedLogs();
     expect(compactDocument).not.toHaveBeenCalled();
     expect(retireDocument).not.toHaveBeenCalled();
@@ -62,7 +62,7 @@ describe('materializeOrphanedLogs', () => {
 
   it('a socket that joins while the sweep writes keeps the session, and its handshake waits for the write', async () => {
     const doc = staleRow({ entityId: 'entity-joining' });
-    vi.mocked(findStaleDocuments).mockResolvedValueOnce([doc]);
+    vi.mocked(findOrphanedLogs).mockResolvedValueOnce([doc]);
     const compaction = deferred();
     vi.mocked(compactDocument).mockImplementationOnce(async () => {
       await compaction.promise;
@@ -90,7 +90,7 @@ describe('materializeOrphanedLogs', () => {
   });
 
   it('a listing failure is logged and the sweep returns', async () => {
-    vi.mocked(findStaleDocuments).mockRejectedValueOnce(new Error('db down'));
+    vi.mocked(findOrphanedLogs).mockRejectedValueOnce(new Error('db down'));
     await expect(materializeOrphanedLogs()).resolves.toBeUndefined();
     expect(compactDocument).not.toHaveBeenCalled();
   });
@@ -104,17 +104,17 @@ describe('the periodic sweep', () => {
   it('sweeps every yjsFinishDelayMs while the relay stays up, so rows posted over HTTP are written without a restart (D15)', async () => {
     vi.useFakeTimers();
     const doc = staleRow({ entityId: 'entity-posted' });
-    vi.mocked(findStaleDocuments).mockResolvedValueOnce([]).mockResolvedValueOnce([doc]);
+    vi.mocked(findOrphanedLogs).mockResolvedValueOnce([]).mockResolvedValueOnce([doc]);
     const stop = startPeriodicSweep();
     try {
       await vi.advanceTimersByTimeAsync(yjsFinishDelayMs);
-      expect(findStaleDocuments).toHaveBeenCalledTimes(1);
+      expect(findOrphanedLogs).toHaveBeenCalledTimes(1);
       expect(compactDocument).not.toHaveBeenCalled();
 
       // The rows posted since are listed once they are older than the grace, at the next run.
       await vi.advanceTimersByTimeAsync(yjsFinishDelayMs);
-      expect(findStaleDocuments).toHaveBeenCalledTimes(2);
-      expect(findStaleDocuments).toHaveBeenLastCalledWith(yjsFinishDelayMs);
+      expect(findOrphanedLogs).toHaveBeenCalledTimes(2);
+      expect(findOrphanedLogs).toHaveBeenLastCalledWith(yjsFinishDelayMs);
       expect(compactDocument).toHaveBeenCalledWith(doc, null, expect.anything());
     } finally {
       stop();
@@ -122,12 +122,12 @@ describe('the periodic sweep', () => {
 
     // Stopped, as at shutdown: no run comes due.
     await vi.advanceTimersByTimeAsync(3 * yjsFinishDelayMs);
-    expect(findStaleDocuments).toHaveBeenCalledTimes(2);
+    expect(findOrphanedLogs).toHaveBeenCalledTimes(2);
   });
 
   it('must not run two sweeps at once: a run that comes due while one runs joins it', async () => {
     const listing = deferred();
-    vi.mocked(findStaleDocuments).mockImplementationOnce(async () => {
+    vi.mocked(findOrphanedLogs).mockImplementationOnce(async () => {
       await listing.promise;
       return [staleRow({ entityId: 'entity-once' })];
     });
@@ -137,21 +137,21 @@ describe('the periodic sweep', () => {
     expect(second).toBe(first);
     listing.release();
     await first;
-    expect(findStaleDocuments).toHaveBeenCalledTimes(1);
+    expect(findOrphanedLogs).toHaveBeenCalledTimes(1);
     expect(compactDocument).toHaveBeenCalledTimes(1);
 
     // Positive control: once the first run ended, the next run lists again.
     await materializeOrphanedLogs();
-    expect(findStaleDocuments).toHaveBeenCalledTimes(2);
+    expect(findOrphanedLogs).toHaveBeenCalledTimes(2);
   });
 
   it('keeps sweeping after a run that failed', async () => {
     vi.useFakeTimers();
-    vi.mocked(findStaleDocuments).mockRejectedValueOnce(new Error('db down'));
+    vi.mocked(findOrphanedLogs).mockRejectedValueOnce(new Error('db down'));
     const stop = startPeriodicSweep();
     try {
       await vi.advanceTimersByTimeAsync(2 * yjsFinishDelayMs);
-      expect(findStaleDocuments).toHaveBeenCalledTimes(2);
+      expect(findOrphanedLogs).toHaveBeenCalledTimes(2);
     } finally {
       stop();
     }

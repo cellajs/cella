@@ -12,8 +12,8 @@ const userHandleString = z
   .max(86)
   .regex(/^[A-Za-z0-9_-]{1,86}$/);
 
-const passkeyKindSchema = z.enum(['authentication', 'mfa']);
-const challengeKindSchema = z.enum([...passkeyKindSchema.options, 'registration']);
+const passkeyPurposeSchema = z.enum(['authentication', 'mfa']);
+const challengePurposeSchema = z.enum([...passkeyPurposeSchema.options, 'registration']);
 
 /** A passkey as a response carries it: without its credential, counter and the portability columns an export reads. */
 export const passkeySchema = createSelectSchema(passkeysTable).omit({
@@ -70,7 +70,7 @@ export const passkeyCreateBodySchema = z.object({
   userHandle: userHandleString.optional(),
 });
 
-export const passkeyChallengeBodySchema = z.object({ kind: challengeKindSchema });
+export const passkeyChallengeBodySchema = z.object({ kind: challengePurposeSchema });
 
 /** The transports WebAuthn names (§5.8.4): a browser ignores any other. */
 export const passkeyTransportSchema = z.enum(['ble', 'cable', 'hybrid', 'internal', 'nfc', 'smart-card', 'usb']);
@@ -82,4 +82,4 @@ export const passkeyChallengeSchema = z.object({
   credentials: z.array(z.object({ id: z.string(), transports: z.array(passkeyTransportSchema).optional() })),
 });
 
-export const passkeyVerificationBodySchema = z.object({ assertion: webAuthnAssertionSchema, kind: passkeyKindSchema });
+export const passkeyVerificationBodySchema = z.object({ assertion: webAuthnAssertionSchema, kind: passkeyPurposeSchema });

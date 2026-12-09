@@ -7,7 +7,7 @@ import { publishedWhere } from '#/db/utils/draft-rows';
 import { requestOrganization, requestOrganizationWhere } from '#/db/utils/request-organization';
 import { type AccessContext, accessFrom } from '#/permissions/access';
 import { getValidProduct } from '#/permissions/get-valid-product';
-import { channelGrantsWhere, grantsWhere, listedWhere, ownDraftsAmong } from '#/permissions/read-grants';
+import { channelGrantsWhere, grantsWhere, listedWhere, ownDraftsAmongWhere } from '#/permissions/read-grants';
 import { type entityTables, getEntityTable } from '#/tables';
 
 /** A product type's table. */
@@ -49,7 +49,7 @@ export const listedProductsWhere = (ctx: ReadContext, table: ProductTable): SQL 
  * @throws AppError 500 on a route without `tenantGuard` and `orgGuard`.
  */
 export const ownDraftsWhere = (ctx: ReadContext, table: ProductTable): SQL =>
-  ownDraftsAmong(grantedProductsWhere(ctx, table), table, ctx.var.actor?.id);
+  ownDraftsAmongWhere(grantedProductsWhere(ctx, table), table, ctx.var.actor?.id);
 
 /**
  * The rows of a channel table `getValidChannel` admits; a list filters out the archived ones itself.

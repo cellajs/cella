@@ -91,7 +91,7 @@ export const useInviteMemberMutation = () =>
       return {
         results: results.flatMap((answer) => answer.results),
         outcomes: results.flatMap(({ outcomes }) => outcomes),
-        rejectedEmails: results.flatMap(({ rejectedEmails }) => rejectedEmails),
+        refusedEmails: results.flatMap(({ refusedEmails }) => refusedEmails),
         held: results.some(({ held }) => held),
         unsent,
       };

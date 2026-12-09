@@ -5,12 +5,12 @@ import { baseDb } from '#/db/db';
 import type { Federation } from '#/modules/auth/core/federations/federations';
 import { stepUpWindow } from '#/modules/auth/core/step-up/helpers/step-up';
 import { finishSignIn } from '#/modules/auth/flows/finish-sign-in';
-import type { OAuthCookiePayload } from '#/modules/auth/flows/oauth/oauth-schema';
+import type { RoundTrip } from '#/modules/auth/flows/oauth/oauth-schema';
 import { provesAddress } from '#/modules/auth/flows/sso/helpers/address-authority';
 import type { SsoClaims } from '#/modules/auth/flows/sso/helpers/federation-client';
 import { assertedInstitution, type SsoProfile, snapshotOf, transformSsoClaims } from '#/modules/auth/flows/sso/helpers/transform-sso-claims';
 import { connectSsoIdentity, touchSsoIdentity } from '#/modules/auth/flows/sso/operations/connect-sso-identity';
-import { provisionSsoUser } from '#/modules/auth/flows/sso/operations/provision-sso-user';
+import { createSsoAccount } from '#/modules/auth/flows/sso/operations/create-sso-account';
 import type { ConnectionModel } from '#/modules/connections/connections-db';
 import { findActiveSsoConnectionByClaim, findConnectionById } from '#/modules/connections/connections-queries';
 import { connectionServes } from '#/modules/tenants/tenant-serving';
@@ -28,7 +28,7 @@ const dbCtx = { var: { db: baseDb } };
 export interface SsoSignIn {
   federation: Federation;
   claims: SsoClaims;
-  payload: OAuthCookiePayload;
+  payload: RoundTrip;
 }
 
 /** A verified SSO sign-in, resolved against its connection. */
@@ -79,7 +79,7 @@ export const completeSsoSignIn = async (ctx: Context<Env>, { federation, claims,
       ? await connectSsoIdentity(ctx, facts)
       : identity
         ? await signInSsoIdentity(identity, facts)
-        : await provisionSsoUser(ctx, facts);
+        : await createSsoAccount(ctx, facts);
 
   return finishSignIn(ctx, user, federation.key, redirectPath, {
     connectionId: connection.id,

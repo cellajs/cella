@@ -31,7 +31,7 @@ describe('sendQueuedUpdates', () => {
         .filter(({ id }) => !refused.has(id))
         .map(({ id, ops }) => ({ id, name: String(ops.name) }))
         .reverse(),
-      rejectedIds: items.filter(({ id }) => refused.has(id)).map(({ id }) => id),
+      refusedIds: items.filter(({ id }) => refused.has(id)).map(({ id }) => id),
     }));
 
     const settled: { name: string; data?: Row; status?: number }[] = [];

@@ -162,6 +162,9 @@ import type {
   GetBundleData,
   GetBundleErrors,
   GetBundleResponses,
+  GetHeldMagicLinkData,
+  GetHeldMagicLinkErrors,
+  GetHeldMagicLinkResponses,
   GetLtiKeySetData,
   GetLtiKeySetErrors,
   GetLtiKeySetResponses,
@@ -171,6 +174,9 @@ import type {
   GetMeData,
   GetMeErrors,
   GetMeResponses,
+  GetMfaChallengeData,
+  GetMfaChallengeErrors,
+  GetMfaChallengeResponses,
   GetMyAuthData,
   GetMyAuthErrors,
   GetMyAuthResponses,
@@ -184,27 +190,21 @@ import type {
   GetOrganizationData,
   GetOrganizationErrors,
   GetOrganizationResponses,
-  GetPendingMagicLinkData,
-  GetPendingMagicLinkErrors,
-  GetPendingMagicLinkResponses,
-  GetPendingMfaData,
-  GetPendingMfaErrors,
-  GetPendingMfaResponses,
   GetPublicCountsData,
   GetPublicCountsErrors,
   GetPublicCountsResponses,
   GetPushVapidData,
   GetPushVapidErrors,
   GetPushVapidResponses,
+  GetRedeemedLinkData,
+  GetRedeemedLinkErrors,
+  GetRedeemedLinkResponses,
   GetSsoEntryData,
   GetSsoEntryErrors,
   GetSsoEntryResponses,
   GetStepUpData,
   GetStepUpErrors,
   GetStepUpResponses,
-  GetTokenDataData,
-  GetTokenDataErrors,
-  GetTokenDataResponses,
   GetUnseenCountsData,
   GetUnseenCountsErrors,
   GetUnseenCountsResponses,
@@ -221,9 +221,6 @@ import type {
   GithubCallbackErrors,
   GoogleCallbackData,
   GoogleCallbackErrors,
-  HandleMcpData,
-  HandleMcpErrors,
-  HandleMcpResponses,
   ImportLinkImageData,
   ImportLinkImageErrors,
   ImportLinkImageResponses,
@@ -330,6 +327,12 @@ import type {
   OpenAttachmentShareData,
   OpenAttachmentShareErrors,
   OpenAttachmentShareResponses,
+  OpenLabeledShareLinkData,
+  OpenLabeledShareLinkErrors,
+  OpenLabeledShareLinkResponses,
+  OpenShareLinkData,
+  OpenShareLinkErrors,
+  OpenShareLinkResponses,
   OpenUnsubscribeLinkData,
   OpenUnsubscribeLinkErrors,
   PresignAttachmentShareUrlsData,
@@ -338,12 +341,6 @@ import type {
   PresignAttachmentUrlsData,
   PresignAttachmentUrlsErrors,
   PresignAttachmentUrlsResponses,
-  PreviewLabeledShareLinkData,
-  PreviewLabeledShareLinkErrors,
-  PreviewLabeledShareLinkResponses,
-  PreviewShareLinkData,
-  PreviewShareLinkErrors,
-  PreviewShareLinkResponses,
   PublishOrganizationData,
   PublishOrganizationErrors,
   PublishOrganizationResponses,
@@ -356,6 +353,9 @@ import type {
   ReceiveLtiLaunchData,
   ReceiveLtiLaunchErrors,
   ReceiveLtiLaunchResponses,
+  ReceiveMcpMessageData,
+  ReceiveMcpMessageErrors,
+  ReceiveMcpMessageResponses,
   RedeemLinkTokenData,
   RedeemLinkTokenErrors,
   RedeemLinkTokenResponses,
@@ -541,20 +541,20 @@ import {
   zGetAttachmentResponse,
   zGetAuthHealthResponse,
   zGetBundleResponse,
+  zGetHeldMagicLinkResponse,
   zGetLtiKeySetResponse,
   zGetMcpProtectedResourceMetadataResponse,
   zGetMeResponse,
+  zGetMfaChallengeResponse,
   zGetMyAuthResponse,
   zGetMyStreamResponse,
   zGetNotificationPreferencesResponse,
   zGetOrganizationResponse,
-  zGetPendingMagicLinkResponse,
-  zGetPendingMfaResponse,
   zGetPublicCountsResponse,
   zGetPushVapidResponse,
+  zGetRedeemedLinkResponse,
   zGetSsoEntryResponse,
   zGetStepUpResponse,
-  zGetTokenDataResponse,
   zGetUnseenCountsResponse,
   zGetUploadTokenResponse,
   zGetUserResponse,
@@ -690,7 +690,7 @@ export const listAttachments = <ThrowOnError extends boolean = true>(
 /**
  * Get presigned URLs
  *
- * Signs download URLs for up to 50 private attachment files in one call, referenced by id + variant. Missing and denied ids come back in a uniform rejectedIds list (no 403/404 split), and the call succeeds even when every item is rejected. Public files should use the public CDN URL directly. Requires organization context.
+ * Signs download URLs for up to 50 private attachment files in one call, referenced by id + variant. Missing and denied ids come back in a uniform refusedIds list (no 403/404 split), and the call succeeds even when every item is rejected. Public files should use the public CDN URL directly. Requires organization context.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments:presign-urls** ·· [presignAttachmentUrls](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments:presign-urls) ·· _attachments · cella · product_
  *
@@ -795,7 +795,7 @@ export const batchCreateAttachments = <ThrowOnError extends boolean = true>(
 /**
  * Update attachments
  *
- * Updates up to 50 attachments in one transaction. A row the caller may not update is listed in `rejectedIds`, and a row whose ops change nothing is answered as stored. Takes no `If-Match`: send a conditional update to the single route.
+ * Updates up to 50 attachments in one transaction. A row the caller may not update is listed in `refusedIds`, and a row whose ops change nothing is answered as stored. Takes no `If-Match`: send a conditional update to the single route.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments:batch-update** ·· [batchUpdateAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments:batch-update) ·· _attachments · cella · product_
  *
@@ -961,7 +961,7 @@ export const openAttachmentShare = <ThrowOnError extends boolean = true>(
 /**
  * Get presigned URLs of a shared attachment
  *
- * Signs download URLs for up to 50 files of the attachment a share code opens: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in rejectedIds. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no public read answer the same 404, byte for byte.
+ * Signs download URLs for up to 50 files of the attachment a share code opens: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in refusedIds. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no public read answer the same 404, byte for byte.
  *
  * **POST /public/tenants/{tenantId}/attachments:presign-share-urls** ·· [presignAttachmentShareUrls](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/public/tenants/{tenantId}/attachments:presign-share-urls) ·· _attachments · cella · product_
  *
@@ -1035,16 +1035,16 @@ export const checkEmail = <ThrowOnError extends boolean = true>(
  *
  * For the MFA challenge a sign-in left in this browser: the address of the account it completes, so the MFA page can name it in any browser.
  *
- * **GET /auth/pending-mfa** ·· [getPendingMfa](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/pending-mfa) ·· _auth · cella_
+ * **GET /auth/pending-mfa** ·· [getMfaChallenge](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/pending-mfa) ·· _auth · cella_
  *
- * @param {getPendingMfaData} options
+ * @param {getMfaChallengeData} options
  * @returns Possible status codes: 200, 400, 401, 429
  */
-export const getPendingMfa = <ThrowOnError extends boolean = true>(
-  options?: Options<GetPendingMfaData, ThrowOnError>,
-): RequestResult<GetPendingMfaResponses, GetPendingMfaErrors, ThrowOnError, 'data'> =>
-  (options?.client ?? client).get<GetPendingMfaResponses, GetPendingMfaErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zGetPendingMfaResponse.parseAsync(data),
+export const getMfaChallenge = <ThrowOnError extends boolean = true>(
+  options?: Options<GetMfaChallengeData, ThrowOnError>,
+): RequestResult<GetMfaChallengeResponses, GetMfaChallengeErrors, ThrowOnError, 'data'> =>
+  (options?.client ?? client).get<GetMfaChallengeResponses, GetMfaChallengeErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zGetMfaChallengeResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/auth/pending-mfa',
     ...options,
@@ -1097,18 +1097,18 @@ export const redeemLinkToken = <ThrowOnError extends boolean = true>(
  *
  * Gets basic data of the token held in the single-use token session: its address, the sender of an invitation and, for a membership invitation, what it grants. It answers only while the session is valid.
  *
- * **GET /auth/token/{kind}/{id}** ·· [getTokenData](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/token/{kind}/{id}) ·· _auth · cella_
+ * **GET /auth/token/{kind}/{id}** ·· [getRedeemedLink](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/token/{kind}/{id}) ·· _auth · cella_
  *
- * @param {getTokenDataData} options
+ * @param {getRedeemedLinkData} options
  * @param {enum} options.path.kind - `enum`
  * @param {string} options.path.id - `string`
  * @returns Possible status codes: 200, 400, 401, 429
  */
-export const getTokenData = <ThrowOnError extends boolean = true>(
-  options: Options<GetTokenDataData, ThrowOnError>,
-): RequestResult<GetTokenDataResponses, GetTokenDataErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).get<GetTokenDataResponses, GetTokenDataErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zGetTokenDataResponse.parseAsync(data),
+export const getRedeemedLink = <ThrowOnError extends boolean = true>(
+  options: Options<GetRedeemedLinkData, ThrowOnError>,
+): RequestResult<GetRedeemedLinkResponses, GetRedeemedLinkErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).get<GetRedeemedLinkResponses, GetRedeemedLinkErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zGetRedeemedLinkResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/auth/token/{kind}/{id}',
     ...options,
@@ -1343,16 +1343,16 @@ export const sendMagicLink = <ThrowOnError extends boolean = true>(
  *
  * For a magic link opened in a browser that did not request it: the address it signs in, so the holder can recognize the account before confirming.
  *
- * **GET /auth/pending-magic-link** ·· [getPendingMagicLink](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/pending-magic-link) ·· _auth · cella_
+ * **GET /auth/pending-magic-link** ·· [getHeldMagicLink](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/pending-magic-link) ·· _auth · cella_
  *
- * @param {getPendingMagicLinkData} options
+ * @param {getHeldMagicLinkData} options
  * @returns Possible status codes: 200, 400, 401, 429
  */
-export const getPendingMagicLink = <ThrowOnError extends boolean = true>(
-  options?: Options<GetPendingMagicLinkData, ThrowOnError>,
-): RequestResult<GetPendingMagicLinkResponses, GetPendingMagicLinkErrors, ThrowOnError, 'data'> =>
-  (options?.client ?? client).get<GetPendingMagicLinkResponses, GetPendingMagicLinkErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zGetPendingMagicLinkResponse.parseAsync(data),
+export const getHeldMagicLink = <ThrowOnError extends boolean = true>(
+  options?: Options<GetHeldMagicLinkData, ThrowOnError>,
+): RequestResult<GetHeldMagicLinkResponses, GetHeldMagicLinkErrors, ThrowOnError, 'data'> =>
+  (options?.client ?? client).get<GetHeldMagicLinkResponses, GetHeldMagicLinkErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zGetHeldMagicLinkResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/auth/pending-magic-link',
     ...options,
@@ -2043,7 +2043,7 @@ export const getStepUp = <ThrowOnError extends boolean = true>(
  * **POST /auth/step-up** ·· [stepUp](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/step-up) ·· _auth · cella_
  *
  * @param {stepUpData} options
- * @param {object=} options.body.passkeyData - `object` (optional)
+ * @param {object=} options.body.passkeyAssertion - `object` (optional)
  * @param {string=} options.body.totpCode - `string` (optional)
  * @param {string=} options.body.emailCode - `string` (optional)
  * @returns Possible status codes: 204, 400, 401, 403, 404, 413, 415, 429
@@ -2547,16 +2547,16 @@ export const importLinkImage = <ThrowOnError extends boolean = true>(
  *
  * Serves the link preview of the one row that holds a 12-character share code, from its visitor view, which sends a browser on to the app page of the share.
  *
- * **GET /links/{code}** ·· [previewShareLink](https://www.cellajs.com/docs/operations?operationTag=links#tag/links/GET/links/{code}) ·· _links · cella_
+ * **GET /links/{code}** ·· [openShareLink](https://www.cellajs.com/docs/operations?operationTag=links#tag/links/GET/links/{code}) ·· _links · cella_
  *
- * @param {previewShareLinkData} options
+ * @param {openShareLinkData} options
  * @param {string} options.path.code - `string`
  * @returns Possible status codes: 200, 400, 404, 429
  */
-export const previewShareLink = <ThrowOnError extends boolean = true>(
-  options: Options<PreviewShareLinkData, ThrowOnError>,
-): RequestResult<PreviewShareLinkResponses, PreviewShareLinkErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).get<PreviewShareLinkResponses, PreviewShareLinkErrors, ThrowOnError, 'data'>({
+export const openShareLink = <ThrowOnError extends boolean = true>(
+  options: Options<OpenShareLinkData, ThrowOnError>,
+): RequestResult<OpenShareLinkResponses, OpenShareLinkErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).get<OpenShareLinkResponses, OpenShareLinkErrors, ThrowOnError, 'data'>({
     responseStyle: 'data',
     url: '/links/{code}',
     ...options,
@@ -2567,17 +2567,17 @@ export const previewShareLink = <ThrowOnError extends boolean = true>(
  *
  * Serves the link preview of a share as `/{code}` does. The key is a label, the row's type letter and number such as `a7`: it must name the shared row, and it opens nothing.
  *
- * **GET /links/{code}/{key}** ·· [previewLabeledShareLink](https://www.cellajs.com/docs/operations?operationTag=links#tag/links/GET/links/{code}/{key}) ·· _links · cella_
+ * **GET /links/{code}/{key}** ·· [openLabeledShareLink](https://www.cellajs.com/docs/operations?operationTag=links#tag/links/GET/links/{code}/{key}) ·· _links · cella_
  *
- * @param {previewLabeledShareLinkData} options
+ * @param {openLabeledShareLinkData} options
  * @param {string} options.path.code - `string`
  * @param {string} options.path.key - `string`
  * @returns Possible status codes: 200, 400, 404, 429
  */
-export const previewLabeledShareLink = <ThrowOnError extends boolean = true>(
-  options: Options<PreviewLabeledShareLinkData, ThrowOnError>,
-): RequestResult<PreviewLabeledShareLinkResponses, PreviewLabeledShareLinkErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).get<PreviewLabeledShareLinkResponses, PreviewLabeledShareLinkErrors, ThrowOnError, 'data'>({
+export const openLabeledShareLink = <ThrowOnError extends boolean = true>(
+  options: Options<OpenLabeledShareLinkData, ThrowOnError>,
+): RequestResult<OpenLabeledShareLinkResponses, OpenLabeledShareLinkErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).get<OpenLabeledShareLinkResponses, OpenLabeledShareLinkErrors, ThrowOnError, 'data'>({
     responseStyle: 'data',
     url: '/links/{code}/{key}',
     ...options,
@@ -2975,17 +2975,17 @@ export const getMcpProtectedResourceMetadata = <ThrowOnError extends boolean = t
  *
  * Model Context Protocol (JSON-RPC 2.0 over Streamable HTTP) endpoint, for the revisions that open with initialize. Requires an access token from the authorization server; exposes the MCP tools that modules registered (initialize, tools/list, tools/call). A missing token answers 401 with a WWW-Authenticate challenge naming where to find the authorization server metadata, and an invalid token or an API key adds invalid_token. A call outside the token scopes answers 403 with a WWW-Authenticate challenge naming the scope to step up to; in a batch it gets its own insufficient_scope error, the other calls keep their results, and the 200 carries the challenge. A browser Origin other than the app answers 403, and an MCP-Protocol-Version this server does not implement answers 400. GET and DELETE answer 405: the endpoint opens no stream and holds no session.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/mcp** ·· [handleMcp](https://www.cellajs.com/docs/operations?operationTag=mcp#tag/mcp/POST/tenants/{tenantId}/organizations/{organizationId}/mcp) ·· _mcp · cella_
+ * **POST /tenants/{tenantId}/organizations/{organizationId}/mcp** ·· [receiveMcpMessage](https://www.cellajs.com/docs/operations?operationTag=mcp#tag/mcp/POST/tenants/{tenantId}/organizations/{organizationId}/mcp) ·· _mcp · cella_
  *
- * @param {handleMcpData} options
+ * @param {receiveMcpMessageData} options
  * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @returns Possible status codes: 200, 202, 400, 401, 403, 404, 413, 415, 429
  */
-export const handleMcp = <ThrowOnError extends boolean = true>(
-  options: Options<HandleMcpData, ThrowOnError>,
-): RequestResult<HandleMcpResponses, HandleMcpErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).post<HandleMcpResponses, HandleMcpErrors, ThrowOnError, 'data'>({
+export const receiveMcpMessage = <ThrowOnError extends boolean = true>(
+  options: Options<ReceiveMcpMessageData, ThrowOnError>,
+): RequestResult<ReceiveMcpMessageResponses, ReceiveMcpMessageErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<ReceiveMcpMessageResponses, ReceiveMcpMessageErrors, ThrowOnError, 'data'>({
     responseStyle: 'data',
     url: '/tenants/{tenantId}/organizations/{organizationId}/mcp',
     ...options,
@@ -3273,7 +3273,7 @@ export const getApiProtectedResourceMetadata = <ThrowOnError extends boolean = t
 /**
  * Invite members
  *
- * Invites addresses to a channel entity such as an organization and says per address what happened: a new invitation, the earlier one sent again at the role this invite names, with the caller as its sender, an organization member added at once, or a declined invitation or a member left out. An invitation the channel holds at a role the caller may not hand out is not sent again: its address comes back in `rejectedEmails`. A declined invitation keeps its address from being invited again until the sweep removes it, `retention.declinedInvitationHoldDays` after the decline. A tenant mails an address at most once a day: an address it mailed within the day gets no mail and no new link, and the link it holds keeps working. Past the tenant's daily invitation mails (`invitationEmailsPerDay`) the request answers 429 and changes nothing. A created membership carries muted, hidden and display order only when it is the caller's own.
+ * Invites addresses to a channel entity such as an organization and says per address what happened: a new invitation, the earlier one sent again at the role this invite names, with the caller as its sender, an organization member added at once, or a declined invitation or a member left out. An invitation the channel holds at a role the caller may not hand out is not sent again: its address comes back in `refusedEmails`. A declined invitation keeps its address from being invited again until the sweep removes it, `retention.declinedInvitationHoldDays` after the decline. A tenant mails an address at most once a day: an address it mailed within the day gets no mail and no new link, and the link it holds keeps working. Past the tenant's daily invitation mails (`invitationEmailsPerDay`) the request answers 429 and changes nothing. A created membership carries muted, hidden and display order only when it is the caller's own.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/members:invite** ·· [inviteMembers](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/POST/tenants/{tenantId}/organizations/{organizationId}/members:invite) ·· _memberships · cella_
  *
@@ -3332,7 +3332,7 @@ export const checkMemberInvite = <ThrowOnError extends boolean = true>(
 /**
  * Remove members
  *
- * Deletes the memberships of one or more members of a channel entity, named by their user IDs; the users themselves stay. An ID without a membership in the channel comes back in `rejectedIds`.
+ * Deletes the memberships of one or more members of a channel entity, named by their user IDs; the users themselves stay. An ID without a membership in the channel comes back in `refusedIds`.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/members:batch-delete** ·· [batchDeleteMembers](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/POST/tenants/{tenantId}/organizations/{organizationId}/members:batch-delete) ·· _memberships · cella_
  *
@@ -3976,7 +3976,7 @@ export const createRequest = <ThrowOnError extends boolean = true>(
 /**
  * Delete requests
  *
- * Deletes one or more requests from the system by their IDs. An ID that names no request comes back in `rejectedIds`.
+ * Deletes one or more requests from the system by their IDs. An ID that names no request comes back in `refusedIds`.
  *
  * **POST /requests:batch-delete** ·· [batchDeleteRequests](https://www.cellajs.com/docs/operations?operationTag=requests#tag/requests/POST/requests:batch-delete) ·· _requests · cella_
  *
@@ -4255,7 +4255,7 @@ export const countSystemInvitations = <ThrowOnError extends boolean = true>(
 /**
  * Delete users
  *
- * Deletes one or more users from the system based on a list of IDs. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. An ID that names no user, the caller's own account or another system admin's comes back in `rejectedIds`, and that account stays.
+ * Deletes one or more users from the system based on a list of IDs. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. An ID that names no user, the caller's own account or another system admin's comes back in `refusedIds`, and that account stays.
  *
  * **POST /users:batch-delete** ·· [batchDeleteUsers](https://www.cellajs.com/docs/operations?operationTag=system#tag/system/POST/users:batch-delete) ·· _system · cella_
  *
@@ -4725,7 +4725,7 @@ export const pullYjsDocument = <ThrowOnError extends boolean = true>(
 /**
  * Push Yjs update
  *
- * Appends one Yjs update to a product entity's collaborative document, for a client that cannot reach the Yjs relay. The answer follows the commit, so a 200 means the server holds the update; the relay passes it to live sessions and folds it into the document. An update made in another generation than the document's answers 409 `sync_document_replaced` with the current one in `meta.generation`, and with null when the document has no row: pull, which seeds it, then post again. At most 512 KB of update per request, base64url-encoded. The caller must be allowed to update the entity, as for a Yjs token. Costs no API points.
+ * Appends one Yjs update to a product entity's collaborative document, for a client that cannot reach the Yjs relay. The answer follows the commit, so a 200 means the server holds the update; the relay passes it to live sessions and folds it into the document. An update made in another generation than the document's answers 409 `document_reseeded` with the current one in `meta.generation`, and with null when the document has no row: pull, which seeds it, then post again. At most 512 KB of update per request, base64url-encoded. The caller must be allowed to update the entity, as for a Yjs token. Costs no API points.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/yjs/push** ·· [pushYjsUpdate](https://www.cellajs.com/docs/operations?operationTag=yjs#tag/yjs/POST/tenants/{tenantId}/organizations/{organizationId}/yjs/push) ·· _yjs · cella_
  *

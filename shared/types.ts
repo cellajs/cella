@@ -22,14 +22,14 @@ export interface YjsDocKey {
 }
 
 /** A document key plus its organization, which its rows carry and its token and HTTP routes check. */
-export interface YjsDocScope extends YjsDocKey {
+export interface YjsDocRef extends YjsDocKey {
   organizationId: string;
 }
 
 type MenuStructureEntry = (typeof appConfig.menuStructure)[number];
 
 /** A section of the app's menu structure, typed by the channel types its config names at each level. */
-export type MenuSection = MenuStructureItem<MenuStructureEntry['entityType'], NonNullable<MenuStructureEntry['subentityType']>>;
+export type MenuSection = MenuStructureItem<MenuStructureEntry['entityType'], NonNullable<MenuStructureEntry['nestedType']>>;
 
 /** `appConfig.menuStructure` typed as `MenuSection`s, whose optional fields a config literal may leave out. */
 export const menuSections: readonly MenuSection[] = appConfig.menuStructure;

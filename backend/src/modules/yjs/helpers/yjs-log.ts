@@ -21,7 +21,7 @@ export const yjsMaxUpdateBytes = 2 * 1024 * 1024;
 export const yjsMaxDocumentBytes = 8 * 1024 * 1024;
 
 /** Server-origin rows one materialize request may name: the route refuses more with 400, which no retry overcomes. */
-export const yjsMaxServerRowIds = 10_000;
+export const yjsMaxOutsideWriteIds = 10_000;
 
 /** Base64url-encoded, a third larger, a chunk stays under the API's 1 MB JSON body limit. */
 export const yjsHttpChunkBytes = 512 * 1024;

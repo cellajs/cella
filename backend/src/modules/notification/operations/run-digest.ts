@@ -3,7 +3,7 @@ import { mailer } from '#/lib/mailer';
 import { digestEmail } from '#/modules/notification/emails/digest-email';
 import { buildUnsubscribeLink } from '#/modules/notification/helpers/category-token';
 import { renderSectionsHtml } from '#/modules/notification/helpers/render-digest-html';
-import { findDueDigestRecipients, stampDigestRun } from '#/modules/notification/notification-queries';
+import { findDueDigestRecipients, settleDigestWindow } from '#/modules/notification/notification-queries';
 import { buildDigestForUser } from '#/modules/notification/operations/build-digest';
 import { log } from '#/utils/logger';
 
@@ -71,7 +71,7 @@ export async function runDigest(now: Date = new Date()): Promise<{ sent: number;
         sent++;
       }
 
-      await stampDigestRun(dbCtx, { userId, ranAt: runAt });
+      await settleDigestWindow(dbCtx, { userId, ranAt: runAt });
     } catch (error) {
       // One bad recipient must not stop the run; the window stays open and retries next tick.
       log.error('Digest failed for recipient', { error, userId: recipient.userId });

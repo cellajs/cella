@@ -6,7 +6,7 @@ import pkg from './package.json' with { type: 'json' };
 const { external } = keepOnDisk(appKeepOnDisk, pkg.dependencies);
 
 // pino starts the OTLP log transport by path from the bundle's folder (shared/src/telemetry/pino.ts).
-const entries = { 'yjs-worker': 'src/yjs-worker.ts', 'otel-log-transport': '../shared/src/telemetry/otel-log-transport.ts' };
+const entries = { main: 'src/main.ts', 'otel-log-transport': '../shared/src/telemetry/otel-log-transport.ts' };
 
 // One build per entry, so each file is self-contained.
 export default defineConfig(

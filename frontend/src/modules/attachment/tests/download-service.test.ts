@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { callHook, mutationsOf, resetMutationHooks } from '~/query/tests/mutation-hooks-kit';
 
 const { batchDeleteAttachments } = vi.hoisted(() => ({
-  batchDeleteAttachments: vi.fn(async (): Promise<{ rejectedIds: string[] }> => ({ rejectedIds: [] })),
+  batchDeleteAttachments: vi.fn(async (): Promise<{ refusedIds: string[] }> => ({ refusedIds: [] })),
 }));
 
 vi.mock('sdk', async (importOriginal) => ({ ...(await importOriginal<typeof import('sdk')>()), batchDeleteAttachments }));

@@ -313,7 +313,7 @@ A channel's tabs ask the same question before a tab loads: `guardNavTabs` sends 
 | --- | --- | --- | --- |
 | Guard chain | [Guards](#guards) | Who acts, and whether they are in the tenant and the organization. Never consults the policy matrix. | 4xx before the handler ([Refusals](#refusals)) |
 | Single row | `getValidProduct`, `getValidChannel` | Loads the row, checks it is in the request's tenant and organization, runs the permission engine | 404 for a row the caller may not read, 403 for a denied action on one it reads |
-| Create and move | `resolvePlacement` | No row exists in the home yet. The home channel is read as the caller's actor, past a key's access scopes, and the create check runs on the row as placed there | 404 for a home the caller may not read, 403 for a denied create in one it reads |
+| Create and move | `resolveRowHome` | No row exists in the home yet. The home channel is read as the caller's actor, past a key's access scopes, and the create check runs on the row as placed there | 404 for a home the caller may not read, 403 for a denied create in one it reads |
 | Bulk | `splitByPermission` | The single-row checks for every id | Rejected ids listed, a row a batch update's write refuses with 403 among them. 403 only when nothing is allowed |
 | Product list | `listedProductsWhere`, `ownDraftsWhere` | The engine's read grants as SQL, inside the request's tenant and organization and bound to no host ([The grants a list reads](#the-grants-a-list-reads)). Never loads rows to reject them | An empty list |
 | Channel list | `readableChannelsWhere` | The engine's read grants as SQL, inside the request's tenant where it has one, published or a draft the caller reads | An empty list |
@@ -341,7 +341,7 @@ Organization content runs behind `[userGuard, tenantGuard, orgGuard]`. Where an 
 | --- | --- | --- |
 | `publicGuard` | Anyone, with no actor | Nothing |
 | `userGuard` | A session cookie: the signed-in user. The actor's bindings leave out a tenant whose sign-in policy refuses the session | 401 |
-| `serviceGuard` | An API key or an access token other than an installed LTI tool's, masked by its scopes, never a system admin | 401; 403 from a browser origin |
+| `machineGuard` | An API key or an access token other than an installed LTI tool's, masked by its scopes, never a system admin | 401; 403 from a browser origin |
 | `tokenGuard` | An access token other than an installed LTI tool's, for the MCP face | 401 |
 | `ltiToolGuard` | An installed LTI tool's access token alone, with the binding its tab that opens implies in exactly the channel in the path ([LTI](./LTI.md#serving-members)) | 401 |
 | `actorGuard` | Any of the three proofs | 401, 403 |

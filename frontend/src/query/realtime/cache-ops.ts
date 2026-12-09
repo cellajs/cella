@@ -113,7 +113,7 @@ function applyServerRows(entityType: ProductEntityType, rows: ItemData[], keys: 
   // A new row that no list takes stays invisible; the cause is a home list cached outside `keys.list.home`.
   if (!sawFilteredList) {
     for (const row of live) {
-      const homeChannelId = hierarchy.resolveDeepestAncestorId(entityType, row);
+      const homeChannelId = hierarchy.resolveHomeId(entityType, row);
       if (!homeChannelId || seen.has(row.id) || spliced.has(row.id)) continue;
       console.warn(
         `[CacheOps] New ${entityType} row ${row.id} reached no list cache: ` +

@@ -163,7 +163,7 @@ describe('Write integrity', async () => {
         { id: live.id, name: 'Batched online' },
         { id: replayed.id, name: 'Batched offline' },
       ],
-      rejectedIds: [],
+      refusedIds: [],
     });
     expect(await storedRows()).toEqual(stored);
   });

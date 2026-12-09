@@ -6,7 +6,7 @@ import { nanoid, nanoidTenant } from 'shared/utils/nanoid';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
-import { tenantContextById } from '#/db/tenant-context';
+import { tenantWriteById } from '#/db/tenant-transaction';
 import { type DemoCreatedHook, onBackendModuleRegister } from '#/lib/module';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { findSession, insertAnonymousUser, startAnonymousSession } from '#/modules/auth/core';
@@ -40,7 +40,7 @@ async function buildDemo() {
   const name = `${appConfig.name} demo`;
   const expiresAt = isoDateIn(new TimeSpan(appConfig.retention.demoTenantDays, 'd'));
 
-  return tenantContextById(tenantId, async (tx) => {
+  return tenantWriteById(tenantId, async (tx) => {
     const txCtx = { var: { db: tx } };
     await lockDemoCreation(txCtx);
     const takenToday = await countTenantsCreatedSince(txCtx, { kind: 'demo', since: isoDateAgo(new TimeSpan(1, 'd')) });

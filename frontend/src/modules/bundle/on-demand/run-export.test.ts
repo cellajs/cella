@@ -133,7 +133,7 @@ sdk.createBundle.mockImplementation(defaultCreate);
 sdk.startBundleVolume.mockImplementation(defaultStart);
 sdk.batchDeleteBundles.mockImplementation(async ({ body }: { body: { ids: string[] } }) => {
   events.push(`delete:${body.ids.join(',')}`);
-  return { data: [], rejectedIds: body.ids };
+  return { data: [], refusedIds: body.ids };
 });
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10));

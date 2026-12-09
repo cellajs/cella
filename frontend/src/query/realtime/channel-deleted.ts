@@ -38,7 +38,7 @@ function removeAtOrInside(entityType: EntityType, channelId: string): ItemData[]
 function dropChannel(organizationId: string, channelId: string): Set<string> {
   for (const productType of productTypesBelowChannels()) {
     for (const row of removeAtOrInside(productType, channelId)) {
-      const homeChannelId = hierarchy.resolveDeepestAncestorId(productType, row);
+      const homeChannelId = hierarchy.resolveHomeId(productType, row);
       publishChangeEvent({ action: 'delete', productType, organizationId, channelId: homeChannelId, subjectId: row.id });
     }
   }

@@ -1,7 +1,7 @@
 import type { z } from '@hono/zod-openapi';
 import { appConfig } from 'shared';
 import type { DbContext } from '#/core/context';
-import { tenantContextById, tenantReadById } from '#/db/tenant-context';
+import { tenantReadById, tenantWriteById } from '#/db/tenant-transaction';
 import { servedRow } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import { storedObjectSize } from '#/lib/object-storage';
@@ -58,7 +58,7 @@ export async function settleBundleVolume(ref: BundleRef & { volume: number }, ou
     storedBytes = row && key ? await storedObjectSize(row.bucketName, key) : null;
   }
 
-  return tenantContextById(tenantId, async (tx) => {
+  return tenantWriteById(tenantId, async (tx) => {
     const ctx = { var: { db: tx } };
     const bundle = await lockBundle(ctx, { id: bundleId, tenantId, organizationId });
     if (!bundle) return undefined;
@@ -84,7 +84,7 @@ export async function settleBundleVolume(ref: BundleRef & { volume: number }, ou
  * @returns The bundle as served; undefined for a bundle that is gone.
  */
 export async function failIdleVolumes(ref: BundleRef, idleMs: number) {
-  return tenantContextById(ref.tenantId, async (tx) => {
+  return tenantWriteById(ref.tenantId, async (tx) => {
     const ctx = { var: { db: tx } };
     const bundle = await lockBundle(ctx, { id: ref.bundleId, tenantId: ref.tenantId, organizationId: ref.organizationId });
     if (!bundle) return undefined;

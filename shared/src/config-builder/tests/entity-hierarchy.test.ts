@@ -257,19 +257,19 @@ describe('EntityHierarchyBuilder', () => {
     });
   });
 
-  describe('elevatedGrants', () => {
+  describe('elevatedRoles', () => {
     it('compiles channel-qualified keys from each channel elevated list', () => {
       const h = createEntityHierarchy(roles)
         .user()
         .organization({ roles: roles.all, elevated: ['admin'] })
         .channel('workspace', { parent: 'organization', roles: ['member', 'guest'], elevated: ['member'] })
         .build();
-      expect(h.elevatedGrants).toEqual(new Set(['organization:admin', 'workspace:member']));
+      expect(h.elevatedRoles).toEqual(new Set(['organization:admin', 'workspace:member']));
     });
 
     it('compiles an empty set when no channel declares elevation', () => {
       const h = createEntityHierarchy(roles).user().organization({ roles: roles.all }).build();
-      expect(h.elevatedGrants.size).toBe(0);
+      expect(h.elevatedRoles.size).toBe(0);
     });
 
     it('throws when an elevated role is not one of the channel roles', () => {

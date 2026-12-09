@@ -7,14 +7,14 @@ const syncFallbackStaleTime = 5 * 60 * 1000;
 let syncStreamHealthy = true;
 
 /** True while the server says CDC is not reading: the open stream delivers no changes until CDC reads again. */
-let syncWorkerAway = false;
+let syncCdcAway = false;
 
 export function setSyncStreamHealthy(healthy: boolean): void {
   syncStreamHealthy = healthy;
 }
 
-export function setSyncWorkerAway(away: boolean): void {
-  syncWorkerAway = away;
+export function setSyncCdcAway(away: boolean): void {
+  syncCdcAway = away;
 }
 
-export const syncStaleTime = (): number => (syncStreamHealthy && !syncWorkerAway ? syncTrustedStaleTime : syncFallbackStaleTime);
+export const syncStaleTime = (): number => (syncStreamHealthy && !syncCdcAway ? syncTrustedStaleTime : syncFallbackStaleTime);

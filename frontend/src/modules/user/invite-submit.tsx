@@ -102,7 +102,7 @@ export function useInviteSubmit({ channel, shownOut, onDone, onPartial }: UseInv
     if (!channel) {
       return inviteUsers(body, {
         onSuccess: ({ results, unsent }) => {
-          const rejected = results.flatMap(({ rejectedIds }) => rejectedIds);
+          const rejected = results.flatMap(({ refusedIds }) => refusedIds);
           const outcomes = body.emails
             .filter((email) => !rejected.includes(email) && !unsent.includes(email))
             .map((email) => ({ email, outcome: 'invite' as const }));
@@ -117,7 +117,7 @@ export function useInviteSubmit({ channel, shownOut, onDone, onPartial }: UseInv
     membershipInvite(
       { body, path, query, channel },
       {
-        onSuccess: ({ outcomes, rejectedEmails, held, unsent }) => report({ outcomes, rejected: rejectedEmails, unsent, held }),
+        onSuccess: ({ outcomes, refusedEmails, held, unsent }) => report({ outcomes, rejected: refusedEmails, unsent, held }),
       },
     );
   };

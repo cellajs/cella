@@ -9,7 +9,7 @@ import type { StxBase } from '#/schemas/sync-transaction-schemas';
 import { log } from '#/utils/logger';
 
 /** Cancels a deleted bundle's uploading volumes and removes its zips, best effort: the delete has committed. */
-async function releaseBundles(removed: BundleModel[]) {
+async function clearBundleStorage(removed: BundleModel[]) {
   for (const bundle of removed) {
     const running = bundle.volumes.flatMap(({ state }, index) => {
       const assembly = bundle.assemblies[String(index + 1)];
@@ -31,11 +31,11 @@ async function releaseBundles(removed: BundleModel[]) {
 export async function deleteBundlesOp(ctx: ActorContext, ids: string[], stx?: Pick<StxBase, 'mutationId' | 'sourceId'>) {
   const {
     results,
-    rejectedIds,
+    refusedIds,
     onDeleteResult: removed = [],
   } = await deleteProductsOp(ctx, { entityType: 'bundle', table: bundlesTable, ids, stx, onDelete: async (_txCtx, deleted) => deleted });
 
-  await releaseBundles(removed);
+  await clearBundleStorage(removed);
   for (const { id, status, tenantId, organizationId } of removed) {
     await recordSecurityEvent('bundle.deleted', {
       outcome: 'success',
@@ -45,5 +45,5 @@ export async function deleteBundlesOp(ctx: ActorContext, ids: string[], stx?: Pi
       details: { status },
     });
   }
-  return { results, rejectedIds };
+  return { results, refusedIds };
 }

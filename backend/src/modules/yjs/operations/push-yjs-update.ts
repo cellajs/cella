@@ -1,7 +1,7 @@
 import type { ProductEntityType } from 'shared';
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { tenantContext } from '#/db/tenant-context';
+import { tenantWrite } from '#/db/tenant-transaction';
 import { appendYjsUpdate } from '#/modules/yjs/operations/append-yjs-update';
 import { authorizeYjsEditor } from '#/modules/yjs/operations/authorize-yjs-editor';
 import { notifyYjsLogAfterCommit } from '#/modules/yjs/operations/notify-yjs-log-after-commit';
@@ -19,8 +19,8 @@ interface PushYjsUpdateOpts {
  * @returns `appended`, or `empty` for an update that carries nothing; both mean the server holds the update.
  * @throws AppError 403 or 404 from `authorizeYjsEditor`.
  * @throws AppError 400 for an update Yjs cannot decode, or 413 for an update past the log's cap.
- * @throws AppError 409 `sync_document_replaced` when the document has another generation, named in `meta.generation`.
- * @throws AppError 409 `sync_document_replaced` with `meta.generation` null for no document: a pull seeds it.
+ * @throws AppError 409 `document_reseeded` when the document has another generation, named in `meta.generation`.
+ * @throws AppError 409 `document_reseeded` with `meta.generation` null for no document: a pull seeds it.
  */
 export async function pushYjsUpdateOp(
   ctx: UserContext,
@@ -28,7 +28,7 @@ export async function pushYjsUpdateOp(
 ): Promise<{ status: 'appended' | 'empty' }> {
   const doc = await authorizeYjsEditor(ctx, { entityType, entityId });
   const userId = ctx.var.user.id;
-  const result = await tenantContext(ctx, (txCtx) => appendYjsUpdate(txCtx, { doc, update, userId, generation, notify: false }));
+  const result = await tenantWrite(ctx, (txCtx) => appendYjsUpdate(txCtx, { doc, update, userId, generation, notify: false }));
 
   switch (result.status) {
     case 'appended':
@@ -41,8 +41,8 @@ export async function pushYjsUpdateOp(
     case 'too-large':
       throw new AppError(413, 'body_too_large', 'warn', { entityType });
     case 'no-document':
-      throw new AppError(409, 'sync_document_replaced', 'info', { entityType, meta: { generation: null } });
+      throw new AppError(409, 'document_reseeded', 'info', { entityType, meta: { generation: null } });
     case 'stale-generation':
-      throw new AppError(409, 'sync_document_replaced', 'info', { entityType, meta: { generation: result.generation } });
+      throw new AppError(409, 'document_reseeded', 'info', { entityType, meta: { generation: result.generation } });
   }
 }

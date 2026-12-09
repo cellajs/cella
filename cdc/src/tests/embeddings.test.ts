@@ -4,7 +4,7 @@ import type { Pgoutput } from 'pg-logical-replication';
 import type { ActivityAction, ProductEntityType } from 'shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ParseMessageResult } from '../pipeline/parse-message';
-import type { PendingEvent, TableMeta } from '../types';
+import type { PendingChange, TableMeta } from '../types';
 
 /** Strip statements the mocked database was asked to run. */
 const statements: Array<{ table: AnyPgTable; lookup: SQL; values: Record<string, SQL>; written: SQL }> = [];
@@ -91,7 +91,7 @@ const { stripEmbeddingReferences } = await import('../embeddings/embedding-strip
 const { parseUpdate } = await import('../pipeline/parse-update');
 const { createActivity } = await import('../services/create-activity');
 const { TransactionBuffer } = await import('../services/transaction-buffer');
-const { computeBatchUnifiedDeltas } = await import('../utils/compute-unified-deltas');
+const { planFlushDeltas } = await import('../utils/plan-flush-deltas');
 
 type SyntheticProduct = 'task' | 'item';
 /** A channel of the deep fixture: no synthetic table holds its rows, and no path here reads them. */
@@ -120,8 +120,8 @@ function change(type: SyntheticProduct | SyntheticChannel, action: ActivityActio
   return { activity: createActivity(metaOf(type), rowData, action), rowData, oldRowData, tableMeta: metaOf(type) };
 }
 
-async function commitEvents(changes: ParseMessageResult[]): Promise<PendingEvent[]> {
-  const surviving: PendingEvent[] = [];
+async function commitEvents(changes: ParseMessageResult[]): Promise<PendingChange[]> {
+  const surviving: PendingChange[] = [];
   const buffer = new TransactionBuffer(async (events) => {
     surviving.push(...events);
   });
@@ -260,7 +260,7 @@ describe('stripEmbeddingReferences', () => {
 
 describe('a channel delete that takes rows with it', () => {
   const projectRow = { id: 'p1', organizationId: 'o1', courseId: 'c1', courseSectionId: 's1' };
-  const counts = (event: PendingEvent) => Object.fromEntries(event.cascadeCounts ?? []);
+  const counts = (event: PendingChange) => Object.fromEntries(event.cascadeCounts ?? []);
 
   it('must not lose those rows from the counts of the channels above: their deletes are suppressed, and the channel delete carries the numbers', async () => {
     const [channelDelete, ...others] = await commitEvents([
@@ -310,7 +310,7 @@ describe('a channel delete that takes rows with it', () => {
   it('reaches the counter deltas of the flush through the channel delete', async () => {
     const survivors = await commitEvents([change('project', 'delete', projectRow), change('item', 'delete', itemRow('i1'))]);
 
-    const { countDeltasByChannelKey } = computeBatchUnifiedDeltas(survivors);
+    const { countDeltasByChannelKey } = planFlushDeltas(survivors);
 
     // The project, its item and the signal version that tells readers the item went; `s1` was the project's home.
     expect(countDeltasByChannelKey.get('o1')).toEqual({ 'e:c:project': -1, 'e:c:item': -1, 's:channel.deleted': 1 });

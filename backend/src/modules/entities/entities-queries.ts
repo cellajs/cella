@@ -2,7 +2,7 @@ import { type AnyColumn, and, count, eq, inArray, isNull, type SQL, sql } from '
 import type { AnyPgTable, PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { type ChannelEntityType, type EntityType, hierarchy, isProduct, type ProductEntityType, roles } from 'shared';
 import type { ActorContext, DbContext } from '#/core/context';
-import { tenantRead } from '#/db/tenant-context';
+import { tenantRead } from '#/db/tenant-transaction';
 import { hasDeletedAt } from '#/db/utils/audit-columns';
 import { jsonbIntRaw } from '#/db/utils/jsonb-counters';
 import { servedColumns } from '#/db/utils/served-columns';
@@ -228,7 +228,7 @@ export const slugTaken = async (ctx: DbContext, { slug, ...lookup }: SlugLookup 
   return !!row;
 };
 
-interface FindChangedEntityDeltaIdsOpts {
+interface FindRangeIdsOpts {
   entityType: ProductEntityType;
   afterSeq: number;
   /** The rows the caller may read, in the organization it names (`listedProductsWhere`). */
@@ -241,7 +241,7 @@ interface FindChangedEntityDeltaIdsOpts {
  * Rows stamped after `afterSeq`; a tombstone shows only in a transaction that includes deleted rows.
  * @returns Live and tombstone ids, and the highest seq among them, null when none.
  */
-export const findChangedEntityDeltaIds = async (ctx: DbContext, { entityType, afterSeq, readWhere, limit }: FindChangedEntityDeltaIdsOpts) => {
+export const findRangeIds = async (ctx: DbContext, { entityType, afterSeq, readWhere, limit }: FindRangeIdsOpts) => {
   const table = getEntityTable(entityType);
   const deletedAtSelect = hasDeletedAt(table) ? sql.raw('deleted_at') : sql.raw('NULL');
 

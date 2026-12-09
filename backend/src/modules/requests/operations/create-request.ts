@@ -3,7 +3,7 @@ import { appConfig } from 'shared';
 import type { DbContext } from '#/core/context';
 import { mailer } from '#/lib/mailer';
 import { sendToSystemRoom } from '#/lib/system-room';
-import { getRateLimiterInstance, reserveAttempt, subjectSegment } from '#/middlewares/rate-limiter/helpers';
+import { getRateLimiterInstance, keyPartOf, reserveAttempt } from '#/middlewares/rate-limiter/buckets';
 import { insertRequest } from '#/modules/requests/requests-queries';
 import type { requestCreateBodySchema } from '#/modules/requests/requests-schema';
 import { findUserByEmail } from '#/modules/user/user-queries';
@@ -13,7 +13,7 @@ import { accountExistsEmail, requestReceivedEmail, requestResponseEmail } from '
 const addressMailLimits = { points: 1, duration: 60 * 60 * 24 };
 /** One form mail per address a day, for every request kind: anyone may type any address into the form. */
 const addressMails = getRateLimiterInstance({ keyPrefix: 'requestFormMail', ...addressMailLimits });
-const mayMail = async (email: string) => (await reserveAttempt(addressMails, subjectSegment('email', email), addressMailLimits)).granted;
+const mayMail = async (email: string) => (await reserveAttempt(addressMails, keyPartOf('email', email), addressMailLimits)).granted;
 
 type CreateRequestInput = z.infer<typeof requestCreateBodySchema>;
 

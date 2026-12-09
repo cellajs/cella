@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import pg from 'pg';
-import type { YjsDocScope } from 'shared';
+import type { YjsDocRef } from 'shared';
 import { testDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
@@ -44,7 +44,7 @@ describe('the Yjs log', () => {
     await adminDb.delete(tenantsTable).where(eq(tenantsTable.id, tenantId));
   });
 
-  const scopeOf = (): YjsDocScope => ({ entityType, entityId: randomUUID(), tenantId, organizationId });
+  const scopeOf = (): YjsDocRef => ({ entityType, entityId: randomUUID(), tenantId, organizationId });
 
   const ctxOf = (tx: Tx): DbContext => ({ var: { db: tx } });
 
@@ -90,7 +90,7 @@ describe('the Yjs log', () => {
     return { done, waitsForLock };
   };
 
-  const seed = async (scope: YjsDocScope, state: Uint8Array = new Uint8Array()) => {
+  const seed = async (scope: YjsDocRef, state: Uint8Array = new Uint8Array()) => {
     const [row] = await adminDb
       .insert(yjsDocumentsTable)
       .values({ ...scope, state: Buffer.from(state) })
@@ -104,12 +104,12 @@ describe('the Yjs log', () => {
     return Y.encodeStateAsUpdate(doc);
   };
 
-  const rowsOf = async ({ entityId }: YjsDocScope) => ({
+  const rowsOf = async ({ entityId }: YjsDocRef) => ({
     docs: (await adminDb.select().from(yjsDocumentsTable).where(eq(yjsDocumentsTable.entityId, entityId))).length,
     log: (await adminDb.select().from(yjsUpdatesTable).where(eq(yjsUpdatesTable.entityId, entityId))).length,
   });
 
-  const heardFor = ({ entityId }: YjsDocScope) => heard.map(decodeLogNotice).filter((notice) => notice?.entityId === entityId);
+  const heardFor = ({ entityId }: YjsDocRef) => heard.map(decodeLogNotice).filter((notice) => notice?.entityId === entityId);
 
   /** Waits for a notice sent now; notices arrive in commit order, and every earlier one arrives first. */
   const barrier = async () => {

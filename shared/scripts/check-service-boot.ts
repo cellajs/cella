@@ -183,7 +183,7 @@ const resetDatabase = async (fresh: boolean) => {
 
 let failure: unknown;
 try {
-  const bundles = ['backend/dist/main.js', 'cdc/dist/cdc-worker.js', 'yjs/dist/yjs-worker.js'];
+  const bundles = ['backend/dist/main.js', 'cdc/dist/main.js', 'yjs/dist/main.js'];
   const missing = bundles.filter((file) => !existsSync(join(repoRoot, file)));
   if (missing.length) throw new Error(`Not built: ${missing.join(', ')}. Run \`pnpm build\` first.`);
   const taken: number[] = [];
@@ -193,8 +193,8 @@ try {
   const backend = stage('backend');
   const backendArgs = ['--disable-warning=ExperimentalWarning'];
   const api: Service = { name: 'api', cwd: backend, args: [...backendArgs, 'dist/main.js'] };
-  const cdc: Service = { name: 'cdc', cwd: stage('cdc'), args: ['dist/cdc-worker.js'] };
-  const yjs: Service = { name: 'yjs', cwd: stage('yjs'), args: ['--no-experimental-webstorage', 'dist/yjs-worker.js'] };
+  const cdc: Service = { name: 'cdc', cwd: stage('cdc'), args: ['dist/main.js'] };
+  const yjs: Service = { name: 'yjs', cwd: stage('yjs'), args: ['--no-experimental-webstorage', 'dist/main.js'] };
 
   await resetDatabase(true);
   await run({ ...api, name: 'migrate', env: { SERVICE: 'migrate' } }, 180_000);

@@ -3,7 +3,7 @@ import { readBudget, userReadShare } from 'shared/sync/sync-pace';
 import { asRecord } from 'shared/utils/as-record';
 import type { ActivityRow } from '#/lib/activity-bus';
 import { dispatchChange, dispatchMoveOuts } from '#/modules/entities/helpers/dispatch-to-stream';
-import { maxStreamChangeRows } from '#/modules/entities/stream/helpers';
+import { maxStreamChangeRows } from '#/modules/entities/stream/frames';
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
 import { log } from '#/utils/logger';
 
@@ -32,7 +32,7 @@ let closing = false;
 
 /** Key of rows the same clients may read, grouped like CDC's messages: organization, type and home channel. */
 const audienceOf = (event: StreamProductEvent, row: object = event) =>
-  `${event.organizationId}|${event.entityType}|${hierarchy.resolveDeepestAncestorId(event.entityType, asRecord(row))}`;
+  `${event.organizationId}|${event.entityType}|${hierarchy.resolveHomeId(event.entityType, asRecord(row))}`;
 
 /** Held bundles that a change sent at once must not overtake: its audience's and each moved row's old audience's. */
 function bundlesBefore(event: StreamProductEvent): Bundle[] {

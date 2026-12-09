@@ -3,7 +3,7 @@ import type { AnyPgColumn, AnyPgTable } from 'drizzle-orm/pg-core';
 import type { ProductEntityType } from 'shared';
 import { describe, expect, it, vi } from 'vitest';
 import type { DmlMessage } from '../../pipeline/parse-message';
-import type { PendingEvent } from '../../types';
+import type { PendingChange } from '../../types';
 
 // organization > course > courseSection > project, with `item` at any depth and `task` in a project.
 vi.mock('shared', async (importOriginal) => {
@@ -111,8 +111,8 @@ const { stripEmbeddingReferences } = await import('../../embeddings/embedding-st
 const { parseMessage } = await import('../../pipeline/parse-message');
 const { compareBooks } = await import('../../pipeline/verify');
 const { TransactionBuffer } = await import('../../services/transaction-buffer');
-const { applyBatchUnifiedDeltas } = await import('../../utils/apply-unified-deltas');
-const { computeBatchUnifiedDeltas } = await import('../../utils/compute-unified-deltas');
+const { applyFlushDeltas } = await import('../../utils/apply-flush-deltas');
+const { planFlushDeltas } = await import('../../utils/plan-flush-deltas');
 const { computeChannelCounters } = await import('#/modules/entities/counters-queries');
 
 type Tx = Parameters<Parameters<typeof cdcDb.transaction>[0]>[0];
@@ -208,8 +208,8 @@ function workloadOn(tx: Tx, seed: number) {
   });
 
   /** Runs a source transaction through CDC, whose cleanup writes come back as changes, like they do from the slot. */
-  const deliver = async (changes: Change[]): Promise<PendingEvent[]> => {
-    const survivors: PendingEvent[] = [];
+  const deliver = async (changes: Change[]): Promise<PendingChange[]> => {
+    const survivors: PendingChange[] = [];
     const buffer = new TransactionBuffer(async (events) => {
       survivors.push(...events);
     });
@@ -228,7 +228,7 @@ function workloadOn(tx: Tx, seed: number) {
     await buffer.onCommit(`0/${xid.toString(16).toUpperCase()}`);
     if (survivors.length === 0) return survivors;
 
-    await applyBatchUnifiedDeltas(computeBatchUnifiedDeltas(survivors), tx);
+    await applyFlushDeltas(planFlushDeltas(survivors), tx);
 
     // The name is compared as a string: the synthetic types are no type of the app.
     const deletes = survivors.filter(({ result: { activity } }) => (activity.entityType as string | null) === 'item' && activity.action === 'delete');

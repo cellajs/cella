@@ -2,11 +2,11 @@ import process from 'node:process';
 import { type ServerType, serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { appConfig, servicePaths } from 'shared';
-import { getEventLoopLagMs } from 'shared/service/event-loop-monitor';
+import { getEventLoopDelayMs } from 'shared/service/event-loop-monitor';
 import { createHealthApp } from 'shared/service/health-app';
 import { listenHost } from 'shared/service/listen-host';
 import { WebSocketServer } from 'ws';
-import { gradeEventLoop } from '#/lib/health-helpers';
+import { gradeEventLoop } from '#/lib/health-grades';
 import { yjsMaxUpdateBytes } from '#/modules/yjs/helpers/yjs-log';
 import { closeDb } from '../data/db';
 import { logListenerStatus, stopLogListener } from '../data/listener';
@@ -24,10 +24,10 @@ export function buildHttpApp(): Hono {
   const healthApp = createHealthApp({
     version,
     full: () => {
-      const eventLoopLagMs = getEventLoopLagMs();
+      const eventLoopDelayMs = getEventLoopDelayMs();
       // A listener that is down leaves outside writes to the live stamp, up to a minute late: degraded, not down.
       const listener = logListenerStatus();
-      const lagging = gradeEventLoop(eventLoopLagMs);
+      const lagging = gradeEventLoop(eventLoopDelayMs);
       const status = lagging === 'healthy' && listener === 'connecting' ? 'degraded' : lagging;
       return {
         httpStatus: 200,

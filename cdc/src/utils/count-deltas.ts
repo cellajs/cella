@@ -42,7 +42,7 @@ function getTableDeltas(
 ): CountDelta[] {
   const { action, organizationId } = activity;
 
-  // Organizations count on no counter row, matching `recalculateCounters`.
+  // Organizations count on no counter row, matching `recountChannelCounters`.
   if (tableMeta.type === 'organization') return [];
 
   if (tableMeta.kind === 'resource' && (tableMeta.type === 'membership' || tableMeta.type === 'invitation')) {
@@ -66,7 +66,7 @@ function getTableDeltas(
           : getStringValue(newRow, 'updatedAt');
         const parsedMs = stampSource ? Date.parse(stampSource) : Number.NaN;
         deltas.push({
-          channelKey: h.resolveDeepestAncestorId(tableMeta.type, newRow) ?? organizationId,
+          channelKey: h.resolveHomeId(tableMeta.type, newRow) ?? organizationId,
           deltas: { [stampKey]: Number.isNaN(parsedMs) ? Date.now() : parsedMs },
         });
       }
@@ -167,7 +167,7 @@ function getEntityDeltas(
       deltas.push({ channelKey: ancestor.id, deltas: { [counterKey]: value } });
     }
     // The home count takes a row only at its deepest non-null ancestor.
-    const home = h.resolveDeepestAncestorId(entityType, row) ?? organizationId;
+    const home = h.resolveHomeId(entityType, row) ?? organizationId;
     deltas.push({ channelKey: home, deltas: { [selfCountKey]: value } });
     return deltas;
   }
@@ -182,8 +182,8 @@ function getEntityDeltas(
     for (const id of oldIds) {
       if (!newIds.has(id)) deltas.push({ channelKey: id, deltas: { [counterKey]: -1 } });
     }
-    const oldHome = h.resolveDeepestAncestorId(entityType, oldRow) ?? organizationId;
-    const newHome = h.resolveDeepestAncestorId(entityType, newRow) ?? organizationId;
+    const oldHome = h.resolveHomeId(entityType, oldRow) ?? organizationId;
+    const newHome = h.resolveHomeId(entityType, newRow) ?? organizationId;
     if (oldHome !== newHome) {
       deltas.push({ channelKey: oldHome, deltas: { [selfCountKey]: -1 } });
       deltas.push({ channelKey: newHome, deltas: { [selfCountKey]: 1 } });

@@ -282,7 +282,7 @@ export type ChannelBase = {
 /**
  * How the signed-in user signs in: connected OAuth identities, the institutions of their organizations (connected or not), passkeys, TOTP, and their live sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.
  */
-export type MeAuthData = {
+export type MeAuth = {
   oauthIdentities: Array<{
     provider: 'github';
     email: string | null;
@@ -1554,11 +1554,11 @@ export type PresignAttachmentUrlsResponses = {
     /**
      * Identifiers of items that could not be processed
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
      * Map of reason code to rejected item IDs
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -1776,11 +1776,11 @@ export type BatchCreateAttachmentsResponses = {
     /**
      * Identifiers of items that could not be processed
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
      * Map of reason code to rejected item IDs
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -1792,11 +1792,11 @@ export type BatchCreateAttachmentsResponses = {
     /**
      * Identifiers of items that could not be processed
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
      * Map of reason code to rejected item IDs
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -1862,11 +1862,11 @@ export type BatchUpdateAttachmentsResponses = {
     /**
      * Identifiers of items that could not be processed
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
      * Map of reason code to rejected item IDs
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -2013,11 +2013,11 @@ export type BatchDeleteAttachmentsResponses = {
     /**
      * Identifiers of items that could not be processed
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
      * Map of reason code to rejected item IDs
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -2298,11 +2298,11 @@ export type PresignAttachmentShareUrlsResponses = {
     /**
      * Identifiers of items that could not be processed
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
      * Map of reason code to rejected item IDs
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -2399,14 +2399,14 @@ export type CheckEmailResponses = {
 
 export type CheckEmailResponse = CheckEmailResponses[keyof CheckEmailResponses];
 
-export type GetPendingMfaData = {
+export type GetMfaChallengeData = {
   body?: never;
   path?: never;
   query?: never;
   url: '/auth/pending-mfa';
 };
 
-export type GetPendingMfaErrors = {
+export type GetMfaChallengeErrors = {
   /**
    * Bad request
    */
@@ -2421,9 +2421,9 @@ export type GetPendingMfaErrors = {
   429: TooManyRequestsError;
 };
 
-export type GetPendingMfaError = GetPendingMfaErrors[keyof GetPendingMfaErrors];
+export type GetMfaChallengeError = GetMfaChallengeErrors[keyof GetMfaChallengeErrors];
 
-export type GetPendingMfaResponses = {
+export type GetMfaChallengeResponses = {
   /**
    * Pending sign-in address
    *
@@ -2434,7 +2434,7 @@ export type GetPendingMfaResponses = {
   };
 };
 
-export type GetPendingMfaResponse = GetPendingMfaResponses[keyof GetPendingMfaResponses];
+export type GetMfaChallengeResponse = GetMfaChallengeResponses[keyof GetMfaChallengeResponses];
 
 export type InvokeTokenData = {
   body?: never;
@@ -2518,7 +2518,7 @@ export type RedeemLinkTokenResponses = {
 
 export type RedeemLinkTokenResponse = RedeemLinkTokenResponses[keyof RedeemLinkTokenResponses];
 
-export type GetTokenDataData = {
+export type GetRedeemedLinkData = {
   body?: never;
   path: {
     kind: 'oauth-verification' | 'invitation' | 'magic';
@@ -2528,7 +2528,7 @@ export type GetTokenDataData = {
   url: '/auth/token/{kind}/{id}';
 };
 
-export type GetTokenDataErrors = {
+export type GetRedeemedLinkErrors = {
   /**
    * Bad request
    */
@@ -2543,9 +2543,9 @@ export type GetTokenDataErrors = {
   429: TooManyRequestsError;
 };
 
-export type GetTokenDataError = GetTokenDataErrors[keyof GetTokenDataErrors];
+export type GetRedeemedLinkError = GetRedeemedLinkErrors[keyof GetRedeemedLinkErrors];
 
-export type GetTokenDataResponses = {
+export type GetRedeemedLinkResponses = {
   /**
    * Token is valid
    */
@@ -2570,7 +2570,7 @@ export type GetTokenDataResponses = {
   };
 };
 
-export type GetTokenDataResponse = GetTokenDataResponses[keyof GetTokenDataResponses];
+export type GetRedeemedLinkResponse = GetRedeemedLinkResponses[keyof GetRedeemedLinkResponses];
 
 export type AcceptInvitationTokenData = {
   body?: never;
@@ -2758,7 +2758,7 @@ export type GetMyAuthResponses = {
   /**
    * Sign-in methods and sessions
    */
-  200: MeAuthData;
+  200: MeAuth;
 };
 
 export type GetMyAuthResponse = GetMyAuthResponses[keyof GetMyAuthResponses];
@@ -2878,11 +2878,11 @@ export type RevokeMySessionsResponses = {
     /**
      * Identifiers of items that could not be processed
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
      * Map of reason code to rejected item IDs
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -3037,14 +3037,14 @@ export type SendMagicLinkResponses = {
 
 export type SendMagicLinkResponse = SendMagicLinkResponses[keyof SendMagicLinkResponses];
 
-export type GetPendingMagicLinkData = {
+export type GetHeldMagicLinkData = {
   body?: never;
   path?: never;
   query?: never;
   url: '/auth/pending-magic-link';
 };
 
-export type GetPendingMagicLinkErrors = {
+export type GetHeldMagicLinkErrors = {
   /**
    * Bad request
    */
@@ -3059,9 +3059,9 @@ export type GetPendingMagicLinkErrors = {
   429: TooManyRequestsError;
 };
 
-export type GetPendingMagicLinkError = GetPendingMagicLinkErrors[keyof GetPendingMagicLinkErrors];
+export type GetHeldMagicLinkError = GetHeldMagicLinkErrors[keyof GetHeldMagicLinkErrors];
 
-export type GetPendingMagicLinkResponses = {
+export type GetHeldMagicLinkResponses = {
   /**
    * Pending sign-in address
    *
@@ -3072,7 +3072,7 @@ export type GetPendingMagicLinkResponses = {
   };
 };
 
-export type GetPendingMagicLinkResponse = GetPendingMagicLinkResponses[keyof GetPendingMagicLinkResponses];
+export type GetHeldMagicLinkResponse = GetHeldMagicLinkResponses[keyof GetHeldMagicLinkResponses];
 
 export type ConfirmMagicLinkData = {
   body?: never;
@@ -4458,7 +4458,7 @@ export type GetStepUpResponse = GetStepUpResponses[keyof GetStepUpResponses];
 
 export type StepUpData = {
   body: {
-    passkeyData?: {
+    passkeyAssertion?: {
       id: string;
       rawId: string;
       response: {
@@ -5300,11 +5300,11 @@ export type BatchDeleteBundlesResponses = {
     /**
      * Identifiers of items that could not be processed
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
      * Map of reason code to rejected item IDs
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -5420,18 +5420,18 @@ export type ArchiveChannelResponses = {
   /**
    * Channel archived
    *
-   * `rejectedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.
+   * `refusedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.
    */
   200: {
     results: Array<unknown>;
     /**
      * Identifiers of items that could not be processed
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
      * Map of reason code to rejected item IDs
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -5493,18 +5493,18 @@ export type UnarchiveChannelResponses = {
   /**
    * Channel unarchived
    *
-   * `rejectedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.
+   * `refusedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.
    */
   200: {
     results: Array<unknown>;
     /**
      * Identifiers of items that could not be processed
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
      * Map of reason code to rejected item IDs
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -5807,7 +5807,7 @@ export type ImportLinkImageResponses = {
 
 export type ImportLinkImageResponse = ImportLinkImageResponses[keyof ImportLinkImageResponses];
 
-export type PreviewShareLinkData = {
+export type OpenShareLinkData = {
   body?: never;
   path: {
     code: string;
@@ -5816,7 +5816,7 @@ export type PreviewShareLinkData = {
   url: '/links/{code}';
 };
 
-export type PreviewShareLinkErrors = {
+export type OpenShareLinkErrors = {
   /**
    * Bad request
    */
@@ -5833,16 +5833,16 @@ export type PreviewShareLinkErrors = {
   429: TooManyRequestsError;
 };
 
-export type PreviewShareLinkError = PreviewShareLinkErrors[keyof PreviewShareLinkErrors];
+export type OpenShareLinkError = OpenShareLinkErrors[keyof OpenShareLinkErrors];
 
-export type PreviewShareLinkResponses = {
+export type OpenShareLinkResponses = {
   /**
    * Success
    */
   200: unknown;
 };
 
-export type PreviewLabeledShareLinkData = {
+export type OpenLabeledShareLinkData = {
   body?: never;
   path: {
     code: string;
@@ -5852,7 +5852,7 @@ export type PreviewLabeledShareLinkData = {
   url: '/links/{code}/{key}';
 };
 
-export type PreviewLabeledShareLinkErrors = {
+export type OpenLabeledShareLinkErrors = {
   /**
    * Bad request
    */
@@ -5869,9 +5869,9 @@ export type PreviewLabeledShareLinkErrors = {
   429: TooManyRequestsError;
 };
 
-export type PreviewLabeledShareLinkError = PreviewLabeledShareLinkErrors[keyof PreviewLabeledShareLinkErrors];
+export type OpenLabeledShareLinkError = OpenLabeledShareLinkErrors[keyof OpenLabeledShareLinkErrors];
 
-export type PreviewLabeledShareLinkResponses = {
+export type OpenLabeledShareLinkResponses = {
   /**
    * Success
    */
@@ -6926,7 +6926,7 @@ export type GetMcpProtectedResourceMetadataResponses = {
 
 export type GetMcpProtectedResourceMetadataResponse = GetMcpProtectedResourceMetadataResponses[keyof GetMcpProtectedResourceMetadataResponses];
 
-export type HandleMcpData = {
+export type ReceiveMcpMessageData = {
   body: Array<unknown> | unknown | null;
   path: {
     tenantId: string;
@@ -6936,7 +6936,7 @@ export type HandleMcpData = {
   url: '/tenants/{tenantId}/organizations/{organizationId}/mcp';
 };
 
-export type HandleMcpErrors = {
+export type ReceiveMcpMessageErrors = {
   /**
    * Bad request
    */
@@ -6977,9 +6977,9 @@ export type HandleMcpErrors = {
   429: TooManyRequestsError;
 };
 
-export type HandleMcpError = HandleMcpErrors[keyof HandleMcpErrors];
+export type ReceiveMcpMessageError = ReceiveMcpMessageErrors[keyof ReceiveMcpMessageErrors];
 
-export type HandleMcpResponses = {
+export type ReceiveMcpMessageResponses = {
   /**
    * JSON-RPC response
    */
@@ -7700,7 +7700,7 @@ export type InviteMembersResponses = {
       displayOrder?: number;
     }>;
     outcomes: Array<InviteOutcome>;
-    rejectedEmails: Array<string>;
+    refusedEmails: Array<string>;
     held: boolean;
   };
 };
@@ -7829,11 +7829,11 @@ export type BatchDeleteMembersResponses = {
     /**
      * Identifiers of items that could not be processed
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
      * Map of reason code to rejected item IDs
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -8784,11 +8784,11 @@ export type BatchCreateOrganizationsResponses = {
     /**
      * Identifiers of items that could not be processed
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
      * Map of reason code to rejected item IDs
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -9084,11 +9084,11 @@ export type BatchDeleteOrganizationsResponses = {
     /**
      * Identifiers of items that could not be processed
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
      * Map of reason code to rejected item IDs
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -9408,11 +9408,11 @@ export type BatchDeleteRequestsResponses = {
     /**
      * Identifiers of items that could not be processed
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
      * Map of reason code to rejected item IDs
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -9968,11 +9968,11 @@ export type InviteUsersResponses = {
     /**
      * Identifiers of items that could not be processed
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
      * Map of reason code to rejected item IDs
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
     invitationCount: number;
@@ -10071,11 +10071,11 @@ export type BatchDeleteUsersResponses = {
     /**
      * Identifiers of items that could not be processed
      */
-    rejectedIds: Array<string>;
+    refusedIds: Array<string>;
     /**
      * Map of reason code to rejected item IDs
      */
-    rejectionReasons?: {
+    refusalReasons?: {
       [key: string]: Array<string>;
     };
   };

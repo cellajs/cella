@@ -1,7 +1,7 @@
 import { isRecord } from '../utils/as-record.ts';
 import { isUuid } from '../utils/entity-id.ts';
 import { maxWalkedBlockLevels } from './document-limits.ts';
-import { attachmentIdOf, type DescriptionBlock, getInlineTextFromBlock, getSearchableTextFromBlocks, mediaBlockTypes } from './text-from-block.ts';
+import { attachmentIdOf, type DescriptionBlock, inlineTextFromBlock, mediaBlockTypes, searchableTextFromBlocks } from './text-from-block.ts';
 
 export type DescriptionCounts = {
   /** True with more than one top-level block. */
@@ -66,7 +66,7 @@ export const findSummarySource = <B extends DescriptionBlock>(blocks: B[]): { so
 };
 
 /** Everything the app derives from one stored description. */
-export type DerivedDocument = {
+export type DerivedDescription = {
   /** The title: block 0's inline text (`titleFromDocument`), empty when block 0 has none. */
   name: string;
   /** Search text of every block, URL terms included, at most 900 characters: enough for a list filter. */
@@ -132,16 +132,16 @@ const attempt = <T>(derive: () => T, empty: () => T): T => {
  * Never throws: a malformed description must not fail the write that stores it.
  * Mention ids come from the body itself: the caller decides who may be told about them.
  */
-export const deriveDocument = (description: string | null | undefined): DerivedDocument => {
+export const deriveDescription = (description: string | null | undefined): DerivedDescription => {
   const parsed = description ? parseJson(description) : undefined;
   const blocks = Array.isArray(parsed) ? (parsed as DescriptionBlock[]) : [];
 
   const name = attempt(
-    () => withoutNul(getInlineTextFromBlock(blocks[0])),
+    () => withoutNul(inlineTextFromBlock(blocks[0])),
     () => '',
   );
   const keywords = attempt(
-    () => withoutNul(getSearchableTextFromBlocks(blocks)).replace(/\s+/g, ' ').trim().slice(0, keywordsBudget),
+    () => withoutNul(searchableTextFromBlocks(blocks)).replace(/\s+/g, ' ').trim().slice(0, keywordsBudget),
     () => '',
   );
   const { summary, summaryLength } = attempt(() => {

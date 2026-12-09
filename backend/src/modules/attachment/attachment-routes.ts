@@ -38,7 +38,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xEnabledBy: { product: 'attachment' },
     xCache: [sharedRangeAnswers('attachment')],
     xGuard: [actorGuard, tenantGuard, orgGuard],
-    xTool: {
+    xMcpTool: {
       description: 'List attachments of the organization with optional search, sorting and paging. Returns metadata and the description as text.',
       approvalRequired: false,
       entity: 'attachment',
@@ -74,13 +74,13 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xEnabledBy: { product: 'attachment' },
     xGuard: [actorGuard, tenantGuard, orgGuard],
     xRateLimiter: [bulkPointsLimiter],
-    xTool: {
+    xMcpTool: {
       description: 'Rename several attachments in one call, each with its own ops.',
       approvalRequired: true,
       entity: 'attachment',
     },
     summary: 'Update attachments',
-    description: `Updates up to ${batchUpdateMax} attachments in one transaction. A row the caller may not update is listed in \`rejectedIds\`, and a row whose ops change nothing is answered as stored. Takes no \`If-Match\`: send a conditional update to the single route.`,
+    description: `Updates up to ${batchUpdateMax} attachments in one transaction. A row the caller may not update is listed in \`refusedIds\`, and a row whose ops change nothing is answered as stored. Takes no \`If-Match\`: send a conditional update to the single route.`,
     request: { params: tenantOrgParamSchema, body: jsonBody(attachmentBatchUpdateBodySchema, mockBatchUpdateAttachmentsBody()) },
     responses: { 200: json('Attachments', attachmentBatchResponseSchema, mockBatchAttachmentsResponse()) },
   }),
@@ -89,7 +89,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     path: '/{attachmentId}',
     xEnabledBy: { product: 'attachment' },
     xGuard: [actorGuard, tenantGuard, orgGuard],
-    xTool: {
+    xMcpTool: {
       description: 'Read one attachment: its metadata and the description as text.',
       approvalRequired: false,
       entity: 'attachment',
@@ -105,7 +105,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xEnabledBy: { product: 'attachment' },
     xGuard: [actorGuard, tenantGuard, orgGuard],
     xRateLimiter: [singlePointsLimiter],
-    xTool: {
+    xMcpTool: {
       description: 'Rename an attachment or replace its description.',
       approvalRequired: true,
       entity: 'attachment',
@@ -135,7 +135,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xEnabledBy: { product: 'attachment' },
     xGuard: [actorGuard, tenantGuard, orgGuard],
     xRateLimiter: [bulkPointsLimiter],
-    xTool: {
+    xMcpTool: {
       description: 'Delete attachments by id. Their stored files are kept for the deleted-items period, then deleted with the rows.',
       approvalRequired: true,
       entity: 'attachment',
@@ -156,7 +156,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xRateLimiter: [presignedUrlLimiter],
     summary: 'Get presigned URLs',
     description:
-      'Signs download URLs for up to 50 private attachment files in one call, referenced by id + variant. Missing and denied ids come back in a uniform rejectedIds list (no 403/404 split), and the call succeeds even when every item is rejected. Public files should use the public CDN URL directly. Requires organization context.',
+      'Signs download URLs for up to 50 private attachment files in one call, referenced by id + variant. Missing and denied ids come back in a uniform refusedIds list (no 403/404 split), and the call succeeds even when every item is rejected. Public files should use the public CDN URL directly. Requires organization context.',
     request: { params: tenantOrgParamSchema, body: jsonBody(attachmentPresignedUrlsBodySchema, mockPresignedUrlsBody()) },
     responses: { 200: json('Presigned URLs', batchResponseSchema(attachmentPresignedUrlSchema), mockPresignedUrlsResponse()) },
   }),

@@ -61,7 +61,7 @@ describe('step-up', async () => {
     for (const [type, cookie] of Object.entries(challengeCookies) as ['authentication' | 'mfa', string][]) {
       const issued = await passkeyChallenge(type, cookie);
       const { error, response } = await call(stepUp, {
-        body: { passkeyData: passkey.assert(issued.challenge) },
+        body: { passkeyAssertion: passkey.assert(issued.challenge) },
         headers: { ...defaultHeaders, Cookie: `${session.cookie}; ${issued.cookie}` },
       });
       await expectRefusal({ response, error }, 401, 'passkey_verification_failed');
@@ -71,7 +71,7 @@ describe('step-up', async () => {
     // Positive control: a step-up challenge issued to this session's user.
     const issued = issuedChallenge(await call(generateStepUpPasskeyChallenge, { headers: session.headers }));
     const { response } = await call(stepUp, {
-      body: { passkeyData: passkey.assert(issued.challenge) },
+      body: { passkeyAssertion: passkey.assert(issued.challenge) },
       headers: { ...defaultHeaders, Cookie: `${session.cookie}; ${issued.cookie}` },
     });
     expect(response.status).toBe(204);
@@ -133,7 +133,7 @@ describe('step-up', async () => {
     const code = await askStepUpCode(asking);
 
     const elsewhere = await call(stepUp, { body: { emailCode: code }, headers: other.headers });
-    await expectRefusal(elsewhere, 401, 'invalid_credentials');
+    await expectRefusal(elsewhere, 401, 'invalid_proof');
     expect((await sessionRow(other.id)).steppedUpAt).toBeNull();
 
     const stepped = await call(stepUp, { body: { emailCode: code }, headers: asking.headers });
@@ -141,7 +141,7 @@ describe('step-up', async () => {
     expect(await sessionRow(asking.id)).toMatchObject({ steppedUpVia: 'email' });
     expect(await stateOf(keepCookiesOf(asking, stepped.response))).toEqual({ steppedUp: true, methods: ['email'] });
 
-    await expectRefusal(await call(stepUp, { body: { emailCode: code }, headers: asking.headers }), 401, 'invalid_credentials');
+    await expectRefusal(await call(stepUp, { body: { emailCode: code }, headers: asking.headers }), 401, 'invalid_proof');
   });
 
   it('must leave one live step-up code after concurrent requests', async () => {

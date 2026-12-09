@@ -61,7 +61,7 @@ describe('getPresignedUrlsOp: fail-closed batch signing', () => {
         { attachmentId: 'att-a', variant: 'preview', url: `https://signed.example/${attachmentA.keys.preview}` },
         { attachmentId: 'att-b', variant: 'original', url: `https://signed.example/${attachmentB.keys.original}` },
       ],
-      rejectedIds: [],
+      refusedIds: [],
     });
   });
 
@@ -79,7 +79,7 @@ describe('getPresignedUrlsOp: fail-closed batch signing', () => {
     expect(res.results[0]?.variant).toBe('converted');
   });
 
-  it('puts unresolved ids in rejectedIds and never signs them', async () => {
+  it('puts unresolved ids in refusedIds and never signs them', async () => {
     allow([attachmentA]);
 
     const res = await getPresignedUrlsOp(ctx, {
@@ -90,10 +90,10 @@ describe('getPresignedUrlsOp: fail-closed batch signing', () => {
     });
 
     expect(getSignedUrlFromKey).toHaveBeenCalledTimes(1);
-    expect(res.rejectedIds).toEqual(['att-missing']);
+    expect(res.refusedIds).toEqual(['att-missing']);
   });
 
-  it('puts denied ids in rejectedIds, indistinguishable from missing ones', async () => {
+  it('puts denied ids in refusedIds, indistinguishable from missing ones', async () => {
     allow([attachmentA]);
 
     const res = await getPresignedUrlsOp(ctx, {
@@ -105,7 +105,7 @@ describe('getPresignedUrlsOp: fail-closed batch signing', () => {
     });
 
     expect(getSignedUrlFromKey).toHaveBeenCalledTimes(1);
-    expect(res.rejectedIds).toEqual(['att-b', 'att-missing']);
+    expect(res.refusedIds).toEqual(['att-b', 'att-missing']);
   });
 
   it('rejects a whole id when a requested variant names storage outside its organization, never signing it', async () => {
@@ -124,7 +124,7 @@ describe('getPresignedUrlsOp: fail-closed batch signing', () => {
 
     expect(getSignedUrlFromKey).toHaveBeenCalledTimes(1);
     expect(res.results.map((item) => item.attachmentId)).toEqual(['att-a']);
-    expect(res.rejectedIds).toEqual(['att-b', 'att-c']);
+    expect(res.refusedIds).toEqual(['att-b', 'att-c']);
   });
 
   it('succeeds with empty data when every item is rejected', async () => {
@@ -132,7 +132,7 @@ describe('getPresignedUrlsOp: fail-closed batch signing', () => {
 
     const res = await getPresignedUrlsOp(ctx, { items: [{ attachmentId: 'att-missing', variant: 'original' }] });
 
-    expect(res).toEqual({ results: [], rejectedIds: ['att-missing'] });
+    expect(res).toEqual({ results: [], refusedIds: ['att-missing'] });
     expect(getSignedUrlFromKey).not.toHaveBeenCalled();
   });
 });

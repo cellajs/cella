@@ -11,7 +11,7 @@ import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
 import { constraintErrorType } from '#/lib/error';
 import { actorsTable } from '#/modules/actors/actors-db';
-import { lastPostedAtOrder, type MemberStatReads, memberCountsSelect } from '#/modules/memberships/helpers/member-counts';
+import { lastPostedAtOrder, type MemberCountReads, memberCountsSelect } from '#/modules/memberships/helpers/member-counts';
 import { membershipBaseSelect } from '#/modules/memberships/helpers/select';
 import { deleteOpenInvitationsOfRemoved } from '#/modules/memberships/invitations-queries';
 import { type InsertMembershipModel, membershipsTable } from '#/modules/memberships/memberships-db';
@@ -335,7 +335,7 @@ interface FindMembersPaginatedOpts extends Pick<z.infer<typeof memberListQuerySc
   /** The caller, whose whole-subtree reads decide which membership counts it gets. */
   access: Access<ActorBinding>;
   /** The stat rows the caller may list. */
-  statReads: MemberStatReads;
+  statReads: MemberCountReads;
   q?: string;
   offset: number;
   limit: number;
@@ -472,7 +472,7 @@ export const insertMissingMembershipRows = async (ctx: DbContext, { values }: In
 };
 
 /** Admits a row whose tenant is not deleted: an organization its admin deletes leaves every member's list at once. */
-export const inUndeletedTenant = (tenantId: AnyPgColumn) =>
+export const undeletedTenantWhere = (tenantId: AnyPgColumn) =>
   sql`NOT EXISTS (SELECT 1 FROM ${tenantsTable} WHERE ${tenantsTable.id} = ${tenantId} AND ${tenantsTable.status} = 'deleted')`;
 
 /** These users' memberships that count for a session (`loadMemberships`); in `organizationId` alone when given. */
@@ -484,7 +484,7 @@ export const findMembershipsByUserIds = async (ctx: DbContext, { userIds, organi
       and(
         inArray(membershipsTable.userId, userIds),
         organizationId === undefined ? undefined : eq(membershipsTable.organizationId, organizationId),
-        inUndeletedTenant(membershipsTable.tenantId),
+        undeletedTenantWhere(membershipsTable.tenantId),
       ),
     );
 
@@ -515,7 +515,7 @@ export const findMemberUserIdsByTenant = async (ctx: DbContext, { tenantId }: Te
  * Gives each tenant member a new `actors.bindings_version`: no membership trigger sees a tenant status change.
  * @returns The members' user ids.
  */
-export const rotateTenantMemberBindings = async (ctx: DbContext, { tenantId }: TenantMembersOpts): Promise<string[]> => {
+export const bumpTenantBindingsVersions = async (ctx: DbContext, { tenantId }: TenantMembersOpts): Promise<string[]> => {
   const rotated = await ctx.var.db
     .update(actorsTable)
     .set({ bindingsVersion: sql`gen_random_uuid()` })

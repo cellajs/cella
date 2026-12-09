@@ -130,7 +130,7 @@ describe('who sees whom', async () => {
       const body = { ids: [member.id] };
       const answer = await call(batchDeleteMembers, { path: orgPath(), query: channel(), body, headers: headersOf(manager) });
       if (answer.response.status !== 200) return refused(answer, 'batchDeleteMembers');
-      return !(answer.data as { rejectedIds: string[] }).rejectedIds.includes(member.id);
+      return !(answer.data as { refusedIds: string[] }).refusedIds.includes(member.id);
     },
     updateMembership: async ({ manager }) => {
       const member = await newMember();

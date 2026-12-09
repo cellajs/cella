@@ -77,7 +77,7 @@ function StepUpDialog({ methods, onStepUp }: { methods: StepUpMethod[]; onStepUp
 
   const confirmWithPasskey = async () => {
     try {
-      prove({ passkeyData: await getPasskeyStepUpCredential() }, { onSuccess: onStepUp });
+      prove({ passkeyAssertion: await getPasskeyStepUpCredential() }, { onSuccess: onStepUp });
     } catch {
       toaster.error(t('error:passkey_verification_failed'));
     }

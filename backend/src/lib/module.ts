@@ -4,7 +4,7 @@ import type { ChannelEntityType, EntityIdColumnKey, EntityType, ProductEntityTyp
 import { type ModuleConfig, registerModule } from 'shared/module-registry';
 import type { DbContext, Env } from '#/core/context';
 import type { DbOrTx } from '#/db/db';
-import type { AppWorkerService } from '#/env-service-secrets';
+import type { AppBackendServiceName } from '#/env-service-secrets';
 import type { MutationHandler } from '#/lib/mutation-bus';
 import type { SecurityEventDeclaration } from '#/modules/activities/security-event-types';
 import type { StreamSignalDeclaration } from '#/modules/entities/stream/audiences';
@@ -111,7 +111,7 @@ export interface ModuleNotifications<TRow extends NotificationSubjectRow = Notif
 }
 
 /** The channel a membership is being inserted for. */
-export type MembershipEntity = EntityModel<ChannelEntityType> & { [key: string]: unknown; tenantId: string };
+export type MembershipChannel = EntityModel<ChannelEntityType> & { [key: string]: unknown; tenantId: string };
 
 /** Membership columns a module may set: none that identifies the membership or places it in the hierarchy. */
 export type MembershipModuleColumns = Partial<
@@ -124,7 +124,7 @@ export type MembershipModuleColumns = Partial<
  */
 export type MembershipColumnsResolver = (
   ctx: DbContext,
-  item: { userId: string; role: InsertMembershipModel['role']; entity: MembershipEntity },
+  item: { userId: string; role: InsertMembershipModel['role']; entity: MembershipChannel },
 ) => Promise<MembershipModuleColumns | undefined>;
 
 /** Rows `createDemo` wrote before the hooks run; the demo account administers `organization`. */
@@ -141,11 +141,11 @@ export interface DemoCreated {
 export type DemoCreatedHook = (ctx: DbContext, demo: DemoCreated) => Promise<void>;
 
 /**
- * An app's worker (`appWorkers`), run in its own process when `SERVICE` names it, in the API process under `singleVM`.
+ * An app's worker (`appBackendServices`), run in its own process when `SERVICE` names it, in the API process under `singleVM`.
  * `start` imports the worker's code lazily: every process loads the module file.
  */
-export interface BackendWorker {
-  name: AppWorkerService;
+export interface BackendService {
+  name: AppBackendServiceName;
   /** Starts on `port` when its service is enabled; with `inProcess` false, also its telemetry and shutdown handler. */
   start(options: { port: number; inProcess: boolean }): Promise<void>;
   stop(): unknown;
@@ -172,7 +172,7 @@ export interface BackendModule extends ModuleConfig {
   /** Security events this module records as activities. */
   securityEvents?: SecurityEventDeclaration[];
   routes?: BackendRoute[];
-  worker?: BackendWorker;
+  worker?: BackendService;
   crossSiteRequests?: CrossSiteRequest[];
 }
 
@@ -181,7 +181,7 @@ const listeners: ((module: BackendModule) => void)[] = [];
 const backendJobs: BackendJob[] = [];
 const backendQueues: BackendQueue[] = [];
 const backendRoutes: BackendRoute[] = [];
-const backendWorkers: BackendWorker[] = [];
+const backendServices: BackendService[] = [];
 const backendCrossSiteRequests: CrossSiteRequest[] = [];
 
 /** Registers a module's metadata and backend capabilities; call it once, at module load. */
@@ -209,7 +209,7 @@ export function defineBackendModule(module: BackendModule): void {
   backendJobs.push(...jobs);
   backendQueues.push(...queues);
   backendRoutes.push(...routes);
-  if (worker) backendWorkers.push(worker);
+  if (worker) backendServices.push(worker);
   backendCrossSiteRequests.push(...crossSiteRequests);
   for (const listener of listeners) listener(module);
 }
@@ -227,7 +227,7 @@ export const getBackendJobs = (): readonly BackendJob[] => backendJobs;
 export const getBackendQueues = (): readonly BackendQueue[] => backendQueues;
 
 /** The app's workers from every module definition, in registration order. */
-export const getBackendWorkers = (): readonly BackendWorker[] => backendWorkers;
+export const getBackendServices = (): readonly BackendService[] => backendServices;
 
 /** Starts the daemons every module declares for `service`, one after another; resolves to the stop of them all. */
 export async function startDaemons(service: BackendDaemon['service']): Promise<() => Promise<void>> {

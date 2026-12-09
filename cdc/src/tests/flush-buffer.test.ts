@@ -1,21 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FlushBuffer } from '../services/flush-buffer';
-import type { PendingItem } from '../types';
+import type { PendingEntry } from '../types';
 import { mockPendingEvent } from './factories';
 
 const position = (offset: number) => `0/${offset.toString(16).toUpperCase()}`;
 
-const transaction = (first: number, count = 1, commitEndLsn = position(first + count - 1)): PendingItem[] =>
+const transaction = (first: number, count = 1, commitEndLsn = position(first + count - 1)): PendingEntry[] =>
   Array.from({ length: count }, (_, i) => ({ ...mockPendingEvent({ lsn: position(first + i) }), commitEndLsn }));
 
-const lsnsOf = (transactions: PendingItem[][]) => transactions.map((events) => events.map((event) => event.lsn));
+const lsnsOf = (transactions: PendingEntry[][]) => transactions.map((events) => events.map((event) => event.lsn));
 
 /** A `processFlush` that holds every flush until the test releases it. */
-const heldFlushes = (flushes: PendingItem[][][]) => {
+const heldFlushes = (flushes: PendingEntry[][][]) => {
   const releases: (() => void)[] = [];
   const failures: ((error: Error) => void)[] = [];
   const processFlush = vi.fn(
-    (transactions: PendingItem[][]) =>
+    (transactions: PendingEntry[][]) =>
       new Promise<void>((resolve, reject) => {
         flushes.push(transactions);
         releases.push(resolve);
@@ -32,16 +32,16 @@ const flushFirst = async (buffer: FlushBuffer) => {
 };
 
 describe('FlushBuffer', () => {
-  let flushes: PendingItem[][][];
+  let flushes: PendingEntry[][][];
   let acknowledged: string[];
-  let processFlush: (transactions: PendingItem[][]) => Promise<void>;
+  let processFlush: (transactions: PendingEntry[][]) => Promise<void>;
   let acknowledge: (position: string) => Promise<void>;
 
   beforeEach(() => {
     vi.useFakeTimers();
     flushes = [];
     acknowledged = [];
-    processFlush = vi.fn(async (transactions: PendingItem[][]) => {
+    processFlush = vi.fn(async (transactions: PendingEntry[][]) => {
       flushes.push(transactions);
     });
     acknowledge = vi.fn(async (position: string) => {
@@ -116,7 +116,7 @@ describe('FlushBuffer', () => {
     it('flushes what arrives inside a window when it ends: flushes start a window apart, never back to back', async () => {
       const starts: number[] = [];
       const start = performance.now();
-      processFlush = vi.fn(async (transactions: PendingItem[][]) => {
+      processFlush = vi.fn(async (transactions: PendingEntry[][]) => {
         starts.push(performance.now() - start);
         flushes.push(transactions);
       });
@@ -304,7 +304,7 @@ describe('FlushBuffer', () => {
 
     it('takes no changes until it is reset: they are read again from the acknowledged position', async () => {
       let fail = true;
-      processFlush = vi.fn(async (transactions: PendingItem[][]) => {
+      processFlush = vi.fn(async (transactions: PendingEntry[][]) => {
         if (fail) throw new Error('down');
         flushes.push(transactions);
       });

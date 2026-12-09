@@ -2,7 +2,7 @@ import { PgBoss } from 'pg-boss';
 import { testDatabaseUrl, testRuntimeDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { scheduleJobs } from '#/lib/jobs';
-import { mapJobsComponent, readJobsHealth } from '#/lib/jobs-health';
+import { gradeJobs, readJobsHealth } from '#/lib/jobs-health';
 import { getBackendJobs } from '#/lib/module';
 import { jobsOptions, jobsSchema } from '#/lib/pg-boss';
 import { installJobsSchema } from '../../scripts/db/install-jobs-schema';
@@ -86,7 +86,7 @@ describe('job store as runtime_role', () => {
     expect(snapshot.installed).toBe(true);
     expect(snapshot.schema).toBe(jobsSchema);
     expect(snapshot.queues.map((queue) => queue.name)).toEqual(expect.arrayContaining(getBackendJobs().map((job) => job.name)));
-    const component = mapJobsComponent(snapshot, true);
+    const component = gradeJobs(snapshot, true);
     expect(['healthy', 'degraded']).toContain(component.status);
     expect(component.details).toHaveProperty('queues');
   });

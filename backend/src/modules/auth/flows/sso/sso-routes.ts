@@ -1,8 +1,8 @@
 import { z } from '@hono/zod-openapi';
 import { createXRoutes, errors, json, xRoute } from '#/core/x-routes';
 import { publicGuard } from '#/middlewares/guard';
-import { isNoBot } from '#/middlewares/is-no-bot';
 import { spamLimiter, tokenLimiter } from '#/middlewares/rate-limiter/limiters';
+import { requireNoBot } from '#/middlewares/require-no-bot';
 import { oauthCallbackQuerySchema, oauthQuerySchema } from '#/modules/auth/flows/oauth/oauth-schema';
 import { ssoConnectionParamSchema, ssoEntrySchema, ssoFederationParamSchema } from '#/modules/auth/flows/sso/sso-schema';
 import { locationSchema } from '#/schemas';
@@ -59,7 +59,7 @@ export const authSsoRoutes = createXRoutes(['auth', 'cella'], {
     xEnabledBy: { strategy: 'sso' },
     xGuard: [publicGuard],
     xRateLimiter: [spamLimiter],
-    middleware: isNoBot,
+    middleware: requireNoBot,
     summary: 'Send an SSO recovery link',
     description:
       'For a browser whose institution sign-in was refused because an account already holds the asserted address or the institution does not prove it: mails a magic link to that address, which returns to the account page to connect the institution account. Takes no input; the browser holds the offer for ten minutes and spends it by asking.',

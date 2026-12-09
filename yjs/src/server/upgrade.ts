@@ -2,15 +2,15 @@ import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { URL } from 'node:url';
 import * as decoding from 'lib0/decoding';
-import { appConfig, MissingAncestorError, type YjsDocScope } from 'shared';
+import { appConfig, MissingAncestorError, type YjsDocRef } from 'shared';
 import { yjsCloseCodes, yjsMessageTypes } from 'shared/documents/yjs-protocol';
 import type { WebSocket, WebSocketServer } from 'ws';
+import { handleLeave, handleMessage, peekMessageType, refuseFrame, sendPresence } from '../collab/relay';
+import { joinCollab } from '../collab/session-manager';
 import { docKey, yjsPendingQueueCap, yjsPingIntervalMs } from '../constants';
 import { authorizeDocument } from '../data/permissions';
 import { log } from '../lib/pino';
 import { createSerialQueue } from '../lib/serial-queue';
-import { handleLeave, handleMessage, peekMessageType, refuseFrame, sendPresence } from '../sync/relay';
-import { joinCollab } from '../sync/session-manager';
 import { verifyToken } from './auth';
 import { stripYjsPrefix } from './path-prefix';
 import { checkConnectionRate } from './rate-limiter';
@@ -20,14 +20,14 @@ export interface SocketContext {
   /** The user its token names. */
   userId: string;
   /** The document its token asks for. */
-  requested: YjsDocScope;
+  requested: YjsDocRef;
   /** When the socket closes, epoch ms: its token's expiry, which a renewal moves. */
   expiresAt: number;
   /**
    * The document as its entity row states it; null until authorization read that row.
    * Only this value, never `requested`, reaches storage or a session.
    */
-  scope: YjsDocScope | null;
+  scope: YjsDocRef | null;
   /** True from the relay's Step1 to the socket's Step2: client updates are dropped, since the reply carries them. */
   awaitingReply: boolean;
 }
@@ -41,7 +41,7 @@ const appOrigin = new URL(appConfig.frontendUrl).origin;
  * Answers with an HTTP error and destroys the socket once flushed: a peer that never closes cannot hold it open.
  * A browser reads no code from a refused upgrade: a refusal the client must react to closes after the handshake.
  */
-function rejectUpgrade(socket: Duplex, status: keyof typeof statusText, reason: string): void {
+function refuseUpgrade(socket: Duplex, status: keyof typeof statusText, reason: string): void {
   if (socket.destroyed) return;
   const body = JSON.stringify({ reason });
   socket.once('finish', () => socket.destroy());
@@ -51,7 +51,7 @@ function rejectUpgrade(socket: Duplex, status: keyof typeof statusText, reason: 
 }
 
 /** Authorizes the user against the entity row in-process, through the shared permission engine. */
-async function verifyEntityAccess(ws: WebSocket, ctx: SocketContext): Promise<void> {
+async function authorizeSocket(ws: WebSocket, ctx: SocketContext): Promise<void> {
   try {
     const verdict = await authorizeDocument(ctx.userId, ctx.requested);
     if (ws.readyState !== ws.OPEN) return;
@@ -133,7 +133,7 @@ export function setupUpgradeHandler(server: WebSocketServer): (req: IncomingMess
     admitUpgrade(server, req, socket, handOver).catch((err) => {
       log.error('WS upgrade failed', { err });
       if (handedOver) socket.destroy();
-      else rejectUpgrade(socket, 500, 'Upgrade failed');
+      else refuseUpgrade(socket, 500, 'Upgrade failed');
     });
   };
 }
@@ -149,20 +149,20 @@ async function admitUpgrade(
   const { origin } = req.headers;
   if (origin !== undefined && origin !== appOrigin) {
     log.warn('WS upgrade from another origin', { origin: origin.slice(0, 200) });
-    rejectUpgrade(socket, 403, 'Origin not allowed');
+    refuseUpgrade(socket, 403, 'Origin not allowed');
     return;
   }
 
   const url = parseTarget(req);
   if (!url) {
     log.warn('WS upgrade with a malformed request target');
-    rejectUpgrade(socket, 400, 'Malformed request');
+    refuseUpgrade(socket, 400, 'Malformed request');
     return;
   }
   const token = url.searchParams.get('token');
   if (!token) {
     log.warn('WS upgrade without a token');
-    rejectUpgrade(socket, 400, 'Missing token');
+    refuseUpgrade(socket, 400, 'Missing token');
     return;
   }
 
@@ -186,20 +186,20 @@ async function admitUpgrade(
   const entityId = url.pathname.replace(/^\/+/, '');
 
   if (!entityId) {
-    rejectUpgrade(socket, 400, 'Missing entityId');
+    refuseUpgrade(socket, 400, 'Missing entityId');
     return;
   }
 
   // A token names one document: it opens no other.
   if (payload.entityId !== entityId) {
     log.warn('Token entityId mismatch', { tokenEntity: payload.entityId, requestedEntity: entityId });
-    rejectUpgrade(socket, 403, 'Token not valid for this entity');
+    refuseUpgrade(socket, 403, 'Token not valid for this entity');
     return;
   }
 
   const allowed = await checkConnectionRate(payload.userId);
   if (!allowed) {
-    rejectUpgrade(socket, 429, 'Too many connections');
+    refuseUpgrade(socket, 429, 'Too many connections');
     return;
   }
 
@@ -221,7 +221,7 @@ async function admitUpgrade(
   log.info(`Connection accepted for ${docKey(ctx.requested)}`, { userId: ctx.userId, tenantId: payload.tenantId });
   handOver((ws) => {
     // Awaited as the first task of the socket's queue, so no sync frame runs before it settles.
-    const verification = verifyEntityAccess(ws, ctx);
+    const verification = authorizeSocket(ws, ctx);
     // The socket lives no longer than its latest token.
     let deadline: ReturnType<typeof setTimeout> | undefined;
     const closeAtExpiry = () => {
@@ -257,7 +257,7 @@ export function setupConnectionHandler(server: WebSocketServer): void {
   server.on('connection', (ws: WebSocket, ctx: SocketContext, verification: Promise<void>) => {
     let joined: SocketContext['scope'] = null;
     let heldAwareness: Uint8Array | null = null;
-    const relayAwareness = (scope: YjsDocScope, data: Uint8Array) => {
+    const relayAwareness = (scope: YjsDocRef, data: Uint8Array) => {
       handleMessage(ctx, scope, ws, data).catch((err) => {
         log.error(`Error handling awareness for ${docKey(ctx.requested)}`, { err });
       });

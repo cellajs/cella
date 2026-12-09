@@ -1,20 +1,20 @@
 import type { z } from '@hono/zod-openapi';
 import type { DbContext } from '#/core/context';
 import { isFederationConfigured, isFederationKey } from '#/modules/auth/core/federations/federations';
-import type { tokenWithDataSchema } from '#/modules/auth/core/general/general-schema';
-import type { TokenRecord } from '#/modules/auth/core/tokens/tokens-queries';
+import type { redeemedLinkSchema } from '#/modules/auth/core/general/general-schema';
+import type { TokenModel } from '#/modules/auth/core/tokens/tokens-queries';
 import { findSsoConnectionByTenant } from '#/modules/connections/connections-queries';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { findInvitationById } from '#/modules/memberships/invitations-queries';
 import { connectionServes } from '#/modules/tenants/tenant-serving';
 import { findUserById } from '#/modules/user/user-queries';
 
-type TokenData = z.infer<typeof tokenWithDataSchema>;
+type RedeemedLink = z.infer<typeof redeemedLinkSchema>;
 
 /** What a validated single-use token stands for, including an invitation's sender, channel and role. */
-export async function getTokenDataOp(ctx: DbContext, tokenRecord: TokenRecord): Promise<TokenData> {
+export async function getRedeemedLinkOp(ctx: DbContext, tokenRecord: TokenModel): Promise<RedeemedLink> {
   // An absent id is left out of the answer: JSON drops an undefined field.
-  const tokenData: TokenData = {
+  const tokenData: RedeemedLink = {
     email: tokenRecord.email,
     userId: tokenRecord.userId ?? undefined,
     invitationId: tokenRecord.invitationId ?? undefined,

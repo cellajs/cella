@@ -11,7 +11,7 @@ import {
   getAuthHealth,
   getMyAuth,
   getOrganization,
-  getTokenData,
+  getRedeemedLink,
   invokeToken,
   listMyMemberships,
   listUsers,
@@ -22,7 +22,7 @@ import { appConfig } from 'shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
-import { enrollDevice } from '#/modules/auth/core/devices/operations/enroll-device';
+import { recordDevice } from '#/modules/auth/core/devices/operations/record-device';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { connectionsTable, type InsertConnectionModel } from '#/modules/connections/connections-db';
 import { organizationTopic, streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
@@ -275,7 +275,7 @@ describe("the tenant's sign-in policy", async () => {
 
     // A browser that signed in to the account knows the account exists and gets the refusal directly.
     const deviceId = nanoid(24);
-    await enrollDevice(user.id, deviceId);
+    await recordDevice(user.id, deviceId);
     const ownBrowser = { ...defaultHeaders, Cookie: authCookie('device-id', deviceId, 400 * 24 * 60 * 60) };
     const refused = await call(sendMagicLink, { body: { email }, headers: ownBrowser });
     await expectRefusal(refused, 403, 'sso_required');
@@ -310,7 +310,7 @@ describe("the tenant's sign-in policy", async () => {
     // The restored policy is checked before the link signs in, which proves the address by its mailbox.
     await setStatus('active');
     const deviceId = nanoid(24);
-    await enrollDevice(user.id, deviceId);
+    await recordDevice(user.id, deviceId);
     const ownBrowser = { ...defaultHeaders, Cookie: authCookie('device-id', deviceId, 400 * 24 * 60 * 60) };
     await expectRefusal(await call(sendMagicLink, { body: { email }, headers: ownBrowser }), 403, 'sso_required');
 
@@ -342,7 +342,7 @@ describe('what the sign-in surfaces read', async () => {
       token: 'invoked',
     });
 
-    const { data } = await call(getTokenData, {
+    const { data } = await call(getRedeemedLink, {
       path: { kind: 'invitation', id: token.id },
       headers: { ...defaultHeaders, Cookie: invitationCookie },
     });

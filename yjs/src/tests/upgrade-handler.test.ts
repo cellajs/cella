@@ -26,7 +26,7 @@ vi.mock('../data/permissions', () => ({
 }));
 const applied: { type: number; verified: boolean; body: number }[] = [];
 // A frame starting with 0xff makes the relay throw.
-vi.mock('../sync/relay', () => ({
+vi.mock('../collab/relay', () => ({
   peekMessageType: (data: Uint8Array) => {
     if (data[0] === 0xff) throw new Error('relay failure');
     return data.length === 0 ? null : data[0];
@@ -39,7 +39,7 @@ vi.mock('../sync/relay', () => ({
   }),
   sendPresence: vi.fn(),
 }));
-vi.mock('../sync/session-manager', () => ({ joinCollab: vi.fn(), leaveCollab: vi.fn() }));
+vi.mock('../collab/session-manager', () => ({ joinCollab: vi.fn(), leaveCollab: vi.fn() }));
 vi.mock('../server/rate-limiter', () => ({ checkConnectionRate: vi.fn(async () => true) }));
 
 const { checkConnectionRate } = await import('../server/rate-limiter');

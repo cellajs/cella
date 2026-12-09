@@ -1,4 +1,4 @@
-import type { YjsDocScope } from 'shared';
+import type { YjsDocRef } from 'shared';
 import { yjsCloseCodes } from 'shared/documents/yjs-protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
@@ -33,15 +33,15 @@ const gates = new Map<string, Promise<void>>();
 const storage = fakeStorage((call) => gates.get(call));
 vi.mock('../data/storage', () => storage);
 
-vi.mock('../sync/materialize', () => ({ postMaterialize: vi.fn().mockResolvedValue('ok'), stateToBlocksJsonOrNull: vi.fn(() => '[]') }));
+vi.mock('../collab/materialize', () => ({ postMaterialize: vi.fn().mockResolvedValue('ok'), stateToBlocksJsonOrNull: vi.fn(() => '[]') }));
 
-const relay = await import('../sync/relay');
+const relay = await import('../collab/relay');
 const { handleLeave, onLogNotice, peekMessageType, relayUnseen, relayUnseenEverywhere, runCompaction } = relay;
 /** Passes the scope the socket's context was authorized in, like the connection handler once the socket joined. */
 const handleMessage = (c: SocketContext, ws: unknown, data: Uint8Array) => relay.handleMessage(c, c.scope!, ws as never, data);
-const { postMaterialize } = await import('../sync/materialize');
+const { postMaterialize } = await import('../collab/materialize');
 const { stateToBlocksJson } = await import('#/modules/yjs/helpers/description-update');
-const { endCollab, getCollab, joinCollab, leaveCollab } = await import('../sync/session-manager');
+const { endCollab, getCollab, joinCollab, leaveCollab } = await import('../collab/session-manager');
 
 const blocksOf = (state: Uint8Array) => JSON.parse(stateToBlocksJson(state)) as { type: string; content: { text: string }[] }[];
 
@@ -54,7 +54,7 @@ function decodeFrames(sent: Uint8Array[]) {
 
 let counter = 0;
 /** A session for a fresh document so the module-level session map never leaks between tests. */
-function session(overrides: Partial<YjsDocScope> = {}) {
+function session(overrides: Partial<YjsDocRef> = {}) {
   const scope = mockScope({ entityId: `entity-${++counter}`, ...overrides });
   const c = mockSocketContext({ requested: scope });
   const ws = mockWebSocket();
@@ -394,7 +394,7 @@ describe('handleMessage: sync update', () => {
     const gate = deferred();
     let slowed = false;
     gates.set('appendUpdate', gate.promise);
-    storage.appendUpdate.mockImplementationOnce(async (_scope: YjsDocScope, userId: string | null, payload: Uint8Array) => {
+    storage.appendUpdate.mockImplementationOnce(async (_scope: YjsDocRef, userId: string | null, payload: Uint8Array) => {
       slowed = true;
       await gate.promise;
       gates.delete('appendUpdate');
@@ -598,7 +598,7 @@ describe('handleMessage: awareness', () => {
     expect(peer.sent).toHaveLength(2);
     vi.advanceTimersByTime(500);
     expect(peer.sent.map(awarenessEntries).at(-1)).toEqual([{ clientId: 1, clock: 4, state: null }]);
-    expect(collab.awarenessOwners.has(1)).toBe(false);
+    expect(collab.awarenessHolders.has(1)).toBe(false);
     leaveCollab(collab.scope, peer as never);
   });
 
@@ -681,13 +681,13 @@ describe('handleMessage: awareness', () => {
     await handleMessage(c, ws as never, buildAwarenessMessage(update));
 
     expect(peer.sent.map(awarenessEntries)).toEqual([[{ clientId: 3, clock: 1, state: { user: { name: 'client 3', color: '#3366CC' } } }]]);
-    expect([...collab.awarenessOwners.keys()]).toEqual([3]);
+    expect([...collab.awarenessHolders.keys()]).toEqual([3]);
     leaveCollab(collab.scope, peer as never);
   });
 });
 
 /** A socket joined to the session under its own user. */
-function joined(scope: YjsDocScope, userId: string) {
+function joined(scope: YjsDocRef, userId: string) {
   const ws = mockWebSocket();
   joinCollab(scope, ws as never);
   return { ws, ctx: mockSocketContext({ userId, requested: scope }) };
@@ -777,7 +777,7 @@ describe('handleMessage: awareness ownership', () => {
     // y-websocket re-sends the entry it applied, at the clock it received.
     await handleMessage(second.ctx, second.ws as never, buildAwarenessMessage(awarenessUpdate({ clientId: 50 })));
     expect(peer.ws.sent.map(awarenessClientIds)).toEqual([[50]]);
-    expect(collab.awarenessOwners.get(50)?.ws).toBe(first.ws);
+    expect(collab.awarenessHolders.get(50)?.ws).toBe(first.ws);
 
     handleLeave(scope, second.ws as never);
     expect(peer.ws.sent).toHaveLength(1);
@@ -803,7 +803,7 @@ describe('handleMessage: awareness ownership', () => {
   });
 
   const heldBy = (collab: ReturnType<typeof session>['collab'], ws: unknown) =>
-    [...collab.awarenessOwners].filter(([, owner]) => owner.ws === ws).map(([clientId]) => clientId);
+    [...collab.awarenessHolders].filter(([, owner]) => owner.ws === ws).map(([clientId]) => clientId);
 
   it('must not grow the session via a frame announcing thousands of clients', async () => {
     const { scope, collab } = session();
@@ -814,7 +814,7 @@ describe('handleMessage: awareness ownership', () => {
     await handleMessage(attacker.ctx, attacker.ws as never, buildAwarenessMessage(awarenessUpdate(...many)));
 
     // Dropped whole, undecoded: nothing held, nothing relayed.
-    expect(collab.awarenessOwners.size).toBe(0);
+    expect(collab.awarenessHolders.size).toBe(0);
     expect(peer.ws.sent).toHaveLength(0);
     // Positive control: the socket's next frame, its own client alone, is relayed.
     vi.advanceTimersByTime(600);
@@ -839,7 +839,7 @@ describe('handleMessage: awareness ownership', () => {
     // The refused frame comes back to no one, its sender included.
     expect(attacker.ws.sent.map(awarenessClientIds)).toEqual([[2000], [2001], [2002], [2003]]);
     leaveCollab(collab.scope, attacker.ws as never);
-    expect(collab.awarenessOwners.size).toBe(0);
+    expect(collab.awarenessHolders.size).toBe(0);
     leaveCollab(collab.scope, peer.ws as never);
   });
 
@@ -889,7 +889,7 @@ describe('handleMessage: awareness ownership', () => {
     vi.advanceTimersByTime(600);
     const own = awarenessUpdate({ clientId: 60, clock: 3, state: null });
     await handleMessage(editor.ctx, editor.ws as never, buildAwarenessMessage(own));
-    expect(collab.awarenessOwners.has(60)).toBe(false);
+    expect(collab.awarenessHolders.has(60)).toBe(false);
     for (const ws of [peer.ws, editor.ws, ...tabs.map((tab) => tab.ws)]) leaveCollab(collab.scope, ws as never);
   });
 
@@ -927,7 +927,7 @@ describe('handleLeave: presence', () => {
       { clientId: 11, clock: 5, state: null },
     ]);
     expect(editor.ws.sent).toHaveLength(before);
-    expect(collab.awarenessOwners.size).toBe(0);
+    expect(collab.awarenessHolders.size).toBe(0);
     leaveCollab(collab.scope, peer.ws as never);
   });
 
@@ -1157,7 +1157,7 @@ describe('catch-up: log rows the session has not relayed', () => {
   const relayedTo = (ws: { sent: Uint8Array[] }) =>
     ws.sent.filter((frame) => frame[0] === 0 && frame[1] === 2).map((frame) => readMap(decodeSyncStep2(frame)));
   /** An outside write as the backend logs it: a server-origin row, appended with no relay involved. */
-  async function outsideWrite(scope: YjsDocScope, key: string, value: number) {
+  async function outsideWrite(scope: YjsDocRef, key: string, value: number) {
     const appended = await storage.appendUpdate(scope, null, mapUpdate('outside', value));
     if (appended.status !== 'appended') throw new Error('not appended');
     expect(storage.logs.get(key)?.at(-1)?.userId).toBeNull();
@@ -1328,9 +1328,9 @@ describe('catch-up: log rows the session has not relayed', () => {
     expect(await compaction).toBe('ok');
 
     // A mixed window: posted, credited to the client, naming the server row.
-    const [, editors, , serverRowIds] = vi.mocked(postMaterialize).mock.calls[0];
+    const [, editors, , outsideWriteIds] = vi.mocked(postMaterialize).mock.calls[0];
     expect(editors).toEqual([c.userId]);
-    expect(serverRowIds).toHaveLength(1);
+    expect(outsideWriteIds).toHaveLength(1);
     expect(storage.logs.get(key)).toEqual([]);
     expect(collab.seen.size).toBe(0);
     leaveCollab(scope, peer as never);

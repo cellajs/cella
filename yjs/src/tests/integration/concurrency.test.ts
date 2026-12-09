@@ -1,6 +1,6 @@
 import * as decoding from 'lib0/decoding';
 import pg from 'pg';
-import { appConfig, type YjsDocScope } from 'shared';
+import { appConfig, type YjsDocRef } from 'shared';
 import { testDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket as WsWebSocket } from 'ws';
@@ -15,14 +15,14 @@ vi.mock('../../constants', async (importOriginal) => ({
   yjsLiveStampMs: 100,
   yjsFinishDelayMs: 500,
 }));
-vi.mock('../../data/permissions', () => ({ authorizeDocument: vi.fn(async (_userId: string, requested: YjsDocScope) => ({ scope: requested })) }));
+vi.mock('../../data/permissions', () => ({ authorizeDocument: vi.fn(async (_userId: string, requested: YjsDocRef) => ({ scope: requested })) }));
 vi.mock('../../server/rate-limiter', () => ({ checkConnectionRate: vi.fn(async () => true) }));
 const materialized: { entityId: string; editedBy: string; description: string }[] = [];
-vi.mock('../../sync/materialize', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../sync/materialize')>();
+vi.mock('../../collab/materialize', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../collab/materialize')>();
   return {
     ...actual,
-    postMaterialize: vi.fn(async (scope: YjsDocScope, editors: string[], description: string) => {
+    postMaterialize: vi.fn(async (scope: YjsDocRef, editors: string[], description: string) => {
       materialized.push({ entityId: scope.entityId, editedBy: editors[0], description });
       return 'ok';
     }),
@@ -46,17 +46,17 @@ vi.mock('#/modules/yjs/yjs-queries', async (importOriginal) => ({
   findEntityDescription: vi.fn(async () => ({ description })),
 }));
 
-const { runCompaction } = await import('../../sync/relay');
-const { startPeriodicSweep } = await import('../../sync/sweep');
-const { getCollab } = await import('../../sync/session-manager');
+const { runCompaction } = await import('../../collab/relay');
+const { startPeriodicSweep } = await import('../../collab/sweep');
+const { getCollab } = await import('../../collab/session-manager');
 const { findDocument } = await import('../../data/storage');
 const { stateToBlocksJson } = await import('#/modules/yjs/helpers/description-update');
 const { buildYjsSeed } = await import('shared/documents/yjs-seed');
 const seedState = (description: string | null) =>
   buildYjsSeed({ entityType: 'attachment', entityId: '00000000-0000-7000-8000-000000005eed' }, description).state;
 
-const baseOf = async (doc: YjsDocScope) => (await findDocument(doc))!.base;
-const readLog = async (doc: YjsDocScope) => (await findDocument(doc))?.rows ?? [];
+const baseOf = async (doc: YjsDocRef) => (await findDocument(doc))!.base;
+const readLog = async (doc: YjsDocRef) => (await findDocument(doc))?.rows ?? [];
 
 const tenantId = 'yjs-e2e-tenant';
 const organizationId = '00000000-0000-4000-a000-000000000031';
@@ -77,7 +77,7 @@ const ids = {
 /** Another user's client, which reaches the API but not the relay. */
 const pusherId = '00000000-0000-4000-a000-0000000000e3';
 
-function ctx(entityId: string): YjsDocScope {
+function ctx(entityId: string): YjsDocRef {
   return { entityType, entityId, tenantId, organizationId };
 }
 
@@ -150,7 +150,7 @@ function firstText(doc: Y.Doc): Y.XmlText {
 /** A second relay generation, like a start-first rollout's: its own sessions and pool on the same database. */
 async function startNextGeneration() {
   vi.resetModules();
-  const { materializeOrphanedLogs } = await import('../../sync/sweep');
+  const { materializeOrphanedLogs } = await import('../../collab/sweep');
   const { closeDb } = await import('../../data/db');
   return { materializeOrphanedLogs, closeDb };
 }

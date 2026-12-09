@@ -127,7 +127,7 @@ describe('Attachment storage keys', async () => {
       expect(response.status).toBe(200);
       const result = data as PresignAttachmentUrlsResponse;
       expect(result.results, planted).toEqual([]);
-      expect(result.rejectedIds, planted).toEqual([id]);
+      expect(result.refusedIds, planted).toEqual([id]);
     }
   });
 
@@ -165,7 +165,7 @@ describe('Attachment storage keys', async () => {
     expect(response.status).toBe(200);
     const result = data as PresignAttachmentUrlsResponse;
     expect(result.results).toEqual([]);
-    expect(result.rejectedIds).toEqual([id]);
+    expect(result.refusedIds).toEqual([id]);
   });
 
   it('stores an attachment private and signs its key under the organization prefix (positive control)', async () => {
@@ -177,7 +177,7 @@ describe('Attachment storage keys', async () => {
     const { data, response } = await presign(id);
     expect(response.status).toBe(200);
     const result = data as PresignAttachmentUrlsResponse;
-    expect(result.rejectedIds).toEqual([]);
+    expect(result.refusedIds).toEqual([]);
     expect(result.results[0]?.url).toContain(key);
   });
 

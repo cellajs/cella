@@ -28,7 +28,7 @@ export interface GenExtensionDefinition {
   values?: Record<string, GenExtensionValueMetadata>;
 }
 
-/** The MCP tool a route is exposed as (`x-tool`); the tool's name is the operation id. */
+/** The MCP tool a route is exposed as (`x-mcp-tool`); the tool's name is the operation id. */
 export interface GenOperationTool {
   /** What the tool does, written for a model */
   description: string;

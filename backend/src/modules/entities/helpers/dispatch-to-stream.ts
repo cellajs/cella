@@ -14,7 +14,7 @@ import type { PermissionRowData } from 'shared/sync/permission-row-data';
 import { asRecord } from 'shared/utils/as-record';
 import type { ActivityRow } from '#/lib/activity-bus';
 import { buildMoveOut, buildStreamChange } from '#/modules/entities/stream/build-change';
-import { sendToSubscribers } from '#/modules/entities/stream/helpers';
+import { sendToSubscribers } from '#/modules/entities/stream/frames';
 import { organizationTopic, streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';

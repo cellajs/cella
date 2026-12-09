@@ -1,4 +1,4 @@
-import type { YjsDocScope } from 'shared';
+import type { YjsDocRef } from 'shared';
 import type { DbContext } from '#/core/context';
 import type { UserId } from '#/db/utils/ids';
 import { yjsMaxDocumentBytes, yjsMaxUpdateBytes } from '#/modules/yjs/helpers/yjs-log';
@@ -14,7 +14,7 @@ export type AppendResult =
   | { status: 'stale-generation'; generation: string };
 
 export interface AppendYjsUpdateOpts {
-  doc: YjsDocScope;
+  doc: YjsDocRef;
   update: Uint8Array;
   /** The update's sender, whom a materialization may credit; null for a server-origin row. */
   userId: UserId | null;

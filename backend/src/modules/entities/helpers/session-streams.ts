@@ -1,6 +1,6 @@
 import type { SessionRevocationReason } from '#/modules/auth/core';
 import type { StreamSubscriber } from '#/modules/entities/helpers/dispatch-to-stream';
-import { writeError } from '#/modules/entities/stream/helpers';
+import { writeError } from '#/modules/entities/stream/frames';
 import { streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
 import type { StreamErrorPayload } from '#/schemas';
 import { log } from '#/utils/logger';

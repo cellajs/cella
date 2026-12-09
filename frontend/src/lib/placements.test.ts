@@ -1,4 +1,4 @@
-import { assumeNoSurfaces, withSurface } from 'shared/testing/surfaces';
+import { assumeNoArrangements, withArrangement } from 'shared/testing/arrangements';
 import { describe, expect, it } from 'vitest';
 import type { TKey } from '~/lib/i18n-locales';
 import { arrangePlacements, isPlacementHidden, keepUnshownIds, resolvePlacementList } from '~/lib/placements';
@@ -6,7 +6,7 @@ import { arrangePlacements, isPlacementHidden, keepUnshownIds, resolvePlacementL
 // Fixtures use synthetic labels that are not real translation keys.
 const key = (s: string) => s as TKey;
 
-assumeNoSurfaces();
+assumeNoArrangements();
 
 const slot = 'organization.settings' as const;
 
@@ -18,19 +18,19 @@ describe('arrangePlacements', () => {
   ];
 
   it("puts the app's ordered ids first, the rest after them in declared order, and skips an id that names no placement", () => {
-    withSurface(slot, { order: ['c', 'ghost', 'b'] }, () => {
+    withArrangement(slot, { order: ['c', 'ghost', 'b'] }, () => {
       expect(arrangePlacements(slot, items).map((i) => i.id)).toEqual(['c', 'b', 'a']);
     });
   });
 
   it("drops what the app hides, keeps what the channel hides, and applies the channel's order over the app's", () => {
-    withSurface(slot, { order: ['c', 'b'], hidden: ['b'] }, () => {
+    withArrangement(slot, { order: ['c', 'b'], hidden: ['b'] }, () => {
       expect(arrangePlacements(slot, items, { order: ['a'], hidden: ['a'] }).map((i) => i.id)).toEqual(['a', 'c']);
     });
   });
 
   it('gives the order the bar of the slot resolves, for every placement the bar shows', () => {
-    withSurface(slot, { order: ['b', 'c', 'a'] }, () => {
+    withArrangement(slot, { order: ['b', 'c', 'a'] }, () => {
       const slotConfig = { order: ['c'], hidden: ['b'] };
       const shown = resolvePlacementList(slot, items, { slotConfig }).map((i) => i.id);
       expect(
@@ -50,7 +50,7 @@ describe('isPlacementHidden', () => {
     expect(isPlacementHidden(slot, item, { slotConfig })).toBe(true);
     expect(isPlacementHidden(slot, { ...item, locked: true }, { slotConfig })).toBe(false);
 
-    withSurface(slot, { hidden: ['extra'] }, () => {
+    withArrangement(slot, { hidden: ['extra'] }, () => {
       expect(isPlacementHidden(slot, { ...item, locked: true }, {})).toBe(true);
       expect(isPlacementHidden(slot, { id: 'general', order: 10 }, {})).toBe(false);
     });

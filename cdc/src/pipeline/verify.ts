@@ -5,7 +5,7 @@ import { toIsoTimestamp } from '#/db/utils/timestamp-columns';
 import { activitiesTable } from '#/modules/activities/activities-db';
 import { channelCountersTable } from '#/modules/entities/channel-counters-db';
 import { isForwardOnlyCounterKey, isPlainCountKey } from '#/modules/entities/counter-keys';
-import { computeChannelCounters, recalculateCounters } from '#/modules/entities/counters-queries';
+import { computeChannelCounters, recountChannelCounters } from '#/modules/entities/counters-queries';
 import { answerBooksRequest, findBooksRequest, requestBooks } from '#/modules/entities/sync-requests';
 import { type SyncCorrection, type SyncFence, syncIncidentsTable, syncStateId, syncStateTable } from '#/modules/entities/sync-state-db';
 import { resourceLimits } from '../constants';
@@ -88,7 +88,7 @@ const isExpectedRebuild = (reason: IncidentReason, details: IncidentDetails): bo
   reason === 'requested' || (reason === 'bulk_write' && !details.error?.startsWith('oversized:'));
 
 /** Runs after the rebuild commits: health carries the new generation to the API at once. */
-function announceIncident(reason: IncidentReason, generation: number, details: IncidentDetails): void {
+function reportRebuild(reason: IncidentReason, generation: number, details: IncidentDetails): void {
   replicationState.generation = generation;
   pushHealth();
   log[isExpectedRebuild(reason, details) ? 'info' : 'error']('Sync books rebuilt from the tables: clients refetch', {
@@ -106,7 +106,7 @@ let operations = 0;
 /** A rebuild's fence was in `sync_state` at start: the previous process ended before the stream passed that rebuild. */
 let fenceLeftOpen = false;
 
-let booksStateRestored = false;
+let syncStateRead = false;
 
 /** Epoch ms of the last verify that gave no answer: it timed out, failed, or its rebuild failed. */
 let verifyGaveUpAt = 0;
@@ -140,7 +140,7 @@ export async function rebuildBooks(reason: IncidentReason, details: IncidentDeta
       const committed = await cdcDb.transaction(
         async (tx) => {
           snapshot = await openRecount(tx, marker, countTimeoutMs);
-          await recalculateCounters({ var: { db: tx } });
+          await recountChannelCounters({ var: { db: tx } });
           const next = await writeIncident(tx, reason, details);
           const kept: SyncFence = { marker };
           await tx.update(syncStateTable).set({ fence: kept }).where(eq(syncStateTable.id, syncStateId));
@@ -156,7 +156,7 @@ export async function rebuildBooks(reason: IncidentReason, details: IncidentDeta
       return committed;
     });
 
-    announceIncident(reason, generation, details);
+    reportRebuild(reason, generation, details);
     fenceLeftOpen = false;
     // Only a new slot starts past the failing position; after another rebuild the failing change is read again.
     if (reason === 'lost_slot') replicationState.clearFailure();
@@ -226,16 +226,16 @@ export async function verifyBooks(): Promise<SyncCorrection[] | null> {
 }
 
 /** At start, reads the generation that health reports and whether a rebuild's fence was left open. */
-export async function restoreBooksState(): Promise<void> {
+export async function readSyncState(): Promise<void> {
   const [state] = await cdcDb.select().from(syncStateTable).where(eq(syncStateTable.id, syncStateId));
   replicationState.generation = state?.generation ?? 1;
   fenceLeftOpen = Boolean(state?.fence);
-  booksStateRestored = true;
+  syncStateRead = true;
 }
 
 /** Reads the sync state if the read at start failed: without that state an interrupted rebuild goes unnoticed. */
-export async function ensureBooksStateRestored(): Promise<void> {
-  if (!booksStateRestored) await restoreBooksState();
+export async function readSyncStateIfMissing(): Promise<void> {
+  if (!syncStateRead) await readSyncState();
 }
 
 /** Whether the previous process ended inside a rebuild's fence: the changes that fence covered would count twice. */

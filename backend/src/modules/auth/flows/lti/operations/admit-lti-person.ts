@@ -10,7 +10,7 @@ import {
 } from 'shared';
 import type { DbContext } from '#/core/context';
 import type { ActorId, UserId } from '#/db/utils/ids';
-import type { MembershipEntity } from '#/lib/module';
+import type { MembershipChannel } from '#/lib/module';
 import { type LtiRoleFacts, ltiContextRole } from '#/modules/auth/flows/lti/lti-context-channel.app';
 import { type LtiAdmission, recordLtiContextMemberships } from '#/modules/auth/flows/lti/lti-contexts-queries';
 import { createLtiAccount, type LtiPerson, ltiKeptEmail, nameLtiAccount } from '#/modules/auth/flows/lti/operations/create-lti-account';
@@ -43,7 +43,7 @@ export const validateBroughtAlongRolesOpenNothing = (entityHierarchy: EntityHier
           `LTI tool: channel "${channelType}" maps role "${role}" to organization role "${organizationRole}", which ${opens}. ` +
             'Map every role below the organization to an organization role that is not elevated and grants nothing on user or on the channels below it.',
         );
-      if (resolved.elevatedGrants.has(`organization:${organizationRole}`)) throw refusal('is elevated');
+      if (resolved.elevatedRoles.has(`organization:${organizationRole}`)) throw refusal('is elevated');
       const grants = roleCells(policies, `organization:${organizationRole}`, judged);
       if (grants.length) throw refusal(`grants ${grants.join(', ')} at the organization`);
     }
@@ -133,7 +133,7 @@ interface ApplyLtiRoleOpts {
   /** True for an import, whose list holds the person; false for a launch. */
   listed: boolean;
   /** The context's channel: the organization, or a channel below it. */
-  channel: MembershipEntity;
+  channel: MembershipChannel;
   userId: UserId;
   seat: Seat | undefined;
   /** The role `ltiRoleIn` maps the person to in the channel. */

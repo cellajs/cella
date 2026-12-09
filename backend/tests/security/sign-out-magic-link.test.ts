@@ -1,4 +1,4 @@
-import { confirmMagicLink, getPendingMagicLink, getTokenData, invokeToken, revokeMySessions, signOut } from 'sdk';
+import { confirmMagicLink, getHeldMagicLink, getRedeemedLink, invokeToken, revokeMySessions, signOut } from 'sdk';
 import { nanoid } from 'shared/utils/nanoid';
 import { afterEach, describe, expect, it } from 'vitest';
 import { authCookieName } from '#/modules/auth/core/general/helpers/cookie';
@@ -103,7 +103,7 @@ describe('Sign-out after a magic-link sign-in', async () => {
     expect(held.response.status).toBe(302);
     expect(held.response.headers.get('location')).toContain('/auth/confirm-sign-in');
     const heldCookie = cookiesAfter('', held.response);
-    const pending = () => call(getPendingMagicLink, { headers: { ...defaultHeaders, Cookie: heldCookie } });
+    const pending = () => call(getHeldMagicLink, { headers: { ...defaultHeaders, Cookie: heldCookie } });
     expect((await pending()).response.status).toBe(200);
 
     // The owner signs in another way in this browser, and later signs out.
@@ -134,7 +134,7 @@ describe('Sign-out after opening an invitation', async () => {
     const session = await insertSession(user);
     const browser = `${session.cookie}; ${authCookie('invitation', singleUse)}`;
     const readInvitation = (cookie: string) =>
-      call(getTokenData, { path: { kind: 'invitation', id: row.id }, headers: { ...defaultHeaders, Cookie: cookie } });
+      call(getRedeemedLink, { path: { kind: 'invitation', id: row.id }, headers: { ...defaultHeaders, Cookie: cookie } });
 
     // Positive control: until sign-out this browser reads the invitation.
     const before = await readInvitation(browser);

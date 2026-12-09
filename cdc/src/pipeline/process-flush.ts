@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { isProduct, type ProductEntityType } from 'shared';
-import { activityAttrs, cdcAttrs, cdcSpanNames } from 'shared/telemetry/tracing';
+import { activityAttributes, cdcAttributes, cdcSpanNames } from 'shared/telemetry/tracing';
 import { activitiesTable } from '#/modules/activities/activities-db';
 import { stripEmbeddingReferences } from '../embeddings/embedding-strip';
 import { cdcDb } from '../lib/db';
@@ -10,12 +10,12 @@ import { wsClient } from '../network/websocket-client';
 import { generateActivityId, type ProductRow, securityEventId, sendMessageToApi, sendProductMessagesToApi } from '../services/api-messages';
 import { metrics } from '../services/cdc-metrics';
 import { addCounts, fence, plainCounts } from '../services/fence';
-import type { CounterDeltas, PendingEvent, PendingItem, SecurityActivity } from '../types';
-import { applyBatchUnifiedDeltas } from '../utils/apply-unified-deltas';
-import { computeBatchUnifiedDeltas, isStampable, signalVersionsOf } from '../utils/compute-unified-deltas';
+import type { CounterDeltas, PendingChange, PendingEntry, SecurityActivity } from '../types';
+import { applyFlushDeltas } from '../utils/apply-flush-deltas';
+import { isStampable, planFlushDeltas, signalVersionsOf } from '../utils/plan-flush-deltas';
 
-interface PreparedEvent {
-  event: PendingEvent;
+interface PreparedChange {
+  event: PendingChange;
   activity: ProductRow['activity'];
 }
 
@@ -27,7 +27,7 @@ const activityChunkSize = 1000;
 /** Row ids per read of the `seq` a redelivered change's row already holds: one parameter each. */
 const readBackChunkSize = 5000;
 
-function productTypeOf({ result: { tableMeta } }: PendingEvent): ProductEntityType | null {
+function productTypeOf({ result: { tableMeta } }: PendingChange): ProductEntityType | null {
   return tableMeta.kind === 'entity' && isProduct(tableMeta.type) ? tableMeta.type : null;
 }
 
@@ -36,11 +36,11 @@ function productTypeOf({ result: { tableMeta } }: PendingEvent): ProductEntityTy
  * @returns The versions each newly recorded change gave its versioned signals; a redelivered change has none.
  */
 async function recordFlush(
-  prepared: PreparedEvent[],
+  prepared: PreparedChange[],
   securityEvents: RecordedSecurityActivity[],
-): Promise<Map<PendingEvent, Record<string, number>>> {
+): Promise<Map<PendingChange, Record<string, number>>> {
   let counted: CounterDeltas = new Map();
-  let signalVersions = new Map<PendingEvent, Record<string, number>>();
+  let signalVersions = new Map<PendingChange, Record<string, number>>();
   const rows = [...prepared.map((item) => item.activity), ...securityEvents];
   await cdcDb.transaction(async (tx) => {
     const insertedIds = new Set<string>();
@@ -52,15 +52,15 @@ async function recordFlush(
 
     const fresh = prepared.filter((item) => insertedIds.has(item.activity.id)).map((item) => item.event);
     if (fresh.length > 0) {
-      const plan = computeBatchUnifiedDeltas(fresh);
+      const plan = planFlushDeltas(fresh);
       // A recount that the stream has not passed yet already saw some of these source transactions.
       const seen = fresh.filter((event) => fence.sawTransaction(event.xid));
       if (seen.length > 0) {
-        counted = plainCounts(computeBatchUnifiedDeltas(seen).countDeltasByChannelKey);
+        counted = plainCounts(planFlushDeltas(seen).countDeltasByChannelKey);
         // A rebuild wrote the count itself: what it saw is not counted a second time. A verify only compares.
         if (fence.mode === 'rebuild') addCounts(plan.countDeltasByChannelKey, counted, -1);
       }
-      signalVersions = signalVersionsOf(fresh, await applyBatchUnifiedDeltas(plan, tx));
+      signalVersions = signalVersionsOf(fresh, await applyFlushDeltas(plan, tx));
     }
 
     const again = prepared
@@ -90,12 +90,12 @@ async function recordFlush(
  * Records each change once however often it is delivered; the handover to the API that follows is safe to repeat.
  * Any failure rejects the flush: nothing is acknowledged, and the slot delivers the changes again.
  */
-export async function processFlush(transactions: PendingItem[][]): Promise<void> {
+export async function processFlush(transactions: PendingEntry[][]): Promise<void> {
   const startMs = performance.now();
   await wsClient.whenConnected();
 
   // Only a change goes on past the activity rows: a security event reaches no listener of the API.
-  const prepared: PreparedEvent[] = [];
+  const prepared: PreparedChange[] = [];
   const securityEvents: RecordedSecurityActivity[] = [];
   for (const item of transactions.flat()) {
     if ('result' in item) prepared.push({ event: item, activity: { ...item.result.activity, id: generateActivityId(item) } });
@@ -103,14 +103,16 @@ export async function processFlush(transactions: PendingItem[][]): Promise<void>
   }
 
   const first = prepared[0]?.activity ?? securityEvents[0];
-  const signalVersions = await withSpan(cdcSpanNames.createActivity, activityAttrs(first), () => recordFlush(prepared, securityEvents));
+  const signalVersions = await withSpan(cdcSpanNames.createActivity, activityAttributes(first), () => recordFlush(prepared, securityEvents));
 
   // A row that is no product goes to the API alone and in commit order: its listeners act on that one row.
   for (const { event, activity } of prepared) {
     if (productTypeOf(event)) continue;
     const { rowData, movedFrom } = event.result;
-    await withSpan(cdcSpanNames.processWal, cdcAttrs({ lsn: event.lsn, tag: activity.action, table: activity.tableName }), async (traceContext) =>
-      sendMessageToApi(activity, rowData, traceContext, { movedFrom, signalVersions: signalVersions.get(event) }),
+    await withSpan(
+      cdcSpanNames.processWal,
+      cdcAttributes({ lsn: event.lsn, tag: activity.action, table: activity.tableName }),
+      async (traceContext) => sendMessageToApi(activity, rowData, traceContext, { movedFrom, signalVersions: signalVersions.get(event) }),
     );
   }
 
@@ -124,7 +126,7 @@ export async function processFlush(transactions: PendingItem[][]): Promise<void>
     const { productType, activity } = group[0];
     const { action } = activity;
 
-    await withSpan(cdcSpanNames.processWal, cdcAttrs({ lsn: events[0].lsn, tag: action, table: activity.tableName }), async (traceContext) => {
+    await withSpan(cdcSpanNames.processWal, cdcAttributes({ lsn: events[0].lsn, tag: action, table: activity.tableName }), async (traceContext) => {
       // Read after recording: a row's seq is its stamp, or the one it already held when the change is delivered again.
       const rows = group.map((item) => ({
         activity: item.activity,

@@ -63,7 +63,7 @@ export const cellReach = (cell: PolicyCell): number => (cell === 1 ? 2 : isRowCo
 const validateRoleOrder = (entityTypes: readonly EntityType[], policies: PolicyMatrix, { hierarchy, channelEntityTypes }: ResolvedHierarchy) => {
   for (const channelType of channelEntityTypes) {
     const roles = hierarchy.getRoles(channelType);
-    const isElevated = (role: string) => hierarchy.elevatedGrants.has(`${channelType}:${role}`);
+    const isElevated = (role: string) => hierarchy.elevatedRoles.has(`${channelType}:${role}`);
     const firstPlain = roles.findIndex((role) => !isElevated(role));
     const lateElevated = firstPlain < 0 ? undefined : roles.slice(firstPlain).find(isElevated);
     if (lateElevated) {
@@ -105,7 +105,7 @@ const validateParentManagers = (entityTypes: readonly EntityType[], policies: Po
     const index = buildPolicyIndex(policies, entityType);
     for (const channelType of hierarchy.getOrderedAncestors(entityType)) {
       for (const role of hierarchy.getRoles(channelType)) {
-        if (hierarchy.elevatedGrants.has(`${channelType}:${role}`)) continue;
+        if (hierarchy.elevatedRoles.has(`${channelType}:${role}`)) continue;
         const cells = index.get(`${channelType}:${role}`);
         const action = cells && (['update', 'delete'] as const).find((managing) => cells[managing] !== 0);
         if (!cells || !action) continue;

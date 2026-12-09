@@ -62,8 +62,8 @@ describe('System admin writes', async () => {
     const { data, response } = await call(batchDeleteUsers, { body: { ids: [otherAdmin.id, admin.id, user.id] }, headers });
 
     expect(response.status).toBe(200);
-    const { rejectedIds } = data as { rejectedIds: string[] };
-    expect(new Set(rejectedIds)).toEqual(new Set([otherAdmin.id, admin.id]));
+    const { refusedIds } = data as { refusedIds: string[] };
+    expect(new Set(refusedIds)).toEqual(new Set([otherAdmin.id, admin.id]));
     expect(await getUserByEmail(otherAdmin.email)).toHaveLength(1);
     expect(await getUserByEmail(admin.email)).toHaveLength(1);
     expect(await getUserByEmail(user.email)).toHaveLength(0);

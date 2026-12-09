@@ -6,15 +6,15 @@ vi.mock('../data/storage', () => storage);
 // A cap of three server rows per request stands for the backend's ten thousand.
 vi.mock('#/modules/yjs/helpers/yjs-log', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#/modules/yjs/helpers/yjs-log')>()),
-  yjsMaxServerRowIds: 3,
+  yjsMaxOutsideWriteIds: 3,
 }));
-vi.mock('../sync/materialize', () => ({
+vi.mock('../collab/materialize', () => ({
   postMaterialize: vi.fn().mockResolvedValue('ok'),
   stateToBlocksJsonOrNull: vi.fn(() => '[{"type":"paragraph"}]'),
 }));
 
-const { compactDocument } = await import('../sync/compaction');
-const { postMaterialize, stateToBlocksJsonOrNull } = await import('../sync/materialize');
+const { compactDocument } = await import('../collab/compaction');
+const { postMaterialize, stateToBlocksJsonOrNull } = await import('../collab/materialize');
 
 const scope = mockScope();
 const key = storageKey(scope);

@@ -178,7 +178,7 @@ export const readCapped = async (response: Response, maxBytes: number): Promise<
  * @throws AppError 400 `outbound_request_refused` for a scheme or an address it refuses, 400 `outbound_request_failed`
  *   for a host that does not resolve.
  */
-export const vetAddress = async (url: string, resolve: HostResolver = systemResolver) => {
+export const requirePublicHost = async (url: string, resolve: HostResolver = systemResolver) => {
   if (!isFetchableUrl(url)) throw refused('scheme');
   const parsed = new URL(url);
 
@@ -204,7 +204,7 @@ export const guardedFetch = async (url: string, init: GuardedFetchInit = {}): Pr
   try {
     let next = url;
     for (let redirects = 0; ; redirects++) {
-      const { parsed, target } = await vetAddress(next, resolve);
+      const { parsed, target } = await requirePublicHost(next, resolve);
       const response = await transport({ url: parsed, target, method, headers, body, signal });
       if (response.status < 300 || response.status >= 400) {
         const bytes = await readCapped(response, maxBytes);

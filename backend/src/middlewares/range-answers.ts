@@ -3,7 +3,7 @@ import type { ProductEntityType } from 'shared';
 import { backgroundTierMs } from 'shared/sync/sync-pace';
 import type { Env } from '#/core/context';
 import { xMiddleware } from '#/core/x-middleware';
-import { tenantWriteCount } from '#/db/tenant-context';
+import { tenantWriteCount } from '#/db/tenant-transaction';
 import { TTLCache } from '#/lib/ttl-cache';
 import { accessFrom } from '#/permissions/access';
 import { readClassOf } from '#/permissions/read-class';

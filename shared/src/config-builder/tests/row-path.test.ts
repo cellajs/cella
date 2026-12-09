@@ -23,7 +23,7 @@ describe('row-path (materialized id-path rule)', () => {
       expect(h.computeProductPath('item', { id: 'i1', projectId: 'p1' })).toBeNull();
     });
 
-    it('last segment equals resolveDeepestAncestorId for every depth', () => {
+    it('last segment equals resolveHomeId for every depth', () => {
       const rows = [
         fullDepthRow,
         { ...fullDepthRow, projectId: null },
@@ -32,7 +32,7 @@ describe('row-path (materialized id-path rule)', () => {
       ];
       for (const row of rows) {
         const path = h.computeProductPath('item', row);
-        expect(path && pathHomeId(path)).toBe(h.resolveDeepestAncestorId('item', row));
+        expect(path && pathHomeId(path)).toBe(h.resolveHomeId('item', row));
       }
     });
   });

@@ -4,12 +4,12 @@ import type { RestrictionCap } from 'shared';
 import type { DbContext } from '#/core/context';
 import { baseDb } from '#/db/db';
 import type { ServiceAccountId } from '#/db/utils/ids';
-import type { BackendQueue, MembershipEntity } from '#/lib/module';
+import type { BackendQueue, MembershipChannel } from '#/lib/module';
 import { getPgBoss } from '#/lib/pg-boss';
 import {
   isFilteredMembershipsUrl,
   type LtiMember,
-  type ReadLtiMembersOptions,
+  type ReadLtiMembersOpts,
   readLtiMembers,
 } from '#/modules/auth/flows/lti/helpers/platform-memberships';
 import type { LtiContextModel, LtiImportIssue } from '#/modules/auth/flows/lti/lti-contexts-db';
@@ -45,7 +45,7 @@ const importedLately = ({ importRanAt }: LtiContextModel) => !!importRanAt && im
 interface ImportTarget {
   connection: LtiConnection;
   context: LtiContextModel;
-  channel: MembershipEntity;
+  channel: MembershipChannel;
   organization: OrganizationModel;
   memberQuota: RestrictionCap;
   by: ServiceAccountId;
@@ -66,7 +66,7 @@ const importPerson = async (ctx: DbContext, { connection, context, channel, orga
   return 'imported';
 };
 
-interface ImportLtiMembersOpts extends ReadLtiMembersOptions {
+interface ImportLtiMembersOpts extends ReadLtiMembersOpts {
   /** False when the job will try a failed import again: the failure records `retrying`. */
   lastAttempt?: boolean;
 }

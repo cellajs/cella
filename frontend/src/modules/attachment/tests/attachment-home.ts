@@ -12,5 +12,5 @@ export const requiredAttachmentHome = (organizationId: string) => {
       .filter((type) => type !== 'organization' && !nullable.includes(type))
       .map((type, index) => [hierarchy.idColumnKeys[type], `01970000-0000-7000-8000-0000000001${String(index).padStart(2, '0')}`]),
   );
-  return { columns, homeChannelId: hierarchy.resolveDeepestAncestorId('attachment', { organizationId, ...columns }) ?? undefined };
+  return { columns, homeChannelId: hierarchy.resolveHomeId('attachment', { organizationId, ...columns }) ?? undefined };
 };

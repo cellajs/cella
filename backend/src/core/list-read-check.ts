@@ -19,7 +19,7 @@ export const recordListRead = (entityType: string): void => {
  * It proves a builder ran for the type, not that the query used its SQL; a row without `entityType` goes unchecked.
  * @throws AppError 500 `server_error` naming the type and its builder.
  */
-export const requireReadBuilder = (items: unknown[]): void => {
+export const requireReadThroughView = (items: unknown[]): void => {
   const request = ambientRequest();
   if (!request) return;
   const built = builtTypes.get(request);

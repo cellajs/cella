@@ -47,7 +47,7 @@ Writes `evidence.json` (every console line / range fetch / assert, ms timestamps
 
 Writes `description-evidence.json` and `shots/*.png`, about two minutes for the whole matrix. User A acts, user B keeps the description of `ROW` (the first row by default) open and observes; server truth is read through the API. It ends with the count of passed asserts and exits 1 when one failed.
 
-A relay change in a worktree runs beside the main stack, with no stack of its own: start that checkout's relay alone, pointed at the main backend (`BACKEND_INTERNAL_URL=<the main backend's internal URL> pnpm --filter yjs-worker dev`; it listens on the worktree's own relay port and, with the same `.env` values, shares the database and the token key), then run the driver from the main checkout with `RELAY=ws://localhost:<that port>`. Every editor socket of the run goes to that relay, and the main stack serves the rest.
+A relay change in a worktree runs beside the main stack, with no stack of its own: start that checkout's relay alone, pointed at the main backend (`BACKEND_INTERNAL_URL=<the main backend's internal URL> pnpm --filter yjs-relay dev`; it listens on the worktree's own relay port and, with the same `.env` values, shares the database and the token key), then run the driver from the main checkout with `RELAY=ws://localhost:<that port>`. Every editor socket of the run goes to that relay, and the main stack serves the rest.
 
 ## Reading the evidence: entity changes
 
@@ -78,7 +78,7 @@ Typing does not ride the entity path. Keystrokes go editor → relay socket (`/y
 | EXP5 saved: a `range-fetch` item with `hasWatchedText: true` | the relay wrote the row and it crossed CDC → SSE → fetch |
 | `descriptionSaved` after the reload | server truth |
 
-Decision rule: **no `relay-connect`** → token or socket (the `yjs/token` status, the relay process, the `/yjs` proxy); **connected but no live text** → relay session and broadcast (`yjs/src/sync/relay.ts`); **live text but no saved row** → compaction and materialization (`yjs/src/sync/compaction.ts`, the backend's `/internal/yjs/materialize`); **saved row fetched but the cell is stale** → the cache rule for Yjs-owned fields (`registerDescriptionColumns`).
+Decision rule: **no `relay-connect`** → token or socket (the `yjs/token` status, the relay process, the `/yjs` proxy); **connected but no live text** → relay session and broadcast (`yjs/src/collab/relay.ts`); **live text but no saved row** → compaction and materialization (`yjs/src/collab/compaction.ts`, the backend's `/internal/yjs/materialize`); **saved row fetched but the cell is stale** → the cache rule for Yjs-owned fields (`registerDescriptionColumns`).
 
 The table cell of an editing tab proves no save: its own editor already patched the cache. Only the range fetch and the reload show the server row.
 
@@ -86,7 +86,7 @@ The description driver's experiments, by their `ONLY` name:
 
 | Experiment | Passes when | A failure points at |
 |---|---|---|
-| `live` | typed text reaches the peer, its cursor follows a burst of arrow keys to where it ends, and leaves when the sheet closes right after a move | relay broadcast and the awareness rate window (`yjs/src/sync/relay.ts`) |
+| `live` | typed text reaches the peer, its cursor follows a burst of arrow keys to where it ends, and leaves when the sheet closes right after a move | relay broadcast and the awareness rate window (`yjs/src/collab/relay.ts`) |
 | `typing` | the server row holds the text while nonstop typing goes on (about 10s in) | the max-wait compaction (`yjsCompactMaxWaitMs`) and materialization |
 | `outside` | a description written through the API shows in both open editors, with no reconnect and no toast | `recordYjsOutsideWrite` and the relay's log listener |
 | `viewer` | a user without update rights gets the static only: no token request, no socket | `canEdit` in `collaborative-blocknote.tsx` |

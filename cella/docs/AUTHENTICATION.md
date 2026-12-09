@@ -134,7 +134,7 @@ To use another authenticator, you replace `flows/` and exchange its proof for a 
 
 - Outside code imports the index only.
 - The core imports no flow but the one read of the factors a user holds.
-- The tokens module has an opener for every link kind. A flow registers its link kinds with `registerLinkHandler` when its handlers load.
+- The tokens module has an opener for every link kind. A flow registers its link kinds with `registerLinkOpener` when its handlers load.
 
 Every sign-in that ends in a redirect (magic link, provider, SSO) goes through `finishSignIn`, whose extras report the proof: a second factor already proven skips the app's own challenge. Every account comes from `createAccount`, under the id another party named the person by when one did.
 

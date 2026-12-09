@@ -3,7 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 /** A materialization's entity and the server-origin log rows the relay merged into it. */
 interface YjsMaterializeWindow {
   entityId: string;
-  serverRowIds: readonly number[];
+  outsideWriteIds: readonly number[];
 }
 
 /** Set around a materializer; inside it, the `<type>.updated` handler takes a write of `entityId` as the relay's. */

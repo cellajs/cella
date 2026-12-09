@@ -5,6 +5,7 @@ import { production } from '../../config/config.production.ts';
 import { staging } from '../../config/config.staging.ts';
 import { test } from '../../config/config.test.ts';
 import { tunnel } from '../../config/config.tunnel.ts';
+import { appBackendServices } from './backend-services.app.ts';
 import { resolveDevPortOffset, shiftLocalPort } from './dev-port-offset.ts';
 import { authPath, servicePaths } from './service-paths.ts';
 import type {
@@ -20,7 +21,6 @@ import type {
   WidenScalars,
 } from './types.ts';
 import { mergeDeep, recordFromKeys, typedEntries } from './utils.ts';
-import { appWorkers } from './workers.app.ts';
 
 type BaseConfig = WidenScalars<typeof defaultConfig>;
 /** Services whose public URL the builder derives from the origin. */
@@ -86,9 +86,11 @@ for (const [name, overrides] of typedEntries(configModes)) {
   }
 }
 
-for (const name of Object.keys(appWorkers)) {
+for (const name of Object.keys(appBackendServices)) {
   if (!Object.hasOwn(defaultConfig.services, name)) {
-    throw new Error(`Invalid config: appWorkers names "${name}", which has no services.${name} entry: give it its enabled flag and port there.`);
+    throw new Error(
+      `Invalid config: appBackendServices names "${name}", which has no services.${name} entry: give it its enabled flag and port there.`,
+    );
   }
 }
 

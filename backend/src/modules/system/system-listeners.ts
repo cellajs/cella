@@ -1,5 +1,5 @@
 import { baseDb } from '#/db/db';
-import { activityBus, getEventData, type RowActivityEvent } from '#/lib/activity-bus';
+import { activityBus, getEventRow, type RowActivityEvent } from '#/lib/activity-bus';
 import { sendSecurityInboxEmail } from '#/modules/auth/core';
 import { findUserById } from '#/modules/user/user-queries';
 import { getIsoDate } from '#/utils/iso-date';
@@ -8,8 +8,8 @@ import { log } from '#/utils/logger';
 const securityEmailType = { create: 'system-role-granted', update: 'system-role-changed', delete: 'system-role-revoked' } as const;
 
 /** Mails the security contact; the session listeners drop the user's cached sessions on the same event. */
-const notifySystemRoleChange = async (event: RowActivityEvent) => {
-  const systemRole = getEventData(event, 'system_role');
+const mailSystemRoleChange = async (event: RowActivityEvent) => {
+  const systemRole = getEventRow(event, 'system_role');
   if (!systemRole) return;
 
   try {
@@ -26,6 +26,6 @@ const notifySystemRoleChange = async (event: RowActivityEvent) => {
   }
 };
 
-activityBus.on('system_role.created', notifySystemRoleChange);
-activityBus.on('system_role.updated', notifySystemRoleChange);
-activityBus.on('system_role.deleted', notifySystemRoleChange);
+activityBus.on('system_role.created', mailSystemRoleChange);
+activityBus.on('system_role.updated', mailSystemRoleChange);
+activityBus.on('system_role.deleted', mailSystemRoleChange);

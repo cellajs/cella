@@ -43,8 +43,8 @@ export function pickMenuOrganization(organizations: UserMenuItem[], hasOrganizat
 export function organizationSections(organization: UserMenuItem, menu: UserMenu) {
   const menuItems = Object.values(menu).flat();
 
-  return menuSections.flatMap(({ entityType, subentityType }) => {
-    const sectionType = entityType === 'organization' ? subentityType : entityType;
+  return menuSections.flatMap(({ entityType, nestedType }) => {
+    const sectionType = entityType === 'organization' ? nestedType : entityType;
     const options: MenuSectionOptions | undefined = sectionType ? getMenuSection(sectionType) : undefined;
     if (!options) return [];
 

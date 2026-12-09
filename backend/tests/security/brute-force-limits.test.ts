@@ -5,7 +5,7 @@ import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { getAdminDb } from '#/db/db';
-import { subjectSegment } from '#/middlewares/rate-limiter/helpers';
+import { keyPartOf } from '#/middlewares/rate-limiter/buckets';
 import { ltiKeySetLimiter } from '#/middlewares/rate-limiter/limiters';
 import { rateLimitsTable } from '#/middlewares/rate-limiter/rate-limits-db';
 import { magicLinkEmail } from '../../emails';
@@ -173,7 +173,7 @@ describe('brute-force budgets', async () => {
       await getAdminDb('rate limit test')
         .select({ key: rateLimitsTable.key })
         .from(rateLimitsTable)
-        .where(eq(rateLimitsTable.key, `emailEnum_limit:${subjectSegment('ip', ip)}`)),
+        .where(eq(rateLimitsTable.key, `emailEnum_limit:${keyPartOf('ip', ip)}`)),
     ).toHaveLength(1);
 
     // Another client is unaffected (positive control).
@@ -347,7 +347,7 @@ describe('brute-force budgets', async () => {
     const buckets = await getAdminDb('rate limit test')
       .select()
       .from(rateLimitsTable)
-      .where(like(rateLimitsTable.key, `ltiKeySet_limit:%${subjectSegment('ip', ip)}%`));
+      .where(like(rateLimitsTable.key, `ltiKeySet_limit:%${keyPartOf('ip', ip)}%`));
     expect(buckets).toHaveLength(1);
   });
 });

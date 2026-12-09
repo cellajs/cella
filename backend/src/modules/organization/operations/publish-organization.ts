@@ -1,6 +1,6 @@
 import type { UserContext } from '#/core/context';
 import { requireNoWriteBetween } from '#/core/preconditions';
-import { tenantContext } from '#/db/tenant-context';
+import { tenantWrite } from '#/db/tenant-transaction';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { mailHeldInvitations } from '#/modules/memberships/operations/mail-invitations';
@@ -17,7 +17,7 @@ export async function publishOrganizationOp(ctx: UserContext, id: string) {
   const wasDraft = organization.publishedAt === null;
   // The publish and its `organization.updated` handlers commit together.
   const stamped = wasDraft
-    ? await tenantContext(
+    ? await tenantWrite(
         ctx,
         async (txCtx) => {
           const userTxCtx: UserContext = { var: { ...ctx.var, db: txCtx.var.db } };

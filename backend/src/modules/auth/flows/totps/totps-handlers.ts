@@ -45,7 +45,7 @@ app.openapi(authTotpsRoutes.createTotp, async (ctx) => {
   if (await findTotp(ctx, { userId: user.id })) throw new AppError(409, 'resource_already_exists', 'warn');
 
   const pendingSecret = getAuthCookie(ctx, 'totp-challenge');
-  if (!pendingSecret) throw new AppError(400, 'invalid_credentials', 'warn');
+  if (!pendingSecret) throw new AppError(400, 'invalid_proof', 'warn');
 
   // The confirming code's step is stored with the secret: the same code cannot also answer a second factor.
   const lastUsedStep = await verifyTotp({ user, code, pendingSecret });

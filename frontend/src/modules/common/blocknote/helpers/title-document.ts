@@ -1,12 +1,11 @@
-import { type DescriptionBlock, getInlineTextFromBlock, parseBlocks } from 'shared/documents/text-from-block';
+import { type DescriptionBlock, inlineTextFromBlock, parseBlocks } from 'shared/documents/text-from-block';
 import type { TitleLevel } from '~/modules/common/blocknote/types';
 
 /** @public Matches `maxLength.field` in backend/src/db/utils/constraints.ts, the name column's limit. */
 export const titleMaxLength = 255;
 
 /** Only text blocks have a `content` array: a media block never counts as empty. */
-const isEmptyTextBlock = (block: DescriptionBlock): boolean =>
-  Array.isArray(block.content) && !getInlineTextFromBlock(block) && !block.children?.length;
+const isEmptyTextBlock = (block: DescriptionBlock): boolean => Array.isArray(block.content) && !inlineTextFromBlock(block) && !block.children?.length;
 
 /** Block 0 holds the title by convention only; frontend and backend read it with `titleFromDocument`. */
 const titleBlock = (name: string, level: TitleLevel) => ({
@@ -25,7 +24,7 @@ export const splitTitleBlocks = (blocks: DescriptionBlock[]): { name: string; bo
   const [first, ...rest] = blocks;
   const body = first && !Array.isArray(first.content) ? [first, ...rest] : rest;
   while (body.length && isEmptyTextBlock(body[body.length - 1])) body.pop();
-  return { name: getInlineTextFromBlock(first), body };
+  return { name: inlineTextFromBlock(first), body };
 };
 
 /** @public Keeps block 0 even when empty: an untitled entity still needs a title block to edit into. */

@@ -7,7 +7,7 @@ export const roles = createRoleRegistry(['admin', 'member'] as const);
  * Entity relationships, single-parent inheritance. The organization is the spine (`organization()`,
  * the only parentless entity); parents before children, and order sets the ancestor chain. Public
  * readability is a permission concern, not declared here. Channels may add `elevated` (roles whose product grants
- * cover the whole subtree, compiled into `hierarchy.elevatedGrants`), `drafts` (the channel can
+ * cover the whole subtree, compiled into `hierarchy.elevatedRoles`), `drafts` (the channel can
  * start unpublished; `prepareRoles` are invited at once, the rest when it is published) and
  * `defaultRole` (the role the invite and API key forms preselect, the least privileged without it);
  * channels below the organization may add `organizationRoles` (the complete escalation map for auto-created

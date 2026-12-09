@@ -1,7 +1,7 @@
 import process from 'node:process';
 import { appConfig } from 'shared';
 import { localDatabaseUrl } from 'shared/local-database';
-import { loadRootEnv } from 'shared/service/worker-env';
+import { loadRootEnv } from 'shared/service/service-env';
 import { parseEnv } from 'shared/utils/parse-env';
 import { z } from 'zod';
 

@@ -188,7 +188,7 @@ jobs:
         run: pnpm ts
 
       - name: Build service bundles
-        run: pnpm --filter backend --filter cdc-worker --filter yjs-worker build
+        run: pnpm --filter backend --filter cdc --filter yjs-relay build
 
       # A bundle can build and still crash at start, which a deploy shows only as a machine that never turns healthy.
       - name: Boot the service bundles

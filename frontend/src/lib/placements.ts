@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import type { UserBase } from 'sdk';
 import { type ChannelEntityType, type EntityActionType, hierarchy, type ProductEntityType } from 'shared';
-import { type ChannelSlot, type Slot, surfaceArrangement } from 'shared/placements';
-import { type ContextRole, type SlotToolsConfig, stackSlotConfigs, type ToolsConfig } from 'shared/tools-config';
+import { type ChannelSlot, type Slot, slotArrangement } from 'shared/placements';
+import { type ContextRole, mergeSlotArrangements, type SlotToolsConfig, type ToolsConfig } from 'shared/tools-config';
 import type { TKey } from '~/lib/i18n-locales';
 import { onFrontendModuleRegister } from '~/lib/module';
 import type { EnrichedChannel } from '~/modules/entities/types';
@@ -157,7 +157,7 @@ function orderByIds<T extends Arrangeable>(items: T[], order: readonly string[])
   return [...items].sort((a, b) => rankOf(a) - rankOf(b) || a.order - b.order);
 }
 
-export interface ResolvePlacementOptions {
+export interface ResolveRowHomeOptions {
   /** Grants the actor holds; placements declaring `requires` hide without a match. */
   grants?: readonly PlacementGrant[];
   /** Context-role pairs the actor holds; placements declaring `visibleTo` hide without a match. */
@@ -175,23 +175,23 @@ export interface ArrangedChannel {
 
 /** The inherited layer with the row's layer on top. */
 export const channelSlotConfig = (channel: ArrangedChannel, slot: ChannelSlot): SlotToolsConfig | undefined =>
-  stackSlotConfigs(channel.included?.inheritedToolsConfig?.[slot], channel.toolsConfig?.[slot]);
+  mergeSlotArrangements(channel.included?.inheritedToolsConfig?.[slot], channel.toolsConfig?.[slot]);
 
 /** Ignores `requires` and `visibleTo`. */
-export function isPlacementHidden(slot: Slot, item: Arrangeable, options: Pick<ResolvePlacementOptions, 'slotConfig'> = {}): boolean {
-  if (surfaceArrangement(slot)?.hidden?.includes(item.id)) return true;
+export function isPlacementHidden(slot: Slot, item: Arrangeable, options: Pick<ResolveRowHomeOptions, 'slotConfig'> = {}): boolean {
+  if (slotArrangement(slot)?.hidden?.includes(item.id)) return true;
   return !item.locked && (options.slotConfig?.hidden ?? []).includes(item.id);
 }
 
 /** A slot's placements in display order, including those the channel hides: the list a channel arranges. */
 export function arrangePlacements<T extends Arrangeable>(slot: Slot, items: T[], slotConfig?: SlotToolsConfig): T[] {
-  const { order = [], hidden = [] } = surfaceArrangement(slot) ?? {};
+  const { order = [], hidden = [] } = slotArrangement(slot) ?? {};
   const shown = items.filter((item) => !hidden.includes(item.id));
   return orderByIds(shown, [...(slotConfig?.order ?? []), ...order]);
 }
 
 /** `arrangePlacements` narrowed to what a viewer sees. */
-export function resolvePlacementList<T extends Arrangeable>(slot: Slot, items: T[], options: ResolvePlacementOptions = {}): T[] {
+export function resolvePlacementList<T extends Arrangeable>(slot: Slot, items: T[], options: ResolveRowHomeOptions = {}): T[] {
   const { grants = [], pairs = [], slotConfig } = options;
 
   const visible = items

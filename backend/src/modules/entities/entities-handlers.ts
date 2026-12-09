@@ -1,10 +1,10 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { context } from '@opentelemetry/api';
 import { streamSSE } from 'hono/streaming';
-import { workerAwayPing } from 'shared/sync/stream-ping';
+import { cdcAwayPing } from 'shared/sync/stream-ping';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
-import { cdcWebSocketServer } from '#/lib/cdc-websocket';
+import { cdcSocket } from '#/lib/cdc-socket';
 import '#/modules/entities/entities-listeners';
 import { entityRoutes } from '#/modules/entities/entities-routes';
 import type { StreamSubscriber } from '#/modules/entities/helpers/dispatch-to-stream';
@@ -12,8 +12,8 @@ import { closeStreams } from '#/modules/entities/helpers/session-streams';
 import { archiveChannelOp } from '#/modules/entities/operations/archive-channel';
 import { checkSlugOp } from '#/modules/entities/operations/check-slug';
 import { streamCatchupOp } from '#/modules/entities/operations/stream-catchup';
-import { ensureStreamSessionRecheck, membershipsChangedSince } from '#/modules/entities/operations/stream-session-recheck';
-import { keepAlive, writeOffset } from '#/modules/entities/stream/helpers';
+import { membershipsChangedSince, startStreamSessionRecheck } from '#/modules/entities/operations/stream-session-recheck';
+import { keepAlive, writeOffset } from '#/modules/entities/stream/frames';
 import { organizationTopic, streamSubscriberManager, userTopic } from '#/modules/entities/stream/subscriber-manager';
 import { log } from '#/utils/logger';
 import { isSystemAccessAllowed } from '#/utils/system-access';
@@ -94,7 +94,7 @@ app.openapi(entityRoutes.getMyStream, async (ctx) => {
 
     // The user topic carries self-membership events for any organization: a new membership makes the client reconnect.
     streamSubscriberManager.register(subscriber, [...organizationIds].map(organizationTopic));
-    ensureStreamSessionRecheck();
+    startStreamSessionRecheck();
     log.debug('Stream subscriber registered', { subscriberId: subscriber.id, orgCount: organizationIds.size });
 
     stream.onAbort(
@@ -108,7 +108,7 @@ app.openapi(entityRoutes.getMyStream, async (ctx) => {
     if (await membershipsChangedSince(subscriber, memberships)) return closeStreams([{ subscriber, reason: 'memberships_changed' }]);
 
     // A ping flags an absent CDC: live changes are late and the client falls back to a stale time.
-    await keepAlive(stream, () => (cdcWebSocketServer.isWorkerAway() ? workerAwayPing : ''));
+    await keepAlive(stream, () => (cdcSocket.isCdcAway() ? cdcAwayPing : ''));
   });
 });
 

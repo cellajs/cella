@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { asc, eq, sql } from 'drizzle-orm';
 import pg from 'pg';
 import { batchDeleteAttachments, updateAttachment } from 'sdk';
-import { appConfig, type YjsDocScope } from 'shared';
+import { appConfig, type YjsDocRef } from 'shared';
 import { yjsFragmentName } from 'shared/documents/yjs-protocol';
 import { buildYjsSeed } from 'shared/documents/yjs-seed';
 import { testDatabaseUrl } from 'shared/testing/test-db';
@@ -89,7 +89,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
       await adminDb.delete(yjsDocumentsTable).where(eq(yjsDocumentsTable.entityId, attachment.id));
       await attachment.remove();
     });
-    const scope: YjsDocScope = {
+    const scope: YjsDocRef = {
       entityType: 'attachment',
       entityId: attachment.id,
       tenantId: tenant.tenantId,
@@ -162,7 +162,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
   };
 
   /** Appends a client's update like the relay's storage does, and holds it uncommitted until released. */
-  const holdAppend = async (scope: YjsDocScope, update: Uint8Array, generation: string) => {
+  const holdAppend = async (scope: YjsDocRef, update: Uint8Array, generation: string) => {
     const appended = Promise.withResolvers<void>();
     const released = Promise.withResolvers<void>();
     const done = baseDb.transaction(async (tx) => {
@@ -304,7 +304,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
 
       // The materialization queues on the row first; the write reads the old description and queues second.
       const holder = await holdAttachmentRow(attachment.id);
-      const materialized = materializeDescriptionOp({ ...scope, description: typed, editors: [tenant.user.id], serverRowIds: [] });
+      const materialized = materializeDescriptionOp({ ...scope, description: typed, editors: [tenant.user.id], outsideWriteIds: [] });
       await lockWaiters(1);
       const write = putName(attachment.id, renamed ? `${name} renamed` : name);
       await lockWaiters(2);
@@ -344,7 +344,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
       ...scope,
       description: description(block('a', 'written by the relay')),
       editors: [tenant.user.id],
-      serverRowIds: [],
+      outsideWriteIds: [],
     });
     expect((await attachment.read())?.description).toContain('written by the relay');
     expect(await stored(attachment.id)).toMatchObject({ generation, rows: [] });
@@ -355,7 +355,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
     const sibling = await arrange(description(block('a', 'sibling')));
     const context = await toolContext();
     // A materializer that writes a second row of its type, e.g. an app op moving a pin off a sibling.
-    await yjsMaterializeWindow.run({ entityId: relayed.attachment.id, serverRowIds: [] }, async () => {
+    await yjsMaterializeWindow.run({ entityId: relayed.attachment.id, outsideWriteIds: [] }, async () => {
       await updateAttachmentOp(context, sibling.attachment.id, {
         ops: { description: description(block('a', 'sibling written')) },
         stx: mockStxFor(),

@@ -3,11 +3,11 @@ import { xMiddleware } from '#/core/x-middleware';
 import {
   extractIdentifiers,
   getRateLimiterInstance,
+  keyPartOf,
   refuseRateLimited,
   reportBudget,
   reserveAttempt,
-  subjectSegment,
-} from '#/middlewares/rate-limiter/helpers';
+} from '#/middlewares/rate-limiter/buckets';
 import { adoptDbCount, localCount, maxWindowMs, takeDebt, tryFastConsume, windowSecondsLeft } from '#/middlewares/rate-limiter/points-cache';
 import { blockSecondsOf, reserveTiers, settleTiers, slowTier } from '#/middlewares/rate-limiter/tiers';
 import type {
@@ -100,7 +100,7 @@ export const rateLimiter = <M extends RateLimitMode>(
         }
 
         // IPv6 counts by its /64: rotating addresses inside that block cannot evade a limit.
-        rateLimitKey += subjectSegment(identifier, extractedIdentifiers[identifier] as string);
+        rateLimitKey += keyPartOf(identifier, extractedIdentifiers[identifier] as string);
       }
 
       // An empty key would share one bucket across all traffic: the limiter is misconfigured.

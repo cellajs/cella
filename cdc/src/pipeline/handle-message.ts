@@ -9,7 +9,7 @@ import { FlushBuffer } from '../services/flush-buffer';
 import { replicationState } from '../services/replication-state';
 import { type DiscardedTransaction, TransactionBuffer } from '../services/transaction-buffer';
 import { lsnToBigInt } from '../utils/lsn';
-import { parseSecurityEvent, parseWriteContext, refuseMessage } from './parse-activity-message';
+import { dropMessage, parseSecurityEvent, parseWriteContext } from './parse-activity-message';
 import { type DmlMessage, parseMessage } from './parse-message';
 import { processFlush } from './process-flush';
 import { rebuildBooks } from './verify';
@@ -25,7 +25,7 @@ const syncBulkMarkersTableName = getTableName(syncBulkMarkersTable);
  * Acknowledges a position to the slot and keeps it for the status timer to repeat.
  * @returns Whether the position was sent.
  */
-async function acknowledgeLsn(lsn: string): Promise<boolean> {
+async function acknowledgePosition(lsn: string): Promise<boolean> {
   // Nothing more is acknowledged on this subscription after a failure: a later position would pass the failed change.
   if (flushBuffer.failed) return false;
   if (!(await replicationState.service?.acknowledge(lsn))) return false;
@@ -37,7 +37,7 @@ const flushBuffer = new FlushBuffer(
   processFlush,
   async (position) => {
     // Once the flush's position is acknowledged, a failure recorded before the flush is behind CDC.
-    if (await acknowledgeLsn(position)) replicationState.clearFailure();
+    if (await acknowledgePosition(position)) replicationState.clearFailure();
   },
   resourceLimits.buffers.flushWindowMs,
 );
@@ -62,7 +62,7 @@ async function replaceDiscardedTransaction({ label, xid, changes, committedAt }:
     const error = label === 'oversized' ? `oversized:${changeCount}` : label;
     await rebuildBooks('bulk_write', { error, xid, discardedChanges: changes, unrecordedFrom: committedAt, unrecordedUntil: committedAt });
   }
-  if (await acknowledgeLsn(commitEndLsn)) replicationState.clearFailure();
+  if (await acknowledgePosition(commitEndLsn)) replicationState.clearFailure();
 }
 
 /** Data messages whose handler has not returned yet. */
@@ -87,7 +87,7 @@ async function acknowledgeIdlePosition(): Promise<boolean> {
   // Acknowledged unchanged: the keepalive position is the end of what Postgres sent, never a byte of the next commit.
   if (lsnToBigInt(lastKeepaliveLsn) <= (lastAckedLsn ? lsnToBigInt(lastAckedLsn) : 0n)) return false;
 
-  if (!(await acknowledgeLsn(lastKeepaliveLsn))) return false;
+  if (!(await acknowledgePosition(lastKeepaliveLsn))) return false;
   replicationState.clearFailure();
   return true;
 }
@@ -105,12 +105,12 @@ export function flushHasFailed(): boolean {
 }
 
 /** Buffers the changes of a source transaction between its BEGIN and COMMIT, and hands the survivors to a flush. */
-export async function handleDataMessage(lsn: string, msg: Pgoutput.Message): Promise<void> {
+export async function collectMessage(lsn: string, msg: Pgoutput.Message): Promise<void> {
   // After a failure this subscription is over: what the service still delivers is read again by the next one.
   if (flushBuffer.failed) return;
   inFlightMessages += 1;
   try {
-    await applyDataMessage(lsn, msg);
+    await bufferMessage(lsn, msg);
   } catch (error) {
     // A message that throws fails the subscription like a failed flush: nothing past it is acknowledged.
     flushBuffer.fail(error, lsn);
@@ -120,7 +120,7 @@ export async function handleDataMessage(lsn: string, msg: Pgoutput.Message): Pro
   }
 }
 
-async function applyDataMessage(lsn: string, msg: Pgoutput.Message): Promise<void> {
+async function bufferMessage(lsn: string, msg: Pgoutput.Message): Promise<void> {
   switch (msg.tag) {
     case 'begin': {
       changesInTransaction = 0;
@@ -137,14 +137,14 @@ async function applyDataMessage(lsn: string, msg: Pgoutput.Message): Promise<voi
     case 'message': {
       // Neither message throws: a body anyone who runs SQL as the API's role can forge is refused, counted and logged.
       if (msg.prefix === activityContextPrefix) {
-        if (!msg.transactional || !txBuffer.isBuffering) return refuseMessage(msg.prefix, 'outside a transaction');
+        if (!msg.transactional || !txBuffer.isBuffering) return dropMessage(msg.prefix, 'outside a transaction');
         const context = parseWriteContext(msg.content);
         if (context) txBuffer.setContext(context);
         return;
       }
       if (msg.prefix === securityEventPrefix) {
         // The API emits every event after its outcome, outside a transaction.
-        if (msg.transactional || !msg.messageLsn) return refuseMessage(msg.prefix, msg.transactional ? 'inside a transaction' : 'no position');
+        if (msg.transactional || !msg.messageLsn) return dropMessage(msg.prefix, msg.transactional ? 'inside a transaction' : 'no position');
         const activity = await parseSecurityEvent(msg.content);
         if (activity) await flushBuffer.enqueue([{ lsn: msg.messageLsn, commitEndLsn: msg.messageLsn, activity }]);
         return;

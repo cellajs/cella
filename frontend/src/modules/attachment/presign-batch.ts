@@ -51,7 +51,7 @@ async function sendChunk(requests: PendingRequest[]) {
     const body = { items: requests.map(({ attachmentId, variant }) => ({ attachmentId, variant })) };
     const response = await presignAttachmentUrls({ path, body });
     const urlByPair = new Map(response.results.map((item) => [pairKey(item.attachmentId, item.variant), item.url]));
-    const rejected = new Set(response.rejectedIds);
+    const rejected = new Set(response.refusedIds);
 
     for (const request of requests) {
       const key = pairKey(request.attachmentId, request.variant);

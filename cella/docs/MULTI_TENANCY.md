@@ -41,12 +41,12 @@ Every product row has a tenant and a channel it sits directly in: the hierarchy 
 
 ## Tenant helpers
 
-Product reads and writes run inside a tenant helper from `backend/src/db/tenant-context.ts`. The helper opens a transaction that names the tenant to the RLS policies. A protected read without one returns nothing, and a write without one is refused or touches no row. You pick a helper by what the work does:
+Product reads and writes run inside a tenant helper from `backend/src/db/tenant-transaction.ts`. The helper opens a transaction that names the tenant to the RLS policies. A protected read without one returns nothing, and a write without one is refused or touches no row. You pick a helper by what the work does:
 
 - `tenantRead` for a request's product reads.
-- `tenantContext` for a request's creates and updates.
+- `tenantWrite` for a request's creates and updates.
 - `tenantReadById` for work whose tenant no request input names: a job, a webhook, or a tenant read from a stored row, as notification fan-out does. A module imports it only from a file `biome.jsonc` lists.
-- `tenantContextById`, its read-write sibling, for a scheduled job that works one tenant's rows.
+- `tenantWriteById`, its read-write sibling, for a scheduled job that works one tenant's rows.
 - `tenantRead` with an `organizationId` for a route without `tenantGuard`. It opens that organization's tenant only for an actor bound there or a system admin, and answers 404 otherwise.
 
 Pass `includeDeleted` to reach tombstones too. Keep all database work inside the callback. A helper called inside a tenant transaction for the same tenant joins it as a savepoint. One for another tenant is refused, and so is one inside a transaction no tenant helper opened, such as a `writeTransaction`.

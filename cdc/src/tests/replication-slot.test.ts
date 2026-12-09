@@ -32,19 +32,19 @@ vi.mock('../pipeline/verify', () => ({
   readLostCaseFacts: vi.fn(async () => ({ lastActivityAt: null, countersAreLost: false })),
   rebuildBooks: vi.fn(),
   rebuildWasInterrupted: vi.fn(),
-  ensureBooksStateRestored: vi.fn(),
+  readSyncStateIfMissing: vi.fn(),
 }));
 
 import { cdcSlotName, resourceLimits } from '../constants';
 import { log } from '../lib/pino';
-import { gradeWorker } from '../network/health';
+import { gradeHealth } from '../network/health';
 import { runBetweenFlushes } from '../pipeline/handle-message';
 import { subscribeWithReconnect } from '../pipeline/replication';
 import { metrics } from '../services/cdc-metrics';
 import { replicationState } from '../services/replication-state';
 
 const { delaysMs } = resourceLimits.reread;
-const { rereadUnhealthyMs, walLagUnhealthyBytes } = resourceLimits.health;
+const { stuckUnhealthyMs, walLagUnhealthyBytes } = resourceLimits.health;
 
 const slotIsMissing = Object.assign(new Error('replication slot "cdc_slot" does not exist'), { code: '42704' });
 
@@ -255,7 +255,7 @@ describe('subscribeWithReconnect: past the WAL bound', () => {
     const settle = vi.fn(async () => {});
 
     void subscribeWithReconnect(plugin, { createService: () => service, checkSetup: async () => [], settle });
-    await vi.advanceTimersByTimeAsync(rereadUnhealthyMs - 1000);
+    await vi.advanceTimersByTimeAsync(stuckUnhealthyMs - 1000);
     expect(slotsDropped()).toBe(0);
 
     await vi.advanceTimersByTimeAsync(delaysMs.at(-1) ?? 0);
@@ -282,13 +282,13 @@ describe('subscribeWithReconnect: a slot that predates its publication', () => {
     const settle = vi.fn(async () => {});
 
     void subscribeWithReconnect(plugin, { createService: () => service, checkSetup: async () => [], settle });
-    await vi.advanceTimersByTimeAsync(rereadUnhealthyMs + 60_000);
+    await vi.advanceTimersByTimeAsync(stuckUnhealthyMs + 60_000);
 
     expect(slotsDropped()).toBe(0);
     expect(sent('pg_terminate_backend')).toBe(0);
     expect(settle).not.toHaveBeenCalledWith(true);
-    expect(gradeWorker().status).toBe('unhealthy');
-    expect(gradeWorker().reasons).toContain('reading_again');
+    expect(gradeHealth().status).toBe('unhealthy');
+    expect(gradeHealth().reasons).toContain('reading_again');
     expect(vi.mocked(log.error)).toHaveBeenCalledWith(expect.stringContaining(`replication slot '${cdcSlotName}'`), expect.anything());
 
     // An operator drops the slot: the next attempt makes a new one and settles the loss before it reads the stream.

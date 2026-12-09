@@ -6,7 +6,7 @@ import { updateStamps } from '#/db/utils/stamps';
 import { ltiNrps } from '#/lib/lti-vocabulary';
 import { withActorRef, withActorRefs } from '#/modules/actors/actor-refs';
 import { resolveEntities } from '#/modules/entities/entities-queries';
-import { holdsLtiTabs, linkContext, ltiTabClosure, requireLtiTabOpens } from '#/modules/lti-platform/helpers/context-channel';
+import { holdsLtiTabs, linkContext, ltiTabRefusal, requireLtiTabOpens } from '#/modules/lti-platform/helpers/context-channel';
 import { launchOrigins } from '#/modules/lti-platform/helpers/launch-message';
 import { opensFor } from '#/modules/lti-platform/helpers/tab-audience';
 import {
@@ -59,7 +59,7 @@ export async function getLtiResourceLinksOp(ctx: UserContext, { channelType, cha
   const archivedChannelIds = ctx.var.archivedChannelIds ?? new Set<string>();
   const tabs = await findLtiChannelTabs(ctx, { tenantId: ctx.var.tenantId, channelId, order: orderBy.order });
   const opened = tabs.flatMap(({ resourceLink, account, installation, client }) =>
-    !ltiTabClosure({ link: resourceLink, account, installation, archivedChannelIds }) && opensFor(resourceLink.audience, opener, channelType, entity)
+    !ltiTabRefusal({ link: resourceLink, account, installation, archivedChannelIds }) && opensFor(resourceLink.audience, opener, channelType, entity)
       ? [toLtiResourceLink(resourceLink, client.name)]
       : [],
   );
@@ -77,7 +77,7 @@ export async function getLtiTabsOp(ctx: UserContext, { channelType, channelId, o
   const links = await findLtiResourceLinks(ctx, { tenantId, channelId, order: 'asc' });
   return records.flatMap(({ account, installation, client }) => {
     const link = links.find(({ installationId }) => installationId === account.id);
-    const refusal = ltiTabClosure({ link: { enabled: true, channelType, channelId }, account, installation, archivedChannelIds });
+    const refusal = ltiTabRefusal({ link: { enabled: true, channelType, channelId }, account, installation, archivedChannelIds });
     if (account.status === 'pending' || (refusal && !link)) return [];
     const readsMembers = isContext && !refusal && installation.grantedScopes.includes(ltiNrps.accessScope);
     return [
@@ -125,7 +125,7 @@ export async function getLtiInstallationTabsOp(
     const { id, channelType, channelId, enabled, audience } = link;
     const channelName = names.get(channelId);
     if (channelName === undefined) return [];
-    const closure = ltiTabClosure({ link, account: found.account, installation: found.installation, archivedChannelIds });
+    const closure = ltiTabRefusal({ link, account: found.account, installation: found.installation, archivedChannelIds });
     const archived = archivedChannelIds.has(channelId);
     const isLtiContext = !!linkContext(link);
     return [{ id, channelType, channelId, channelName, enabled, audience, closure, archived, isLtiContext, deletable: deletable.has(channelId) }];

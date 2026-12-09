@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { claimSlot, resolveDevPortOffset, shiftLocalPort } from './dev-port-offset.ts';
+import { claimPortOffset, resolveDevPortOffset, shiftLocalPort } from './dev-port-offset.ts';
 
 describe('shiftLocalPort', () => {
   it('moves the port of a localhost URL and keeps the rest', () => {
@@ -17,14 +17,14 @@ describe('shiftLocalPort', () => {
   });
 });
 
-describe('claimSlot', () => {
+describe('claimPortOffset', () => {
   let dir: string;
   const worktree = (name: string) => {
     const gitDir = path.join(dir, 'worktrees', name);
     fs.mkdirSync(gitDir, { recursive: true });
     return gitDir;
   };
-  const claim = (owner: string, isRunning = (_slot: number) => true) => claimSlot(fs, path.join(dir, 'slots'), owner, isRunning);
+  const claim = (owner: string, isRunning = (_slot: number) => true) => claimPortOffset(fs, path.join(dir, 'slots'), owner, isRunning);
 
   beforeEach(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dev-port-slots-'));

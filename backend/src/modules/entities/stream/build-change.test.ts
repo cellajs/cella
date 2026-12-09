@@ -16,7 +16,7 @@ vi.mock('shared', async (importOriginal) => {
 });
 
 const { buildStreamChange } = await import('./build-change');
-const { maxPendingStreamBytes, maxStreamChangeIds, maxStreamChangeRows } = await import('./helpers');
+const { maxPendingStreamBytes, maxStreamChangeIds, maxStreamChangeRows } = await import('./frames');
 
 const org = 'org-hint';
 

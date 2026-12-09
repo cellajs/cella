@@ -2,7 +2,7 @@ import { and, inArray, isNull, type SQL } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
 import type { ProductEntityType } from 'shared';
 import type { DbOrTx } from '#/db/db';
-import { tenantReadById } from '#/db/tenant-context';
+import { tenantReadById } from '#/db/tenant-transaction';
 import { publishedWhere } from '#/db/utils/draft-rows';
 import type { productColumns } from '#/db/utils/product-columns';
 import { servedColumns } from '#/db/utils/served-columns';
@@ -38,13 +38,13 @@ export function getNotificationSource(entityType: ProductEntityType): Notificati
 }
 
 /** Live, published rows for the ids, with served columns only and the description only when `body` is set. */
-export async function loadSubjectRows(source: NotificationSource, tx: DbOrTx, ids: string[], { body = false } = {}) {
+export async function findSubjectRows(source: NotificationSource, tx: DbOrTx, ids: string[], { body = false } = {}) {
   const table = productTable(source.entityType);
   const { description, ...columns } = servedColumns(table);
   const rows = await tx
     .select(body ? { ...columns, description } : columns)
     .from(table)
-    .where(liveRows(table, ids));
+    .where(liveRowsWhere(table, ids));
   // A product row satisfies NotificationSubjectRow; the generic table select is untyped.
   return rows as NotificationSubjectRow[];
 }
@@ -52,7 +52,7 @@ export async function loadSubjectRows(source: NotificationSource, tx: DbOrTx, id
 async function loadContextNames(source: NotificationSource, tx: DbOrTx, ids: string[]) {
   if (source.declaration.loadContextNames) return source.declaration.loadContextNames(tx, ids);
   const table = productTable(source.entityType);
-  const rows = await tx.select({ id: table.id, name: table.name }).from(table).where(liveRows(table, ids));
+  const rows = await tx.select({ id: table.id, name: table.name }).from(table).where(liveRowsWhere(table, ids));
   return new Map(rows.map((row) => [String(row.id), String(row.name ?? '')]));
 }
 
@@ -95,6 +95,6 @@ function productTable(entityType: ProductEntityType): ProductTable {
   return getEntityTable(entityType) as ProductTable;
 }
 
-function liveRows(table: ProductTable, ids: string[]): SQL | undefined {
+function liveRowsWhere(table: ProductTable, ids: string[]): SQL | undefined {
   return and(inArray(table.id, ids), isNull(table.deletedAt), publishedWhere(table));
 }

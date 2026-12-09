@@ -17,7 +17,7 @@ import { clearSecurityTestData, createOrgUser } from './helpers';
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
-type Created = { results: { id: string; createdBy: { id: string } | null }[]; rejectedIds: string[] };
+type Created = { results: { id: string; createdBy: { id: string } | null }[]; refusedIds: string[] };
 
 /**
  * Row and mutation ids travel in sync payloads, where another member can learn them.
@@ -51,7 +51,7 @@ describe('Idempotent attachment creates and deletes', async () => {
       headers: { ...defaultHeaders, Cookie: as.sessionCookie },
     });
     const created = data as Created | undefined;
-    return { status: response.status, body: error, data: created?.results ?? [], rejectedIds: created?.rejectedIds ?? [] };
+    return { status: response.status, body: error, data: created?.results ?? [], refusedIds: created?.refusedIds ?? [] };
   };
 
   const remove = async (as: { sessionCookie: string }, ids: string[], mutationId: string) => {
@@ -60,7 +60,7 @@ describe('Idempotent attachment creates and deletes', async () => {
       body: { ids, stx: { mutationId, sourceId: 'idempotency-test' } },
       headers: { ...defaultHeaders, Cookie: as.sessionCookie },
     });
-    return { status: response.status, rejectedIds: (data as { rejectedIds?: string[] } | undefined)?.rejectedIds };
+    return { status: response.status, refusedIds: (data as { refusedIds?: string[] } | undefined)?.refusedIds };
   };
 
   const storedRow = async (id: string) => (await adminDb.select().from(attachmentsTable).where(eq(attachmentsTable.id, id)))[0];
@@ -124,10 +124,10 @@ describe('Idempotent attachment creates and deletes', async () => {
     expect((await create(owner, bodyFor(ownersId, generateId()))).status).toBe(201);
 
     // Refused like any taken id: nothing is created and nothing of the row is returned.
-    const { status, data, rejectedIds } = await create(other, bodyFor(ownersId, generateId()));
+    const { status, data, refusedIds } = await create(other, bodyFor(ownersId, generateId()));
     expect(status).toBe(200);
     expect(data).toEqual([]);
-    expect(rejectedIds).toEqual([ownersId]);
+    expect(refusedIds).toEqual([ownersId]);
     expect((await storedRow(ownersId))?.createdBy).toBe(owner.id);
   });
 
@@ -193,10 +193,10 @@ describe('Idempotent attachment creates and deletes', async () => {
     expect((await create(owner, body)).status).toBe(201);
     await adminDb.update(attachmentsTable).set({ deletedAt: new Date().toISOString(), deletedBy: owner.id }).where(eq(attachmentsTable.id, id));
 
-    const { status, data, rejectedIds } = await create(owner, body);
+    const { status, data, refusedIds } = await create(owner, body);
     expect(status).toBe(200);
     expect(data).toEqual([]);
-    expect(rejectedIds).toEqual([id]);
+    expect(refusedIds).toEqual([id]);
     expect((await storedRow(id))?.deletedAt).not.toBeNull();
   });
 
@@ -256,7 +256,7 @@ describe('Idempotent attachment creates and deletes', async () => {
 
     const mutationId = generateId();
     const first = await remove(owner, [removedBefore, removedNow], mutationId);
-    expect(first).toEqual({ status: 200, rejectedIds: [removedBefore] });
+    expect(first).toEqual({ status: 200, refusedIds: [removedBefore] });
     expect(await remove(owner, [removedBefore, removedNow], mutationId)).toEqual(first);
     expect((await storedRow(removedNow))?.deletedAt).not.toBeNull();
   });

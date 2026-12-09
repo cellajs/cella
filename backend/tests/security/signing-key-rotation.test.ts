@@ -5,7 +5,7 @@ import { listAttachments } from 'sdk';
 import { appConfig } from 'shared';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb } from '#/db/db';
-import { ensureSigningKeys, loadSigningJwks, rotateSigningKeys } from '#/modules/oauth-server/keystore';
+import { mintMissingSigningKeys, readSigningJwks, rotateSigningKeys } from '#/modules/oauth-server/keystore';
 import { resourceUri } from '#/modules/oauth-server/resources';
 import { signingKeysTable } from '#/modules/oauth-server/signing-keys-db';
 import { isoDateAgo } from '#/utils/iso-date';
@@ -35,8 +35,8 @@ describe('signing key rotation', async () => {
   let current: SigningKey;
 
   beforeAll(async () => {
-    await ensureSigningKeys();
-    const [currentJwk] = (await loadSigningJwks()).keys;
+    await mintMissingSigningKeys();
+    const [currentJwk] = (await readSigningJwks()).keys;
     current = { kid: currentJwk.kid ?? '', privateKey: await importJWK(currentJwk, 'RS256') };
   });
 

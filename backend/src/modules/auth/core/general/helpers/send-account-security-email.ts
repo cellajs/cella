@@ -1,6 +1,6 @@
 import { appConfig } from 'shared';
 import { mailer } from '#/lib/mailer';
-import { getRateLimiterInstance, reserveAttempt, subjectSegment } from '#/middlewares/rate-limiter/helpers';
+import { getRateLimiterInstance, keyPartOf, reserveAttempt } from '#/middlewares/rate-limiter/buckets';
 import { log } from '#/utils/logger';
 import { accountSecurityEmail } from '../../../../../../emails';
 
@@ -30,7 +30,7 @@ const inboxMailsPerType = getRateLimiterInstance({ keyPrefix: 'securityInboxMail
 /** Spends the user's budget before the per-type one: one user alone cannot use up the type's ceiling. */
 const inboxHasRoom = async (type: AccountSecurityType, raisedBy: string) => {
   try {
-    const perUser = await reserveAttempt(inboxMailsPerUser, `${type}:${subjectSegment('actorId', raisedBy)}`, perUserLimits);
+    const perUser = await reserveAttempt(inboxMailsPerUser, `${type}:${keyPartOf('actorId', raisedBy)}`, perUserLimits);
     return perUser.granted && (await reserveAttempt(inboxMailsPerType, type, perTypeLimits)).granted;
   } catch (err) {
     log.error('Security inbox throttle failed', { type, err });

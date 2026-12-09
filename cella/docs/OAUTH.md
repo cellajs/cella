@@ -22,7 +22,7 @@ OAuth service  (/oauth/*)
 access token (RS256 JWT, one tenant, one resource)
         │
         ▼
-REST API (serviceGuard / actorGuard)   MCP endpoint (tokenGuard)
+REST API (machineGuard / actorGuard)   MCP endpoint (tokenGuard)
 ```
 
 The issuer shares the app origin with the API and the consent page: the reverse proxy routes `/oauth/*` to it. The OAuth service issues no ID tokens to OAuth clients: the app is an authorization server, not an identity provider. `pnpm dev` starts it beside the API.

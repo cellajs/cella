@@ -33,9 +33,9 @@ vi.mock('../lens-list', () => ({
 
 import {
   currentSchemaVersion,
-  downgradeEntity,
-  migrateCachedEntity,
+  migrateCachedRow,
   migrateQueuedMutation,
+  migrateRowBackward,
   normalizeOps,
   resetLensEngine,
   versionNodeFor,
@@ -80,28 +80,28 @@ describe('normalizeOps (server seam)', () => {
   });
 });
 
-describe('migrateCachedEntity (client boot)', () => {
+describe('migrateCachedRow (client boot)', () => {
   it('renames a cached row and its stx timestamps forward', async () => {
-    const migrated = await migrateCachedEntity('attachment', { id: '1', name: 'pic', stx: { fieldTimestamps: { name: 't1' } } }, 0);
+    const migrated = await migrateCachedRow('attachment', { id: '1', name: 'pic', stx: { fieldTimestamps: { name: 't1' } } }, 0);
     expect(migrated).toEqual({ id: '1', title: 'pic', stx: { fieldTimestamps: { title: 't1' } } });
   });
 
   it('is idempotent when already at current version', async () => {
     const row = { id: '1', title: 'pic', stx: { fieldTimestamps: { title: 't1' } } };
-    const migrated = await migrateCachedEntity('attachment', row, 1);
+    const migrated = await migrateCachedRow('attachment', row, 1);
     expect(migrated).toEqual(row);
   });
 
   it('fills added fields with their default (static and computed)', async () => {
-    const migrated = await migrateCachedEntity(doc, { id: '1', title: 'doc' }, 0);
+    const migrated = await migrateCachedRow(doc, { id: '1', title: 'doc' }, 0);
     expect(migrated).toEqual({ id: '1', title: 'doc', archived: false, label: 'doc-1' });
   });
 });
 
-describe('downgradeEntity (Phase 2)', () => {
+describe('migrateRowBackward (Phase 2)', () => {
   it('round-trips a rename back to the old shape', async () => {
-    const forward = await migrateCachedEntity('attachment', { id: '1', name: 'pic' }, 0);
-    const back = await downgradeEntity('attachment', forward, 0);
+    const forward = await migrateCachedRow('attachment', { id: '1', name: 'pic' }, 0);
+    const back = await migrateRowBackward('attachment', forward, 0);
     expect(back).toEqual({ id: '1', name: 'pic' });
   });
 });

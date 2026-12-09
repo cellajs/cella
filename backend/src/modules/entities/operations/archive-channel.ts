@@ -18,7 +18,7 @@ interface ArchiveChannelInput {
 
 /**
  * Archives or unarchives a channel and, with `includeDescendants`, the channels inside it the caller may update.
- * A descendant the caller reads but may not update is in `rejectedIds`; an unreadable descendant is never named.
+ * A descendant the caller reads but may not update is in `refusedIds`; an unreadable descendant is never named.
  * @throws The refusals of `getValidChannel` for `update`, which skips the archive check here alone.
  */
 export async function archiveChannelOp(ctx: OrgContext, { channelType, channelId, includeDescendants = false, archived }: ArchiveChannelInput) {
@@ -26,12 +26,12 @@ export async function archiveChannelOp(ctx: OrgContext, { channelType, channelId
   const actorId = ctx.var.actor.id;
   const access = accessFrom(ctx);
 
-  const { channel, changedIds, rejectedIds } = await writeTransaction(ctx, async (txCtx) => {
+  const { channel, changedIds, refusedIds } = await writeTransaction(ctx, async (txCtx) => {
     const tx = txCtx.var.db;
     const { entity: channel } = await getValidChannel(txCtx, channelId, channelType, 'update', { forUpdate: true, ignoreArchive: true });
 
     const changedIds: string[] = [];
-    const rejectedIds: string[] = [];
+    const refusedIds: string[] = [];
     if (channel.archived !== archived) {
       const table = channelTables[channelType]();
       await tx
@@ -40,7 +40,7 @@ export async function archiveChannelOp(ctx: OrgContext, { channelType, channelId
         .where(eq(table.id, channel.id));
       changedIds.push(channel.id);
     }
-    if (!includeDescendants) return { channel, changedIds, rejectedIds };
+    if (!includeDescendants) return { channel, changedIds, refusedIds };
 
     for (const descendantType of hierarchy.getOrderedDescendants(channelType).filter(isChannel)) {
       const table = channelTables[descendantType]();
@@ -56,7 +56,7 @@ export async function archiveChannelOp(ctx: OrgContext, { channelType, channelId
       const allowedIds: string[] = [];
       for (const row of rows) {
         if (updates.get(row.id)?.allowed) allowedIds.push(row.id);
-        else if (reads.get(row.id)?.allowed) rejectedIds.push(row.id);
+        else if (reads.get(row.id)?.allowed) refusedIds.push(row.id);
       }
       if (!allowedIds.length) continue;
 
@@ -66,12 +66,12 @@ export async function archiveChannelOp(ctx: OrgContext, { channelType, channelId
         .where(inArray(table.id, allowedIds));
       changedIds.push(...allowedIds);
     }
-    return { channel, changedIds, rejectedIds };
+    return { channel, changedIds, refusedIds };
   });
 
   // CDC delivers each changed row to its readers as the versioned `channel.updated`.
   if (changedIds.length) invalidateCache.org(tenantId, organizationId);
-  log.info(archived ? 'Channel archived' : 'Channel unarchived', { channelType, channelId: channel.id, changedIds, rejectedIds });
+  log.info(archived ? 'Channel archived' : 'Channel unarchived', { channelType, channelId: channel.id, changedIds, refusedIds });
 
-  return { results: [], rejectedIds };
+  return { results: [], refusedIds };
 }

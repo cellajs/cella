@@ -1,7 +1,7 @@
 import type { ProductEntityType } from 'shared';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { tenantContext } from '#/db/tenant-context';
+import { tenantWrite } from '#/db/tenant-transaction';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { requireDescriptionEditable } from '#/modules/yjs/operations/authorize-yjs-editor';
 import { partitionByPermission } from '#/permissions/split-by-permission';
@@ -50,7 +50,7 @@ export const writeEachRow = async <K extends ProductEntityType, I extends { id: 
       continue;
     }
     try {
-      const write = await tenantContext(txCtx, async (rowCtx) => {
+      const write = await tenantWrite(txCtx, async (rowCtx) => {
         const write = await writeRow(rowCtx, before, item);
         if (write?.changedFields.includes('description')) await requireDescriptionEditable(rowCtx, before.entityType, before);
         return write;
@@ -89,15 +89,15 @@ export const dispatchUpdated = async <K extends ProductEntityType>(txCtx: ActorC
  * @throws AppError 403 when every row was rejected.
  * @public
  */
-export const batchUpdateAnswer = <M>(entityType: ProductEntityType, outcomes: RowOutcome<M>[]): { results: M[]; rejectedIds: string[] } => {
+export const batchUpdateAnswer = <M>(entityType: ProductEntityType, outcomes: RowOutcome<M>[]): { results: M[]; refusedIds: string[] } => {
   const results: M[] = [];
-  const rejectedIds: string[] = [];
+  const refusedIds: string[] = [];
   for (const outcome of outcomes) {
-    if (outcome.outcome === 'rejected') rejectedIds.push(outcome.id);
+    if (outcome.outcome === 'rejected') refusedIds.push(outcome.id);
     else results.push(outcome.row);
   }
   if (!results.length) throw new AppError(403, 'forbidden', 'warn', { entityType });
-  return { results, rejectedIds };
+  return { results, refusedIds };
 };
 
 interface UpdateProductsInput<K extends ProductEntityType, I extends { id: string }> {
@@ -115,9 +115,9 @@ interface UpdateProductsInput<K extends ProductEntityType, I extends { id: strin
 export async function updateProductsOp<K extends ProductEntityType, I extends { id: string }>(
   ctx: ActorContext,
   { entityType, items, writeRow }: UpdateProductsInput<K, I>,
-): Promise<{ results: EntityModel<K>[]; rejectedIds: string[] }> {
+): Promise<{ results: EntityModel<K>[]; refusedIds: string[] }> {
   const ids = items.map(({ id }) => id);
-  const { answer, outcomes } = await tenantContext(ctx, async (txCtx) => {
+  const { answer, outcomes } = await tenantWrite(ctx, async (txCtx) => {
     const rows = await lockUpdatableRows(txCtx, entityType, ids);
     const outcomes = await writeEachRow(txCtx, items, rows, writeRow);
     const answer = batchUpdateAnswer(entityType, outcomes);

@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm';
-import { type ProductEntityType, toTableName, type YjsDocKey, type YjsDocScope } from 'shared';
+import { type ProductEntityType, toTableName, type YjsDocKey, type YjsDocRef } from 'shared';
 import type { DbContext } from '#/core/context';
 import type { UserId } from '#/db/utils/ids';
 import type { LogRow, YjsDocumentRead } from '#/modules/yjs/helpers/yjs-log';
@@ -41,7 +41,7 @@ export const findYjsDocument = async (ctx: DbContext, { doc }: { doc: YjsDocKey 
 };
 
 interface InsertYjsDocumentOpts {
-  doc: YjsDocScope;
+  doc: YjsDocRef;
   /** The seed: the base state of a new generation. */
   state: Uint8Array;
   /** The seed's generation, which a client that seeded the same state offline holds too. */
@@ -73,7 +73,7 @@ export const findYjsDocumentGeneration = async (ctx: DbContext, { doc }: { doc: 
 };
 
 interface InsertYjsUpdateOpts {
-  doc: YjsDocScope;
+  doc: YjsDocRef;
   /** The sender, or null for a server-origin row. */
   userId: UserId | null;
   payload: Uint8Array;
@@ -89,14 +89,14 @@ export const insertYjsUpdate = async (ctx: DbContext, { doc, userId, payload }: 
   return row;
 };
 
-interface FindServerYjsUpdateOpts {
+interface FindOutsideWriteOpts {
   doc: YjsDocKey;
   /** Rows to pass over: the ones a merge already holds. */
   exceptIds: readonly number[];
 }
 
 /** One server-origin row (no sender) of the document's log outside `exceptIds`; undefined when there is none. */
-export const findServerYjsUpdate = async (ctx: DbContext, { doc, exceptIds }: FindServerYjsUpdateOpts) => {
+export const findOutsideWrite = async (ctx: DbContext, { doc, exceptIds }: FindOutsideWriteOpts) => {
   const [row] = await ctx.var.db
     .select({ id: yjsUpdatesTable.id })
     .from(yjsUpdatesTable)
@@ -147,7 +147,7 @@ export const getTableColumnNames = (ctx: DbContext, { table }: GetTableColumnNam
  * FOR SHARE makes an outside write's UPDATE wait until the caller commits.
  * The tenant and live filters repeat RLS: the read is the same with RLS bypassed.
  */
-export const findEntityDescription = async (ctx: DbContext, { doc }: { doc: YjsDocScope }) => {
+export const findEntityDescription = async (ctx: DbContext, { doc }: { doc: YjsDocRef }) => {
   const table = toTableName(doc.entityType);
   const existing = await getTableColumnNames(ctx, { table });
   if (!existing.has('id')) return { description: null };

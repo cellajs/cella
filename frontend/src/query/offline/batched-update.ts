@@ -18,7 +18,7 @@ const sendAlone = new WeakSet<object>();
 
 export interface UpdateSenders<TOps, TRow> {
   single: (variables: UpdateVariables<TOps>) => Promise<TRow>;
-  many: (run: QueryOrgContext & { items: QueuedUpdateItem[] }) => Promise<{ results: TRow[]; rejectedIds: string[] }>;
+  many: (run: QueryOrgContext & { items: QueuedUpdateItem[] }) => Promise<{ results: TRow[]; refusedIds: string[] }>;
   /** Whether ops may go in a batch, which takes no block field. */
   batchable: (ops: Row) => boolean;
 }
@@ -67,7 +67,7 @@ export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
 
   const { tenantId, organizationId } = variables;
   const others = run.slice(1);
-  let answered: { results: TRow[]; rejectedIds: string[] };
+  let answered: { results: TRow[]; refusedIds: string[] };
   try {
     answered = await many({ tenantId, organizationId, items: run.map(({ item }) => item) });
   } catch (error) {
@@ -84,7 +84,7 @@ export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
   }
 
   const rows = new Map(answered.results.map((row) => [row.id, row]));
-  const rejected = new Set(answered.rejectedIds);
+  const rejected = new Set(answered.refusedIds);
   for (const { variables: queued, item } of others) {
     const row = rows.get(item.id);
     if (row) handed.set(queued, { row });

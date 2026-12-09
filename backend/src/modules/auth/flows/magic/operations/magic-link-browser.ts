@@ -4,7 +4,7 @@ import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { getAuthCookie, setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
-import { heldLinkLifetime, isMagicLinkRequestedHere, refuseUnredeemable } from '#/modules/auth/core/tokens/token-lifecycle';
+import { heldLinkLifetime, isMagicLinkRequestedHere, requireRedeemable } from '#/modules/auth/core/tokens/token-lifecycle';
 import { findLinkToken } from '#/modules/auth/core/tokens/tokens-queries';
 
 const dbCtx = { var: { db: baseDb } };
@@ -13,12 +13,12 @@ const confirmSignInPath = '/auth/confirm-sign-in';
 
 /**
  * The unredeemed, unexpired magic link a raw value names.
- * @throws AppError 401 `magic_not_found` without a link, else what `refuseUnredeemable` throws.
+ * @throws AppError 401 `magic_not_found` without a link, else what `requireRedeemable` throws.
  */
-export const findOpenableMagicLink = async (rawToken: string) => {
+export const readOpenableMagicLink = async (rawToken: string) => {
   const token = await findLinkToken(dbCtx, { kind: 'magic', rawToken });
   if (!token) throw new AppError(401, 'magic_not_found', 'warn');
-  refuseUnredeemable('magic', token);
+  requireRedeemable('magic', token);
   return token;
 };
 
@@ -42,7 +42,7 @@ export const holdMagicLinkOutsideItsBrowser = async (ctx: Context<Env>, rawToken
   if (!token || token.redeemedAt) return null;
   if (isMagicLinkRequestedHere(ctx, token.id)) return null;
 
-  refuseUnredeemable('magic', token);
+  requireRedeemable('magic', token);
   setAuthCookie(ctx, 'magic-pending', rawToken, heldLinkLifetime);
   return ctx.redirect(new URL(confirmSignInPath, appConfig.frontendUrl), 302);
 };

@@ -7,7 +7,7 @@ import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
 import { actorsTable } from '#/modules/actors/actors-db';
-import { deleteDanglingActors, insertActors } from '#/modules/actors/actors-queries';
+import { deleteActorsByIds, insertActors } from '#/modules/actors/actors-queries';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { type SystemRoleModel, systemRolesTable } from '#/modules/system/system-roles-db';
 import { type EmailProof, emailsTable } from '#/modules/user/emails-db';
@@ -190,7 +190,7 @@ export const insertUsers = async (ctx: DbContext, { users, onConflictDoNothing =
     // Only actors this call created and whose user row was skipped; an id that already existed keeps its user.
     if (onConflictDoNothing && inserted.length < withIds.length) {
       const insertedIds = new Set(inserted.map((user) => user.id));
-      await deleteDanglingActors(txCtx, { ids: actorIds.filter((id) => !insertedIds.has(id)) });
+      await deleteActorsByIds(txCtx, { ids: actorIds.filter((id) => !insertedIds.has(id)) });
     }
     return inserted;
   });

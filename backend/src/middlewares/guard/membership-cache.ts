@@ -5,7 +5,7 @@ import { TTLCache } from '#/lib/ttl-cache';
 import { actorsTable } from '#/modules/actors/actors-db';
 import { membershipBaseSelect } from '#/modules/memberships/helpers/select';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
-import { inUndeletedTenant } from '#/modules/memberships/memberships-queries';
+import { undeletedTenantWhere } from '#/modules/memberships/memberships-queries';
 import { coalesce } from '#/utils/request-coalescing';
 
 /** An entry serves only its bindings version, which every membership write replaces: the TTL only bounds memory. */
@@ -37,7 +37,7 @@ export async function readMemberships(userId: string): Promise<{ version?: strin
       membership: { ...membershipBaseSelect, createdAt: membershipsTable.createdAt, createdBy: membershipsTable.createdBy },
     })
     .from(actorsTable)
-    .leftJoin(membershipsTable, and(eq(membershipsTable.userId, actorsTable.id), inUndeletedTenant(membershipsTable.tenantId)))
+    .leftJoin(membershipsTable, and(eq(membershipsTable.userId, actorsTable.id), undeletedTenantWhere(membershipsTable.tenantId)))
     .where(eq(actorsTable.id, userId));
 
   return { version: rows[0]?.version, memberships: rows.flatMap(({ membership }) => (membership ? [membership] : [])) };

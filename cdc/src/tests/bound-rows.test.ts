@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { computeBatchUnifiedDeltas } from '../utils/compute-unified-deltas';
+import { planFlushDeltas } from '../utils/plan-flush-deltas';
 import { changeEvent, tableMetaOf } from './factories';
 
 // `isBoundRow` under a product binding the template lacks: attachments bound to a bundle by `bundleId`.
@@ -16,7 +16,7 @@ const unbound = { id: 'att-unbound', organizationId: 'org-1', bundleId: null, cr
 
 describe('a bound row in the worker', () => {
   it('gets no sequence value and moves no counter or stamp on create, update or soft delete, beside a row that does', () => {
-    const plan = computeBatchUnifiedDeltas([
+    const plan = planFlushDeltas([
       changeEvent({ tableMeta: attachment, action: 'create', rowData: bound }),
       changeEvent({ tableMeta: attachment, action: 'update', rowData: { ...bound, name: 'renamed' }, oldRowData: bound }),
       changeEvent({ tableMeta: attachment, action: 'delete', rowData: { ...bound, deletedAt: createdAt }, oldRowData: bound }),

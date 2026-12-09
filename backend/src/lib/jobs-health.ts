@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { baseDb } from '#/db/db';
-import type { HealthComponent } from '#/lib/health-helpers';
+import type { HealthComponent } from '#/lib/health-grades';
 import { jobsSchema } from '#/lib/pg-boss';
 
 /** The maintainer stamps `cron_on` every half minute; older than this and no process is scheduling. */
@@ -96,7 +96,7 @@ export async function readJobsHealth(): Promise<JobsHealthSnapshot> {
  * Grades the store, never unhealthy: jobs tolerate minutes of delay, and a cutover must not wait on them.
  * @param expectsCron - Whether any cron job is declared: without one, a stale scheduler does not degrade the store.
  */
-export function mapJobsComponent(snapshot: JobsHealthSnapshot, expectsCron: boolean): HealthComponent {
+export function gradeJobs(snapshot: JobsHealthSnapshot, expectsCron: boolean): HealthComponent {
   if (!snapshot.installed) {
     return {
       status: 'degraded',

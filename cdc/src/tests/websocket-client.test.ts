@@ -52,7 +52,7 @@ vi.mock('../lib/db', () => ({ cdcDb: { execute: vi.fn(async () => ({ rows: [] })
 // The real monitor measures this test process, which is busy at times.
 vi.mock('shared/service/event-loop-monitor', async (importOriginal) => ({
   ...(await importOriginal<typeof import('shared/service/event-loop-monitor')>()),
-  getEventLoopLagMs: () => 0,
+  getEventLoopDelayMs: () => 0,
 }));
 
 const latest = () => sockets.at(-1) as FakeSocket;

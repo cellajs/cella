@@ -110,7 +110,7 @@ export async function recheckStreamSessions(): Promise<void> {
 }
 
 /** Starts the recheck with the first open stream; it stops once no stream is open. Idempotent. */
-export function ensureStreamSessionRecheck(): void {
+export function startStreamSessionRecheck(): void {
   if (recheckTimer) return;
   recheckTimer = setInterval(() => {
     if (streamSubscriberManager.size === 0) {

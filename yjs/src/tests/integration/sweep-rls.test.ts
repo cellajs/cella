@@ -2,7 +2,7 @@ import pg from 'pg';
 import { appConfig } from 'shared';
 import { testDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { findStaleDocuments, retireDocument } from '../../data/storage';
+import { findOrphanedLogs, retireDocument } from '../../data/storage';
 import { cleanupSeed, seedOrg } from './seed';
 
 const entityType = appConfig.productEntityTypes[0];
@@ -65,7 +65,7 @@ describe('startup sweep under RLS (yjs_role)', () => {
   });
 
   it('lists documents with an unwritten log from every tenant through tenant-scoped reads, skipping stamped rows, live logs and rows with nothing logged', async () => {
-    const stale = await findStaleDocuments(60_000);
+    const stale = await findOrphanedLogs(60_000);
     const ours = stale.filter((doc) => Object.values(tenants).includes(doc.tenantId));
     expect(ours.map((doc) => doc.entityId).sort()).toEqual([docs.staleA, docs.staleB].sort());
     expect(ours.find((doc) => doc.entityId === docs.staleB)?.organizationId).toBe(orgs.b);

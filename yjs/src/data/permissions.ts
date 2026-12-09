@@ -10,7 +10,7 @@ import {
   rowToCheck,
   toColumnName,
   toTableName,
-  type YjsDocScope,
+  type YjsDocRef,
 } from 'shared';
 import { channelTables } from '#/db/channel-tables.app';
 import type { Tx } from '#/db/create-connection';
@@ -35,7 +35,7 @@ type EntityScopeRow = Partial<ChannelIdColumns> & {
 };
 
 /** The row's scope and ownership columns; null when the table has no `id` column or no such row exists. */
-async function findEntityScope(tx: Tx, entityType: ProductEntityType, entityId: string): Promise<EntityScopeRow | null> {
+async function findEntityRow(tx: Tx, entityType: ProductEntityType, entityId: string): Promise<EntityScopeRow | null> {
   const table = toTableName(entityType);
   const existing = await getTableColumnNames({ var: { db: tx } }, { table });
   if (!existing.has('id')) return null;
@@ -70,7 +70,7 @@ async function isUnderArchive(tx: Tx, entityType: ProductEntityType, entity: Ent
 }
 
 /** A socket's verdict: the document's scope read from its entity row, `denied` (close 4003) or `deleted` (4410). */
-export type DocumentAuthorization = { scope: YjsDocScope } | 'denied' | 'deleted';
+export type DocumentAuthorization = { scope: YjsDocRef } | 'denied' | 'deleted';
 
 /**
  * Authorizes an edit like `getValidProduct(update)` does; the document's scope comes from the row, never the token.
@@ -78,13 +78,13 @@ export type DocumentAuthorization = { scope: YjsDocScope } | 'denied' | 'deleted
  * A row missing in the token's tenant gets `deleted`: the token proves the user could update it within its lifetime.
  * @throws MissingAncestorError if the resolved entity is missing a required ancestor id.
  */
-export async function authorizeDocument(userId: string, requested: YjsDocScope): Promise<DocumentAuthorization> {
+export async function authorizeDocument(userId: string, requested: YjsDocRef): Promise<DocumentAuthorization> {
   const { entityType } = requested;
   return withRlsTx(
     requested.tenantId,
     async (tx): Promise<DocumentAuthorization> => {
       const [entity, memberships] = await Promise.all([
-        findEntityScope(tx, entityType, requested.entityId),
+        findEntityRow(tx, entityType, requested.entityId),
         findMemberships(tx, { userId, tenantId: requested.tenantId }),
       ]);
 

@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
-import type { YjsDocKey, YjsDocScope } from 'shared';
+import type { YjsDocKey, YjsDocRef } from 'shared';
 import type { YjsSeed } from 'shared/documents/yjs-seed';
 import { yjsTokenSigningKey } from 'shared/documents/yjs-token';
 import { testYjsTokenKeyMaterial } from 'shared/testing/yjs-token-keys';
@@ -50,12 +50,12 @@ export function createExpiredToken(userId: string): string {
 }
 
 /** A document scope with defaults, in the shape authorization reads from the entity row. */
-export function mockScope(overrides?: Partial<YjsDocScope>): YjsDocScope {
+export function mockScope(overrides?: Partial<YjsDocRef>): YjsDocRef {
   return { entityType: 'attachment', entityId: 'entity-1', tenantId: 'tenant-1', organizationId: 'org-1', ...overrides };
 }
 
 /** A socket's context: authorized in `requested` unless `scope` says otherwise (null for a socket still pending). */
-export function mockSocketContext(overrides: { userId?: string; requested?: YjsDocScope; scope?: YjsDocScope | null } = {}): SocketContext {
+export function mockSocketContext(overrides: { userId?: string; requested?: YjsDocRef; scope?: YjsDocRef | null } = {}): SocketContext {
   const requested = overrides.requested ?? mockScope();
   return {
     userId: overrides.userId ?? 'user-1',
@@ -210,7 +210,7 @@ export const storageMock = () => ({
   discardLogRows: vi.fn().mockResolvedValue(undefined),
   retireDocument: vi.fn().mockResolvedValue(undefined),
   stampDocumentLive: vi.fn().mockResolvedValue({ exists: true, lastLogId: null }),
-  findStaleDocuments: vi.fn().mockResolvedValue([]),
+  findOrphanedLogs: vi.fn().mockResolvedValue([]),
 });
 
 /** A logged row; `userId` is null for a server-origin row. */
@@ -256,7 +256,7 @@ export function fakeStorage(delay?: (call: string) => Promise<void> | undefined)
       await wait('findDocument');
       return read(key(doc));
     }),
-    seedDocument: vi.fn(async (scope: YjsDocScope, toSeed: (description: string | null) => YjsSeed) => {
+    seedDocument: vi.fn(async (scope: YjsDocRef, toSeed: (description: string | null) => YjsSeed) => {
       await wait('seedDocument');
       const k = key(scope);
       if (gone.has(k)) return null;
@@ -268,7 +268,7 @@ export function fakeStorage(delay?: (call: string) => Promise<void> | undefined)
     }),
     /** A test omits `generation` to arrange a log; the relay passes one and appends only to that generation's row. */
     appendUpdate: vi.fn(
-      async (scope: YjsDocScope, userId: string | null, payload: Uint8Array, generation?: string, onLogged?: (id: number) => void) => {
+      async (scope: YjsDocRef, userId: string | null, payload: Uint8Array, generation?: string, onLogged?: (id: number) => void) => {
         await wait('appendUpdate');
         const current = row(key(scope));
         if (generation !== undefined && !current) return { status: 'no-document' as const };
@@ -320,7 +320,7 @@ export function fakeStorage(delay?: (call: string) => Promise<void> | undefined)
       const log = logs.get(key(doc)) ?? [];
       return { exists: bases.has(key(doc)), lastLogId: bases.has(key(doc)) ? (log.at(-1)?.id ?? null) : null };
     }),
-    findStaleDocuments: vi.fn(async (): Promise<YjsDocScope[]> => []),
+    findOrphanedLogs: vi.fn(async (): Promise<YjsDocRef[]> => []),
   };
   return store;
 }
@@ -358,7 +358,7 @@ export const until = (check: () => boolean | Promise<boolean>, timeout = 3000) =
 export async function startRelayServer() {
   const { setupConnectionHandler, setupUpgradeHandler } = await import('../server/upgrade');
   // The sessions the handlers join, taken now: after a vi.resetModules() an import hands out a fresh session map.
-  const sessions = await import('../sync/session-manager');
+  const sessions = await import('../collab/session-manager');
   const httpServer = createServer((_req, res) => res.writeHead(404).end());
   const wss = new WebSocketServer({ noServer: true });
   httpServer.on('upgrade', setupUpgradeHandler(wss));

@@ -2,7 +2,7 @@ import type { z } from '@hono/zod-openapi';
 import { eq, type SQL } from 'drizzle-orm';
 import { readGrants, readsWholeChannel } from 'shared';
 import type { OrgContext } from '#/core/context';
-import { tenantRead } from '#/db/tenant-context';
+import { tenantRead } from '#/db/tenant-transaction';
 import { rowsBelowWhere } from '#/db/utils/rows-below';
 import { withActorRefs } from '#/modules/actors/actor-refs';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';

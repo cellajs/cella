@@ -76,7 +76,7 @@ describe('Revoke my sessions', async () => {
     expect(response.status).toBe(200);
     expect(data).toMatchObject({
       results: [{ id: other.id, revocationReason: 'other_session' }],
-      rejectedIds: [strangerSession.id],
+      refusedIds: [strangerSession.id],
     });
 
     expect(await sessionRow(other.id)).toMatchObject({ revokedAt: expect.any(String), revokedBy: user.id });
@@ -89,7 +89,7 @@ describe('Revoke my sessions', async () => {
 
     // A second revoke rejects the id and leaves the first stamp in place.
     const again = await call(revokeMySessions, { body: { ids: [other.id] }, headers });
-    expect(again.data).toMatchObject({ results: [], rejectedIds: [other.id] });
+    expect(again.data).toMatchObject({ results: [], refusedIds: [other.id] });
   });
 
   it('revoking the current session is a sign-out', async () => {

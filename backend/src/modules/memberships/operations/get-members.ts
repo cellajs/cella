@@ -1,7 +1,7 @@
 import type { z } from '@hono/zod-openapi';
 import type { UserContext } from '#/core/context';
-import { tenantRead } from '#/db/tenant-context';
-import { memberStatReads } from '#/modules/memberships/helpers/member-counts';
+import { tenantRead } from '#/db/tenant-transaction';
+import { memberCountReads } from '#/modules/memberships/helpers/member-counts';
 import { membershipAsSeenBy } from '#/modules/memberships/helpers/select';
 import { findMembersPaginated } from '#/modules/memberships/memberships-queries';
 import type { memberListQuerySchema } from '#/modules/memberships/memberships-schema';
@@ -36,7 +36,7 @@ export async function getMembersOp(ctx: UserContext, input: GetMembersInput, { o
     organizationId: ctx.var.organization.id,
     channel: entity,
     access: accessFrom(ctx),
-    statReads: memberStatReads(ctx),
+    statReads: memberCountReads(ctx),
     includeCounts,
     includeMfa,
   };

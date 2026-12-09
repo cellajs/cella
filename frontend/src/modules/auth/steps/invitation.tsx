@@ -11,7 +11,7 @@ import { useAuthStore } from '~/modules/auth/auth-store';
 import { LegalNotice } from '~/modules/auth/legal-notice';
 import { useOAuthAlternatives } from '~/modules/auth/oauth-strategy';
 import { useSsoAlternatives } from '~/modules/auth/sso-strategy';
-import type { TokenData } from '~/modules/auth/types';
+import type { RedeemedLink } from '~/modules/auth/types';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { InlineLinkButton } from '~/modules/common/inline-link-button';
 import { Spinner } from '~/modules/common/spinner';
@@ -19,7 +19,7 @@ import { toaster } from '~/modules/common/toaster/toaster';
 import { Button } from '~/modules/ui/button';
 
 /** Landing step for a signed-out visitor holding an invitation. */
-export function InvitationStep({ tokenData, federations }: { tokenData: TokenData; federations?: GetAuthHealthResponse['federations'] }) {
+export function InvitationStep({ tokenData, federations }: { tokenData: RedeemedLink; federations?: GetAuthHealthResponse['federations'] }) {
   const { t } = useTranslation();
   const setStep = useAuthStore((state) => state.setStep);
   const setMagicLinkSent = useAuthStore((state) => state.setMagicLinkSent);

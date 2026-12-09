@@ -1,8 +1,8 @@
 import { appConfig } from 'shared';
 import { yjsTokenTtlMs } from 'shared/documents/yjs-protocol';
 import { readBudget } from 'shared/sync/sync-pace';
+import { bulkBodyLength } from '#/middlewares/rate-limiter/buckets';
 import { rateLimiter } from '#/middlewares/rate-limiter/core';
-import { bulkBodyLength } from '#/middlewares/rate-limiter/helpers';
 import { isRecognizedBrowser } from '#/modules/auth/core';
 import { defaultRestrictions } from '#/modules/tenants/tenant-restrictions';
 
@@ -220,13 +220,13 @@ export const ltiLaunchLimiter = rateLimiter('limit', 'ltiLaunch', ['ip'], {
 });
 
 /** Per-second ceiling for machine callers: a runaway integration hits it long before the hourly points budget. */
-export const serviceBurstLimiter = rateLimiter('limit', 'serviceBurst', ['actorId'], {
+export const machineBurstLimiter = rateLimiter('limit', 'serviceBurst', ['actorId'], {
   limits: { points: 30, duration: 1 },
   name: 'Request burst',
   description: 'Requests for each user or service account using an API key or access token.',
 });
 
-/** Per-second ceiling apart from `serviceBurstLimiter`, which charges an MCP tool call at the route it runs. */
+/** Per-second ceiling apart from `machineBurstLimiter`, which charges an MCP tool call at the route it runs. */
 export const mcpRequestLimiter = rateLimiter('limit', 'mcpRequest', ['actorId'], {
   limits: { points: 30, duration: 1 },
   name: 'MCP requests',

@@ -6,7 +6,7 @@ import { isSignableFile, variantKeyOf } from 'shared/storage-key';
 import type { ActorContext, DbContext, OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { preconditionWhere, requireNoWriteBetween } from '#/core/preconditions';
-import { tenantContext } from '#/db/tenant-context';
+import { tenantWrite } from '#/db/tenant-transaction';
 import { servedRow } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import { dispatchMutation } from '#/lib/mutation-bus';
@@ -89,7 +89,7 @@ interface Claim {
  * A volume already uploading answers its upload target and claims nothing.
  */
 async function claimVolume(ctx: OrgContext, bundleId: string, { volume, files, textCount, textBytes }: StartVolumeInput) {
-  return tenantContext(ctx, async (txCtx): Promise<Claim | { target: { tusUrl: string; assemblyUrl: string; bundle: BundleModel } }> => {
+  return tenantWrite(ctx, async (txCtx): Promise<Claim | { target: { tusUrl: string; assemblyUrl: string; bundle: BundleModel } }> => {
     const entity = await getOwnBundle(txCtx, bundleId, { forUpdate: true });
     requireBundlesAvailable();
     // The served row lacks the secret column; the lock above holds the row this read finds
@@ -166,7 +166,7 @@ async function lockHeldClaim(txCtx: DbContext, ctx: OrgContext, { bundle: { id }
 
 /** Records the Assembly and marks the volume uploading, only while the claim holds. */
 async function recordAssembly(ctx: OrgContext, claim: Claim, assembly: CreatedAssembly) {
-  return tenantContext(ctx, async (txCtx) => {
+  return tenantWrite(ctx, async (txCtx) => {
     const locked = await lockHeldClaim(txCtx, ctx, claim);
     if (!locked) return undefined;
     const { bundle, held, current } = locked;
@@ -178,7 +178,7 @@ async function recordAssembly(ctx: OrgContext, claim: Claim, assembly: CreatedAs
 
 /** Sets a claimed volume back to pending while the claim holds; its zip key stays. */
 async function releaseClaim(ctx: OrgContext, claim: Claim) {
-  await tenantContext(ctx, async (txCtx) => {
+  await tenantWrite(ctx, async (txCtx) => {
     const locked = await lockHeldClaim(txCtx, ctx, claim);
     if (!locked) return;
     const { [String(claim.volume)]: _released, ...assemblies } = locked.bundle.assemblies;

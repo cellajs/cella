@@ -131,7 +131,7 @@ const bundleDeleteOptions = (queryClient: QueryClient): UseMutationOptions<Delet
     if (context?.deleted) insertEntitiesIntoHome(queryClient, context.deleted);
   },
   onSuccess: (result, variables) => {
-    const rejected = new Set(variables.quiet ? [] : (result?.rejectedIds ?? []));
+    const rejected = new Set(variables.quiet ? [] : (result?.refusedIds ?? []));
     const deleted = variables.rows.filter((row) => !rejected.has(row.id));
     cacheRemove(keys.list.org(variables.organizationId), deleted);
     removeDetailQueriesById(
@@ -147,7 +147,7 @@ const bundleDeleteOptions = (queryClient: QueryClient): UseMutationOptions<Delet
     toaster.info(i18n.t('c:resources_delete_denied', { count: rejected.size, total: variables.rows.length }));
   },
   onSettled: (data, error, variables) => {
-    if (error || data?.rejectedIds?.length) invalidateIfLastMutation(queryClient, keys.all, keys.list.org(variables.organizationId));
+    if (error || data?.refusedIds?.length) invalidateIfLastMutation(queryClient, keys.all, keys.list.org(variables.organizationId));
   },
 });
 

@@ -15,7 +15,7 @@ import { type AnyRouter, isNotFound, isRedirect } from '@tanstack/react-router';
 import { client } from 'sdk/client.gen';
 import { appConfig } from 'shared';
 import { monitoringDsn } from 'shared/monitoring-dsn';
-import { scrubUrl } from 'shared/telemetry/scrub-url';
+import { redactUrl } from 'shared/telemetry/redact-url';
 import type { CleanSpanAttributes } from 'shared/telemetry/tracing';
 import { escapeRegExp } from 'shared/utils/escape-regexp';
 import { env } from '~/env';
@@ -49,7 +49,7 @@ const scrubStrings = <T extends object>(target: T, seen = new WeakSet<object>())
   if (seen.has(target)) return target;
   seen.add(target);
   for (const [key, value] of Object.entries(target)) {
-    if (typeof value === 'string') Reflect.set(target, key, scrubUrl(value));
+    if (typeof value === 'string') Reflect.set(target, key, redactUrl(value));
     else if (isPlainContainer(value)) scrubStrings(value, seen);
   }
   return target;

@@ -10,7 +10,7 @@ import { bundleVolumeFileName } from '#/modules/bundle/helpers/bundle-storage';
 import { getOwnBundle } from '#/modules/bundle/operations/get-bundle';
 
 /** Long enough to start the download; a browser that needs the link again asks for a new one. */
-const downloadLinkSeconds = 5 * 60;
+const downloadUrlSeconds = 5 * 60;
 
 /**
  * Signs a link to one volume's zip of a ready bundle.
@@ -33,7 +33,7 @@ export async function downloadBundleOp(ctx: OrgContext, bundleId: string, { volu
     bucketName: entity.bucketName,
     contentType: 'application/zip',
     filename: bundleVolumeFileName(entity.name, volume),
-    expiresIn: downloadLinkSeconds,
+    expiresIn: downloadUrlSeconds,
   });
   await recordSecurityEvent('bundle.downloaded', {
     outcome: 'success',

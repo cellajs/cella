@@ -2,14 +2,14 @@ import '#/lib/tracing';
 import { sql } from 'drizzle-orm';
 import pc from 'picocolors';
 import { type AppServiceConfig, appConfig, isStrategyEnabled } from 'shared';
-import { setupGracefulShutdown } from 'shared/service/worker-lifecycle';
+import { setupGracefulShutdown } from 'shared/service/service-lifecycle';
 import { registerOpenApiDocs, writeOpenApiCache } from '#/core/openapi-registration';
 import { baseDb } from '#/db/db';
 import '#/lib/i18n';
 import process from 'node:process';
 import { startGeoipRefresh } from '#/lib/geoip';
-import { serveApi, serveInternal } from '#/lib/listeners';
-import { getBackendWorkers, startDaemons } from '#/lib/module';
+import { serveInternal, servePublic } from '#/lib/listeners';
+import { getBackendServices, startDaemons } from '#/lib/module';
 import { stopPgBoss } from '#/lib/pg-boss';
 import { connectSystemRoom } from '#/lib/system-room';
 import { otel } from '#/lib/tracing';
@@ -25,7 +25,7 @@ otel.verifyConnection();
 if (isStrategyEnabled('lti')) validateBroughtAlongRolesOpenNothing();
 if (isStrategyEnabled('lti') || isStrategyEnabled('sso')) validateLeastRoleAdministersNothing();
 
-let server: ReturnType<typeof serveApi> | undefined;
+let server: ReturnType<typeof servePublic> | undefined;
 let internalListener: ReturnType<typeof serveInternal> | undefined;
 const stops: (() => unknown)[] = [];
 
@@ -53,43 +53,43 @@ const main = async () => {
   // Server-to-server routes (the CDC socket, the Yjs relay) listen apart from the public API.
   internalListener = serveInternal({ port: internalPort });
 
-  server = serveApi({ fetch: app.fetch, port }, async () => {
+  server = servePublic({ fetch: app.fetch, port }, async () => {
     // Each API process warns: each serves the relay's materialize route.
     (await import('#/modules/yjs/yjs-materializers')).warnWhenNoYjsMaterializer();
     if (appConfig.singleVM) {
       if (appConfig.services.cdc.enabled) {
         console.info(`${timestamp()} [startup] singleVM + cdc: this process takes the replication slot once the previous generation releases it`);
-        const cdc = await import('cdc-worker');
-        stops.push(cdc.shutdownCdcWorker);
-        // Detached: the replication loop runs until `shutdownCdcWorker`.
-        void cdc.runCdcWorker({ inProcess: true }).catch((error) => {
+        const cdc = await import('cdc');
+        stops.push(cdc.stopCdcService);
+        // Detached: the replication loop runs until `stopCdcService`.
+        void cdc.runCdcService({ inProcess: true }).catch((error) => {
           console.error(`${timestamp()} [startup] in-process cdc worker crashed:`, error);
         });
       }
       if (appConfig.services.yjs.enabled) {
-        const yjs = await import('yjs-worker');
-        stops.push(yjs.shutdownYjsWorker);
-        await yjs.startYjsWorker({ inProcess: true });
+        const yjs = await import('yjs-relay');
+        stops.push(yjs.stopYjsRelay);
+        await yjs.startYjsRelay({ inProcess: true });
       }
       // Folded workers listen on their own ports (the LB routes each path to the host VM on that port).
       if (appConfig.services.mcp.enabled) {
-        const mcp = await import('#/modules/mcp/worker/mcp-worker-entry');
-        stops.push(mcp.shutdownMcpWorker);
-        await mcp.startMcpWorker({ port: appConfig.services.mcp.port, inProcess: true });
+        const mcp = await import('#/modules/mcp/mcp-service');
+        stops.push(mcp.stopMcpService);
+        await mcp.startMcpService({ port: appConfig.services.mcp.port, inProcess: true });
       }
       if (appConfig.services.oauth.enabled) {
-        const oauth = await import('#/modules/oauth-server/worker/oauth-worker-entry');
-        stops.push(oauth.shutdownOauthWorker);
-        await oauth.startOauthWorker({ port: appConfig.services.oauth.port, inProcess: true });
+        const oauth = await import('#/modules/oauth-server/oauth-service');
+        stops.push(oauth.stopOauthService);
+        await oauth.startOauthService({ port: appConfig.services.oauth.port, inProcess: true });
       }
-      for (const worker of getBackendWorkers()) {
+      for (const worker of getBackendServices()) {
         const { enabled, port }: AppServiceConfig = appConfig.services[worker.name];
         if (!enabled) continue;
         stops.push(worker.stop);
         await worker.start({ port, inProcess: true });
       }
       // The folded jobs worker needs no port: this process's /health carries the jobs component.
-      if (appConfig.services.jobs.enabled) stops.push(await (await import('#/lib/jobs-worker')).startJobsWorker({ inProcess: true }));
+      if (appConfig.services.jobs.enabled) stops.push(await (await import('#/lib/jobs-service')).startJobsService({ inProcess: true }));
     }
 
     const tunnelUrl = await startTunnel();

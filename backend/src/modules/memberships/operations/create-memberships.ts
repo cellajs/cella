@@ -57,7 +57,7 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
   const mayResend = ({ invitation }: Planned<'resend'>) =>
     checkRoleAssignment(accessFrom(stored), { channel: row, role: invitation.role, action: 'update' });
   const resends = planned('resend').filter(mayResend);
-  const rejectedEmails = planned('resend')
+  const refusedEmails = planned('resend')
     .filter((item) => !mayResend(item))
     .map(({ email }) => email);
   const seatTakers = [...invites, ...(channelType === 'organization' ? adds : [])];
@@ -133,6 +133,6 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
     channelId,
   });
 
-  const outcomes = plan.filter(({ email }) => !rejectedEmails.includes(email)).map(toInviteOutcome);
-  return { results: createdMemberships.map((membership) => membershipAsSeenBy(membership, user.id)), outcomes, rejectedEmails, held };
+  const outcomes = plan.filter(({ email }) => !refusedEmails.includes(email)).map(toInviteOutcome);
+  return { results: createdMemberships.map((membership) => membershipAsSeenBy(membership, user.id)), outcomes, refusedEmails, held };
 }

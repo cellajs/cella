@@ -1,7 +1,7 @@
 import type { DbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { issueToken } from '#/modules/auth/core/tokens/token-lifecycle';
-import { findInvitationToken, type TokenRecord } from '#/modules/auth/core/tokens/tokens-queries';
+import { findInvitationToken, type TokenModel } from '#/modules/auth/core/tokens/tokens-queries';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { findPendingInvitation } from '#/modules/memberships/invitations-queries';
 import { dropLapsedInvitations } from '#/modules/memberships/operations/drop-lapsed-invitations';
@@ -37,7 +37,7 @@ export async function resendInvitationByTokenOp(ctx: DbContext, tokenId: string)
 }
 
 /** One fresh link replaces every invitation token of the address outside a membership invitation. */
-async function resendSystemInvitation(ctx: DbContext, oldToken: TokenRecord) {
+async function resendSystemInvitation(ctx: DbContext, oldToken: TokenModel) {
   const { email, createdBy } = oldToken;
   if (await findUserByEmail(ctx, { email })) return;
 

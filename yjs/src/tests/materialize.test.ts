@@ -1,7 +1,7 @@
 import { appConfig } from 'shared';
 import { buildYjsSeed } from 'shared/documents/yjs-seed';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { postMaterialize, stateToBlocksJsonOrNull } from '../sync/materialize';
+import { postMaterialize, stateToBlocksJsonOrNull } from '../collab/materialize';
 import { mockScope } from './helpers';
 
 const seedState = (description: string | null) =>
@@ -42,7 +42,7 @@ describe('postMaterialize', () => {
       entityId: ctx.entityId,
       tenantId: ctx.tenantId,
       editors: ['user-1'],
-      serverRowIds: [41],
+      outsideWriteIds: [41],
     });
   });
 

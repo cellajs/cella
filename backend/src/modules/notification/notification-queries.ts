@@ -4,7 +4,7 @@ import { generateId } from 'shared/utils/entity-id';
 import type { DbContext } from '#/core/context';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';
-import { findSystemPowerHolders, systemPowerSql } from '#/modules/auth/core';
+import { findSystemPowerHolders, systemPowerWhere } from '#/modules/auth/core';
 import { type MembershipBaseModel, toMembershipBase } from '#/modules/memberships/helpers/select';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { findMembershipsByUserIds } from '#/modules/memberships/memberships-queries';
@@ -36,7 +36,7 @@ const recipientStillBelongs = () => sql`(
     where ${membershipsTable.userId} = ${notificationsTable.userId}
       and ${membershipsTable.organizationId} = ${notificationsTable.organizationId}
   )
-  or ${systemPowerSql(notificationsTable.userId)}
+  or ${systemPowerWhere(notificationsTable.userId)}
 )`;
 
 /** Whose inbox a request reads, and the tenants whose rows it shows. */
@@ -382,14 +382,14 @@ export async function findUndigestedNotifications(ctx: DbContext, { userId, sinc
     .limit(limit);
 }
 
-interface StampDigestRunOpts {
+interface SettleDigestWindowOpts {
   userId: string;
   /** The run's start, where the user's next window starts. */
   ranAt: string;
 }
 
 /** Settles a recipient's window once their digest went out or had nothing to say. */
-export async function stampDigestRun(ctx: DbContext, { userId, ranAt }: StampDigestRunOpts): Promise<void> {
+export async function settleDigestWindow(ctx: DbContext, { userId, ranAt }: SettleDigestWindowOpts): Promise<void> {
   await ctx.var.db
     .insert(notificationPreferencesTable)
     .values({ userId, lastDigestAt: ranAt })

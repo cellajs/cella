@@ -4,7 +4,7 @@ import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { defineBackendModule } from '#/lib/module';
-import type { MutationPayload } from '#/lib/mutation-bus';
+import type { MutationRows } from '#/lib/mutation-bus';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { getIsoDate } from '#/utils/iso-date';
@@ -28,7 +28,7 @@ describe('Product shares', async () => {
   const othersRowId = generateId();
   const ownRowId = generateId();
   const demoRowId = generateId();
-  const handled: MutationPayload<'attachment.updated'>[] = [];
+  const handled: MutationRows<'attachment.updated'>[] = [];
 
   const request = (tenant: TestTenant, attachmentId: string, sessionCookie: string) => ({
     path: { tenantId: tenant.tenantId, organizationId: tenant.organization.id, attachmentId },

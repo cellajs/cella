@@ -9,7 +9,7 @@ import type { DbContext, Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { ltiClaims } from '#/lib/lti-vocabulary';
-import type { MembershipEntity } from '#/lib/module';
+import type { MembershipChannel } from '#/lib/module';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { getAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { keepBrowserKey, setEmbeddedSession } from '#/modules/auth/core/sessions/operations/create-session';
@@ -57,7 +57,7 @@ export const setsUpLtiContext = (organizationId: string, channelType: ChannelEnt
 };
 
 /** The context's existing channel, or the context and type of the channel this launch creates. */
-type ContextPlan = { channel: MembershipEntity } | { create: LtiContext; channelType: ChannelEntityType };
+type ContextPlan = { channel: MembershipChannel } | { create: LtiContext; channelType: ChannelEntityType };
 
 /** The channel a context's row names, also when another registration of the platform launched the context first. */
 const storedLtiContextChannel = async (ctx: DbContext, { connection, context }: { connection: LtiConnection; context: LtiContext }) => {
@@ -66,7 +66,7 @@ const storedLtiContextChannel = async (ctx: DbContext, { connection, context }: 
 };
 
 /** The frontend resolves `/embed` before a channel's link path to the channel's embedded page. */
-const embeddedPageUrl = (channel: MembershipEntity) =>
+const embeddedPageUrl = (channel: MembershipChannel) =>
   `${appConfig.frontendUrl}/embed${buildNotificationPath({
     tenantId: channel.tenantId,
     organizationId: channelIdColumnsOf(channel).organizationId,

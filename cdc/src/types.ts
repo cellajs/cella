@@ -27,7 +27,7 @@ export type TableMeta = (
 export type CounterDeltas = Map<string, Record<string, number>>;
 
 /** A change the worker keeps, on its way from its source transaction to a flush. */
-export interface PendingEvent {
+export interface PendingChange {
   /** Position of the change itself. */
   lsn: string;
   /** Commit position of the change's source transaction, from its BEGIN. */
@@ -58,4 +58,4 @@ export interface PendingSecurityEvent {
 }
 
 /** What a flush records: changes of source transactions and security events, in stream order. */
-export type PendingItem = PendingEvent | PendingSecurityEvent;
+export type PendingEntry = PendingChange | PendingSecurityEvent;

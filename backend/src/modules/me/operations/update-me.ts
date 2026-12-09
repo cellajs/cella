@@ -2,7 +2,7 @@ import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { updateStamps } from '#/db/utils/stamps';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
-import { releaseReplacedImages } from '#/modules/attachment/operations/release-replaced-images';
+import { deleteReplacedImages } from '#/modules/attachment/operations/delete-replaced-images';
 import { checkSlugAvailable } from '#/modules/entities/operations/check-slug';
 import type { UpdateMeInput } from '#/modules/me/me-schema';
 import { nameAfterUpdate } from '#/modules/user/helpers/name-after-update';
@@ -25,7 +25,7 @@ export async function updateMeOp(ctx: UserContext, input: UpdateMeInput) {
   const values = { ...input, name: nameAfterUpdate(user, { givenName, familyName, slug }), ...updateStamps(user.id) };
   await updateUser(ctx, { id: user.id, values });
   invalidateCache.user(user.id);
-  await releaseReplacedImages({ holder: { userId: user.id }, before: user, after: input });
+  await deleteReplacedImages({ holder: { userId: user.id }, before: user, after: input });
 
   return findServedUserById(ctx, { id: user.id });
 }

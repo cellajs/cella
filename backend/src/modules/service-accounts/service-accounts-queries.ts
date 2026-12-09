@@ -20,7 +20,7 @@ interface InTenantOpts {
 }
 
 /** A service account with the activity time its `actors` row holds. */
-export type ServiceAccountWithActivity = ServiceAccountModel & { lastSeenAt: string | null };
+export type ServiceAccountWithLastSeen = ServiceAccountModel & { lastSeenAt: string | null };
 
 /** `lastSeenAt` comes from the `actors` row, outside CDC. */
 const serviceAccountSelect = { ...getColumns(serviceAccountsTable), lastSeenAt: actorsTable.lastSeenAt };
@@ -178,7 +178,7 @@ export async function findApiKeysByActor(ctx: DbContext, { actorId }: { actorId:
 }
 
 interface InsertApiKeyOpts {
-  /** Prefix, last four and hash of a generated key (`generateApiKey`); the plaintext is never stored. */
+  /** Prefix, last four and hash of a generated key (`mintApiKey`); the plaintext is never stored. */
   values: InsertApiKeyModel;
 }
 

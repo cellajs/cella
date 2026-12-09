@@ -9,10 +9,10 @@ import {
   type OrganizationRole,
   resolveHierarchy,
 } from 'shared';
-import type { MembershipEntity } from '#/lib/module';
+import type { MembershipChannel } from '#/lib/module';
 
 /** The invited role when `carryRole` is set and the channel type has it, else the type's least-privileged role. */
-export const resolveAssociatedMembershipRole = (
+export const resolveMenuParentRole = (
   channelType: string,
   invitedRole: string,
   carryRole = false,
@@ -54,7 +54,7 @@ interface MenuParent<C extends string = ChannelEntityType> {
 
 /** The menu parent of a channel listed as a subentity in `menuStructure`; null for any other channel. */
 export const findMenuParent = (channelType: string): MenuParent | null => {
-  const relation = menuSections.find((section) => section.subentityType === channelType);
+  const relation = menuSections.find((section) => section.nestedType === channelType);
   if (!relation) return null;
   return { channelType: relation.entityType, carryRole: relation.carryRole === true };
 };
@@ -79,7 +79,7 @@ export const membershipsBroughtAlong = <C extends string = ChannelEntityType>(
   }
   const parentId = menuParent && channel[hierarchy.idColumnKeys[menuParent.channelType]];
   if (menuParent && typeof parentId === 'string') {
-    const parentRole = resolveAssociatedMembershipRole(menuParent.channelType, role, menuParent.carryRole, hierarchy);
+    const parentRole = resolveMenuParentRole(menuParent.channelType, role, menuParent.carryRole, hierarchy);
     along.push({ channelType: menuParent.channelType, channelId: parentId, role: parentRole });
   }
   return along;
@@ -89,7 +89,7 @@ export const membershipsBroughtAlong = <C extends string = ChannelEntityType>(
  * The entity's channel id columns for a membership: its own id plus its ancestors', null for an empty ancestor level.
  * @throws Error for a row below the organization without `organizationId`: every channel table requires it.
  */
-export const channelIdColumnsOf = (entity: MembershipEntity): { organizationId: string } & Partial<ChannelIdColumns> => {
+export const channelIdColumnsOf = (entity: MembershipChannel): { organizationId: string } & Partial<ChannelIdColumns> => {
   const columns: Partial<ChannelIdColumns> = {};
   for (const channelType of appConfig.channelEntityTypes) {
     const key = appConfig.entityIdColumnKeys[channelType];

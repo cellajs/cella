@@ -1,13 +1,13 @@
 import process from 'node:process';
 import { type AppServiceConfig, appConfig, recordFromKeys } from 'shared';
 import { env } from '#/env';
-import { type AppWorkerService, appWorkerServices, type ProcessService } from '#/env-service-secrets';
+import { type AppBackendServiceName, appBackendServiceNames, type ProcessService } from '#/env-service-secrets';
 
-async function startAppWorker(name: AppWorkerService) {
+async function startAppBackendService(name: AppBackendServiceName) {
   // Before the modules: tracing patches only a `pg` loaded after it.
   await import('#/lib/tracing');
   await import('#/modules.app');
-  const worker = (await import('#/lib/module')).getBackendWorkers().find((candidate) => candidate.name === name);
+  const worker = (await import('#/lib/module')).getBackendServices().find((candidate) => candidate.name === name);
   if (!worker) throw new Error(`No backend module declares the worker ${name}: give its module a \`worker\` of that name.`);
   const { enabled, port }: AppServiceConfig = appConfig.services[name];
   if (!enabled) return console.info(`[${name}] disabled by appConfig`);
@@ -16,12 +16,12 @@ async function startAppWorker(name: AppWorkerService) {
 
 // MCP, OAuth and jobs skip API initialization and wait for the migrate companion's migrations.
 const entries: Record<ProcessService, () => Promise<unknown>> = {
-  ...recordFromKeys(appWorkerServices, (name) => () => startAppWorker(name)),
+  ...recordFromKeys(appBackendServiceNames, (name) => () => startAppBackendService(name)),
   api: () => import('#/main.api'),
   migrate: () => import('#/main.migrate'),
-  mcp: () => import('#/modules/mcp/worker/mcp-worker-entry').then((m) => m.startMcpWorker()),
-  oauth: () => import('#/modules/oauth-server/worker/oauth-worker-entry').then((m) => m.startOauthWorker()),
-  jobs: () => import('#/lib/jobs-worker').then((m) => m.startJobsWorker()),
+  mcp: () => import('#/modules/mcp/mcp-service').then((m) => m.startMcpService()),
+  oauth: () => import('#/modules/oauth-server/oauth-service').then((m) => m.startOauthService()),
+  jobs: () => import('#/lib/jobs-service').then((m) => m.startJobsService()),
 };
 
 await entries[env.SERVICE]().catch((error: unknown) => {

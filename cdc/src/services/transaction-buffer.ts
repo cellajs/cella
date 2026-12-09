@@ -6,11 +6,11 @@ import { entityCountPrefix } from '#/modules/entities/counter-keys';
 import { resourceLimits } from '../constants';
 import { log } from '../lib/pino';
 import type { CdcActivity, ParseMessageResult } from '../pipeline/parse-message';
-import type { CounterDeltas, PendingEvent } from '../types';
+import type { CounterDeltas, PendingChange } from '../types';
 import { channelIdColumnKeys } from '../utils/channel-columns';
 import { commitTimeMs } from '../utils/commit-time';
-import { mergeDelta } from '../utils/compute-unified-deltas';
 import { getCountDeltas } from '../utils/count-deltas';
+import { mergeDelta } from '../utils/plan-flush-deltas';
 
 /** What the COMMIT of a discarded transaction reports. */
 export interface DiscardedTransaction {
@@ -47,7 +47,7 @@ export class TransactionBuffer {
   /** The source transaction being buffered; null between two. */
   private transaction: OpenTransaction | null = null;
   /** Kept changes; each takes `commitEndLsn` at the COMMIT. */
-  private pendingEvents: Omit<PendingEvent, 'commitEndLsn'>[] = [];
+  private pendingEvents: Omit<PendingChange, 'commitEndLsn'>[] = [];
 
   private deletedChannelIds = new Set<string>();
 
@@ -62,15 +62,15 @@ export class TransactionBuffer {
   /** Set while the current transaction is discarded. */
   private discarded: DiscardedTransaction | null = null;
 
-  private onSurvivingEvents: (events: PendingEvent[]) => Promise<void>;
+  private onKeptChanges: (events: PendingChange[]) => Promise<void>;
 
   private maxEvents: number;
 
   constructor(
-    onSurvivingEvents: (events: PendingEvent[]) => Promise<void>,
-    { maxEvents = resourceLimits.buffers.maxTransactionEvents }: { maxEvents?: number } = {},
+    onKeptChanges: (events: PendingChange[]) => Promise<void>,
+    { maxEvents = resourceLimits.buffers.maxTransactionChanges }: { maxEvents?: number } = {},
   ) {
-    this.onSurvivingEvents = onSurvivingEvents;
+    this.onKeptChanges = onKeptChanges;
     this.maxEvents = maxEvents;
   }
 
@@ -158,7 +158,7 @@ export class TransactionBuffer {
       return discarded;
     }
     // Children that preceded their parent delete in WAL order; the parent-first case is already gone.
-    const kept: PendingEvent[] = [];
+    const kept: PendingChange[] = [];
     for (const event of this.pendingEvents) {
       if (this.isCascadedDelete(event.result)) this.countCascadedDelete(event.result);
       else kept.push({ ...event, commitEndLsn });
@@ -172,7 +172,7 @@ export class TransactionBuffer {
     if (context) for (const { result } of kept) applyContext(result.activity, context);
     this.reset();
 
-    if (kept.length > 0) await this.onSurvivingEvents(kept);
+    if (kept.length > 0) await this.onKeptChanges(kept);
     return null;
   }
 
@@ -200,7 +200,7 @@ export class TransactionBuffer {
   }
 
   /** Hands the counts to the first kept channel delete, minus counts on channels this transaction deleted. */
-  private attachCascadeCounts(kept: PendingEvent[]): void {
+  private attachCascadeCounts(kept: PendingChange[]): void {
     for (const channelId of this.deletedChannelIds) this.cascadeCounts.delete(channelId);
     if (this.cascadeCounts.size === 0) return;
     const carrier = kept.find(({ result: { activity } }) => activity.action === 'delete' && activity.entityType && isChannel(activity.entityType));

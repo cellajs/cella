@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { setSyncStreamHealthy, setSyncWorkerAway, syncStaleTime } from '~/query/basic/sync-stale-state';
+import { setSyncCdcAway, setSyncStreamHealthy, syncStaleTime } from '~/query/basic/sync-stale-state';
 
 const fiveMinutes = 5 * 60 * 1000;
 
 /** The healthy default; module-level flags are shared across cases. */
 const restoreHealthy = () => {
   setSyncStreamHealthy(true);
-  setSyncWorkerAway(false);
+  setSyncCdcAway(false);
 };
 
 describe('syncStaleTime freshness contract', () => {
@@ -17,7 +17,7 @@ describe('syncStaleTime freshness contract', () => {
     expect(syncStaleTime()).toBe(Number.POSITIVE_INFINITY);
 
     // With CDC away, the stream stays open and healthy but brings nothing.
-    for (const fail of [() => setSyncStreamHealthy(false), () => setSyncWorkerAway(true)]) {
+    for (const fail of [() => setSyncStreamHealthy(false), () => setSyncCdcAway(true)]) {
       fail();
       expect(syncStaleTime()).toBe(fiveMinutes);
       restoreHealthy();

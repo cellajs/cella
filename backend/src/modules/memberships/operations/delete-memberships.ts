@@ -28,7 +28,7 @@ export const afterMembershipsRemoved = (removed: { id: string; userId: string }[
 export async function deleteMembershipsOp(ctx: UserContext, { userIds, channelId, channelType }: DeleteMembershipsInput) {
   // Read first for their roles: no detail about them is returned before the checks pass.
   const targets = await findMembershipsByUserIdsAndChannel(ctx, { userIds, channelId });
-  const rejectedIds = userIds.filter((id) => !targets.some((target) => target.userId === id));
+  const refusedIds = userIds.filter((id) => !targets.some((target) => target.userId === id));
 
   const deleted = await writeTransaction(ctx, async (txCtx) => {
     await requireMemberManagement(
@@ -46,5 +46,5 @@ export async function deleteMembershipsOp(ctx: UserContext, { userIds, channelId
     log.info('Memberships deleted', { count: targets.length, userIds: targets.map((target) => target.userId) });
   }
 
-  return { results: [], rejectedIds };
+  return { results: [], refusedIds };
 }

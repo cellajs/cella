@@ -19,7 +19,7 @@ type AttachmentVariant = z.infer<typeof attachmentVariantSchema>;
 
 interface PresignedUrlsResult {
   results: PresignedUrlItem[];
-  rejectedIds: string[];
+  refusedIds: string[];
 }
 
 /**
@@ -53,7 +53,7 @@ const filenameOf = (attachment: AttachmentModel, variant: AttachmentVariant): st
 const idsOf = (items: PresignedUrlsBody['items']) => [...new Set(items.map((item) => item.attachmentId))];
 
 /**
- * Signs the requested variants of the `readable` rows; `rejectedIds` never tells a missing id from a denied one.
+ * Signs the requested variants of the `readable` rows; `refusedIds` never tells a missing id from a denied one.
  * @param lifetime - `getSignedUrlFromKey`'s default when absent.
  */
 async function signFiles(
@@ -82,7 +82,7 @@ async function signFiles(
     const row = rowById.get(pair.attachmentId);
     return row && isSignable(pair.attachmentId) ? [{ ...pair, row }] : [];
   });
-  const rejectedIds = ids.filter((id) => !isSignable(id));
+  const refusedIds = ids.filter((id) => !isSignable(id));
 
   const signed = await Promise.all(
     allowedPairs.map(async ({ attachmentId, variant, row }) => {
@@ -96,7 +96,7 @@ async function signFiles(
     }),
   );
 
-  return { results: signed, rejectedIds };
+  return { results: signed, refusedIds };
 }
 
 /** Signs private-bucket download URLs for up to 50 attachments the caller may read. */

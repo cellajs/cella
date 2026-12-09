@@ -1,4 +1,4 @@
-import { getRateLimiterInstance } from '#/middlewares/rate-limiter/helpers';
+import { getRateLimiterInstance } from '#/middlewares/rate-limiter/buckets';
 import { type Reservation, reserveTiers, settleTiers, slowTier } from '#/middlewares/rate-limiter/tiers';
 import type { BucketLimits, Tier } from '#/middlewares/rate-limiter/types';
 import { sendAccountSecurityEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';

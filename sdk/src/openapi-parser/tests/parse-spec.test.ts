@@ -355,7 +355,7 @@ describe('parseOpenApiSpec, golden fixture', () => {
       info: { title: 'Tool API', version: '1.0.0' },
       paths: {
         '/plain': { get: { operationId: 'plainOp', responses: { '200': { description: 'OK' } } } },
-        '/tool': { get: { operationId: 'toolOp', 'x-tool': tool, responses: { '200': { description: 'OK' } } } },
+        '/tool': { get: { operationId: 'toolOp', 'x-mcp-tool': tool, responses: { '200': { description: 'OK' } } } },
       },
     } as OpenApiSpec;
 

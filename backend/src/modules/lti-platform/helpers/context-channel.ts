@@ -26,7 +26,7 @@ interface LtiTabFacts {
 }
 
 /** Reasons a tab does not open or cannot be placed or switched on; each is an error type with its own text. */
-export const ltiTabClosures = [
+export const ltiTabRefusals = [
   'lti_tab_switched_off',
   'lti_installation_not_active',
   'lti_tab_type_holds_no_tabs',
@@ -38,7 +38,7 @@ export const ltiTabClosures = [
  * Why a tab does not open now, or null when it opens.
  * No closure is stored: a tab closed by a disabled LTI tool, a withdrawn type or an archive reopens once undone.
  */
-export const ltiTabClosure = ({ link, account, installation, archivedChannelIds }: LtiTabFacts): (typeof ltiTabClosures)[number] | null => {
+export const ltiTabRefusal = ({ link, account, installation, archivedChannelIds }: LtiTabFacts): (typeof ltiTabRefusals)[number] | null => {
   if (!link.enabled) return 'lti_tab_switched_off';
   if (account.status !== 'active') return 'lti_installation_not_active';
   if (!holdsLtiTabs(link.channelType)) return 'lti_tab_type_holds_no_tabs';
@@ -51,6 +51,6 @@ export const ltiTabClosure = ({ link, account, installation, archivedChannelIds 
  * @throws AppError 403 `lti_tab_channel_archived`, 409 with any other closure.
  */
 export const requireLtiTabOpens = (facts: LtiTabFacts, meta: Record<string, string>) => {
-  const closure = ltiTabClosure(facts);
+  const closure = ltiTabRefusal(facts);
   if (closure) throw new AppError(closure === 'lti_tab_channel_archived' ? 403 : 409, closure, 'warn', { entityType: facts.link.channelType, meta });
 };

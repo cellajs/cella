@@ -150,7 +150,7 @@ interface GetStepUpFactsOpts {
  * What a session's step-up state is decided from; undefined when the session row is gone.
  * A stamp counts only with its step-up cookie: a session cookie copied before the proof stays unproven.
  */
-export const getStepUpFacts = async (ctx: DbContext, { sessionId, userId, since, presentedSecret }: GetStepUpFactsOpts) => {
+export const findStepUpFacts = async (ctx: DbContext, { sessionId, userId, since, presentedSecret }: GetStepUpFactsOpts) => {
   // A select field renders a column without its table: `sessions.user_id` here would read the subquery's `user_id`.
   const held = heldFactorsSql(userId);
   const stampHeld = presentedSecret ? eq(sessionsTable.steppedUpSecretHash, presentedSecret) : sql`false`;
@@ -195,7 +195,7 @@ export const updateSessionSteppedUp = async (ctx: DbContext, { id, userId, via, 
  * `userGuard` reads the same through `readStepUp` and adds the request-level half: an allowed address and, on a write,
  * a factor step-up.
  */
-export const systemPowerSql = (userId: string | AnyColumn) => {
+export const systemPowerWhere = (userId: string | AnyColumn) => {
   const held = heldFactorsSql(userId);
   const factorHeld = or(...countingFactorMethods().map((method) => held[method])) ?? sql`false`;
   return sql`(exists (select 1 from ${systemRolesTable} where ${systemRolesTable.userId} = ${userId} and ${systemRolesTable.role} = 'admin') and ${factorHeld})`;
@@ -206,4 +206,4 @@ export const findSystemPowerHolders = (ctx: DbContext, { userIds }: { userIds: s
   ctx.var.db
     .select({ userId: usersTable.id })
     .from(usersTable)
-    .where(and(inArray(usersTable.id, userIds), systemPowerSql(usersTable.id)));
+    .where(and(inArray(usersTable.id, userIds), systemPowerWhere(usersTable.id)));

@@ -320,7 +320,7 @@ interface CdcHealth {
 }
 
 interface RelayHealth {
-  eventLoopLagMs?: number;
+  eventLoopDelayMs?: number;
   connections?: number;
   listener?: string;
 }
@@ -471,7 +471,7 @@ export async function runYjsTyping(options: YjsTypingOptions, sink: YjsTypingSin
     while (polling) {
       const health = await fetchJson<RelayHealth>(YJS_HEALTH_URL);
       if (health && run.phase === 'typing') {
-        relayLags.push(health.eventLoopLagMs ?? 0);
+        relayLags.push(health.eventLoopDelayMs ?? 0);
         relayListener = health.listener ?? relayListener;
       }
       await sleep(2000);

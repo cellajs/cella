@@ -85,8 +85,8 @@ function buildEntityMigration(lens: LensDefinition): {
   const { delta, custom } = lens;
   const rename = deltaRenameMap(delta);
 
-  if (custom?.entityForward || custom?.entityBackward) {
-    return { forward: custom.entityForward ?? unchanged, backward: custom.entityBackward ?? unchanged };
+  if (custom?.rowForward || custom?.rowBackward) {
+    return { forward: custom.rowForward ?? unchanged, backward: custom.rowBackward ?? unchanged };
   }
 
   if (rename) {
@@ -158,7 +158,7 @@ export function resetLensEngine(): void {
   registryCache.clear();
 }
 
-async function transformEntity(entityType: LensEntityType, entity: AnyRecord, from: string, to: string): Promise<AnyRecord> {
+async function transformRow(entityType: LensEntityType, entity: AnyRecord, from: string, to: string): Promise<AnyRecord> {
   const registry = getRegistry(entityType);
   if (!registry || from === to) return entity;
   const result = await registry.transform(entity, from, to, { validate: 'none' });
@@ -166,13 +166,13 @@ async function transformEntity(entityType: LensEntityType, entity: AnyRecord, fr
 }
 
 /** Idempotent: re-running over already-migrated rows changes nothing. */
-export function migrateCachedEntity(entityType: LensEntityType, entity: AnyRecord, fromVersion: number): Promise<AnyRecord> {
-  return transformEntity(entityType, entity, versionNodeFor(entityType, fromVersion), versionNodeFor(entityType, currentSchemaVersion));
+export function migrateCachedRow(entityType: LensEntityType, entity: AnyRecord, fromVersion: number): Promise<AnyRecord> {
+  return transformRow(entityType, entity, versionNodeFor(entityType, fromVersion), versionNodeFor(entityType, currentSchemaVersion));
 }
 
 /** Phase 2 only. A `drop` lens without custom converters never restores its field, `lossyBackward` or not. */
-export function downgradeEntity(entityType: LensEntityType, entity: AnyRecord, toVersion: number): Promise<AnyRecord> {
-  return transformEntity(entityType, entity, versionNodeFor(entityType, currentSchemaVersion), versionNodeFor(entityType, toVersion));
+export function migrateRowBackward(entityType: LensEntityType, entity: AnyRecord, toVersion: number): Promise<AnyRecord> {
+  return transformRow(entityType, entity, versionNodeFor(entityType, currentSchemaVersion), versionNodeFor(entityType, toVersion));
 }
 
 interface StxLike {

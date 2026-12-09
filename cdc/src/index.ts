@@ -2,8 +2,8 @@ import { type ServerType, serve } from '@hono/node-server';
 import { appConfig } from 'shared';
 import { createHealthApp } from 'shared/service/health-app';
 import { listenHost } from 'shared/service/listen-host';
+import { setupGracefulShutdown } from 'shared/service/service-lifecycle';
 import { waitForBackend } from 'shared/service/wait-for-backend';
-import { setupGracefulShutdown } from 'shared/service/worker-lifecycle';
 import { env } from './env';
 import { log } from './lib/pino';
 import { otel } from './lib/tracing';
@@ -12,8 +12,8 @@ import { startCdcWorker, stopCdcWorker } from './pipeline/worker';
 
 let healthServer: ServerType | null = null;
 
-/** Resolves once CDC stops; with `inProcess` (under `singleVM`) the API's cleanup calls `shutdownCdcWorker`. */
-export async function runCdcWorker(options: { inProcess?: boolean } = {}): Promise<void> {
+/** Resolves once CDC stops; with `inProcess` (under `singleVM`) the API's cleanup calls `stopCdcService`. */
+export async function runCdcService(options: { inProcess?: boolean } = {}): Promise<void> {
   if (!options.inProcess) {
     if (env.NODE_ENV === 'development') await waitForBackend();
     otel.start();
@@ -39,7 +39,7 @@ export async function runCdcWorker(options: { inProcess?: boolean } = {}): Promi
     setupGracefulShutdown({
       name: 'cdc',
       cleanup: async () => {
-        await shutdownCdcWorker();
+        await stopCdcService();
         await otel.shutdown();
       },
       flush: otel.forceFlush,
@@ -51,7 +51,7 @@ export async function runCdcWorker(options: { inProcess?: boolean } = {}): Promi
 }
 
 /** Closes the health server and stops CDC. */
-export async function shutdownCdcWorker(): Promise<void> {
+export async function stopCdcService(): Promise<void> {
   healthServer?.close();
   await stopCdcWorker();
 }

@@ -16,7 +16,7 @@ const firstRefreshMs = 10_000;
 /** Timeout of a count's statement, which holds a connection of the runtime pool. */
 const statementMs = 10_000;
 
-interface AppTotals {
+interface AppCounts {
   /** `current_database()`, the attribute the database's own metrics carry. */
   database: string;
   users: number;
@@ -26,7 +26,7 @@ interface AppTotals {
 const countTotals = () =>
   context.with(suppressTracing(context.active()), () =>
     baseDb.transaction(
-      async (tx): Promise<AppTotals> => {
+      async (tx): Promise<AppCounts> => {
         await tx.execute(sql.raw(`SET LOCAL statement_timeout = ${statementMs}`));
         const { rows } = await tx.execute<{ name: string }>(sql`SELECT current_database() AS name`);
         const ctx = { var: { db: tx } };
@@ -57,7 +57,7 @@ export function registerAppCountMetrics(): void {
     valueType: ValueType.INT,
   });
 
-  let totals: AppTotals | null = null;
+  let totals: AppCounts | null = null;
   const refresh = () =>
     countTotals().then(
       (counted) => {

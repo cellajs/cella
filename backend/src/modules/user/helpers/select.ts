@@ -9,10 +9,10 @@ import { userBaseSchema } from '#/schemas/user-schema-base';
 import { pick } from '#/utils/pick';
 
 /** User with the activity times its `actors` row holds and its userFlags merged with the defaults. */
-export type UserWithActivity = UserModel & { userFlags: UserFlags; lastSeenAt: string | null; lastSignInAt: string | null };
+export type UserWithActorTimes = UserModel & { userFlags: UserFlags; lastSeenAt: string | null; lastSignInAt: string | null };
 
 /** User as the API serves it: the proven address or null, `isAnonymous`, and no `updatedBy`. */
-export type ServedUser = Omit<UserWithActivity, 'email' | 'updatedBy'> & { email: string | null; isAnonymous: boolean };
+export type ServedUser = Omit<UserWithActorTimes, 'email' | 'updatedBy'> & { email: string | null; isAnonymous: boolean };
 
 /** Joins the user's `actors` row; every query that selects `userSelect` or `memberSelect` needs it. */
 export const userActorJoin = eq(actorsTable.id, usersTable.id);

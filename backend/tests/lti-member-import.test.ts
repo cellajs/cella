@@ -36,7 +36,7 @@ import { connectionsTable, isLtiConnection } from '#/modules/connections/connect
 import { holdConnection } from '#/modules/connections/connections-queries';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { countTakenSeats } from '#/modules/memberships/operations/organization-seats';
-import { ensureSigningKeys } from '#/modules/oauth-server/keystore';
+import { mintMissingSigningKeys } from '#/modules/oauth-server/keystore';
 import { oauthClientsTable } from '#/modules/oauth-server/oauth-clients-db';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
@@ -123,7 +123,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
   const { baseApp } = await import('#/routes');
   const send = vi.mocked((await getPgBoss('producer')).send);
 
-  beforeAll(async () => await ensureSigningKeys());
+  beforeAll(async () => await mintMissingSigningKeys());
   afterEach(async () => await clearSecurityTestData());
 
   interface FakeConnection {

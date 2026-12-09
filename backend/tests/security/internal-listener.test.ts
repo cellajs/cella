@@ -88,7 +88,7 @@ function emittedUpgradeStatus(server: ServerType, remoteAddress: string, headers
 describe.skipIf(appConfig.services.yjs.enabled === false)('Internal listener', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
-  const { internalApp, isCdcUpgradePath, serveApi, serveInternal } = await import('#/lib/listeners');
+  const { internalApp, isCdcUpgradePath, servePublic, serveInternal } = await import('#/lib/listeners');
   const original = paragraph('original');
   let owner: TestTenant;
   let attachment: Awaited<ReturnType<typeof seedAttachment>>;
@@ -110,7 +110,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Internal listener', a
     vi.unstubAllGlobals();
     owner = await createTestTenant(call, 'internal-listener');
     attachment = await seedAttachment(owner, { description: original });
-    publicServer = serveApi({ fetch: baseApp.fetch, port: 0, hostname: '127.0.0.1' });
+    publicServer = servePublic({ fetch: baseApp.fetch, port: 0, hostname: '127.0.0.1' });
     internal = serveInternal({ port: 0, hostname: '127.0.0.1' });
     await Promise.all([once(publicServer, 'listening'), once(internal.server, 'listening')]);
     publicPort = portOf(publicServer);

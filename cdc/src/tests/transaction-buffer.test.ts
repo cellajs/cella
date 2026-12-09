@@ -5,19 +5,19 @@ import { mockParseResult } from './factories';
 
 describe('TransactionBuffer', () => {
   let processedEvents: Array<{ lsn: string; result: ParseMessageResult }>;
-  let onSurvivingEvents: (events: Array<{ lsn: string; result: ParseMessageResult }>) => Promise<void>;
+  let onKeptChanges: (events: Array<{ lsn: string; result: ParseMessageResult }>) => Promise<void>;
   let buffer: TransactionBuffer;
 
   beforeEach(() => {
     processedEvents = [];
 
-    onSurvivingEvents = vi.fn(async (events: Array<{ lsn: string; result: ParseMessageResult }>) => {
+    onKeptChanges = vi.fn(async (events: Array<{ lsn: string; result: ParseMessageResult }>) => {
       for (const event of events) {
         processedEvents.push(event);
       }
     });
 
-    buffer = new TransactionBuffer(onSurvivingEvents);
+    buffer = new TransactionBuffer(onKeptChanges);
   });
 
   it('buffers events within a transaction and releases on commit', async () => {
@@ -44,11 +44,11 @@ describe('TransactionBuffer', () => {
       await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
       await buffer.onEvent('0/2', mockParseResult({ action: 'create', entityType: 'attachment' }), 1);
 
-      expect(onSurvivingEvents).not.toHaveBeenCalled();
+      expect(onKeptChanges).not.toHaveBeenCalled();
 
       await buffer.onCommit('0/98');
 
-      expect(onSurvivingEvents).toHaveBeenCalledTimes(1);
+      expect(onKeptChanges).toHaveBeenCalledTimes(1);
       expect(processedEvents.map((event) => event.lsn)).toEqual(['0/1', '0/2']);
     } finally {
       vi.useRealTimers();
@@ -56,7 +56,7 @@ describe('TransactionBuffer', () => {
   });
 
   it('discards a transaction past its limit: it holds nothing more, stays in it, and its commit reports the counts', async () => {
-    const small = new TransactionBuffer(onSurvivingEvents, { maxEvents: 3 });
+    const small = new TransactionBuffer(onKeptChanges, { maxEvents: 3 });
     small.onBegin({ tag: 'begin', xid: 9, commitLsn: '0/90', commitTime: BigInt(0) });
     for (let index = 0; index < 4; index++) await small.onEvent(`0/${index}`, mockParseResult({ action: 'create', entityType: 'attachment' }), index);
 
@@ -71,7 +71,7 @@ describe('TransactionBuffer', () => {
       changes: { attachments: 10 },
       committedAt: new Date(0).toISOString(),
     });
-    expect(onSurvivingEvents).not.toHaveBeenCalled();
+    expect(onKeptChanges).not.toHaveBeenCalled();
     expect(small.isBuffering).toBe(false);
   });
 
@@ -88,7 +88,7 @@ describe('TransactionBuffer', () => {
       changes: { attachments: 1, tenants: 2 },
       committedAt: new Date(0).toISOString(),
     });
-    expect(onSurvivingEvents).not.toHaveBeenCalled();
+    expect(onKeptChanges).not.toHaveBeenCalled();
 
     buffer.onBegin({ tag: 'begin', xid: 11, commitLsn: '0/A0', commitTime: BigInt(0) });
     await buffer.onEvent('0/A1', mockParseResult({ action: 'create', entityType: 'attachment' }), 0);
@@ -185,7 +185,7 @@ describe('TransactionBuffer', () => {
   });
 
   it('must not count suppressed deletes towards the limit: a cascade larger than it leaves one change', async () => {
-    const small = new TransactionBuffer(onSurvivingEvents, { maxEvents: 3 });
+    const small = new TransactionBuffer(onKeptChanges, { maxEvents: 3 });
     small.onBegin({ tag: 'begin', xid: 100, commitLsn: '0/90', commitTime: BigInt(0) });
     await small.onEvent('0/0', mockParseResult({ action: 'delete', entityType: 'organization', subjectId: 'org-1' }), 0);
 
@@ -227,7 +227,7 @@ describe('TransactionBuffer', () => {
     await buffer.onEvent('0/2', mockParseResult({ action: 'create', resourceType: 'membership', entityType: null, subjectId: 'mem-1' }), 1);
     await buffer.onCommit('0/98');
 
-    expect(onSurvivingEvents).toHaveBeenCalledTimes(1);
+    expect(onKeptChanges).toHaveBeenCalledTimes(1);
     expect(processedEvents.map((event) => event.lsn)).toEqual(['0/1', '0/2']);
   });
 
@@ -240,7 +240,7 @@ describe('TransactionBuffer', () => {
     await buffer.onCommit('0/98');
 
     expect(processedEvents).toHaveLength(1);
-    expect(onSurvivingEvents).toHaveBeenCalledTimes(1);
+    expect(onKeptChanges).toHaveBeenCalledTimes(1);
   });
 
   it('handles empty transactions gracefully', async () => {

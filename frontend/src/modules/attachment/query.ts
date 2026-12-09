@@ -237,8 +237,8 @@ export const attachmentDeleteOptions = (
     if (context?.deletedAttachments) insertEntitiesIntoHome(queryClient, context.deletedAttachments);
   },
   onSuccess: (result, variables) => {
-    const rejectedIds = result?.rejectedIds ?? [];
-    const rejectedSet = new Set(rejectedIds);
+    const refusedIds = result?.refusedIds ?? [];
+    const rejectedSet = new Set(refusedIds);
     // A replayed create or a list read may restore a row while the delete waits; the delete's echo fetches nothing.
     const deleted = variables.rows.filter((row) => !rejectedSet.has(row.id));
     cacheRemove(keys.list.org(variables.organizationId), deleted);
@@ -247,14 +247,14 @@ export const attachmentDeleteOptions = (
       keys.detail.base,
       deleted.map(({ id }) => id),
     );
-    if (rejectedIds.length === 0) return;
+    if (refusedIds.length === 0) return;
     const rejectedAttachments = variables.rows.filter((row) => rejectedSet.has(row.id));
     insertEntitiesIntoHome(queryClient, rejectedAttachments);
-    toaster.info(i18n.t('c:resources_delete_denied', { count: rejectedIds.length, total: variables.rows.length }));
+    toaster.info(i18n.t('c:resources_delete_denied', { count: refusedIds.length, total: variables.rows.length }));
   },
   onSettled: (data, error, variables) => {
     // A restored row is as the delete held it: remote changes did not reach the cache while the delete was pending.
-    if (error || data?.rejectedIds?.length) invalidateOrgLists(queryClient, variables.organizationId);
+    if (error || data?.refusedIds?.length) invalidateOrgLists(queryClient, variables.organizationId);
   },
 });
 

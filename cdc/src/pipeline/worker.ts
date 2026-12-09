@@ -7,13 +7,13 @@ import { metrics } from '../services/cdc-metrics';
 import { replicationState } from '../services/replication-state';
 import { drainBuffers } from './handle-message';
 import { subscribeWithReconnect } from './replication';
-import { restoreBooksState, startBooksSchedule, stopBooksSchedule } from './verify';
+import { readSyncState, startBooksSchedule, stopBooksSchedule } from './verify';
 
 /** Starts CDC; its pipeline stages are documented in `cdc/README.md`. */
 export async function startCdcWorker(): Promise<void> {
   log.info('CDC worker starting...', { publicationName: cdcPublicationName, slotName: cdcSlotName });
 
-  await restoreBooksState().catch((error) => log.warn('Could not read the sync state', { err: error }));
+  await readSyncState().catch((error) => log.warn('Could not read the sync state', { err: error }));
 
   // Logical messages are read too: a recount marks its place in the stream with one.
   const plugin = new PgoutputPlugin({ protoVersion: 1, publicationNames: [cdcPublicationName], messages: true });

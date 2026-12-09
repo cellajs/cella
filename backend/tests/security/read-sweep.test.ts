@@ -220,7 +220,7 @@ describe('Read sweep of every route that names a row', async () => {
 
     // Above the home a holder takes each least role, which must not be elevated: an elevated role reaches the row.
     for (const [home, plan] of plans) {
-      if (hierarchy.getOrderedAncestors(home).some((type) => hierarchy.elevatedGrants.has(`${type}:${hierarchy.getLeastPrivilegedRole(type)}`)))
+      if (hierarchy.getOrderedAncestors(home).some((type) => hierarchy.elevatedRoles.has(`${type}:${hierarchy.getLeastPrivilegedRole(type)}`)))
         continue;
       for (const role of hierarchy.getRoles(home)) {
         const unreadable = targets.filter(

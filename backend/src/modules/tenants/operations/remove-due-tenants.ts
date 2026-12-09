@@ -2,11 +2,11 @@ import { count, eq } from 'drizzle-orm';
 import { appConfig } from 'shared';
 import { baseDb } from '#/db/db';
 import { productTables } from '#/db/product-tables.app';
-import { tenantReadById } from '#/db/tenant-context';
+import { tenantReadById } from '#/db/tenant-transaction';
 import { sendToSystemRoom } from '#/lib/system-room';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { findMemberUserIdsByTenant } from '#/modules/memberships/memberships-queries';
-import { deleteDueTenant, findDueTenants } from '#/modules/tenants/tenants-queries';
+import { findDueTenants, removeDueTenant } from '#/modules/tenants/tenants-queries';
 import { deleteAccounts } from '#/modules/user/operations/delete-accounts';
 import { findOrphanedAnonymousUserIds } from '#/modules/user/user-queries';
 import { getIsoDate, isoDateAgo } from '#/utils/iso-date';
@@ -45,18 +45,18 @@ export async function removeDueTenants(): Promise<number> {
   let removed = 0;
   const failed: string[] = [];
   for (const tenant of tenants) {
-    const { operatorNotices } = appConfig.tenantKinds[tenant.kind];
+    const { operatorMails } = appConfig.tenantKinds[tenant.kind];
     try {
-      const counts = operatorNotices ? await countTenantRows(tenant.id) : [];
+      const counts = operatorMails ? await countTenantRows(tenant.id) : [];
       const memberIds = await findMemberUserIdsByTenant(dbCtx, { tenantId: tenant.id });
-      const deleted = await deleteDueTenant(dbCtx, { tenantId: tenant.id });
+      const deleted = await removeDueTenant(dbCtx, { tenantId: tenant.id });
       // Restored, deleted again or given more time since the listing: kept, and no mail.
       if (!deleted) continue;
       removed += 1;
       const orphaned = await findOrphanedAnonymousUserIds(dbCtx, { ids: memberIds });
       if (orphaned.length > 0) await deleteAccounts(dbCtx, { userIds: orphaned, by: null, dropActors: true });
       log.info('Tenant removed', { tenantId: tenant.id, kind: tenant.kind, counts, orphanedAccounts: orphaned.length });
-      if (!operatorNotices) continue;
+      if (!operatorMails) continue;
       const deletedAt = tenant.status === 'deleted' ? tenant.statusChangedAt : (tenant.expiresAt ?? due.now);
       const statics = { tenantId: tenant.id, tenantName: tenant.name, deletedAt, removedAt: getIsoDate(), counts };
       await sendToSystemRoom(tenantRemovedEmail, statics).catch((err) =>

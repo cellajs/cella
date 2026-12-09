@@ -4,10 +4,10 @@ import { generateId } from 'shared/utils/entity-id';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
-import { deviceColumns } from '#/lib/device-info';
+import { deviceColumns } from '#/lib/request-device';
 import { recordSecurityEvent } from '#/modules/activities/record-security-event';
-import { enrollDevice } from '#/modules/auth/core/devices/operations/enroll-device';
-import { type NewDevice, notifySignIn } from '#/modules/auth/core/devices/operations/notify-sign-in';
+import { recordDevice } from '#/modules/auth/core/devices/operations/record-device';
+import { type NewDevice, sendSignInMails } from '#/modules/auth/core/devices/operations/send-sign-in-mails';
 import { getAuthCookie, setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { collectSignInContext, type SignInContext } from '#/modules/auth/core/sessions/helpers/sign-in-context';
 import { findSession } from '#/modules/auth/core/sessions/operations/resolve-session';
@@ -46,9 +46,9 @@ export const revokeExcessSessions = async (userId: string, { embedded = false }:
 };
 
 /** Must run before `lastSignInAt` changes; a failure skips the new sign-in notice and never fails the sign-in. */
-const enrollNewDevice = async (userId: string, deviceId: string): Promise<NewDevice | null> => {
+const recordNewDevice = async (userId: string, deviceId: string): Promise<NewDevice | null> => {
   try {
-    const { deviceIdHash, isNew } = await enrollDevice(userId, deviceId);
+    const { deviceIdHash, isNew } = await recordDevice(userId, deviceId);
     if (!isNew) return null;
     const previousSignInAt = (await findLastSignInAt(dbCtx, { userId })) ?? null;
     return { deviceIdHash, previousSignInAt };
@@ -124,7 +124,7 @@ export const createSession = async (
 
   await insertSession(dbCtx, { values: session });
 
-  const newDevice = deviceId ? await enrollNewDevice(user.id, deviceId) : null;
+  const newDevice = deviceId ? await recordNewDevice(user.id, deviceId) : null;
 
   await updateLastSignInAt(dbCtx, { userId: user.id, lastSignInAt: getIsoDate() });
 
@@ -152,7 +152,7 @@ const startSession = async (ctx: Context<Env>, user: UserModel, { strategy, kind
     details: { strategy, kind, embedded: !!extras.browserKey },
   });
 
-  notifySignIn({ user, isSystemAdmin, context, strategy, newDevice: created.newDevice });
+  sendSignInMails({ user, isSystemAdmin, context, strategy, newDevice: created.newDevice });
 
   log.info('User signed in', { strategy });
   return created;

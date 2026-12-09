@@ -1,3 +1,3 @@
-export const mockSystemInviteResponse = () => ({ results: [], rejectedIds: [], invitationCount: 2 });
+export const mockInviteUsersResponse = () => ({ results: [], refusedIds: [], invitationCount: 2 });
 
-export const mockPendingSystemInvitesResponse = () => ({ count: 3 });
+export const mockSystemInvitationCountResponse = () => ({ count: 3 });

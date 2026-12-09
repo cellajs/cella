@@ -2,7 +2,7 @@ import i18n from 'i18next';
 import { CopyIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { YjsDocScope } from 'shared';
+import type { YjsDocRef } from 'shared';
 import { yjsFragmentName } from 'shared/documents/yjs-protocol';
 import * as Y from 'yjs';
 import type { TKey } from '~/lib/i18n-locales';
@@ -30,7 +30,7 @@ type ParkSource = Pick<YjsConnection, 'yDoc' | 'writer' | 'unsynced' | 'generati
  */
 export function parkUnsaveable(
   source: ParkSource,
-  scope: YjsDocScope,
+  scope: YjsDocRef,
   reason: UnsaveableReason,
   { notice = true }: { notice?: boolean } = {},
 ): Promise<UnsaveableYDocRecord | null> {

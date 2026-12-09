@@ -1,7 +1,7 @@
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
-import { getStepUpFacts } from '#/modules/auth/core/sessions/sessions-queries';
+import { findStepUpFacts } from '#/modules/auth/core/sessions/sessions-queries';
 import {
   countingFactorMethods,
   type StepUpMethod,
@@ -23,7 +23,7 @@ type StepUpContext = { var: Pick<Env['Variables'], 'session' | 'stepUpCookie'> }
  */
 export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<StepUpState> => {
   const { session, stepUpCookie } = ctx.var;
-  const row = await getStepUpFacts(dbCtx, {
+  const row = await findStepUpFacts(dbCtx, {
     sessionId: session.id,
     userId: session.userId,
     since: isoDateAgo(stepUpWindow),

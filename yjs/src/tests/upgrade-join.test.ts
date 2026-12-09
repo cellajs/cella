@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { YjsDocKey, YjsDocScope } from 'shared';
+import type { YjsDocKey, YjsDocRef } from 'shared';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket as WsWebSocket } from 'ws';
 import { WebsocketProvider } from 'y-websocket';
@@ -25,7 +25,7 @@ import {
 // Every row sits in tenant-1 / org-1; authorization is per user and returns the row's scope, never the token's.
 const gates = new Map<string, { delayMs: number; allowed: boolean }>();
 vi.mock('../data/permissions', () => ({
-  authorizeDocument: vi.fn(async (userId: string, requested: YjsDocScope) => {
+  authorizeDocument: vi.fn(async (userId: string, requested: YjsDocRef) => {
     const gate = gates.get(userId) ?? { delayMs: 0, allowed: true };
     if (gate.delayMs) await new Promise((resolve) => setTimeout(resolve, gate.delayMs));
     if (!gate.allowed || requested.tenantId !== 'tenant-1') return 'denied';
@@ -36,10 +36,10 @@ vi.mock('../data/permissions', () => ({
 let appendHold: ReturnType<typeof deferred> | null = null;
 const storage = fakeStorage((call) => (call === 'appendUpdate' ? appendHold?.promise : undefined));
 vi.mock('../data/storage', () => storage);
-vi.mock('../sync/materialize', () => ({ postMaterialize: vi.fn(async () => 'ok'), stateToBlocksJsonOrNull: vi.fn(() => '[]') }));
+vi.mock('../collab/materialize', () => ({ postMaterialize: vi.fn(async () => 'ok'), stateToBlocksJsonOrNull: vi.fn(() => '[]') }));
 vi.mock('../server/rate-limiter', () => ({ checkConnectionRate: vi.fn(async () => true) }));
 
-const { getCollab } = await import('../sync/session-manager');
+const { getCollab } = await import('../collab/session-manager');
 
 const entityType = 'attachment';
 /** A document of tenant-1, keyed like the relay keys its session and rows. */

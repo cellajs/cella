@@ -3,7 +3,7 @@ import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { ProductEntityType } from 'shared';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { tenantRead } from '#/db/tenant-context';
+import { tenantRead } from '#/db/tenant-transaction';
 import { requestOrganizationWhere } from '#/db/utils/request-organization';
 import { partitionByPermission } from '#/permissions/split-by-permission';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
@@ -16,7 +16,7 @@ type ProductTable = PgTable & { id: PgColumn; createdBy: PgColumn; deletedAt: Pg
  * So does the id of a row deleted since, whose insert then writes nothing.
  * @returns The rows found, empty for a new create; a create inserts only the items not among them.
  */
-export async function checkIdempotency<T extends ProductTable>(ctx: ActorContext, table: T, ids: string[]): Promise<InferSelectModel<T>[]> {
+export async function findReplayedRows<T extends ProductTable>(ctx: ActorContext, table: T, ids: string[]): Promise<InferSelectModel<T>[]> {
   return tenantRead(ctx, (readCtx) =>
     readCtx.var.db
       .select()
@@ -40,7 +40,7 @@ export async function splitDeleteByPermission<T extends ProductTable & { deleted
   ids: string[],
   stx: Pick<StxBase, 'mutationId'>,
   { forUpdate = false }: { forUpdate?: boolean } = {},
-): Promise<{ allowedIds: string[]; rejectedIds: string[] }> {
+): Promise<{ allowedIds: string[]; refusedIds: string[] }> {
   const deletedByAttempt = await tenantRead(
     ctx,
     (readCtx) =>
@@ -63,7 +63,7 @@ export async function splitDeleteByPermission<T extends ProductTable & { deleted
 
   const split = remaining.length
     ? await partitionByPermission(ctx, 'delete', entityType, remaining, { forUpdate })
-    : { allowedIds: [], rejectedIds: [] };
+    : { allowedIds: [], refusedIds: [] };
   if (!split.allowedIds.length && !deleted.size) throw new AppError(403, 'forbidden', 'warn', { entityType });
   return split;
 }

@@ -30,7 +30,7 @@ export const mockTotpKeyResponse = () => ({
   manualKey: 'EXAMPLE-BASE32-KEY',
 });
 
-export const mockTokenDataResponse = (key = 'token-data:default') =>
+export const mockRedeemedLinkResponse = (key = 'token-data:default') =>
   withFakerSeed(key, () => ({
     email: faker.internet.email({ provider: 'demo.local' }).toLowerCase(),
     userId: mockUuid(),

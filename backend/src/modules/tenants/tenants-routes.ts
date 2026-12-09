@@ -1,7 +1,7 @@
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { publicGuard, sysAdminGuard, userGuard } from '#/middlewares/guard';
-import { isNoBot } from '#/middlewares/is-no-bot';
 import { demoLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
+import { requireNoBot } from '#/middlewares/require-no-bot';
 import { mockPaginatedTenantsResponse, mockTenantResponse } from '#/modules/tenants/tenants-mocks';
 import { selfCreateTenantBodySchema, tenantListQuerySchema, tenantSchema, updateTenantBodySchema } from '#/modules/tenants/tenants-schema';
 import { paginationSchema, tenantOnlyParamSchema } from '#/schemas';
@@ -49,7 +49,7 @@ const demoRoutes = createXRoutes(['tenants', 'cella'], {
     xGuard: [publicGuard],
     xRateLimiter: [demoLimiter],
     xEnabledBy: { feature: 'demos' },
-    middleware: isNoBot,
+    middleware: requireNoBot,
     summary: 'Take a demo',
     description:
       'Gives this browser a demo: a throwaway account signed in by a demo session, with a tenant of kind `demo` and the organization it administers, ' +

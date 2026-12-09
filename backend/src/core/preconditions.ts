@@ -74,7 +74,7 @@ const preconditionFailed = (entityType: SingleEntityType) => new AppError(412, '
  * Evaluates a write's preconditions once, in its authorizing read after the 404 and 403 checks (RFC 9110).
  * @throws AppError 412 `precondition_failed` when the row's tag fails `If-Match` or matches `If-None-Match`.
  */
-export const checkPreconditions = (ctx: PreconditionContext, entityType: string, row: { id: string; updatedAt: string | null }) => {
+export const requirePreconditions = (ctx: PreconditionContext, entityType: string, row: { id: string; updatedAt: string | null }) => {
   const conditions = ctx.var.preconditions;
   if (!conditions || conditions.evaluated || conditions.entityType !== entityType || conditions.id !== row.id) return;
   conditions.evaluated = true;

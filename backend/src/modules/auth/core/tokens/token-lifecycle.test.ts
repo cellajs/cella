@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb as db } from '#/db/db';
-import { issueToken, issueTokens, readBoundToken, redeemToken, spendCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { issueToken, issueTokens, readCookieToken, redeemToken, spendCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { type AddressedTokenKind, isTokenKind, type LinkTokenKind, tokenPolicies } from '#/modules/auth/core/tokens/token-policies';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { hashToken } from '#/utils/hash-token';
@@ -29,7 +29,7 @@ const app = new Hono<Env>()
   .get('/read/:kind', async (ctx) => {
     const kind = ctx.req.param('kind');
     if (!isAddressedKind(kind)) return ctx.body(null, 404);
-    return ctx.json(await readBoundToken(ctx, kind));
+    return ctx.json(await readCookieToken(ctx, kind));
   })
   .post('/spend/:kind', async (ctx) => {
     const kind = ctx.req.param('kind');
@@ -203,7 +203,7 @@ describe('redeemToken', () => {
   });
 });
 
-describe('readBoundToken', () => {
+describe('readCookieToken', () => {
   it('reads the redeemed link its cookie binds, and spends nothing', async () => {
     const { token, rawToken } = await issueToken(ctx, { kind: 'invitation', email: address() });
     const cookie = setCookiePair(await request(`/invoke/invitation/${rawToken}`), 'invitation');

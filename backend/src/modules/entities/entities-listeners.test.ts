@@ -3,7 +3,7 @@ import { appConfig, type EntityRole } from 'shared';
 import { liveRowColumns } from 'shared/testing/unbound-columns';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type ActivityEvent, type ActivityRow, activityBus } from '#/lib/activity-bus';
-import { cdcWebSocketServer } from '#/lib/cdc-websocket';
+import { cdcSocket } from '#/lib/cdc-socket';
 import { defineBackendModule } from '#/lib/module';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import { memberRole } from '../../../tests/fixtures';
@@ -64,7 +64,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 /** Sends a status payload the way the worker's socket delivers one. */
 const workerReports = (generation: number) =>
-  (cdcWebSocketServer as unknown as { handleMessage: (data: string) => void }).handleMessage(
+  (cdcSocket as unknown as { handleMessage: (data: string) => void }).handleMessage(
     JSON.stringify({ _control: 'health', payload: { status: 'healthy', reasons: [], details: { replication: 'active' }, generation } }),
   );
 

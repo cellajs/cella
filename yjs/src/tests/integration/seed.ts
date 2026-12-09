@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import type pg from 'pg';
-import { appConfig, type ChannelEntityType, hierarchy, toColumnName, toTableName, type YjsDocKey, type YjsDocScope } from 'shared';
+import { appConfig, type ChannelEntityType, hierarchy, toColumnName, toTableName, type YjsDocKey, type YjsDocRef } from 'shared';
 import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { memberRoleIn } from 'shared/testing/member-policy';
 import { testRuntimeDatabaseUrl } from 'shared/testing/test-db';
@@ -193,7 +193,7 @@ export async function storedState(doc: YjsDocKey): Promise<Uint8Array | null> {
 }
 
 /** Inserts a document row holding `state`, as a seed would, and returns its generation. */
-export async function insertDocument(client: pg.Client, scope: YjsDocScope, state: Uint8Array): Promise<string> {
+export async function insertDocument(client: pg.Client, scope: YjsDocRef, state: Uint8Array): Promise<string> {
   const { rows } = await client.query<{ generation: string }>(
     `INSERT INTO yjs_documents (entity_type, entity_id, tenant_id, organization_id, state)
      VALUES ($1, $2, $3, $4, $5) RETURNING generation`,
@@ -210,13 +210,13 @@ export function outsideUpdate(read: YjsDocumentRead, description: string): Uint8
 }
 
 /** Appends an outside write's update as the backend does: a server-origin row, notified unless `notify` is false. */
-export function appendOutsideWrite(scope: YjsDocScope, update: Uint8Array, generation: string, notify = true): Promise<AppendResult> {
+export function appendOutsideWrite(scope: YjsDocRef, update: Uint8Array, generation: string, notify = true): Promise<AppendResult> {
   return asBackend(scope.tenantId, (tx) => appendYjsUpdate({ var: { db: tx } }, { doc: scope, update, userId: null, generation, notify }));
 }
 
 /** A push over HTTP like the API's: appended under its sender, announced after the commit unless `notice` is false. */
 export async function pushOverHttp(
-  scope: YjsDocScope,
+  scope: YjsDocRef,
   update: Uint8Array,
   generation: string,
   userId: string,
@@ -237,7 +237,7 @@ export async function pushOverHttp(
  * @returns null when no document row exists.
  */
 export function recordOutsideWrite(
-  scope: YjsDocScope,
+  scope: YjsDocRef,
   description: string,
   { notify = true, updateEntity = false }: { notify?: boolean; updateEntity?: boolean } = {},
 ): Promise<AppendResult | null> {

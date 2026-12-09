@@ -1,6 +1,6 @@
 import { eq, inArray } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
-import { batchCreateAttachments, handleMcp, updateAttachment } from 'sdk';
+import { batchCreateAttachments, receiveMcpMessage, updateAttachment } from 'sdk';
 import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -155,7 +155,7 @@ describe('Input exhaustion', async () => {
     const resource = resourceUri({ face: 'mcp', tenantId: org.tenantId, organizationId: org.id });
     const token = await clientCredentialsToken(oauth.issuer, client, { scope: 'attachment:read', resource });
     const batch = (size: number) =>
-      call(handleMcp, {
+      call(receiveMcpMessage, {
         path: { tenantId: org.tenantId, organizationId: org.id },
         body: Array.from({ length: size }, (_, id) => ({ jsonrpc: '2.0', id, method: 'tools/list' })),
         headers: bearerHeaders(String(token.body.access_token)),

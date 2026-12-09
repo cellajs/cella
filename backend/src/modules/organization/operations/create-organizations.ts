@@ -11,8 +11,8 @@ import { withOrganizationDefaults } from '#/modules/organization/helpers/select'
 import type { InsertOrganizationModel } from '#/modules/organization/organization-db';
 import { countOrganizationsByTenant, insertOrganizations } from '#/modules/organization/organization-queries';
 import { organizationContract } from '#/modules/organization/organization-schema';
+import { takeWithRestriction } from '#/utils/batch-refusals';
 import { log } from '#/utils/logger';
-import { takeWithRestriction } from '#/utils/rejection-utils';
 import { defaultWelcomeText } from '#json/text-blocks.app.json';
 
 /**
@@ -36,9 +36,9 @@ export async function createOrganizationsOp(ctx: UserContext, rawItems: z.infer<
 
   if (availableSlots <= 0) throw new AppError(403, 'restrict_by_app', 'warn', { entityType: 'organization' });
 
-  const { items: itemsToCreate, rejectionState } = takeWithRestriction(items, availableSlots, 'org_limit_reached');
+  const { items: itemsToCreate, refusalState } = takeWithRestriction(items, availableSlots, 'org_limit_reached');
 
-  if (itemsToCreate.length === 0) return { results: [], ...rejectionState };
+  if (itemsToCreate.length === 0) return { results: [], ...refusalState };
 
   const creatorRole = hierarchy.getMostPrivilegedRole('organization');
 
@@ -81,5 +81,5 @@ export async function createOrganizationsOp(ctx: UserContext, rawItems: z.infer<
     return { ...withOrganizationDefaults(org), included };
   });
 
-  return { results: organizationResponses, ...rejectionState };
+  return { results: organizationResponses, ...refusalState };
 }

@@ -3,7 +3,7 @@ import { useSearch } from '@tanstack/react-router';
 import { BuildingIcon, InfoIcon } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type MeAuthData, startOAuthConnect } from 'sdk';
+import { type MeAuth, startOAuthConnect } from 'sdk';
 import { appConfig, isStrategyEnabled } from 'shared';
 import { MfaSwitch } from '~/modules/auth/account/mfa-switch';
 import { PasskeysList } from '~/modules/auth/account/passkeys-list';
@@ -40,7 +40,7 @@ interface IdentityTileProps {
   value: string;
   icon: ReactNode;
   title: string;
-  identity: Omit<MeAuthData['oauthIdentities'][number], 'provider'>;
+  identity: Omit<MeAuth['oauthIdentities'][number], 'provider'>;
   /** The federation an institution's identity came through. */
   via?: string;
 }

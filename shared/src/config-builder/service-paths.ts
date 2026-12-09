@@ -1,20 +1,20 @@
-import type { AppWorker } from './types.ts';
-import { appWorkers } from './workers.app.ts';
+import { appBackendServices } from './backend-services.app.ts';
+import type { AppBackendService } from './types.ts';
 
-type AppWorkers = typeof appWorkers;
+type AppWorkers = typeof appBackendServices;
 /** Each app worker with a `path`, to that path; `Object.fromEntries` types the keys of this map as string. */
 type AppWorkerPaths = {
   [K in keyof AppWorkers as AppWorkers[K] extends { path: string } ? K : never]: Extract<AppWorkers[K], { path: string }>['path'];
 };
 
 /** Each app worker's path by its name, for the workers that declare a `path`. */
-export const appWorkerPaths = Object.fromEntries(
-  Object.entries<AppWorker>(appWorkers).flatMap(([name, { path }]) => (path ? [[name, path]] : [])),
+export const appBackendServicePaths = Object.fromEntries(
+  Object.entries<AppBackendService>(appBackendServices).flatMap(([name, { path }]) => (path ? [[name, path]] : [])),
 ) as AppWorkerPaths;
 
 /** Each service's path under the app origin: one origin keeps cookies first-party and the CSP at 'self'. */
 export const servicePaths = {
-  ...appWorkerPaths,
+  ...appBackendServicePaths,
   backend: '/api',
   yjs: '/yjs',
   mcp: '/mcp',

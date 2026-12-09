@@ -24,7 +24,7 @@ export type ToolsConfig = Partial<Record<ChannelSlot, SlotToolsConfig>>;
  * @param layers Broadest first.
  * @returns Undefined when no layer names an id.
  */
-export function stackSlotConfigs(...layers: (SlotToolsConfig | undefined)[]): SlotToolsConfig | undefined {
+export function mergeSlotArrangements(...layers: (SlotToolsConfig | undefined)[]): SlotToolsConfig | undefined {
   const hidden = new Set(layers.flatMap((layer) => layer?.hidden ?? []));
   const order = new Set(layers.toReversed().flatMap((layer) => layer?.order ?? []));
   if (!hidden.size && !order.size) return undefined;

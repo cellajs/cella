@@ -3,11 +3,11 @@ import { yjsMaxBufferedBytes } from '../constants';
 import { deferred, mockScope, mockWebSocket, storageMock } from './helpers';
 
 vi.mock('../data/storage', () => storageMock());
-vi.mock('../sync/compaction', () => ({ compactDocument: vi.fn().mockResolvedValue('ok') }));
+vi.mock('../collab/compaction', () => ({ compactDocument: vi.fn().mockResolvedValue('ok') }));
 
-const { getCollab, joinCollab, leaveCollab, broadcastToCollab, setUnseenRowHandler, withDocumentLock } = await import('../sync/session-manager');
+const { getCollab, joinCollab, leaveCollab, broadcastToCollab, setUnseenRowHandler, withDocumentLock } = await import('../collab/session-manager');
 const { retireDocument, stampDocumentLive } = await import('../data/storage');
-const { compactDocument } = await import('../sync/compaction');
+const { compactDocument } = await import('../collab/compaction');
 
 const grace = 5 * 60 * 1000;
 /** How often a session stamps its row live: well inside grace, the startup sweep's cutoff. */

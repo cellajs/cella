@@ -1,14 +1,14 @@
 import { hierarchy, type ProductEntityType } from 'shared';
 import type { PermissionRowData } from 'shared/sync/permission-row-data';
 import type { TraceContext } from 'shared/telemetry/tracing';
-import type { OwnActivityColumns } from '#/lib/activity-bus';
-import type { CdcMessageInput } from '#/lib/cdc-websocket';
+import type { PerRowActivityColumns } from '#/lib/activity-bus';
+import type { CdcMessageInput } from '#/lib/cdc-socket';
 import type { auditOnlyColumns } from '#/modules/activities/activities-schema';
 import { wsClient } from '../network/websocket-client';
 import type { CdcActivity } from '../pipeline/parse-message';
-import type { CdcRowData, PendingEvent } from '../types';
-import { resolveChannelKey } from '../utils/compute-unified-deltas';
+import type { CdcRowData, PendingChange } from '../types';
 import { pickPermissionRowData } from '../utils/permission-row-data';
+import { resolveChannelKey } from '../utils/plan-flush-deltas';
 
 type ProductMessageInput = Extract<CdcMessageInput, { rows: unknown }>;
 
@@ -33,7 +33,7 @@ type CdcRowMessage = Omit<Exclude<CdcMessageInput, { rows: unknown }>, 'activity
 
 /** The message of one audience's product rows; the API derives the change frames from the rows. */
 type CdcProductMessage = Omit<ProductMessageInput, 'activity' | 'rows'> & {
-  activity: Omit<SentActivity, OwnActivityColumns | 'organizationId' | 'tenantId'> & {
+  activity: Omit<SentActivity, PerRowActivityColumns | 'organizationId' | 'tenantId'> & {
     entityType: ProductEntityType;
     organizationId: string;
     tenantId: string;
@@ -53,7 +53,7 @@ function padLsn(lsn: string): string {
  * Activity id of a change, equal on every delivery: a replay is idempotent.
  * @returns Zero-padded commit LSN and index: unique, and in commit order under string comparison.
  */
-export function generateActivityId({ commitLsn, index }: Pick<PendingEvent, 'commitLsn' | 'index'>): string {
+export function generateActivityId({ commitLsn, index }: Pick<PendingChange, 'commitLsn' | 'index'>): string {
   return `${padLsn(commitLsn)}-${String(index).padStart(8, '0')}`;
 }
 

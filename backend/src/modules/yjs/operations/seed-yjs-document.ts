@@ -1,4 +1,4 @@
-import type { YjsDocScope } from 'shared';
+import type { YjsDocRef } from 'shared';
 import type { YjsSeed } from 'shared/documents/yjs-seed';
 import type { DbContext } from '#/core/context';
 import type { YjsDocumentRead } from '#/modules/yjs/helpers/yjs-log';
@@ -6,7 +6,7 @@ import { findEntityDescription, findYjsDocument, insertYjsDocument } from '#/mod
 
 interface SeedYjsDocumentOpts {
   /** The document, with the organization its row carries. */
-  doc: YjsDocScope;
+  doc: YjsDocRef;
   /** Converts the stored description into the seed; a throw reaches the caller with nothing inserted. */
   toSeed: (description: string | null) => YjsSeed;
 }

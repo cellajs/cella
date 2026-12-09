@@ -1,7 +1,7 @@
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { publicGuard, sysAdminGuard, userGuard } from '#/middlewares/guard';
-import { isNoBot } from '#/middlewares/is-no-bot';
 import { bulkPointsLimiter, spamLimiter } from '#/middlewares/rate-limiter/limiters';
+import { requireNoBot } from '#/middlewares/require-no-bot';
 import { mockPaginatedRequestsResponse } from '#/modules/requests/requests-mocks';
 import { requestCreateBodySchema, requestListQuerySchema, requestSchema } from '#/modules/requests/requests-schema';
 import { batchResponseSchema, idsBodySchema, paginationSchema } from '#/schemas';
@@ -12,7 +12,7 @@ export const requestRoutes = createXRoutes(['requests', 'cella'], {
     path: '/',
     xGuard: [publicGuard],
     xRateLimiter: [spamLimiter],
-    middleware: [isNoBot],
+    middleware: [requireNoBot],
     summary: 'Create request',
     description:
       'Submits a request: a contact form message, an info request or a waitlist entry. Every submission gets the same answer: a waitlist entry from an address that has an account gets an email pointing to sign-in, and a repeat of a waitlist entry or info request is dropped. A waitlist entry answers 404 while the app keeps no waitlist.',
@@ -34,7 +34,7 @@ export const requestRoutes = createXRoutes(['requests', 'cella'], {
     xGuard: [userGuard, sysAdminGuard],
     xRateLimiter: [bulkPointsLimiter],
     summary: 'Delete requests',
-    description: 'Deletes one or more requests from the system by their IDs. An ID that names no request comes back in `rejectedIds`.',
+    description: 'Deletes one or more requests from the system by their IDs. An ID that names no request comes back in `refusedIds`.',
     request: { body: jsonBody(idsBodySchema()) },
     responses: { 200: json('Success', batchResponseSchema()) },
   }),

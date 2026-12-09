@@ -4,7 +4,7 @@ import { liveBundlesPerCreator } from 'shared/bundle/limits';
 import type { OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { buildStx } from '#/core/stx';
-import { tenantContext } from '#/db/tenant-context';
+import { tenantWrite } from '#/db/tenant-transaction';
 import { servedRow } from '#/db/utils/served-columns';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { recordSecurityEvent } from '#/modules/activities/record-security-event';
@@ -15,8 +15,8 @@ import { bundleContract, type bundleCreateBodyStxSchema } from '#/modules/bundle
 import { requireBundlesAvailable } from '#/modules/bundle/helpers/bundle-refusals';
 import { insertWithinTenantQuota, lockTenantQuota } from '#/modules/tenants/quota-lock';
 import { getValidChannel } from '#/permissions/get-valid-channel';
-import { resolvePlacement } from '#/permissions/product-placement';
-import { checkIdempotency } from '#/utils/idempotency';
+import { resolveRowHome } from '#/permissions/product-home';
+import { findReplayedRows } from '#/utils/idempotency';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 
@@ -34,7 +34,7 @@ export async function createBundleOp(ctx: OrgContext, rawInput: CreateBundleInpu
   const [{ stx, volumeCount, ...input }] = await bundleContract.normalizeCreateItems(ctx, [rawInput]);
   const { organization } = ctx.var;
 
-  const [replayed] = await checkIdempotency(ctx, bundlesTable, [input.id]);
+  const [replayed] = await findReplayedRows(ctx, bundlesTable, [input.id]);
   if (replayed) return { bundle: await withActorRef(ctx, servedRow(bundlesTable, replayed)), created: false };
 
   requireBundlesAvailable();
@@ -43,7 +43,7 @@ export async function createBundleOp(ctx: OrgContext, rawInput: CreateBundleInpu
     throw new AppError(404, 'not_found', 'warn', { entityType: 'organization' });
   await getValidChannel(ctx, scope.id, scope.entityType, 'read');
 
-  const [inserted] = await tenantContext(ctx, async (txCtx) => {
+  const [inserted] = await tenantWrite(ctx, async (txCtx) => {
     // Locked before the count: two creates by one person count one after the other.
     await lockTenantQuota(txCtx, { tenantId: organization.tenantId, key: 'bundle' });
     if ((await countLiveBundlesOf(txCtx, ctx.var.actor.id)) >= liveBundlesPerCreator) {
@@ -60,7 +60,7 @@ export async function createBundleOp(ctx: OrgContext, rawInput: CreateBundleInpu
       createdBy: ctx.var.actor.id,
       stx: buildStx(stx),
     };
-    const { columns: placement } = await resolvePlacement(placeCtx, 'bundle', {}, values);
+    const { columns: placement } = await resolveRowHome(placeCtx, 'bundle', {}, values);
     const bundle = { ...values, ...placement } satisfies InsertBundleModel;
 
     const rows = await insertWithinTenantQuota(txCtx, 'bundle', () => insertBundle(txCtx, bundle));
@@ -70,7 +70,7 @@ export async function createBundleOp(ctx: OrgContext, rawInput: CreateBundleInpu
 
   if (!inserted) {
     // A concurrent attempt committed it first, or the id names a row that is not the caller's to answer with.
-    const [committed] = await checkIdempotency(ctx, bundlesTable, [input.id]);
+    const [committed] = await findReplayedRows(ctx, bundlesTable, [input.id]);
     if (committed) return { bundle: await withActorRef(ctx, servedRow(bundlesTable, committed)), created: false };
     throw new AppError(409, 'resource_already_exists', 'warn', { entityType: 'bundle' });
   }

@@ -5,7 +5,7 @@ import { callHook, goOffline, goOnline, mutationsOf, queryClient, resetMutationH
 
 type Req = { path: Record<string, string | undefined>; body: Record<string, unknown> | Array<Record<string, unknown>> };
 const { batchCreateAttachments, updateAttachment } = vi.hoisted(() => ({
-  batchCreateAttachments: vi.fn(async (_req: Req): Promise<{ results: unknown[]; rejectedIds: string[] }> => ({ results: [], rejectedIds: [] })),
+  batchCreateAttachments: vi.fn(async (_req: Req): Promise<{ results: unknown[]; refusedIds: string[] }> => ({ results: [], refusedIds: [] })),
   updateAttachment: vi.fn(async (_req: Req): Promise<unknown> => ({})),
 }));
 
@@ -55,7 +55,7 @@ describe('attachment mutation hooks', () => {
 
     batchCreateAttachments.mockImplementation(async ({ body }) => ({
       results: (body as Attachment[]).map(({ id, name }) => attachment(id, { name, bucketName: 'stored' })),
-      rejectedIds: [],
+      refusedIds: [],
     }));
     await goOnline();
     await vi.waitFor(() => expect(mutationsOf('attachment', 'create').every(({ state }) => state.status === 'success')).toBe(true));

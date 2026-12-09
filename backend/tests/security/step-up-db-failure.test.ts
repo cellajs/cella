@@ -27,7 +27,7 @@ const failures = [
   { name: 'a deadlock', error: () => Object.assign(new Error('deadlock detected'), { code: '40P01' }), status: 409, type: 'write_conflict' },
 ];
 
-/** A database failure in a second-factor check answers a retryable status, never `invalid_credentials`. */
+/** A database failure in a second-factor check answers a retryable status, never `invalid_proof`. */
 describe('a database failure while a second factor is checked', async () => {
   const call = await createAppClient();
 

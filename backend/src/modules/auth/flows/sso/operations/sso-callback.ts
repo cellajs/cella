@@ -10,7 +10,7 @@ import { completeSsoSignIn } from '#/modules/auth/flows/sso/operations/complete-
  * @throws AppError 400 `oauth_failed` when the federation answered an error, 401 `invalid_state` without a matching
  *   state cookie, and what the exchange and the completion throw.
  */
-export const handleSsoCallback = async (ctx: OAuthCallbackContext) => {
+export const finishSso = async (ctx: OAuthCallbackContext) => {
   const { code, state, iss, error } = ctx.req.valid('query');
 
   const payload = readOAuthCookie(ctx, state);

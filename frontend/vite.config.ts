@@ -18,7 +18,7 @@ import { defineConfig, type Plugin, type UserConfig } from 'vite';
 import svgr from 'vite-plugin-svgr';
 import rootPkg from '../package.json' with { type: 'json' };
 import { brand } from '../shared/config/brand.gen.ts';
-import { type AppServiceConfig, appConfig, appWorkerPaths, originEnvName, servicePaths, typedEntries } from '../shared/index.ts';
+import { type AppServiceConfig, appBackendServicePaths, appConfig, originEnvName, servicePaths, typedEntries } from '../shared/index.ts';
 import { checkoutRelease } from '../shared/src/service/checkout-release.ts';
 import { shareLinkPath } from '../shared/src/share-link.ts';
 import { frontendDevPort } from '../shared/src/tool-ports.ts';
@@ -98,7 +98,7 @@ const metadataProxy = (name: 'oauth-authorization-server' | 'oauth-protected-res
 };
 
 const appWorkerProxies = Object.fromEntries(
-  typedEntries(appWorkerPaths).map(([slug, prefix]) => {
+  typedEntries(appBackendServicePaths).map(([slug, prefix]) => {
     const { port }: AppServiceConfig = appConfig.services[slug];
     return [prefix, { target: `http://localhost:${port}` }] as const;
   }),

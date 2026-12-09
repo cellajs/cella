@@ -4,7 +4,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { sql } from 'drizzle-orm';
 import * as decoding from 'lib0/decoding';
 import pg from 'pg';
-import { hierarchy, type YjsDocScope } from 'shared';
+import { hierarchy, type YjsDocRef } from 'shared';
 import { buildTestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/entity-hierarchy';
 import { testDatabaseUrl, testRuntimeDatabaseUrl } from 'shared/testing/test-db';
 import { testYjsTokenPublicKey } from 'shared/testing/yjs-token-keys';
@@ -29,8 +29,8 @@ import {
 
 // Real database, authorization and log listener: only the materialize POST and the connection limiter are stubbed.
 vi.mock('../../server/rate-limiter', () => ({ checkConnectionRate: vi.fn(async () => true) }));
-vi.mock('../../sync/materialize', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../sync/materialize')>()),
+vi.mock('../../collab/materialize', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../collab/materialize')>()),
   postMaterialize: vi.fn(async () => 'ok'),
 }));
 /** When set, a seed transaction waits here after its FOR SHARE read of the entity row, holding the lock. */
@@ -50,9 +50,9 @@ vi.mock('#/modules/yjs/yjs-queries', async (importOriginal) => {
   };
 });
 
-const { onLogNotice, relayUnseenEverywhere, runCompaction } = await import('../../sync/relay');
-const { postMaterialize } = await import('../../sync/materialize');
-const { getCollab } = await import('../../sync/session-manager');
+const { onLogNotice, relayUnseenEverywhere, runCompaction } = await import('../../collab/relay');
+const { postMaterialize } = await import('../../collab/materialize');
+const { getCollab } = await import('../../collab/session-manager');
 const { logListenerStatus, startLogListener, stopLogListener } = await import('../../data/listener');
 const { listenerApplicationName } = await import('../../data/db');
 const { findDocument } = await import('../../data/storage');
@@ -91,9 +91,9 @@ afterAll(async () => {
   await admin.end();
 });
 
-const scopeOf = (entityId: string): YjsDocScope => ({ entityType: 'attachment', entityId, tenantId, organizationId });
+const scopeOf = (entityId: string): YjsDocRef => ({ entityType: 'attachment', entityId, tenantId, organizationId });
 
-async function attachment(description: string | null): Promise<YjsDocScope> {
+async function attachment(description: string | null): Promise<YjsDocRef> {
   const entityId = randomUUID();
   entityIds.push(entityId);
   await seedAttachment(admin, entityId, tenantId, plan, userId);
@@ -101,7 +101,7 @@ async function attachment(description: string | null): Promise<YjsDocScope> {
   return scopeOf(entityId);
 }
 
-function openClient(baseUrl: string, scope: YjsDocScope, doc = new Y.Doc()) {
+function openClient(baseUrl: string, scope: YjsDocRef, doc = new Y.Doc()) {
   const token = createSignedToken({ userId, entityType: scope.entityType, entityId: scope.entityId, tenantId, organizationId });
   const provider = new WebsocketProvider(baseUrl, scope.entityId, doc, {
     params: { token, entityType: scope.entityType, tenantId },
@@ -118,7 +118,7 @@ function openClient(baseUrl: string, scope: YjsDocScope, doc = new Y.Doc()) {
   return { doc, provider, generations, closes, synced };
 }
 
-async function connectClient(baseUrl: string, scope: YjsDocScope) {
+async function connectClient(baseUrl: string, scope: YjsDocRef) {
   const client = openClient(baseUrl, scope);
   await client.synced;
   return client;
@@ -312,7 +312,7 @@ describe('two relays on one database', () => {
       import { WebSocketServer } from 'ws';
       const { setupConnectionHandler, setupUpgradeHandler } = await import('./src/server/upgrade.ts');
       const { startLogListener } = await import('./src/data/listener.ts');
-      const { onLogNotice, relayUnseenEverywhere } = await import('./src/sync/relay.ts');
+      const { onLogNotice, relayUnseenEverywhere } = await import('./src/collab/relay.ts');
       const server = createServer((_req, res) => res.writeHead(404).end());
       const wss = new WebSocketServer({ noServer: true });
       server.on('upgrade', setupUpgradeHandler(wss));

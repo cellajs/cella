@@ -75,7 +75,7 @@ export const rateLimiterCoreMock = () => ({
   }),
 });
 
-/** Use at top level: vi.mock('#/middlewares/rate-limiter/helpers', rateLimiterHelpersMock) */
+/** Use at top level: vi.mock('#/middlewares/rate-limiter/buckets', rateLimiterHelpersMock) */
 export const rateLimiterHelpersMock = async (importOriginal: () => Promise<Record<string, unknown>>) => {
   const actual = await importOriginal();
   return {

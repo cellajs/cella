@@ -177,8 +177,8 @@ describe('Route guards', async () => {
   });
 
   it('must not take a request on a route without a limiter, unless the list names its bound', () => {
-    // Switched-off routes count too. `serviceBurstLimiter` bounds machine callers alone, never a session.
-    const unlimited = operationsOf(baseApp).filter(({ rateLimiters }) => rateLimiters.every((name) => name === 'serviceBurstLimiter'));
+    // Switched-off routes count too. `machineBurstLimiter` bounds machine callers alone, never a session.
+    const unlimited = operationsOf(baseApp).filter(({ rateLimiters }) => rateLimiters.every((name) => name === 'machineBurstLimiter'));
     for (const operation of unlimited) {
       expect(
         routesWithoutLimiter[operation.operationId],

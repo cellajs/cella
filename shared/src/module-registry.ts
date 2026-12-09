@@ -1,11 +1,11 @@
-export type ModuleScope = 'backend' | 'frontend';
+export type ModulePackage = 'backend' | 'frontend';
 
 /** A module's manifest; the cella CLI never merges an `app` module. */
 export interface ModuleConfig {
   name: string;
   owner: 'cella' | 'app';
   description: string;
-  scope: ModuleScope[];
+  scope: ModulePackage[];
   /** The module's operations drop from the generated docs and search, but stay in openapi.json and the SDK. */
   hidden?: boolean;
 }

@@ -2,7 +2,7 @@ import type { z } from '@hono/zod-openapi';
 import { appConfig, type ChannelEntityType, entityIdColumnKey, hierarchy, type ProductEntityType } from 'shared';
 import { normalizeOps, widenedOpsKeyMap } from 'shared/schema-evolution';
 import type { ActorContext } from '#/core/context';
-import { normalizeBody, normalizeCreateItem, widenBodySchema } from '#/core/schema-evolution/lens-seam';
+import { normalizeBody, normalizeCreateItem, widenBodySchema } from '#/core/schema-evolution/body-lenses';
 import { createUpdateItemSchema, createUpdateSchema } from '#/core/schema-evolution/update-schema';
 import { isArrayDelta } from '#/core/stx/array-delta';
 import { resolveNormalizedUpdateOps, resolveServerUpdateOps } from '#/core/stx/resolve-update';

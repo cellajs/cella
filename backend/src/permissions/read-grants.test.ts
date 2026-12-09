@@ -32,7 +32,7 @@ import { canReceiveProductEvent } from '#/modules/entities/helpers/dispatch-to-s
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import { mockMembershipBase } from '#/modules/memberships/memberships-mocks';
-import { grantsWhere, listedWhere, ownDraftsAmong } from './read-grants';
+import { grantsWhere, listedWhere, ownDraftsAmongWhere } from './read-grants';
 import { actorMembership } from './tests/actor-membership';
 
 const seedDb = getSeedDb();
@@ -199,7 +199,7 @@ const engineReadableIds = (scenario: Scenario): Set<string> => {
 
 const engineRowsWhere = (grants: Grant[], actorId: string | undefined) => {
   const granted = grantsWhere(grants, parityTable, 'attachment', actorId);
-  return or(listedWhere(granted, parityTable), ownDraftsAmong(granted, parityTable, actorId));
+  return or(listedWhere(granted, parityTable), ownDraftsAmongWhere(granted, parityTable, actorId));
 };
 
 /** The same grants as SQL against Postgres; a visitor holds no binding. */

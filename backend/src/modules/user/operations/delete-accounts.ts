@@ -1,6 +1,6 @@
 import type { DbContext } from '#/core/context';
 import type { ActorId } from '#/db/utils/ids';
-import { clearActorActivity, deleteDanglingActors } from '#/modules/actors/actors-queries';
+import { clearActorTimes, deleteActorsByIds } from '#/modules/actors/actors-queries';
 import { closeSessions } from '#/modules/auth/core';
 import { deleteProviderRowsByUsers } from '#/modules/oauth-server/oauth-server-queries';
 import { findOrganizationsHeldOnlyBy } from '#/modules/organization/organization-queries';
@@ -35,10 +35,10 @@ export async function deleteAccounts(ctx: DbContext, { userIds, by, dropActors =
     const organizations = by ? await deleteOrganizationsHeldOnlyBy(txCtx, { userIds, by }) : [];
     if (dropActors) {
       // The user rows cascade from their actor rows.
-      await deleteDanglingActors(txCtx, { ids: userIds });
+      await deleteActorsByIds(txCtx, { ids: userIds });
     } else {
       await deleteUsersByIds(txCtx, { ids: userIds });
-      await clearActorActivity(txCtx, { ids: userIds });
+      await clearActorTimes(txCtx, { ids: userIds });
     }
     await deleteProviderRowsByUsers(txCtx, { userIds });
     return organizations;

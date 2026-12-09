@@ -31,6 +31,10 @@
             "name": "LTI tool",
             "description": "Works only with an access token of an installed LTI tool. The request acts as its installation in the LTI contexts where it has a tab that opens, within the scopes an admin granted."
           },
+          "machineGuard": {
+            "name": "Service",
+            "description": "Works with a secret API key or an access token, no session. The request acts as the service account, or the user who gave consent, within the scopes granted."
+          },
           "orgGuard": {
             "name": "Organization",
             "description": "Requires membership in this organization or in a channel inside it. System admins also pass."
@@ -38,10 +42,6 @@
           "publicGuard": {
             "name": "Public",
             "description": "No sign-in required."
-          },
-          "serviceGuard": {
-            "name": "Service",
-            "description": "Works with a secret API key or an access token, no session. The request acts as the service account, or the user who gave consent, within the scopes granted."
           },
           "stepUpEnrollGuard": {
             "name": "Step-up: new factor",
@@ -381,8 +381,8 @@
         }
       },
       {
-        "key": "x-tool",
-        "id": "xTool",
+        "key": "x-mcp-tool",
+        "id": "xMcpTool",
         "description": "MCP tool registration metadata",
         "required": false,
         "kind": "metadata"
@@ -2161,7 +2161,7 @@
         },
         "x-tags": ["embedded", "entities", "cella"]
       },
-      "MeAuthData": {
+      "MeAuth": {
         "type": "object",
         "properties": {
           "oauthIdentities": {
@@ -5760,7 +5760,7 @@
         "x-enabled-by": {
           "product": "attachment"
         },
-        "x-tool": {
+        "x-mcp-tool": {
           "description": "List attachments of the organization with optional search, sorting and paging. Returns metadata and the description as text.",
           "approvalRequired": false,
           "entity": "attachment"
@@ -6108,7 +6108,7 @@
         "operationId": "presignAttachmentUrls",
         "tags": ["attachments", "cella", "product"],
         "summary": "Get presigned URLs",
-        "description": "Signs download URLs for up to 50 private attachment files in one call, referenced by id + variant. Missing and denied ids come back in a uniform rejectedIds list (no 403/404 split), and the call succeeds even when every item is rejected. Public files should use the public CDN URL directly. Requires organization context.",
+        "description": "Signs download URLs for up to 50 private attachment files in one call, referenced by id + variant. Missing and denied ids come back in a uniform refusedIds list (no 403/404 split), and the call succeeds even when every item is rejected. Public files should use the public CDN URL directly. Requires organization context.",
         "x-enabled-by": {
           "product": "attachment"
         },
@@ -6193,7 +6193,7 @@
                       "url": "https://attachments.s3.nl-ams.scw.cloud/uploads/3rrfeu660ozr0yjbednvd5gs/victoriously.mp4?X-Amz-Signature=…"
                     }
                   ],
-                  "rejectedIds": []
+                  "refusedIds": []
                 },
                 "schema": {
                   "type": "object",
@@ -6218,14 +6218,14 @@
                         "required": ["attachmentId", "variant", "url"]
                       }
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "Identifiers of items that could not be processed"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -6236,7 +6236,7 @@
                       "description": "Map of reason code to rejected item IDs"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -6332,7 +6332,7 @@
         "x-enabled-by": {
           "product": "attachment"
         },
-        "x-tool": {
+        "x-mcp-tool": {
           "description": "Read one attachment: its metadata and the description as text.",
           "approvalRequired": false,
           "entity": "attachment"
@@ -6446,7 +6446,7 @@
         "x-enabled-by": {
           "product": "attachment"
         },
-        "x-tool": {
+        "x-mcp-tool": {
           "description": "Rename an attachment or replace its description.",
           "approvalRequired": true,
           "entity": "attachment"
@@ -6777,7 +6777,7 @@
                       "organizationId": "044316a1-c906-4c0e-9632-932306ebef5b"
                     }
                   ],
-                  "rejectedIds": []
+                  "refusedIds": []
                 },
                 "schema": {
                   "type": "object",
@@ -6788,14 +6788,14 @@
                         "$ref": "#/components/schemas/Attachment"
                       }
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "Identifiers of items that could not be processed"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -6806,7 +6806,7 @@
                       "description": "Map of reason code to rejected item IDs"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -6910,7 +6910,7 @@
                       "organizationId": "044316a1-c906-4c0e-9632-932306ebef5b"
                     }
                   ],
-                  "rejectedIds": []
+                  "refusedIds": []
                 },
                 "schema": {
                   "type": "object",
@@ -6921,14 +6921,14 @@
                         "$ref": "#/components/schemas/Attachment"
                       }
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "Identifiers of items that could not be processed"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -6939,7 +6939,7 @@
                       "description": "Map of reason code to rejected item IDs"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -6984,11 +6984,11 @@
         "operationId": "batchUpdateAttachments",
         "tags": ["attachments", "cella", "product"],
         "summary": "Update attachments",
-        "description": "Updates up to 50 attachments in one transaction. A row the caller may not update is listed in `rejectedIds`, and a row whose ops change nothing is answered as stored. Takes no `If-Match`: send a conditional update to the single route.",
+        "description": "Updates up to 50 attachments in one transaction. A row the caller may not update is listed in `refusedIds`, and a row whose ops change nothing is answered as stored. Takes no `If-Match`: send a conditional update to the single route.",
         "x-enabled-by": {
           "product": "attachment"
         },
-        "x-tool": {
+        "x-mcp-tool": {
           "description": "Rename several attachments in one call, each with its own ops.",
           "approvalRequired": true,
           "entity": "attachment"
@@ -7164,7 +7164,7 @@
                       "organizationId": "044316a1-c906-4c0e-9632-932306ebef5b"
                     }
                   ],
-                  "rejectedIds": []
+                  "refusedIds": []
                 },
                 "schema": {
                   "type": "object",
@@ -7175,14 +7175,14 @@
                         "$ref": "#/components/schemas/Attachment"
                       }
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "Identifiers of items that could not be processed"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -7193,7 +7193,7 @@
                       "description": "Map of reason code to rejected item IDs"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -7389,7 +7389,7 @@
         "x-enabled-by": {
           "product": "attachment"
         },
-        "x-tool": {
+        "x-mcp-tool": {
           "description": "Delete attachments by id. Their stored files are kept for the deleted-items period, then deleted with the rows.",
           "approvalRequired": true,
           "entity": "attachment"
@@ -7474,14 +7474,14 @@
                       "items": {},
                       "maxItems": 0
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "Identifiers of items that could not be processed"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -7492,7 +7492,7 @@
                       "description": "Map of reason code to rejected item IDs"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -7909,7 +7909,7 @@
         "operationId": "presignAttachmentShareUrls",
         "tags": ["attachments", "cella", "product"],
         "summary": "Get presigned URLs of a shared attachment",
-        "description": "Signs download URLs for up to 50 files of the attachment a share code opens: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in rejectedIds. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no public read answer the same 404, byte for byte.",
+        "description": "Signs download URLs for up to 50 files of the attachment a share code opens: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in refusedIds. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no public read answer the same 404, byte for byte.",
         "x-enabled-by": {
           "product": "attachment"
         },
@@ -7992,14 +7992,14 @@
                         "required": ["attachmentId", "variant", "url"]
                       }
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "Identifiers of items that could not be processed"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -8010,7 +8010,7 @@
                       "description": "Map of reason code to rejected item IDs"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -8156,7 +8156,7 @@
     "/auth/pending-mfa": {
       "get": {
         "security": [],
-        "operationId": "getPendingMfa",
+        "operationId": "getMfaChallenge",
         "tags": ["auth", "cella"],
         "summary": "Get pending MFA challenge",
         "description": "For the MFA challenge a sign-in left in this browser: the address of the account it completes, so the MFA page can name it in any browser.",
@@ -8308,7 +8308,7 @@
     "/auth/token/{kind}/{id}": {
       "get": {
         "security": [],
-        "operationId": "getTokenData",
+        "operationId": "getRedeemedLink",
         "tags": ["auth", "cella"],
         "summary": "Get token data",
         "description": "Gets basic data of the token held in the single-use token session: its address, the sender of an invitation and, for a membership invitation, what it grants. It answers only while the session is valid.",
@@ -8577,7 +8577,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MeAuthData"
+                  "$ref": "#/components/schemas/MeAuth"
                 }
               }
             }
@@ -8805,14 +8805,14 @@
                         ]
                       }
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "Identifiers of items that could not be processed"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -8823,7 +8823,7 @@
                       "description": "Map of reason code to rejected item IDs"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -9042,7 +9042,7 @@
     "/auth/pending-magic-link": {
       "get": {
         "security": [],
-        "operationId": "getPendingMagicLink",
+        "operationId": "getHeldMagicLink",
         "tags": ["auth", "cella"],
         "summary": "Get pending magic link",
         "description": "For a magic link opened in a browser that did not request it: the address it signs in, so the holder can recognize the account before confirming.",
@@ -11375,7 +11375,7 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "passkeyData": {
+                  "passkeyAssertion": {
                     "type": "object",
                     "properties": {
                       "id": {
@@ -13046,14 +13046,14 @@
                       "items": {},
                       "maxItems": 0
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "Identifiers of items that could not be processed"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -13064,7 +13064,7 @@
                       "description": "Map of reason code to rejected item IDs"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -13234,7 +13234,7 @@
         },
         "responses": {
           "200": {
-            "description": "Channel archived\n\n`rejectedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.",
+            "description": "Channel archived\n\n`refusedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13245,14 +13245,14 @@
                       "items": {},
                       "maxItems": 0
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "Identifiers of items that could not be processed"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -13263,7 +13263,7 @@
                       "description": "Map of reason code to rejected item IDs"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -13358,7 +13358,7 @@
         },
         "responses": {
           "200": {
-            "description": "Channel unarchived\n\n`rejectedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.",
+            "description": "Channel unarchived\n\n`refusedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13369,14 +13369,14 @@
                       "items": {},
                       "maxItems": 0
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "Identifiers of items that could not be processed"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -13387,7 +13387,7 @@
                       "description": "Map of reason code to rejected item IDs"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -13909,7 +13909,7 @@
     "/links/{code}": {
       "get": {
         "security": [],
-        "operationId": "previewShareLink",
+        "operationId": "openShareLink",
         "tags": ["links", "cella"],
         "summary": "Preview share link",
         "description": "Serves the link preview of the one row that holds a 12-character share code, from its visitor view, which sends a browser on to the app page of the share.",
@@ -13946,7 +13946,7 @@
     "/links/{code}/{key}": {
       "get": {
         "security": [],
-        "operationId": "previewLabeledShareLink",
+        "operationId": "openLabeledShareLink",
         "tags": ["links", "cella"],
         "summary": "Preview labeled share link",
         "description": "Serves the link preview of a share as `/{code}` does. The key is a label, the row's type letter and number such as `a7`: it must name the shared row, and it opens nothing.",
@@ -15995,7 +15995,7 @@
             "oauth2": ["user:read"]
           }
         ],
-        "operationId": "handleMcp",
+        "operationId": "receiveMcpMessage",
         "tags": ["mcp", "cella"],
         "summary": "MCP endpoint",
         "description": "Model Context Protocol (JSON-RPC 2.0 over Streamable HTTP) endpoint, for the revisions that open with initialize. Requires an access token from the authorization server; exposes the MCP tools that modules registered (initialize, tools/list, tools/call). A missing token answers 401 with a WWW-Authenticate challenge naming where to find the authorization server metadata, and an invalid token or an API key adds invalid_token. A call outside the token scopes answers 403 with a WWW-Authenticate challenge naming the scope to step up to; in a batch it gets its own insufficient_scope error, the other calls keep their results, and the 200 carries the challenge. A browser Origin other than the app answers 403, and an MCP-Protocol-Version this server does not implement answers 400. GET and DELETE answer 405: the endpoint opens no stream and holds no session.",
@@ -17291,7 +17291,7 @@
         "operationId": "inviteMembers",
         "tags": ["memberships", "cella"],
         "summary": "Invite members",
-        "description": "Invites addresses to a channel entity such as an organization and says per address what happened: a new invitation, the earlier one sent again at the role this invite names, with the caller as its sender, an organization member added at once, or a declined invitation or a member left out. An invitation the channel holds at a role the caller may not hand out is not sent again: its address comes back in `rejectedEmails`. A declined invitation keeps its address from being invited again until the sweep removes it, `retention.declinedInvitationHoldDays` after the decline. A tenant mails an address at most once a day: an address it mailed within the day gets no mail and no new link, and the link it holds keeps working. Past the tenant's daily invitation mails (`invitationEmailsPerDay`) the request answers 429 and changes nothing. A created membership carries muted, hidden and display order only when it is the caller's own.",
+        "description": "Invites addresses to a channel entity such as an organization and says per address what happened: a new invitation, the earlier one sent again at the role this invite names, with the caller as its sender, an organization member added at once, or a declined invitation or a member left out. An invitation the channel holds at a role the caller may not hand out is not sent again: its address comes back in `refusedEmails`. A declined invitation keeps its address from being invited again until the sweep removes it, `retention.declinedInvitationHoldDays` after the decline. A tenant mails an address at most once a day: an address it mailed within the day gets no mail and no new link, and the link it holds keeps working. Past the tenant's daily invitation mails (`invitationEmailsPerDay`) the request answers 429 and changes nothing. A created membership carries muted, hidden and display order only when it is the caller's own.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["spamLimiter", "pointsLimiter"],
         "parameters": [
@@ -17383,7 +17383,7 @@
                       "role": "member"
                     }
                   ],
-                  "rejectedEmails": [],
+                  "refusedEmails": [],
                   "held": false
                 },
                 "schema": {
@@ -17446,7 +17446,7 @@
                         "$ref": "#/components/schemas/InviteOutcome"
                       }
                     },
-                    "rejectedEmails": {
+                    "refusedEmails": {
                       "type": "array",
                       "items": {
                         "type": "string",
@@ -17459,7 +17459,7 @@
                       "type": "boolean"
                     }
                   },
-                  "required": ["results", "outcomes", "rejectedEmails", "held"]
+                  "required": ["results", "outcomes", "refusedEmails", "held"]
                 }
               }
             }
@@ -17638,7 +17638,7 @@
         "operationId": "batchDeleteMembers",
         "tags": ["memberships", "cella"],
         "summary": "Remove members",
-        "description": "Deletes the memberships of one or more members of a channel entity, named by their user IDs; the users themselves stay. An ID without a membership in the channel comes back in `rejectedIds`.",
+        "description": "Deletes the memberships of one or more members of a channel entity, named by their user IDs; the users themselves stay. An ID without a membership in the channel comes back in `refusedIds`.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -17714,14 +17714,14 @@
                       "items": {},
                       "maxItems": 0
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "Identifiers of items that could not be processed"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -17732,7 +17732,7 @@
                       "description": "Map of reason code to rejected item IDs"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -19885,7 +19885,7 @@
                       }
                     }
                   ],
-                  "rejectedIds": []
+                  "refusedIds": []
                 },
                 "schema": {
                   "type": "object",
@@ -20067,14 +20067,14 @@
                         "x-tags": ["data", "organizations", "cella"]
                       }
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "Identifiers of items that could not be processed"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -20085,7 +20085,7 @@
                       "description": "Map of reason code to rejected item IDs"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -20867,14 +20867,14 @@
                       "items": {},
                       "maxItems": 0
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "Identifiers of items that could not be processed"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -20885,7 +20885,7 @@
                       "description": "Map of reason code to rejected item IDs"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -21316,7 +21316,7 @@
         "operationId": "batchDeleteRequests",
         "tags": ["requests", "cella"],
         "summary": "Delete requests",
-        "description": "Deletes one or more requests from the system by their IDs. An ID that names no request comes back in `rejectedIds`.",
+        "description": "Deletes one or more requests from the system by their IDs. An ID that names no request comes back in `refusedIds`.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "requestBody": {
@@ -21354,14 +21354,14 @@
                       "items": {},
                       "maxItems": 0
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "Identifiers of items that could not be processed"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -21372,7 +21372,7 @@
                       "description": "Map of reason code to rejected item IDs"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -22565,7 +22565,7 @@
               "application/json": {
                 "example": {
                   "results": [],
-                  "rejectedIds": [],
+                  "refusedIds": [],
                   "invitationCount": 2
                 },
                 "schema": {
@@ -22576,14 +22576,14 @@
                       "items": {},
                       "maxItems": 0
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "Identifiers of items that could not be processed"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -22597,7 +22597,7 @@
                       "type": "number"
                     }
                   },
-                  "required": ["results", "rejectedIds", "invitationCount"]
+                  "required": ["results", "refusedIds", "invitationCount"]
                 }
               }
             }
@@ -22681,7 +22681,7 @@
         "operationId": "batchDeleteUsers",
         "tags": ["system", "cella"],
         "summary": "Delete users",
-        "description": "Deletes one or more users from the system based on a list of IDs. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. An ID that names no user, the caller's own account or another system admin's comes back in `rejectedIds`, and that account stays.",
+        "description": "Deletes one or more users from the system based on a list of IDs. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. An ID that names no user, the caller's own account or another system admin's comes back in `refusedIds`, and that account stays.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "requestBody": {
@@ -22719,14 +22719,14 @@
                       "items": {},
                       "maxItems": 0
                     },
-                    "rejectedIds": {
+                    "refusedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "Identifiers of items that could not be processed"
                     },
-                    "rejectionReasons": {
+                    "refusalReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -22737,7 +22737,7 @@
                       "description": "Map of reason code to rejected item IDs"
                     }
                   },
-                  "required": ["results", "rejectedIds"]
+                  "required": ["results", "refusedIds"]
                 }
               }
             }
@@ -25244,7 +25244,7 @@
         "operationId": "pushYjsUpdate",
         "tags": ["yjs", "cella"],
         "summary": "Push Yjs update",
-        "description": "Appends one Yjs update to a product entity's collaborative document, for a client that cannot reach the Yjs relay. The answer follows the commit, so a 200 means the server holds the update; the relay passes it to live sessions and folds it into the document. An update made in another generation than the document's answers 409 `sync_document_replaced` with the current one in `meta.generation`, and with null when the document has no row: pull, which seeds it, then post again. At most 512 KB of update per request, base64url-encoded. The caller must be allowed to update the entity, as for a Yjs token. Costs no API points.",
+        "description": "Appends one Yjs update to a product entity's collaborative document, for a client that cannot reach the Yjs relay. The answer follows the commit, so a 200 means the server holds the update; the relay passes it to live sessions and folds it into the document. An update made in another generation than the document's answers 409 `document_reseeded` with the current one in `meta.generation`, and with null when the document has no row: pull, which seeds it, then post again. At most 512 KB of update per request, base64url-encoded. The caller must be allowed to update the entity, as for a Yjs token. Costs no API points.",
         "x-enabled-by": {
           "service": "yjs"
         },

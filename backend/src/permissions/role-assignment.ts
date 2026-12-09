@@ -11,7 +11,7 @@ import {
 import type { ActorBinding, OrgContext, TenantDbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import type { PreconditionContext } from '#/core/preconditions';
-import type { MembershipEntity } from '#/lib/module';
+import type { MembershipChannel } from '#/lib/module';
 import { channelIdColumnsOf, findMenuParent, membershipsBroughtAlong } from '#/modules/memberships/helpers/membership-helpers';
 import { lockMembershipsOfUsers } from '#/modules/memberships/memberships-queries';
 import { type AccessContext, accessFrom } from '#/permissions/access';
@@ -77,7 +77,7 @@ export const requireMemberManagement = async <T extends ChannelEntityType>(
  * Whether `access` may update the channel, read its people and assign `role` and every role an accept brings along.
  * The send asks it of the inviter, and the accept asks it again of the invitation's sender.
  */
-export const mayInvite = (access: Access<ActorBinding>, channelType: ChannelEntityType, entity: MembershipEntity, role: string): boolean => {
+export const mayInvite = (access: Access<ActorBinding>, channelType: ChannelEntityType, entity: MembershipChannel, role: string): boolean => {
   const row = rowToCheck(channelType, entity);
   if (!checkAccess(access, 'update', row).allowed || !readsPeople(access, channelType, entity)) return false;
   const along = membershipsBroughtAlong(entity, role, findMenuParent(channelType)).map((membership) => ({

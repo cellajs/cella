@@ -1,5 +1,5 @@
 import { actionToVerb, activityActions, appConfig, type EntityType, hierarchy, type ResourceType, rowToCheck, rowToCheckFrom } from 'shared';
-import { type ActivityEvent, activityBus, getEventData } from '#/lib/activity-bus';
+import { type ActivityEvent, activityBus, getEventRow } from '#/lib/activity-bus';
 import { authEvents } from '#/modules/auth/core';
 import { closeStreams } from '#/modules/entities/helpers/session-streams';
 import { type Audience, toReaders, toUser } from '#/modules/entities/stream/audiences';
@@ -29,7 +29,7 @@ for (const action of ['created', 'updated', 'deleted'] as const) {
     if (!event.organizationId) return;
 
     // Refresh subscriber memberships before any signal so every later read decision mirrors live API access.
-    const membership = getEventData(event, 'membership');
+    const membership = getEventRow(event, 'membership');
     if (!membership?.userId) return;
     updateStreamMemberships(membership.userId, [membership.id], action === 'deleted' ? [] : [toMembershipBase(membership)]);
 
@@ -62,7 +62,7 @@ for (const table of [...appConfig.entityTypes, ...appConfig.resourceTypes]) {
 /** The event's channel row and its readers, who alone may learn of it; null for any other or malformed row. */
 function namedChannel(event: ActivityEvent, table: EntityType | ResourceType): { id: string; readers: Audience } | null {
   if (event.rows !== null || !hierarchy.isChannel(table)) return null;
-  const channel = getEventData(event, table);
+  const channel = getEventRow(event, table);
   if (!channel) return null;
   try {
     return { id: channel.id, readers: toReaders(rowToCheck(table, channel)) };

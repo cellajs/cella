@@ -1,13 +1,13 @@
 import { eq } from 'drizzle-orm';
-import { getMyAuth, type MeAuthData, signInWithTotp } from 'sdk';
+import { getMyAuth, type MeAuth, signInWithTotp } from 'sdk';
 import { nanoid } from 'shared/utils/nanoid';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { mailer } from '#/lib/mailer';
 import { actorsTable } from '#/modules/actors/actors-db';
 import { devicesTable } from '#/modules/auth/core/devices/devices-db';
-import { enrollDevice } from '#/modules/auth/core/devices/operations/enroll-device';
-import { notifyNewSignIn } from '#/modules/auth/core/devices/operations/notify-sign-in';
+import { recordDevice } from '#/modules/auth/core/devices/operations/record-device';
+import { sendNewSignInMail } from '#/modules/auth/core/devices/operations/send-sign-in-mails';
 import type { SignInContext } from '#/modules/auth/core/sessions/helpers/sign-in-context';
 import { createSession } from '#/modules/auth/core/sessions/operations/create-session';
 import type { AuthStrategy } from '#/modules/auth/core/strategies';
@@ -48,19 +48,19 @@ const notices = () =>
 
 const signIn = async (user: Awaited<ReturnType<typeof createTestUser>>, context: SignInContext, strategy: AuthStrategy = 'passkey') => {
   const { newDevice } = await createSession(user, context, strategy);
-  if (newDevice) await notifyNewSignIn({ user, strategy, newDevice });
+  if (newDevice) await sendNewSignInMail({ user, strategy, newDevice });
   return newDevice;
 };
 
-describe('enrollDevice', () => {
+describe('recordDevice', () => {
   it('reports a browser as new once, then only moves when it was last seen', async () => {
     const user = await createTestUser(signUpUser.email);
     const deviceId = nanoid(24);
 
-    const first = await enrollDevice(user.id, deviceId);
+    const first = await recordDevice(user.id, deviceId);
     const lastWeek = new Date(Date.now() - 7 * 86_400_000).toISOString();
     await db.update(devicesTable).set({ createdAt: lastWeek, lastSignInAt: lastWeek });
-    const again = await enrollDevice(user.id, deviceId);
+    const again = await recordDevice(user.id, deviceId);
 
     expect(first.isNew).toBe(true);
     expect(again.isNew).toBe(false);
@@ -75,8 +75,8 @@ describe('enrollDevice', () => {
     const bob = await createTestUser('bob@example.com');
     const deviceId = nanoid(24);
 
-    const forAlice = await enrollDevice(alice.id, deviceId);
-    const forBob = await enrollDevice(bob.id, deviceId);
+    const forAlice = await recordDevice(alice.id, deviceId);
+    const forBob = await recordDevice(bob.id, deviceId);
 
     expect(forAlice.isNew).toBe(true);
     expect(forBob.isNew).toBe(true);
@@ -87,7 +87,7 @@ describe('enrollDevice', () => {
     const user = await createTestUser(signUpUser.email);
     const deviceId = nanoid(24);
 
-    const results = await Promise.all(Array.from({ length: 5 }, () => enrollDevice(user.id, deviceId)));
+    const results = await Promise.all(Array.from({ length: 5 }, () => recordDevice(user.id, deviceId)));
 
     expect(results.filter((result) => result.isNew)).toHaveLength(1);
   });
@@ -191,7 +191,7 @@ describe('sessions list flags sessions from a new browser', async () => {
     const { data, response } = await call(getMyAuth, { headers: { ...defaultHeaders, Cookie: await createTestSession(user) } });
     expect(response.status).toBe(200);
     // The test client types data as unknown; the SDK already consumed the body.
-    return (data as MeAuthData).sessions;
+    return (data as MeAuth).sessions;
   };
 
   it('flags a browser first seen this week, never the first one known', async () => {

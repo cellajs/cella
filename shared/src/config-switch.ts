@@ -1,11 +1,11 @@
 import type { ProductEntityType } from '../types.ts';
 import { appConfig } from './config-builder/app-config.ts';
-import type { BaseAuthStrategies, BaseOAuthProviders, HasFlagsConfig } from './config-builder/types.ts';
+import type { BaseAuthStrategies, BaseOAuthProviders, FeaturesConfig } from './config-builder/types.ts';
 
 /** A config switch a route names in `xEnabledBy`: the API refuses the route while the switch is off. */
 export type ConfigSwitch =
   | { service: keyof typeof appConfig.services }
-  | { feature: keyof HasFlagsConfig }
+  | { feature: keyof FeaturesConfig }
   | { product: ProductEntityType }
   | { strategy: BaseAuthStrategies; provider?: never }
   | { strategy: 'oauth'; provider: BaseOAuthProviders };

@@ -4,7 +4,7 @@ import { type ELDHistogram, monitorEventLoopDelay } from 'node:perf_hooks';
 export const eventLoopWindowMs = 30_000;
 
 /** Lag from which a service's own health reads degraded or unhealthy. */
-export const eventLoopLagLimitsMs = { degraded: 100, unhealthy: 1_000 } as const;
+export const eventLoopDelayLimitsMs = { degraded: 100, unhealthy: 1_000 } as const;
 
 /** The sampling timer's interval, which every sample includes even when the loop has no delay. */
 const resolutionMs = 20;
@@ -33,7 +33,7 @@ function toDelayMs(meanNs: number | null): number {
 }
 
 /** Mean event-loop delay: the worse of the last ended window and the running one; the first call starts sampling. */
-export function getEventLoopLagMs(): number {
+export function getEventLoopDelayMs(): number {
   const running = ensureStarted().mean;
   return Math.max(toDelayMs(lastWindowMeanNs), toDelayMs(running));
 }

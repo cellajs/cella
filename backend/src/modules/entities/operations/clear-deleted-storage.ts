@@ -4,7 +4,7 @@ import { isOrganizationKey } from 'shared/documents/media-ref';
 import { isLocalStorageKey, isSignableKey } from 'shared/storage-key';
 import { baseDb } from '#/db/db';
 import { imageColumns } from '#/db/storage-columns';
-import { tenantContextById } from '#/db/tenant-context';
+import { tenantWriteById } from '#/db/tenant-transaction';
 import { deleteStoredObjects, deleteStoredPrefix, isObjectStorageConfigured } from '#/lib/object-storage';
 import { findLiveAttachmentKeys, findNamedImageKeys } from '#/modules/attachment/attachment-queries';
 import { publicKeyOf } from '#/modules/attachment/helpers/storage-key';
@@ -24,7 +24,7 @@ interface StoredObject {
 }
 
 /** Objects a deleted row named under its organization's or user's prefix; a seeded or shared object stays. */
-function ownedObjectsOf({ entityType, entityId, organizationId, storage }: DeletedStorageModel): StoredObject[] {
+function storedObjectsOf({ entityType, entityId, organizationId, storage }: DeletedStorageModel): StoredObject[] {
   const objects: StoredObject[] = [];
   const { bucket_name: bucketName, keys } = storage;
   if (typeof bucketName === 'string' && organizationId && keys && typeof keys === 'object') {
@@ -44,7 +44,7 @@ function ownedObjectsOf({ entityType, entityId, organizationId, storage }: Delet
 
 /** Retires documents, then deletes files no live attachment or remaining image names; a user's rows have no tenant. */
 async function clearTenant(tenantId: string | null, rows: DeletedStorageModel[]): Promise<void> {
-  const objects = rows.flatMap(ownedObjectsOf);
+  const objects = rows.flatMap(storedObjectsOf);
   let released = objects;
   const documents = new Map<ProductEntityType, string[]>();
   for (const row of rows) {
@@ -53,13 +53,13 @@ async function clearTenant(tenantId: string | null, rows: DeletedStorageModel[])
   }
 
   if (tenantId && (objects.length > 0 || documents.size > 0)) {
-    released = await tenantContextById(tenantId, async (db) => {
+    released = await tenantWriteById(tenantId, async (db) => {
       for (const [entityType, entityIds] of documents) await retireYjsDocuments({ var: { db } }, { entityType, entityIds });
       const named = await findLiveAttachmentKeys({ var: { db } }, { tenantId, keys: objects.map(({ key }) => key) });
       // Another organization's images keep no key under this organization's prefix.
       for (const [organizationId, held] of Map.groupBy(rows, (row) => row.organizationId)) {
         if (!organizationId) continue;
-        const keys = held.flatMap(ownedObjectsOf).map(({ key }) => key);
+        const keys = held.flatMap(storedObjectsOf).map(({ key }) => key);
         for (const key of await findNamedImageKeys({ var: { db } }, { keys, holder: { organizationId } })) named.add(key);
       }
       return objects.filter(({ key }) => !named.has(key));

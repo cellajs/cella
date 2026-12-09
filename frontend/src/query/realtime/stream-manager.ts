@@ -3,7 +3,7 @@ import { catchUpMyStream, type StreamChange, type StreamError } from 'sdk';
 import { zStreamChange, zStreamError, zStreamSignal } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
 import { embeddedSessionParam } from 'shared/embedded-session';
-import { workerAwayPing } from 'shared/sync/stream-ping';
+import { cdcAwayPing } from 'shared/sync/stream-ping';
 import { streamPingMs } from 'shared/sync/sync-pace';
 import type { z } from 'zod';
 import { devtools } from 'zustand/middleware';
@@ -12,7 +12,7 @@ import { isDebugMode } from '~/env';
 import { embeddedSessionToken, isEmbedded } from '~/lib/embedded-context';
 import { reportCriticalError } from '~/lib/tracing';
 import { getRegisteredProductEntityTypes } from '~/query/basic/entity-query-registry';
-import { setSyncStreamHealthy, setSyncWorkerAway } from '~/query/basic/sync-stale-state';
+import { setSyncCdcAway, setSyncStreamHealthy } from '~/query/basic/sync-stale-state';
 import { subscribeLocalUserChange } from '~/query/local-user-db';
 import { reportNetworkFailure, reportReachable } from '~/query/offline/connectivity';
 import { queryClient } from '~/query/query-client';
@@ -115,7 +115,7 @@ async function fetchAndProcessCatchup(signal: AbortSignal): Promise<void> {
 /** Hands live-delivery health to the basic layer without a circular import. */
 function applySyncHealth(health: SyncHealth): void {
   setSyncStreamHealthy(health.streamHealthy);
-  setSyncWorkerAway(health.workerAway);
+  setSyncCdcAway(health.cdcAway);
 }
 
 /** A frame this release cannot read, such as one a newer server or leader tab sends with a product type this release lacks, is dropped. */
@@ -144,7 +144,7 @@ class StreamManager {
   /** Time of the last event of any kind on the open EventSource. */
   private lastEventAt = 0;
   /** Whether the last ping reported CDC away: a down stream keeps the value until the next stream's first ping. */
-  private workerAway = false;
+  private cdcAway = false;
 
   /**
    * Holds changes during catchup and drains them in order, losing none; null while changes apply on arrival.
@@ -363,7 +363,7 @@ class StreamManager {
     // The keepalive proves the stream alive and carries the server's one standing fact: whether CDC is away.
     eventSource.addEventListener('ping', (event) => {
       noteActivity();
-      this.workerAway = event.data === workerAwayPing;
+      this.cdcAway = event.data === cdcAwayPing;
       this.publishSyncHealth();
     });
 
@@ -620,7 +620,7 @@ class StreamManager {
   /** Only the stream's `error` state counts as unhealthy: each reconnect runs a catchup. */
   private publishSyncHealth(): void {
     if (!isLeader()) return;
-    const health: SyncHealth = { streamHealthy: this.store.getState().state !== 'error', workerAway: this.workerAway };
+    const health: SyncHealth = { streamHealthy: this.store.getState().state !== 'error', cdcAway: this.cdcAway };
     applySyncHealth(health);
     postToFollowers({ type: 'sync-health', health });
   }

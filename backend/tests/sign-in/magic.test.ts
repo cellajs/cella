@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { getPendingMfa, invokeToken, sendMagicLink } from 'sdk';
+import { getMfaChallenge, invokeToken, sendMagicLink } from 'sdk';
 import { appConfig } from 'shared';
 import { nanoid } from 'shared/utils/nanoid';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -163,7 +163,7 @@ describe('Magic link authentication', async () => {
       expect(cookieChange(res, 'session')).toBeUndefined();
 
       // The challenge cookie alone names the account: the MFA page has nothing else in a browser without local state.
-      const { data: pending } = await call(getPendingMfa, { headers: { ...defaultHeaders, Cookie: setCookiePair(res, 'confirm-mfa') } });
+      const { data: pending } = await call(getMfaChallenge, { headers: { ...defaultHeaders, Cookie: setCookiePair(res, 'confirm-mfa') } });
       expect(pending).toEqual({ email: user.email });
     });
     it('should carry an invitation resume path through the MFA challenge, query string intact', async () => {

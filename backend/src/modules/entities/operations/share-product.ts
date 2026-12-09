@@ -6,7 +6,7 @@ import { productShareLink } from 'shared/product-share-link';
 import { shareCodeLength } from 'shared/share-link';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { tenantContext } from '#/db/tenant-context';
+import { tenantWrite } from '#/db/tenant-transaction';
 import { requestOrganizationWhere } from '#/db/utils/request-organization';
 import { servedRow } from '#/db/utils/served-columns';
 import { hasShareColumns, type ShareTable } from '#/db/utils/share-columns';
@@ -65,7 +65,7 @@ const servedShareRow = (ctx: ActorContext, table: ShareTable, row: EntityModel<P
  */
 export async function shareProductOp(ctx: ActorContext, entityType: ProductEntityType, id: string, input: z.infer<typeof shareBodySchema>) {
   const table = shareTableOf(entityType);
-  const { link, row } = await tenantContext(ctx, async (txCtx) => {
+  const { link, row } = await tenantWrite(ctx, async (txCtx) => {
     const { entity } = await getValidProduct(txCtx, id, entityType, 'update', { forUpdate: true });
     requireTenantPublicSharing(txCtx.var.tenant);
 
@@ -100,7 +100,7 @@ const mayUpdate = (txCtx: ActorContext, entityType: ProductEntityType, id: strin
  */
 export async function unshareProductOp(ctx: ActorContext, entityType: ProductEntityType, id: string, input: z.infer<typeof unshareBodySchema>) {
   const table = shareTableOf(entityType);
-  const { row } = await tenantContext(ctx, async (txCtx) => {
+  const { row } = await tenantWrite(ctx, async (txCtx) => {
     const { entity } = await getValidProduct(txCtx, id, entityType, 'read', { forUpdate: true });
 
     const actorId = txCtx.var.actor.id;

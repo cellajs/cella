@@ -45,7 +45,7 @@ export const config = {
    * Product types with per-member stats in the members table (`include=counts` on GET /members):
    * a count and a last-activity stamp per type; the first is the "last posted" sort key.
    */
-  memberStatProductTypes: ['attachment'] as const,
+  memberCountProductTypes: ['attachment'] as const,
 
   /**
    * Product types this app does not offer. Their routes answer 404 to every caller, the API docs mark them off, MCP
@@ -84,9 +84,9 @@ export const config = {
 
   /**
    * User menu structure of channel entities with optional nested subentities.
-   * If subentityType is set, the table must include `${entity}Id` foreign key.
+   * If nestedType is set, the table must include `${entity}Id` foreign key.
    */
-  menuStructure: [{ entityType: 'organization', subentityType: null } as const],
+  menuStructure: [{ entityType: 'organization', nestedType: null } as const],
 
   /** Nav bar, how the menu groups channels and where page tabs show: `NavigationConfig`. */
   navigation: { navBar: true, menu: 'all', pageTabs: {} } as NavigationConfig<(typeof hierarchy.channelTypes)[number]>,
@@ -130,14 +130,14 @@ export const config = {
    * `retention.demoTenantDays`.
    */
   tenantKinds: {
-    live: { listed: true, counted: true, invitations: true, publicSharing: true, operatorNotices: true },
-    test: { listed: false, counted: false, invitations: true, publicSharing: true, operatorNotices: false },
+    live: { listed: true, counted: true, invitations: true, publicSharing: true, operatorMails: true },
+    test: { listed: false, counted: false, invitations: true, publicSharing: true, operatorMails: false },
     demo: {
       listed: false,
       counted: false,
       invitations: false,
       publicSharing: false,
-      operatorNotices: false,
+      operatorMails: false,
       restrictions: { quotas: { attachment: 1 } },
     },
   },

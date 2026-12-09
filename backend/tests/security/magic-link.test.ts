@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { PgAsyncDatabase, type PgTable } from 'drizzle-orm/pg-core';
 import { nanoid } from 'nanoid';
-import { confirmMagicLink, getPendingMagicLink, invokeToken, sendMagicLink } from 'sdk';
+import { confirmMagicLink, getHeldMagicLink, invokeToken, sendMagicLink } from 'sdk';
 import { appConfig } from 'shared';
 import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
@@ -234,7 +234,7 @@ describe('magic link opened in another browser', async () => {
     const held = setCookiePair(opened.response, 'magic-pending');
     expect(held).toBeDefined();
 
-    const pending = await call(getPendingMagicLink, { headers: { ...defaultHeaders, Cookie: held! } });
+    const pending = await call(getHeldMagicLink, { headers: { ...defaultHeaders, Cookie: held! } });
     expect(pending.response.status).toBe(200);
     expect((pending.data as { email: string }).email).toBe(user.email);
 
@@ -439,7 +439,7 @@ describe('magic-link sign-up', async () => {
     const held = setCookiePair(opened.response, 'magic-pending');
     expect((await rowsFor(email)).users).toHaveLength(0);
 
-    const pending = await call(getPendingMagicLink, { headers: { ...defaultHeaders, Cookie: held } });
+    const pending = await call(getHeldMagicLink, { headers: { ...defaultHeaders, Cookie: held } });
     expect((pending.data as { email: string }).email).toBe(email);
 
     const confirmed = await call(confirmMagicLink, { headers: { ...defaultHeaders, Cookie: held } });

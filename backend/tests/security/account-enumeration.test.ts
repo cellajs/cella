@@ -3,9 +3,9 @@ import { nanoid } from 'nanoid';
 import { appConfig } from 'shared';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
-import { enrollDevice } from '#/modules/auth/core/devices/operations/enroll-device';
+import { recordDevice } from '#/modules/auth/core/devices/operations/record-device';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
-import { transformGithubUserData } from '#/modules/auth/flows/oauth/helpers/transform-user-data';
+import { transformGithubProfile } from '#/modules/auth/flows/oauth/helpers/provider-profile';
 import { requestsTable } from '#/modules/requests/requests-db';
 import { accountExistsEmail, magicLinkEmail, requestResponseEmail } from '../../emails';
 import { defaultHeaders } from '../fixtures';
@@ -25,12 +25,12 @@ import { softwarePasskey } from '../software-passkey';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, passkeyChallenge } from './helpers';
 
-// GitHub's code exchange succeeds, and its profile is the one each test hands `transformGithubUserData`.
+// GitHub's code exchange succeeds, and its profile is the one each test hands `transformGithubProfile`.
 vi.mock('#/modules/auth/flows/oauth/helpers/providers', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#/modules/auth/flows/oauth/helpers/providers')>()),
   githubAuth: { validateAuthorizationCode: vi.fn(async () => ({ accessToken: 'provider-access-token' })) },
 }));
-vi.mock('#/modules/auth/flows/oauth/helpers/transform-user-data', () => ({ transformGithubUserData: vi.fn(), transformSocialUserData: vi.fn() }));
+vi.mock('#/modules/auth/flows/oauth/helpers/provider-profile', () => ({ transformGithubProfile: vi.fn(), transformOidcClaims: vi.fn() }));
 
 setTestConfig({ enabledAuthStrategies: ['passkey', 'totp', 'magic', 'oauth'], enabledOAuthProviders: ['github'] });
 
@@ -142,7 +142,7 @@ describe('Account enumeration', async () => {
 
   const browserOf = async (...accounts: { id: string }[]) => {
     const deviceId = nanoid(24);
-    for (const account of accounts) await enrollDevice(account.id, deviceId);
+    for (const account of accounts) await recordDevice(account.id, deviceId);
     return authCookie('device-id', deviceId, 400 * 24 * 60 * 60);
   };
 
@@ -223,7 +223,7 @@ describe('Account enumeration', async () => {
 
   /** A GitHub callback for an unlinked provider account asserting `email`, verified by GitHub or only typed in. */
   const providerCallback = async (email: string, { kind = 'auth', verified = false, cookie = '' } = {}) => {
-    vi.mocked(transformGithubUserData).mockReturnValueOnce({
+    vi.mocked(transformGithubProfile).mockReturnValueOnce({
       id: nanoid(),
       slug: 'prober',
       email,

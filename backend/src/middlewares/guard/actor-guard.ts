@@ -1,5 +1,5 @@
 import { xMiddleware } from '#/core/x-middleware';
-import { serviceGuard } from '#/middlewares/guard/service-guard';
+import { machineGuard } from '#/middlewares/guard/machine-guard';
 import { userGuard } from '#/middlewares/guard/user-guard';
 import { asksForEmbeddedSession, getAuthCookie } from '#/modules/auth/core';
 import { bearerChallenge } from '#/modules/oauth-server/resources';
@@ -14,12 +14,12 @@ export const actorGuard = xMiddleware(
     errors: [401, 403],
     security: [{ cookieAuth: [] }, { apiKey: [] }, { oauth2: [] }],
     provides: ['actor'],
-    limiters: serviceGuard.__limiters,
+    limiters: machineGuard.__limiters,
     name: 'Actor',
     description: 'Works with a signed-in session, a secret API key or an access token. The request acts as the user or service account behind it.',
   },
   (ctx, next) => {
-    if (hasApiKeyHeader(ctx) || bearerJwtFrom(ctx)) return serviceGuard(ctx, next);
+    if (hasApiKeyHeader(ctx) || bearerJwtFrom(ctx)) return machineGuard(ctx, next);
     // No proof at all: the challenge tells a machine caller where to get a token (RFC 9728 §5.1).
     if (!asksForEmbeddedSession(ctx) && !getAuthCookie(ctx, 'session')) {
       const tenantId = ctx.req.param('tenantId')?.toLowerCase();

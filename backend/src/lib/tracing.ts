@@ -1,8 +1,8 @@
 import { propagation } from '@opentelemetry/api';
 import type { SpanProcessor } from '@opentelemetry/sdk-trace';
 import { type AppServiceConfig, appConfig } from 'shared';
-import type { AppWorker } from 'shared/config-builder/types';
-import { appWorkers } from 'shared/config-builder/workers.app';
+import { appBackendServices } from 'shared/config-builder/backend-services.app';
+import type { AppBackendService } from 'shared/config-builder/types';
 import { createOtelSDK, type OtelSDK } from 'shared/telemetry/otel';
 import { env } from '#/env';
 import { otlpSink, serviceName } from '#/lib/otel-env';
@@ -27,7 +27,7 @@ const sessionBaggage: SpanProcessor = {
 /** Ports of this process's listeners whose app mounts `instrumentRequest`, as each entry passes them to `serve`. */
 function tracedPorts(): number[] {
   const services: Readonly<Record<string, AppServiceConfig>> = appConfig.services;
-  const baseAppServices = ['mcp', ...Object.entries<AppWorker>(appWorkers).flatMap(([name, { baseApp }]) => (baseApp ? [name] : []))];
+  const baseAppServices = ['mcp', ...Object.entries<AppBackendService>(appBackendServices).flatMap(([name, { baseApp }]) => (baseApp ? [name] : []))];
   if (env.SERVICE !== 'api') return baseAppServices.includes(env.SERVICE) ? [services[env.SERVICE].port] : [];
   // Under `singleVM`, `main.api.ts` folds each enabled one of these services into the API process.
   const folded = appConfig.singleVM ? baseAppServices.filter((name) => services[name].enabled) : [];

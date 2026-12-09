@@ -1,12 +1,12 @@
 import { appConfig } from 'shared';
 import { localDatabaseUrl } from 'shared/local-database';
-import { loadRootEnv, workerEnvBase } from 'shared/service/worker-env';
+import { loadRootEnv, serviceEnvBase } from 'shared/service/service-env';
 import { parseEnv } from 'shared/utils/parse-env';
 import { z } from 'zod';
 
 loadRootEnv(import.meta.url);
 
-const envSchema = workerEnvBase.extend({
+const envSchema = serviceEnvBase.extend({
   // The role needs REPLICATION to read the stream and an effective RLS bypass to write what a change leaves.
   DATABASE_CDC_URL: appConfig.isLocal ? z.url().default(localDatabaseUrl('dev', 'admin_role')) : z.url(),
 

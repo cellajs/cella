@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import pg from 'pg';
-import { hierarchy, type YjsDocScope } from 'shared';
+import { hierarchy, type YjsDocRef } from 'shared';
 import { buildTestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/entity-hierarchy';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { testDatabaseUrl } from 'shared/testing/test-db';
@@ -11,8 +11,8 @@ import { cleanupSeed, joinAttachmentHome, seedAttachment, seedEntityHierarchy, s
 
 // Only the backend's materialize route and the connection limiter are stubbed; the rest runs over the real database.
 vi.mock('../../server/rate-limiter', () => ({ checkConnectionRate: vi.fn(async () => true) }));
-vi.mock('../../sync/materialize', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../sync/materialize')>()),
+vi.mock('../../collab/materialize', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../collab/materialize')>()),
   postMaterialize: vi.fn(async () => 'ok'),
 }));
 
@@ -21,7 +21,7 @@ const organizationId = '50000000-0000-4000-a000-000000000001';
 const member = randomUUID();
 const attachmentId = randomUUID();
 const plan = toStrictHomePlan(buildTestEntityHierarchyPlan({ entityType: 'attachment', organizationId, makeChannelId: () => randomUUID() }));
-const scope: YjsDocScope = { entityType: 'attachment', entityId: attachmentId, tenantId, organizationId };
+const scope: YjsDocRef = { entityType: 'attachment', entityId: attachmentId, tenantId, organizationId };
 
 let admin: pg.Client;
 const relay = await startRelayServer();

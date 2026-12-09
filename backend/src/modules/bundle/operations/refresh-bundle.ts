@@ -1,5 +1,5 @@
 import type { OrgContext } from '#/core/context';
-import { tenantRead } from '#/db/tenant-context';
+import { tenantRead } from '#/db/tenant-transaction';
 import { servedRow } from '#/db/utils/served-columns';
 import { assemblyOutcome, cancelAssembly, readAssemblyStatus } from '#/lib/transloadit';
 import { runAsServer } from '#/lib/write-context';

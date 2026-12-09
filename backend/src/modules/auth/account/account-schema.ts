@@ -25,7 +25,7 @@ const institutionAccountSchema = z.object({
   identity: z.union([z.object(identityShape), z.null()]).describe('The identity the account holds through this connection; null when not connected'),
 });
 
-export const meAuthDataSchema = z
+export const meAuthSchema = z
   .object({
     oauthIdentities: z.array(z.object({ provider: enabledOAuthProvidersSchema, ...identityShape })),
     institutions: z.array(institutionAccountSchema),
@@ -35,7 +35,7 @@ export const meAuthDataSchema = z
     sessions: z.array(sessionSchema),
     passkeys: z.array(passkeySchema),
   })
-  .openapi('MeAuthData', {
+  .openapi('MeAuth', {
     description:
       'How the signed-in user signs in: connected OAuth identities, the institutions of their organizations (connected or not), passkeys, TOTP, and their live sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.',
     example: mockMeAuthResponse(),

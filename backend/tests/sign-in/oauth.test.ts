@@ -59,8 +59,8 @@ vi.mock('#/modules/auth/flows/oauth/helpers/providers', async (importOriginal) =
     validateAuthorizationCode: vi.fn().mockResolvedValue({ accessToken: 'mock-access-token', claims: {} }),
   },
 }));
-vi.mock('#/modules/auth/flows/oauth/helpers/transform-user-data', () => ({
-  transformGithubUserData: vi.fn().mockReturnValue({
+vi.mock('#/modules/auth/flows/oauth/helpers/provider-profile', () => ({
+  transformGithubProfile: vi.fn().mockReturnValue({
     id: 'github-user-id',
     slug: 'testuser',
     email: 'github-user@example.com',
@@ -70,7 +70,7 @@ vi.mock('#/modules/auth/flows/oauth/helpers/transform-user-data', () => ({
     givenName: 'Test',
     familyName: 'User',
   }),
-  transformSocialUserData: vi.fn().mockImplementation((userData) => ({
+  transformOidcClaims: vi.fn().mockImplementation((userData) => ({
     id: userData.id || 'google-user-id',
     slug: 'testuser',
     email: userData.email || 'google-user@example.com',
@@ -574,7 +574,7 @@ describe('OAuth Authentication', async () => {
 
     it.each(
       providers.flatMap((entry) => [
-        { ...entry, thrown: 'a refused code', error: () => new OAuthCodeExchangeError(new Error('bad code')), type: 'invalid_credentials' },
+        { ...entry, thrown: 'a refused code', error: () => new OAuthCodeExchangeError(new Error('bad code')), type: 'invalid_proof' },
         { ...entry, thrown: 'any other failure', error: () => new Error('network down'), type: 'oauth_failed' },
       ]),
     )('answers $thrown at the $provider code exchange with 401 $type', async ({ provider, fn, client, oidc, error, type }) => {
@@ -722,10 +722,10 @@ describe('OAuth Authentication', async () => {
 
     /** Google sign-in claims for the real transform, which applies its rule of which addresses Google hosts. */
     const googleAsserts = async (claims: Record<string, unknown>) => {
-      type TransformModule = typeof import('#/modules/auth/flows/oauth/helpers/transform-user-data');
-      const { transformSocialUserData } = await import('#/modules/auth/flows/oauth/helpers/transform-user-data');
-      const actual = await vi.importActual<TransformModule>('#/modules/auth/flows/oauth/helpers/transform-user-data');
-      vi.mocked(transformSocialUserData).mockImplementationOnce(actual.transformSocialUserData);
+      type TransformModule = typeof import('#/modules/auth/flows/oauth/helpers/provider-profile');
+      const { transformOidcClaims } = await import('#/modules/auth/flows/oauth/helpers/provider-profile');
+      const actual = await vi.importActual<TransformModule>('#/modules/auth/flows/oauth/helpers/provider-profile');
+      vi.mocked(transformOidcClaims).mockImplementationOnce(actual.transformOidcClaims);
       const profile = { sub: 'google-user-id', name: 'Test User', given_name: 'Test', family_name: 'User', email_verified: true };
       vi.mocked(googleAuth.validateAuthorizationCode).mockResolvedValueOnce({ accessToken: 'mock-access-token', claims: { ...profile, ...claims } });
     };
@@ -758,8 +758,8 @@ describe('OAuth Authentication', async () => {
     it('must not create an account via an invite round trip whose provider has not verified the address', async () => {
       // An invitation link can be forwarded: only the provider's verification proves the inbox in an invite round trip.
       await openedInvitation(providerEmail);
-      const { transformGithubUserData } = await import('#/modules/auth/flows/oauth/helpers/transform-user-data');
-      vi.mocked(transformGithubUserData).mockReturnValueOnce({
+      const { transformGithubProfile } = await import('#/modules/auth/flows/oauth/helpers/provider-profile');
+      vi.mocked(transformGithubProfile).mockReturnValueOnce({
         id: 'github-user-id',
         slug: 'testuser',
         email: providerEmail,
@@ -914,8 +914,8 @@ describe('OAuth Authentication', async () => {
       await signUpCallback();
       await openVerificationLink(mailedLink('verificationLink').token);
 
-      const { transformGithubUserData } = await import('#/modules/auth/flows/oauth/helpers/transform-user-data');
-      vi.mocked(transformGithubUserData).mockReturnValueOnce({
+      const { transformGithubProfile } = await import('#/modules/auth/flows/oauth/helpers/provider-profile');
+      vi.mocked(transformGithubProfile).mockReturnValueOnce({
         id: 'another-github-user-id',
         slug: 'someone',
         email: providerEmail,
