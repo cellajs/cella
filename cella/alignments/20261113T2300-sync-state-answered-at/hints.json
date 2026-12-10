@@ -1,3 +1,0 @@
-[
-  { "type": "create", "kind": "column", "entity": ["public", "sync_state", "answered_at"] }
-]

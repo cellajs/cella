@@ -1,3 +1,0 @@
-[
-  { "type": "rename", "kind": "column", "from": ["public", "sessions", "ip_country"], "to": ["public", "sessions", "ip_region_code"] }
-]
