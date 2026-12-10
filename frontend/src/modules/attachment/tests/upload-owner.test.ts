@@ -72,12 +72,15 @@ vi.mock('~/query/query-client', () => ({ queryClient: {} }));
 vi.mock('~/query/lists/org-tenant-ids', () => ({ getTenantIdForOrg: () => 'tenant-1' }));
 vi.mock('~/lib/tracing', () => ({ reportCriticalError: vi.fn() }));
 
+import { appConfig } from 'shared';
 import { uploadAttachmentFiles } from '~/modules/attachment/helpers/upload-file';
 import { attachmentsDb } from '~/modules/attachment/offline/attachments-db';
 import { uploadService } from '~/modules/attachment/offline/upload-service';
 import { bindLocalUserDb } from '~/query/local-user-db';
 
 bindLocalUserDb('test-user');
+// A file goes to the cloud only while the config has uploads on, which a new app's config leaves off
+appConfig.has.uploads = true;
 
 const storedBlob = async () => (await attachmentsDb.blobs.toArray())[0];
 // A loaded machine takes seconds over what an idle one does in milliseconds
