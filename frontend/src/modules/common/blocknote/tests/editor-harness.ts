@@ -1,5 +1,9 @@
+import { appConfig } from 'shared';
 import { vi } from 'vitest';
 import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
+
+// The editor drops the upload `media` hands it while the config has uploads off, as a new app's config does
+appConfig.has.uploads = true;
 
 // jsdom lacks `ClipboardEvent`, and ProseMirror's own paste of HTML creates one
 vi.stubGlobal('ClipboardEvent', globalThis.ClipboardEvent ?? class extends Event {});
