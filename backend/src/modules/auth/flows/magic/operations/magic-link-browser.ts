@@ -1,6 +1,5 @@
-import type { Context } from 'hono';
 import { appConfig } from 'shared';
-import type { Env } from '#/core/context';
+import type { RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { getAuthCookie, setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
@@ -26,7 +25,7 @@ export const readOpenableMagicLink = async (rawToken: string) => {
  * The raw value of the magic link this browser holds for confirmation.
  * @throws AppError 401 `magic_expired` when it holds none.
  */
-export const readHeldMagicLink = (ctx: Context<Env>) => {
+export const readHeldMagicLink = (ctx: RequestContext) => {
   const rawToken = getAuthCookie(ctx, 'magic-held');
   if (!rawToken) throw new AppError(401, 'magic_expired', 'warn');
   return rawToken;
@@ -36,7 +35,7 @@ export const readHeldMagicLink = (ctx: Context<Env>) => {
  * Holds a link opened outside its browser: a planted or email-scanned link signs nobody in and is not used up.
  * @returns The redirect to the confirmation page, or null to open the link directly.
  */
-export const holdMagicLinkOutsideItsBrowser = async (ctx: Context<Env>, rawToken: string) => {
+export const holdMagicLinkOutsideItsBrowser = async (ctx: RequestContext, rawToken: string) => {
   const token = await findLinkToken(dbCtx, { kind: 'magic', rawToken });
   // The direct path refuses an unknown link, and a redeemed one in any browser without that link's single-use cookie.
   if (!token || token.redeemedAt) return null;

@@ -7,7 +7,7 @@ import { csrf } from 'hono/csrf';
 import { routePath } from 'hono/route';
 import { secureHeaders } from 'hono/secure-headers';
 import { appConfig } from 'shared';
-import type { Env } from '#/core/context';
+import type { Env, RequestContext } from '#/core/context';
 import { env } from '#/env';
 import { getCrossSiteRequests } from '#/lib/module';
 import { setRequestSpanAttributes } from '#/lib/request-span';
@@ -88,7 +88,7 @@ export const instrumentRequest: MiddlewareHandler<Env> = (ctx, next) => {
   );
 };
 
-const isUntraced = (ctx: Context<Env>) => getCrossSiteRequests().some((request) => request.untraced && request.matches(ctx));
+const isUntraced = (ctx: RequestContext) => getCrossSiteRequests().some((request) => request.untraced && request.matches(ctx));
 
 app.use('*', (ctx, next) => (isUntraced(ctx) ? next() : instrumentRequest(ctx, next)));
 
@@ -98,8 +98,8 @@ app.use('*', (ctx, next) => (isUntraced(ctx) ? next() : loggerMiddleware(ctx, ne
 
 // Requests with an API key or access token skip CSRF: no CORS grant lets a page on another origin add either header.
 const csrfMiddleware = csrf({ origin: appConfig.frontendUrl });
-const carriesMachineProof = (ctx: Context<Env>) => hasApiKeyHeader(ctx) || bearerJwtFrom(ctx) !== null;
-const isCrossSiteRequest = (ctx: Context<Env>) => getCrossSiteRequests().some((request) => request.matches(ctx));
+const carriesMachineProof = (ctx: RequestContext) => hasApiKeyHeader(ctx) || bearerJwtFrom(ctx) !== null;
+const isCrossSiteRequest = (ctx: RequestContext) => getCrossSiteRequests().some((request) => request.matches(ctx));
 app.use('*', (ctx, next) => (carriesMachineProof(ctx) || isCrossSiteRequest(ctx) ? next() : csrfMiddleware(ctx, next)));
 
 app.use('*', clientVersionMiddleware);

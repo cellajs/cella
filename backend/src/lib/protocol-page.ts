@@ -1,9 +1,8 @@
 import { createHash } from 'node:crypto';
-import type { Context } from 'hono';
 import { html, raw } from 'hono/html';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { appConfig } from 'shared';
-import type { Env } from '#/core/context';
+import type { RequestContext } from '#/core/context';
 import { resourceErrorTexts } from '#/core/error';
 import { toClientError } from '#/lib/error';
 
@@ -30,7 +29,7 @@ interface ProtocolPageOpts {
  * A page a protocol step answers a browser with, outside the frontend.
  * It is never stored. It sends no referrer: its address may hold a hint or a launch record.
  */
-export const protocolPage = (ctx: Context<Env>, { body, script, frameAncestors, formAction = "'none'", status = 200 }: ProtocolPageOpts) => {
+export const protocolPage = (ctx: RequestContext, { body, script, frameAncestors, formAction = "'none'", status = 200 }: ProtocolPageOpts) => {
   const scriptSrc = script ? `'sha256-${createHash('sha256').update(script).digest('base64')}'` : "'none'";
   ctx.header(
     'Content-Security-Policy',
@@ -56,14 +55,14 @@ export const protocolPage = (ctx: Context<Env>, { body, script, frameAncestors, 
 };
 
 /** Title, text and status a page shows for a refused protocol step, naming the entity type as the frontend does. */
-export const refusalOf = (ctx: Context<Env>, err: unknown) => {
+export const refusalOf = (ctx: RequestContext, err: unknown) => {
   const refusal = toClientError(err, { path: ctx.req.path, method: ctx.req.method }, { exposeServerMessage: false });
   const resourceTexts = resourceErrorTexts(refusal.type, refusal.entityType);
   return { title: resourceTexts?.title ?? refusal.title, text: resourceTexts?.text ?? refusal.detail, status: refusal.status };
 };
 
 /** A page with no script and no form that shows a refused protocol step's title and text. */
-export const refusalPage = (ctx: Context<Env>, err: unknown, frameAncestors: string) => {
+export const refusalPage = (ctx: RequestContext, err: unknown, frameAncestors: string) => {
   const { title, text, status } = refusalOf(ctx, err);
   return protocolPage(ctx, { body: html`<h1>${title}</h1><p>${text}</p>`, frameAncestors, status });
 };

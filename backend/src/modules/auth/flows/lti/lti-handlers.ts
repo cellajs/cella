@@ -1,7 +1,6 @@
 import type { z } from '@hono/zod-openapi';
 import { OpenAPIHono } from '@hono/zod-openapi';
-import type { Context } from 'hono';
-import type { Env } from '#/core/context';
+import type { Env, RequestContext } from '#/core/context';
 import { launchStepRefusalPage, type StorageExchange, storagePage } from '#/modules/auth/flows/lti/helpers/platform-storage-pages';
 import { registeredPage, registrationRefusalPage } from '#/modules/auth/flows/lti/helpers/registration-page';
 import { authLtiRoutes, ltiContextRoutes } from '#/modules/auth/flows/lti/lti-routes';
@@ -26,7 +25,7 @@ app.openapi(authLtiRoutes.registerLtiPlatform, async (ctx) => {
   }
 });
 
-const answerStoragePage = async (ctx: Context<Env>, step: () => Promise<StorageExchange>) => {
+const answerStoragePage = async (ctx: RequestContext, step: () => Promise<StorageExchange>) => {
   try {
     return storagePage(ctx, await step());
   } catch (err) {
@@ -34,7 +33,7 @@ const answerStoragePage = async (ctx: Context<Env>, step: () => Promise<StorageE
   }
 };
 
-const answerLogin = (ctx: Context<Env>, params: z.infer<typeof ltiLoginParamsSchema>) => answerStoragePage(ctx, () => initiateLtiLoginOp(params));
+const answerLogin = (ctx: RequestContext, params: z.infer<typeof ltiLoginParamsSchema>) => answerStoragePage(ctx, () => initiateLtiLoginOp(params));
 
 app.openapi(authLtiRoutes.initiateLtiLogin, (ctx) => answerLogin(ctx, ctx.req.valid('query')));
 

@@ -1,8 +1,8 @@
-import type { Context, Hono } from 'hono';
+import type { Hono } from 'hono';
 import type { Job, Queue, WorkOptions } from 'pg-boss';
 import type { ProductEntityType } from 'shared';
 import { type ModuleConfig, registerModule } from 'shared/module-registry';
-import type { Env } from '#/core/context';
+import type { Env, RequestContext } from '#/core/context';
 import type { AppBackendServiceName } from '#/env-service-secrets';
 import type { SecurityEventDeclaration } from '#/modules/activities/security-event-types';
 import type { StreamSignalDeclaration } from '#/modules/entities/stream/audiences';
@@ -65,7 +65,7 @@ export interface BackendRoute {
  */
 export interface CrossSiteRequest {
   /** Runs on every request ahead of routing (`ctx.req.path` is the routed path) and must match no other request. */
-  matches: (ctx: Context<Env>) => boolean;
+  matches: (ctx: RequestContext) => boolean;
   /** Writes no request log line and no span, for a route whose own line or span would come back to it. */
   untraced?: true;
 }

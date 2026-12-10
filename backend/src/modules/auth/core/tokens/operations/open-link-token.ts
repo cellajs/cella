@@ -1,6 +1,5 @@
-import type { Context } from 'hono';
 import { appConfig } from 'shared';
-import type { Env } from '#/core/context';
+import type { RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { findSession } from '#/modules/auth/core/sessions/operations/resolve-session';
 import { holdLinkToken, redeemHeldLink } from '#/modules/auth/core/tokens/token-lifecycle';
@@ -8,7 +7,7 @@ import type { HeldLinkKind, LinkTokenKind } from '#/modules/auth/core/tokens/tok
 import type { TokenModel } from '#/modules/auth/core/tokens/tokens-queries';
 import { log } from '#/utils/logger';
 
-type LinkOpener = (ctx: Context<Env>, rawToken: string) => Promise<Response>;
+type LinkOpener = (ctx: RequestContext, rawToken: string) => Promise<Response>;
 
 /** Where a redeemed held link sends the browser. */
 type RedeemedLinkTarget = (token: TokenModel) => Promise<string>;
@@ -35,7 +34,7 @@ export const registerHeldLink = (kind: HeldLinkKind, target: RedeemedLinkTarget)
 export const registeredLinkKinds = (): LinkTokenKind[] => [...linkOpeners.keys()];
 
 /** The link of an accepted invitation is gone: a signed-in member who opens the email again goes to the app. */
-const appOnceAccepted = async (ctx: Context<Env>, err: unknown): Promise<string> => {
+const appOnceAccepted = async (ctx: RequestContext, err: unknown): Promise<string> => {
   if (err instanceof AppError && err.type === 'invitation_not_found' && (await findSession(ctx))) {
     return `${appConfig.frontendUrl}${appConfig.defaultRedirectPath}`;
   }
@@ -43,7 +42,7 @@ const appOnceAccepted = async (ctx: Context<Env>, err: unknown): Promise<string>
 };
 
 /** Holds a link for its confirm page; a link this browser redeemed before goes on to its target. */
-const holdLink = async (ctx: Context<Env>, kind: HeldLinkKind, rawToken: string, redeemedTarget: RedeemedLinkTarget) => {
+const holdLink = async (ctx: RequestContext, kind: HeldLinkKind, rawToken: string, redeemedTarget: RedeemedLinkTarget) => {
   const target = await holdLinkToken(ctx, kind, rawToken)
     .then((redeemed) => (redeemed ? redeemedTarget(redeemed) : `${appConfig.frontendUrl}/auth/confirm-link/${kind}`))
     .catch((err) => appOnceAccepted(ctx, err));
@@ -57,7 +56,7 @@ registerHeldLink('invitation', async (token) => {
 });
 
 /** Opens an emailed link of `kind` from the raw value in its URL. */
-export const openLinkToken = (ctx: Context<Env>, kind: LinkTokenKind, rawToken: string) => {
+export const openLinkToken = (ctx: RequestContext, kind: LinkTokenKind, rawToken: string) => {
   const opener = linkOpeners.get(kind);
   if (!opener) throw unregistered(kind);
   return opener(ctx, rawToken);
@@ -67,7 +66,7 @@ export const openLinkToken = (ctx: Context<Env>, kind: LinkTokenKind, rawToken: 
  * Redeems the invitation or verification link this browser holds, on the POST from its confirm page.
  * @returns The URL the page navigates to: under `form-action 'self'` a form post's redirect cannot reach a provider.
  */
-export const confirmHeldLink = async (ctx: Context<Env>, kind: HeldLinkKind): Promise<string> => {
+export const confirmHeldLink = async (ctx: RequestContext, kind: HeldLinkKind): Promise<string> => {
   const target = redeemedLinkTargets.get(kind);
   if (!target) throw unregistered(kind);
   try {

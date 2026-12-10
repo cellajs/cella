@@ -1,5 +1,4 @@
-import type { Context } from 'hono';
-import type { Env } from '#/core/context';
+import type { RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import type { AuthMethod } from '#/modules/auth/core/auth-methods';
@@ -13,7 +12,7 @@ import type { UserModel } from '#/modules/user/user-db';
 import { findUserById } from '#/modules/user/user-queries';
 
 /** Starts an MFA challenge and returns the `/auth/mfa` path, or null when MFA is off. */
-export const startMfaChallenge = async (ctx: Context<Env>, user: UserModel, authMethod: AuthMethod, connectionId: string | null = null) => {
+export const startMfaChallenge = async (ctx: RequestContext, user: UserModel, authMethod: AuthMethod, connectionId: string | null = null) => {
   if (!user.mfaRequired) return null;
 
   await issueCookieToken(ctx, { kind: 'mfa-challenge', userId: user.id, email: user.email, createdBy: user.id, authMethod, connectionId });
@@ -27,7 +26,7 @@ export const startMfaChallenge = async (ctx: Context<Env>, user: UserModel, auth
  * @throws AppError 400 `invalid_request` for a challenge no sign-in issued.
  * @throws AppError 404 `not_found` when the challenge's user is gone.
  */
-export const readMfaChallenge = async (ctx: Context<Env>): Promise<{ user: UserModel; token: TokenModel; authMethod: AuthMethod }> => {
+export const readMfaChallenge = async (ctx: RequestContext): Promise<{ user: UserModel; token: TokenModel; authMethod: AuthMethod }> => {
   const token = await readCookieToken(ctx, 'mfa-challenge');
 
   // `startMfaChallenge` records both: a challenge without them comes from no sign-in.
@@ -48,7 +47,7 @@ export type MfaProof = { factor: 'totp'; code: string } | { factor: 'passkey'; a
  * @throws AppError 401 `mfa-challenge_not_found` or `mfa-challenge_expired` without a live challenge.
  * @throws what the factor's verification throws (`verifyTotp`, `verifyPasskeyAssertion`).
  */
-export const completeMfaChallenge = async (ctx: Context<Env>, proof: MfaProof) => {
+export const completeMfaChallenge = async (ctx: RequestContext, proof: MfaProof) => {
   const { user, token, authMethod } = await readMfaChallenge(ctx);
 
   if (proof.factor === 'totp') await verifyTotp({ user, code: proof.code });

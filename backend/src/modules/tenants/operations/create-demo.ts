@@ -1,9 +1,8 @@
 import { eq } from 'drizzle-orm';
-import type { Context } from 'hono';
 import { appConfig, hierarchy } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid, nanoidTenant } from 'shared/utils/nanoid';
-import type { Env } from '#/core/context';
+import type { RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { tenantWriteById } from '#/db/tenant-transaction';
@@ -66,7 +65,7 @@ async function buildDemo() {
  * @throws AppError 409 `demo_signed_in` while an account that is no demo is signed in here; 503 `demo_unavailable` once
  * the day's demos are taken.
  */
-export async function createDemoOp(ctx: Context<Env>) {
+export async function createDemoOp(ctx: RequestContext) {
   const presented = await findSession(ctx);
   if (presented) {
     if (presented.session.authMethod !== 'anonymous') throw new AppError(409, 'demo_signed_in', 'info');

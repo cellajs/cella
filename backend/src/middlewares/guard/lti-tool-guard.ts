@@ -1,7 +1,6 @@
-import type { Context } from 'hono';
 import { appConfig, hierarchy } from 'shared';
 import { isUuid } from 'shared/utils/entity-id';
-import type { Env } from '#/core/context';
+import type { RequestContext } from '#/core/context';
 import { xMiddleware } from '#/core/x-middleware';
 import { baseDb } from '#/db/db';
 import { loadArchivedChannelIds } from '#/middlewares/guard/archived-channels-cache';
@@ -33,7 +32,7 @@ const resolveInstallationToken = async (token: VerifiedAccessToken) => {
  * channel opens. Nothing is stored: a closed tab or a deleted channel takes the role away at the next request.
  * An empty result makes the tenant refuse the actor with a 403, before the route validates its path.
  */
-const contextBindings = async (installationId: string, tenantId: string, ctx: Context<Env>): Promise<RoleBinding[]> => {
+const contextBindings = async (installationId: string, tenantId: string, ctx: RequestContext): Promise<RoleBinding[]> => {
   const channelType = appConfig.channelEntityTypes.find((type) => type === ctx.req.param('channelType'));
   const [channelId, organizationId] = [ctx.req.param('channelId')?.toLowerCase(), ctx.req.param('organizationId')?.toLowerCase()];
   if (!channelType || !channelId || !organizationId || !isUuid(channelId) || !isUuid(organizationId)) return [];

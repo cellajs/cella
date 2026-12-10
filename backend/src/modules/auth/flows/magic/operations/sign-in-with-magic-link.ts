@@ -1,6 +1,5 @@
-import type { Context } from 'hono';
 import { buildNotificationPath } from 'shared/notification-link';
-import type { Env } from '#/core/context';
+import type { RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { acceptFollowedInvitation, type FollowedInvitation } from '#/modules/auth/core/invitations/operations/accept-followed-invitation';
@@ -17,7 +16,7 @@ const dbCtx = { var: { db: baseDb } };
  * Signs in the user a redeemed link names, accepting the invitation this browser followed, else the asking browser's.
  * The link is spent after the sign-in, also when a second factor follows: a failed challenge needs a new link.
  */
-export const signInWithMagicLink = async (ctx: Context<Env>, token: TokenModel, followed: FollowedInvitation | null) => {
+export const signInWithMagicLink = async (ctx: RequestContext, token: TokenModel, followed: FollowedInvitation | null) => {
   if (!token.userId) throw new AppError(500, 'server_error', 'error');
 
   const user = await findUserById(dbCtx, { id: token.userId });

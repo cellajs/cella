@@ -1,6 +1,5 @@
-import type { Context } from 'hono';
 import type { RateLimiterDrizzle, RateLimiterMemory } from 'rate-limiter-flexible';
-import type { Env } from '#/core/context';
+import type { RequestContext } from '#/core/context';
 import type { ErrorKey } from '#/core/error';
 import type { XMiddlewareHandler } from '#/core/openapi-extensions';
 import type { SecurityEventType } from '#/modules/activities/security-event-types';
@@ -59,7 +58,7 @@ interface LimiterBaseOpts {
   /** The error type a refusal answers with, so a client can say what to do meanwhile. Default: `too_many_requests`. */
   refusalType?: ErrorKey;
   /** True for a request the budget does not guard against: it passes, neither counted nor refused. */
-  exempt?: (ctx: Context<Env>, identifiers: Identifiers) => boolean | Promise<boolean>;
+  exempt?: (ctx: RequestContext, identifiers: Identifiers) => boolean | Promise<boolean>;
   /** Description for OpenAPI documentation */
   description?: string;
 }
@@ -67,9 +66,9 @@ interface LimiterBaseOpts {
 /** Options of `limit`, which counts every request and refuses until its window ends, with no block. */
 export interface BudgetOpts extends LimiterBaseOpts {
   limits?: Partial<Pick<BucketLimits, 'points' | 'duration'>>;
-  getConsumePoints?: (ctx: Context<Env>) => number | Promise<number>;
+  getConsumePoints?: (ctx: RequestContext) => number | Promise<number>;
   /** Tenant budget clamped to the static `limits.points` ceiling; null means no tenant limit and uses that ceiling. */
-  getPointsBudget?: (ctx: Context<Env>) => number | null;
+  getPointsBudget?: (ctx: RequestContext) => number | null;
   /** For a `limit` of at most an hour: a key counts in process until 80% of its budget, in the database past that. */
   countsInProcess?: boolean;
   /** Answers with the budget left in `RateLimit` headers; must stay off for a budget others also spend. */

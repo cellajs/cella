@@ -1,8 +1,7 @@
 import { randomInt } from 'node:crypto';
-import type { Context } from 'hono';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
-import type { DbContext, Env, RequestContext } from '#/core/context';
+import type { DbContext, RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb, type Tx } from '#/db/db';
 import { deleteAuthCookie, getAuthCookie, setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
@@ -125,7 +124,7 @@ export const requireRedeemable = (kind: LinkTokenKind, token: TokenModel) => {
  * Refuses a link of an account other than the signed-in one, except an invitation without `userId`.
  * Any signed-in account opens such an invitation; only an account holding its address accepts it.
  */
-const requireSameAccount = async (ctx: Context<Env>, kind: LinkTokenKind, token: TokenModel) => {
+const requireSameAccount = async (ctx: RequestContext, kind: LinkTokenKind, token: TokenModel) => {
   if (!token.userId && kind === 'invitation') return;
 
   const signedIn = await findSession(ctx);
@@ -137,7 +136,7 @@ const requireSameAccount = async (ctx: Context<Env>, kind: LinkTokenKind, token:
 };
 
 /** Matches the cookie to this token's id: the kind's cookie may come from another link of the same kind. */
-const redeemedByThisBrowser = async (ctx: Context<Env>, token: TokenModel) => {
+const redeemedByThisBrowser = async (ctx: RequestContext, token: TokenModel) => {
   const cookie = getAuthCookie(ctx, token.kind);
   if (!cookie) return null;
 
@@ -157,7 +156,7 @@ interface RedeemTokenOpts {
 }
 
 /** Refuses a link when redeeming it would; `redeemed` is true when this browser redeemed it before. */
-const readLinkToken = async (ctx: Context<Env>, kind: LinkTokenKind, rawToken: string) => {
+const readLinkToken = async (ctx: RequestContext, kind: LinkTokenKind, rawToken: string) => {
   const token = await findLinkToken(dbCtx, { kind, rawToken });
   if (!token) throw new AppError(401, `${kind}_not_found`, 'warn');
 
@@ -177,7 +176,7 @@ const readLinkToken = async (ctx: Context<Env>, kind: LinkTokenKind, rawToken: s
  * @throws AppError 401 `<kind>_not_found`, 401 `<kind>_opened` or `<kind>_expired` ({@link requireRedeemable}), 409
  *   `user_mismatch` while signed in to another account, or what `resolveAccount` throws.
  */
-export const redeemToken = async (ctx: Context<Env>, { kind, rawToken, resolveAccount }: RedeemTokenOpts): Promise<TokenModel> => {
+export const redeemToken = async (ctx: RequestContext, { kind, rawToken, resolveAccount }: RedeemTokenOpts): Promise<TokenModel> => {
   const { singleUseWindow } = tokenPolicies[kind];
 
   const { token, redeemed: redeemedBefore } = await readLinkToken(ctx, kind, rawToken);
@@ -216,7 +215,7 @@ export const spendRedeemedLink = (tokenId: string) => updateTokenSpent(dbCtx, { 
  * Deletes the held link at sign-out: the next person at a shared computer can neither confirm nor reopen it.
  * The handler deletes the `<kind>-held` cookie once every write of the sign-out succeeded.
  */
-export const dropHeldLink = async (ctx: Context<Env>, kind: LinkTokenKind) => {
+export const dropHeldLink = async (ctx: RequestContext, kind: LinkTokenKind) => {
   const rawToken = getAuthCookie(ctx, `${kind}-held`);
   if (rawToken) await deleteUnredeemedLinkToken(dbCtx, { kind, rawToken });
 };
@@ -229,7 +228,7 @@ export const heldLinkLifetime = new TimeSpan(10, 'm');
  * @returns The token this browser redeemed before, or null once the link is held.
  * @throws What `redeemToken` throws, before anything is held.
  */
-export const holdLinkToken = async (ctx: Context<Env>, kind: HeldLinkKind, rawToken: string): Promise<TokenModel | null> => {
+export const holdLinkToken = async (ctx: RequestContext, kind: HeldLinkKind, rawToken: string): Promise<TokenModel | null> => {
   const { token, redeemed } = await readLinkToken(ctx, kind, rawToken);
   if (redeemed) return token;
 
@@ -242,7 +241,7 @@ export const holdLinkToken = async (ctx: Context<Env>, kind: HeldLinkKind, rawTo
  * @throws AppError 401 `link_not_held` when this browser holds none (the hold lapsed while the page stayed open, or a
  *   sign-out cleared it), whatever state the link is in, else what `redeemToken` throws.
  */
-export const redeemHeldLink = async (ctx: Context<Env>, kind: HeldLinkKind): Promise<TokenModel> => {
+export const redeemHeldLink = async (ctx: RequestContext, kind: HeldLinkKind): Promise<TokenModel> => {
   const rawToken = getAuthCookie(ctx, `${kind}-held`);
   if (!rawToken) throw new AppError(401, 'link_not_held', 'info');
 
@@ -252,14 +251,14 @@ export const redeemHeldLink = async (ctx: Context<Env>, kind: HeldLinkKind): Pro
 };
 
 /** Marks this browser as the asker of the magic link, in a Lax cookie (`cookie.ts`) the email's click carries. */
-export const rememberMagicLinkRequest = (ctx: Context<Env>, tokenId: string) =>
+export const rememberMagicLinkRequest = (ctx: RequestContext, tokenId: string) =>
   setAuthCookie(ctx, 'magic-requested', tokenId, tokenPolicies.magic.ttl);
 
 /** Whether this browser asked for the magic link. */
-export const isMagicLinkRequestedHere = (ctx: Context<Env>, tokenId: string) => getAuthCookie(ctx, 'magic-requested') === tokenId;
+export const isMagicLinkRequestedHere = (ctx: RequestContext, tokenId: string) => getAuthCookie(ctx, 'magic-requested') === tokenId;
 
 /** Drops this browser's magic-link marker. */
-export const forgetMagicLinkRequest = (ctx: Context<Env>) => deleteAuthCookie(ctx, 'magic-requested');
+export const forgetMagicLinkRequest = (ctx: RequestContext) => deleteAuthCookie(ctx, 'magic-requested');
 
 const findCookieToken = async (ctx: RequestContext, kind: AddressedTokenKind) => {
   const cookie = getAuthCookie(ctx, kind);

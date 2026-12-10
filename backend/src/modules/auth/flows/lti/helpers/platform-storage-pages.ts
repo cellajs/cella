@@ -1,7 +1,6 @@
-import type { Context } from 'hono';
 import { html } from 'hono/html';
 import { appConfig } from 'shared';
-import type { Env } from '#/core/context';
+import type { RequestContext } from '#/core/context';
 import { i18n } from '#/lib/i18n';
 import { anyFrameAncestor, protocolPage, refusalPage } from '#/lib/protocol-page';
 
@@ -80,7 +79,7 @@ else {
 }`;
 
 /** The login or launch storage page, which only the connection's own platform may frame. */
-export const storagePage = (ctx: Context<Env>, exchange: StorageExchange) => {
+export const storagePage = (ctx: RequestContext, exchange: StorageExchange) => {
   const data = JSON.stringify({
     ...exchange,
     fields: undefined,
@@ -101,4 +100,4 @@ export const storagePage = (ctx: Context<Env>, exchange: StorageExchange) => {
 };
 
 /** A refused launch step's page, which any platform may frame: it holds no script, form or session. */
-export const launchStepRefusalPage = (ctx: Context<Env>, err: unknown) => refusalPage(ctx, err, anyFrameAncestor);
+export const launchStepRefusalPage = (ctx: RequestContext, err: unknown) => refusalPage(ctx, err, anyFrameAncestor);

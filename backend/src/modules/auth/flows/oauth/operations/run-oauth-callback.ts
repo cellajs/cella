@@ -1,8 +1,7 @@
-import type { Context } from 'hono';
 import { appConfig, type EnabledOAuthProvider } from 'shared';
 import { buildNotificationPath } from 'shared/notification-link';
 import { safeRedirectPath } from 'shared/utils/safe-redirect-path';
-import type { DbContext, Env } from '#/core/context';
+import type { DbContext, RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { maxLength } from '#/db/utils/constraints';
@@ -61,7 +60,7 @@ interface BaseCallbackProps {
 
 /** Runs the callback's auth, connect, invite or verify flow, then signs in or sends a verification email. */
 export const runOAuthCallback = async (
-  ctx: Context<Env>,
+  ctx: RequestContext,
   roundTrip: RoundTrip,
   profile: ProviderProfile,
   provider: EnabledOAuthProvider,
@@ -71,7 +70,7 @@ export const runOAuthCallback = async (
   // The provider's subject is the identity; the asserted address is a snapshot that may have changed since connecting.
   const identity = await findIdentityBySubject(dbCtx, { provider, subject: profile.id });
 
-  const flows: Record<RoundTrip['kind'], (props: { ctx: Context<Env> } & BaseCallbackProps) => Promise<OAuthFlowResult>> = {
+  const flows: Record<RoundTrip['kind'], (props: { ctx: RequestContext } & BaseCallbackProps) => Promise<OAuthFlowResult>> = {
     auth: authCallbackFlow,
     connect: connectCallbackFlow,
     invite: inviteCallbackFlow,
@@ -129,7 +128,7 @@ const connectCallbackFlow = async ({
   profile,
   provider,
   identity = null,
-}: { ctx: Context<Env> } & BaseCallbackProps): Promise<OAuthFlowResult> => {
+}: { ctx: RequestContext } & BaseCallbackProps): Promise<OAuthFlowResult> => {
   const user = await spendConnectToken(ctx);
 
   if (identity) {
@@ -163,7 +162,7 @@ const inviteCallbackFlow = async ({
   profile,
   provider,
   identity = null,
-}: { ctx: Context<Env> } & BaseCallbackProps): Promise<OAuthFlowResult> => {
+}: { ctx: RequestContext } & BaseCallbackProps): Promise<OAuthFlowResult> => {
   const invitationToken = await readCookieToken(ctx, 'invitation');
   // The error page resumes the invitation by its token id, so another sign-in method can be taken.
   const meta = { tokenId: invitationToken.id };
@@ -201,7 +200,7 @@ const verifyCallbackFlow = async ({
   profile,
   provider,
   identity = null,
-}: { ctx: Context<Env> } & BaseCallbackProps): Promise<OAuthFlowResult> => {
+}: { ctx: RequestContext } & BaseCallbackProps): Promise<OAuthFlowResult> => {
   const verifyToken = await readCookieToken(ctx, 'oauth-verification');
 
   const { pendingSignUp } = verifyToken;
@@ -247,7 +246,7 @@ const completeSignUp = async ({
   provider,
   identity,
 }: {
-  ctx: Context<Env>;
+  ctx: RequestContext;
   verifyToken: TokenModel;
   signUp: PendingSignUp;
   profile: ProviderProfile;
@@ -291,7 +290,7 @@ const completeSignUp = async ({
  * The flow deletes the cookie after its transaction commits.
  * @throws AppError 401 `oauth-verification_expired` when it was spent or expired meanwhile.
  */
-const spendVerification = async (ctx: Context<Env>, txCtx: DbContext, verifyToken: TokenModel) => {
+const spendVerification = async (ctx: RequestContext, txCtx: DbContext, verifyToken: TokenModel) => {
   const spent = await spendCookieToken(ctx, 'oauth-verification', { deleteCookie: 'by-caller', txCtx });
   if (spent?.id !== verifyToken.id) throw new AppError(401, 'oauth-verification_expired', 'warn');
 };
@@ -306,7 +305,7 @@ const touchIdentity = async (identity: IdentityModel, profile: ProviderProfile) 
   await updateIdentity(dbCtx, { id: identity.id, values: { lastSignInAt: getIsoDate(), email: profile.email } });
 };
 
-const answerFlowResult = async (result: OAuthFlowResult & { ctx: Context<Env>; provider: EnabledOAuthProvider; redirectPath?: string }) => {
+const answerFlowResult = async (result: OAuthFlowResult & { ctx: RequestContext; provider: EnabledOAuthProvider; redirectPath?: string }) => {
   const { ctx, provider, redirectPath } = result;
 
   if (result.type === 'verified')

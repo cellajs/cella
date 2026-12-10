@@ -1,5 +1,4 @@
-import type { Context } from 'hono';
-import type { DbContext, Env } from '#/core/context';
+import type { DbContext, RequestContext } from '#/core/context';
 import { setUserSession } from '#/modules/auth/core/sessions/operations/create-session';
 import type { UserModel } from '#/modules/user/user-db';
 import { insertUsers } from '#/modules/user/user-queries';
@@ -24,5 +23,5 @@ export const insertAnonymousUser = async (ctx: DbContext, { id, name, slug, give
 };
 
 /** Signs in to an anonymous account; beyond its tenant routes, the session reaches only routes with `xAnonymous`. */
-export const startAnonymousSession = (ctx: Context<Env>, user: UserModel, { expiresAt }: { expiresAt: string }) =>
+export const startAnonymousSession = (ctx: RequestContext, user: UserModel, { expiresAt }: { expiresAt: string }) =>
   setUserSession(ctx, user, 'anonymous', 'regular', { expiresAt });

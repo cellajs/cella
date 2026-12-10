@@ -1,5 +1,4 @@
-import type { Context } from 'hono';
-import type { Env } from '#/core/context';
+import type { RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { hasPendingInvitation } from '#/modules/auth/core/invitations/operations/may-sign-up';
@@ -27,7 +26,7 @@ const dbCtx = { var: { db: baseDb } };
  *   connection nor an invitation admits the address.
  */
 export const createSsoAccount = async (
-  ctx: Context<Env>,
+  ctx: RequestContext,
   { federation, connection, claims, profile, snapshot }: SsoSignInFacts,
 ): Promise<UserWithActorTimes> => {
   const email = profile.email;

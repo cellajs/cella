@@ -1,5 +1,4 @@
-import type { Context } from 'hono';
-import type { Env } from '#/core/context';
+import type { RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
@@ -36,7 +35,7 @@ export const touchSsoIdentity = async (
  *   belongs to another user, and `addProvenEmail`'s 409 when another account holds the asserted address.
  */
 export const connectSsoIdentity = async (
-  ctx: Context<Env>,
+  ctx: RequestContext,
   { federation, connection, claims, profile, snapshot, identity }: SsoSignInFacts,
 ): Promise<UserWithActorTimes> => {
   const user = await spendConnectToken(ctx);

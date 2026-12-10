@@ -1,8 +1,7 @@
-import type { Context } from 'hono';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { safeRedirectPath } from 'shared/utils/safe-redirect-path';
-import type { Env } from '#/core/context';
+import type { RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { maxLength } from '#/db/utils/constraints';
@@ -45,7 +44,7 @@ interface MagicLinkRequest extends Pick<SendMagicLinkOpts, 'assertedThrough'> {
  * A caller without `knowsAccount` gets the same 204, equally fast, whether or not the address has an account.
  * @throws AppError 403 `sso_required` in place of the pointer email, for a caller that knows the account.
  */
-export const sendMagicLinkOp = async (ctx: Context<Env>, { email, redirectPath, assertedThrough }: SendMagicLinkOpts) => {
+export const sendMagicLinkOp = async (ctx: RequestContext, { email, redirectPath, assertedThrough }: SendMagicLinkOpts) => {
   const normalizedEmail = email.toLowerCase().trim();
   const followed = await findFollowedInvitation(ctx);
   const request: MagicLinkRequest = {

@@ -1,7 +1,6 @@
-import type { Context } from 'hono';
 import { html } from 'hono/html';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import type { Env } from '#/core/context';
+import type { RequestContext } from '#/core/context';
 import { i18n } from '#/lib/i18n';
 import { anyFrameAncestor, protocolPage, refusalOf } from '#/lib/protocol-page';
 
@@ -13,16 +12,16 @@ const closeScript =
 const closeOnClickScript = `document.getElementById('close').addEventListener('click', () => { ${closeScript} });`;
 
 /** Any origin may frame the page, which holds no session; `unsafe-none` lets an opener hear the close message. */
-const registrationEndPage = (ctx: Context<Env>, body: ReturnType<typeof html>, script: string, status: ContentfulStatusCode) => {
+const registrationEndPage = (ctx: RequestContext, body: ReturnType<typeof html>, script: string, status: ContentfulStatusCode) => {
   ctx.header('Cross-Origin-Opener-Policy', 'unsafe-none');
   return protocolPage(ctx, { body, script, frameAncestors: anyFrameAncestor, status });
 };
 
 /** A registration that went through: one line of text, and the close message on load. */
-export const registeredPage = (ctx: Context<Env>) => registrationEndPage(ctx, html`<p>${i18n.t('backend:lti.registered')}</p>`, closeScript, 200);
+export const registeredPage = (ctx: RequestContext) => registrationEndPage(ctx, html`<p>${i18n.t('backend:lti.registered')}</p>`, closeScript, 200);
 
 /** A refused registration: why, and a button that sends the close message. */
-export const registrationRefusalPage = (ctx: Context<Env>, err: unknown) => {
+export const registrationRefusalPage = (ctx: RequestContext, err: unknown) => {
   const { title, text, status } = refusalOf(ctx, err);
   const body = html`<h1>${title}</h1>
     <p>${text}</p>
