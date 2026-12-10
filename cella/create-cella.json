@@ -14,6 +14,7 @@
     "cliConfig": "cella/cella.config.ts",
     "envExample": ".env.example",
     "releaseConfig": ".github/release-please-config.json",
-    "releaseManifest": ".github/release-please-manifest.json"
+    "releaseManifest": ".github/release-please-manifest.json",
+    "changelogPage": "frontend/src/content/docs/changelog.mdx"
   }
 }
