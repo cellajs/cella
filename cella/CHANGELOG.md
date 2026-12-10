@@ -1,5 +1,59 @@
 # Changelog
 
+## [0.53.0](https://github.com/cellajs/cella/compare/0.52.0...0.53.0) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* the privacy page lists Tracy and drops SURFconext, the legal text loads before paint, and the CLI moves to 0.15.3 ([#2043](https://github.com/cellajs/cella/issues/2043))
+* uploads open in a panel of the app's own components, built on Uppy's headless hooks ([#2041](https://github.com/cellajs/cella/issues/2041))
+* a tenant is named by its organization, the privacy page names its monitoring service, and four app files go ([#2040](https://github.com/cellajs/cella/issues/2040))
+* bench seeds and the stack sampler come from the CLI ([#2038](https://github.com/cellajs/cella/issues/2038))
+* Biome runs without a project scan, email bodies are layout children, and the bundle format sheds unread parts ([#2034](https://github.com/cellajs/cella/issues/2034))
+* a handler's context holds what its guards set, and a non-null assertion is refused outside tests ([#2032](https://github.com/cellajs/cella/issues/2032))
+* seen marks and notifications are unique per user, and activities lose two unused indexes ([#2031](https://github.com/cellajs/cella/issues/2031))
+* a query that reads one row says it can find none ([#2029](https://github.com/cellajs/cella/issues/2029))
+* the migration history is one baseline, which a database at the squash point records
+* types move beside their users, and a row's writer is one ActorRef object ([#2028](https://github.com/cellajs/cella/issues/2028))
+* a backend module changes a template operation only through the mutation bus or its product block ([#2026](https://github.com/cellajs/cella/issues/2026))
+
+### 🎉 New features
+
+* a tenant is named by its organization, the privacy page names its monitoring service, and four app files go ([#2040](https://github.com/cellajs/cella/issues/2040)) ([f88f629](https://github.com/cellajs/cella/commit/f88f6295d6c21bfb83a9257260761b3ae4f507fe))
+* the create-cella manifest names the changelog docs page, which a new app points at its own changelog ([#2037](https://github.com/cellajs/cella/issues/2037)) ([e8b5c84](https://github.com/cellajs/cella/commit/e8b5c848b79cb43a633f1b82c17501ad50d6fbff))
+* the privacy page lists Tracy and drops SURFconext, the legal text loads before paint, and the CLI moves to 0.15.3 ([#2043](https://github.com/cellajs/cella/issues/2043)) ([333ab67](https://github.com/cellajs/cella/commit/333ab67e90c145ff7252bf26d2f50d23f476fb4d))
+* the reload prompt names the new version and since when, and the version opens its changelog ([#2036](https://github.com/cellajs/cella/issues/2036)) ([4a7676d](https://github.com/cellajs/cella/commit/4a7676d2ebf9151dafecdddab12f798b7b264879))
+* uploads open in a panel of the app's own components, built on Uppy's headless hooks ([#2041](https://github.com/cellajs/cella/issues/2041)) ([9cfb6d3](https://github.com/cellajs/cella/commit/9cfb6d3a5758fdf2b539a9bb5e5156e901b69ab7))
+
+
+### 🐞 Bug fixes
+
+* a query that reads one row says it can find none ([#2029](https://github.com/cellajs/cella/issues/2029)) ([cd510d6](https://github.com/cellajs/cella/commit/cd510d62e38528a32e53c7d65cbf7c00358f99d9))
+* showcase tenants and attachments carry their seeded dates, and the marketing screenshots are re-shot ([#2042](https://github.com/cellajs/cella/issues/2042)) ([3825ac0](https://github.com/cellajs/cella/commit/3825ac0e9c8a4a20148cf0bafc77ebfac375eb3d))
+
+
+### 🔧 Small improvements
+
+* a backend module changes a template operation only through the mutation bus or its product block ([#2026](https://github.com/cellajs/cella/issues/2026)) ([77a0f43](https://github.com/cellajs/cella/commit/77a0f4372ed0898bf79fcdde33f337f0745d0bf1))
+* a handler's context holds what its guards set, and a non-null assertion is refused outside tests ([#2032](https://github.com/cellajs/cella/issues/2032)) ([d6f8828](https://github.com/cellajs/cella/commit/d6f882873336e502f63eba2bb83149146077c001))
+* a helper that reads the request takes RequestContext ([#2033](https://github.com/cellajs/cella/issues/2033)) ([971d92b](https://github.com/cellajs/cella/commit/971d92bac0e80bf5c9de07052b2d7d861a2038e3))
+* bench seeds and the stack sampler come from the CLI ([#2038](https://github.com/cellajs/cella/issues/2038)) ([1849c12](https://github.com/cellajs/cella/commit/1849c123eb66eaa98271a6191acda09e4f9d0cca))
+* Biome runs without a project scan, email bodies are layout children, and the bundle format sheds unread parts ([#2034](https://github.com/cellajs/cella/issues/2034)) ([4088e95](https://github.com/cellajs/cella/commit/4088e9532e31a4551c10edf7b1ba7d28a16af7d0))
+* seen marks and notifications are unique per user, and activities lose two unused indexes ([#2031](https://github.com/cellajs/cella/issues/2031)) ([21cfa59](https://github.com/cellajs/cella/commit/21cfa590f5fceb8d162773f5191975af9d15ead2))
+* the migration history is one baseline, which a database at the squash point records ([ef9745b](https://github.com/cellajs/cella/commit/ef9745b11bf61889f377ed14b8d0e13c6755a55d))
+* types move beside their users, and a row's writer is one ActorRef object ([#2028](https://github.com/cellajs/cella/issues/2028)) ([8953aad](https://github.com/cellajs/cella/commit/8953aad89526df5da1f4371714ac14d602779054))
+
+
+### 🧹 Chores
+
+* **alignments:** every app has the alignments before the squash, and six stay as examples ([#2030](https://github.com/cellajs/cella/issues/2030)) ([fb96627](https://github.com/cellajs/cella/commit/fb966271ded0904258e0bcbfccdbbf5bb38616ef))
+* comments the sweeps left open say what the code does, and a second comment line gets a rule ([#2035](https://github.com/cellajs/cella/issues/2035)) ([ed69444](https://github.com/cellajs/cella/commit/ed69444a541454edc85017d3b5a3cd9cc63cd697))
+
+
+### 🧪 Tests
+
+* the upload and paste tests switch uploads on, which a new app's config leaves off ([#2039](https://github.com/cellajs/cella/issues/2039)) ([5f3cff0](https://github.com/cellajs/cella/commit/5f3cff0f929c375f242dd1d75cf735bf418f9cce))
+
 ## [0.52.0](https://github.com/cellajs/cella/compare/0.51.0...0.52.0) (2026-12-09)
 
 
