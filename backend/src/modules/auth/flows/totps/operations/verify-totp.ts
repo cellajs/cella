@@ -9,7 +9,6 @@ import { decodeBase32 } from '#/utils/base32';
 
 const { intervalInSeconds, digits, gracePeriodInSeconds } = appConfig.totp;
 
-/** The secret and its last used step go through the base pool, never a route context's `db`. */
 const dbCtx = { var: { db: baseDb } };
 
 const findStoredSecret = async (userId: string) => {

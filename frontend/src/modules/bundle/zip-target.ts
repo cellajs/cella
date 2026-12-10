@@ -2,7 +2,7 @@ import { downloadFile } from '~/lib/export';
 
 /** A file the browser streams to disk, or memory in a browser without a save picker. */
 export interface ZipTarget {
-  /** True when no byte is held in memory, which lifts the size limit of an export with files. */
+  /** True when each chunk goes to disk as it is written; false holds the whole zip in memory until `close`. */
   streamsToDisk: boolean;
   write: (chunk: Uint8Array<ArrayBuffer>) => Promise<void>;
   /** Ends the file, and a target in memory starts the zip's download. */

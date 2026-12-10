@@ -81,7 +81,7 @@ describe('getAdminDb', () => {
   });
 
   it('serves the retention job as the jobs service runs it', async () => {
-    // pg-boss calls a worked handler from a loop the worker starts at boot, outside any request.
+    // pg-boss calls a worked handler from a loop the jobs service starts at boot, outside any request.
     const work = vi.fn<(name: string, handler: () => Promise<void>) => Promise<void>>(async () => {});
     await workDeclared({ work } as never);
     const retention = work.mock.calls.find(([name]) => name === 'retention')?.[1];

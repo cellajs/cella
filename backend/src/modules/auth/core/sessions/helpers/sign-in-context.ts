@@ -9,7 +9,7 @@ import { TimeSpan } from '#/utils/time-span';
 /** Chrome caps cookie lifetime at 400 days; the device id slides forward on every sign-in. */
 const deviceIdLifetime = new TimeSpan(400, 'd');
 
-/** Reads or mints the opaque per-browser device id; it is set only on a successful sign-in. */
+/** Reads or mints the opaque per-browser device id; it recognizes the browser once `createSession` enrolls it. */
 const readOrMintDeviceId = (ctx: RequestContext): string => {
   const existing = getAuthCookie(ctx, 'device-id');
   const deviceId = existing || nanoid(24);

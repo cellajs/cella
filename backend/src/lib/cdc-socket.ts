@@ -36,7 +36,6 @@ const cdcMessageSchema = z.union([
     activity: activitySchema.extend({ subjectId: z.string().nullable() }),
     rowData: rowDataSchema,
     movedFrom: rowDataSchema.nullable().optional(),
-    // Optional: CDC of an earlier release sends none, and the live signal goes out without a version.
     signalVersions: z.record(z.string(), z.number().int()).optional(),
     requestId: z.string().optional(),
     _trace: messageTraceSchema.optional(),

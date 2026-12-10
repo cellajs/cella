@@ -10,7 +10,7 @@ import { cn } from '~/utils/cn';
 // The library panels open through their own toggle buttons, which tailwind.css hides
 const clickHidden = (selector: string) => document.querySelector<HTMLElement>(selector)?.click();
 
-/** Sign-out forgets the user with every database once the server has ended the session. */
+/** Spares the user key: the sign-out forgets the user and deletes every database once the server ended the session. */
 const resetLocal = () => {
   for (const key of Object.keys(localStorage)) if (key.startsWith(`${appConfig.slug}-`) && key !== userStorageKey) localStorage.removeItem(key);
   window.location.assign('/auth/sign-out?redirect=/about');

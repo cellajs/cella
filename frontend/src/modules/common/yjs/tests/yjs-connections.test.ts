@@ -649,7 +649,7 @@ describe('yjs connection: a document the entity refuses as it stands', () => {
     expect(state()?.refusal).toBeNull();
     await tell(provider, 1);
 
-    // A reconnect while the refusal holds: the line never goes in between.
+    // A reconnect keeps the refusal: it never reads null between the drop and the handshake's answer.
     await reconnect(provider);
     expect(state()?.refusal).toBe('too-large');
     await tell(provider, 1);

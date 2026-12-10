@@ -16,7 +16,7 @@ export function getS3Client(): S3Client {
   if (s3Client) return s3Client;
 
   const { S3_ACCESS_KEY_ID: accessKeyId, S3_ACCESS_KEY_SECRET: secretAccessKey } = env;
-  // Blank keys reach the signer as invalid credentials and return an opaque 500.
+  // Blank keys fail in the signer and return an opaque 500.
   if (!accessKeyId || !secretAccessKey) {
     throw new AppError(503, 'server_error', 'error', { message: 'S3 credentials are not configured, cannot reach stored objects' });
   }

@@ -86,7 +86,9 @@ export function FloatingNavButton({
       onTouchCancel={handleTouchCancel}
       className={cn(
         'fixed bottom-[calc(1rem+var(--bottom-inset))] z-105 rounded-full transition-[translate,scale,opacity] duration-300 ease-in-out select-none [-webkit-touch-callout:none] active:scale-95 data-[direction=left]:left-4 data-[direction=right]:right-4',
+        // The base button's transparent border would leave a 1px band between the ring and the fill
         'shadow-floating border-0',
+        // pl-4 centers the size-6 icon in the size-14 circle while the label is folded
         label ? 'h-14 w-auto min-w-14 justify-start gap-0 pl-4' : 'size-14',
         'chrome-hidden:pointer-events-none chrome-hidden:translate-y-16 chrome-hidden:scale-50 chrome-hidden:opacity-0',
         concealed &&

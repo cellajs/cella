@@ -8,7 +8,7 @@ import { usersTable } from '#/modules/user/user-db';
 
 /**
  * Inboxes proven to belong to an account, each a magic-link sign-in identifier; `users.email` stays the primary.
- * Only a proof writes a row, never a provider's word alone, and no side effect deletes a row.
+ * Only a proof writes a row, never a provider's word alone.
  */
 export const emailsTable = snakeCase.table(
   'emails',

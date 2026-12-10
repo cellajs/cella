@@ -138,7 +138,7 @@ if (monitoringEnabled) {
     // The authorization server too: the consent page's requests go there.
     tracePropagationTargets: [appConfig.apiUrl, appConfig.oauthUrl].map((url) => new RegExp(`^${escapeRegExp(url)}(/|$)`)),
     propagateTraceparent: true,
-    // No address is inferred and no cookie read; the user is the id `identify` sets.
+    // No IP address is inferred (the SDK sends `infer_ip: never`); the user is only the id `identify` sets.
     dataCollection: { userInfo: false, cookies: false },
     // The server reports its own failed responses; the trace ties this page to the server's report.
     beforeSend: (event, hint) => (hint.originalException instanceof ApiError ? null : scrubStrings(event)),

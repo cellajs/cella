@@ -9,10 +9,7 @@ import { organizationForeignKey } from '#/db/utils/organization-foreign-key';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 
-/**
- * Whom a tab opens for: `members` hold a membership in its channel, exactly the people the LTI tool reads there;
- * `editors` may update the channel.
- */
+/** Whom a tab opens for: `members` hold a membership in its channel; `editors` may update the channel. */
 export const ltiAudiences = ['members', 'editors'] as const;
 
 export type LtiAudience = (typeof ltiAudiences)[number];

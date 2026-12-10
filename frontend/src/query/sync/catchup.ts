@@ -214,7 +214,7 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Pr
 
 /**
  * An opaque view gets no frontier: moving the cursor to the hint's end makes the next hint name only newer rows.
- * The hint's removals still propagate.
+ * The hint's `remove` ids still propagate: the loop over `propagation` in `handleStreamCatchup` takes every hint.
  */
 function settleOpaqueHint(organizationId: string, { embeddedProductType, update, untilSeq }: PropagationHint, keys: EntityKeys): void {
   const syncState = syncStore.getState();

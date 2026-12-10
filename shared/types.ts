@@ -71,7 +71,7 @@ type TrackedType = EntityType | ResourceType;
 /** A tracked change's event type, one namespace for the activity/CDC stream and the synchronous mutation bus. */
 export type TrackedEventType = `${TrackedType}.${ActivityVerb}`;
 
-/** Zod enums need a non-empty tuple, so a config declaring no entity or resource type throws here. */
+/** Zod enums need a non-empty tuple: a config declaring no entity or resource type throws here. */
 export const trackedEventTypes = ((): readonly [TrackedEventType, ...TrackedEventType[]] => {
   const types = [...appConfig.entityTypes, ...appConfig.resourceTypes].flatMap((type) =>
     activityVerbs.map((verb): TrackedEventType => `${type}.${verb}`),

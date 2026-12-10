@@ -18,7 +18,7 @@ function isDmlMessage(msg: Pgoutput.Message): msg is DmlMessage {
   return msg.tag === 'insert' || msg.tag === 'update' || msg.tag === 'delete';
 }
 
-/** Published beside the tracked tables. Only the owner writes it, so no other login can declare a transaction bulk. */
+/** Published beside the tracked tables. Only `admin_role` writes it: no other login can declare a transaction bulk. */
 const syncBulkMarkersTableName = getTableName(syncBulkMarkersTable);
 
 /**

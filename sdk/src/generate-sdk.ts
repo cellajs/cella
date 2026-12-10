@@ -192,7 +192,6 @@ const generate = async () => {
       const newFiles = new Set(getFilesRecursively(tempPath).map((f) => f.slice(tempPath.length)));
       const oldFiles = existsSync(finalPath) ? getFilesRecursively(finalPath).map((f) => f.slice(finalPath.length)) : [];
 
-      // Overwrites existing files atomically per file.
       cpSync(tempPath, finalPath, { recursive: true });
 
       for (const oldFile of oldFiles) {

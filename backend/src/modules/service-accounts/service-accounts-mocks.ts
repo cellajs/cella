@@ -48,7 +48,6 @@ export const mockApiKeyResponse = (key = 'apiKey:default'): Omit<WithActorRefs<A
     revokedAt: null,
     createdAt: mockPastIsoDate(),
   }));
-  // Outside the seed above: a seeded mock ends by unseeding the generator, so a value drawn after it differs per run.
   return { ...apiKey, createdBy: mockActorRef(`${key}:created-by`) };
 };
 

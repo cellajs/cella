@@ -26,7 +26,7 @@ async function applyCounterDeltas(db: Executor, channelKey: string, deltas: Reco
 
 /**
  * Applies a delta plan in the flush's transaction and stamps eligible changes with their organization's sequence.
- * Each phase writes counter rows in key order and each table's product rows in id order, to keep lock order fixed.
+ * Locks each table's product rows in id order, as API writes do; the API never writes a channel counter row.
  * @returns The counter row of each channel the plan wrote, as the flush left it.
  */
 export async function applyFlushDeltas(plan: FlushDeltaPlan, db: Executor): Promise<CounterDeltas> {

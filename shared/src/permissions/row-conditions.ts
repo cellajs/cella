@@ -12,7 +12,7 @@ export type ConditionActor = { actorId?: string; shareCode?: string };
 /** The row fields a condition reads. */
 export type RowForCondition = { createdBy?: string | null } & Record<string, unknown>;
 
-/** The single-row path and the fan-out both read this row: an actor in the fan-out gets the single-row decision. */
+/** The row a condition reads: the row's fields and its `createdBy`. */
 export const conditionRowOf = (row: RowToCheck): RowForCondition => ({ ...row.fields, createdBy: row.createdBy });
 
 /** Whether a policy cell is a row condition name. */

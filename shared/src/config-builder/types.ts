@@ -101,7 +101,7 @@ type QuotaKeyOf<T extends ConfigStringArrays> = (T['entityTypes'][number] & stri
 export interface TenantKindConfig<Q extends string = string> {
   /** Shown in the admin lists of tenants and organizations when the request names no kind. */
   listed: boolean;
-  /** Counted in the public counts, with the members such tenants alone hold. */
+  /** Whether its channels, members and active days count; a member counts with one membership in a counted kind. */
   counted: boolean;
   /** May invite, which emails third parties. */
   invitations: boolean;
@@ -318,7 +318,7 @@ export interface ProductEmbedding<P extends string = string> {
 export interface ProductBinding<P extends string = string> {
   readonly boundProductType: P;
   readonly hostProductType: P;
-  /** The bound type's column naming its host: null on an unbound row, set at create or at a draft's publish. */
+  /** The bound type's host column: null on an unbound row, set at create or once by a draft before its publish. */
   readonly column: string;
 }
 

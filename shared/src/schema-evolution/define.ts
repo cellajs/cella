@@ -10,8 +10,7 @@ export const lensFormatVersion = 1;
 export type RenameDelta = { rename: { from: string; to: string } };
 
 /**
- * `default` fills older rows: a value, or a pure `(row) => value` with no I/O and no dynamic key access.
- * Of these rules, `lens:check` refuses only `await` and a dynamic `import()` in a lens file.
+ * `default` fills older rows: a value or a synchronous `(row) => value`; `lens:check` refuses `await` and `import()`.
  */
 export type AddDelta = { add: { field: string; default: unknown } };
 

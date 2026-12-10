@@ -120,7 +120,6 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     path: '/{attachmentId}/~link-keys',
     xEnabledBy: { product: 'attachment' },
     xGuard: [actorGuard, tenantGuard, orgGuard],
-    // The operation checks read access and that the actor uploaded the file; the access scope is `attachment:write`.
     xScope: 'attachment:write',
     xRateLimiter: [singlePointsLimiter],
     summary: 'Link attachment keys',

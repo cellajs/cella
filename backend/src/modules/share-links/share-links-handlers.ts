@@ -14,7 +14,7 @@ import { shareLinkRoutes } from '#/modules/share-links/share-links-routes';
 const labelNames = (entityType: ProductEntityType, row: Record<string, unknown>, label: string | undefined) =>
   label === undefined || label === `${productLinkLetter(entityType)}${row.number}`;
 
-/** Refusals make the same reads, except that an unknown code or a tenant with no public read skips the row read. */
+/** Refusals read alike; an unknown code, an unmounted view or a tenant with no public read skips the row read. */
 const sharePage = async (ctx: RequestContext, code: string, label?: string) => {
   const access = presentShareCode(ctx, code);
   const shared = await findSharedRow(ctx, code);

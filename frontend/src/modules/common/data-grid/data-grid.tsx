@@ -182,12 +182,12 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
   const headerRowHeight = hideHeader ? 0 : getHeaderRowHeight(baseRowHeight);
   const userRenderRow = renderers?.renderRow ?? defaultRenderRow;
   const userRenderCell = renderers?.renderCell ?? defaultRenderCell;
-  // Latest refs keep the row-drag config stable when consumers pass non-memoized callbacks.
+  // Latest refs keep the row-drag config stable when callers pass non-memoized callbacks.
   const onRowReorderLatest = useLatestCallback(onRowReorder ?? (() => {}));
   const onRowReparentLatest = useLatestCallback(onRowReparent ?? (() => {}));
   const canDropRowLatest = useLatestCallback(canDropRow ?? (() => true));
   const renderRowDragPreviewLatest = useLatestCallback(renderRowDragPreview ?? (() => null));
-  // Row-DnD renderCell identity keys only on which features are enabled, not on consumer callbacks.
+  // Row-DnD renderCell identity keys only on which features are enabled, not on the caller's callbacks.
   const rowDragEnabled = onRowReorder != null;
   const reparentEnabled = onRowReparent != null;
   const canDropRowEnabled = canDropRow != null;
@@ -293,7 +293,7 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
     // Only an estimated height can be wrong, and without virtualization every row is rendered
     enabled: enableVirtualization && typeof rowHeight === 'function',
     getRowKey: rowKeyGetter,
-    // Not rowHeight or columns themselves: a consumer passing them inline would reset the cache on every render
+    // Not rowHeight or columns themselves: a caller passing them inline would reset the cache on every render
     resetKeys: [renderedColumnWidths, isMobileBreakpoint, typeof baseRowHeight === 'number' ? baseRowHeight : null],
   });
 
@@ -711,11 +711,10 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
       aria-colcount={columns.length}
       aria-rowcount={ariaRowCount}
       aria-busy={pendingRows > 0 || undefined}
-      // -1 takes the scrollable container out of the tab order the same way in Chrome and Firefox.
+      // The roving cell is the grid's one Tab stop; -1 keeps the scroll container from adding a second.
       tabIndex={-1}
       className={cn('rdg text-foreground accent-primary grid h-full overflow-x-auto text-sm tabular-nums [contain:style]', className)}
       style={{
-        // set scrollPadding to correctly position non-sticky cells after scrolling
         scrollPaddingBlock: isRowIdxWithinViewportBounds(selectedPosition.rowIdx) ? `${headerRowHeight}px` : undefined,
         gridTemplateColumns,
         gridTemplateRows: templateRows,

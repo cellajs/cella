@@ -89,7 +89,7 @@ const notes: QueryKey = noteKeys.list.home('org-1');
 const sections: QueryKey = sectionKeys.list.org('org-1');
 const steps: QueryKey = stepKeys.list.org('org-1');
 
-/** An org admin's cache, with a membership in p1: p1's tasks in lists and a detail, p2's beside them. */
+/** The caller's cache: p1's rows in lists and details, p2's beside them, and a membership in p1. */
 function seedCache() {
   queryClient.setQueryData(homeOfP1, list([task('t1', 'p1'), task('t2', 'p1')]));
   queryClient.setQueryData(homeOfP2, list([task('t3', 'p2')]));

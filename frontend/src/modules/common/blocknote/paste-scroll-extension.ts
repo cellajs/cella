@@ -79,7 +79,7 @@ export const pasteScrollExtension = createExtension(({ editor, options }: Extens
     if (!reveal) return;
 
     const { top, height } = anchor.getBoundingClientRect();
-    // The default view knows no sticky bar: a start it counts as shown may be covered, and then nothing would show
+    // The default view counts a pinned bar as shown: a tall paste in it keeps the start where it stood
     const keepsStart = startInView && caretTop !== undefined && height - anchorHeight >= view.bottom - view.top;
     const keepsCaretLine = !startInView && caretTop !== undefined;
     // Truncated: a start a subpixel past the limit counts as at the limit

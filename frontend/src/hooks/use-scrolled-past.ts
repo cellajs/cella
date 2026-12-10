@@ -7,6 +7,6 @@ const subscribeToScroll = (onChange: () => void) => {
 
 const subscribeToNothing = () => () => {};
 
-/** True while the window is scrolled past `offset` px. */
+/** True while the window is scrolled past `offset` px; an iOS overscroll below 0 counts as the top. */
 export const useScrolledPast = (offset: number, enabled = true) =>
   useSyncExternalStore(enabled ? subscribeToScroll : subscribeToNothing, () => enabled && window.scrollY > offset);

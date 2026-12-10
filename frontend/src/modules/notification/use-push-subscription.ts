@@ -46,7 +46,7 @@ export function usePushSubscription() {
         const existing = await registration.pushManager.getSubscription();
         if (!cancelled) setEnabled(Boolean(existing) && Notification.permission === 'granted');
       } catch {
-        // Offline or the SW never registered; the toggle simply stays hidden.
+        // Offline or a failed key request: the toggle stays hidden.
       }
     })();
     return () => {

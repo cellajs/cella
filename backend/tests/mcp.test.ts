@@ -53,7 +53,7 @@ describe('MCP on the substrate (Phase E)', async () => {
   afterAll(async () => await as.close());
   afterEach(async () => await clearSecurityTestData());
 
-  /** An organization with its admin; `plan` is where attachments live, which a write token needs no read scope on. */
+  /** An organization, its admin, and `plan`: the channels down to an attachment's home. */
   async function orgWithAdmin() {
     const org = await createTestOrganization();
     const user = await createFactorOrgUser(call, org.tenantId, org.id, `admin-${nanoid(8)}`, adminRole);

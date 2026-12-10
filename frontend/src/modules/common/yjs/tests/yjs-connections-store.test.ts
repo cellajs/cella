@@ -449,7 +449,6 @@ describe('yjs connection with the store: an upload that outlives its editor', ()
     expect(state()?.presence).toBe(false);
   });
 
-  // The relay drops a presence entry past 4,096 bytes whole, the cursor with it: 100 ids took 4,088
   it('must not announce more blocks than presence carries: past 40 it lists 40 and says there are more', async () => {
     const { provider, state, conn } = await mountConnection();
     await handshake(provider);

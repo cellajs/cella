@@ -31,7 +31,7 @@ if (canonicalOriginUrl(self.location, __FRONTEND_URL__, __APP_MODE__)) {
   self.addEventListener('install', () => self.skipWaiting());
   self.addEventListener('activate', (event) => event.waitUntil(leaveHost()));
 } else {
-  // `skipWaiting: false` keeps the update prompt: Serwist listens for the client's `{type: 'SKIP_WAITING'}` message.
+  // A new release waits until a tab posts `{type: 'SKIP_WAITING'}`: from the prompt, a reload or the idle takeover.
   const serwist = new Serwist({
     precacheEntries: self.__SW_MANIFEST,
     skipWaiting: false,

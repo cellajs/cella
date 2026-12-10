@@ -104,7 +104,7 @@ export function useSearchWords({ value, onSearch, wordEdit, split = splitOnSepar
     setTakenBack(word);
   };
 
-  /** Backspace in an empty input: returns whether a word came back. */
+  /** Backspace in an empty input: true when a word came back, whose last character the key deletes unless cancelled. */
   const takeBackLastWord = () => {
     const lastWord = words.at(-1);
     if (lastWord) takeBackWord(lastWord);

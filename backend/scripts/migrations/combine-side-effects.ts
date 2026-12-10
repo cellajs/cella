@@ -85,7 +85,6 @@ export async function generateSideEffects(producers: SideEffectProducer[]): Prom
       console.info(`${label} ${pc.dim('(no SQL: skipped)')}`);
       continue;
     }
-    // Duplicate tags would merge unrelated blocks.
     if (seenTags.has(block.tag)) throw new Error(`Duplicate side-effect tag: "${block.tag}"`);
     seenTags.add(block.tag);
     blocks.push(block);

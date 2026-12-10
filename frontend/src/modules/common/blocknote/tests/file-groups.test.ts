@@ -99,7 +99,6 @@ describe('tile shapes', () => {
 });
 
 describe('tile spans', () => {
-  // Combined 4: the groups that would have left a column empty, the same group at each width, and the edge cases.
   // biome-ignore format: one case a line reads as a table
   it.each([
     ['nothing', '', [], [], []],

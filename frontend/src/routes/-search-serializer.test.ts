@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseSearch, stringifySearch } from '~/routes/-search-serializer';
 
-// Pins the wire form app routes and bookmarks depend on; `?q=123` once parsed as a number and crashed the page.
 describe('search serializer', () => {
   it('reads every value as a string', () => {
     expect(parseSearch('?q=123&force=true&status=a%2Cb')).toEqual({ q: '123', force: 'true', status: 'a,b' });

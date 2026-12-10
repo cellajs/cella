@@ -62,7 +62,7 @@ interface Showcase {
     unseen?: number;
     /** Email domain of `people`. */
     domain?: string;
-    /** Named members, the rows a members table lists first; a null `lastSeen` means the person never signed in. */
+    /** Named members; a null `lastSeen` means the person never signed in. */
     people?: { name: string; role: string; mfa: boolean; lastSeen: string | null }[];
   }[];
 }
