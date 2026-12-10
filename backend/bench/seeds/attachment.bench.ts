@@ -1,7 +1,7 @@
+import type { BenchSeed } from '@cellajs/cli/bench';
 import { appConfig, hierarchy } from 'shared';
 import type { InsertAttachmentModel } from '#/modules/attachment/attachment-db';
 import { mockAttachment } from '#/modules/attachment/attachment-mocks';
-import { registerBenchSeed } from '../registry';
 import { TOTAL_ATTACHMENTS } from './attachment-constants';
 import { attachmentSeedOrder, benchAttachmentHome } from './attachment-home.app';
 import { attachmentId, type BenchAttachmentHome, CORE_ID_VARIANTS, ORG_ID, TENANT_ID, userId } from './ids';
@@ -30,9 +30,11 @@ export const loadtestAttachment = (index: number): InsertAttachmentModel => ({
   updatedBy: userId(index % 100),
 });
 
-registerBenchSeed({
-  table: 'attachments',
-  order: attachmentSeedOrder,
-  idVariant: CORE_ID_VARIANTS.attachment,
-  rows: ({ now }) => Array.from({ length: TOTAL_ATTACHMENTS }, (_, i) => ({ ...loadtestAttachment(i), createdAt: now, seq: 0 })),
-});
+export default [
+  {
+    table: 'attachments',
+    order: attachmentSeedOrder,
+    idVariant: CORE_ID_VARIANTS.attachment,
+    rows: ({ now }) => Array.from({ length: TOTAL_ATTACHMENTS }, (_, i) => ({ ...loadtestAttachment(i), createdAt: now, seq: 0 })),
+  },
+] satisfies BenchSeed[];

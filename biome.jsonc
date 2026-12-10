@@ -142,8 +142,9 @@
         "frontend/src/content/mdx.d.ts",
         "backend/tests/global-setup.ts",
         "yjs/src/tests/integration/global-setup.ts",
-        // `pnpm cella bench` loads each scenario module's default export.
+        // `pnpm cella bench` loads each scenario module's default export, and its seed runner each seed file's.
         "backend/bench/scenarios/*.ts",
+        "backend/bench/seeds/*.bench.ts",
         // pino calls a transport module's default export.
         "shared/src/telemetry/otel-log-transport.ts"
       ],

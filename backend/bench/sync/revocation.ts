@@ -1,11 +1,10 @@
 import { performance } from 'node:perf_hooks';
-import type { Vu } from '@cellajs/cli/bench';
+import { insertSeedRows, type Vu } from '@cellajs/cli/bench';
 import { nanoid } from 'nanoid';
 import pg from 'pg';
 import { uuidv7 } from 'uuidv7';
 import { benchCookie, ORG_PATH } from '../bench-user';
 import { DB_URL } from '../config';
-import { insertSeedRows } from '../seed-utils';
 import { ORG_ID, userId } from '../seeds/ids';
 import { loadtestOrgMembership } from '../seeds/membership';
 import { TOTAL_USERS } from '../seeds/user-constants';
@@ -40,7 +39,7 @@ async function restoreMembership(): Promise<void> {
   try {
     await pool.query('DELETE FROM memberships WHERE user_id = $1 AND organization_id = $2', [userId(targetUser), ORG_ID]);
     const row = { ...loadtestOrgMembership(targetUser), createdAt: new Date().toISOString() };
-    await insertSeedRows(pool, { table: 'memberships', order: 50, rows: () => [] }, [row]);
+    await insertSeedRows(pool, 'memberships', [row]);
   } finally {
     await pool.end();
   }

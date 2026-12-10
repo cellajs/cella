@@ -100,7 +100,7 @@ They edit and read the product the scenario file passes: the template's is the a
 ## Files
 
 - `run.ts` is the entry `pnpm cella bench` runs: the app's steps around the scenarios.
-- `scenarios/` holds one module per scenario, `seeds/` the bench data ([seed registry](./seeds/README.md)).
+- `scenarios/` holds one module per scenario, `seeds/` the bench data ([bench seeds](./seeds/README.md)).
 - `sync/` holds the sync client, the product a sync scenario edits and the driver of each sync scenario.
 - `config.ts` reads ports and URLs from `appConfig.services`, and the `YJS_*` run shape from the environment.
 
