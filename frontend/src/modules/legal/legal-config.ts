@@ -94,22 +94,12 @@ const templateSubprocessors: Subprocessor[] = [
     categoriesOfPersonalData: ['Email addresses', 'support messages', 'browser and page context'],
     country: 'Austria',
   },
-  {
-    slug: 'surfconext',
-    name: 'SURFconext',
-    legalName: 'SURF B.V.',
-    website: 'https://www.surf.nl/en/services/surfconext',
-    servicesProvided: ['Sign-in through your institution'],
-    categoriesOfPersonalData: ['Names', 'email addresses', 'institution and role there', 'identifiers'],
-    country: 'Netherlands',
-  },
 ];
 
 /** Keyed by slug; a processor without an entry is always in use. */
 const processorInUse: Partial<Record<string, boolean>> = {
   transloadit: appConfig.has.uploads,
   gleap: appConfig.has.chatSupport,
-  surfconext: isAuthMethodEnabled('sso') && 'surfconext' in appConfig.federations,
 };
 
 export const subprocessors = [...templateSubprocessors.filter(({ slug }) => processorInUse[slug] !== false), ...appSubprocessors];
