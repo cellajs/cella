@@ -1,152 +1,20 @@
-import { readdirSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import process from 'node:process';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import ora, { type Ora } from 'ora';
+import { clearBenchSeeds, loadBenchSeeds, writeBenchSeeds } from '@cellajs/cli/bench';
 import pg from 'pg';
-import pc from 'picocolors';
-import { createPgConnection, type DB } from '#/db/create-connection';
 import { setMockContext } from '#/mocks';
+import { benchUuidPrefix } from '#/utils/bench-identity';
 import { DB_URL } from './config';
-import { type BenchSeed, getBenchSeedName, getBenchSeeds } from './registry';
-import { cleanupBenchSeed, insertSeedRows } from './seed-utils';
 
 // Mock context so mockNanoid() calls use the 'lt-' prefix.
 setMockContext('loadtest');
 
-const __dirname = import.meta.dirname ?? dirname(fileURLToPath(import.meta.url));
-const SEEDS_DIR = resolve(__dirname, 'seeds');
-
-async function loadBenchEntities(): Promise<void> {
-  for (const file of readdirSync(SEEDS_DIR)
-    .filter((f) => f.endsWith('.bench.ts'))
-    .sort()) {
-    await import(pathToFileURL(resolve(SEEDS_DIR, file)).href);
-  }
-}
-
-const { Pool } = pg;
-
-const QUERY_TIMEOUT_MS = 60_000;
-
-let spinner: Ora | null = null;
-
-function startSpinner(text: string) {
-  spinner = ora({ text }).start();
-}
-
-function succeedSpinner(text?: string) {
-  if (spinner) spinner.succeed(text);
-  spinner = null;
-}
-
-function failSpinner(text: string) {
-  if (spinner) spinner.fail(text);
-  spinner = null;
-}
-
-function updateSpinner(text: string) {
-  if (spinner) spinner.text = text;
-}
-
-async function runBenchSeed(pool: pg.Pool, db: DB, seed: BenchSeed, now: string): Promise<void> {
-  const name = getBenchSeedName(seed);
-
-  if (seed.kind === 'custom') {
-    if (!seed.seed) return;
-    startSpinner(`seeding ${name}...`);
-    await seed.seed({ now, pool, db });
-    succeedSpinner(`${name} seeded`);
-    return;
-  }
-
-  const rows = seed.rows({ now, pool, db });
-  startSpinner(`seeding ${pc.cyan(String(rows.length))} ${seed.table}...`);
-  if (rows.length === 0) {
-    succeedSpinner(`0 ${seed.table} inserted`);
-    return;
-  }
-  await insertSeedRows(pool, seed, rows);
-  succeedSpinner(`${rows.length} ${seed.table} inserted`);
-}
-
-async function cleanLoadtestData(pool: pg.Pool) {
-  startSpinner('cleaning existing bench data...');
-
-  // Skips FK triggers: deleting bench users otherwise runs a SET NULL cascade and a full-table scan per FK.
-  const client = await pool.connect();
-  try {
-    await client.query(`SET session_replication_role = 'replica'`);
-
-    for (const seed of [...getBenchSeeds()].reverse()) {
-      updateSpinner(`cleaning ${getBenchSeedName(seed)}...`);
-      await cleanupBenchSeed(client, seed);
-    }
-  } finally {
-    await client.query(`SET session_replication_role = 'origin'`).catch(() => {});
-    client.release();
-  }
-  succeedSpinner('existing bench data cleaned');
-}
-
-/** Idempotent: existing bench data is cleaned before re-seeding. */
-async function seed() {
-  const pool = new Pool({ connectionString: DB_URL, statement_timeout: QUERY_TIMEOUT_MS });
-  const db = createPgConnection(DB_URL, { max: 1 });
-
-  try {
-    await loadBenchEntities();
-
-    startSpinner('connecting to database...');
-    await pool.query('SELECT 1');
-    succeedSpinner('connected to database');
-
-    await cleanLoadtestData(pool);
-
-    const now = new Date().toISOString();
-
-    for (const seed of getBenchSeeds()) {
-      await runBenchSeed(pool, db, seed, now);
-    }
-
-    console.info(`\n${pc.green('✓')} Seed completed successfully.`);
-  } catch (err) {
-    failSpinner('seed step failed');
-    throw err;
-  } finally {
-    await Promise.all([pool.end(), db.$client.end()]);
-  }
-}
-
-async function teardown() {
-  const pool = new Pool({ connectionString: DB_URL, statement_timeout: QUERY_TIMEOUT_MS });
-
-  try {
-    await loadBenchEntities();
-    await cleanLoadtestData(pool);
-    console.info(`\n${pc.green('✓')} Teardown completed.`);
-  } catch (err) {
-    failSpinner('teardown step failed');
-    throw err;
-  } finally {
-    await pool.end();
-  }
-}
-
-const isTeardown = process.argv.includes('--teardown');
-
-if (isTeardown) {
-  teardown()
-    .then(() => process.exit(0))
-    .catch((err) => {
-      console.error('Teardown failed:', err);
-      process.exit(1);
-    });
-} else {
-  seed()
-    .then(() => process.exit(0))
-    .catch((err) => {
-      console.error('Seed failed:', err);
-      process.exit(1);
-    });
+const seeds = await loadBenchSeeds(resolve(import.meta.dirname, 'seeds'));
+const pool = new pg.Pool({ connectionString: DB_URL, statement_timeout: 60_000 });
+try {
+  // A seed run cleans first: seeding twice leaves the same rows.
+  await clearBenchSeeds(pool, seeds, benchUuidPrefix);
+  if (!process.argv.includes('--teardown')) await writeBenchSeeds(pool, seeds);
+} finally {
+  await pool.end();
 }

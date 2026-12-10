@@ -361,7 +361,7 @@ exist need a data migration that gives them the new id column.
 - **Error types of its own**: `<type>` and `<type>.text` in `shared/locales/en/error.app.json`, thrown as
   `new AppError(status, '<type>', severity)`.
 - **Accessibility audit and load tests**: the new pages and their states in `cella/a11y.app.ts`
-  (the app's own), with a placeholder for the slug; bench rows through `registerBenchSeed` in
+  (the app's own), with a placeholder for the slug; bench rows as a seed file in
   `backend/bench/seeds/` with an `order` after the rows they reference.
 
 ## 7. Verify

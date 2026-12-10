@@ -367,7 +367,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `backend/src/modules/memberships/helpers/member-counts.ts`, `backend/src/modules/entities/entities-queries.ts`, `backend/src/modules/entities/counters-queries.ts`, `backend/src/modules/yjs/yjs-queries.ts`, `backend/src/db/rls-helpers.ts`, `backend/src/db/utils/path-column.ts`.
   - Added by grep: `backend/src/modules/entities/counter-keys.ts` (`likeAny` builds `col LIKE 'prefix%'` from constant prefixes), `backend/src/db/utils/jsonb-counters.ts` (`jsonbIntRaw`, inlines a jsonb key with `'` doubled), `backend/src/utils/sql.ts` (`textSearchFilter`, the only LIKE helper), `backend/src/utils/order-column.ts` (`getOrderColumns`), `backend/src/db/tenant-transaction-opening.ts` (the `BEGIN; SELECT set_config(...)` text for the API and the relay, `yjs/src/data/db.ts`).
   - `shared/src/config-builder/entity-hierarchy.ts` (`pathColumnSql`, `homeIdSql`, the text `sql.raw` receives); `shared/src/utils/schema-naming.ts` (`toColumnName`, `toTableName`).
-  - Other raw sites: `yjs/src/data/permissions.ts`, `cdc/src/pipeline/{record-flush,verify}.ts`, `cdc/src/utils/apply-flush-deltas.ts`, `backend/src/lib/jobs-health.ts`, `backend/scripts/jobs.ts`, `backend/bench/seed-utils.ts`.
+  - Other raw sites: `yjs/src/data/permissions.ts`, `cdc/src/pipeline/{record-flush,verify}.ts`, `cdc/src/utils/apply-flush-deltas.ts`, `backend/src/lib/jobs-health.ts`, `backend/scripts/jobs.ts`, `backend/bench/seeds/membership.bench.ts` (`cleanupWhere`).
   - `cdc/dist/main.js` is a build artifact, not a site.
 - **Holds:**
   - Types come from hierarchy enums; `backend/src/modules/schema-contracts.test.ts` is the test the plan names.

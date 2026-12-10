@@ -25,7 +25,7 @@ async function preflight(): Promise<void> {
   }
 }
 
-/** Runs `data-setup.ts` in a child process: the script registers seeds on import and exits when done. */
+/** Runs `data-setup.ts` in a child process, which exits once the seeds are written. */
 function seed(): Promise<void> {
   return new Promise((resolve, reject) => {
     const chunks: string[] = [];

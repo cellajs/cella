@@ -1,19 +1,12 @@
-# Bench seed registry
+# Bench seeds
 
-How load-test seed data is defined, registered, and cleaned up.
+How the bench data is defined and cleaned up.
 
-## Self-registration
-
-Each `*.bench.ts` file here calls `registerBenchSeed()` as an import side effect (same pattern as `shared/src/module-registry.ts`). `data-setup.ts` auto-imports every `*.bench.ts` under `seeds/`, so an app adds a load-test table by dropping in one file, with no barrel or `data-setup.ts` edit.
-
-## Seed kinds
-
-- **Table seeds** (`TableBenchSeed`, `kind: 'table'` or omitted): rows for a plain insert into one table.
-- **Custom seeds** (`CustomBenchSeed`, `kind: 'custom'`): a named lifecycle hook for bespoke SQL, e.g. tenant upserts or cleanup-only rows.
+Each `*.bench.ts` file here default-exports an array of seeds, typed `BenchSeed` from `@cellajs/cli/bench`, whose comments describe each field. `data-setup.ts` hands this folder to the CLI's seed runner: an app adds a table to the bench data by adding one file.
 
 ## Identity bands
 
-Every id-based seed claims a UUID variant byte (`idVariant`, the fourth UUID group, e.g. `a005`). cella core owns the `a*` band; apps claim `b*`, so core and app entities never collide across upgrades. The id helpers in `ids.ts` and each seed's `idVariant` share one `CORE_ID_VARIANTS` source, so an id and the cleanup predicate that deletes it cannot drift. `registerBenchSeed` rejects malformed or duplicate variants at load time.
+Every seed with ids claims a fourth UUID group (`idVariant`, such as `a005`), and cleanup deletes its rows by it. The template's seeds take the `a*` band and an app's the `b*` band: the two never collide across upgrades. The id helpers in `ids.ts` and each seed's `idVariant` read one `CORE_ID_VARIANTS`: an id and the cleanup that deletes it cannot drift apart. The seed runner refuses a malformed or duplicate variant when it loads the files.
 
 ## Adding an app seed
 

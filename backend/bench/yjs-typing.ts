@@ -1,6 +1,14 @@
 import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
 import process from 'node:process';
-import { type Distribution, distributionOf, type Vu } from '@cellajs/cli/bench';
+import {
+  type Distribution,
+  dbCounterDeltas,
+  distributionOf,
+  startStackSampler,
+  type Vu,
+  type WindowSummary,
+  walBytesBetween,
+} from '@cellajs/cli/bench';
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
 import pg from 'pg';
@@ -18,12 +26,13 @@ import { benchCookie, ORG_PATH } from './bench-user';
 import { BACKEND_PORT, CDC_HEALTH_PORT, CDC_HEALTH_URL, DB_URL, YJS_HEALTH_URL, YJS_PORT, YJS_TYPING, YJS_URL } from './config';
 import { attachmentId } from './seeds/ids';
 import { TOTAL_USERS } from './seeds/user-constants';
-import { type DbCounters, startStackSampler, type WindowSummary, walBytesBetween } from './stack-sampler';
 import { createSyncClient, type SyncClient, waitFor } from './sync/client';
 
 /** Every relay log append notifies here (relay release 2 on): a listener counts the relay's pg_notify volume. */
 const LOG_CHANNEL = 'yjs_log';
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz     ';
+/** The tables whose row counters the report reads. */
+const sampledTables = ['yjs_updates', 'yjs_documents', 'attachments', 'activities', 'rate_limits'];
 /** DB rates and CPU are read from typing after this warm-up. */
 const WARMUP_MS = 10_000;
 /** A backend's counters reach pg_stat_* when it idles, at least every ten seconds: the tail snapshot waits longer. */
@@ -430,15 +439,6 @@ function gapsWhileTyping(writes: { id: string; at: number; phase: Phase }[], sta
   return { medianS: gaps[Math.floor(gaps.length / 2)] ?? 0, maxS: gaps.at(-1) ?? 0, never };
 }
 
-function counterDeltas(from: DbCounters, to: DbCounters) {
-  const tables: Record<string, { ins: number; upd: number; del: number; scans: number }> = {};
-  for (const [name, t] of Object.entries(to.tables)) {
-    const f = from.tables[name] ?? { ins: 0, upd: 0, del: 0, scans: 0 };
-    tables[name] = { ins: t.ins - f.ins, upd: t.upd - f.upd, del: t.del - f.del, scans: t.scans - f.scans };
-  }
-  return { tables, ms: to.at - from.at };
-}
-
 /** Typing over the Yjs relay: per document `typers` clients and one idle viewer, plus users on the SSE stream. */
 export async function runYjsTyping(options: YjsTypingOptions, sink: YjsTypingSink): Promise<YjsTypingReport> {
   const { docs, typers, durationMs, keystrokeMs, sseViewers, docOffset, staggerMs, userOffset, settleMs } = options;
@@ -460,13 +460,17 @@ export async function runYjsTyping(options: YjsTypingOptions, sink: YjsTypingSin
   const { http } = sink.client();
   const tokens = await mapLimit(plan, 8, (p) => mintToken(http, p.docIndex, p.userIndex));
 
+  // The sampler reads sessions every half second: a pool of its own keeps `admin` free for the run's queries.
+  const samplerPool = new pg.Pool({ connectionString: DB_URL, max: 2 });
   const sampler = await startStackSampler(
+    samplerPool,
+    DB_URL,
     [
       { name: 'relay', port: YJS_PORT },
       { name: 'api', port: BACKEND_PORT },
       { name: 'cdc', port: CDC_HEALTH_PORT },
     ],
-    DB_URL,
+    sampledTables,
   );
   const loopLag = monitorEventLoopDelay({ resolution: 10 });
   loopLag.enable();
@@ -649,13 +653,13 @@ export async function runYjsTyping(options: YjsTypingOptions, sink: YjsTypingSin
   const walBytes = await walBytesBetween(admin, steadyCounters, endCounters);
   const stack = sampler.summarize(steadyEpoch, endEpoch);
   await sampler.stop();
-  await admin.end();
+  await Promise.all([samplerPool.end(), admin.end()]);
 
   const writeGaps = gapsWhileTyping(writes, docStarts, typingStart + typingMs);
 
-  const steady = counterDeltas(steadyCounters, endCounters);
+  const steady = dbCounterDeltas(steadyCounters, endCounters);
   const steadyMs = steady.ms;
-  const tail = counterDeltas(startCounters, tailCounters);
+  const tail = dbCounterDeltas(startCounters, tailCounters);
   const keystrokes = run.counters['yjs.keystrokes'] ?? 0;
   const materializeTyping = writes.filter((w) => w.phase === 'typing').length;
   const sseTyping = run.counters['sse.changes.typing'] ?? 0;
@@ -754,9 +758,12 @@ export function formatYjsTypingReport(r: YjsTypingReport): string {
     row(`cpu ${p.name}`, `mean ${fmt(p.cpuMeanPct)}%  max ${fmt(p.cpuMaxPct)}%  rss ${fmt(p.rssMaxMb, 0)} MB  db conns ${p.dbConnectionsMax}`);
   if (r.stack.dbContainer) row('cpu postgres', `mean ${fmt(r.stack.dbContainer.cpuMeanPct)}%  max ${fmt(r.stack.dbContainer.cpuMaxPct)}%`);
   const s = r.stack.dbSessions;
+  const listeners = Object.entries(s.sessionsByApplication)
+    .filter(([name]) => name.startsWith('yjs-log-listener'))
+    .reduce((total, [, count]) => total + count, 0);
   row(
     'db sessions',
-    `max ${s.totalMax}, active mean ${fmt(s.activeMean, 2)}, lock waits mean ${fmt(s.lockWaitMean, 2)} max ${s.lockWaitMax}, listeners ${s.listeners}`,
+    `max ${s.totalMax}, active mean ${fmt(s.activeMean, 2)}, lock waits mean ${fmt(s.lockWaitMean, 2)} max ${s.lockWaitMax}, listeners ${listeners}`,
   );
   row(
     'waits',
