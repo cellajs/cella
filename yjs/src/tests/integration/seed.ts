@@ -70,7 +70,7 @@ export async function seedUser(client: pg.Client, id: string, suffix: string) {
 
 /** A tenant and its organization (one per tenant). */
 export async function seedOrg(client: pg.Client, tenantId: string, orgId: string, slug: string) {
-  await client.query('INSERT INTO tenants (id, name) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING', [tenantId, `Authz ${tenantId}`]);
+  await client.query('INSERT INTO tenants (id) VALUES ($1) ON CONFLICT (id) DO NOTHING', [tenantId]);
   await client.query('INSERT INTO organizations (id, tenant_id, slug, name, short_name) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (id) DO NOTHING', [
     orgId,
     tenantId,

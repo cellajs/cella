@@ -1,5 +1,6 @@
-import { appConfig } from 'shared';
-import { monitoringEnabled } from '~/lib/monitoring';
+import { appConfig, isAuthMethodEnabled } from 'shared';
+import { enabledOAuthProviders } from '~/modules/auth/oauth-method';
+import { monitoringService } from '~/modules/legal/legal-config';
 import { LegalContact, SupportEmailLink } from '~/modules/legal/legal-contact';
 import { LegalSection } from '~/modules/legal/legal-section';
 import { ProcessedDataTypes, RetentionSchedule, RetentionSummary, Subprocessors } from '~/modules/legal/legal-tables';
@@ -8,14 +9,18 @@ export function PrivacyText() {
   const appName = appConfig.name;
   const company = appConfig.company.name;
   const mapHost = appConfig.mapStyleUrls.light && new URL(appConfig.mapStyleUrls.light).hostname;
+  const signInSources = new Intl.ListFormat('en', { type: 'disjunction' }).format([
+    ...(isAuthMethodEnabled('oauth') ? enabledOAuthProviders.map(({ name }) => name) : []),
+    ...(isAuthMethodEnabled('sso') ? ['your institution'] : []),
+  ]);
 
   return (
     <div id="privacy-content">
-      <LegalSection subject="privacy" id="overview" lastUpdated="December 8, 2026">
+      <LegalSection subject="privacy" id="overview" lastUpdated="December 9, 2026">
         <p>
           {company} ("we") runs {appName} (the "Service") for organizations. This policy explains how we handle personal data under the EU General
           Data Protection Regulation (GDPR). We are the controller of your account data. Content your organization puts in the Service, such as files,
-          is usually its responsibility: we process it on its behalf, under a data processing agreement.
+          is its responsibility: we process it on its behalf, and sign a data processing agreement with any organization that asks for one.
         </p>
         <p>Questions about this policy? Contact us.</p>
         <LegalContact className="mt-8" />
@@ -23,10 +28,9 @@ export function PrivacyText() {
 
       <LegalSection subject="privacy" id="how-we-use-data">
         <p>
-          We get personal data from you, from GitHub or your institution when you sign in through them, and from your use of the Service. To use the
-          Service you need an email address. We process data to provide the Service to you and your organization (contract, Art. 6(1)(b) GDPR), or to
-          keep it secure and reliable (legitimate interest, Art. 6(1)(f)). We do not sell your data, use it for advertising or make automated
-          decisions about you.
+          We get personal data from you and from your use of the Service
+          {signInSources && <>, and from {signInSources} when you sign in through them</>}. You need an email address to use the Service. We do not
+          sell your data, use it for advertising or make automated decisions about you.
         </p>
         {appConfig.has.demos && (
           <p>
@@ -35,18 +39,14 @@ export function PrivacyText() {
           </p>
         )}
         <ProcessedDataTypes />
-        <p>
-          When our servers report to a monitoring service, they send a record of each request they handle: its time, route, address without secrets,
-          status and duration, your browser, your user id, the kind of proof it carried (a sign-in session, an API key or an access token), the id and
-          name of your organization and of its workspace, your organization's time zone, and, when our error monitoring runs in your browser, the
-          random id of the page load that made it. Their log lines carry your user id and an error's message and stack. These records leave out your
-          IP address, passwords and sign-in tokens, and the database queries in them carry none of the values you entered.
-        </p>
-        <p>
-          A request in your organization also names the day it falls on there, and the day you were last active before it, in your organization and
-          anywhere in the Service. To know that day, we keep the last two days you were active in each organization and in the Service, until your
-          account is deleted.
-        </p>
+        {monitoringService && (
+          <p>
+            Our servers and your browser report to {monitoringService.name}, our monitoring service: each request, each page you open and, when
+            something fails, the error and the steps before it. Reports name you only by your user id and leave out your IP address, passwords,
+            sign-in tokens and what you type in forms and searches. To count active days, we keep the last two days you were active, in each
+            organization and in the Service, until your account is deleted.
+          </p>
+        )}
       </LegalSection>
 
       <LegalSection subject="privacy" id="retention">
@@ -80,22 +80,11 @@ export function PrivacyText() {
       <LegalSection subject="privacy" id="cookies">
         <p>
           Our sign-in cookies keep you signed in and protect your account. One recognizes your browser for up to 400 days, so we can warn you about
-          sign-ins from a new device. Your preferences and offline copies of your data stay in your browser's storage. We use no advertising cookies.
+          sign-ins from a new device. Your preferences and offline copies of your data stay in your browser's storage.
+          {monitoringService && ' Monitoring sets no cookies and stores nothing in your browser.'} We use no advertising cookies.
         </p>
-        {(monitoringEnabled || appConfig.has.chatSupport || mapHost) && (
+        {(appConfig.has.chatSupport || mapHost) && (
           <ul>
-            {monitoringEnabled && (
-              <li>
-                Our error monitoring sets no cookies and stores nothing in your browser. For each page load it sends a random id, your browser and the
-                app's release, with your user id when you are signed in. For each page you open it sends the route it showed, never the page's
-                address, with the page load's random id and, when you are signed in, your user id. For the first page it also sends the site you came
-                from, without its address, and the campaign the link names. Each time the page is hidden, as when you switch tabs, it sends how long
-                the page has been visible. When something fails it also sends, with your user id, the error, the page's address and the one you came
-                from without their secrets, your browser's language and time zone, and the steps before it: pages, the elements you clicked or typed
-                in (not what you typed), requests and the app's console warnings and errors. It asks the monitoring service not to keep your IP
-                address. Most requests to our servers carry the page load's random id, and the records our servers report of those requests keep it.
-              </li>
-            )}
             {appConfig.has.chatSupport && <li>The support chat by Gleap sets its own cookies.</li>}
             {mapHost && <li>The map on our contact form loads from {mapHost}, which receives your IP address.</li>}
           </ul>
@@ -105,8 +94,8 @@ export function PrivacyText() {
       <LegalSection subject="privacy" id="security">
         <p>
           The Service runs on servers in the EU and encrypts data in transit (TLS). Our database holds session tokens and IP addresses only as hashes,
-          and roles limit who can access what. No system is perfectly secure: if a breach puts your data at risk, we inform those affected as the GDPR
-          requires. Report security issues to <SupportEmailLink />.
+          and roles limit who can access what. If a breach puts your data at risk, we inform those affected as the GDPR requires. Report security
+          issues to <a href={`mailto:${appConfig.securityEmail}`}>{appConfig.securityEmail}</a>.
         </p>
       </LegalSection>
 

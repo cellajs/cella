@@ -39,7 +39,7 @@
   "email.account_security.system-role-granted.title": "System role granted",
   "email.account_security.system-role-revoked.text": "System role <strong>{{role}}</strong> was revoked from {{userEmail}} on {{appName}} at {{timestamp}}.",
   "email.account_security.system-role-revoked.title": "System role revoked",
-  "email.account_security.tenant-created.text": "A new tenant <strong>{{tenantName}}</strong> was created on {{appName}} by {{userEmail}}.",
+  "email.account_security.tenant-created.text": "A new tenant <strong>{{tenantId}}</strong> was created on {{appName}} by {{userEmail}}.",
   "email.account_security.tenant-created.title": "New tenant created",
   "email.account_security.totp-added.text": "A TOTP authenticator has been added to your {{appName}} account.",
   "email.account_security.totp-added.title": "Authenticator added",

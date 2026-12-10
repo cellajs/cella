@@ -4,6 +4,7 @@ import Transloadit, { type AssemblyResponse } from '@uppy/transloadit';
 // biome-ignore lint/style/noRestrictedImports: runtime calls of a background service (cloud availability check, key link), not eligible for a React Query hook.
 import { getUploadToken, linkAttachmentKeys } from 'sdk';
 import { appConfig } from 'shared';
+import { transloaditService } from 'shared/transloadit-config';
 import { ApiError } from '~/lib/api';
 import { reportCriticalError } from '~/lib/tracing';
 import { uploadedFileKeys } from '~/modules/attachment/helpers/parse-uploaded';
@@ -113,6 +114,7 @@ class AttachmentUploadService {
 
     try {
       uppy.use(Transloadit, {
+        service: transloaditService,
         waitForEncoding: true,
         alwaysRunAssembly: true,
         assemblyOptions: () => freshAssemblyOptions({ templateId, organizationId: blob.organizationId }),

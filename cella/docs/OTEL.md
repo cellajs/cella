@@ -147,7 +147,7 @@ A request span records the page's session as `session.id`, from the request's `b
 - `proof.presented` on a request no proof verified: the kind of proof it carried, by the same names
 - `request.known_browser` on a request no proof verified: `true` when its browser holds the signed device cookie of an earlier sign-in
 - `request.background`: `true` on a read the browser made on its own, such as the background fill of another organization
-- `tenant.id`, `tenant.name`, `tenant.kind`
+- `tenant.id`, `tenant.kind`
 - `organization.id`, `organization.name`, `organization.timezone`
 - `user_agent.original`, and the client hints `http.request.header.sec-ch-ua`, `-mobile` and `-platform`
 

@@ -63,37 +63,27 @@ const templateSubprocessors: Subprocessor[] = [
     legalName: 'Scaleway SAS',
     website: 'https://www.scaleway.com/',
     servicesProvided: ['Server', 'database', 'object storage'],
-    processingActivities: ['Hosting and storing customer data', 'Serving and transferring files'],
     categoriesOfPersonalData: ['Contact data', 'identifiers', 'customer content and files'],
-    purposes: ['Service hosting and data storage', 'Backup and availability', 'Content delivery'],
     country: 'France',
-    dpa: { signed: true, effectiveDate: '2022-07-01', url: 'https://www.scaleway.com/en/terms-and-conditions/data-processing-agreement/' },
   },
   {
     slug: 'brevo',
     name: 'Brevo',
-    legalName: 'Brevo',
+    legalName: 'Sendinblue SAS',
     website: 'https://www.brevo.com/',
     servicesProvided: ['Transactional email delivery'],
-    processingActivities: ['Sending verification, notification and system emails'],
     categoriesOfPersonalData: ['Email addresses', 'names', 'email content'],
-    purposes: ['Transactional email delivery', 'Email deliverability tracking'],
     country: 'France',
-    dpa: { signed: true, effectiveDate: '2023-01-01', url: 'https://www.brevo.com/legal/termsofuse/#data-processing-agreement' },
     retention: { what: 'Email delivery logs', days: 30 },
   },
   {
     slug: 'transloadit',
     name: 'Transloadit',
-    legalName: 'Transloadit Ltd.',
+    legalName: 'Transloadit-II GmbH',
     website: 'https://transloadit.com/',
     servicesProvided: ['File processing', 'image and video encoding'],
-    processingActivities: ['Transforming, validating and encoding uploaded files'],
     categoriesOfPersonalData: ['Uploaded files', 'file metadata'],
-    purposes: ['File transformation and validation', 'Image processing'],
     country: 'Germany',
-    dpa: { signed: true, effectiveDate: '2023-01-01', url: 'https://transloadit.com/legal/dpa/' },
-    optional: true,
   },
   {
     slug: 'gleap',
@@ -101,12 +91,8 @@ const templateSubprocessors: Subprocessor[] = [
     legalName: 'Gleap GmbH',
     website: 'https://gleap.io/',
     servicesProvided: ['Customer support', 'bug reporting'],
-    processingActivities: ['Collecting and storing support messages, feedback and browser context'],
     categoriesOfPersonalData: ['Email addresses', 'support messages', 'browser and page context'],
-    purposes: ['Customer support', 'Bug reporting and feedback'],
     country: 'Austria',
-    dpa: { signed: true, effectiveDate: '2023-01-01', url: 'https://gleap.io/privacy-policy/' },
-    optional: true,
   },
   {
     slug: 'surfconext',
@@ -114,11 +100,8 @@ const templateSubprocessors: Subprocessor[] = [
     legalName: 'SURF B.V.',
     website: 'https://www.surf.nl/en/services/surfconext',
     servicesProvided: ['Sign-in through your institution'],
-    processingActivities: ['Passing the sign-in at your institution on to the Service'],
     categoriesOfPersonalData: ['Names', 'email addresses', 'institution and role there', 'identifiers'],
-    purposes: ['Sign-in through an institution'],
     country: 'Netherlands',
-    optional: true,
   },
 ];
 
@@ -131,6 +114,9 @@ const processorInUse: Partial<Record<string, boolean>> = {
 
 export const subprocessors = [...templateSubprocessors.filter(({ slug }) => processorInUse[slug] !== false), ...appSubprocessors];
 
+/** The listed service that receives monitoring reports, if the app reports anywhere. */
+export const monitoringService = subprocessors.find(({ monitoring }) => monitoring);
+
 /** Personal data the company processes as controller; content an organization controls is left out. */
 const templateDataTypes: SharedDataType[] = [
   {
@@ -139,8 +125,6 @@ const templateDataTypes: SharedDataType[] = [
     purpose: 'Provide your account and memberships, sign you in and send you service emails.',
     legalBasis: 'Contract',
     dataCategories: ['name', 'email address', 'profile', 'sign-in methods', 'preferences', 'organizations and roles'],
-    dataSubjects: ['end users'],
-    storageLocation: 'Primary database (EU)',
   },
   {
     slug: 'auth_sessions',
@@ -148,17 +132,13 @@ const templateDataTypes: SharedDataType[] = [
     purpose: 'Keep you signed in, warn you about new devices and limit abuse.',
     legalBasis: 'Contract and legitimate interest',
     dataCategories: ['device and browser', 'hashed IP address with country and network'],
-    dataSubjects: ['end users'],
-    storageLocation: 'Primary database (EU)',
   },
   {
     slug: 'requests',
     name: 'Requests',
-    purpose: 'Answer your contact messages, waitlist entries and requests for information.',
+    purpose: `Answer your contact messages${appConfig.has.waitlist ? ', waitlist entries' : ''} and requests for information.`,
     legalBasis: 'Legitimate interest',
     dataCategories: ['name', 'email address', 'message'],
-    dataSubjects: ['visitors', 'end users'],
-    storageLocation: 'Primary database (EU)',
   },
   {
     slug: 'activity',
@@ -166,37 +146,20 @@ const templateDataTypes: SharedDataType[] = [
     purpose: 'Sync changes between your devices and notify you.',
     legalBasis: 'Contract',
     dataCategories: ['history of your changes', 'notifications', 'what you have seen'],
-    dataSubjects: ['end users'],
-    storageLocation: 'Primary database (EU)',
-  },
-  {
-    slug: 'usage_days',
-    name: 'Usage days',
-    purpose: 'Count use per day: each request reported to monitoring names the day you were last active before it.',
-    legalBasis: 'Legitimate interest',
-    dataCategories: ['the last two days you were active, in each organization and in the Service, until your account is deleted'],
-    dataSubjects: ['end users'],
-    storageLocation: 'Primary database (EU)',
-    optional: true,
   },
   {
     slug: 'error_data',
     name: 'Monitoring',
-    purpose: 'Find and fix errors and failed requests, and count use per organization.',
+    purpose: 'Find and fix errors, and count use per organization.',
     legalBasis: 'Legitimate interest',
     dataCategories: [
       'errors and log lines',
       'pages visited, clicks and requests',
-      'the site and campaign you came from',
       'days you were last active',
       'browser, language and time zone',
-      'user, organization and workspace ids',
-      'page load ids',
-      'organization and workspace names',
+      'user and organization ids',
+      'organization names',
     ],
-    dataSubjects: ['end users'],
-    storageLocation: 'The monitoring service this app reports to',
-    optional: true,
   },
   {
     slug: 'institution_sign_in',
@@ -210,16 +173,16 @@ const templateDataTypes: SharedDataType[] = [
       'your id and role there, such as student or staff',
       'how and when you signed in there',
     ],
-    dataSubjects: ['end users'],
-    storageLocation: 'Primary database (EU)',
-    optional: true,
   },
 ];
 
-export const sharedDataTypes = [
-  ...templateDataTypes.filter(({ slug }) => slug !== 'institution_sign_in' || isAuthMethodEnabled('sso')),
-  ...appDataTypes,
-];
+/** Keyed by slug; a data type without an entry is always processed. */
+const dataTypeInUse: Partial<Record<string, boolean>> = {
+  error_data: !!monitoringService,
+  institution_sign_in: isAuthMethodEnabled('sso'),
+};
+
+export const sharedDataTypes = [...templateDataTypes.filter(({ slug }) => dataTypeInUse[slug] !== false), ...appDataTypes];
 
 export const retentionRecordLabels: RetentionRecordLabels = {
   'Demo tenants, with everything in them': 'c:retention.demo',

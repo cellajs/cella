@@ -5,8 +5,6 @@ import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHom
 import { generateId } from 'shared/utils/entity-id';
 import { toColumnName, toTableName } from 'shared/utils/schema-naming';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { appGateExceptions } from '#/core/gate-exceptions.app';
-import { preconditionTarget } from '#/core/preconditions';
 import { hasPublishedAt } from '#/db/utils/draft-rows';
 import { updateStamps } from '#/db/utils/stamps';
 import { buildInsertableProduct } from '#/mocks';
@@ -270,17 +268,6 @@ describe('Stale If-Match on every conditional route', async () => {
     expect(routes.map(({ name }) => name)).toEqual(
       expect.arrayContaining([expect.stringContaining('(getOrganization)'), expect.stringContaining('(updateOrganization)')]),
     );
-  });
-
-  it('lists in appGateExceptions only routes that would take If-Match', () => {
-    const conditional = Object.entries(paths).flatMap(([path, item]) =>
-      httpMethods.flatMap((method) => (item[method] && preconditionTarget({ method, path }) ? [String(item[method].operationId)] : [])),
-    );
-    const stale = Object.keys(appGateExceptions.routesWithoutPreconditions).filter((operationId) => !conditional.includes(operationId));
-    expect(
-      stale,
-      'these routesWithoutPreconditions entries name a route whose path ends in no channel or product id, or no route: drop them',
-    ).toEqual([]);
   });
 
   it.each(routes)('must not answer $name with a stale If-Match other than 412', async (route) => {

@@ -168,10 +168,10 @@ async function checkRequiredTablesExist(): Promise<boolean> {
 /** Seed via adminDb (superuser) so RLS does not block the inserts. */
 async function setupTestData() {
   await adminDb.execute(sql`
-    INSERT INTO tenants (id, name, status, created_at, updated_at)
+    INSERT INTO tenants (id, status, created_at, updated_at)
     VALUES
-      (${TEST_TENANT_A}, 'RLS Test Tenant A', 'active', NOW(), NOW()),
-      (${TEST_TENANT_B}, 'RLS Test Tenant B', 'active', NOW(), NOW())
+      (${TEST_TENANT_A}, 'active', NOW(), NOW()),
+      (${TEST_TENANT_B}, 'active', NOW(), NOW())
     ON CONFLICT (id) DO NOTHING
   `);
 
@@ -317,8 +317,8 @@ describe('RLS Security Tests', () => {
         unwrapDrizzle(
           tenantReadById(TEST_TENANT_A, (tx) =>
             tx.execute(sql`
-              INSERT INTO tenants (id, name, status, created_at, updated_at)
-              VALUES ('rls_read_test', 'Read Test', 'active', NOW(), NOW())
+              INSERT INTO tenants (id, status, created_at, updated_at)
+              VALUES ('rls_read_test', 'active', NOW(), NOW())
             `),
           ),
         ),
@@ -863,7 +863,7 @@ const rlsSuiteReady = await (async () => {
       it("refuses a change of a tenant's kind, in either direction", async () => {
         await refused(`UPDATE tenants SET kind = 'test' WHERE id = '${TEST_TENANT_A}'`);
         await refused(`UPDATE tenants SET kind = 'demo', expires_at = now() WHERE id = '${TEST_TENANT_A}'`);
-        await accepted(`UPDATE tenants SET name = name WHERE id = '${TEST_TENANT_A}'`);
+        await accepted(`UPDATE tenants SET status = status WHERE id = '${TEST_TENANT_A}'`);
       });
 
       it('refuses a session moved to another account', async () => {

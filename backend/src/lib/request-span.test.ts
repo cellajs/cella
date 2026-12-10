@@ -5,7 +5,7 @@ import { requestSpanAttributes } from '#/lib/request-span';
 describe('requestSpanAttributes', () => {
   it('names the tenant, the organization, the user, the proof, the browser and the days', () => {
     const attributes = requestSpanAttributes({
-      tenant: { id: 'tenant-1', name: 'Tenant one', kind: 'live' },
+      tenant: { id: 'tenant-1', kind: 'live' },
       organization: { id: 'org-1', name: 'Org', timeZone: 'Europe/Amsterdam' },
       user: { id: 'user-1' },
       proof: { type: 'session' },
@@ -14,7 +14,6 @@ describe('requestSpanAttributes', () => {
     });
     expect(attributes).toEqual({
       'tenant.id': 'tenant-1',
-      'tenant.name': 'Tenant one',
       'tenant.kind': 'live',
       'organization.id': 'org-1',
       'organization.name': 'Org',

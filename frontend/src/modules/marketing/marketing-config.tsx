@@ -9,7 +9,6 @@ import {
   PlugIcon,
   RadioTowerIcon,
   RocketIcon,
-  ScaleIcon,
   ShieldCheckIcon,
   UsersIcon,
   WifiOffIcon,
@@ -102,13 +101,12 @@ export const standardsItems: { id: string; name: string; version?: string }[] = 
 
 // Features page (/features): each item reads `about:features.<id>` and `about:features.<id>.text`.
 
-export type FeatureCategory = 'security' | 'auth' | 'compliance' | 'deploy' | 'performance' | 'data' | 'interop';
+export type FeatureCategory = 'security' | 'auth' | 'deploy' | 'performance' | 'data' | 'interop';
 
 export const featureCategoryIcons = {
   interop: PlugIcon,
   security: ShieldCheckIcon,
   auth: KeyRoundIcon,
-  compliance: ScaleIcon,
   deploy: RocketIcon,
   performance: GaugeIcon,
   data: DatabaseIcon,
@@ -117,13 +115,11 @@ export const featureCategoryIcons = {
 export const featuresPageItems: InfoGridItem<FeatureCategory>[] = [
   // Data modelling
   { id: 'entity_hierarchy', category: 'data' },
-  { id: 'schema_evolution', category: 'data' },
   // Optional built-in product entities (can be removed in apps)
   { id: 'attachment', category: 'data' },
 
   // Interoperability
   { id: 'rest_api', category: 'interop', specs: ['aep.dev', 'RFC 9110', 'RFC 7396', 'RFC 9457'] },
-  { id: 'explicit_routes', category: 'interop' },
   { id: 'openapi_sdk_docs', category: 'interop', specs: ['OpenAPI 3.1'] },
   { id: 'oauth_server', category: 'interop', specs: ['OAuth 2.1', 'PKCE', 'RFC 9728'] },
   { id: 'mcp', category: 'interop', specs: ['MCP'] },
@@ -132,9 +128,9 @@ export const featuresPageItems: InfoGridItem<FeatureCategory>[] = [
   { id: 'notifications', category: 'interop', specs: ['Web Push', 'RFC 8058'] },
 
   // Security & multi-tenancy
+  { id: 'guard_chain', category: 'security' },
   { id: 'tenant_isolation', category: 'security' },
   { id: 'permission_engine', category: 'security' },
-  { id: 'guard_chain', category: 'security' },
   { id: 'secret_redaction', category: 'security' },
   { id: 'rate_limiting', category: 'security', specs: ['RateLimit headers'] },
   { id: 'security_tests', category: 'security' },
@@ -143,18 +139,10 @@ export const featuresPageItems: InfoGridItem<FeatureCategory>[] = [
   { id: 'passwordless', category: 'auth', specs: ['WebAuthn'] },
   { id: 'sso_federation', category: 'auth', specs: ['OpenID Connect'] },
   { id: 'mfa', category: 'auth', specs: ['RFC 6238'] },
-  { id: 'session_management', category: 'auth' },
-
-  // Privacy & compliance
-  { id: 'retention', category: 'compliance' },
-  { id: 'gdpr_legal', category: 'compliance' },
-  { id: 'accessibility', category: 'compliance' },
-  { id: 'audit_trail', category: 'compliance' },
 
   // Upgrades & deployment
   { id: 'cella_cli', category: 'deploy' },
   { id: 'pulumi_iac', category: 'deploy' },
-  { id: 'eu_cloud', category: 'deploy' },
   { id: 'zero_downtime', category: 'deploy' },
   { id: 'pwa', category: 'deploy' },
 

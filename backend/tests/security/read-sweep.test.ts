@@ -3,7 +3,6 @@ import { appConfig, buildPolicyIndex, type ConfigSwitch, hierarchy, isSwitchOn, 
 import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { appGateExceptions } from '#/core/gate-exceptions.app';
 import { getAdminDb } from '#/db/db';
 import { hasPublishedAt } from '#/db/utils/draft-rows';
 import { buildInsertableProduct } from '#/mocks';
@@ -61,12 +60,9 @@ interface Caller {
   unreadable: Target[];
 }
 
-const { routesWithForeignIds: appRoutesWithForeignIds = {} }: { routesWithForeignIds?: Readonly<Record<string, string>> } = appGateExceptions;
-
 /** Operations that may answer an id the caller cannot read, each with the reason it reads no row. */
 const routesWithForeignIds: Record<string, string> = {
   getMcpProtectedResourceMetadata: 'RFC 9728 metadata: it names the resource URL the caller sent and reads no row',
-  ...appRoutesWithForeignIds,
 };
 
 const idKeys: Record<string, string> = appConfig.entityIdColumnKeys;

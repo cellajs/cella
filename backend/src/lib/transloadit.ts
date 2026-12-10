@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { z } from '@hono/zod-openapi';
 import { appConfig, type UploadTemplateId } from 'shared';
-import { uploadTemplates } from 'shared/transloadit-config';
+import { transloaditService, uploadTemplates } from 'shared/transloadit-config';
 import { maxFilesPerUpload, uploadStorage } from 'shared/upload-visibility';
 import { nanoid } from 'shared/utils/nanoid';
 import { env } from '#/env';
@@ -14,7 +14,7 @@ const signedParamsLifetimeMs = 15 * 60 * 1000;
 /** Request-body overhead Transloadit counts against `max_size`, on top of the files themselves. */
 const uploadOverheadBytes = 1024 * 1024;
 
-const assembliesEndpoint = 'https://api2.transloadit.com/assemblies';
+const assembliesEndpoint = `${transloaditService}/assemblies`;
 
 /** A moment in Transloadit's `expires` format, `YYYY/MM/DD HH:mm:ss+00:00`. */
 const transloaditExpiry = (ms: number) =>

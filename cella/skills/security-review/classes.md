@@ -737,7 +737,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `backend/src/db/rls-helpers.ts`: `tenantPolicy`, the one policy of an RLS table, false on a missing or empty `app.tenant_id`, tombstones only with `app.include_deleted`.
   - `backend/src/db/tenant-transaction-opening.ts`: the opening text (BEGIN, transaction-local `set_config`, the write context) and the id alphabet; the API and the relay (`yjs/src/data/db.ts`) open with it.
   - `backend/src/db/tenant-transaction.ts`: `tenantWrite`, `tenantRead` (its `organizationId` option selects among the actor's tenants through `admittedTenantOf`), `tenantReadById`, `tenantWriteById`, `publicTenantRead`. `backend/src/db/create-connection.ts` (`transactionOpenedWith` destroys a failed connection), `backend/src/db/write-transaction.ts`, `backend/src/db/utils/request-organization.ts`.
-  - Classification: `classifyRlsTables` in `backend/scripts/migrations/10-rls.migration.ts` (RLS tables, tenant tables outside RLS and tables without a `tenant_id`, each with its reason) and the app's lists in `backend/src/db/product-tables.app.ts` (`appRlsTables`, `appTenantTablesOutsideRls`, `appTablesWithoutTenant`), asserted by `backend/scripts/db/verify-database.ts`.
+  - Classification: `classifyRlsTables` in `backend/scripts/migrations/10-rls.migration.ts` (RLS tables, tenant tables outside RLS and tables without a `tenant_id`, each with its reason) and the app's lists in `backend/src/db/product-tables.app.ts` (`appRlsTables`, `appTenantTablesOutsideRls`), asserted by `backend/scripts/db/verify-database.ts`.
   - Functions and triggers: the definer lists in `verify-database.ts`; `backend/scripts/migrations/{10-counter-functions,10-fold-search,10-tenant-removal,10-deletion-queue,20-share-lookup,20-product-numbering}.migration.ts`; `backend/src/db/immutability-triggers.ts`, `backend/src/db/membership-rules.ts`.
   - Keys: `backend/src/db/utils/{constraints,organization-foreign-key,channel-relation-columns}.ts` (composite tenant keys, slugs keyed per tenant). `cella/docs/MULTI_TENANCY.md`.
 - **Holds:**
@@ -788,7 +788,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `cella/AGENTS.md`; `cella/docs/PERMISSIONS.md`, `MULTI_TENANCY.md`, `SYNC_ENGINE.md` and `TESTING.md` first, then the rest of `cella/docs/`; `cella/skills/*/SKILL.md`, add-entity first; the JSDoc of the helpers they name.
   - Pairs a newcomer chooses between: `ctx.var.db` and `baseDb` against `getAdminDb` (`backend/src/db/db.ts`); `tenantRead`, `tenantReadById` and `publicTenantRead` (`backend/src/db/tenant-transaction.ts`); `servedColumns` and `servedRow` against a bare select (`backend/src/db/utils/served-columns.ts`); the list reads of `backend/src/permissions/readable-rows.ts` (`listedProductsWhere`, `readableChannelsWhere`) against the grants as SQL (`read-grants.ts`).
   - What refuses an import: the restricted imports and the owner override in `biome.jsonc`.
-  - App files that reach a control: every `*.app.ts` the template reads, `appGateExceptions` in `backend/src/core/gate-exceptions.app.ts`, a module's `crossSiteRequests` (`backend/src/lib/module.ts`).
+  - App files that reach a control: every `*.app.ts` the template reads, a module's `crossSiteRequests` (`backend/src/lib/module.ts`).
   - Biome and `pnpm cella style` (in `@cellajs/cli`): what a textual rule catches.
 - **Holds:**
   - `backend/src/db/db.test.ts`: the owner pool throws inside a request, whatever imported it; Biome refuses its import outside the owner override.

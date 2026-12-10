@@ -29,15 +29,14 @@ describe('tenant responses with stored restrictions that lack a field', async ()
     const admin = await createSystemAdminUser(`tenants-${nanoid(8)}@test.com`);
     const headers = { ...defaultHeaders, Cookie: await createTestSession(admin) };
     const { quotas, rateLimits } = defaultRestrictions();
-    const name = `Stale tenant ${nanoid(8)}`;
-    const [tenant] = await db.insert(tenantsTable).values({ name, restrictions: { quotas, rateLimits } }).returning();
+    const [tenant] = await db.insert(tenantsTable).values({ restrictions: { quotas, rateLimits } }).returning();
     return { tenant, headers };
   };
 
   it('lists a tenant with the default for a missing restriction', async () => {
     const { tenant, headers } = await staleTenant();
 
-    const { data, error, response } = await call(listTenants, { query: { q: tenant.name }, headers });
+    const { data, error, response } = await call(listTenants, { query: { q: tenant.id }, headers });
 
     // The SDK validates the response like the frontend: a missing field fails the whole list.
     expect(error).toBeUndefined();
@@ -51,12 +50,12 @@ describe('tenant responses with stored restrictions that lack a field', async ()
     const { tenant, headers } = await staleTenant();
     const quotas = { ...defaultRestrictions().quotas, organization: 7 };
 
-    const renamed = await call(updateTenant, { path: { tenantId: tenant.id }, body: { name: 'Renamed' }, headers });
+    const restated = await call(updateTenant, { path: { tenantId: tenant.id }, body: { status: 'active' }, headers });
     const requoted = await call(updateTenant, { path: { tenantId: tenant.id }, body: { restrictions: { quotas } }, headers });
 
-    expect(renamed.error).toBeUndefined();
+    expect(restated.error).toBeUndefined();
     expect(requoted.error).toBeUndefined();
-    expect((renamed.data as { restrictions: Restrictions }).restrictions).toEqual(defaultRestrictions());
+    expect((restated.data as { restrictions: Restrictions }).restrictions).toEqual(defaultRestrictions());
     expect((requoted.data as { restrictions: Restrictions }).restrictions).toEqual({ ...defaultRestrictions(), quotas });
     // The update merges onto the stored restrictions: a field the row lacks stays decided by the config.
     const [stored] = await db.select().from(tenantsTable).where(eq(tenantsTable.id, tenant.id));
@@ -75,10 +74,9 @@ describe('tenant responses with the organization the tenant holds', async () => 
   it('lists and updates a tenant together with its organization', async () => {
     const headers = await adminHeaders();
     const organization = await createTestOrganization();
-    const name = `Held tenant ${nanoid(8)}`;
 
-    const updated = await call(updateTenant, { path: { tenantId: organization.tenantId }, body: { name }, headers });
-    const listed = await call(listTenants, { query: { q: name }, headers });
+    const updated = await call(updateTenant, { path: { tenantId: organization.tenantId }, body: { status: 'active' }, headers });
+    const listed = await call(listTenants, { query: { q: organization.tenantId }, headers });
 
     const expected = {
       id: organization.id,
@@ -96,9 +94,9 @@ describe('tenant responses with the organization the tenant holds', async () => 
   it('answers a self-created tenant without an organization', async () => {
     const headers = await adminHeaders();
 
-    const created = await call(createTenant, { body: { name: `Own tenant ${nanoid(8)}` }, headers });
+    const created = await call(createTenant, { headers });
     // A retry reuses the orphan tenant.
-    const retried = await call(createTenant, { body: { name: `Own tenant ${nanoid(8)}` }, headers });
+    const retried = await call(createTenant, { headers });
 
     expect(created.error).toBeUndefined();
     expect((created.data as Tenant).organization).toBeNull();
@@ -119,7 +117,7 @@ describe('restrictions of a new tenant', async () => {
       const user = await createTestUser(`new-tenant-${nanoid(8)}@test.com`);
       const headers = { ...defaultHeaders, Cookie: await createTestSession(user) };
 
-      const created = await call(createTenant, { body: { name: `New tenant ${nanoid(8)}` }, headers });
+      const created = await call(createTenant, { headers });
 
       expect(created.error).toBeUndefined();
       const { restrictions } = created.data as Tenant;
@@ -132,9 +130,8 @@ describe('restrictions of a new tenant', async () => {
     const admin = await createSystemAdminUser(`tenants-${nanoid(8)}@test.com`);
     const headers = { ...defaultHeaders, Cookie: await createTestSession(admin) };
     const { tenantId } = await createTestOrganization();
-    const name = `Requoted tenant ${nanoid(8)}`;
 
-    const updated = await call(updateTenant, { path: { tenantId }, body: { name, restrictions: { quotas: { apiKey: 9 } } }, headers });
+    const updated = await call(updateTenant, { path: { tenantId }, body: { restrictions: { quotas: { apiKey: 9 } } }, headers });
 
     expect(updated.error).toBeUndefined();
     const [stored] = await db.select({ restrictions: tenantsTable.restrictions }).from(tenantsTable).where(eq(tenantsTable.id, tenantId));
@@ -147,7 +144,7 @@ describe('restrictions of a new tenant', async () => {
         quotas: { ...quotas, serviceAccount: 7 },
       }),
     );
-    const listed = await call(listTenants, { query: { q: name }, headers });
+    const listed = await call(listTenants, { query: { q: tenantId }, headers });
 
     const [{ restrictions }] = (listed.data as { results: Tenant[] }).results;
     expect(restrictions.quotas).toMatchObject({ apiKey: 9, serviceAccount: 7 });
@@ -171,16 +168,16 @@ describe('self-service tenants per user', async () => {
     };
 
     // A parallel burst takes the count one request at a time: the first creates a tenant, the rest reuse it.
-    const burst = await Promise.all(Array.from({ length: 5 }, (_, n) => call(createTenant, { body: { name: `Burst ${n}` }, headers })));
+    const burst = await Promise.all(Array.from({ length: 5 }, () => call(createTenant, { headers })));
     expect(burst.map(({ response }) => response.status)).toEqual([201, 201, 201, 201, 201]);
     expect(new Set(burst.map(({ data }) => (data as Tenant).id)).size).toBe(1);
     await createOrganization((burst[0].data as Tenant).id);
 
-    const second = await call(createTenant, { body: { name: 'Second' }, headers });
+    const second = await call(createTenant, { headers });
     expect(second.response.status).toBe(201);
     await createOrganization((second.data as Tenant).id);
 
-    await expectRefusal(await call(createTenant, { body: { name: 'Past the cap' }, headers }), 403, 'restrict_by_app');
+    await expectRefusal(await call(createTenant, { headers }), 403, 'restrict_by_app');
     expect(await createdByUser()).toHaveLength(cap);
   });
 });

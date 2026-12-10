@@ -35,7 +35,7 @@ RLS guards the tables that hold a tenant's content. The RLS migration enables it
 
 Any other table with a `tenant_id` column stays outside RLS by name, on a list that gives each one's reason. The release verify refuses a tenant table on neither list, and your app names each of its own with its reason in `appTenantTablesOutsideRls` of `backend/src/db/product-tables.app.ts`.
 
-A table with an `organization_id`, or a foreign key to a table with a `tenant_id`, carries a `tenant_id` of its own. The release verify refuses one without it, unless a list names it with its reason, such as a user's sign-in that spans tenants. Your app names each of its own with its reason in `appTablesWithoutTenant`.
+A table with an `organization_id`, or a foreign key to a table with a `tenant_id`, carries a `tenant_id` of its own. The release verify refuses one without it. Only a few template tables go without, each named with its reason, such as a user's sign-in that spans tenants; an app table never does.
 
 Every product row has a tenant and a channel it sits directly in: the hierarchy refuses a product without a channel parent.
 

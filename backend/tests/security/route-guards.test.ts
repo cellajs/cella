@@ -4,7 +4,6 @@ import { type AccessScope, accessScopes, type ConfigSwitch, isSwitchOn } from 's
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Env } from '#/core/context';
-import { appGateExceptions } from '#/core/gate-exceptions.app';
 import { adminRole, defaultHeaders } from '../fixtures';
 import { createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, expectRefusal } from '../helpers';
 import { bearerHeaders, serviceAccountWithKey } from '../oauth-helpers';
@@ -66,7 +65,6 @@ const routesWithoutLimiter: Record<string, string> = {
   markNotificationsRead: "one update of at most 200 of the caller's own rows, idempotent",
   updateNotificationPreferences: "one row of the caller's own",
   removePushSubscription: "deletes the caller's own row only",
-  ...appGateExceptions.routesWithoutLimiter,
 };
 
 /** A route whose config switch is off is refused before any guard runs (`x-enabled-by`). */
@@ -182,7 +180,7 @@ describe('Route guards', async () => {
     for (const operation of unlimited) {
       expect(
         routesWithoutLimiter[operation.operationId],
-        `${nameOf(operation)} takes requests without a limiter: give it xRateLimiter, or name what bounds its cost in appGateExceptions.routesWithoutLimiter`,
+        `${nameOf(operation)} takes requests without a limiter: give it xRateLimiter, or name what bounds its cost in routesWithoutLimiter of backend/tests/security/route-guards.test.ts`,
       ).toBeDefined();
     }
     const stale = Object.keys(routesWithoutLimiter).filter((operationId) => !unlimited.some((operation) => operation.operationId === operationId));

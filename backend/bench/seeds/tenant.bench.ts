@@ -4,12 +4,12 @@ import type { MergePatch } from '#/utils/merge-patch';
 import { TENANT_ID } from './ids';
 
 /** Lifts the attachment cap, which the seeded attachments exceed, and sets a points budget no scenario spends. */
-export async function upsertBenchTenant(pool: BenchPool, id: string, name: string, now: string): Promise<void> {
+export async function upsertBenchTenant(pool: BenchPool, id: string, now: string): Promise<void> {
   const patch = { quotas: { attachment: 'unlimited' }, rateLimits: { apiPointsPerHour: 10_000_000 } } satisfies MergePatch<Restrictions>;
   const restrictions = JSON.stringify(patch);
   await pool.query(
-    'INSERT INTO tenants (id, name, restrictions, created_at) VALUES ($1, $2, $3::jsonb, $4) ON CONFLICT (id) DO UPDATE SET restrictions = $3::jsonb',
-    [id, name, restrictions, now],
+    'INSERT INTO tenants (id, restrictions, created_at) VALUES ($1, $2::jsonb, $3) ON CONFLICT (id) DO UPDATE SET restrictions = $2::jsonb',
+    [id, restrictions, now],
   );
 }
 
@@ -21,7 +21,7 @@ export default [
     cleanup: async ({ client }) => {
       await client.query('DELETE FROM tenants WHERE id = $1', [TENANT_ID]);
     },
-    seed: ({ now, pool }) => upsertBenchTenant(pool, TENANT_ID, 'Load Test Tenant', now),
+    seed: ({ now, pool }) => upsertBenchTenant(pool, TENANT_ID, now),
   },
   {
     kind: 'custom',

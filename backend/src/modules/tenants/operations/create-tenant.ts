@@ -7,16 +7,14 @@ import { insertTenant } from '#/modules/tenants/tenants-queries';
 import { log } from '#/utils/logger';
 
 /** Creates a self-serve `live` tenant. */
-export async function createTenant(
-  ctx: DbContext,
-  { name, createdBy, userEmail }: { name: string; createdBy: string; userEmail: string },
-): Promise<TenantModel> {
-  const tenant = await insertTenant(ctx, { values: { name, createdBy, kind: 'live', restrictions: kindRestrictionsPatch('live') } });
+export async function createTenant(ctx: DbContext, { createdBy, userEmail }: { createdBy: string; userEmail: string }): Promise<TenantModel> {
+  const tenant = await insertTenant(ctx, { values: { createdBy, kind: 'live', restrictions: kindRestrictionsPatch('live') } });
 
-  log.info('Tenant created', { tenantId: tenant.id, name, createdBy });
+  log.info('Tenant created', { tenantId: tenant.id, createdBy });
 
   // Any signed-in user creates tenants, so the operator email is throttled per creator.
-  if (appConfig.tenantKinds[tenant.kind].operatorEmails) await sendSecurityInboxEmail('tenant-created', { tenantName: name, userEmail }, createdBy);
+  if (appConfig.tenantKinds[tenant.kind].operatorEmails)
+    await sendSecurityInboxEmail('tenant-created', { tenantId: tenant.id, userEmail }, createdBy);
 
   return tenant;
 }

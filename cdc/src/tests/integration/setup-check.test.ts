@@ -67,9 +67,9 @@ describe.skipIf(!ready)('Replication setup check (integration)', () => {
 
   it('must not accept a row filter on a table CDC reads whole: the changes it filters out would never arrive', async () => {
     await cdcDb.execute(sql.raw(`ALTER PUBLICATION ${cdcPublicationName} DROP TABLE tenants`));
-    await cdcDb.execute(sql.raw(`ALTER PUBLICATION ${cdcPublicationName} ADD TABLE tenants WHERE (name IS NOT NULL)`));
+    await cdcDb.execute(sql.raw(`ALTER PUBLICATION ${cdcPublicationName} ADD TABLE tenants WHERE (kind IS NOT NULL)`));
 
-    expect(await checkReplicationSetup()).toEqual([expect.stringContaining('another row filter on: tenants ((name IS NOT NULL), expected none)')]);
+    expect(await checkReplicationSetup()).toEqual([expect.stringContaining('another row filter on: tenants ((kind IS NOT NULL), expected none)')]);
   });
 
   it('reports a published table CDC does not track', async () => {
@@ -169,7 +169,7 @@ describe.skipIf(!ready)("CDC's database sessions (integration)", () => {
     // The client emits an error event when Postgres ends this session, which this test expects.
     if ('idleCount' in hanging.$client) hanging.$client.on('connect', (client) => client.on('error', () => {}));
     const tenantId = nanoidTenant();
-    await cdcDb.execute(sql`INSERT INTO tenants (id, name) VALUES (${tenantId}, 'lock-probe')`);
+    await cdcDb.execute(sql`INSERT INTO tenants (id) VALUES (${tenantId})`);
 
     try {
       // A CDC process cut off in the middle of a flush: the lock is taken, and no statement follows.
@@ -181,7 +181,7 @@ describe.skipIf(!ready)("CDC's database sessions (integration)", () => {
       await expect(held).rejects.toThrow();
 
       // The API's edit of that row goes through: nothing holds it any more.
-      const edit = await cdcDb.execute<never>(sql`UPDATE tenants SET name = 'edited' WHERE id = ${tenantId}`);
+      const edit = await cdcDb.execute<never>(sql`UPDATE tenants SET status = 'suspended' WHERE id = ${tenantId}`);
       expect(edit.rowCount).toBe(1);
     } finally {
       await cdcDb.execute(sql`DELETE FROM activities WHERE subject_id = ${tenantId}`);

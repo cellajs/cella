@@ -717,7 +717,6 @@ export const zApiKey = z.object({
  */
 export const zTenant = z.object({
   id: z.string().max(24),
-  name: z.string().max(255),
   kind: z.enum(['live', 'test', 'demo']),
   status: z.enum(['active', 'suspended', 'deleted']),
   statusChangedAt: z.string(),
@@ -3663,7 +3662,10 @@ export const zListTenantsQuery = z.object({
   maxPageSize: z.int().gte(0).optional(),
   skip: z.int().gte(0).optional().default(0),
   q: z.string().max(255).optional(),
-  orderBy: z.enum(['createdAt', 'createdAt asc', 'createdAt desc', 'name', 'name asc', 'name desc']).optional().default('createdAt desc'),
+  orderBy: z
+    .enum(['createdAt', 'createdAt asc', 'createdAt desc', 'organization', 'organization asc', 'organization desc'])
+    .optional()
+    .default('createdAt desc'),
   status: z.enum(['active', 'suspended', 'deleted']).optional(),
   kind: z.string().max(2048).optional(),
 });
@@ -3678,26 +3680,12 @@ export const zListTenantsResponse = z.object({
   positionLost: z.literal(true).optional(),
 });
 
-export const zCreateTenantBody = z.object({
-  name: z
-    .string()
-    .min(1)
-    .max(255)
-    .regex(/^[^\x00-\x1F\x7F-\x9F<>]+$/),
-});
-
 /**
  * Created tenant
  */
 export const zCreateTenantResponse = zTenant;
 
 export const zUpdateTenantBody = z.object({
-  name: z
-    .string()
-    .min(1)
-    .max(255)
-    .regex(/^[^\x00-\x1F\x7F-\x9F<>]+$/)
-    .optional(),
   status: z.enum(['active', 'suspended', 'deleted']).optional(),
   authMethods: z
     .array(z.enum(['github', 'google', 'microsoft', 'passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext']))

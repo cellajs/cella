@@ -8,28 +8,34 @@ import { oauthClientsTable } from '#/modules/oauth-server/oauth-clients-db';
 import { oidcPayloadsTable } from '#/modules/oauth-server/oidc-payloads-db';
 import type { ResourceRef } from '#/modules/oauth-server/resources';
 import { organizationsTable } from '#/modules/organization/organization-db';
-import { tenantsTable } from '#/modules/tenants/tenants-db';
 
 /**
- * Names a consent page shows: the tenant's, and for an MCP endpoint the organization's when the user is a member of it.
+ * The organization a consent page names: for the tenant's API its organization, for an MCP endpoint the organization
+ * the resource names when it is the tenant's and the user is a member of it.
  * The caller has checked that the user is a member of the tenant.
+ * @returns The organization's name, or null when the resource names none of the tenant's.
  */
-export async function findConsentTargetNames(
+export async function findConsentOrganizationName(
   ctx: DbContext,
   { userId, resource }: { userId: string; resource: ResourceRef },
-): Promise<{ tenant: string | null; organization: string | null }> {
-  const [tenant] = await ctx.var.db.select({ name: tenantsTable.name }).from(tenantsTable).where(eq(tenantsTable.id, resource.tenantId)).limit(1);
-  // The resource grammar accepts any path segment as the organization id; only a uuid names an organization.
-  if (resource.type !== 'mcp' || !isUuid(resource.organizationId)) {
-    return { tenant: tenant?.name ?? null, organization: null };
+): Promise<string | null> {
+  if (resource.type === 'api') {
+    const rows = await ctx.var.db
+      .select({ name: organizationsTable.name })
+      .from(organizationsTable)
+      .where(eq(organizationsTable.tenantId, resource.tenantId))
+      .limit(1);
+    return rows.at(0)?.name ?? null;
   }
-  const [organization] = await ctx.var.db
+  // The resource grammar accepts any path segment as the organization id; only a uuid names an organization.
+  if (!isUuid(resource.organizationId)) return null;
+  const rows = await ctx.var.db
     .select({ name: organizationsTable.name })
     .from(organizationsTable)
     .innerJoin(membershipsTable, and(eq(membershipsTable.organizationId, organizationsTable.id), eq(membershipsTable.userId, userId)))
     .where(and(eq(organizationsTable.id, resource.organizationId), eq(organizationsTable.tenantId, resource.tenantId)))
     .limit(1);
-  return { tenant: tenant?.name ?? null, organization: organization?.name ?? null };
+  return rows.at(0)?.name ?? null;
 }
 
 /** A user's grants, oldest first, each with its client's name; null for a client that is not registered. */

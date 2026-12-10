@@ -22,7 +22,6 @@ import { searchFilter } from '#/utils/sql';
 /** Tenant columns a response carries. */
 const tenantColumns = pick(tenantsTable, [
   'id',
-  'name',
   'kind',
   'status',
   'statusChangedAt',
@@ -35,7 +34,7 @@ const tenantColumns = pick(tenantsTable, [
   'updatedBy',
 ]);
 
-const tenantOrderColumns = pick(tenantsTable, ['name', 'createdAt']);
+const tenantOrderColumns = { organization: organizationsTable.name, createdAt: tenantsTable.createdAt };
 
 /** Tenant rows joined with the organization each holds (organizations.tenant_id is unique). */
 const selectTenants = (ctx: DbContext) =>
@@ -64,7 +63,7 @@ export const tenantKindWhere = (tenantId: AnyPgColumn, kinds: TenantKind[]): SQL
     : sql`EXISTS (SELECT 1 FROM ${tenantsTable} WHERE ${tenantsTable.id} = ${tenantId} AND ${inArray(tenantsTable.kind, kinds)})`;
 
 interface FindTenantsPageOpts extends Pick<z.infer<typeof tenantListQuerySchema>['orderBy'], 'sort' | 'order'> {
-  /** Searches the name. */
+  /** Searches the organization's name and the tenant id. */
   q?: string;
   status?: TenantModel['status'];
   kinds: TenantKind[];
@@ -74,7 +73,11 @@ interface FindTenantsPageOpts extends Pick<z.infer<typeof tenantListQuerySchema>
 
 /** A page of tenants of `kinds`, each with its organization, and the total. */
 export const findTenantsPage = async (ctx: DbContext, { q, status, kinds, sort, order, limit, offset }: FindTenantsPageOpts) => {
-  const filter = and(searchFilter([tenantsTable.name], q), status ? eq(tenantsTable.status, status) : undefined, inArray(tenantsTable.kind, kinds));
+  const filter = and(
+    searchFilter([organizationsTable.name, tenantsTable.id], q),
+    status ? eq(tenantsTable.status, status) : undefined,
+    inArray(tenantsTable.kind, kinds),
+  );
 
   const orderBy = getOrderColumns({ sort, order, columns: tenantOrderColumns, tieBreaker: tenantsTable.id });
 
@@ -85,7 +88,12 @@ export const findTenantsPage = async (ctx: DbContext, { q, status, kinds, sort, 
     .offset(offset)
     .then((rows) => rows.map(toTenant));
 
-  return resolveListTotal(itemsQuery, exactTotal(ctx.var.db.select({ total: count() }).from(tenantsTable).where(filter)));
+  const totalQuery = ctx.var.db
+    .select({ total: count() })
+    .from(tenantsTable)
+    .leftJoin(organizationsTable, eq(organizationsTable.tenantId, tenantsTable.id))
+    .where(filter);
+  return resolveListTotal(itemsQuery, exactTotal(totalQuery));
 };
 
 interface FindTenantOpts {
@@ -204,11 +212,12 @@ interface DueTenantsOpts {
 const dueForRemoval = ({ deletedBefore, now }: DueTenantsOpts) =>
   or(and(eq(tenantsTable.status, 'deleted'), lt(tenantsTable.statusChangedAt, deletedBefore)), lt(tenantsTable.expiresAt, now));
 
-/** Tenants deleted before `deletedBefore` or expired before `now`. */
+/** Tenants deleted before `deletedBefore` or expired before `now`, each with its organization's name or null for none. */
 export const findDueTenants = async (ctx: DbContext, opts: DueTenantsOpts) =>
   ctx.var.db
-    .select(pick(tenantsTable, ['id', 'name', 'kind', 'status', 'statusChangedAt', 'expiresAt']))
+    .select({ ...pick(tenantsTable, ['id', 'kind', 'status', 'statusChangedAt', 'expiresAt']), organizationName: organizationsTable.name })
     .from(tenantsTable)
+    .leftJoin(organizationsTable, eq(organizationsTable.tenantId, tenantsTable.id))
     .where(dueForRemoval(opts));
 
 /**

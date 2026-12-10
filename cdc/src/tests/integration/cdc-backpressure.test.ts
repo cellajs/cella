@@ -101,11 +101,11 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
   }
 
   /** Inserts a tracked `tenant` row, which gives one activity and one message. */
-  async function insertTenant(name: string): Promise<string> {
+  async function insertTenant(): Promise<string> {
     // The `id` default is in the Drizzle schema, not in the database.
     const id = nanoidTenant();
     tenantIds.push(id);
-    await cdcDb.execute(sql`INSERT INTO tenants (id, name) VALUES (${id}, ${name})`);
+    await cdcDb.execute(sql`INSERT INTO tenants (id) VALUES (${id})`);
     return id;
   }
 
@@ -136,7 +136,7 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
     await startStubWs();
 
     // The loop rebuilds empty counters on a database with a history: the books start from what the tables hold.
-    await cdcDb.execute(sql`INSERT INTO tenants (id, name) VALUES (${organizationTenantId}, ${`bp-org-${organizationTenantId}`})`);
+    await cdcDb.execute(sql`INSERT INTO tenants (id) VALUES (${organizationTenantId})`);
     await cdcDb
       .insert(organizationsTable)
       .values({ ...mockOrganization(), id: organizationId, tenantId: organizationTenantId, slug: `bp-${organizationTenantId}`, createdBy: null });
@@ -167,7 +167,7 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
 
   it('delivers a tracked change downstream and advances the slot', async () => {
     const before = received.length;
-    const id = await insertTenant(`bp-happy-${Date.now()}`);
+    const id = await insertTenant();
 
     await waitFor(() => delivered(id), 15_000, 'activity delivered to WS');
     expect(received.length).toBeGreaterThan(before);
@@ -185,12 +185,12 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
   }, 30_000);
 
   it('moves the slot past a source transaction whose rows CDC drops entirely, with nothing else written', async () => {
-    const id = await insertTenant(`bp-dropped-${Date.now()}`);
+    const id = await insertTenant();
     await waitFor(() => delivered(id), 15_000, 'the tenant recorded');
     const messages = received.length;
 
     // Postgres writes a no-op update to the WAL and the parser drops it: no flush acknowledges its transaction.
-    await cdcDb.execute(sql`UPDATE tenants SET name = name WHERE id = ${id}`);
+    await cdcDb.execute(sql`UPDATE tenants SET status = status WHERE id = ${id}`);
     const { target } = (await cdcDb.execute<{ target: string }>(sql`SELECT pg_current_wal_flush_lsn()::text AS target`)).rows[0];
 
     // The idle acknowledgement of the keepalive position moves the slot within seconds, with no other change.
@@ -228,7 +228,7 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
 
     const lagBefore = await slotLagBytes();
 
-    for (let i = 0; i < 200; i++) burstIds.push(await insertTenant(`bp-down-${i}-${Date.now()}`));
+    for (let i = 0; i < 200; i++) burstIds.push(await insertTenant());
 
     // Long enough for a CDC process that still recorded to have recorded the burst.
     await new Promise((resolve) => setTimeout(resolve, 1500));
@@ -253,7 +253,7 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
 
     await waitFor(async () => (await slotLagBytes()) < 65_536, 30_000, 'backlog acknowledged after reconnect');
 
-    const id = await insertTenant(`bp-resume-${Date.now()}`);
+    const id = await insertTenant();
     await waitFor(() => delivered(id), 30_000, 'delivery goes on after reconnect');
   }, 120_000);
 
@@ -261,7 +261,7 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
     received = [];
     const before = await counts();
     const subscription = replicationState.client;
-    const tenant = { id: nanoidTenant(), name: `bp-again-${Date.now()}` };
+    const tenant = { id: nanoidTenant() };
     tenantIds.push(tenant.id);
     const attachments = [attachmentRow(), attachmentRow(), attachmentRow()];
 
@@ -276,7 +276,7 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
 
     // One source transaction makes one flush: the tenant goes to the API alone and first, the attachments after it.
     await cdcDb.transaction(async (tx) => {
-      await tx.execute(sql`INSERT INTO tenants (id, name) VALUES (${tenant.id}, ${tenant.name})`);
+      await tx.execute(sql`INSERT INTO tenants (id) VALUES (${tenant.id})`);
       await tx.insert(attachmentsTable).values(attachments);
     });
 

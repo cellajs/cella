@@ -10,7 +10,7 @@ import { t } from 'i18next';
 // biome-ignore lint/style/noRestrictedImports: runtime token fetcher inside Uppy assembly callback; not eligible for a React Query hook.
 import { getUploadToken, type UploadToken } from 'sdk';
 import { appConfig, type UploadTemplateId } from 'shared';
-import { uploadTemplates } from 'shared/transloadit-config';
+import { transloaditService, uploadTemplates } from 'shared/transloadit-config';
 import { uploadStorage } from 'shared/upload-visibility';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
@@ -90,7 +90,12 @@ export const createUppy = async (uppyOptions: CustomUppyOptions, tokenQuery: Upl
 
   if (hasCloudUpload) {
     // The token above only tells whether cloud upload is on: the dialog may stay open past the token's expiry.
-    uppy.use(Transloadit, { waitForEncoding: true, alwaysRunAssembly: true, assemblyOptions: () => freshAssemblyOptions(tokenQuery) });
+    uppy.use(Transloadit, {
+      service: transloaditService,
+      waitForEncoding: true,
+      alwaysRunAssembly: true,
+      assemblyOptions: () => freshAssemblyOptions(tokenQuery),
+    });
 
     uppy.on('transloadit:complete', async (assembly) => {
       // Skip offline assemblies (already marked correctly)

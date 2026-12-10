@@ -276,7 +276,7 @@ export const config = {
   apiVersion: 'v1',
   // Session cookies use the host-locked __Host- prefix; changing this version invalidates them.
   cookieVersion: 'v3',
-  clientCacheVersion: 69,
+  clientCacheVersion: 70,
 
   // Authentication
 
@@ -459,7 +459,6 @@ export const config = {
       coordinates: { lat: 51.92760809717153, lng: 4.47421039909924 },
     },
     registration: 'Chamber of Commerce (KvK): 578 25 920',
-    vatNumber: 'NL001234567B01',
     scheduleCallUrl: 'https://cal.com/flip-van-haaren',
     socialUrl: 'https://bsky.app/profile/flipvh.bsky.social',
     chatUrl: 'https://matrix.to/#/!fvwljIbZIqzhNvjKvk:matrix.org',

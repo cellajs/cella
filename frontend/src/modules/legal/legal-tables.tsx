@@ -1,6 +1,7 @@
-import { ChevronDownIcon, CornerDownRightIcon } from 'lucide-react';
+import { ChevronDownIcon } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
+import { appConfig } from 'shared';
 import type { RetentionAnchor, RetentionRecord } from 'shared/retention-schedule';
 import { cleanupWaitHours, copyDays, entitiesOfKind, recordOfPeriod, retentionAnchorLabels, retentionRecords } from '~/lib/retention-schedule';
 import { retentionRecordLabels, retentionRows, sharedDataTypes, subprocessors } from '~/modules/legal/legal-config';
@@ -16,11 +17,11 @@ interface LegalFieldCellProps extends ComponentProps<typeof TableCell> {
 /** Labels itself on a phone, where the header row is hidden. Tables set roles: `display: block` can strip them. */
 function LegalFieldCell({ label, className, children, ...props }: LegalFieldCellProps) {
   return (
-    <TableCell role="cell" className={cn('whitespace-normal max-sm:mt-1 max-sm:block max-sm:p-0', className)} {...props}>
-      <span className="group-label mr-0.5 sm:hidden">
-        <CornerDownRightIcon className="mr-1 inline size-3.5 align-[-0.125em]" />
-        {label}
-      </span>{' '}
+    <TableCell role="cell" className={cn('whitespace-normal max-sm:mt-2 max-sm:block max-sm:p-0', className)} {...props}>
+      <span className="group-label sm:hidden">{label}</span>
+      <span aria-hidden="true" className="text-faint-foreground mx-1.5 sm:hidden">
+        ·
+      </span>
       {children}
     </TableCell>
   );
@@ -30,7 +31,7 @@ export function Subprocessors() {
   const { t } = useTranslation();
 
   return (
-    <Table title="Subprocessors" role="table" className="mt-2 max-sm:block">
+    <Table aria-label="Subprocessors" role="table" className="mt-2 max-sm:block">
       <TableHeader role="rowgroup" className="max-sm:sr-only">
         <TableRow role="row">
           <TableHead role="columnheader">Company</TableHead>
@@ -41,10 +42,10 @@ export function Subprocessors() {
       </TableHeader>
       <TableBody role="rowgroup" className="max-sm:block">
         {subprocessors.map(({ slug, name, legalName, website, country, servicesProvided, categoriesOfPersonalData, retention }) => (
-          <TableRow key={slug} role="row" className="max-sm:flex max-sm:flex-wrap max-sm:justify-between max-sm:gap-x-3 max-sm:py-3.5">
+          <TableRow key={slug} role="row" className="max-sm:flex max-sm:flex-wrap max-sm:justify-between max-sm:gap-x-3 max-sm:py-5">
             <TableCell role="cell" className="max-sm:p-0">
               <a href={website} target="_blank" rel="noreferrer">
-                {legalName.includes(name) ? legalName : `${name} (${legalName})`}
+                {legalName === appConfig.company.name ? `${name} (our own service)` : legalName.includes(name) ? legalName : `${name} (${legalName})`}
               </a>
             </TableCell>
             <TableCell role="cell" className="max-sm:text-muted-foreground whitespace-normal max-sm:p-0">
@@ -70,7 +71,7 @@ export function Subprocessors() {
 
 export function ProcessedDataTypes() {
   return (
-    <Table title="Processed data" role="table" className="mt-2 max-sm:block">
+    <Table aria-label="Processed data" role="table" className="mt-2 max-sm:block">
       <TableHeader role="rowgroup" className="max-sm:sr-only">
         <TableRow role="row">
           <TableHead role="columnheader">Data</TableHead>
@@ -80,11 +81,11 @@ export function ProcessedDataTypes() {
       </TableHeader>
       <TableBody role="rowgroup" className="max-sm:block">
         {sharedDataTypes.map((type) => (
-          <TableRow key={type.slug} role="row" className="max-sm:block max-sm:py-3.5">
+          <TableRow key={type.slug} role="row" className="max-sm:block max-sm:py-5">
             <TableCell role="cell" className="whitespace-normal max-sm:block max-sm:p-0">
-              <strong>{type.name}</strong>
+              <strong className="text-foreground max-sm:text-base">{type.name}</strong>
               <br />
-              <span className="text-muted-foreground">{type.dataCategories.join(', ')}</span>
+              <span className="text-foreground-soft">{type.dataCategories.join(', ')}</span>
             </TableCell>
             <LegalFieldCell label="Purpose">{type.purpose}</LegalFieldCell>
             <LegalFieldCell label="Legal basis" className="first-letter:uppercase">
@@ -137,6 +138,20 @@ export function RetentionSummary() {
         <li>
           <Trans t={t} i18nKey="c:retention.summary_requests" count={requests.days} components={subject} />
         </li>
+      )}
+      {subprocessors.map(
+        ({ slug, name, retention }) =>
+          retention && (
+            <li key={slug}>
+              <Trans
+                t={t}
+                i18nKey="c:retention.summary_processor"
+                values={{ what: retention.what, name }}
+                count={retention.days}
+                components={subject}
+              />
+            </li>
+          ),
       )}
       <li>
         <Trans t={t} i18nKey="c:retention.summary_backups" count={copyDays} components={subject} />

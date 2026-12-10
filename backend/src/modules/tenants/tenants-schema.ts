@@ -6,7 +6,7 @@ import { authMethodsEnum } from '#/modules/auth/core';
 import { quotaKeys } from '#/modules/tenants/tenant-restrictions';
 import { tenantStatusValues, tenantsTable } from '#/modules/tenants/tenants-db';
 import { mockTenantResponse } from '#/modules/tenants/tenants-mocks';
-import { csvQuerySchema, listQuerySchema, minimalBaseSchema, orderByQuerySchema, validNameSchema } from '#/schemas';
+import { csvQuerySchema, listQuerySchema, minimalBaseSchema, orderByQuerySchema } from '#/schemas';
 import { auditShape } from '#/schemas/entity-base';
 import { mergePatchSchema } from '#/schemas/merge-patch-schema';
 
@@ -56,10 +56,7 @@ export const tenantSchema = z
     'x-tags': schemaTags('data', 'tenants', 'cella'),
   });
 
-export const selfCreateTenantBodySchema = createInsertSchema(tenantsTable, { name: validNameSchema }).pick({ name: true });
-
 export const updateTenantBodySchema = createInsertSchema(tenantsTable, {
-  name: validNameSchema,
   status: tenantStatusSchema,
   authMethods: z.array(z.enum(authMethodsEnum)).max(authMethodsEnum.length),
   expiresAt: z
@@ -71,7 +68,7 @@ export const updateTenantBodySchema = createInsertSchema(tenantsTable, {
     .nullable()
     .describe('When the tenant goes with everything in it, or `null` for no end; a demo keeps one.'),
 })
-  .pick({ name: true, status: true, authMethods: true, expiresAt: true })
+  .pick({ status: true, authMethods: true, expiresAt: true })
   .partial()
   .extend({
     restrictions: mergePatchSchema(restrictionsSchema)
@@ -87,7 +84,7 @@ const tenantKindsQuerySchema = csvQuerySchema(tenantKindSchema, tenantKindValues
 );
 
 export const tenantListQuerySchema = listQuerySchema.extend({
-  orderBy: orderByQuerySchema(['createdAt', 'name'], 'createdAt desc'),
+  orderBy: orderByQuerySchema(['createdAt', 'organization'], 'createdAt desc'),
   status: tenantStatusSchema.optional().describe('Filter by status'),
   kind: tenantKindsQuerySchema,
 });

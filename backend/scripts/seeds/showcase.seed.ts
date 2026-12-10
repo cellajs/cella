@@ -255,7 +255,7 @@ export const showcaseSeed = async () => {
     const { organization, channel, adminMembership, members } = planned;
 
     // Kind `live`: the system panel lists only organizations of a listed kind, and this seed runs only on a testbed.
-    await db.insert(tenantsTable).values({ id: channel.tenantId, name: org.name, kind: 'live', createdBy: adminId });
+    await db.insert(tenantsTable).values({ id: channel.tenantId, kind: 'live', createdBy: adminId });
     await db.insert(organizationsTable).values(organization);
     await insertUsers(ctx, { users: members.map(({ user }) => user) });
     await db.insert(emailsTable).values(members.map(({ user }) => mockEmail(user)));

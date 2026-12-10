@@ -77,7 +77,7 @@ describe('account security email escapes its details', () => {
   const hostile = '<a href="https://evil.test">click</a>';
 
   it('renders markup in a detail as text, never as a link', async () => {
-    const details = { tenantName: hostile, userEmail: 'a@b.test' };
+    const details = { tenantId: 'abc123', userEmail: hostile };
     const statics = { name: 'Emily', type: 'tenant-created', details } as const;
     const translated = accountSecurityEmail.translate('en', statics);
     const html = await render(accountSecurityEmail.component({ ...translated, frame: { lang: 'en', supportText: 'Support' } }));

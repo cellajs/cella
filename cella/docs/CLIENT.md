@@ -159,7 +159,7 @@ A tab boots from cached data first, then goes live, in eight steps:
 
 ## A boot that keeps nothing
 
-A page load can keep nothing on the device, as a demo on sample answers does. Your app describes such a boot in `frontend/src/lib/memory-boot.app.ts`: where its router opens and what answers its requests. The template's stub describes none. What shows over its layout is `memory-boot-header.app.tsx`, beside the app layout.
+A page load can keep nothing on the device, as a demo on sample answers does. Your app describes such a boot in `frontend/src/lib/memory-boot.app.ts`: where its router opens, what answers its requests and what shows over its layout. The template's stub describes none.
 
 Such a boot holds its user, its cache, its interface choices and its router's history in memory. It binds no per-user database, opens no stream, registers no service worker and reports nothing. Its signed-in layout shows the navigation, the content and the overlays its pages open. The account sheet offers no account settings and no sign-out.
 

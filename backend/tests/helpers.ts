@@ -239,7 +239,7 @@ export async function createTestOrganization(
   tenantKind: TenantKind = 'live',
 ): Promise<OrganizationModel> {
   const expiresAt = tenantKind === 'demo' ? new Date(Date.now() + 86_400_000).toISOString() : null;
-  const [tenant] = await db.insert(tenantsTable).values({ name: 'Test Tenant', kind: tenantKind, expiresAt }).returning();
+  const [tenant] = await db.insert(tenantsTable).values({ kind: tenantKind, expiresAt }).returning();
 
   const orgData = mockOrganization();
   const [organization] = await db

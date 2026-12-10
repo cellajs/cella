@@ -102,7 +102,7 @@ function NotificationRow({ notification, showOrganization, onOpen }: Notificatio
           />
         )}
       </span>
-      {/* Each vocabulary kind has both keys; an app adds the keys of its own kinds to common.app.json */}
+      {/* Each kind has both keys */}
       <span className="group-data-read/notification:text-muted-foreground min-w-0 text-sm wrap-break-word">
         {t(hasChannel ? `c:notification.${notification.kind}` : `c:notification.${notification.kind}.no_channel`, {
           actor: actor?.givenName || actor?.name || t('c:someone'),

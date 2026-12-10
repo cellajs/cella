@@ -32,7 +32,7 @@ export function htmlToExcerpt(html: string, maxLength: number): string {
 }
 
 /**
- * One digest line as HTML from `c:email.digest_line.<kind>`, which an app extends in `common.app.json`.
+ * One digest line as HTML from `c:email.digest_line.<kind>`.
  * @param contextTitle - Title of the row the notification is about; empty renders as `-`.
  * @returns The line, safe to place in the digest's HTML list.
  */

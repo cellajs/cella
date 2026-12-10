@@ -31,13 +31,6 @@ export const appRlsTables: string[] = [];
 /** App tables with a `tenant_id` column left outside RLS on purpose, each with its reason: the release verify refuses any other. */
 export const appTenantTablesOutsideRls: Record<string, string> = {};
 
-/**
- * App tables without a `tenant_id` that have an `organization_id` or a foreign key to a table with one, each with its
- * reason: the release verify refuses any other. A table that holds a tenant's rows takes a `tenant_id` and goes in
- * `appRlsTables`.
- */
-export const appTablesWithoutTenant: Record<string, string> = {};
-
 /** Regenerable app tables, merged after cella's in the UNLOGGED migration: a crash of Postgres empties them. */
 export const appUnloggedTables: string[] = [];
 

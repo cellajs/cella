@@ -20,18 +20,16 @@ export type LegalTexts = Record<string, LegalTextConfig>;
 export interface Subprocessor {
   slug: string;
   name: string;
+  /** Equal to `appConfig.company.name` for a service the company runs itself: the table calls it our own. */
   legalName: string;
   website: string;
   servicesProvided: string[];
-  processingActivities: string[];
   categoriesOfPersonalData: string[];
-  purposes: string[];
   country: string;
-  /** Absent for a service without a processing agreement, e.g. an identity federation. */
-  dpa?: { signed: boolean; effectiveDate: string; url: string };
   /** Data the processor keeps on its own schedule; the privacy page shows it in the subprocessors table. */
   retention?: { what: string; days: number };
-  optional?: boolean;
+  /** Receives the servers' and the browser's monitoring reports. The privacy page describes monitoring only while a listed service does. */
+  monitoring?: boolean;
 }
 
 export interface SharedDataType {
@@ -40,9 +38,6 @@ export interface SharedDataType {
   purpose: string;
   legalBasis: string;
   dataCategories: string[];
-  dataSubjects: string[];
-  storageLocation: string;
-  optional?: boolean;
 }
 
 /** By `what`: `null` hides a record that names no one or lives minutes; a missing key shows `what` in English. */
