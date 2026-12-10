@@ -60,6 +60,8 @@ export const seedAttachmentRecord = (
     ...placement,
     createdAt,
     updatedAt: createdAt,
+    // The column defaults to the insert time, which "last post" and the unseen counts read first
+    publishedAt: createdAt,
     createdBy,
     updatedBy: createdBy,
     stx: mockStx(),
