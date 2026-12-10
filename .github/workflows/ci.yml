@@ -124,7 +124,7 @@ jobs:
       - name: Install the base
         if: ${{ !cancelled() }}
         working-directory: .base
-        run: pnpm install --frozen-lockfile --filter cella-tools... --filter shared...
+        run: pnpm install --frozen-lockfile --filter "{./cella}..." --filter shared...
 
       - name: Say what the change owes
         if: ${{ !cancelled() }}
@@ -301,7 +301,7 @@ jobs:
       - name: Install the workspace
         uses: ./.github/actions/install-workspace
         with:
-          filter: --filter cella-tools... --filter shared...
+          filter: --filter {./cella}... --filter shared...
 
       - name: Compare the release with the last apply
         env:

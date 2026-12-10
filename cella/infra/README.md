@@ -168,8 +168,8 @@ Either change deploys after you apply: both files are part of the applied descri
 | `Pulumi.yaml`, `Pulumi.<mode>.yaml` | The Pulumi project and each environment's stack file |
 | [program.mjs](program.mjs) | The line Pulumi runs, which hands over to the engine's program |
 | `.env.<mode>`, `.debug/`, `.state-backups/`, `Pulumi.<mode>.exposure.yaml` | An operator's local files, which git ignores |
-| [cella/package.json](../package.json) | The workspace package `cella-tools`: the engine's packages, and the `test` and `ts` scripts of the checks |
-| [cella/tests/](../tests/) | The app's checks of its own files against the engine: env schemas, docs, workflows, shared copies. `pnpm --filter cella-tools test` runs them |
+| [cella/package.json](../package.json) | The workspace package `cella-ops`: the engine's packages, and the `test` and `ts` scripts of the checks |
+| [cella/tests/](../tests/) | The app's checks of its own files against the engine: env schemas, docs, workflows, shared copies. `pnpm --filter ./cella test` runs them |
 
 ## Vocabulary
 
