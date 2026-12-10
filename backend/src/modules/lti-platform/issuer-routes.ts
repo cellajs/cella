@@ -1,7 +1,7 @@
-import { type Context, Hono } from 'hono';
+import { Hono } from 'hono';
 import type Provider from 'oidc-provider';
 import { servicePaths } from 'shared';
-import type { Env } from '#/core/context';
+import type { Env, RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { appErrorHandler } from '#/lib/error';
 import { dynamicBodyLimit } from '#/middlewares/body-limit';
@@ -16,14 +16,14 @@ import { registerLtiToolOp } from '#/modules/lti-platform/operations/register-lt
 import { runWithLogContext } from '#/utils/logger';
 
 /** A registration error shaped by OpenID Connect Dynamic Client Registration, section 3.3. */
-const registrationError = (ctx: Context<Env>, status: 400 | 401, error: string, description?: string) => {
+const registrationError = (ctx: RequestContext, status: 400 | 401, error: string, description?: string) => {
   if (status === 401) ctx.header('WWW-Authenticate', `Bearer error="${error}"`);
   return ctx.json({ error, ...(description && { error_description: description }) }, status);
 };
 
 const bearerToken = (header: string | undefined) => /^Bearer +(\S{1,512})$/i.exec(header ?? '')?.[1];
 
-const authenticationParams = async (ctx: Context<Env>): Promise<Record<string, unknown>> =>
+const authenticationParams = async (ctx: RequestContext): Promise<Record<string, unknown>> =>
   ctx.req.method === 'POST' ? ctx.req.parseBody().catch(() => ({})) : ctx.req.query();
 
 /**

@@ -1,7 +1,6 @@
 import { and, eq, gt, gte, lte, or, sql } from 'drizzle-orm';
-import type { Context } from 'hono';
 import { RateLimiterDrizzle, RateLimiterMemory, RateLimiterRes } from 'rate-limiter-flexible';
-import type { Env } from '#/core/context';
+import type { RequestContext } from '#/core/context';
 import { AppError, type ErrorKey } from '#/core/error';
 import { baseDb as db } from '#/db/db';
 import { env } from '#/env';
@@ -203,7 +202,7 @@ export const refuseRateLimited = (limitState: RateLimiterRes, type: ErrorKey = '
 export const getRetryAfter = (ms: number) => Math.max(1, Math.round(ms / 1000));
 
 /** Appends the IETF httpapi draft's `RateLimit-Policy` and `RateLimit` fields: each reporting limiter adds its own. */
-export const reportBudget = (ctx: Context<Env>, policy: string, quota: number, windowSeconds: number, remaining: number, msLeft: number) => {
+export const reportBudget = (ctx: RequestContext, policy: string, quota: number, windowSeconds: number, remaining: number, msLeft: number) => {
   ctx.header('RateLimit-Policy', `"${policy}";q=${quota};w=${windowSeconds}`, { append: true });
   ctx.header('RateLimit', `"${policy}";r=${Math.max(remaining, 0)};t=${Math.max(0, Math.ceil(msLeft / 1000))}`, { append: true });
 };
@@ -228,17 +227,17 @@ const identifierReaders = {
   ip: (ctx) => getIp(ctx),
   actorId: (ctx) => ctx.var.actor?.id ?? null,
   tenantId: (ctx) => ctx.var.tenantId || null,
-} satisfies Record<RateLimitIdentifier, (ctx: Context<Env>) => string | null | Promise<string | null>>;
+} satisfies Record<RateLimitIdentifier, (ctx: RequestContext) => string | null | Promise<string | null>>;
 
 /** The value of each identifier in `identifiersToExtract` from the request, null where it has none. */
-export const extractIdentifiers = async (ctx: Context<Env>, identifiersToExtract: RateLimitIdentifier[]): Promise<Identifiers> => {
+export const extractIdentifiers = async (ctx: RequestContext, identifiersToExtract: RateLimitIdentifier[]): Promise<Identifiers> => {
   const results: Identifiers = { email: null, ip: null, actorId: null, tenantId: null };
   for (const identifier of identifiersToExtract) results[identifier] = await identifierReaders[identifier](ctx);
   return results;
 };
 
 /** {@link checkRateLimitStatus} for the request's IP. */
-export const checkIpRateLimitStatus = (ctx: Context<Env>, rateLimiterHandler: RateLimiterHandler) => {
+export const checkIpRateLimitStatus = (ctx: RequestContext, rateLimiterHandler: RateLimiterHandler) => {
   const ip = getIp(ctx);
   return checkRateLimitStatus(rateLimiterHandler, keyPartOf('ip', ip ?? ''));
 };
@@ -258,7 +257,7 @@ export const checkRateLimitStatus = async (
 };
 
 /** Length of a `{ ids: [...] }` or top-level array body, falling back to 1 so every request costs a point. */
-export const bulkBodyLength = async (ctx: Context<Env>): Promise<number> => {
+export const bulkBodyLength = async (ctx: RequestContext): Promise<number> => {
   try {
     const contentType = ctx.req.header('content-type');
     if (!contentType?.includes('application/json')) return 1;

@@ -1,9 +1,8 @@
 import { type Attributes, trace } from '@opentelemetry/api';
-import type { Context } from 'hono';
 import { decodeJwt } from 'jose';
 import { appConfig } from 'shared';
 import { pageOrganizationHeader } from 'shared/page-organization';
-import type { Env, GuardVariables } from '#/core/context';
+import type { Env, GuardVariables, RequestContext } from '#/core/context';
 import { type UsageDays, usageDays } from '#/middlewares/active-days';
 import type { ProofType } from '#/modules/activities/activities-db';
 import { asksForEmbeddedSession, getAuthCookie } from '#/modules/auth/core';
@@ -45,7 +44,7 @@ const isAppAccessToken = (jwt: string) => {
 };
 
 /** Reads headers in the order of `carriesMachineProof` and counts only values this app could have made. */
-const presentedProof = (ctx: Context<Env>): ProofType | undefined => {
+const presentedProof = (ctx: RequestContext): ProofType | undefined => {
   const key = apiKeyFrom(ctx);
   if (key && parseApiKey(key)) return 'api_key';
   const jwt = bearerJwtFrom(ctx);
@@ -86,7 +85,7 @@ export const requestSpanAttributes = ({
  * A span that records nothing stamps no active day: a day the monitor never received cannot count as a day before.
  * @param at - When the request started, which picks its day.
  */
-export const setRequestSpanAttributes = async (ctx: Context<Env>, at: Date): Promise<void> => {
+export const setRequestSpanAttributes = async (ctx: RequestContext, at: Date): Promise<void> => {
   const span = trace.getActiveSpan();
   if (!span?.isRecording()) return;
 

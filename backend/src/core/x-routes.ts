@@ -1,7 +1,7 @@
 import { createRoute, type z } from '@hono/zod-openapi';
-import type { Context, MiddlewareHandler } from 'hono';
+import type { MiddlewareHandler } from 'hono';
 import { type AccessScope, accessScopes } from 'shared';
-import type { Env, GuardContext, GuardEnv } from '#/core/context';
+import type { Env, GuardContext, GuardEnv, RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { appGateExceptions } from '#/core/gate-exceptions.app';
 import {
@@ -49,7 +49,7 @@ const operationMiddleware =
  * Checks a 2xx JSON answer against its response schema; a cached range answer was checked when first served.
  * @throws AppError 500 `server_error` naming the members the schema does not declare.
  */
-const requireDeclaredResponse = async (ctx: Context<Env>, operationId: string) => {
+const requireDeclaredResponse = async (ctx: RequestContext, operationId: string) => {
   const { res } = ctx;
   if (res.status < 200 || res.status >= 300 || res.headers.has('X-Range-Answer')) return;
   if (!res.headers.get('Content-Type')?.startsWith('application/json')) return;

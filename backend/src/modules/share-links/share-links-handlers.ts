@@ -1,9 +1,8 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
-import type { Context } from 'hono';
 import type { ProductEntityType } from 'shared';
 import { productLinkLetter } from 'shared/numbered-products';
 import { productShareLink, sharedRowUrl } from 'shared/product-share-link';
-import type { Env } from '#/core/context';
+import type { Env, RequestContext } from '#/core/context';
 import { publicTenantRead } from '#/db/tenant-transaction';
 import { readSharedRow } from '#/modules/entities/operations/read-shared-product';
 import { mountedVisitorViews, presentShareCode } from '#/modules/entities/visitor-view';
@@ -16,7 +15,7 @@ const labelNames = (entityType: ProductEntityType, row: Record<string, unknown>,
   label === undefined || label === `${productLinkLetter(entityType)}${row.number}`;
 
 /** Refusals make the same reads, except that an unknown code or a tenant with no public read skips the row read. */
-const sharePage = async (ctx: Context<Env>, code: string, label?: string) => {
+const sharePage = async (ctx: RequestContext, code: string, label?: string) => {
   const access = presentShareCode(ctx, code);
   const shared = await findSharedRow(ctx, code);
   const view = shared && mountedVisitorViews.get(shared.entityType);

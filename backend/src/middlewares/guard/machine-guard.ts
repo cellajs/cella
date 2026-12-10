@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import type { AccessScope } from 'shared';
-import type { Env } from '#/core/context';
+import type { Env, RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { xMiddleware } from '#/core/x-middleware';
 import { baseDb } from '#/db/db';
@@ -25,7 +25,7 @@ import { findUserModelsByIds } from '#/modules/user/user-queries';
 export const unauthorized = (reason: string) => new AppError(401, 'unauthorized', 'warn', { meta: { reason } });
 
 /** Runs `check`; a 401 from it gets the `invalid_token` challenge with the reason (RFC 6750 §3.1). */
-export const challengeRefusal = async <T>(ctx: Context<Env>, ref: ResourceRef, check: () => Promise<T>): Promise<T> => {
+export const challengeRefusal = async <T>(ctx: RequestContext, ref: ResourceRef, check: () => Promise<T>): Promise<T> => {
   try {
     return await check();
   } catch (error) {

@@ -1,6 +1,5 @@
 import { z } from '@hono/zod-openapi';
-import type { Context } from 'hono';
-import type { Env } from '#/core/context';
+import type { RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { requireSwitchOn } from '#/middlewares/config-switch';
 import { deleteAuthCookie, setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
@@ -23,7 +22,7 @@ interface SsoCollision {
  * Remembers the collision in this browser only, for the error page to offer a sign-in link to the address.
  * The address never travels in a URL: only a browser that just signed in at the institution can ask for the link.
  */
-export const rememberSsoCollision = (ctx: Context<Env>, collision: SsoCollision) =>
+export const rememberSsoCollision = (ctx: RequestContext, collision: SsoCollision) =>
   setAuthCookie(ctx, 'sso-recovery', JSON.stringify(collision), recoveryWindow);
 
 const ssoConnectPath = (connectionId: string) => `/account?connect=${connectionId}#authentication`;
@@ -32,7 +31,7 @@ const ssoConnectPath = (connectionId: string) => `/account?connect=${connectionI
  * Emails a magic link to the remembered collision's address once: another link takes another sign-in at the institution.
  * @throws AppError 400 `forbidden_auth_method` while magic links are off, 401 `sso_recovery_expired` without a live offer.
  */
-export const sendSsoRecoveryLinkOp = async (ctx: Context<Env>) => {
+export const sendSsoRecoveryLinkOp = async (ctx: RequestContext) => {
   requireSwitchOn({ authMethod: 'magic' });
 
   const collision = readJsonCookie(ctx, 'sso-recovery', recoverySchema);

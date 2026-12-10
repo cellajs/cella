@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { isSpanContextValid, trace } from '@opentelemetry/api';
 import type { Context } from 'hono';
-import type { Env } from '#/core/context';
+import type { Env, RequestContext } from '#/core/context';
 import { lookupIp } from '#/lib/geoip';
 import { requestDevice } from '#/lib/request-device';
 import type { ActivityContext, WriteContext } from '#/modules/activities/activity-messages';
@@ -29,7 +29,7 @@ const activeTraceId = (): string | null => {
 };
 
 /** A request's origin in the shape its session stores: the IP only hashed, and only with an actor. */
-const requestOrigin = async (ctx: Context<Env>, actorId: string | null): Promise<ActivityContext> => {
+const requestOrigin = async (ctx: RequestContext, actorId: string | null): Promise<ActivityContext> => {
   const rawIp = getIp(ctx);
   const lookup = ipLookups.get(ctx) ?? lookupIp(rawIp);
   ipLookups.set(ctx, lookup);

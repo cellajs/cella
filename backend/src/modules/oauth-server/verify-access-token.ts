@@ -1,8 +1,7 @@
 import { z } from '@hono/zod-openapi';
-import type { Context } from 'hono';
 import { errors, jwtVerify } from 'jose';
 import { type AccessScope, accessScopes, appConfig } from 'shared';
-import type { Env } from '#/core/context';
+import type { RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { type AuthMethod, authMethodsEnum } from '#/modules/auth/core';
 import { getPublicJwkSet } from '#/modules/oauth-server/keystore';
@@ -27,7 +26,7 @@ export type VerifiedAccessToken =
 const authMethodClaimSchema = z.enum(authMethodsEnum).nullable().catch(null);
 
 /** A bearer value that is a JWT (three segments); this app's opaque keys carry no dots. */
-export function bearerJwtFrom(ctx: Context<Env>): string | null {
+export function bearerJwtFrom(ctx: RequestContext): string | null {
   const bearer = ctx.req.header('authorization');
   if (!bearer?.toLowerCase().startsWith('bearer ')) return null;
   const value = bearer.slice(7).trim();

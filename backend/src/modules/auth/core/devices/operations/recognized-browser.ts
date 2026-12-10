@@ -1,5 +1,4 @@
-import type { Context } from 'hono';
-import type { Env } from '#/core/context';
+import type { RequestContext } from '#/core/context';
 import { baseDb } from '#/db/db';
 import { findDevicesByEmail } from '#/modules/auth/core/devices/devices-queries';
 import { getAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
@@ -12,7 +11,7 @@ const dbCtx = { var: { db: baseDb } };
  * Whether this browser signed in to the account of `email` before; only such a browser learns the account exists.
  * @param email - The normalized address.
  */
-export const isRecognizedBrowser = async (ctx: Context<Env>, email: string): Promise<boolean> => {
+export const isRecognizedBrowser = async (ctx: RequestContext, email: string): Promise<boolean> => {
   const deviceId = getAuthCookie(ctx, 'device-id');
   if (!deviceId) return false;
 

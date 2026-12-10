@@ -1,5 +1,4 @@
-import type { Context } from 'hono';
-import type { Env } from '#/core/context';
+import type { RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { recordSecurityEvent } from '#/modules/activities/record-security-event';
 import { type CookieName, deleteAuthCookie, getAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
@@ -21,7 +20,7 @@ const signedOutCookies: CookieName[] = [
 ];
 
 /** An embedded session keeps its browser key cookie: the other frames of the partition use it. */
-const deleteSignedOutCookies = (ctx: Context<Env>, embedded: boolean) => {
+const deleteSignedOutCookies = (ctx: RequestContext, embedded: boolean) => {
   if (embedded) return;
   deleteAuthCookie(ctx, 'session');
   for (const name of signedOutCookies) if (getAuthCookie(ctx, name)) deleteAuthCookie(ctx, name);
@@ -34,7 +33,7 @@ const deleteSignedOutCookies = (ctx: Context<Env>, embedded: boolean) => {
  * @throws AppError 401 when the browser holds no such session and no second-factor challenge; 409 `last_admin` when an
  * anonymous account is the last admin of an organization that is no demo.
  */
-export const signOutOp = async (ctx: Context<Env>) => {
+export const signOutOp = async (ctx: RequestContext) => {
   const embedded = asksForEmbeddedSession(ctx);
   if (!embedded) {
     // A held magic link goes here; a provider connect dies with the session below: its connect token serves only that session.

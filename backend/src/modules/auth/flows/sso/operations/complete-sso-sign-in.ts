@@ -1,5 +1,4 @@
-import type { Context } from 'hono';
-import type { Env } from '#/core/context';
+import type { RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import type { Federation } from '#/modules/auth/core/federations/federations';
@@ -47,7 +46,7 @@ export interface SsoSignInFacts {
  * Completes a verified SSO sign-in, first checking that its connection serves and accepts the asserted institution.
  * @throws AppError 403 `sso_wrong_institution` when no serving connection of this federation accepts the institution.
  */
-export const completeSsoSignIn = async (ctx: Context<Env>, { federation, claims, roundTrip }: SsoSignIn) => {
+export const completeSsoSignIn = async (ctx: RequestContext, { federation, claims, roundTrip }: SsoSignIn) => {
   const { kind, redirectPath, connectionId } = roundTrip;
 
   const claimed = assertedInstitution(federation, claims);

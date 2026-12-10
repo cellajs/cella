@@ -1,11 +1,10 @@
 import type { z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
-import type { Context } from 'hono';
 import { appConfig, type ChannelEntityType, checkAccess, hierarchy, type RestrictionCap, rowToCheckFrom } from 'shared';
 import { embeddedHandoffKey } from 'shared/embedded-session';
 import { buildNotificationPath } from 'shared/notification-link';
 import { generateId } from 'shared/utils/entity-id';
-import type { DbContext, Env } from '#/core/context';
+import type { DbContext, RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { ltiClaims } from '#/lib/lti-vocabulary';
@@ -165,7 +164,7 @@ const enterWithoutContext = async (txCtx: DbContext, facts: LaunchFacts) => {
  *   channel yet, 409 `write_conflict` when another launch created the context's channel concurrently, and what
  *   `findLaunchConnection` and `validateLtiLaunch` throw.
  */
-export async function finishLtiLaunchOp(ctx: Context<Env>, form: z.infer<typeof ltiFinishFormSchema>): Promise<string> {
+export async function finishLtiLaunchOp(ctx: RequestContext, form: z.infer<typeof ltiFinishFormSchema>): Promise<string> {
   if (ctx.req.header('Sec-Fetch-Site') !== 'same-origin') throw new AppError(403, 'lti_launch_cross_site', 'warn');
   const state = decodeLaunchState(form.state);
   const { id_token: token, storage_value: storageValue } = form;
@@ -231,7 +230,7 @@ export async function finishLtiLaunchOp(ctx: Context<Env>, form: z.infer<typeof 
  * @throws AppError 401 `lti-handoff_not_found` without the browser key, for a spent, foreign or orphaned hand-over,
  *   or while the connection does not serve; 401 `lti-handoff_expired`; 403 `system_access_forbidden` like any sign-in.
  */
-export async function redeemLtiHandoffOp(ctx: Context<Env>, code: string): Promise<string> {
+export async function redeemLtiHandoffOp(ctx: RequestContext, code: string): Promise<string> {
   const browserKey = getAuthCookie(ctx, 'embedded-browser-key');
   if (!browserKey) throw new AppError(401, 'lti-handoff_not_found', 'warn');
   const handoff = await spendHandoffToken(dbCtx, { kind: 'lti-handoff', rawToken: code, browserKeyHash: hashToken(browserKey) });

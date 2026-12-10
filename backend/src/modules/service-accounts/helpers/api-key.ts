@@ -1,8 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { crc32 } from 'node:zlib';
-import type { Context } from 'hono';
 import { appConfig } from 'shared';
-import type { Env } from '#/core/context';
+import type { RequestContext } from '#/core/context';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import type { ApiKeyModel, InsertApiKeyModel } from '#/modules/service-accounts/api-keys-db';
@@ -79,7 +78,7 @@ export function parseApiKey(key: string): ParsedApiKey | null {
 }
 
 /** The raw key from `Authorization: Bearer` or `x-api-key`, when the request carries one of this app's keys. */
-export function apiKeyFrom(ctx: Context<Env>): string | null {
+export function apiKeyFrom(ctx: RequestContext): string | null {
   const bearer = ctx.req.header('authorization');
   const fromBearer = bearer?.toLowerCase().startsWith('bearer ') ? bearer.slice(7).trim() : null;
   const value = fromBearer ?? ctx.req.header('x-api-key')?.trim() ?? null;
@@ -87,7 +86,7 @@ export function apiKeyFrom(ctx: Context<Env>): string | null {
 }
 
 /** Checks the headers only: no parsing, no lookup. */
-export const hasApiKeyHeader = (ctx: Context<Env>): boolean => apiKeyFrom(ctx) !== null;
+export const hasApiKeyHeader = (ctx: RequestContext): boolean => apiKeyFrom(ctx) !== null;
 
 /** Why a key does not authenticate its service account. */
 export type ApiKeyRefusal = 'invalid_api_key' | 'service_account_disabled';

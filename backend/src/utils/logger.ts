@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Context } from 'hono';
 import { appConfig, type Severity } from 'shared';
 import type { LogMeta } from 'shared/telemetry/pino';
-import type { Env } from '#/core/context';
+import type { Env, RequestContext } from '#/core/context';
 import { baseLog } from '#/lib/pino';
 import { benchTenantId, benchUuidPrefix } from '#/utils/bench-identity';
 
@@ -15,13 +15,13 @@ export const isBenchTraffic = (userId?: string, tenantId?: string): boolean =>
 const requestStorage = new AsyncLocalStorage<Context<Env>>();
 
 /** Binds the request to all code its handler runs, timers included; an event listener runs in the emitter's context. */
-export const runWithLogContext = <T>(ctx: Context<Env>, fn: () => T): T => requestStorage.run(ctx, fn);
+export const runWithLogContext = <T>(ctx: RequestContext, fn: () => T): T => requestStorage.run(ctx, fn);
 
 /** The request this code runs in; null in a job, a CDC listener or a detached callback. */
 export const ambientRequest = (): Context<Env> | null => requestStorage.getStore() ?? null;
 
 /** The request's ids for a line, and the tenant's kind unless the line's own fields name another tenant. */
-const extractBase = (ctx: Context<Env> | null, meta?: LogMeta) => {
+const extractBase = (ctx: RequestContext | null, meta?: LogMeta) => {
   if (!ctx) return {};
   // Pino leaves undefined values out of the line, so unset ids need no guard.
   const { tenantId, tenant, user, organizationId, requestId, session } = ctx.var;

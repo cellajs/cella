@@ -1,10 +1,10 @@
 import { z } from '@hono/zod-openapi';
-import { type Context, Hono } from 'hono';
+import { Hono } from 'hono';
 import type Provider from 'oidc-provider';
 import { errors } from 'oidc-provider';
 import { accessScopes, appConfig } from 'shared';
 import type { ConsentDetails } from 'shared/oauth-consent';
-import type { Env } from '#/core/context';
+import type { Env, RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { appErrorHandler } from '#/lib/error';
@@ -105,7 +105,7 @@ export function createInteractionsApp(provider: Provider): Hono<Env> {
   return app;
 }
 
-async function loadInteraction(provider: Provider, c: Context<Env>) {
+async function loadInteraction(provider: Provider, c: RequestContext) {
   const interaction = await provider.interactionDetails(c.env.incoming, c.env.outgoing);
   const clientId = String(interaction.params.client_id);
   const client = await provider.Client.find(clientId);

@@ -1,12 +1,12 @@
-import type { Context } from 'hono';
-import type { Env } from '#/core/context';
+import type { RequestContext } from '#/core/context';
 import { xMiddleware } from '#/core/x-middleware';
 import { challengeRefusal, setActorFromToken, unauthorized } from '#/middlewares/guard/machine-guard';
 import { missingRouteParam, routeTarget } from '#/middlewares/guard/route-target';
 import { bearerChallenge, type ResourceRef } from '#/modules/oauth-server/resources';
 import { bearerJwtFrom } from '#/modules/oauth-server/verify-access-token';
 
-const presentsProof = (ctx: Context<Env>) => !!ctx.req.header('authorization')?.toLowerCase().startsWith('bearer ') || !!ctx.req.header('x-api-key');
+const presentsProof = (ctx: RequestContext) =>
+  !!ctx.req.header('authorization')?.toLowerCase().startsWith('bearer ') || !!ctx.req.header('x-api-key');
 
 /**
  * Admits only the app's own access tokens; a request without a proof gets the RFC 9728 challenge.

@@ -1,8 +1,7 @@
 import { sql } from 'drizzle-orm';
-import type { Context } from 'hono';
 import type { EntityType, ResourceType } from 'shared';
 import { securityEventPrefix } from 'shared/sync/replication';
-import type { Env } from '#/core/context';
+import type { RequestContext } from '#/core/context';
 import { baseDb } from '#/db/db';
 import { onBackendModuleRegister } from '#/lib/module';
 import { currentWriteContext } from '#/lib/write-context';
@@ -92,7 +91,7 @@ const recordedDenials = new Map<string, number>();
  * Records a 403 as `authz.denied` once an hour per actor (else subnet), operation and error type, in this process.
  * The key names no path: ids in a path would give each refusal a key of its own.
  */
-export function recordDenial(ctx: Context<Env>, errorType: string): void {
+export function recordDenial(ctx: RequestContext, errorType: string): void {
   const { actor, operationId } = ctx.var;
   const ip = getIp(ctx);
   const subnet = ip ? toSubnet(ip) : null;
