@@ -1,5 +1,5 @@
 import { SyntaxHighlightingExtension } from '@blocknote/core/extensions';
-import { createBundledHighlighter, type DynamicImportLanguageRegistration } from '@shikijs/core';
+import { createBundledHighlighter, type DynamicImportLanguageRegistration, getTokenStyleObject } from '@shikijs/core';
 import { createJavaScriptRawEngine } from '@shikijs/engine-javascript/raw';
 import type { codeBlockConfig } from 'shared/documents/blocknote-schema-configs';
 import { codeTheme } from '~/utils/code-theme';
@@ -26,7 +26,16 @@ let highlighter: ReturnType<typeof createHighlighter> | undefined;
 
 // One highlighter per page: BlockNote keeps the first highlighter an editor makes for all editors
 const codeHighlighter = () => {
-  if (!highlighter) highlighter = createHighlighter({ themes: [codeTheme.name], langs: [] });
+  highlighter ??= createHighlighter({ themes: [codeTheme.name], langs: [] }).then((shiki) => {
+    // prosemirror-highlight styles a token by its color alone unless it carries an `htmlStyle`: the theme's bold and italic need one
+    const { codeToTokens } = shiki;
+    shiki.codeToTokens = (code, options) => {
+      const result = codeToTokens(code, options);
+      for (const line of result.tokens) for (const token of line) token.htmlStyle ??= getTokenStyleObject(token);
+      return result;
+    };
+    return shiki;
+  });
   return highlighter;
 };
 

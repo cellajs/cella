@@ -106,11 +106,38 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: color-mix(in oklch, var(--muted) 50%, transparent);
-  color: var(--muted-foreground);
+  color: var(--foreground-soft);
 }
 
+/* BlockNote hides the language until hover; here it stays a visible control, top right, out of the first line's way. */
 .bn-shadcn .bn-block-content[data-content-type="codeBlock"] > div > select {
+  top: 6px;
+  right: 10px;
+  left: auto;
+  opacity: 1;
+  transition: none;
+  border-radius: var(--radius-md);
+  padding: 2px 20px 2px 7px;
+  font-family: var(--bn-font-family);
+  font-size: 0.8rem;
+  color: var(--muted-foreground);
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    calc(100% - 11px) 55%,
+    calc(100% - 7px) 55%;
+  background-size: 4px 4px;
+  background-repeat: no-repeat;
+}
+
+.bn-shadcn .bn-block-content[data-content-type="codeBlock"] > div > select:hover,
+.bn-shadcn .bn-block-content[data-content-type="codeBlock"] > div > select:focus-visible {
+  background-color: var(--hover);
   color: var(--foreground);
+}
+
+.bn-shadcn .bn-block-content[data-content-type="codeBlock"] > div > select > option {
+  color: var(--foreground);
+  background-color: var(--popover);
 }
 
 .bn-block-content[data-content-type="codeBlock"] code {
