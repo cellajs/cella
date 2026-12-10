@@ -146,8 +146,11 @@ export interface YjsConnection {
   stopped: boolean;
   /** Set from the stored record, the offline seed or the first announcement; a different one later is a reseed. */
   generation: string | null;
-  /** The cached description the document is seeded from while offline with no stored copy; undefined never seeds. */
-  offlineSeed?: { description: string | null };
+  /**
+   * The cached description the document is seeded from while offline with no stored copy; undefined never seeds.
+   * `online` seeds while the browser is online too: the host stopped waiting for a token the API never answered.
+   */
+  offlineSeed?: { description: string | null; online?: boolean };
   /** The description the offline seed was built from; a rebase carries the document's edits since that seed. */
   seedBase?: YDocRecord['seed'];
   /** Unsynced edits of a rebuilt seeded document, which go into the fresh document as blocks once it synced. */
@@ -473,7 +476,7 @@ export function useCreatePending(entityId: string) {
 function seedOffline(conn: YjsConnection) {
   const { offlineSeed } = conn;
   if (!offlineSeed || !conn.loaded || conn.ready || conn.generation !== null || conn.stopped) return;
-  if (onlineManager.isOnline() || createPending(conn.scope.entityId)) return;
+  if ((onlineManager.isOnline() && !offlineSeed.online) || createPending(conn.scope.entityId)) return;
   let seed: YjsSeed;
   try {
     seed = buildYjsSeed(conn.scope, offlineSeed.description);

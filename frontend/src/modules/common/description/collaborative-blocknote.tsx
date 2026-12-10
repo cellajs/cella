@@ -45,6 +45,12 @@ type CollaborativeHostProps = PassthroughProps &
 /** Delay before "connecting" shows: a connection quicker than this swaps to the editor without a reflow. */
 const connectingNoticeMs = 1_000;
 
+/**
+ * A token unanswered this long opens the editor on the offline seed: the API's own mark for a late response.
+ * A seed built online can belong to another generation than the relay's, which rebuilds the editor once a token lands.
+ */
+const tokenLateMs = 3_000;
+
 const refusalTexts: Record<YjsRefusal | 'other', TKey> = {
   'too-large': 'c:description_too_large.text',
   'too-deep': 'c:description_too_deep.text',
@@ -110,13 +116,15 @@ function CollaborativeHost({ scope, description, updateData, staticView, ...bloc
 
   // A stored document opens without a token, offline too: its editor mounts from storage.
   const stored = useStoredYDoc(scope)?.stored ?? false;
+  // Online with an API that never answers, as behind a captive portal, the probe takes seconds more to call it offline.
+  const tokenLate = useDelayedFlag(isOnline && !token && !stored && !createWaiting && !tokenDenied && !tokenDeleted, tokenLateMs);
   // Once ready, the connection stays for the mount even after a token refusal: a stopped editor shows what was typed.
   const [joinedId, setJoinedId] = useState<string | null>(null);
   // Offline, a document never stored here opens from `description`, the same seed the server uses.
   const connection = useYjsConnection({
     ...scope,
-    enabled: !!token || stored || joinedId === entityId || !isOnline,
-    offlineSeed: { description },
+    enabled: !!token || stored || joinedId === entityId || !isOnline || tokenLate,
+    offlineSeed: { description, online: tokenLate },
   });
   if (connection?.ready && joinedId !== entityId) setJoinedId(entityId);
 
