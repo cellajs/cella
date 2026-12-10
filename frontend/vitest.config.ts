@@ -1,10 +1,10 @@
-import { defineConfig, type TestProjectConfiguration } from 'vitest/config'
-import { storybookTest } from '@storybook/addon-vitest/vitest-plugin'
-import { playwright } from '@vitest/browser-playwright'
-import path from 'node:path'
+import path from 'node:path';
+import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
+import { playwright } from '@vitest/browser-playwright';
+import { defineConfig, type TestProjectConfiguration } from 'vitest/config';
 
 // The storybook project needs Playwright and a Storybook server: it joins only runs started from this directory.
-const standaloneRun = path.resolve(process.cwd()) === import.meta.dirname
+const standaloneRun = path.resolve(process.cwd()) === import.meta.dirname;
 
 export default defineConfig({
   // vitest does not load vite.config.ts, so build-time literals are repeated here.
@@ -49,30 +49,30 @@ export default defineConfig({
       },
       ...(standaloneRun
         ? ([
-          {
-            extends: true,
-            plugins: [
-              storybookTest({
-                configDir: path.join(import.meta.dirname, '.storybook'),
-                storybookScript: 'pnpm storybook --ci',
-              }),
-            ],
+            {
+              extends: true,
+              plugins: [
+                storybookTest({
+                  configDir: path.join(import.meta.dirname, '.storybook'),
+                  storybookScript: 'pnpm storybook --ci',
+                }),
+              ],
 
-            test: {
-              name: 'storybook',
-              browser: {
-                enabled: true,
-                provider: playwright({}),
-                headless: true,
-                viewport: { width: 1280, height: 720 },
-                instances: [{ browser: 'chromium' }],
+              test: {
+                name: 'storybook',
+                browser: {
+                  enabled: true,
+                  provider: playwright({}),
+                  headless: true,
+                  viewport: { width: 1280, height: 720 },
+                  instances: [{ browser: 'chromium' }],
+                },
+                setupFiles: ['./.storybook/vitest.setup.ts'],
+                exclude: ['**/BlockNote.stories.tsx'],
               },
-              setupFiles: ['./.storybook/vitest.setup.ts'],
-              exclude: ['**/BlockNote.stories.tsx'],
             },
-          },
-        ] satisfies TestProjectConfiguration[])
+          ] satisfies TestProjectConfiguration[])
         : []),
     ],
   },
-})
+});

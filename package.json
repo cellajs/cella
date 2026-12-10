@@ -42,7 +42,8 @@
     "template:write": "node shared/scripts/write-template-config.ts",
     "permissions:write": "node shared/scripts/write-permissions-table.ts",
     "boot:check": "pnpm docker:test && node shared/scripts/check-service-boot.ts",
-    "lint:fix": "pnpm biome check --write --unsafe && cella style",
+    "lint:fix": "pnpm biome check --write --error-on-warnings && pnpm lint:classes && cella style",
+    "lint:classes": "biome lint --write --unsafe --only=nursery/useTailwindSortedClasses",
     "ts": "pnpm locales:types && pnpm --filter backend ts && pnpm -r --filter \"!backend\" ts",
     "tsperf": "pnpm -r --workspace-concurrency=1 tsperf",
     "build": "pnpm -r --parallel build",
@@ -59,7 +60,7 @@
     "unused": "knip --dependencies --include files,exports,nsExports"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.4",
+    "@biomejs/biome": "^2.6.10",
     "@cellajs/cli": "^0.15.0",
     "@vitest/coverage-v8": "^5.1.2",
     "cross-env": "^10.1.0",

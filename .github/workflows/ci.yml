@@ -40,7 +40,7 @@ jobs:
 
       # A fix left unapplied here changes every app at its next upgrade, in a file the app never touched.
       - name: Run Biome and check it has no fix left to apply
-        run: pnpm biome check --write --unsafe --error-on-warnings && git diff --exit-code
+        run: pnpm biome check --write --error-on-warnings && pnpm lint:classes && git diff --exit-code
 
       - name: Run style checks (terminology / docs / comments / frontend)
         run: pnpm cella style

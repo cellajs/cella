@@ -1,7 +1,7 @@
 import path from 'node:path';
-import { defineConfig } from 'vitest/config';
 import { testDatabaseUrl, testRuntimeDatabaseUrl } from 'shared/testing/test-db';
 import { testYjsTokenKeyMaterial } from 'shared/testing/yjs-token-keys';
+import { defineConfig } from 'vitest/config';
 
 const testMode = process.env.TEST_MODE || 'core';
 // `runtime` runs the suite as `runtime_role` under RLS, the parity proof that authorization does not depend on RLS.

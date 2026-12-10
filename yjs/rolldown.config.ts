@@ -10,19 +10,21 @@ const entries = { main: 'src/main.ts', 'otel-log-transport': '../shared/src/tele
 
 // One build per entry, so each file is self-contained.
 export default defineConfig(
-  Object.entries(entries).map(([name, input], index): RolldownOptions => ({
-    input: { [name]: input },
-    platform: 'node',
-    // One tsconfig for every file: backend/src files resolve `#/*` through it, since their own tsconfig may be missing.
-    tsconfig: 'tsconfig.json',
-    external,
-    resolve: { mainFields: ['module', 'main'] },
-    transform: { define: { __BUNDLE_MODE__: JSON.stringify('production') } },
-    // Fails the build on an unresolved import, which would stay bare and crash at start.
-    onLog(level, log, handler) {
-      if (log.code === 'UNRESOLVED_IMPORT') return handler('error', log);
-      handler(level, log);
-    },
-    output: { dir: 'dist', format: 'esm', sourcemap: true, codeSplitting: false, cleanDir: index === 0 },
-  })),
+  Object.entries(entries).map(
+    ([name, input], index): RolldownOptions => ({
+      input: { [name]: input },
+      platform: 'node',
+      // One tsconfig for every file: backend/src files resolve `#/*` through it, since their own tsconfig may be missing.
+      tsconfig: 'tsconfig.json',
+      external,
+      resolve: { mainFields: ['module', 'main'] },
+      transform: { define: { __BUNDLE_MODE__: JSON.stringify('production') } },
+      // Fails the build on an unresolved import, which would stay bare and crash at start.
+      onLog(level, log, handler) {
+        if (log.code === 'UNRESOLVED_IMPORT') return handler('error', log);
+        handler(level, log);
+      },
+      output: { dir: 'dist', format: 'esm', sourcemap: true, codeSplitting: false, cleanDir: index === 0 },
+    }),
+  ),
 );

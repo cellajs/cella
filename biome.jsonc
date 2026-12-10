@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.6.4/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "vcs": {
     "enabled": true,
     "clientKind": "git",
@@ -32,14 +32,18 @@
       "yjs/src/**",
       "cella/infra/**",
       "cella/tests/**",
-      "cella/vitest.config.ts",
+      "vitest.config.ts",
+      "*/vitest.config.ts",
+      "*/rolldown.config.ts",
+      "backend/drizzle.config.ts",
+      "frontend/vitest.setup.ts",
+      "cella/cella.config.ts",
       "cella/a11y*.ts",
       "cella/screenshots*.ts",
       "cella/pentest*.ts",
       "cella/skills/**",
       "sdk/gen/**",
       "sdk/src/**",
-      "!shared/locales/resources.gen.d.ts",
       "sdk/openapi-ts.config.ts",
       // Agent worktrees stay out of the index, which `pnpm sdk` walks with the ignore file off.
       "!!.claude"
@@ -49,12 +53,7 @@
     "enabled": true,
     "actions": {
       "source": {
-        "organizeImports": {
-          "level": "on",
-          "options": {
-            "groups": [[":PACKAGE_WITH_PROTOCOL:", ":PACKAGE:"], ["shared", "shared/**", "sdk", "sdk/**"], ["~/**", "#/**", "#json/**"], ":PATH:"]
-          }
-        }
+        "organizeImports": "on"
       }
     }
   },
@@ -71,7 +70,8 @@
     "formatter": { "enabled": false }
   },
   "linter": {
-    "includes": ["**", "!frontend/src/api.gen/**", "!sdk/gen/**", "!frontend/src/routes/routeTree.gen.ts"],
+    // backend/emails/renderer and the primitives are vendored from jsx-email v3.2.1 (MIT) and keep upstream's shapes.
+    "includes": ["**", "!sdk/gen/**", "!backend/emails/renderer/**", "!backend/emails/components/primitives/**"],
     "enabled": true,
     "domains": {
       "react": "recommended"
@@ -85,98 +85,53 @@
         "noUnusedVariables": "off",
         // A hook-rule violation makes the React compiler bail out, which fails the production build.
         "useHookAtTopLevel": "off",
-        // 145 literal ids serve form fields and aria relations; the rule cannot scope to list-rendered elements.
-        "useUniqueElementIds": "off",
-        "noNestedComponentDefinitions": "warn",
-        "noProcessGlobal": "warn"
+        "noNestedComponentDefinitions": "error",
+        "noUnusedImports": { "level": "on", "fix": "safe" }
       },
       "performance": {
         "noDynamicNamespaceImportAccess": "off"
       },
-      "suspicious": {
-        "noTemplateCurlyInString": "info",
-        "noUnknownAtRules": "off",
-        "noEvolvingTypes": "warn"
-      },
       "a11y": {
-        "noStaticElementInteractions": "off",
-        "useSemanticElements": "info",
-        "useAriaPropsSupportedByRole": "info"
+        "noStaticElementInteractions": "off"
       },
       "complexity": {
-        "noUselessFragments": "warn",
+        "noUselessFragments": { "level": "error", "fix": "safe" },
         "noImportantStyles": "off"
       },
       "style": {
-        "useEnumInitializers": "warn",
-        "noParameterAssign": "warn",
-        "useAsConstAssertion": "error",
-        "useDefaultParameterLast": "error",
         "useSelfClosingElements": "error",
-        "useSingleVarDeclarator": "error",
         "noUnusedTemplateLiteral": "error",
         "useNumberNamespace": "error",
         "noInferrableTypes": "error",
         "noDefaultExport": "error",
         "noUselessElse": "error",
         "noDescendingSpecificity": "off",
-        "useNodejsImportProtocol": "error",
-        "noProcessEnv": "warn",
+        "useNodejsImportProtocol": { "level": "error", "fix": "safe" },
+        "noProcessEnv": "error",
         // The unsafe fix rewrites `x!.y` to `x?.y`, which changes what runs: `lint:fix` applies unsafe fixes.
-        "noNonNullAssertion": { "level": "error", "fix": "none" },
-        "noRestrictedTypes": {
-          "level": "error",
-          "options": {
-            "types": {
-              "FC": "Declare components with functions; use ComponentType<Props> when a component is stored as a value.",
-              "FunctionComponent": "Declare components with functions; use ComponentType<Props> when a component is stored as a value."
-            }
-          }
-        }
-      },
-      "nursery": {
-        "useTailwindSortedClasses": "warn",
-        "noTailwindRawColors": "error"
+        "noNonNullAssertion": { "level": "error", "fix": "none" }
       }
     }
   },
   "formatter": {
     "enabled": true,
     "indentStyle": "space",
-    "lineWidth": 150,
-    "bracketSpacing": true
+    "lineWidth": 150
   },
   "javascript": {
     "formatter": {
-      "quoteStyle": "single",
-      "jsxQuoteStyle": "double"
-    }
-  },
-  "json": {
-    "parser": {
-      "allowComments": true
+      "quoteStyle": "single"
     }
   },
   "overrides": [
-    {
-      // The vite config loads all of shared/, and Vite 8's future 'native' loader requires explicit .ts extensions.
-      "includes": ["shared/**", "frontend/vite/**", "frontend/vite.config.ts"],
-      "linter": {
-        "rules": {
-          "correctness": {
-            "useImportExtensions": "error"
-          }
-        }
-      }
-    },
     {
       // Default exports remain only where external tooling expects them.
       "includes": [
         "**/vite.config.ts",
         "**/vitest.config.ts",
+        "**/rolldown.config.ts",
         "frontend/src/styling/tailwind-plugin.ts",
         "**/drizzle.config.ts",
-        "**/svgo.config.mjs",
         "cella/cella.config.ts",
         // `pnpm cella a11y`, `pnpm cella shoot` and `pnpm cella pentest` load each adapter's default export.
         "cella/a11y*.ts",
@@ -238,7 +193,6 @@
         "frontend/src/query/**",
         "frontend/src/**/query.ts",
         "frontend/src/**/query-mutations.ts",
-        "frontend/src/**/public-query.ts",
         "frontend/src/routes/**",
         "frontend/src/**/route-logic.ts",
         "frontend/src/modules/auth/**",
@@ -272,7 +226,7 @@
     {
       // A module's query files read lists and writes; the sync engine calls the modules. Repeats the options above, which
       // an override replaces whole.
-      "includes": ["frontend/src/modules/**/query.ts", "frontend/src/modules/**/query-*.ts", "frontend/src/modules/**/*-query.ts", "!**/*.test.ts"],
+      "includes": ["frontend/src/modules/**/query.ts", "frontend/src/modules/**/query-*.ts", "!**/*.test.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -555,7 +509,7 @@
     },
     {
       // Stories use loose shapes and show components in isolation, without labels, context or real click handlers.
-      "includes": ["**/*.stories.ts", "**/*.stories.tsx"],
+      "includes": ["**/*.stories.tsx"],
       "linter": {
         "rules": {
           "suspicious": {
@@ -567,48 +521,8 @@
           },
           "a11y": {
             "noLabelWithoutControl": "off",
-            "noNoninteractiveTabindex": "off",
-            "useAnchorContent": "off",
             "useButtonType": "off",
-            "useKeyWithClickEvents": "off",
-            "useSemanticElements": "off"
-          }
-        }
-      }
-    },
-    {
-      // Literal ${VAR} placeholders of Transloadit assembly variables, not JS template strings.
-      "includes": ["shared/config/transloadit-config.ts"],
-      "linter": {
-        "rules": {
-          "suspicious": {
-            "noTemplateCurlyInString": "off"
-          }
-        }
-      }
-    },
-    {
-      // Decorative SVGs render aria-hidden through svgr, and a <title> on them would only add screen-reader noise.
-      "includes": ["frontend/src/modules/marketing/assets/**", "frontend/src/modules/common/morph-animation/**"],
-      "linter": {
-        "rules": {
-          "a11y": {
-            "noSvgWithoutTitle": "off"
-          }
-        }
-      }
-    },
-    {
-      // Device bezels, buttons and the hero phone's code take hardware and editor colors, not a role in the theme.
-      "includes": [
-        "frontend/src/modules/marketing/device-mockup-frame.tsx",
-        "frontend/src/modules/marketing/about/hero-stack.tsx",
-        "frontend/src/modules/common/thumbnail-page.tsx"
-      ],
-      "linter": {
-        "rules": {
-          "nursery": {
-            "noTailwindRawColors": "off"
+            "useKeyWithClickEvents": "off"
           }
         }
       }
@@ -622,8 +536,7 @@
             "useSemanticElements": "off",
             "useFocusableInteractive": "off",
             "useKeyWithClickEvents": "off",
-            "useAriaPropsSupportedByRole": "off",
-            "noSvgWithoutTitle": "off"
+            "useAriaPropsSupportedByRole": "off"
           }
         }
       }
@@ -654,7 +567,6 @@
         "cella/skills/**",
         "frontend/.storybook/**",
         "**/*.config.ts",
-        "frontend/vite/**",
         "frontend/vite.config.ts",
         "cdc/src/env.ts",
         "yjs/src/env.ts"
@@ -663,9 +575,6 @@
         "rules": {
           "style": {
             "noProcessEnv": "off"
-          },
-          "correctness": {
-            "noProcessGlobal": "off"
           }
         }
       }
@@ -683,36 +592,7 @@
             "noNonNullAssertion": "off"
           },
           "correctness": {
-            "noProcessGlobal": "off",
             "noComponentHookFactories": "off"
-          }
-        }
-      }
-    },
-    {
-      // Vendored from jsx-email v3.2.1 (MIT), whose renderer shapes stay as upstream wrote them.
-      "includes": ["backend/emails/renderer/**", "backend/emails/components/primitives/**"],
-      "linter": {
-        "rules": {
-          "security": {
-            "noDangerouslySetInnerHtml": "off"
-          },
-          "style": {
-            "noRestrictedTypes": "off"
-          },
-          "suspicious": {
-            "noExplicitAny": "off",
-            "noEvolvingTypes": "off",
-            "noImplicitAnyLet": "off",
-            "noShadowRestrictedNames": "off",
-            "noGlobalIsNan": "off",
-            "noAssignInExpressions": "off"
-          },
-          "complexity": {
-            "noBannedTypes": "off"
-          },
-          "performance": {
-            "noAccumulatingSpread": "off"
           }
         }
       }
@@ -729,8 +609,10 @@
       }
     }
   ],
+  // Read by the pre-commit class sort in lefthook.yaml, the one run of useTailwindSortedClasses: enabled here, the
+  // rule makes every run, the editor's included, scan the whole project.
   "tailwind": {
-    "attributes": ["class", "className", "classList"],
+    "attributes": ["class", "className"],
     "mergeFunctions": ["clsx", "cn", "tw"],
     "variantFunctions": ["cva"]
   }

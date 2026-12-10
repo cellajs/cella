@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Document, type DocumentProps, Page, pdfjs } from 'react-pdf';
-import { Spinner } from '~/modules/common/spinner';
 import pdfWorkerUrl from '#pdfjs/build/pdf.worker.min.mjs?url';
+import { Spinner } from '~/modules/common/spinner';
 import 'react-pdf/dist/Page/AnnotationLayer.css';
 import 'react-pdf/dist/Page/TextLayer.css';
 import '~/modules/attachment/render/react-pdf.css';

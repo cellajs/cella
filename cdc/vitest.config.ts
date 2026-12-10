@@ -1,6 +1,6 @@
 import path from 'node:path';
-import { defineProject } from 'vitest/config';
 import { testCdcDatabaseUrl } from 'shared/testing/test-db';
+import { defineProject } from 'vitest/config';
 
 const testMode = process.env.TEST_MODE || 'core';
 
