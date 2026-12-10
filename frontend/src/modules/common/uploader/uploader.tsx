@@ -1,7 +1,7 @@
 import { Trans, useTranslation } from 'react-i18next';
 import { InlineLinkButton } from '~/modules/common/inline-link-button';
 import { isImageTemplate } from '~/modules/common/uploader/helpers/uppy-helpers';
-import { UploadDashboard } from '~/modules/common/uploader/upload-dashboard';
+import { UploadPanel } from '~/modules/common/uploader/upload-panel';
 import { uploader } from '~/modules/common/uploader/use-uploader';
 import { useUppyUpload } from '~/modules/common/uploader/use-uppy-upload';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/modules/ui/dialog';
@@ -9,9 +9,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 export function Uploader() {
   const { t } = useTranslation();
 
-  const { uppy, uploadData } = useUppyUpload();
+  const { upload, uploadData } = useUppyUpload();
 
-  if (!uppy || !uploadData) return null;
+  if (!upload || !uploadData) return null;
 
   return (
     <Dialog
@@ -20,7 +20,7 @@ export function Uploader() {
         if (!open) uploader.getState().remove();
       }}
     >
-      <DialogContent className="h-[40vh] min-h-fit max-w-xl sm:w-[80vw] md:max-w-2xl">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle className={uploadData.title ? 'h-6 min-w-0 truncate leading-6' : 'sr-only'}>{uploadData.title || t('c:upload')}</DialogTitle>
         </DialogHeader>
@@ -31,7 +31,7 @@ export function Uploader() {
         ) : (
           uploadData.description && <DialogDescription>{uploadData.description}</DialogDescription>
         )}
-        <UploadDashboard uppy={uppy} autoOpen={isImageTemplate(uploadData.templateId) ? 'imageEditor' : null} />
+        <UploadPanel uppy={upload.uppy} plugins={upload.plugins} cropOnPick={isImageTemplate(uploadData.templateId)} />
       </DialogContent>
     </Dialog>
   );

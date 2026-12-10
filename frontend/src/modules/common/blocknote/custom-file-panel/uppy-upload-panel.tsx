@@ -28,7 +28,7 @@ import {
 import { Spinner } from '~/modules/common/spinner';
 import { createUppy, registerUppyPlugins } from '~/modules/common/uploader/helpers/uppy-helpers';
 import { type CustomUppy, type Plugins, type UploadResults, uploadResultsOf } from '~/modules/common/uploader/types';
-import { UploadDashboard } from '~/modules/common/uploader/upload-dashboard';
+import { UploadPanel } from '~/modules/common/uploader/upload-panel';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/modules/ui/dialog';
 
 const basicBlockTypes: Record<CustomBlockMediaTypes, { allowedFileTypes: string[]; plugins: Plugins }> = {
@@ -174,7 +174,7 @@ export function UppyFilePanel({ media, target, editor, onClose }: UppyFilePanelP
         <DialogDescription className="hidden">{isOnline ? t('c:loading') : t('c:offline')}</DialogDescription>
 
         {uppy ? (
-          <UploadDashboard uppy={uppy} />
+          <UploadPanel uppy={uppy} plugins={basicBlockTypes[blockType].plugins} />
         ) : (
           <div className="text-muted-foreground flex h-100 flex-col items-center justify-center gap-2 text-sm">
             {isInitializing ? <Spinner noDelay /> : null}

@@ -496,15 +496,9 @@ importers:
       '@tanstack/react-router-devtools':
         specifier: ^1.167.5
         version: 1.167.5(@tanstack/react-router@1.171.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/router-core@1.172.0)(csstype@3.2.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@uppy/audio':
-        specifier: ^4.0.2
-        version: 4.0.2(@uppy/core@6.3.2)
       '@uppy/core':
         specifier: ^6.3.2
         version: 6.3.2
-      '@uppy/dashboard':
-        specifier: ^6.0.3
-        version: 6.0.3(@uppy/core@6.3.2)
       '@uppy/image-editor':
         specifier: ^5.0.1
         version: 5.0.1(@uppy/core@6.3.2)
@@ -514,6 +508,9 @@ importers:
       '@uppy/screen-capture':
         specifier: ^6.0.3
         version: 6.0.3(@uppy/core@6.3.2)
+      '@uppy/thumbnail-generator':
+        specifier: ^6.0.1
+        version: 6.0.1(@uppy/core@6.3.2)
       '@uppy/transloadit':
         specifier: ^6.1.0
         version: 6.1.0(@uppy/core@6.3.2)
@@ -4018,11 +4015,6 @@ packages:
 
   '@ungap/structured-clone@1.4.0':
     resolution: {integrity: sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ==}
-
-  '@uppy/audio@4.0.2':
-    resolution: {integrity: sha512-ifIUGW0Sx0485ldGFFsedJldKnxnCELJGnmLBRiVSBfcQhB5Xr7zuKhYVkakZo4yFhX1s0nr3xDbpSIFjHFx5g==}
-    peerDependencies:
-      '@uppy/core': ^6.3.0
 
   '@uppy/components@2.1.1':
     resolution: {integrity: sha512-U/QUqG0MJDYXIA9KG4P/akcOoKpmVXSdUsySMhZU1riLEA7cUM6iP0JffKMpjw3E8e+BoHrasLg0KrhcgMTU1A==}
@@ -10340,13 +10332,6 @@ snapshots:
 
   '@ungap/structured-clone@1.4.0': {}
 
-  '@uppy/audio@4.0.2(@uppy/core@6.3.2)':
-    dependencies:
-      '@uppy/core': 6.3.2
-      preact: 10.29.8
-    transitivePeerDependencies:
-      - preact-render-to-string
-
   '@uppy/components@2.1.1(@uppy/core@6.3.2)(@uppy/google-drive-picker@2.0.1(@uppy/core@6.3.2))(@uppy/google-photos-picker@2.0.1(@uppy/core@6.3.2))(@uppy/image-editor@5.0.1(@uppy/core@6.3.2))(@uppy/screen-capture@6.0.3(@uppy/core@6.3.2))(@uppy/webcam@6.0.3(@uppy/core@6.3.2))':
     dependencies:
       '@uppy/core': 6.3.2
@@ -10390,6 +10375,7 @@ snapshots:
       shallow-equal: 3.1.0
     transitivePeerDependencies:
       - preact-render-to-string
+    optional: true
 
   '@uppy/google-drive-picker@2.0.1(@uppy/core@6.3.2)':
     dependencies:
@@ -13449,7 +13435,8 @@ snapshots:
 
   setprototypeof@1.2.0: {}
 
-  shallow-equal@3.1.0: {}
+  shallow-equal@3.1.0:
+    optional: true
 
   shebang-command@2.0.0:
     dependencies:

@@ -43,7 +43,6 @@ export const useAttachmentsUploadDialog = (channel: EnrichedChannel) => {
       plugins: ['webcam', 'image-editor', 'screen-capture', 'audio', 'url'],
       onComplete,
       title: i18n.t('c:upload_resource', { resource }),
-      description: i18n.t('c:upload_multiple.text', { resource, count: maxNumberOfFiles }),
     });
   };
 
