@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import { boolean, foreignKey, index, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
+import { boolean, foreignKey, index, snakeCase, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
@@ -19,7 +19,7 @@ export const defaultPreferences = { mentionEmails: true, commentEmails: false, d
   typeof preferencesSchema
 >;
 
-/** Per-recipient inbox rows for mentions and addressed activity; per-user state that CDC excludes. */
+/** Per-recipient inbox rows for mentions and addressed activity, one per recipient and subject; per-user state that CDC excludes. */
 export const notificationsTable = snakeCase.table(
   'notifications',
   {
@@ -49,7 +49,7 @@ export const notificationsTable = snakeCase.table(
     index('notifications_created_at_index').on(table.createdAt),
     index('notifications_user_unread_index').on(table.userId, table.readAt),
     index('notifications_user_created_index').on(table.userId, table.createdAt.desc()),
-    index('notifications_subject_index').on(table.subjectId),
+    uniqueIndex('notifications_user_subject_index').on(table.userId, table.subjectId),
     foreignKey({ columns: [table.userId], foreignColumns: [usersTable.id] }).onDelete('cascade'),
   ],
 );

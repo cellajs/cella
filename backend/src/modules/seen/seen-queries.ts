@@ -1,7 +1,6 @@
 import { and, count, gt, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
 import { type SeenTrackedProductType, seenWindowMs } from 'shared';
-import { generateId } from 'shared/utils/entity-id';
 import type { DbContext } from '#/core/context';
 import { hasDeletedAt } from '#/db/utils/audit-columns';
 import { hasPublishedAt } from '#/db/utils/draft-rows';
@@ -91,27 +90,17 @@ interface InsertSeenByOpts {
 
 /**
  * Records the rows as seen by the user and bumps the view count of each first view; returns how many were new.
- * Runs in the enclosing transaction, where a lock on the user keeps two concurrent marks from counting a row twice.
+ * Of two concurrent marks of one row, the primary key admits one: the other waits for it, then skips the row.
  */
 export const insertSeenBy = async (ctx: DbContext, { userId, productType, productIds }: InsertSeenByOpts) => {
-  const { db } = ctx.var;
-  // A separate statement: the insert below must take its snapshot after the lock is granted.
-  await db.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`seen_by:${userId}`}, 0))`);
+  // Sorted: two overlapping marks of one user wait on their rows in one order.
+  const rows = productIds.toSorted().map((productId) => sql`(${userId}::uuid, ${productId}::uuid, ${productType})`);
 
-  const rows = productIds.map((productId) => sql`(${generateId()}::uuid, ${userId}::uuid, ${productId}::uuid, ${productType}, now())`);
-  const values = sql.join(rows, sql`, `);
-
-  const result = await db.execute<{ new_count: number }>(sql`
-    WITH candidate (id, user_id, product_id, product_type, created_at) AS (
-      VALUES ${values}
-    ),
-    inserted AS (
-      INSERT INTO seen_by (id, user_id, product_id, product_type, created_at)
-      SELECT c.id, c.user_id, c.product_id, c.product_type, c.created_at
-      FROM candidate c
-      WHERE NOT EXISTS (
-        SELECT 1 FROM seen_by sb WHERE sb.user_id = c.user_id AND sb.product_id = c.product_id
-      )
+  const result = await ctx.var.db.execute<{ new_count: number }>(sql`
+    WITH inserted AS (
+      INSERT INTO seen_by (user_id, product_id, product_type)
+      VALUES ${sql.join(rows, sql`, `)}
+      ON CONFLICT (user_id, product_id) DO NOTHING
       RETURNING product_id
     ),
     counters AS (
