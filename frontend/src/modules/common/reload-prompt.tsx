@@ -1,13 +1,15 @@
 import { getSerwist } from 'virtual:serwist';
 import { type MutationFilters, onlineManager, useIsMutating } from '@tanstack/react-query';
-import { LoaderCircleIcon } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { ExternalLinkIcon, LoaderCircleIcon } from 'lucide-react';
+import { type ReactNode, useEffect, useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { queryClient } from '~/query/query-client';
-import { checkForUpdate, reloadApp } from '~/utils/app-update';
+import { getRouter } from '~/routes/-router-instance';
+import { checkForUpdate, readWaitingRelease, reloadApp, takeOverSearchParam, type WaitingRelease } from '~/utils/app-update';
+import { dateShort } from '~/utils/date-short';
 import { blockIdleTakeover, watchForIdleTakeover } from '~/utils/idle-takeover';
 
 /** A paused write whose key has mutation defaults: it is stored and a reload restores it with its `mutationFn`. */
@@ -17,10 +19,26 @@ const replaysAfterReload: NonNullable<MutationFilters['predicate']> = ({ state, 
 const swUpdateInterval = 15 * 60 * 1000;
 const reloadToastId = 'reload-prompt';
 
+/** Opens the changelog in a new tab that takes over first: the old worker would serve the old changelog. */
+function ChangelogLink({ children }: { children?: ReactNode }) {
+  const { t } = useTranslation();
+  const { href } = getRouter().buildLocation({ to: '/docs/page/$', params: { _splat: 'changelog' } });
+
+  return (
+    <a href={`${href}?${takeOverSearchParam}`} target="_blank" rel="noopener" className="link-inline whitespace-nowrap">
+      {children}
+      <ExternalLinkIcon className="ml-0.5 inline size-3" />
+      <span className="sr-only"> {t('c:changelog')}</span>
+    </a>
+  );
+}
+
 /** Registers the service worker and shows a reload toast while a new version waits to take over. */
 export function ReloadPrompt() {
   const { t } = useTranslation();
-  const [waiting, setWaiting] = useState(false);
+  // Set once a new version waits, with its release when the waiting worker names one newer than this page's.
+  const [update, setUpdate] = useState<{ release: WaitingRelease | undefined }>();
+  const waiting = !!update;
   const isOnline = useOnlineManager();
   const isWriting = useIsMutating({ predicate: (mutation) => !replaysAfterReload(mutation) }) > 0;
 
@@ -33,7 +51,10 @@ export function ReloadPrompt() {
     void (async () => {
       const serwist = await getSerwist();
       if (!serwist || cancelled) return;
-      const onWaiting = () => setWaiting(true);
+      const onWaiting = () =>
+        void readWaitingRelease().then((release) => {
+          if (!cancelled) setUpdate({ release });
+        });
       serwist.addEventListener('waiting', onWaiting);
       cleanups.push(() => serwist.removeEventListener('waiting', onWaiting));
       const registration = await serwist.register().catch((error: unknown) => console.info('SW registration error', error));
@@ -67,7 +88,7 @@ export function ReloadPrompt() {
   useEffect(() => (waiting && isWriting ? blockIdleTakeover() : undefined), [waiting, isWriting]);
 
   useEffect(() => {
-    if (!waiting) return;
+    if (!update) return;
 
     // Development reloads without a prompt, once online: an offline reload stays on this release.
     if (appConfig.mode === 'development') {
@@ -75,12 +96,24 @@ export function ReloadPrompt() {
       return;
     }
 
+    const { release } = update;
+    const message = release ? (
+      <Trans
+        t={t}
+        i18nKey="c:refresh_pwa_app.available_since"
+        values={{ version: release.version, date: dateShort(release.behindSince, 'day') }}
+        components={{ version_anchor: <ChangelogLink /> }}
+      />
+    ) : (
+      t('c:refresh_pwa_app.text')
+    );
+
     const showPrompt = (reloading: boolean) =>
-      toaster(<span className="font-normal">{t('c:refresh_pwa_app.text')}</span>, {
+      toaster(<span className="font-normal">{message}</span>, {
         id: reloadToastId,
         timeout: 0,
         data: { hideClose: true },
-        onClose: () => setWaiting(false),
+        onClose: () => setUpdate(undefined),
         actionProps: {
           disabled: reloading,
           'aria-busy': reloading || undefined,
@@ -102,7 +135,7 @@ export function ReloadPrompt() {
 
     // Reruns re-add under the same id, which updates the open toast in place
     showPrompt(false);
-  }, [waiting, t, isOnline]);
+  }, [update, t, isOnline]);
 
   return null;
 }

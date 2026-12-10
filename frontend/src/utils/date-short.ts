@@ -9,7 +9,10 @@ export const clockTime = (date: Date) => `${date.getHours()}:${String(date.getMi
 /** Days since the epoch on the local calendar: two dates subtract to whole days across a clock change. */
 const calendarDay = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / dayMs;
 
-/** 'minute' reads "Today, 20:29", "Monday, 20:29", "Sep 23, 20:29", and "Sep 23, 2024" past about 3 months. */
+/**
+ * 'minute' reads "Today, 20:29", "Monday, 20:29", "Sep 23, 20:29", and "Sep 23, 2024" past about 3 months.
+ * 'day' reads "tomorrow", "Sep 23", and "Sep 23, 2024" outside this year: it fills a slot inside a sentence.
+ */
 export const dateShort = (date?: string | null | Date, precision: 'day' | 'minute' = 'minute') => {
   if (!date) return null;
   const local = new Date(date);
@@ -26,6 +29,6 @@ export const dateShort = (date?: string | null | Date, precision: 'day' | 'minut
   else if (showsTime ? Math.abs(months) <= 3 : local.getFullYear() === now.getFullYear()) day = format(monthAndDay);
   else return format({ ...monthAndDay, year: 'numeric' });
 
-  const capitalized = day.charAt(0).toUpperCase() + day.slice(1);
-  return showsTime ? `${capitalized}, ${clockTime(local)}` : capitalized;
+  if (!showsTime) return day;
+  return `${day.charAt(0).toUpperCase() + day.slice(1)}, ${clockTime(local)}`;
 };
