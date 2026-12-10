@@ -186,7 +186,7 @@ A product binding makes a row part of one host row, which decides who reads it (
 - The stream carries no frame for it, a delete included.
 - A trigger generated from the binding moves the host's `boundVersion` with a server `stx` at every write of a bound row. CDC records that as a change of the host, which reaches the host's readers. Notifications skip it: the bound row's own type tells its readers.
 - The trigger touches live hosts alone, and the purge of a tombstone touches none.
-- A bound row keeps its host. The trigger refuses an update that changes the column, except on a draft, which takes its host as it publishes. A draft is no row of the change feed: its publish arrives as the create of a bound row, and no reader holds a copy to drop.
+- A bound row keeps its host. The trigger refuses an update that changes the column, except on a draft without a host, which may take one before its publish, once. A draft is no row of the change feed: its publish arrives as the create of a bound row, and no reader holds a copy to drop.
 - A write locks a bound row's host before the row, as the template's product reads for an update and its product delete do. An app write that locks bound rows itself takes their hosts first, or it deadlocks with a write of the host that reaches its bound rows.
 
 The template has no route or hook for bound rows. An app lists them by host, from a route of its own that reads the host first and checks the bound type's access scope.

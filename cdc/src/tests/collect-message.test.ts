@@ -328,7 +328,7 @@ describe('collectMessage: a message it cannot handle', () => {
 });
 
 describe('collectMessage: a bulk transaction', () => {
-  // As the migrate companion writes it, as the owner: only the owner may write the table.
+  // As the migrate companion writes it, as `admin_role`, the only role that may write the table.
   const markerRow = (label: string) => collectMessage('0/C0', dmlMessage('insert', 'sync_bulk_markers', { id: 'marker-1', label }));
 
   beforeEach(() => {

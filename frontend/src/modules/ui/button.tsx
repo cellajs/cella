@@ -12,6 +12,7 @@ export const buttonVariants = cva(
   {
     variants: {
       // The intents, `soft`, quiet, glass, cell, input, row and nav are additions to shadcn's base-vega variants.
+      // Outline keeps its opaque page fill in dark mode and link stays underlined: both depart from base-vega.
       variant: {
         default: 'intent-primary',
         brand: 'intent-brand',

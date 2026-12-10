@@ -55,7 +55,6 @@ setTestConfig({ enabledAuthMethods: ['passkey', 'magic', 'sso'] });
 
 assumeMembersReadPeople();
 
-// The deployment under test holds no federation client; the registry answers as if it did.
 vi.mock('#/modules/auth/core/federations/federations', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#/modules/auth/core/federations/federations')>()),
   isFederationConfigured: () => true,

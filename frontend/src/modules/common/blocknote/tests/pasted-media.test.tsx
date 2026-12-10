@@ -33,7 +33,6 @@ vi.mock('~/modules/attachment/query', async (importOriginal) => ({
     cachedAttachments.find((attachment) => (typeof matcher === 'string' ? attachment.id === matcher : matcher(attachment))),
 }));
 
-// A pasted picture's host learns of every paste that puts the picture in the page
 const fetched = watchPageMedia(/outside\.test/);
 
 const { appConfig } = await import('shared');

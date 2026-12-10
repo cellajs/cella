@@ -18,7 +18,6 @@ import { parseForm, sendLtiAuthenticationRequest, startTestOauthServer, type Tes
 import { clearSecurityTestData, createFactorOrgUser } from './security/helpers';
 import { createAppClient } from './test-client';
 
-// The template's answers in the files an app fills: an app's own answers leave these tests as they are.
 vi.mock('#/modules/auth/flows/lti/lti-context-channel.app', async (importOriginal) =>
   (await import('./lti-template-answers')).templateLtiContextChannel(await importOriginal()),
 );
@@ -85,7 +84,6 @@ describe('LTI launch', async () => {
     return { params, ...(await sendLtiAuthenticationRequest(oauth.issuer, query, browserCookie ?? undefined)) };
   }
 
-  // The app as LTI tool verifies such tokens: the claims LTI Core requires and those the app-owned file decides.
   it('launches with an ID token the issuer key set verifies, carrying the required claims and no personal field unless released', async () => {
     const org = await orgWithAdmin();
     const tool = await installTool(org, 'peer-review.example.com');

@@ -1,5 +1,3 @@
-/** The unique constraint on `organizations.tenant_id` is the database backstop for the create-organizations guard. */
-
 import { afterEach, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { organizationsTable } from '#/modules/organization/organization-db';

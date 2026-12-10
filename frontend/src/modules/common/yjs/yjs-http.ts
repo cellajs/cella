@@ -37,7 +37,7 @@ export interface HttpLink {
   leave(): void;
   /** Queues a local edit for the next post, or for the next handshake's batches while the link is out. */
   queue(update: Uint8Array): void;
-  /** True once the handshake is proven, nothing is queued and no post is in flight. */
+  /** True once the server holds every edit of the document. */
   readonly clean: boolean;
 }
 

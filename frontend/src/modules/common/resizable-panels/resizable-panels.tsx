@@ -158,7 +158,7 @@ interface ResizablePanelGroupProps {
   /** Fires with a collapsible panel's state when the panel registers and on each change */
   onCollapseChange?: (panelId: string, collapsed: boolean) => void;
   onReady?: (api: PanelGroupApi) => void;
-  /** Set once: the row fits its parent by closing panels, and `onLayoutChanged` reports the user's choice (F rules). */
+  /** Fixed per `id`: panels close to fit the parent, and `onLayoutChanged` reports the user's choice (F rules). */
   mustFit?: boolean;
   className?: string;
   children: ReactNode;
@@ -212,7 +212,7 @@ export function ResizablePanelGroup({
       panel.element.style.setProperty('--content-opacity', '0');
       return;
     }
-    // Reopened before its report: the consumer still shows it open
+    // Reopened before its report: the parent still shows it open
     if (closing?.delete(panel.id)) return panel.element.style.removeProperty('--content-opacity');
     onCollapseChangeRef.current?.(panel.id, collapsed);
     if (!collapsed) markOpening(panel.element);
@@ -272,7 +272,7 @@ export function ResizablePanelGroup({
     onLayoutChangedRef.current?.(getWidths());
   };
 
-  // P1: a resize refits on every frame, and each save re-renders the consumer
+  // P1: a resize refits on every frame, and each save re-renders the parent
   const saveAfterResize = () => {
     clearTimeout(resizeSaveRef.current);
     resizeSaveRef.current = window.setTimeout(saveLayout, resizeSaveDelay);

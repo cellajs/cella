@@ -28,7 +28,7 @@ type RowActivityColumns = 'actorId' | 'changedFields' | 'stx';
 /** A product row of a message; `movedFrom` lets the stream tell who lost access after a move. */
 type CdcMessageRow = Omit<ProductMessageInput['rows'][number], RowActivityColumns> & Pick<CdcActivity, RowActivityColumns>;
 
-/** The message of a non-product row, sent whole; a change delivered again carries no `signalVersions`. */
+/** The message of a non-product row, sent whole. */
 type CdcRowMessage = Omit<Exclude<CdcMessageInput, { rows: unknown }>, 'activity'> & { activity: SentActivity };
 
 /** The message of one audience's product rows; the API derives the change frames from the rows. */

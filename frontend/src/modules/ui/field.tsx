@@ -271,7 +271,7 @@ export function FormLabel({
   );
 }
 
-/** Passes field and accessibility props to one child; value-callback selectors must bind directly inside `FormItem`. */
+/** Makes its one child Base UI's input `Field.Control`; a Base UI Select or Checkbox joins `FormItem` without it. */
 export function FormControl({ children }: { children: React.ReactElement }) {
   return <Field.Control render={children} />;
 }

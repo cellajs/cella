@@ -26,7 +26,7 @@ vi.mock('#/modules/entities/stream/send-signal', () => ({ sendSignal: vi.fn() })
 
 const org = 'org-channel-deleted';
 
-// The subject is built on the app's own hierarchy: every channel column it may ask for is present, null where unused.
+// `rowToCheck` reads the app's hierarchy past this mock: the row names each app channel column, null where unused.
 const { appConfig: ownConfig } = await vi.importActual<typeof import('shared')>('shared');
 const unusedChannelColumns = Object.fromEntries(
   ownConfig.channelEntityTypes.filter((type) => type !== 'organization').map((type) => [ownConfig.entityIdColumnKeys[type], null]),

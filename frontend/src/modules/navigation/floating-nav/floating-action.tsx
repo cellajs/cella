@@ -20,7 +20,6 @@ interface FloatingActionProps {
 export function FloatingAction({ icon, label, ariaLabel, onClick }: FloatingActionProps) {
   const isMobile = useBreakpointBelow('sm');
   const { isVisible } = useScrollVisibility(isMobile);
-  // An iOS overscroll puts the scroll offset at or below 0, which counts as the top
   const isAtTop = !useScrolledPast(8, isMobile);
   const floatingNavActive = useNavigationStore((state) => state.floatingNavActive);
   const buttonRef = useRef<HTMLButtonElement>(null);

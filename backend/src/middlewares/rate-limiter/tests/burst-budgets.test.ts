@@ -322,7 +322,6 @@ describe('a reported budget', () => {
     expect((await route.attempt(ip)).status).toBe(429);
   });
 
-  // A client books a refusal to the budget it names: a refused GET booked to none held every read as the read budget's.
   it('must not refuse without naming the limiter that refused, one that reports its budget or not, one that counts failures too', async () => {
     const limits = { points: 1, duration: 60, blockDuration: 0 };
     const routes = [

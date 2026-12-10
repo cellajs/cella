@@ -28,7 +28,6 @@ export type Access<T extends Binding = Binding> = (ActorFields & { bindings: T[]
 
 /**
  * `scopes` of an API key or access token narrow what its actor's grants allow, never widen it; null (a session) passes.
- * A key or token whose scopes leave out `user:read` reads no one.
  */
 export const scopeAllows = (access: Access, entityType: EntityType, action: EntityActionType): boolean =>
   'visitor' in access || accessScopes.allows(access.scopes, entityType, action);

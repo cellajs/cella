@@ -85,7 +85,7 @@ export function PanelDragHandleButton({ name, className, icon, preview, children
             {t(isCollapsed ? 'c:expand' : 'c:collapse')}
           </DropdownMenuItem>
         }
-        // A click's focus shows the ring too: the focused handle takes ←/→.
+        // A click's focus shows focus-effect's ring too: the focused handle takes ←/→.
         className={cn(
           buttonVariants({ variant: 'ghost' }),
           className,

@@ -164,7 +164,6 @@ function StepUpDialog({ methods, onStepUp }: { methods: StepUpMethod[]; onStepUp
     );
   }
 
-  // `enroll` sets up a new factor, `email` (while setting one up) emails the code: both are for a lost factor.
   const recovery = methods.includes('enroll') ? 'enroll' : methods.includes('email') ? 'email' : null;
 
   return (

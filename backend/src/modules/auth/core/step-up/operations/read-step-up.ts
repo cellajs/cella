@@ -59,7 +59,6 @@ export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<
     return { steppedUp: provenAt !== null, methods: row.hasProvenEmail ? ['email'] : [], factor: null, proof, provenAt };
   }
 
-  // Only a factor the user holds counts: an emailed code stands in for one only while setting up a new factor.
   const stampedWith = factors.find((method) => method === row.stampedVia);
   const signedInWith = signedInRecently ? factors.find((method) => method === session.authMethod) : undefined;
   const factor = stampedWith ?? signedInWith ?? null;

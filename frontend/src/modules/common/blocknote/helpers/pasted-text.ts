@@ -14,7 +14,7 @@ export type PastedContent =
   | { type: 'internal' }
   /** No text: files alone, or nothing. */
   | { type: 'none' }
-  /** `language` is what the code block stores: a supported key, else the id as given (`python`). */
+  /** `language` is what the code block stores: a supported key, else the id cleaned (`python`). */
   | { type: 'code'; text: string; language: string }
   | { type: 'markdown'; text: string }
   /** A table alone: `rows` holds its cell texts by browser layout, `listedRows` counts the rows its HTML lists. */

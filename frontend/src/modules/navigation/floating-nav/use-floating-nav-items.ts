@@ -19,7 +19,6 @@ export function useFloatingNavItems({ idPrefix, enabled, onToggleMenu }: Floatin
   const { t } = useTranslation();
 
   const showScrollTop = useScrolledPast(300, enabled);
-  // An iOS overscroll puts the scroll offset at or below 0, which counts as the top
   const isAtTop = !useScrolledPast(8, enabled);
   const showMenuLabel = useFirstTimeHint(`floating-menu-${idPrefix}`, enabled && isAtTop && !!onToggleMenu);
 

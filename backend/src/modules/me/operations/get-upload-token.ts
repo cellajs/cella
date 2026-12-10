@@ -76,6 +76,7 @@ const attachmentsLeft = async (ctx: UserContext, organizationId?: string) => {
  * An attachment of any file type, HTML and SVG included, is private.
  * @throws AppError 400 `invalid_request` for a private template without an organization.
  * @throws AppError 403 `forbidden` when the user may create no attachment in the organization.
+ * @throws AppError 403 `no_sysadmin` for a system template when the user is no system admin.
  * @throws AppError 403 `restrict_by_app` at the tenant's attachment quota.
  * @throws AppError 403 `step_up_required` for a system upload without a factor step-up.
  * @throws AppError 404 `not_found` for an organization the user is no member of.

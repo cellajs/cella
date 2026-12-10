@@ -11,7 +11,7 @@ import * as Tabs from '~/modules/ui/tabs';
 import * as Toggle from '~/modules/ui/toggle';
 import * as Tooltip from '~/modules/ui/tooltip';
 
-// Both sides speak Base UI. The cast: this kit narrows some Base UI prop types and uses different cva variant unions.
+// Both kits wrap Base UI; the cast covers the prop types `~/modules/ui` narrows and its own cva variant unions.
 export const shadCNComponents = {
   Button,
   DropdownMenu,

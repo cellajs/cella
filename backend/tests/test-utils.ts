@@ -34,7 +34,7 @@ export async function clearDatabase() {
 const cascadeSets = new Map<string, string[]>();
 
 /**
- * Empties `roots` and every table referencing them, on the admin connection (`runtime_role` may not).
+ * Empties `roots` and the tables referencing them as the superuser: only it may set `session_replication_role`.
  * `replica` skips row triggers and foreign key checks, as `TRUNCATE` does.
  */
 export async function emptyTables(roots: string[]) {

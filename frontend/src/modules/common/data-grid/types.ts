@@ -86,7 +86,7 @@ export interface Column<TRow, TSummaryRow = unknown> {
   readonly placeholderValue?: Maybe<string>;
   /** When false, Tab and arrow keys skip this column. @default true */
   readonly focusable?: Maybe<boolean>;
-  /** Excludes the column below this breakpoint, judged by the grid's internal breakpoint; keep it static. */
+  /** Excludes the column below this viewport breakpoint. */
   readonly minBreakpoint?: BreakpointKey;
   /** Excludes the column above this breakpoint. */
   readonly maxBreakpoint?: BreakpointKey;

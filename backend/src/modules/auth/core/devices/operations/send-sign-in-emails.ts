@@ -24,7 +24,7 @@ type SignInEmail = {
 /** Sign-ins through the inbox: a second email tells the user nothing, and an intruder in the inbox deletes it. */
 const inboxMethods: AuthMethod[] = ['magic', 'email'];
 
-/** Emails per user per `newSignInEmailWindow`, for browsers that drop cookies on exit; only emails actually sent count. */
+/** Emails per user per `newSignInEmailWindow`, for browsers that drop cookies on exit. */
 const newSignInEmailBudget = 3;
 const newSignInEmailWindow = new TimeSpan(24, 'h');
 

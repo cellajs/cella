@@ -23,7 +23,6 @@
   inset: -0.25rem;
 }
 
-/* A fully see-through box would take a hovered card's hover fill and read as disabled. */
 .checklist-checkbox {
   --hover-border: color-mix(in oklab, var(--foreground) 50%, transparent);
   appearance: none;

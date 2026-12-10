@@ -273,7 +273,8 @@ export const bulkBodyLength = async (ctx: RequestContext): Promise<number> => {
 
 /**
  * Charges `limiter` for the ambient request, for a library hook that has no request context of its own.
- * @throws AppError 429 `too_many_requests` once the budget is spent, with the wait in `meta.retryAfter`.
+ * @throws AppError 400 `invalid_request` for a request without an identifier the limiter keys on.
+ * @throws AppError 429 the limiter's `refusalType` once the budget is spent, with the wait in `meta.retryAfter`.
  * @returns False outside a request, so the caller can refuse the work.
  */
 export const chargeLimiter = async (limiter: RateLimiterHandler): Promise<boolean> => {

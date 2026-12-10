@@ -15,7 +15,6 @@ vi.mock('~/modules/common/toaster/toaster', () => ({ toaster: { info: vi.fn(), e
 const { attachmentQueryKeys, useAttachmentCreateMutation, useAttachmentUpdateMutation } = await import('~/modules/attachment/query');
 
 const ctx = { tenantId: 'ten-1', organizationId: 'org-1' };
-// The rows carry the channel ids the app requires and splice into the home list of the deepest channel.
 const home = requiredAttachmentHome(ctx.organizationId);
 const homeKey = attachmentQueryKeys.list.home(ctx.organizationId, home.homeChannelId);
 

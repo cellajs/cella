@@ -156,13 +156,14 @@ const enterWithoutContext = async (txCtx: DbContext, facts: LaunchFacts) => {
  * Finishes an LTI launch and hands the frame a one-use code for its embedded session.
  * The launch is the proof: the embedded session starts with no MFA challenge.
  * @returns The channel's embedded page to redirect to, with the code for `redeemLtiHandoffOp` in its fragment.
- * @throws AppError 403 `lti_launch_cross_site` for a request the browser does not mark same-origin, 403
- *   `lti_launch_no_context` for a launch without a context by a person the tenant does not know as a member, 403
- *   `lti_launch_no_roles` for a person `ltiContextRole` maps to no role, 403 `channel_archived` for a person the launch
- *   would add to a channel archived or below an archived one, 403 `lti_member_limit` for a person who needs a seat
- *   while none is left, 409 `lti_context_not_set_up` for a person whose role does not set up a context that has no
- *   channel yet, 409 `write_conflict` when another launch created the context's channel concurrently, and what
- *   `findLaunchConnection` and `validateLtiLaunch` throw.
+ * @throws AppError 403 `lti_launch_cross_site` for a request the browser does not mark same-origin, 401
+ *   `lti_launch_invalid` for a form whose state does not decode or that lacks a field, 404 `not_found` when the
+ *   connection's tenant or its organization is missing, 403 `lti_launch_no_context` for a launch without a context
+ *   by a person the tenant does not know as a member, 403 `lti_launch_no_roles` for a person `ltiContextRole` maps to
+ *   no role, 403 `channel_archived` for a person the launch would add to a channel archived or below an archived one,
+ *   403 `lti_member_limit` for a person who needs a seat while none is left, 409 `lti_context_not_set_up` for a person
+ *   whose role does not set up a context that has no channel yet, 409 `write_conflict` when another launch created
+ *   the context's channel concurrently, and what `findLaunchConnection` and `validateLtiLaunch` throw.
  */
 export async function finishLtiLaunchOp(ctx: RequestContext, form: z.infer<typeof ltiFinishFormSchema>): Promise<string> {
   if (ctx.req.header('Sec-Fetch-Site') !== 'same-origin') throw new AppError(403, 'lti_launch_cross_site', 'warn');

@@ -55,7 +55,7 @@ function getTableDeltas(
     const countAction = deriveCountAction(tableMeta.type, action, newRow, oldRow);
     const deltas = countAction ? getEntityDeltas(countAction, organizationId, tableMeta.type, newRow, oldRow, h) : [];
 
-    // Only a create into the countable set or an update inside it stamps the home channel, never a publish or restore.
+    // A create or an update stamps the home channel; a publish arrives as a create, and a restore stamps nothing.
     if (h.isProduct(tableMeta.type) && countAction !== null && countAction !== 'delete') {
       const stampKey =
         action === 'create' && countAction === 'create' ? `e:li:h:${tableMeta.type}` : countAction === 'update' ? `e:lu:h:${tableMeta.type}` : null;

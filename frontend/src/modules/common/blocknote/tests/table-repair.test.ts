@@ -14,7 +14,6 @@ const uploadAttachmentFiles = vi.fn();
 vi.mock('~/modules/attachment/helpers/upload-file', () => ({ uploadAttachmentFiles: (files: File[]) => uploadAttachmentFiles(files) }));
 vi.mock('~/modules/common/toaster/toaster', () => ({ toaster: { error: vi.fn(), warning: vi.fn(), success: vi.fn() } }));
 
-// A pasted picture's host learns of every paste that puts the picture in the page
 const fetched = watchPageMedia(/outside\.test/);
 
 const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');

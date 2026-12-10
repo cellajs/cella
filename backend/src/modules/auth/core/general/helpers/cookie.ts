@@ -14,7 +14,6 @@ export const cookieSecrets = env.COOKIE_SECRET.split(',')
   .map((secret) => secret.trim())
   .filter(Boolean);
 
-// Development runs plain http://localhost, where Secure and `__Host-` cookies are rejected.
 const secure = appConfig.mode !== 'development';
 
 // `__Host-` locks cookies to the app host: Secure, root path, no Domain attribute.
@@ -80,7 +79,7 @@ const openAuthCookie = (name: CookieName, sealed: string): string | undefined =>
   return macMatches ? content : undefined;
 };
 
-/** The embedded browser key is sent from a frame on another site. Browsers accept its Secure flag on localhost. */
+/** The embedded browser key is sent from a frame on another site. */
 const cookieAttributes = (name: CookieName) => {
   if (name === 'embedded-browser-key') return { secure: true, sameSite: 'none', partitioned: true } as const;
   return { secure, sameSite: isLaxCookie(name) ? 'lax' : 'strict' } as const;

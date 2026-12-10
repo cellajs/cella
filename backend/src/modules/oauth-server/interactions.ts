@@ -134,7 +134,6 @@ async function loadInteraction(provider: Provider, c: RequestContext) {
       clientKindOf(client) === 'cimd'
         ? { id: clientId, name: new URL(clientId).host, logoUri: null, kind: 'cimd' }
         : { id: clientId, name: client.clientName ?? clientId, logoUri: client.logoUri ?? null, kind: 'registered' },
-    // The provider checked it against the client's registered URIs; a local program can still present another client's.
     redirectHost: redirectTarget(String(interaction.params.redirect_uri)),
     scopes: requested,
     resource,

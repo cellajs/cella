@@ -16,7 +16,7 @@ export interface PipelineSnapshot {
 
 const cdcEnabled = appConfig.services.cdc.enabled !== false;
 
-/** Consecutive readings without replication lag, 100 ms apart, before the CDC worker counts as caught up. */
+/** Consecutive readings without replication lag, 100 ms apart, before CDC counts as caught up. */
 const CAUGHT_UP_READINGS = 3;
 
 async function readSnapshot(pool: pg.Pool): Promise<PipelineSnapshot> {

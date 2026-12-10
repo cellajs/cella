@@ -110,7 +110,7 @@ describe('applyFlushDeltas', () => {
 
     await applyFlushDeltas({ organizationSequenceGroups: [{ orgKey: 'org-1', changes }], countDeltasByChannelKey: new Map() }, db);
 
-    // Each change keeps the position it was given, for its notification.
+    // Each change keeps the position it was given, for its message to the API.
     expect(changes.map((change) => change.seq)).toEqual([1, 2, 3]);
     const stamp = vi.mocked(db.execute).mock.calls.at(-1)?.[0] as unknown as { queryChunks: unknown[] };
     const params = JSON.stringify(stamp.queryChunks);

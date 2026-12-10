@@ -161,7 +161,6 @@ export interface ResolveRowHomeOptions {
   grants?: readonly PlacementGrant[];
   /** Context-role pairs the actor holds; placements declaring `visibleTo` hide without a match. */
   pairs?: readonly ContextRole[];
-  /** Channel-stored arrangement for this slot (order + hidden), reconciled fail-closed. */
   slotConfig?: SlotToolsConfig;
 }
 

@@ -127,7 +127,7 @@ function resolveNavTabs(parentRouteId: string, { dataTabs = [], ...options }: Na
   );
 }
 
-/** Skips data tabs: an LTI tool's tab sends the person's identity on mount and must open only on their click. */
+/** Skips data tabs, which no redirect may open: an LTI tool's tab launches on mount and sends the person's identity. */
 const resolveLandingTab = (parentRouteId: string, options: NavTabOptions = {}): PageTab | undefined =>
   resolveNavTabs(parentRouteId, { ...options, dataTabs: [] })[0];
 
@@ -165,6 +165,7 @@ export function guardNavTabs(
   let needsLanding = fromBareParent;
   if (!needsLanding) {
     const target = findActiveTab(getNavTabCandidates(parentRouteId), toolParam(deepest.params), deepest.fullPath);
+    // Grants are undefined when the memberships cannot be read: the server then decides on `requires`.
     const ungranted = !!target?.requires && !!options.grants && !options.grants.includes(target.requires);
     needsLanding = target !== undefined && (isPlacementHidden(slot, target, options) || ungranted);
   }

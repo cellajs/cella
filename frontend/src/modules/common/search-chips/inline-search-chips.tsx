@@ -222,7 +222,6 @@ export function InlineSearchChips({
     } else if (event.key === 'ArrowDown' && !isOpen && hasOptions) {
       setIsOpen(true);
     } else if (event.key === 'Backspace' && !draft) {
-      // Else the key goes on to delete the word's last character
       if (search.takeBackLastWord()) event.preventDefault();
       else chips.at(-1)?.onRemove();
     }

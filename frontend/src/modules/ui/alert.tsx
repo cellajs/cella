@@ -13,6 +13,7 @@ const alertVariants = cva(
         default: 'bg-card text-card-foreground',
         destructive: 'intent-destructive soft-bg soft-border soft-text',
         success: 'intent-success soft-bg soft-border soft-text',
+        // Info tints only its surface and icon: its copy reads as body text.
         info: 'intent-info soft-bg soft-border text-foreground *:data-[slot=alert-description]:text-foreground-soft [&>svg]:text-info',
         plain: 'border-primary/20 bg-background/80 text-primary',
         warning: 'intent-warning soft-bg soft-border soft-text',

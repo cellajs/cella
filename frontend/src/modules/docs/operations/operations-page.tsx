@@ -58,7 +58,7 @@ export function OperationsPage() {
 
           <SearchScope q={q}>
             {sections.length > 0 ? (
-              // A section a link scrolls to rests below the page tabs and a phone's filtered bar, which pins under them
+              // A linked section rests below the page tabs and the bar a phone pins while a search or filter is set.
               <div className="mt-2 flex flex-col gap-12 lg:gap-20 [&_[id^=spy-]]:scroll-mt-[calc(var(--sticky-stack-nav,0px)+var(--sticky-stack-pin,0px)+1rem)]">
                 {sections.map(({ tag, operations }) => (
                   <OperationTagSection key={tag.name} tag={tag} operations={operations} isOpen={activeTag === tag.name} />
