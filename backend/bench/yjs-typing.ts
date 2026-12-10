@@ -2,8 +2,10 @@ import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
 import process from 'node:process';
 import { type Distribution, distributionOf, type Vu } from '@cellajs/cli/bench';
 import * as decoding from 'lib0/decoding';
+import * as encoding from 'lib0/encoding';
 import pg from 'pg';
 import pc from 'picocolors';
+import { yjsMessageTypes, yjsRefusals, yjsSyncSubtypes, yjsTokenRenewMs } from 'shared/documents/yjs-protocol';
 import { sleep } from 'shared/utils/sleep';
 import WebSocket from 'ws';
 import { WebsocketProvider } from 'y-websocket';
@@ -19,9 +21,6 @@ import { TOTAL_USERS } from './seeds/user-constants';
 import { type DbCounters, startStackSampler, type WindowSummary, walBytesBetween } from './stack-sampler';
 import { createSyncClient, type SyncClient, waitFor } from './sync/client';
 
-/** Message types on the relay socket, as yjs/src/constants.ts declares them. */
-const MESSAGE = { sync: 0, generation: 4, saved: 5 } as const;
-const SYNC = { step2: 1, update: 2 } as const;
 /** Every relay log append notifies here (relay release 2 on): a listener counts the relay's pg_notify volume. */
 const LOG_CHANNEL = 'yjs_log';
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz     ';
@@ -100,6 +99,8 @@ interface Client {
   saved: number;
   sockets: number;
   generation: string | null;
+  /** Ends token renewal and closes the provider. */
+  stop: () => void;
 }
 
 async function mintToken(http: Vu['http'], docIndex: number, userIndex: number): Promise<string> {
@@ -130,8 +131,14 @@ function syncSubtype(data: unknown): number | null {
   const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : data instanceof Uint8Array ? data : null;
   if (!bytes || bytes.length < 2) return null;
   const decoder = decoding.createDecoder(bytes);
-  return decoding.readVarUint(decoder) === MESSAGE.sync ? decoding.readVarUint(decoder) : null;
+  return decoding.readVarUint(decoder) === yjsMessageTypes.Sync ? decoding.readVarUint(decoder) : null;
 }
+
+const renewalFrame = (token: string) =>
+  encoding.encode((encoder) => {
+    encoding.writeVarUint(encoder, yjsMessageTypes.Renewal);
+    encoding.writeVarString(encoder, token);
+  });
 
 /** A `ws` socket that stamps every Step2 and Update frame it sends, which the relay answers with `Saved` in order. */
 function ledgerSocket(ledger: Pick<Client, 'unsaved' | 'sockets'>) {
@@ -146,13 +153,13 @@ function ledgerSocket(ledger: Pick<Client, 'unsaved' | 'sockets'>) {
 
     override send(data: Parameters<InstanceType<typeof Base>['send']>[0]) {
       const subtype = syncSubtype(data);
-      if (subtype === SYNC.step2 || subtype === SYNC.update) ledger.unsaved.push(performance.now());
+      if (subtype === yjsSyncSubtypes.Step2 || subtype === yjsSyncSubtypes.Update) ledger.unsaved.push(performance.now());
       super.send(data);
     }
   };
 }
 
-function openClient(run: RunState, role: Client['role'], docIndex: number, token: string): Client {
+function openClient(run: RunState, role: Client['role'], docIndex: number, token: string, mint: () => Promise<string>): Client {
   const doc = new Y.Doc();
   // The socket class needs the ledger before the provider exists: the client extends that same object.
   const ledger: Pick<Client, 'unsaved' | 'sockets'> = { unsaved: [], sockets: 0 };
@@ -164,13 +171,52 @@ function openClient(run: RunState, role: Client['role'], docIndex: number, token
     maxBackoffTime: 30_000,
     WebSocketPolyfill: ledgerSocket(ledger),
   });
-  const client: Client = Object.assign(ledger, { role, docIndex, doc, provider, saved: 0, generation: null });
-  provider.messageHandlers[MESSAGE.generation] = (_encoder, decoder) => {
+  // The newest token the open socket carried: the one in its URL, then each renewal it sent.
+  let socketToken = token;
+  const renew = () => {
+    const next = provider.params.token;
+    if (next === socketToken || provider.ws?.readyState !== WebSocket.OPEN) return;
+    provider.ws.send(renewalFrame(next));
+    socketToken = next;
+    bump(run, 'yjs.token_renewals');
+  };
+  // The open socket receives the fresh token in a `Renewal`, and the next socket opens with it.
+  const refreshToken = async () => {
+    try {
+      provider.params.token = await mint();
+      renew();
+    } catch {
+      bump(run, 'yjs.token_error');
+    }
+  };
+  const renewTimer = setInterval(() => void refreshToken(), yjsTokenRenewMs);
+  const client: Client = Object.assign(ledger, {
+    role,
+    docIndex,
+    doc,
+    provider,
+    saved: 0,
+    generation: null,
+    stop: () => {
+      clearInterval(renewTimer);
+      provider.destroy();
+    },
+  });
+  // y-websocket reads the params as it opens a socket: a token minted while it connected goes out on open.
+  provider.on('status', ({ status }) => {
+    if (status === 'connecting') socketToken = provider.params.token;
+    else if (status === 'connected') renew();
+  });
+  provider.messageHandlers[yjsMessageTypes.Generation] = (_encoder, decoder) => {
     const generation = decoding.readVarString(decoder);
     if (client.generation !== null && client.generation !== generation) bump(run, 'yjs.generation_changes');
     client.generation = generation;
   };
-  provider.messageHandlers[MESSAGE.saved] = () => {
+  // Sent after each handshake and on a change: `None` is no refusal.
+  provider.messageHandlers[yjsMessageTypes.Refusal] = (_encoder, decoder) => {
+    if (decoding.readVarUint(decoder) !== yjsRefusals.None) bump(run, 'yjs.refusals');
+  };
+  provider.messageHandlers[yjsMessageTypes.Saved] = () => {
     client.saved++;
     const sentAt = client.unsaved.shift();
     if (sentAt === undefined || run.phase === 'setup') return;
@@ -494,7 +540,7 @@ export async function runYjsTyping(options: YjsTypingOptions, sink: YjsTypingSin
   process.setMaxListeners(Math.max(process.getMaxListeners(), plan.length + 20));
   const clients: Client[] = [];
   for (const [i, p] of plan.entries()) {
-    const client = openClient(run, p.role, p.docIndex, tokens[i]);
+    const client = openClient(run, p.role, p.docIndex, tokens[i], () => mintToken(http, p.docIndex, p.userIndex));
     clients.push(client);
     client.provider.connect();
     await sleep(20);
@@ -594,7 +640,7 @@ export async function runYjsTyping(options: YjsTypingOptions, sink: YjsTypingSin
 
   polling = false;
   pollingWrites = false;
-  for (const c of clients) c.provider.destroy();
+  for (const c of clients) c.stop();
   for (const c of clients) c.doc.destroy();
   await Promise.all([...viewers.map((viewer) => viewer.disconnect()), healthPoller, cdcPoller, writePoller]);
   loopLag.disable();
@@ -726,9 +772,7 @@ export function formatYjsTypingReport(r: YjsTypingReport): string {
     'after typing',
     `saved ${e.allSavedMs === null ? '-' : `${fmt(e.allSavedMs, 0)} ms`}, unsaved ${e.unsavedFrames ?? '-'}, converged ${e.convergedMs === null ? 'NO' : `${fmt(e.convergedMs, 0)} ms`} (${e.docsDiverged} diverged), persisted ${e.persistedMs === null ? 'NO' : `${fmt(e.persistedMs, 0)} ms`} (${e.docsNotPersisted} not)`,
   );
-  const issues = Object.entries(r.counters).filter(
-    ([k]) => k.includes('close') || k.includes('error') || k.includes('reconnect') || k.includes('unsynced') || k.includes('generation'),
-  );
+  const issues = Object.entries(r.counters).filter(([k]) => /close|error|reconnect|unsynced|generation|refusal/.test(k));
   row('errors and closes', issues.length ? issues.map(([k, v]) => `${k}=${v}`).join(', ') : 'none');
   return lines.join('\n');
 }
