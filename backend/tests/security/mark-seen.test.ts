@@ -50,7 +50,7 @@ describe.skipIf(!isSeenTracked('attachment'))('markSeen and rows the caller cann
 
   const seenRows = (userId: string, productId: string) =>
     adminDb
-      .select({ id: seenByTable.id })
+      .select({ productId: seenByTable.productId })
       .from(seenByTable)
       .where(and(eq(seenByTable.userId, userId), eq(seenByTable.productId, productId)));
 

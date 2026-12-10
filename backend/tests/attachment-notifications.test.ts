@@ -309,7 +309,8 @@ describe('Attachment mentions (template notification source)', async () => {
       actorId: tenant.user.id,
       kind: 'mention' as const,
       productType: 'attachment' as const,
-      subjectId: attachmentId,
+      // A recipient holds one row per subject.
+      subjectId: generateId(),
       contextId: attachmentId,
       channelId: tenant.organization.id,
       channelType: 'organization' as const,
@@ -339,7 +340,7 @@ describe('Attachment mentions (template notification source)', async () => {
           actorId: tenant.user.id,
           kind: 'mention' as const,
           productType: 'attachment' as const,
-          subjectId: attachmentId,
+          subjectId: generateId(),
           contextId: attachmentId,
           channelId: tenant.organization.id,
           channelType: 'organization' as const,

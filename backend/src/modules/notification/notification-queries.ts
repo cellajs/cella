@@ -121,7 +121,7 @@ export async function updatePreferences(ctx: DbContext, { userId, values }: Upda
   return updated;
 }
 
-/** The columns the fan-out writes, the list the insert SQL below names; the rest take their defaults. */
+/** The columns the fan-out writes; the rest take their defaults. */
 export type NotificationInsert = Required<
   Pick<
     InsertNotificationModel,
@@ -144,7 +144,7 @@ export type WrittenNotification = NotificationInsert & { id: string };
 
 /**
  * Skips a recipient already notified of the subject: a CDC redelivery, an edit or a republish tells nobody twice.
- * No unique constraint backs an `ON CONFLICT`: a lock per subject makes overlapping deliveries wait.
+ * The unique key on recipient and subject decides: of two overlapping deliveries, one writes each row.
  * @returns The rows written, none for a recipient told before.
  */
 export async function insertNotificationsIgnoringDuplicates(
@@ -153,38 +153,16 @@ export async function insertNotificationsIgnoringDuplicates(
 ): Promise<WrittenNotification[]> {
   if (rows.length === 0) return [];
 
-  const candidates = rows.map((row) => ({ ...row, id: generateId() }));
-  const values = sql.join(
-    candidates.map(
-      (row) =>
-        sql`(${row.id}::uuid, now(), ${row.userId}::uuid, ${row.actorId}::uuid, ${row.kind}, ${row.productType}, ${row.subjectId}::uuid, ${row.contextId}::uuid, ${row.channelId}::uuid, ${row.channelType}, ${row.organizationId}::uuid, ${row.tenantId}, ${row.activityId})`,
-    ),
-    sql`, `,
-  );
+  // Sorted: overlapping deliveries of one subject wait on their rows in one order.
+  const candidates = rows.toSorted((a, b) => a.userId.localeCompare(b.userId)).map((row) => ({ ...row, id: generateId() }));
+  const written = await ctx.var.db
+    .insert(notificationsTable)
+    .values(candidates)
+    .onConflictDoNothing({ target: [notificationsTable.userId, notificationsTable.subjectId] })
+    .returning({ id: notificationsTable.id });
 
-  return ctx.var.db.transaction(async (tx) => {
-    // Sorted: overlapping inserts lock in one order. Separate lock statements make the insert's snapshot follow them.
-    for (const subjectId of [...new Set(rows.map((row) => row.subjectId))].toSorted()) {
-      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`notifications:${subjectId}`}, 0))`);
-    }
-
-    const result = await tx.execute<{ id: string }>(sql`
-    WITH candidate (id, created_at, user_id, actor_id, kind, product_type, subject_id, context_id, channel_id, channel_type, organization_id, tenant_id, activity_id) AS (
-      VALUES ${values}
-    )
-    INSERT INTO notifications (id, created_at, user_id, actor_id, kind, product_type, subject_id, context_id, channel_id, channel_type, organization_id, tenant_id, activity_id)
-    SELECT c.id, c.created_at, c.user_id, c.actor_id, c.kind, c.product_type, c.subject_id, c.context_id, c.channel_id, c.channel_type, c.organization_id, c.tenant_id, c.activity_id
-    FROM candidate c
-    WHERE NOT EXISTS (
-      SELECT 1 FROM notifications n
-      WHERE n.user_id = c.user_id AND n.subject_id = c.subject_id
-    )
-    RETURNING id
-  `);
-
-    const written = new Set(result.rows.map((row) => row.id));
-    return candidates.filter((row) => written.has(row.id));
-  });
+  const writtenIds = new Set(written.map(({ id }) => id));
+  return candidates.filter((row) => writtenIds.has(row.id));
 }
 
 /** Always the identified variant: these are known users, never the anonymous actor. */

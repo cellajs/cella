@@ -20,7 +20,7 @@ Each row names its answers per level ([Sync engine](../../../../cella/docs/sync-
 
 | What fails | Core | Mid | Lost case |
 | --- | --- | --- | --- |
-| A change arrives again, an edit or a republish names a recipient again, or two deliveries of one subject overlap | The insert skips a recipient who holds a row for the subject, under a lock per subject (`insertNotificationsIgnoringDuplicates`) | | |
+| A change arrives again, an edit or a republish names a recipient again, or two deliveries of one subject overlap | The insert skips a recipient who holds a row for the subject: the database keeps one per recipient and subject (`insertNotificationsIgnoringDuplicates`) | | |
 | One change carries rows of several writers or subjects | Each row is told under its own activity and writer (`fanOutNotifications`) | | |
 | A mentioned or resolved user names no user, may not read the row, or is outside its organization | Left out before the insert (`filterByReadAccess`) | | |
 | The recipient leaves the organization afterwards | Every inbox, count and digest read requires the membership (`recipientStillBelongs`) | | |

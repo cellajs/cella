@@ -461,16 +461,15 @@ const rlsSuiteReady = await (async () => {
 
     it('drops the count once the entity is marked seen', async () => {
       if (!rolesAvailable || !requiredTablesAvailable || !seenByAvailable || !trackedFixture) return;
-      const seenId = '00000000-0000-4000-a000-0000000000a1';
       await adminDb.execute(sql`
-        INSERT INTO seen_by (id, user_id, product_id, product_type, created_at)
-        VALUES (${seenId}, ${TEST_USER_A}, ${trackedFixture.rowId}, ${trackedType}, NOW())
+        INSERT INTO seen_by (user_id, product_id, product_type)
+        VALUES (${TEST_USER_A}, ${trackedFixture.rowId}, ${trackedType})
       `);
       try {
         const rows = await queryAsRuntimeRole<UnseenRow>(TEST_TENANT_A, countUnseen);
         expect(rows.find((r) => r.channelId === trackedFixture.homeChannelId)).toBeUndefined();
       } finally {
-        await adminDb.execute(sql`DELETE FROM seen_by WHERE id = ${seenId}`);
+        await adminDb.execute(sql`DELETE FROM seen_by WHERE user_id = ${TEST_USER_A} AND product_id = ${trackedFixture.rowId}`);
       }
     });
   });

@@ -59,13 +59,7 @@ export const activitiesTable = snakeCase.table(
     /** The declared detail keys of a security event. */
     details: jsonb().$type<ActivityDetails>(),
   },
-  (table) => [
-    index('activities_created_at_index').on(table.createdAt.desc()),
-    // Composite index for cursor-based scans
-    index('activities_org_id_index').on(table.organizationId, table.id),
-    // One subject's activities
-    index('activities_entity_type_subject_id_index').on(table.entityType, table.subjectId),
-  ],
+  (table) => [index('activities_created_at_index').on(table.createdAt.desc())],
 );
 
 export type ActivityModel = typeof activitiesTable.$inferSelect;

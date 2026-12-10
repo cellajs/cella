@@ -1,0 +1,1 @@
+[{ "type": "create", "kind": "index", "entity": ["public", "notifications", "notifications_user_subject_index"] }]
