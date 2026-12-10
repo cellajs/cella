@@ -3,10 +3,14 @@ import { appConfig } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
 import type { ErrorKey } from '#/core/error';
 import { getRegisteredTags } from '#/core/openapi-tag-registry';
+import { env } from '#/env';
 import { errorResponseComponents, problemJsonType } from '#/schemas/error-response-schemas';
 
-/** Whether each answer is checked against route authoring rules; load-time checks run in every mode. */
-export const checksAuthoringRules = appConfig.mode === 'development' || appConfig.mode === 'test';
+/**
+ * Whether each answer is checked against route authoring rules; load-time checks run in every mode.
+ * A test always checks. Development checks unless `SKIP_AUTHORING_CHECKS` is set, as a bench does for its stack.
+ */
+export const checksAuthoringRules = appConfig.mode === 'test' || (appConfig.mode === 'development' && !env.SKIP_AUTHORING_CHECKS);
 
 /** The parts of a generated OpenAPI document these checks read. */
 export type OpenApiDocument = { components?: { schemas?: Record<string, unknown> }; paths?: Record<string, unknown> };

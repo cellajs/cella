@@ -12,7 +12,9 @@ A run measures the stack this checkout runs. Before a run, start Postgres with `
 and start the services with `pnpm dev`.
 
 With `--isolated` you need none of them. The run then starts a testbed and stops it after: a copy of the app on a
-database and ports of its own, as `pnpm testbed` starts it.
+database and ports of its own, as `pnpm testbed` starts it. The API of that testbed leaves out the checks development
+runs on every answer, which production never runs. A testbed you hold for several runs gets the same when you start it
+with `SKIP_AUTHORING_CHECKS=true pnpm testbed`; a run refuses one that still checks.
 
 ## Commands
 
@@ -153,6 +155,7 @@ Say you add a check to the guard chain and run `get-me`, which measures what the
 Bench measures a live stack: the dev stack, or a testbed with `--isolated`. Before you call a result a regression, weigh what else shapes it:
 
 - **Auth and tenant transactions.** Writes are bound by the database pool and round trips, not handler CPU.
+- **Development checks.** The dev stack checks every answer against its route's response schema, and a large answer pays most for it. A run on the dev stack times that check too; a run on a testbed does not.
 - **Rate limiting** is effectively off.
 - **Saturation.** `attachment-edit` and `page-load` saturate a laptop that also runs the stack. A saturated laptop's latencies show queueing, not the endpoint. `--all` pauses between scenarios, so a saturating one does not slow the next.
 - **One generator thread.** A high `gen lag` means that thread is the limit.
