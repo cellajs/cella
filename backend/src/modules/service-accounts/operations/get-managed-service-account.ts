@@ -1,4 +1,4 @@
-import type { UserContext } from '#/core/context';
+import type { OrgContext, UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { mayManageServiceAccount, organizationRole } from '#/modules/service-accounts/helpers/organization-role';
 import { findServiceAccountInTenant } from '#/modules/service-accounts/service-accounts-queries';
@@ -11,7 +11,7 @@ import { getValidChannel } from '#/permissions/get-valid-channel';
  * @throws AppError 404 `not_found` (`meta.resource: 'serviceAccount'`) for an account of another tenant or none.
  * @throws AppError 403 `forbidden` (`meta.reason: 'role_exceeds_actor'`) when the account's role outranks the caller's.
  */
-export async function getManagedServiceAccount(ctx: UserContext, serviceAccountId: string) {
+export async function getManagedServiceAccount(ctx: UserContext & OrgContext, serviceAccountId: string) {
   const { entity: organization } = await getValidChannel(ctx, ctx.var.organizationId, 'organization', 'update');
   const account = await findServiceAccountInTenant(ctx, { id: serviceAccountId, tenantId: ctx.var.tenantId });
   if (!account) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'serviceAccount' } });

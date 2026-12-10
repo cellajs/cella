@@ -1,4 +1,5 @@
 import type { HttpBindings } from '@hono/node-server';
+import type { Context } from 'hono';
 import type { AccessScope, OrganizationFlags } from 'shared';
 import type { WritePreconditions } from '#/core/preconditions';
 import type { DbOrTx } from '#/db/db';
@@ -42,40 +43,67 @@ export type ActorBinding = Actor['bindings'][number];
 export type DbContext = { var: Pick<Env['Variables'], 'db'> };
 
 /** A connection and the tenant whose rows a lookup reads, taken from the guard, a tenant transaction or a row. */
-export type TenantDbContext = { var: Pick<Env['Variables'], 'db' | 'tenantId'> };
+export type TenantDbContext = { var: Pick<Env['Variables'], 'db'> & Pick<GuardVariables, 'tenantId'> };
 
 /** The ids `tenantGuard` and `orgGuard` set, without an actor; a cross-tenant route sets neither. */
-export type TenantOrgIdsContext = { var: Partial<Pick<Env['Variables'], 'tenantId' | 'organizationId'>> };
+export type TenantOrgIdsContext = { var: Partial<Pick<GuardVariables, 'tenantId' | 'organizationId'>> };
 
 /** Someone acting inside a tenant by any proof, an API key or an access token included, without a user row. */
 export type ActorContext = {
-  var: Pick<Env['Variables'], 'actor' | 'db' | 'tenantId' | 'tenant' | 'preconditions'> &
-    Partial<Pick<Env['Variables'], 'organization' | 'organizationId' | 'archivedChannelIds'>>;
+  var: Pick<GuardVariables, 'actor' | 'tenantId' | 'tenant'> &
+    Pick<Env['Variables'], 'db' | 'preconditions' | 'organization' | 'organizationId' | 'archivedChannelIds'>;
 };
 
 /** An actor inside a resolved organization: what `orgGuard` guarantees. */
-export type OrgContext = { var: ActorContext['var'] & Pick<Env['Variables'], 'organization' | 'organizationId' | 'archivedChannelIds'> };
+export type OrgContext = { var: ActorContext['var'] & Pick<GuardVariables, 'organization' | 'organizationId' | 'archivedChannelIds'> };
 
 /** A signed-in user; the tenant and organization fields are set only behind `tenantGuard` and `orgGuard`. */
-export type UserContext = { var: Omit<Env['Variables'], 'requestId'> };
+export type UserContext = { var: Omit<Env['Variables'], 'requestId'> & Pick<GuardVariables, GuardContextVariables['actor' | 'session']> };
 
-/** Request variables, which `DbContext`, `ActorContext`, `OrgContext` and `UserContext` pick from, narrowest first. */
+/** Request variables a guard sets: a handler's `ctx.var` holds each only behind the guard that sets it. */
+export type GuardVariables = {
+  actor: Actor;
+  user: UserModel;
+  isSystemAdmin: boolean;
+  /** `orgGuard` merges the config defaults under the row's sparse flags. */
+  organization: OrganizationModel & { organizationFlags: OrganizationFlags; membership: MembershipBaseModel | null };
+  organizationId: string;
+  /** The organization's archived channel ids (`orgGuard`), which refuse a write in them (`requireUnarchived`). */
+  archivedChannelIds: ReadonlySet<string>;
+  /** The membership rows `actor.bindings` holds, in the tenants serving this request; a service actor has none. */
+  memberships: (MembershipBaseModel & { createdAt: string; createdBy: string | null })[];
+  session: SessionFacts;
+  tenantId: string;
+  tenant: TenantModel;
+};
+
+/** The variables each `provides` entry of a guard sets. */
+export type GuardContextVariables = {
+  actor: 'actor' | 'isSystemAdmin';
+  public: never;
+  session: 'user' | 'session' | 'memberships';
+  tenant: 'tenantId' | 'tenant';
+  organization: 'organization' | 'organizationId' | 'archivedChannelIds';
+};
+
+/** What a guard sets for the guards after it; only `publicGuard` sets `public`, only `userGuard` sets `session`. */
+export type GuardContext = keyof GuardContextVariables;
+
+/** The env behind a guard that provides or requires `C`: those variables are present. */
+export type GuardEnv<C extends GuardContext> = Env & { Variables: Pick<GuardVariables, GuardContextVariables[C]> };
+
+/**
+ * Any route's Hono context, for a helper that reads the request or answers, whatever guards ran.
+ * Joined with an operation context (`RequestContext & UserContext`) it reads that context's variables.
+ */
+// biome-ignore lint/suspicious/noExplicitAny: a Hono `Context` of one env fits no other, which untyped variables admit
+export type RequestContext = Context<{ Bindings: HttpBindings; Variables: any }> & { var: Env['Variables'] };
+
+/** Request variables before any guard ran, which `DbContext`, `ActorContext`, `OrgContext` and `UserContext` narrow. */
 export type Env = {
-  Variables: {
-    actor: Actor;
-    user: UserModel;
-    isSystemAdmin: boolean;
+  Variables: Partial<GuardVariables> & {
     /** Step-up methods that would unlock the session's system role; unset when the role counts or is absent. */
     withheldSystemRole?: StepUpMethod[];
-    /** `orgGuard` merges the config defaults under the row's sparse flags. */
-    organization: OrganizationModel & { organizationFlags: OrganizationFlags; membership: MembershipBaseModel | null };
-    organizationId: string;
-    /** The organization's archived channel ids (`orgGuard`), which refuse a write in them (`requireUnarchived`). */
-    archivedChannelIds: ReadonlySet<string>;
-    /** The membership rows `actor.bindings` holds, in the tenants serving this request; a service actor has none. */
-    memberships: (MembershipBaseModel & { createdAt: string; createdBy: string | null })[];
-    /** Set only behind `userGuard`. */
-    session: SessionFacts;
     /** What proved the actor; an access token's `id` is the OAuth grant, API key or LTI registration it names. */
     proof?: { type: ProofType; id: string };
     /** This browser's step-up cookie (`userGuard` only); the session's step-up stamp counts only with it. */
@@ -85,9 +113,8 @@ export type Env = {
     /** The installed LTI tool the request acts as (`ltiToolGuard` only). */
     ltiInstallation?: LtiInstallationRecord;
     requestId: string;
+    /** Set by every route's first guard, which `createXRoute` requires; unset in a listener or the error handler before a guard. */
     db: DbOrTx;
-    tenantId: string;
-    tenant: TenantModel;
     /** Status of the error `appErrorHandler` answered, also when it answered with a redirect. */
     errorStatus?: number;
     /** Where a refusal of this request redirects to. */

@@ -1,5 +1,5 @@
 import { rowToCheck } from 'shared';
-import type { UserContext } from '#/core/context';
+import type { OrgContext, UserContext } from '#/core/context';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { issueApiKey } from '#/modules/service-accounts/operations/issue-api-key';
 import { countActiveServiceAccounts, insertServiceAccount } from '#/modules/service-accounts/service-accounts-queries';
@@ -10,7 +10,7 @@ import { requireRoleAssignment } from '#/permissions/role-assignment';
 import { log } from '#/utils/logger';
 
 /** Creates a service account bound in the organization, at a role the creator may assign (`requireRoleAssignment`). */
-export async function createServiceAccountOp(ctx: UserContext, input: CreateServiceAccountInput) {
+export async function createServiceAccountOp(ctx: UserContext & OrgContext, input: CreateServiceAccountInput) {
   const { db, tenantId, organizationId } = ctx.var;
   const creatorId = ctx.var.actor.id;
 

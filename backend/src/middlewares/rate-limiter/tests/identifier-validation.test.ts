@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { nanoid } from 'nanoid';
 import { describe, expect, it, vi } from 'vitest';
-import type { Env } from '#/core/context';
+import type { Env, GuardVariables } from '#/core/context';
 import type { RateLimitKeyPart } from '#/middlewares/rate-limiter/types';
 import { memoryStores } from './memory-stores';
 
@@ -29,7 +29,7 @@ function keyedRoute(identifiers: RateLimitKeyPart[], actorId?: string) {
   app.onError(appErrorHandler);
   if (actorId) {
     app.use(async (ctx, next) => {
-      ctx.set('actor', { id: actorId } as Env['Variables']['actor']);
+      ctx.set('actor', { id: actorId } as GuardVariables['actor']);
       await next();
     });
   }

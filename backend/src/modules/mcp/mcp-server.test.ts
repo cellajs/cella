@@ -1,9 +1,8 @@
 import { OpenAPIHono, z } from '@hono/zod-openapi';
 import { sql } from 'drizzle-orm';
-import type { Context } from 'hono';
 import { appConfig } from 'shared';
 import { describe, expect, it } from 'vitest';
-import type { Env } from '#/core/context';
+import type { Env, OrgContext, RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { createXRoutes, errors, json, xRoute } from '#/core/x-routes';
 import { baseDb } from '#/db/db';
@@ -19,7 +18,7 @@ const contextWith = (scopes: string[] | null) =>
     var: { actor: { kind: 'service_account', scopes }, tenantId: 'tenant-1', organizationId: 'org-1' },
     req: { url: 'http://localhost/tenant-1/org-1/mcp', header: () => undefined },
     env: undefined,
-  }) as unknown as Context<Env>;
+  }) as unknown as RequestContext & OrgContext;
 
 const { baseApp } = await import('#/routes');
 const appTools = buildMcpTools(baseApp);

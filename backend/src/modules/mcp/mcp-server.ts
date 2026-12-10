@@ -1,7 +1,6 @@
 import { z } from '@hono/zod-openapi';
-import type { Context } from 'hono';
 import { accessScopes, appConfig, isSwitchOn } from 'shared';
-import type { Env } from '#/core/context';
+import type { OrgContext, RequestContext } from '#/core/context';
 import { toClientError } from '#/lib/error';
 import type { McpTool } from '#/modules/mcp/mcp-tools';
 
@@ -56,7 +55,11 @@ const isJsonRpcResponse = (message: unknown) =>
  * Answers one MCP message over JSON-RPC 2.0; a notification or a response the client posts gets no reply (`null`).
  * @see https://modelcontextprotocol.io
  */
-export async function answerMcpMessage(ctx: Context<Env>, message: unknown, appTools: readonly McpTool[]): Promise<JsonRpcResponse | null> {
+export async function answerMcpMessage(
+  ctx: RequestContext & OrgContext,
+  message: unknown,
+  appTools: readonly McpTool[],
+): Promise<JsonRpcResponse | null> {
   if (isJsonRpcResponse(message)) return null;
   if (!isJsonRpcMessage(message)) return { jsonrpc: '2.0', id: readableId(message), error: { code: -32600, message: 'Invalid Request' } };
   // A request id is a string or a number; without one the message is a notification, and a null id is neither.

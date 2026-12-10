@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import type { UserContext } from '#/core/context';
+import type { OrgContext, UserContext } from '#/core/context';
 import { withActorRefs } from '#/modules/actors/actor-refs';
 import { ltiTabChannelTypes } from '#/modules/lti-platform/helpers/context-channel';
 import { launchOrigins } from '#/modules/lti-platform/helpers/launch-message';
@@ -36,7 +36,7 @@ export const toLtiInstallation = ({ account, installation, client }: LtiInstalla
 });
 
 /** The LTI installations of the organization's tenant, for a caller who may update the organization. */
-export async function getLtiInstallationsOp(ctx: UserContext, { orderBy }: z.infer<typeof listLtiInstallationsQuerySchema>) {
+export async function getLtiInstallationsOp(ctx: UserContext & OrgContext, { orderBy }: z.infer<typeof listLtiInstallationsQuerySchema>) {
   await getValidChannel(ctx, ctx.var.organizationId, 'organization', 'update');
   const records = await findLtiInstallations(ctx, { tenantId: ctx.var.tenantId, order: orderBy.order });
   return withActorRefs(ctx, records.map(toLtiInstallation));

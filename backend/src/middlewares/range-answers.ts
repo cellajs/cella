@@ -1,7 +1,6 @@
-import type { Context } from 'hono';
 import type { ProductEntityType } from 'shared';
 import { backgroundTierMs } from 'shared/sync/sync-pace';
-import type { Env } from '#/core/context';
+import type { RequestContext } from '#/core/context';
 import { xMiddleware } from '#/core/x-middleware';
 import { tenantWriteCount } from '#/db/tenant-transaction';
 import { TTLCache } from '#/lib/ttl-cache';
@@ -42,9 +41,9 @@ export function clearRangeAnswers(): void {
   keptAnswers.clear();
 }
 
-const kept = (ctx: Context<Env>, body: string) => ctx.body(body, 200, { 'Content-Type': 'application/json', 'X-Range-Answer': 'kept' });
+const kept = (ctx: RequestContext, body: string) => ctx.body(body, 200, { 'Content-Type': 'application/json', 'X-Range-Answer': 'kept' });
 
-async function shareableBody(ctx: Context<Env>): Promise<string | undefined> {
+async function shareableBody(ctx: RequestContext): Promise<string | undefined> {
   if (ctx.error || ctx.res.status !== 200) return undefined;
   const body = await ctx.res.clone().text();
   return body.length <= maxRangeAnswerLength ? body : undefined;

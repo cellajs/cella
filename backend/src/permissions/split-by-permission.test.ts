@@ -1,13 +1,13 @@
 import { checkAccessPerRow, type EntityActionType } from 'shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { UserContext } from '#/core/context';
+import type { ActorContext } from '#/core/context';
 import { baseDb } from '#/db/db';
 import { resolveEntities } from '#/modules/entities/entities-queries';
 import { splitByPermission } from '#/permissions/split-by-permission';
 
 vi.mock('#/db/db', () => ({ baseDb: { kind: 'baseDb' } }));
 vi.mock('#/db/tenant-transaction', () => ({
-  tenantRead: vi.fn((ctx: UserContext, fn: (readCtx: UserContext) => unknown) => fn(ctx)),
+  tenantRead: vi.fn((ctx: ActorContext, fn: (readCtx: ActorContext) => unknown) => fn(ctx)),
 }));
 vi.mock('#/modules/entities/entities-queries', () => ({ resolveEntities: vi.fn() }));
 vi.mock('shared', async (importOriginal) => ({
@@ -21,7 +21,7 @@ const org = 'org-a';
 
 describe('splitByPermission', () => {
   const ctx = { var: { db: baseDb, tenantId: tenant, organizationId: org, actor: { kind: 'user', id: 'user-1', bindings: [], scopes: null } } };
-  const caller = ctx as unknown as UserContext;
+  const caller = ctx as unknown as ActorContext;
 
   const row = (id: string, overrides: Record<string, unknown> = {}) => ({
     id,

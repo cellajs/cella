@@ -1,5 +1,4 @@
-import type { Context } from 'hono';
-import type { Env } from '#/core/context';
+import type { RequestContext, UserContext } from '#/core/context';
 import { recordSecurityEvent } from '#/modules/activities/record-security-event';
 import type { StepUpProof } from '#/modules/auth/core/auth-methods';
 import { setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
@@ -12,7 +11,7 @@ import { newHashedToken } from '#/utils/hash-token';
  * A copy of the session cookie made before the proof lacks the step-up cookie.
  * @returns Whether the session was stamped; false once it ended.
  */
-export const stampStepUp = async (ctx: Context<Env>, via: StepUpProof): Promise<boolean> => {
+export const stampStepUp = async (ctx: RequestContext & UserContext, via: StepUpProof): Promise<boolean> => {
   const { raw, hash } = newHashedToken();
   const stamped = await updateSessionSteppedUp(ctx, { id: ctx.var.session.id, userId: ctx.var.user.id, via, secretHash: hash });
   if (stamped) {

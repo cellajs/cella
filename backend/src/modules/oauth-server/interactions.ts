@@ -9,6 +9,7 @@ import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { appErrorHandler } from '#/lib/error';
 import { dynamicBodyLimit } from '#/middlewares/body-limit';
+import { setRequestId } from '#/middlewares/request-id';
 import { findSession, getAuthCookie, requireStepUp } from '#/modules/auth/core';
 import { clientKindOf } from '#/modules/oauth-server/adapter';
 import { grantRefusal } from '#/modules/oauth-server/grant-policy';
@@ -36,6 +37,7 @@ export function createInteractionsApp(provider: Provider): Hono<Env> {
   const app = new Hono<Env>();
   // An interaction this browser no longer holds (expired, or ended by a sign-out) is a refusal, not a fault.
   app.onError((err, c) => appErrorHandler(err instanceof errors.SessionNotFound ? new AppError(400, 'oauth_consent_expired', 'info') : err, c));
+  app.use(setRequestId);
   // Consent may fetch the client's metadata document: the fetch budget in `server.ts` charges the request bound here.
   app.use((ctx, next) => runWithLogContext(ctx, next));
   // The provider caps only its own routes' bodies, and the decision below is parsed for any Content-Type.

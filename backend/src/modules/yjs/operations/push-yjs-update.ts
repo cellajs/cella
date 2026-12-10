@@ -1,5 +1,5 @@
 import type { ProductEntityType } from 'shared';
-import type { UserContext } from '#/core/context';
+import type { OrgContext, UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { appendYjsUpdate } from '#/modules/yjs/operations/append-yjs-update';
@@ -23,7 +23,7 @@ interface PushYjsUpdateOpts {
  * @throws AppError 409 `document_reseeded` with `meta.generation` null for no document: a pull seeds it.
  */
 export async function pushYjsUpdateOp(
-  ctx: UserContext,
+  ctx: UserContext & OrgContext,
   { entityType, entityId, generation, update }: PushYjsUpdateOpts,
 ): Promise<{ status: 'appended' | 'empty' }> {
   const doc = await authorizeYjsEditor(ctx, { entityType, entityId });

@@ -1,7 +1,7 @@
 import { createRoute, type z } from '@hono/zod-openapi';
 import type { Context, MiddlewareHandler } from 'hono';
 import { type AccessScope, accessScopes } from 'shared';
-import type { Env } from '#/core/context';
+import type { Env, GuardContext, GuardEnv } from '#/core/context';
 import { AppError } from '#/core/error';
 import { appGateExceptions } from '#/core/gate-exceptions.app';
 import {
@@ -9,7 +9,6 @@ import {
   createMetadataExtensions,
   createSpecificationExtensions,
   type ExtensionPropId,
-  type GuardContext,
   type SecurityRequirement,
   toolAction,
   type XMiddlewareHandler,
@@ -74,8 +73,18 @@ const withScopes = (requirement: SecurityRequirement, scopes: AccessScope[]): Se
 
 /** Typed with every shared error status for `ctx.json(body, status)`; the document lists only the answered ones. */
 type XRoute<R extends Draft> = ReturnType<
-  typeof createRoute<R['path'], Omit<R, ExtensionPropId> & { responses: Omit<typeof sharedErrorResponses, keyof R['responses']> }>
+  typeof createRoute<
+    R['path'],
+    Omit<R, ExtensionPropId | 'middleware'> & {
+      responses: Omit<typeof sharedErrorResponses, keyof R['responses']>;
+      middleware: [MiddlewareHandler<GuardChainEnv<R['xGuard']>>];
+    }
+  >
 >;
+
+/** The env a route's guards leave for its handler: what each guard `provides` is present. */
+type GuardChainEnv<G extends readonly XMiddlewareHandler[]> = GuardEnv<ProvidedBy<G[number]>>;
+type ProvidedBy<H> = H extends { __provides?: infer P extends readonly GuardContext[] } ? P[number] : never;
 
 /** Refuses a route at load where a middleware reads context (`requires`) that no earlier guard provides. */
 const validateGuardOrder = (route: string, chain: XMiddlewareHandler[]) => {
@@ -251,14 +260,15 @@ export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'pat
   const preconditions = target ? [preconditionsMiddleware(target)] : [];
   // Everything that can refuse the request ahead of validation, in the order it runs.
   const chain = [...configSwitch, authGuard, ...derived, ...listed, ...preconditions, ...existing];
-  const isMarked = (mw: MiddlewareHandler<Env>): mw is XMiddlewareHandler => '__extensionType' in mw;
+  const isMarked = (mw: MiddlewareHandler): mw is XMiddlewareHandler => '__extensionType' in mw;
   // The document lists each marked member with its errors and, after a guard, the limiters it runs itself.
   const xMiddlewares = chain.filter(isMarked).flatMap((mw) => [mw, ...(mw.__limiters ?? [])]);
   validateGuardOrder(route, xMiddlewares);
 
   // The operation name and the error page are set ahead of the config switch: every refusal finds both.
   const errorPage = '302' in config.responses || '303' in config.responses ? [errorPageMiddleware] : [];
-  const middleware = [operationMiddleware(config.operationId), ...errorPage, ...chain];
+  // zod-openapi types a handler's env from this list: typed as one handler holding what the guards provide.
+  const middleware = [operationMiddleware(config.operationId), ...errorPage, ...chain] as [MiddlewareHandler<GuardChainEnv<R['xGuard']>>];
   const specificationExtensions = createSpecificationExtensions((key) =>
     xMiddlewares.filter((mw) => mw.__extensionType === key && mw.name).map((mw) => mw.name),
   );
@@ -299,6 +309,7 @@ export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'pat
     xMcpTool: _tool,
     xEnabledBy: _enabledBy,
     xScope: _scope,
+    middleware: _own,
     ...routeConfig
   } = config;
   const parameters = target ? { parameters: [...(config.parameters ?? []), ...preconditionHeaders(target)] } : {};

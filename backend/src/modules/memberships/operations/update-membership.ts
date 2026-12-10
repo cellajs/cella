@@ -1,7 +1,7 @@
 import type { z } from '@hono/zod-openapi';
 import { isChannelHideable } from 'shared';
 import { getHideMoveOrder } from 'shared/utils/display-order';
-import type { UserContext } from '#/core/context';
+import type { OrgContext, UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
@@ -21,7 +21,7 @@ type UpdateMembershipInput = z.infer<typeof membershipUpdateBodySchema>;
  * @throws 400 `invalid_request` when hiding a channel type whose menu section sets `hideable: false`.
  * @throws 409 `write_conflict` when the role changed or the membership went after the checks read it.
  */
-export async function updateMembershipOp(ctx: UserContext, membershipId: string, input: UpdateMembershipInput) {
+export async function updateMembershipOp(ctx: UserContext & OrgContext, membershipId: string, input: UpdateMembershipInput) {
   const actorId = ctx.var.user.id;
   const { role, hidden, muted, displayOrder } = input;
 

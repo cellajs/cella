@@ -15,6 +15,7 @@ import { dynamicBodyLimit } from '#/middlewares/body-limit';
 import { clientVersionMiddleware } from '#/middlewares/client-version';
 import { compressResponse } from '#/middlewares/compress';
 import { loggerMiddleware } from '#/middlewares/logger';
+import { requestIdHeader, setRequestId } from '#/middlewares/request-id';
 import { bearerJwtFrom } from '#/modules/oauth-server/verify-access-token';
 import { hasApiKeyHeader } from '#/modules/service-accounts/helpers/api-key';
 import { runWithLogContext } from '#/utils/logger';
@@ -46,8 +47,6 @@ app.use(
     overwrite: false,
   }),
 );
-
-const requestIdHeader = 'X-Request-Id';
 
 // After `next()` a middleware's `routePath(ctx)` is its own `*`: the handler's route is the last one matched.
 const handlerRoute = (ctx: Context) => routePath(ctx, -1);
@@ -93,13 +92,7 @@ const isUntraced = (ctx: Context<Env>) => getCrossSiteRequests().some((request) 
 
 app.use('*', (ctx, next) => (isUntraced(ctx) ? next() : instrumentRequest(ctx, next)));
 
-// Generated here, never taken from the caller: no two requests share an id.
-app.use('*', (ctx, next) => {
-  const requestId = crypto.randomUUID();
-  ctx.set('requestId', requestId);
-  ctx.header(requestIdHeader, requestId);
-  return next();
-});
+app.use('*', setRequestId);
 
 app.use('*', (ctx, next) => (isUntraced(ctx) ? next() : loggerMiddleware(ctx, next)));
 

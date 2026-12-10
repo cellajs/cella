@@ -1,5 +1,4 @@
-import type { Context } from 'hono';
-import type { Env } from '#/core/context';
+import type { RequestContext, UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { recordSecurityEvent } from '#/modules/activities/record-security-event';
@@ -16,7 +15,7 @@ import { findMfaRequired, updateUserMfa } from '#/modules/user/user-queries';
  * Turns MFA on or off; turning it on ends the other regular sessions and replaces this session with an mfa session.
  * @returns The user as `getMe` returns it, with the new MFA flag and the new session's sign-in time.
  */
-export async function toggleMfaOp(ctx: Context<Env>, mfaRequired: boolean) {
+export async function toggleMfaOp(ctx: RequestContext & UserContext, mfaRequired: boolean) {
   const { user, session } = ctx.var;
 
   const { factor, methods } = await readStepUp(ctx, 'account');

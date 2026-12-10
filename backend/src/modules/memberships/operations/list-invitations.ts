@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import type { UserContext } from '#/core/context';
+import type { OrgContext, UserContext } from '#/core/context';
 import { withCreatorRefs } from '#/modules/actors/actor-refs';
 import { tokenPolicies } from '#/modules/auth/core';
 import { findInvitationsPage } from '#/modules/memberships/invitations-queries';
@@ -16,7 +16,7 @@ type ListInvitationsInput = z.infer<typeof invitationListQuerySchema>;
  * @throws AppError 403 `forbidden` (`entityType` the channel's) when the caller may not update the channel.
  * @throws AppError 403 `forbidden` (`entityType: 'user'`) when the caller's roles do not read the channel's people.
  */
-export async function listInvitationsOp(ctx: UserContext, input: ListInvitationsInput, { offset, limit }: PageWindow) {
+export async function listInvitationsOp(ctx: UserContext & OrgContext, input: ListInvitationsInput, { offset, limit }: PageWindow) {
   const { channelId, channelType, orderBy } = input;
   const { entity } = await getValidChannel(ctx, channelId, channelType, 'update', { ignoreArchive: true });
   requirePeopleRead(ctx, channelType, entity);

@@ -1,8 +1,9 @@
 import { checkAccess } from 'shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { UserContext } from '#/core/context';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { getValidChannel, resolveChannelInTenant } from '#/permissions/get-valid-channel';
+
+type ChannelContext = Parameters<typeof getValidChannel>[0];
 
 vi.mock('#/modules/entities/entities-queries', () => ({ resolveEntity: vi.fn() }));
 vi.mock('shared', async (importOriginal) => ({
@@ -17,7 +18,7 @@ const org = 'org-a';
 /** The entity lookup and the permission engine are mocked: the tests check how a verdict becomes a 404 or a 403. */
 describe('getValidChannel refusals', () => {
   const ctx = (scope: Partial<{ tenantId: string; organizationId: string }> = {}, bindings: unknown[] = []) =>
-    ({ var: { db: {}, userId: 'user-1', actor: { id: 'user-1', bindings, scopes: null }, ...scope } }) as unknown as UserContext;
+    ({ var: { db: {}, userId: 'user-1', actor: { id: 'user-1', bindings, scopes: null }, ...scope } }) as unknown as ChannelContext;
 
   const organization = { id: org, entityType: 'organization', tenantId: tenant };
 
@@ -50,7 +51,7 @@ describe('getValidChannel refusals', () => {
 
   it('reads a published channel on a context without an actor, as a public route has', async () => {
     vi.mocked(resolveEntity).mockResolvedValue(organization as never);
-    const anonymous = { var: { db: {}, tenantId: tenant } } as unknown as UserContext;
+    const anonymous = { var: { db: {}, tenantId: tenant } } as unknown as ChannelContext;
     await expect(getValidChannel(anonymous, org, 'organization', 'read')).resolves.toEqual({ entity: organization, membership: null });
   });
 

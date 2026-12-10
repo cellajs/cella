@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { appConfig } from 'shared';
-import type { ActorContext, TenantDbContext } from '#/core/context';
+import type { ActorContext, DbContext, GuardVariables, TenantDbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { transactionOpenedWith } from '#/db/create-connection';
 import { baseDb, type DbOrTx, type Tx } from '#/db/db';
@@ -114,11 +114,21 @@ type TenantReadOptions = {
 };
 
 /** Read-only RLS transaction; a write reads its rows, `forUpdate` too, in a savepoint of its own transaction. */
-export const tenantRead = <T>(
+export function tenantRead<T>(ctx: ActorContext, fn: (readCtx: ActorContext) => Promise<T>, options?: TenantReadOptions): Promise<T>;
+/** On a route without `tenantGuard`: `fn` gets the context with the tenant id of `organizationId`, and no tenant row. */
+export function tenantRead<T, C extends DbContext & { var: Pick<GuardVariables, 'actor'> }>(
+  ctx: C,
+  fn: (readCtx: C & TenantDbContext) => Promise<T>,
+  options: TenantReadOptions & { organizationId: string },
+): Promise<T>;
+// Reads `ctx.var.tenantId` only without `organizationId`, where the first overload guarantees it.
+export function tenantRead<T>(
   ctx: ActorContext,
   fn: (readCtx: ActorContext) => Promise<T>,
   { organizationId, includeDeleted = false }: TenantReadOptions = {},
-): Promise<T> => requestTransaction(ctx, organizationId, includeDeleted, true, fn);
+): Promise<T> {
+  return requestTransaction(ctx, organizationId, includeDeleted, true, fn);
+}
 
 /** Read-write RLS transaction for a request: the tenant policy checks each row read or written. */
 export const tenantWrite = <T>(

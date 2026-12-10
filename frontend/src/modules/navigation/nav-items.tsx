@@ -44,9 +44,10 @@ export const barItemIds: readonly NavItemId[] =
 
 /** With `lead` the first button alone carries the brand intro and loader. */
 export const barNavItemsFor = (ids: readonly NavItemId[], lead: boolean): NavItem[] =>
-  ids.map((id, index) => {
-    const navItem: NavItem = navItems.find((item) => item.id === id)!;
+  ids.flatMap((id, index) => {
+    const navItem: NavItem | undefined = navItems.find((item) => item.id === id);
+    if (!navItem) return [];
     const loads = navItem.iconComponent === AppNavLoader;
     const iconComponent = lead && index === 0 ? (navItem.iconComponent ?? AppNavLoader) : loads ? undefined : navItem.iconComponent;
-    return { ...navItem, icon: id === 'home' ? HomeIcon : navItem.icon, iconComponent };
+    return [{ ...navItem, icon: id === 'home' ? HomeIcon : navItem.icon, iconComponent }];
   });

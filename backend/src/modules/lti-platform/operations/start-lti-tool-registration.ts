@@ -1,4 +1,4 @@
-import type { UserContext } from '#/core/context';
+import type { OrgContext, UserContext } from '#/core/context';
 import { issueHandoffToken } from '#/modules/auth/core';
 import { ltiIssuerUrl } from '#/modules/lti-platform/helpers/platform-offer';
 import { getValidChannel } from '#/permissions/get-valid-channel';
@@ -8,7 +8,7 @@ import { log } from '#/utils/logger';
  * Starts an LTI tool's Dynamic Registration; its one-use token is answered once and stored only as a hash.
  * The registration it admits is private to the tenant and waits for an admin's approval.
  */
-export async function startLtiToolRegistrationOp(ctx: UserContext, { registrationUrl }: { registrationUrl: string }) {
+export async function startLtiToolRegistrationOp(ctx: UserContext & OrgContext, { registrationUrl }: { registrationUrl: string }) {
   const { tenantId, organizationId } = ctx.var;
   await getValidChannel(ctx, organizationId, 'organization', 'update');
 

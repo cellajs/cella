@@ -1,12 +1,16 @@
 import type { z } from '@hono/zod-openapi';
-import type { UserContext } from '#/core/context';
+import type { OrgContext, UserContext } from '#/core/context';
 import { findOrganizationLtiContexts } from '#/modules/auth/flows/lti/lti-contexts-queries';
 import type { listLtiContextsQuerySchema } from '#/modules/auth/flows/lti/lti-schema';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import type { PageWindow } from '#/utils/list-page';
 
 /** A page of the organization's LTI contexts with how their last member import ran. */
-export async function getLtiContextsOp(ctx: UserContext, { connectionId, orderBy }: z.infer<typeof listLtiContextsQuerySchema>, page: PageWindow) {
+export async function getLtiContextsOp(
+  ctx: UserContext & OrgContext,
+  { connectionId, orderBy }: z.infer<typeof listLtiContextsQuerySchema>,
+  page: PageWindow,
+) {
   await getValidChannel(ctx, ctx.var.organizationId, 'organization', 'update');
   const { items, total } = await findOrganizationLtiContexts(ctx, {
     tenantId: ctx.var.tenantId,

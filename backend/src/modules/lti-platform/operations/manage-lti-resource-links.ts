@@ -1,6 +1,6 @@
 import type { z } from '@hono/zod-openapi';
 import type { ChannelEntityType } from 'shared';
-import type { UserContext } from '#/core/context';
+import type { OrgContext, UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { ltiNrps } from '#/lib/lti-vocabulary';
 import { withActorRef, withActorRefs } from '#/modules/actors/actor-refs';
@@ -44,7 +44,7 @@ const toLtiResourceLink = (link: LtiResourceLinkModel, title: string) => ({
  * A resource link of the organization, for a caller who may update its channel.
  * @throws AppError 404 `not_found` for no such link, and what `getValidChannel` throws.
  */
-async function getUpdatableLtiResourceLink(ctx: UserContext, id: string) {
+async function getUpdatableLtiResourceLink(ctx: UserContext & OrgContext, id: string) {
   const link = await findLtiResourceLink(ctx, { id, organizationId: ctx.var.organizationId });
   if (!link) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiResourceLink' } });
   await getValidChannel(ctx, link.channelId, link.channelType, 'update');
@@ -52,7 +52,10 @@ async function getUpdatableLtiResourceLink(ctx: UserContext, id: string) {
 }
 
 /** A channel's tabs that open for the caller, by the same checks a launch runs. */
-export async function getLtiResourceLinksOp(ctx: UserContext, { channelType, channelId, orderBy }: z.infer<typeof listLtiChannelTabsQuerySchema>) {
+export async function getLtiResourceLinksOp(
+  ctx: UserContext & OrgContext,
+  { channelType, channelId, orderBy }: z.infer<typeof listLtiChannelTabsQuerySchema>,
+) {
   const { entity } = await getValidChannel(ctx, channelId, channelType, 'read');
   const opener = { personId: ctx.var.user.id, memberships: ctx.var.memberships };
   const { archivedChannelIds } = ctx.var;
@@ -66,7 +69,10 @@ export async function getLtiResourceLinksOp(ctx: UserContext, { channelType, cha
 }
 
 /** A channel's LTI tabs, placed or not, for a caller who may update the channel; an archived channel is refused. */
-export async function getLtiTabsOp(ctx: UserContext, { channelType, channelId, orderBy }: z.infer<typeof listLtiChannelTabsQuerySchema>) {
+export async function getLtiTabsOp(
+  ctx: UserContext & OrgContext,
+  { channelType, channelId, orderBy }: z.infer<typeof listLtiChannelTabsQuerySchema>,
+) {
   const { tenantId } = ctx.var;
   await getValidChannel(ctx, channelId, channelType, 'update');
   if (!holdsLtiTabs(channelType)) return [];
@@ -100,7 +106,7 @@ export async function getLtiTabsOp(ctx: UserContext, { channelType, channelId, o
  * @throws AppError 404 `not_found` for no LTI installation of the tenant.
  */
 export async function getLtiInstallationTabsOp(
-  ctx: UserContext,
+  ctx: UserContext & OrgContext,
   installationId: string,
   { orderBy }: z.infer<typeof listLtiInstallationTabsQuerySchema>,
 ) {
@@ -145,7 +151,7 @@ interface CreateLtiResourceLinkInput {
  *   `getValidChannel` throws.
  */
 export async function createLtiResourceLinkOp(
-  ctx: UserContext,
+  ctx: UserContext & OrgContext,
   { channelType, channelId, installationId, audience = 'members' }: CreateLtiResourceLinkInput,
 ) {
   const { tenantId } = ctx.var;
@@ -175,7 +181,7 @@ export async function createLtiResourceLinkOp(
  * @throws AppError 404 `not_found` once the link or its installation is gone, the refusal for switching on, and what
  *   `getUpdatableLtiResourceLink` throws.
  */
-export async function updateLtiResourceLinkOp(ctx: UserContext, id: string, changes: { enabled?: boolean; audience?: LtiAudience }) {
+export async function updateLtiResourceLinkOp(ctx: UserContext & OrgContext, id: string, changes: { enabled?: boolean; audience?: LtiAudience }) {
   const link = await getUpdatableLtiResourceLink(ctx, id);
   const found = await findLtiInstallation(ctx, { id: link.installationId, tenantId: ctx.var.tenantId });
   if (!found) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiInstallation' } });
@@ -192,7 +198,7 @@ export async function updateLtiResourceLinkOp(ctx: UserContext, id: string, chan
 }
 
 /** Removes a tab for good: its resource link and its live launch records. */
-export async function deleteLtiResourceLinkOp(ctx: UserContext, id: string) {
+export async function deleteLtiResourceLinkOp(ctx: UserContext & OrgContext, id: string) {
   const link = await getUpdatableLtiResourceLink(ctx, id);
   await deleteLtiResourceLink(ctx, { id: link.id });
   log.info('LTI resource link deleted', { resourceLinkId: link.id, installationId: link.installationId });

@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import type { UserContext } from '#/core/context';
+import type { OrgContext, UserContext } from '#/core/context';
 import { tenantRead } from '#/db/tenant-transaction';
 import { memberCountReads } from '#/modules/memberships/helpers/member-counts';
 import { membershipShownTo } from '#/modules/memberships/helpers/select';
@@ -17,7 +17,7 @@ type GetMembersInput = z.infer<typeof memberListQuerySchema>;
  * A page of a channel's members, each membership as the caller sees it; `counts` cover only rows the caller may list.
  * @throws AppError 403 `forbidden` (`entityType: 'user'`) when the caller's roles do not read the channel's people.
  */
-export async function getMembersOp(ctx: UserContext, input: GetMembersInput, { offset, limit }: PageWindow) {
+export async function getMembersOp(ctx: UserContext & OrgContext, input: GetMembersInput, { offset, limit }: PageWindow) {
   const { include, orderBy, channelId, channelType, q, role, userIds } = input;
   const { entity } = await getValidChannel(ctx, channelId, channelType, 'read');
   requirePeopleRead(ctx, channelType, entity);

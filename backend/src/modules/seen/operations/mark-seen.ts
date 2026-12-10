@@ -1,6 +1,6 @@
 import { gt, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
 import type { SeenTrackedProductType } from 'shared';
-import type { UserContext } from '#/core/context';
+import type { OrgContext, UserContext } from '#/core/context';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { hasDeletedAt } from '#/db/utils/audit-columns';
 import { findSeenCandidates, insertSeenBy, type SeenProductTable, seenRecencySql, seenWindowStart } from '#/modules/seen/seen-queries';
@@ -12,7 +12,7 @@ import { log } from '#/utils/logger';
  * Records the rows the user newly saw and bumps their view counts; returns how many were new.
  * Only rows the user may read count: the count never confirms that a hidden row exists.
  */
-export async function markSeenOp(ctx: UserContext, entityIds: string[], productType: SeenTrackedProductType) {
+export async function markSeenOp(ctx: UserContext & OrgContext, entityIds: string[], productType: SeenTrackedProductType) {
   const { user, organization } = ctx.var;
 
   log.debug(`markSeen: ${productType} x${entityIds.length} for org ${organization.id.slice(0, 8)} by ${user.id.slice(0, 8)}`);

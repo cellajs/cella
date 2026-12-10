@@ -1,6 +1,6 @@
 import type { z } from '@hono/zod-openapi';
 import { appConfig, hierarchy } from 'shared';
-import type { UserContext } from '#/core/context';
+import type { ActorContext, UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { dispatchMutation } from '#/lib/mutation-bus';
@@ -22,7 +22,7 @@ import { defaultWelcomeText } from '#json/text-blocks.app.json';
  * Creates the tenant's one organization with its creator as admin; other items are refused as `org_limit_reached`.
  * @throws 403 `restrict_by_app` when the tenant holds one, or its quota is spent.
  */
-export async function createOrganizationsOp(ctx: UserContext, rawItems: z.infer<typeof organizationContract.createItemSchema>[]) {
+export async function createOrganizationsOp(ctx: UserContext & ActorContext, rawItems: z.infer<typeof organizationContract.createItemSchema>[]) {
   const items = rawItems.map((item) => organizationContract.normalizeBody(item));
   const { user, tenantId } = ctx.var;
 
@@ -81,7 +81,8 @@ export async function createOrganizationsOp(ctx: UserContext, rawItems: z.infer<
   const orgsWithAudit = await withActorRefs(ctx, organizationRecords, [userActorRef(user)]);
 
   const organizationResponses = orgsWithAudit.map((org) => {
-    const membership = membershipByOrgId.get(org.id)!;
+    const membership = membershipByOrgId.get(org.id);
+    if (!membership) throw new Error(`Organization ${org.id} was created without its creator's membership`);
     const included = { membership: toMembershipBase(membership), counts };
     return { ...withOrganizationDefaults(org), included };
   });

@@ -1,4 +1,4 @@
-import type { UserContext } from '#/core/context';
+import type { OrgContext, UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { withActorRef } from '#/modules/actors/actor-refs';
@@ -15,7 +15,7 @@ import { TimeSpan } from '#/utils/time-span';
  * Issues a key; with `rollFrom`, a successor while the predecessor keeps working for the overlap window.
  * The plaintext is in the response once and nowhere else.
  */
-export async function createApiKeyOp(ctx: UserContext, serviceAccountId: string, input: CreateApiKeyInput) {
+export async function createApiKeyOp(ctx: UserContext & OrgContext, serviceAccountId: string, input: CreateApiKeyInput) {
   const { tenantId } = ctx.var;
   const { account } = await getManagedServiceAccount(ctx, serviceAccountId);
   requireTenantQuota(ctx, 'apiKey', await countLiveApiKeys(ctx, { tenantId }));

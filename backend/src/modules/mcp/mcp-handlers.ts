@@ -1,7 +1,6 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
-import type { Context } from 'hono';
 import { appConfig } from 'shared';
-import type { Env } from '#/core/context';
+import type { Env, RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { requireSwitchOn } from '#/middlewares/config-switch';
 import { mcpRoutes } from '#/modules/mcp/mcp-routes';
@@ -31,7 +30,7 @@ const scopeChallenge = ({ tenantId, organizationId }: { tenantId: string; organi
 const appOrigin = new URL(appConfig.frontendUrl).origin;
 
 /** Refuses a page on another origin (403, against DNS rebinding) and an unimplemented protocol revision (400). */
-const requireAllowedTransport = (ctx: Context<Env>) => {
+const requireAllowedTransport = (ctx: RequestContext) => {
   const origin = ctx.req.header('origin');
   if (origin !== undefined && origin !== appOrigin) throw new AppError(403, 'forbidden', 'warn', { meta: { reason: 'invalid_origin' } });
 
