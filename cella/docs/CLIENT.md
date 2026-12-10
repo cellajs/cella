@@ -165,7 +165,7 @@ Such a boot holds its user, its cache, its interface choices and its router's hi
 
 ## A new release
 
-The service worker of a new release installs beside the running one and waits. Every open tab then shows a prompt. The release takes over when a person reloads through it.
+The service worker of a new release installs beside the running one and waits. Every open tab then shows a prompt. When the docs hold a changelog, the prompt names the new version and the day the tab's release fell behind, and the version opens that changelog in a new tab on the new release. The release takes over when a person reloads through it.
 
 A waiting release also takes over by itself once no tab is in use. A tab is in use for some minutes after its last input. It is also in use while a form holds unsaved changes, and while a write is on its way. Tabs that are not in use reload onto the release. A tab in use keeps its prompt. A screen nobody touches follows each release this way, such as a dashboard on a wall.
 

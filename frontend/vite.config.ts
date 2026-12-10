@@ -23,6 +23,7 @@ import { checkoutRelease } from '../shared/src/service/checkout-release.ts';
 import { shareLinkPath } from '../shared/src/share-link.ts';
 import { frontendDevPort } from '../shared/src/tool-ports.ts';
 import { codeTheme } from './src/utils/code-theme.ts';
+import { changelogReleases } from './vite/changelog-releases.ts';
 import { docsEditor } from './vite/docs-editor.ts';
 import { docsFrontmatter, repoDocRouteMap } from './vite/docs-frontmatter.ts';
 import { indexHtml } from './vite/index-html.ts';
@@ -407,6 +408,8 @@ const viteConfig = {
     __APP_MODE__: JSON.stringify(appConfig.mode),
     __APP_VERSION__: JSON.stringify(releaseSha),
     __PKG_VERSION__: JSON.stringify(rootPkg.version),
+    // Only the service worker reads it: a waiting worker tells the reload prompt the releases it brings.
+    __RELEASES__: JSON.stringify(changelogReleases(path.resolve(import.meta.dirname, 'src/content/docs'))),
     // A literal lets Rolldown fold the devtools branch away, keeping the react-scan chunk out of production.
     __DEV_TOOLS__: JSON.stringify(appConfig.mode !== 'production'),
   },

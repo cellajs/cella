@@ -6,6 +6,7 @@ import { servicePaths } from 'shared/config-builder/service-paths';
 import type { NotificationPushPayload } from 'shared/push-payload';
 import { shareLinkPath } from 'shared/share-link';
 import { escapeRegExp } from 'shared/utils/escape-regexp';
+import type { Releases } from '~/utils/app-update';
 import { canonicalOriginUrl } from '~/utils/canonical-origin';
 
 declare const self: ServiceWorkerGlobalScope & { __SW_MANIFEST: (PrecacheEntry | string)[] };
@@ -13,6 +14,7 @@ declare const self: ServiceWorkerGlobalScope & { __SW_MANIFEST: (PrecacheEntry |
 declare const __BACKEND_URL__: string;
 declare const __FRONTEND_URL__: string;
 declare const __APP_MODE__: ConfigMode;
+declare const __RELEASES__: Releases;
 
 // A share link redirects on the server, and the cached shell's framing policy would block an embedded page.
 const navigationDenylist = [
@@ -46,6 +48,14 @@ if (canonicalOriginUrl(self.location, __FRONTEND_URL__, __APP_MODE__)) {
     ],
   });
   serwist.addEventListeners();
+
+  // While this worker waits, the reload prompt asks which releases it brings.
+  self.addEventListener('message', (event) => {
+    if (event.data?.type !== 'GET_RELEASES') return;
+    const [port] = event.ports;
+    if (!port) throw new Error('GET_RELEASES carries no reply port');
+    port.postMessage(__RELEASES__);
+  });
 }
 
 async function leaveHost(): Promise<void> {

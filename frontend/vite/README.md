@@ -8,6 +8,8 @@ Wrapper pages combine their own metadata with imported repository documents. `up
 
 The route map for imported repository documents derives from the wrapper pages' own imports (`repoDocRouteMap`). A moved document cannot leave a stale route.
 
+`changelog-releases.ts` reads the version and date of each release from the changelog the changelog page imports. The service worker carries that list, and a waiting worker names its release to the reload prompt from it.
+
 `llms-txt.ts` renders `llms.txt` and a Markdown copy of each page from the same walk, served in dev and emitted in a build for crawlers.
 
 Development builds add `docs-editor.ts`, which lets the pages table rewrite frontmatter and move files under `src/content/docs`. Moving a page changes its parent because the content directory is the hierarchy. Production builds have no editing endpoint.
