@@ -1,6 +1,6 @@
 import type { Bundle } from 'sdk';
 import type { ChannelEntityType, ProductEntityType } from 'shared';
-import type { BundleEntry, BundleFileEntry, BundleFileVariant } from 'shared/bundle/entries';
+import type { BundleEntry, BundleFileEntry } from 'shared/bundle/entries';
 import type { BundleManifest, BundleManifestContent } from 'shared/bundle/manifest';
 import type { BundleTableCell } from 'shared/bundle/tables';
 import type { VolumeRefusal } from 'shared/bundle/volumes';
@@ -19,7 +19,7 @@ export interface BundleSectionContext {
   /** The section's `folder`, numbered when it collides with a path the bundle keeps. */
   folder: string;
   /** An attachment's file entry, its path unique in the bundle; null for an attachment this export did not read. */
-  file: (attachmentId: string, variant?: BundleFileVariant) => BundleFileEntry | null;
+  file: (attachmentId: string) => BundleFileEntry | null;
   /** The manifest's entry for a channel id; null when the manifest does not hold that channel. */
   channel: (id: string) => BundleManifestChannel | null;
 }

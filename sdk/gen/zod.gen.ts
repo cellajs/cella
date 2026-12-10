@@ -1847,7 +1847,6 @@ export const zStartBundleVolumeBody = z.object({
       z.object({
         attachmentId: z.uuid(),
         path: z.string().max(1024),
-        variant: z.enum(['original', 'converted']).optional().default('original'),
       }),
     )
     .max(500),

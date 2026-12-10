@@ -1,18 +1,9 @@
 import { appConfig, type ChannelEntityType, hierarchy, isSwitchOn, type ProductEntityType } from 'shared';
-import { csvValue, spreadsheetCsv } from 'shared/bundle/csv';
-import {
-  type BundleEntry,
-  type BundleFileEntry,
-  type BundleFileVariant,
-  isFileEntry,
-  safeFileName,
-  safePath,
-  takenPaths,
-  uniquePath,
-} from 'shared/bundle/entries';
+import { type BundleEntry, type BundleFileEntry, isFileEntry, safeFileName, safePath, takenPaths, uniquePath } from 'shared/bundle/entries';
 import { jsonLinesParts } from 'shared/bundle/finish-bundle';
 import { dataPartBytes } from 'shared/bundle/limits';
 import { type BundleManifest, type BundleManifestContent, bundleReservedPaths } from 'shared/bundle/manifest';
+import { csvValue, spreadsheetCsv } from 'shared/bundle/tables';
 import { isSignableFile } from 'shared/storage-key';
 import { asRecord, isRecord } from 'shared/utils/as-record';
 import { ApiError } from '~/lib/api';
@@ -51,18 +42,16 @@ const stringField = (row: object, key: string) => {
   return typeof value === 'string' && value ? value : null;
 };
 
-const fileKey = (attachmentId: string, variant: BundleFileVariant) => `${attachmentId}:${variant}`;
-
 const channelTypesBelow = (entityType: ChannelEntityType) => hierarchy.getOrderedDescendants(entityType).filter(hierarchy.isChannel);
 
 // `data/` holds the records and `files/` the attachments: documents in either would mix with them
 const reservedFolders = new Set(['data', 'files', ...bundleReservedPaths.map((path) => path.split('/')[0])]);
 
-/** Whether the server signs the attachment's `variant`, by the rule its volume start applies. */
-const isPackable = (row: RowBase, variant: BundleFileVariant, organizationId: string) => {
+/** Whether the server signs the attachment's original, by the rule its volume start applies. */
+const isPackable = (row: RowBase, organizationId: string) => {
   const { keys, bucketName } = asRecord(row);
   if (!isRecord(keys) || typeof keys.original !== 'string' || typeof bucketName !== 'string') return false;
-  return isSignableFile({ keys: { ...keys, original: keys.original }, bucketName, organizationId }, variant);
+  return isSignableFile({ keys: { ...keys, original: keys.original }, bucketName, organizationId }, 'original');
 };
 
 /** A writer or another person a row names, as `ActorRef` or a user object. */
@@ -286,24 +275,21 @@ export async function* rowsBundleEntries(
   const files = new Map<string, BundleFileEntry>();
   // Each file asked for and not packed: no readable row, or a row the server cannot sign
   const leftOut = new Set<string>();
-  const file: BundleSectionContext['file'] = (attachmentId, variant = 'original') => {
-    const key = fileKey(attachmentId, variant);
-    const known = files.get(key);
+  const file: BundleSectionContext['file'] = (attachmentId) => {
+    const known = files.get(attachmentId);
     if (known) return known;
     const row = attachments.get(attachmentId);
-    if (!row || !isPackable(row, variant, organizationId)) {
-      if (includeFiles) leftOut.add(key);
+    if (!row || !isPackable(row, organizationId)) {
+      if (includeFiles) leftOut.add(attachmentId);
       return null;
     }
     const { size } = asRecord(row);
     const entry: BundleFileEntry = {
       path: uniquePath(`files/${safeFileName(stringField(row, 'filename') ?? row.id)}`, taken),
       attachmentId,
-      ...(variant !== 'original' && { variant }),
-      // The row's size is the original's
-      ...(variant === 'original' && typeof size === 'number' && { bytes: size }),
+      ...(typeof size === 'number' && { bytes: size }),
     };
-    files.set(key, entry);
+    files.set(attachmentId, entry);
     return entry;
   };
 
@@ -364,10 +350,9 @@ export async function* rowsBundleEntries(
           continue;
         }
         // Only a file entry that `file` placed is packed
-        const key = fileKey(entry.attachmentId, entry.variant ?? 'original');
-        const placed = files.get(key);
-        if (!placed || yieldedFiles.has(key)) continue;
-        yieldedFiles.add(key);
+        const placed = files.get(entry.attachmentId);
+        if (!placed || yieldedFiles.has(entry.attachmentId)) continue;
+        yieldedFiles.add(entry.attachmentId);
         yield placed;
       }
     }

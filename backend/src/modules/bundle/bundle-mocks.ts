@@ -61,7 +61,7 @@ export const mockCreateBundleBody = () =>
 export const mockStartBundleVolumeBody = () =>
   withFakerSeed('bundle:start-volume-body', () => ({
     volume: 1,
-    files: [{ attachmentId: mockUuid(), path: 'files/report.pdf', variant: 'original' as const }],
+    files: [{ attachmentId: mockUuid(), path: 'files/report.pdf' }],
     textCount: 2,
     textBytes: 4096,
   }));

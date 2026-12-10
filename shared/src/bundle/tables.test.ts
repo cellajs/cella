@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { csvValue, spreadsheetCsv } from './csv.ts';
+import { csvValue, spreadsheetCsv } from './tables.ts';
 
 const bom = String.fromCharCode(0xfeff);
 

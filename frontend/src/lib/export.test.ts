@@ -20,7 +20,7 @@ describe('exportToCsv', () => {
     vi.restoreAllMocks();
   });
 
-  // csv.test.ts pins the cells `rowsToCsv` writes, the formula guard included
+  // tables.test.ts pins the cells `spreadsheetCsv` writes, the formula guard included
   it('writes one CSV after a byte order mark, a missing value as a dash', async () => {
     const columns = [
       { key: 'name', name: 'Name' },

@@ -2,10 +2,8 @@ import { maxWalkedBlockLevels } from '../documents/document-limits.ts';
 import { attachmentIdOf, type DescriptionBlock, type DescriptionInline } from '../documents/text-from-block.ts';
 import { isRecord } from '../utils/as-record.ts';
 
-type BlocksToMarkdownOptions = {
-  /** The href of a media block's file (a path inside a zip, or a URL); null when the file is not available. */
-  resolveFile?: (attachmentId: string) => string | null;
-};
+/** The href of a media block's file (a path inside a zip, or a URL); null when the file is not available. */
+type ResolveFile = (attachmentId: string) => string | null;
 
 type ListKind = 'bullet' | 'numbered' | 'check';
 type Chunk = { text: string; list: ListKind | null };
@@ -172,14 +170,14 @@ const renderTable = (rows: unknown[]): string => {
   return [line(header), line(Array.from({ length: width }, () => '---')), ...body.map(line)].join('\n');
 };
 
-const renderMedia = (block: DescriptionBlock, options: BlocksToMarkdownOptions): string => {
+const renderMedia = (block: DescriptionBlock, resolveFile: ResolveFile): string => {
   const props = block.props ?? {};
   // One line each: a blank line would end the link text and start a block of its own
   const name = (typeof props.name === 'string' && props.name.replace(/\s+/g, ' ').trim()) || 'file';
   const caption = typeof props.caption === 'string' ? props.caption.replace(/\s+/g, ' ').trim() : '';
   const attachmentId = attachmentIdOf(props);
   const url = typeof props.url === 'string' && /^https?:\/\//i.test(props.url) ? props.url : null;
-  const resolved = attachmentId ? (options.resolveFile?.(attachmentId) ?? null) : url;
+  const resolved = attachmentId ? resolveFile(attachmentId) : url;
   const href = resolved && linkHref(resolved);
 
   let text: string;
@@ -219,11 +217,11 @@ const listStart = (block: DescriptionBlock, items: number): number => {
   return Number.isInteger(start) && start > 0 ? Math.max(1, Math.min(start, maxListNumber - items + 1)) : 1;
 };
 
-const renderListItem = (marker: string, list: ListKind, block: DescriptionBlock, options: BlocksToMarkdownOptions, depth: number): Chunk => {
+const renderListItem = (marker: string, list: ListKind, block: DescriptionBlock, resolveFile: ResolveFile, depth: number): Chunk => {
   const pad = ' '.repeat(list === 'check' ? 2 : marker.length);
   const lines = textLines(asInlines(block.content));
   const head = lines.length ? withHardBreaks(lines, marker, pad) : marker.trimEnd();
-  const kids = renderBlocks(childrenOf(block), options, depth + 1);
+  const kids = renderBlocks(childrenOf(block), resolveFile, depth + 1);
   if (!kids.length) return { text: head, list };
   // A numbered list from another number than 1 folds into the item's text, and into a checklist item's box
   const folds = (lines.length > 0 || list === 'check') && kids[0].list === 'numbered' && !kids[0].text.startsWith('1.');
@@ -231,19 +229,19 @@ const renderListItem = (marker: string, list: ListKind, block: DescriptionBlock,
   return { text: head + (tight ? '\n' : '\n\n') + indent(join(kids), pad), list };
 };
 
-const renderBlock = (block: DescriptionBlock, run: number, options: BlocksToMarkdownOptions, depth: number): Chunk[] => {
+const renderBlock = (block: DescriptionBlock, run: number, resolveFile: ResolveFile, depth: number): Chunk[] => {
   const content = asInlines(block.content);
   const single = (text: string): Chunk => ({ text, list: null });
-  const rest = () => renderBlocks(childrenOf(block), options, depth + 1);
+  const rest = () => renderBlocks(childrenOf(block), resolveFile, depth + 1);
 
   switch (block.type) {
     case 'bulletListItem':
-      return [renderListItem('- ', 'bullet', block, options, depth)];
+      return [renderListItem('- ', 'bullet', block, resolveFile, depth)];
     case 'numberedListItem':
-      return [renderListItem(`${run}. `, 'numbered', block, options, depth)];
+      return [renderListItem(`${run}. `, 'numbered', block, resolveFile, depth)];
     case 'checklistItem':
     case 'checkListItem':
-      return [renderListItem(block.props?.checked ? '- [x] ' : '- [ ] ', 'check', block, options, depth)];
+      return [renderListItem(block.props?.checked ? '- [x] ' : '- [ ] ', 'check', block, resolveFile, depth)];
     case 'toggleListItem': {
       const kids = join(rest());
       const summary = escapeHtml(plainInline(content).replace(/\s+/g, ' ').trim());
@@ -273,7 +271,7 @@ const renderBlock = (block: DescriptionBlock, run: number, options: BlocksToMark
     case 'video':
     case 'audio':
     case 'file':
-      return [single(renderMedia(block, options)), ...rest()];
+      return [single(renderMedia(block, resolveFile)), ...rest()];
     case 'linkCard': {
       const card = renderLinkCard(block);
       return [...(card ? [single(card)] : []), ...rest()];
@@ -294,7 +292,7 @@ const renderBlock = (block: DescriptionBlock, run: number, options: BlocksToMark
   }
 };
 
-const renderBlocks = (blocks: DescriptionBlock[], options: BlocksToMarkdownOptions, depth = 0): Chunk[] => {
+const renderBlocks = (blocks: DescriptionBlock[], resolveFile: ResolveFile, depth = 0): Chunk[] => {
   const chunks: Chunk[] = [];
   if (depth > maxWalkedBlockLevels) return chunks;
   let run = 0;
@@ -303,11 +301,11 @@ const renderBlocks = (blocks: DescriptionBlock[], options: BlocksToMarkdownOptio
     if (!isRecord(block)) continue;
     if (block.type !== 'numberedListItem') run = 0;
     else run = run > 0 ? run + 1 : listStart(block, runLength(blocks, index));
-    chunks.push(...renderBlock(block, run, options, depth));
+    chunks.push(...renderBlock(block, run, resolveFile, depth));
   }
   return chunks;
 };
 
 /** GitHub flavored Markdown of a stored block document; it links only to http, https, mailto or a relative href. */
-export const blocksToMarkdown = (blocks: DescriptionBlock[], options: BlocksToMarkdownOptions = {}): string =>
-  join(renderBlocks(blocks, options)).replace(/^\n+/, '').replace(/\s+$/, '');
+export const blocksToMarkdown = (blocks: DescriptionBlock[], resolveFile: ResolveFile): string =>
+  join(renderBlocks(blocks, resolveFile)).replace(/^\n+/, '').replace(/\s+$/, '');

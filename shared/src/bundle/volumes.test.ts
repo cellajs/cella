@@ -9,8 +9,6 @@ const limits: BundleLimits = {
   volumesPerBundle: 4,
   textEntriesPerVolume: 3,
   textBytesPerVolume: 50,
-  browserZipEntries: 65_534,
-  browserMemoryBytes: 1000,
 };
 
 const text = (path: string, bytes = 1): BundleEntry => ({ path, text: 'x'.repeat(bytes) });
@@ -113,17 +111,17 @@ describe('planVolumes', () => {
     ['a size in parts of a byte', [file('files/a', 0.5)], { refusal: 'invalid_size', path: 'files/a' }],
     ['one path twice in another letter case', [file('files/a.png'), file('files/A.png')], { refusal: 'duplicate_path', path: 'files/a.png' }],
   ])('%s', (_name, entries, expected) => {
-    expect(layout(planVolumes(entries, limits))).toEqual(expected);
+    expect(layout(planVolumes(entries, limits, []))).toEqual(expected);
   });
 
   it('plans and refuses the same entries alike in any order, with each volume in path order', () => {
     const entries = [text('manifest.json', 5), file('b/2', 30), text('b/1.md', 30), file('a/1', 60), file('c/1', 10), file('c/2', 10)];
-    const plan = planVolumes(entries, limits);
-    expect(planVolumes([...entries].reverse(), limits)).toEqual(plan);
+    const plan = planVolumes(entries, limits, []);
+    expect(planVolumes([...entries].reverse(), limits, [])).toEqual(plan);
     expect('volumes' in plan && plan.volumes.map(({ bytes }) => bytes)).toEqual([85, 60]);
 
     const refused = [file('files/z', 101), file('files/a', 101), file('files/m', -1)];
-    expect(planVolumes(refused, limits)).toEqual(planVolumes([...refused].reverse(), limits));
+    expect(planVolumes(refused, limits, [])).toEqual(planVolumes([...refused].reverse(), limits, []));
   });
 
   it('puts the given text into volume 1 wherever its folder is', () => {

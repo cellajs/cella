@@ -1,7 +1,7 @@
 import '~/query/tests/query-client-env';
 import { appConfig } from 'shared';
 import { collectBundle, finishBundle } from 'shared/bundle/finish-bundle';
-import { browserZipLimits } from 'shared/bundle/limits';
+import { browserZipEntries, browserZipLimits } from 'shared/bundle/limits';
 import type { BundleManifestContent } from 'shared/bundle/manifest';
 import { asRecord } from 'shared/utils/as-record';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -205,7 +205,7 @@ describe('channelBundleEntries channel sections', () => {
 // An organization past the browser zip's entry cap still exports in one action: its data and tables are a few entries.
 describe('channelBundleEntries without documents', () => {
   it('writes the records and tables alone, and says so, where the documents would not fit one zip', async () => {
-    rows.attachment = Array.from({ length: browserZipLimits.browserZipEntries + 10 }, (_, index) => row(`a${index}`, `File ${index}`, '[]'));
+    rows.attachment = Array.from({ length: browserZipEntries + 10 }, (_, index) => row(`a${index}`, `File ${index}`, '[]'));
     declared.attachment = {
       version: 1,
       record: (attachment) => ({ id: attachment.id }),
@@ -245,7 +245,7 @@ describe('channelBundleEntries document folders', () => {
   });
 });
 
-// Each section's table of values becomes a CSV file, named in the manifest and the readme.
+// Each section's table of values becomes a CSV file, named in the manifest.
 describe('rowsBundleEntries tables', () => {
   const bom = String.fromCharCode(0xfeff);
   const created = new Date('2026-11-01T09:00:00Z');
@@ -262,10 +262,7 @@ describe('rowsBundleEntries tables', () => {
   const exportRows = async () => {
     const bundleRows = new Map([['attachment' as const, [row('a1', 'Brief', '[]'), row('a2', 'Breaks', '[]')]]]);
     const { entries, content } = await collectBundle(rowsBundleEntries(scope, bundleRows, { ...options(), createdAt: new Date().toISOString() }));
-    const finished = finishBundle(entries, content);
-    if ('refusal' in finished) throw new Error(finished.refusal);
-    const readme = finished.volumes[0].textEntries.find(({ path }) => path === 'README.md')?.text ?? '';
-    return { entries, sections: finished.manifest.sections, readme };
+    return { entries, sections: content.sections };
   };
 
   beforeEach(() => {
@@ -276,7 +273,7 @@ describe('rowsBundleEntries tables', () => {
   });
 
   it('writes a CSV per table, a row whose cells throw left out and counted', async () => {
-    const { entries, sections, readme } = await exportRows();
+    const { entries, sections } = await exportRows();
     expect(entries.find(({ path }) => path === 'attachments.csv')).toEqual({
       path: 'attachments.csv',
       text: `${bom}Name,Created,Open\nBrief,2026-11-01 09:00:00,yes`,
@@ -285,16 +282,12 @@ describe('rowsBundleEntries tables', () => {
       { entityType: 'organization', version: 1, count: 1, data: ['data/organization.jsonl'], table: 'organizations.csv' },
       { entityType: 'attachment', version: 1, count: 2, data: ['data/attachment.jsonl'], table: 'attachments.csv', failedRows: 1 },
     ]);
-    expect(readme).toContain('- `attachments.csv`: the attachment rows as a spreadsheet.');
-    expect(readme).toContain('A `.csv` file opens in a spreadsheet.');
   });
 
   it('numbers a table name two sections share, each section naming its own file', async () => {
     declared.attachment = tableSection('organizations');
-    const { entries, sections, readme } = await exportRows();
+    const { entries, sections } = await exportRows();
     expect(sections.map(({ table }) => table)).toEqual(['organizations.csv', 'organizations (2).csv']);
     expect((entries.find(({ path }) => path === 'organizations (2).csv') as { text: string }).text).toContain('Brief');
-    expect(readme).toContain('- `organizations (2).csv`: the attachment rows as a spreadsheet.');
-    expect(readme).not.toContain('other file');
   });
 });
