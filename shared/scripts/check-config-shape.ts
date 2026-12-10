@@ -8,9 +8,10 @@ import { applyLeaves, appShapeLeaves, appShapePermissionsEdit } from './write-te
 
 const mode = process.argv[2];
 if (mode !== 'template' && mode !== 'app') {
-  console.error('Usage: check-config-shape.ts <template|app> [--tests]');
+  console.error('Usage: check-config-shape.ts <template|app> [--tests] [vitest options]');
   process.exit(1);
 }
+const vitestOptions = process.argv.slice(3).filter((arg) => arg !== '--tests');
 
 /** Read before the swap: a changed slug or port makes compose start a second test database container. */
 const { slug } = config;
@@ -74,7 +75,7 @@ const checkTemplateShape = () => {
       run('pnpm', ['--filter', 'sdk', 'generate:sdk']);
       run('pnpm', ['ts']);
       if (process.argv.includes('--tests')) {
-        run('pnpm', ['--filter', 'backend', 'exec', 'cross-env', 'TEST_MODE=core', 'vitest', 'run', ...suites]);
+        run('pnpm', ['--filter', 'backend', 'exec', 'cross-env', 'TEST_MODE=core', 'vitest', 'run', ...suites, ...vitestOptions]);
       }
     } catch (error) {
       failed = true;
@@ -104,7 +105,7 @@ const checkAppShape = () => {
     }
     writeFileSync(permissionsPath, permissions.replace(appShapePermissionsEdit.from, appShapePermissionsEdit.to));
     try {
-      run('pnpm', ['exec', 'cross-env', 'TEST_MODE=core', 'vitest', 'run', '--silent=passed-only']);
+      run('pnpm', ['exec', 'cross-env', 'TEST_MODE=core', 'vitest', 'run', '--silent=passed-only', ...vitestOptions]);
     } catch {
       // The run has printed its failures.
       failed = true;

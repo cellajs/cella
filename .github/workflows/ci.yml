@@ -186,7 +186,7 @@ jobs:
       # config.template.ts has no federation and no `sso` method: code that leans on them breaks every new app (0.16.0).
       # `--tests` runs the sign-in and connections suites on the database the boot step migrated.
       - name: Typecheck and run the sign-in tests as a new app
-        run: pnpm template:check --tests
+        run: pnpm template:check --tests --maxWorkers=100%
 
       # The suites run on the database the boot step migrated.
       - name: Run the suites that iterate the app's registries
@@ -195,7 +195,7 @@ jobs:
           if git diff --quiet HEAD^1 HEAD -- backend shared cdc yjs; then
             echo "No change to a service or shared; skipping the registry suites."
           else
-            pnpm test:registry
+            pnpm test:registry --maxWorkers=100%
           fi
 
   # One job per suite, each starting its own `db_test` compose container: the release PR waits only for the longest.
@@ -211,22 +211,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # `--maxWorkers=100%`: vitest leaves a core free by default, half of a private repository's two-core runner.
+        # `VITEST_MAX_WORKERS` would also run the files of a project with `fileParallelism: false` in parallel.
         include:
           # `pnpm test:full` without its coverage: CI keeps no report, and coverage slows every test.
           - suite: full
-            run: pnpm docker:test && pnpm exec cross-env TEST_MODE=full vitest run --silent=passed-only
+            run: pnpm docker:test && pnpm exec cross-env TEST_MODE=full vitest run --silent=passed-only --maxWorkers=100%
 
           # The core suite as runtime_role must match the superuser run: authorization does not lean on RLS.
           - suite: runtime
-            run: pnpm test:core:runtime
+            run: pnpm test:core:runtime --maxWorkers=100%
 
           # A template test that leans on the template's own config values fails here, not in an app's upgrade.
           - suite: app-shape
-            run: pnpm app-shape:check
+            run: pnpm app-shape:check --maxWorkers=100%
 
           # A story a feature PR breaks fails the release PR: run `pnpm test:storybook` before merging frontend work.
           - suite: storybook
-            run: pnpm --filter frontend exec playwright install --with-deps chromium chromium-headless-shell && pnpm test:storybook
+            run: pnpm --filter frontend exec playwright install --with-deps chromium chromium-headless-shell && pnpm test:storybook --maxWorkers=100%
     steps:
       - name: Checkout repo
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
@@ -238,8 +240,26 @@ jobs:
         with:
           env-files: true
 
+      # vitest keeps its transforms in node_modules/.vitest-cache and clears them itself when the lockfile changes.
+      # Browser mode transforms in the browser, and an app's app-shape suite runs no tests: neither saves a cache.
+      - name: Restore vitest's transforms
+        id: transforms
+        if: matrix.suite != 'storybook'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: node_modules/.vitest-cache
+          key: vitest-${{ matrix.suite }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.run_id }}
+          restore-keys: vitest-${{ matrix.suite }}-${{ hashFiles('pnpm-lock.yaml') }}-
+
       - name: Run the ${{ matrix.suite }} suite
         run: ${{ matrix.run }}
+
+      - name: Save vitest's transforms
+        if: steps.transforms.outcome == 'success' && steps.transforms.outputs.cache-hit != 'true' && hashFiles('node_modules/.vitest-cache/_metadata.json') != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: node_modules/.vitest-cache
+          key: ${{ steps.transforms.outputs.cache-primary-key }}
 
   # The release deploy otherwise builds the images first: 0.11.0 and 0.12.1 failed there.
   docker-images:
