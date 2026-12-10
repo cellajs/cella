@@ -240,26 +240,8 @@ jobs:
         with:
           env-files: true
 
-      # vitest keeps its transforms in node_modules/.vitest-cache and clears them itself when the lockfile changes.
-      # Browser mode transforms in the browser, and an app's app-shape suite runs no tests: neither saves a cache.
-      - name: Restore vitest's transforms
-        id: transforms
-        if: matrix.suite != 'storybook'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-        with:
-          path: node_modules/.vitest-cache
-          key: vitest-${{ matrix.suite }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.run_id }}
-          restore-keys: vitest-${{ matrix.suite }}-${{ hashFiles('pnpm-lock.yaml') }}-
-
       - name: Run the ${{ matrix.suite }} suite
         run: ${{ matrix.run }}
-
-      - name: Save vitest's transforms
-        if: steps.transforms.outcome == 'success' && steps.transforms.outputs.cache-hit != 'true' && hashFiles('node_modules/.vitest-cache/_metadata.json') != ''
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-        with:
-          path: node_modules/.vitest-cache
-          key: ${{ steps.transforms.outputs.cache-primary-key }}
 
   # The release deploy otherwise builds the images first: 0.11.0 and 0.12.1 failed there.
   docker-images:
