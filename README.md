@@ -43,7 +43,7 @@ Node.js 26, [pnpm 11](https://pnpm.io/installation), [Docker](https://docs.docke
 
 ## Create app
 
-For best DX, **do not** just clone or copy this repo. Use the create CLI:
+For the best experience **do not** clone or copy this repo. Use the create CLI:
 
 ```bash
 pnpm create @cellajs/cella
