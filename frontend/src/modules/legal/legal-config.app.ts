@@ -1,7 +1,19 @@
 import type { AccessibilityReview, RetentionRecordLabels, SharedDataType, Subprocessor } from '~/modules/legal/legal-types';
 
 /** Processors of the app's own, listed after the template's. */
-export const appSubprocessors: Subprocessor[] = [];
+export const appSubprocessors: Subprocessor[] = [
+  {
+    slug: 'tracy',
+    name: 'Tracy',
+    legalName: 'Shareworks Solutions BV',
+    website: 'https://tracy.eu/',
+    servicesProvided: ['Error, log and usage monitoring'],
+    categoriesOfPersonalData: ['Errors and log lines', 'pages visited, clicks and requests', 'user and organization ids'],
+    country: 'Netherlands',
+    retention: { what: 'Monitoring reports', days: 90 },
+    monitoring: true,
+  },
+];
 
 /** Personal data the app's own modules process as controller, listed after the template's. */
 export const appDataTypes: SharedDataType[] = [];
