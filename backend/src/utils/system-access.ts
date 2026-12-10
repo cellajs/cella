@@ -1,5 +1,4 @@
-import type { Context } from 'hono';
-import type { Env } from '#/core/context';
+import type { RequestContext } from '#/core/context';
 import { env } from '#/env';
 import { getIp } from '#/utils/get-ip';
 
@@ -7,7 +6,7 @@ import { getIp } from '#/utils/get-ip';
 const systemAdminAllowList = (): string[] => (env.SYSTEM_ADMIN_IP_ALLOWLIST === 'off' ? [] : env.SYSTEM_ADMIN_IP_ALLOWLIST.split(','));
 
 /** Whether the request's address is on the system admin allow-list. */
-export const isSystemAccessAllowed = (ctx: Context<Env>): boolean => {
+export const isSystemAccessAllowed = (ctx: RequestContext): boolean => {
   const allowList = systemAdminAllowList();
   if (allowList.includes('*')) return true;
   const ip = getIp(ctx);

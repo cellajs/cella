@@ -1,3 +1,4 @@
+import type { GuardContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { xMiddleware } from '#/core/x-middleware';
 import {
@@ -72,13 +73,14 @@ export const rateLimiter = <M extends RateLimitMode>(
     mode === 'limit' ? [] : [{ store, limits: config, counts: isFailMode ? 'fail' : 'success', resetsOnSuccess: mode === 'failseries' }];
   if (isFailMode) tiers.push(slowTier(keyPrefix));
 
+  // A bare `actorId` part has no fallback in a chain: the route needs a guard that sets the actor.
+  const requires: GuardContext[] | undefined = identifiers.includes('actorId') ? ['actor'] : undefined;
   const handler = xMiddleware(
     {
       functionName: functionName ?? `${key}Limiter`,
       type: 'x-rate-limiter',
       errors: [400, 429],
-      // A bare `actorId` part has no fallback in a chain: the route needs a guard that sets the actor.
-      requires: identifiers.includes('actorId') ? ['actor'] : undefined,
+      requires,
       name: name ?? key,
       description,
       policy,

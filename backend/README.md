@@ -22,8 +22,8 @@ call it.
 
 Biome enforces the `helpers/` rule by import: a file under `helpers/` cannot import `#/db/db`, a
 `*-queries` file, a file under `operations/`, or the context types that carry the connection
-(`DbContext`, `ActorContext`, `OrgContext`, `UserContext`). `Env`, for a helper that reads headers
-or cookies, stays allowed.
+(`DbContext`, `ActorContext`, `OrgContext`, `UserContext`). `RequestContext`, for a helper that
+reads headers or cookies, stays allowed.
 
 When adding or changing a query:
 

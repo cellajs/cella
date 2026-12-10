@@ -383,7 +383,7 @@ const heldToken = ({ entityType, entityId }: YDocKey) => tokenOf(queryClient.get
 
 /** Without a token the provider waits for one; a stored document is editable meanwhile. */
 function openDoc({ entityType, entityId }: YjsDocRef): DocParts {
-  const serverUrl = toWsUrl(appConfig.yjsUrl!);
+  const serverUrl = toWsUrl(appConfig.yjsUrl);
   const token = heldToken({ entityType, entityId }) ?? '';
 
   const yDoc = new Y.Doc();

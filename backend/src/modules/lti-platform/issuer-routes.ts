@@ -7,6 +7,7 @@ import { appErrorHandler } from '#/lib/error';
 import { dynamicBodyLimit } from '#/middlewares/body-limit';
 import { configSwitchMiddleware } from '#/middlewares/config-switch';
 import { ltiLaunchLimiter, ltiToolRegistrationLimiter } from '#/middlewares/rate-limiter/limiters';
+import { setRequestId } from '#/middlewares/request-id';
 import { findSession } from '#/modules/auth/core';
 import { autoPostPage, launchRefusalPage } from '#/modules/lti-platform/helpers/launch-pages';
 import { ltiIssuerPaths, ltiPlatformConfiguration } from '#/modules/lti-platform/helpers/platform-offer';
@@ -32,6 +33,7 @@ const authenticationParams = async (ctx: Context<Env>): Promise<Record<string, u
 export function createLtiIssuerApp(provider: Provider): Hono<Env> {
   const app = new Hono<Env>();
   app.onError(appErrorHandler);
+  app.use(setRequestId);
   app.use((ctx, next) => runWithLogContext(ctx, next));
   app.use(configSwitchMiddleware({ feature: 'ltiPlatform' }));
   app.use(dynamicBodyLimit);

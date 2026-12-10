@@ -20,8 +20,8 @@ export function useStickyHeader(gridRef: RefObject<HTMLDivElement | null>, heade
     let headerCells: HTMLElement[] = [];
     let originalStyles: { cssText: string }[] = [];
 
-    function applyFixed() {
-      headerCells = Array.from(grid!.querySelectorAll<HTMLElement>('.rdg-header-row > .rdg-cell'));
+    const applyFixed = () => {
+      headerCells = Array.from(grid.querySelectorAll<HTMLElement>('.rdg-header-row > .rdg-cell'));
       originalStyles = headerCells.map((cell) => ({ cssText: cell.style.cssText }));
 
       // Measure each cell's bounding rect before changing position
@@ -42,19 +42,19 @@ export function useStickyHeader(gridRef: RefObject<HTMLDivElement | null>, heade
 
       // The grid's template rows keep reserving the header height, so rows don't jump up.
       isSticky = true;
-    }
+    };
 
-    function removeFixed() {
+    const removeFixed = () => {
       for (let i = 0; i < headerCells.length; i++) headerCells[i].style.cssText = originalStyles[i].cssText;
       headerCells = [];
       originalStyles = [];
       isSticky = false;
-    }
+    };
 
-    function syncHorizontal(rect?: DOMRect) {
+    const syncHorizontal = (rect?: DOMRect) => {
       if (!isSticky || headerCells.length === 0) return;
-      const gridRect = rect ?? grid!.getBoundingClientRect();
-      const scrollLeft = grid!.scrollLeft;
+      const gridRect = rect ?? grid.getBoundingClientRect();
+      const scrollLeft = grid.scrollLeft;
       const gridLeft = gridRect.left;
       const gridRight = gridRect.right;
       syncedLeft = gridLeft;
@@ -74,23 +74,23 @@ export function useStickyHeader(gridRef: RefObject<HTMLDivElement | null>, heade
 
         currentLeft += w;
       }
-    }
+    };
 
-    function syncWidths() {
+    const syncWidths = () => {
       if (!isSticky || headerCells.length === 0) return;
-      const measuringCells = grid!.querySelectorAll<HTMLElement>('[data-measuring-cell-key]');
+      const measuringCells = grid.querySelectorAll<HTMLElement>('[data-measuring-cell-key]');
       if (measuringCells.length === 0) return;
 
       const widths = Array.from(measuringCells, (mc) => mc.getBoundingClientRect().width);
       for (let i = 0; i < headerCells.length && i < widths.length; i++) headerCells[i].style.width = `${widths[i]}px`;
 
       syncHorizontal();
-    }
+    };
 
-    function update() {
-      const rect = grid!.getBoundingClientRect();
+    const update = () => {
+      const rect = grid.getBoundingClientRect();
       // Read per frame: a bar above can change height, or leave in focus view, without the grid rendering.
-      const pinTop = stackOffset(grid!);
+      const pinTop = stackOffset(grid);
       const shouldStick = rect.top < pinTop && rect.bottom > pinTop + headerRowHeight;
 
       if (shouldStick && !isSticky) {
@@ -101,7 +101,7 @@ export function useStickyHeader(gridRef: RefObject<HTMLDivElement | null>, heade
       } else if (isSticky && (rect.left !== syncedLeft || rect.right !== syncedRight)) {
         syncHorizontal(rect);
       }
-    }
+    };
 
     const onScrollVertical = () => {
       cancelAnimationFrame(scrollRafId);

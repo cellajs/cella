@@ -1,5 +1,4 @@
-import type { Context } from 'hono';
-import type { Env } from '#/core/context';
+import type { RequestContext } from '#/core/context';
 
 /** A browser as `parseDevice` reads it: fixed labels, null where the headers do not tell. */
 export type RequestDevice = { name: string | null; type: 'mobile' | 'desktop'; os: string | null; browser: string | null };
@@ -73,7 +72,7 @@ export const parseDevice = (userAgent: string | undefined, hints: ClientHints = 
 };
 
 /** The requesting device, from its User-Agent header and Chromium's client hints. */
-export const requestDevice = (ctx: Context<Env>) =>
+export const requestDevice = (ctx: RequestContext) =>
   parseDevice(ctx.req.header('User-Agent'), {
     brands: ctx.req.header('Sec-CH-UA'),
     mobile: ctx.req.header('Sec-CH-UA-Mobile'),

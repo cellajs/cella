@@ -26,28 +26,23 @@ function resolveDropZone(rectTop: number, rectHeight: number, clientY: number, i
 
 /** A bottom edge may paint on the next row's top; the drop keeps the original zone. */
 function setRowDropEdge(rowEl: HTMLElement, zone: DropZone | null, prevRowElRef: { current: HTMLElement | null }, allowRedirect = true) {
-  let targetEl: HTMLElement | null = null;
-  let attrValue: DropZone | null = null;
+  let target: { el: HTMLElement; edge: DropZone } | null = null;
   if (zone !== null) {
     const next = zone === 'bottom' ? rowEl.nextElementSibling : null;
     // Redirect only to a next grid row that accepts the drop, never to a measurement node.
-    if (allowRedirect && next instanceof HTMLElement && next.classList.contains('rdg-row')) {
-      targetEl = next;
-      attrValue = 'top';
-    } else {
-      targetEl = rowEl;
-      attrValue = zone;
-    }
+    if (allowRedirect && next instanceof HTMLElement && next.classList.contains('rdg-row')) target = { el: next, edge: 'top' };
+    else target = { el: rowEl, edge: zone };
   }
 
   const prev = prevRowElRef.current;
-  if (prev && prev !== targetEl) prev.removeAttribute('data-drop-edge');
-  if (!targetEl) {
+  if (prev && prev !== target?.el) prev.removeAttribute('data-drop-edge');
+  if (!target) {
     prevRowElRef.current = null;
     return;
   }
-  if (targetEl.getAttribute('data-drop-edge') !== attrValue) targetEl.setAttribute('data-drop-edge', attrValue!);
-  prevRowElRef.current = targetEl;
+  const { el, edge } = target;
+  if (el.getAttribute('data-drop-edge') !== edge) el.setAttribute('data-drop-edge', edge);
+  prevRowElRef.current = el;
 }
 
 export interface RowDragConfig<R> {
@@ -82,6 +77,7 @@ export function RowDropTarget<R, SR>({ rowKey, config, renderRow, ...props }: Ro
     const refreshRect = () => {
       const r = el.getBoundingClientRect();
       cached = { top: r.top, height: r.height };
+      return cached;
     };
     const onScroll = () => {
       if (cached) refreshRect();
@@ -101,9 +97,9 @@ export function RowDropTarget<R, SR>({ rowKey, config, renderRow, ...props }: Ro
         return isAllowed('top') || isAllowed('bottom') || isAllowed('center');
       },
       getData: ({ input, source }) => {
-        if (!cached) refreshRect();
+        const rect = cached ?? refreshRect();
         const fromIdx = isRowDragData(source.data) ? source.data.rowIdx : -1;
-        const zone = resolveDropZone(cached!.top, cached!.height, input.clientY, buildIsZoneAllowed(fromIdx));
+        const zone = resolveDropZone(rect.top, rect.height, input.clientY, buildIsZoneAllowed(fromIdx));
         return { type: rowDragType, rowIdx, dropZone: zone } as Record<string, unknown>;
       },
       onDragEnter: () => {

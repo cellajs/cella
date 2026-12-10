@@ -84,7 +84,7 @@ export function toInviteOutcome(planned: PlannedAddress): InviteOutcome {
 }
 
 /** What an invite would do with each address; nothing is written or sent. */
-export async function checkInvitesOp(ctx: UserContext, { emails, channelId, channelType }: CheckInvitesInput) {
+export async function checkInvitesOp(ctx: UserContext & OrgContext, { emails, channelId, channelType }: CheckInvitesInput) {
   const { entity } = await getValidChannel(ctx, channelId, channelType, 'update');
   requirePeopleRead(ctx, channelType, entity);
 

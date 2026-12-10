@@ -52,7 +52,7 @@ const requireUploadAllowed = (ctx: UserContext, organizationId?: string) => {
 const attachmentsLeft = async (ctx: UserContext, organizationId?: string) => {
   const tenantId = ctx.var.memberships.find((membership) => membership.organizationId === organizationId)?.tenantId;
   const tenant = tenantId ? await loadTenant(tenantId) : undefined;
-  if (!tenant) return maxFilesPerUpload;
+  if (!organizationId || !tenant) return maxFilesPerUpload;
   const quota = tenant.restrictions.quotas.attachment;
   if (quota === 'unlimited') return maxFilesPerUpload;
 

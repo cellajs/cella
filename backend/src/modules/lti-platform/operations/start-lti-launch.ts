@@ -1,5 +1,5 @@
 import { appConfig } from 'shared';
-import type { UserContext } from '#/core/context';
+import type { OrgContext, UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { readMemberships } from '#/middlewares/guard/membership-cache';
@@ -46,7 +46,7 @@ export const readAsLauncher = async (personId: string, link: LaunchedLink) => {
  * @throws AppError 404 `not_found` for no such link or a caller who may not launch it.
  * @throws AppError 403 or 409 with the refusal type when the tab does not open (`requireLtiTabOpens`).
  */
-export async function startLtiLaunchOp(ctx: UserContext, id: string) {
+export async function startLtiLaunchOp(ctx: UserContext & OrgContext, id: string) {
   const { tenantId, organizationId } = ctx.var;
   const target = await findLtiLaunchTarget(ctx, { resourceLinkId: id, organizationId });
   if (!target) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiResourceLink' } });

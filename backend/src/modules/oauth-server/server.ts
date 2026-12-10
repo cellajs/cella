@@ -12,6 +12,7 @@ import { baseDb } from '#/db/db';
 import { env } from '#/env';
 import { appErrorHandler } from '#/lib/error';
 import { gradeDatabase, type HealthComponent, rollupStatus } from '#/lib/health-grades';
+import { setRequestId } from '#/middlewares/request-id';
 import { createLtiIssuerApp } from '#/modules/lti-platform/issuer-routes';
 import { createInteractionsApp } from '#/modules/oauth-server/interactions';
 import { currentSigningKeyId } from '#/modules/oauth-server/keystore';
@@ -48,6 +49,7 @@ type Listener = (req: IncomingMessage, res: ServerResponse) => void;
 function withAmbientRequest(handle: (req: IncomingMessage, res: ServerResponse) => unknown): Listener {
   const app = new Hono<Env>();
   app.onError(appErrorHandler);
+  app.use(setRequestId);
   app.use((ctx, next) => runWithLogContext(ctx, next));
   app.all('*', async (c) => {
     await handle(c.env.incoming, c.env.outgoing);

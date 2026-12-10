@@ -10,6 +10,7 @@ import { appErrorHandler } from '#/lib/error';
 import { healthApp } from '#/lib/health';
 import { instrumentRequest } from '#/middlewares/app';
 import { dynamicBodyLimit } from '#/middlewares/body-limit';
+import { setRequestId } from '#/middlewares/request-id';
 import { yjsInternalHandlers } from '#/modules/yjs/yjs-internal-handlers';
 import { isPublicPeer } from '#/utils/ip-subnet';
 import { log, runWithLogContext } from '#/utils/logger';
@@ -50,6 +51,7 @@ internalApp.use('*', async (ctx, next) => {
   log.warn('Internal listener refused a request', { ip: peer, reason: refusal });
   return ctx.body(null, 403);
 });
+internalApp.use('*', setRequestId);
 // A relay route's write records this request as its source.
 internalApp.use('*', (ctx, next) => runWithLogContext(ctx, () => next()));
 internalApp.use('*', dynamicBodyLimit);

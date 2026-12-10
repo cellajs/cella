@@ -104,8 +104,9 @@ export function useCalculatedColumns<R, SR>({
         if (hostSlots) hostSlots.push(slot);
         else slotsByHost.set(slot.rule.into, [slot]);
       }
-      for (const [hostKey, hostSlots] of slotsByHost) {
-        const host = columns.find((column) => column.key === hostKey)!;
+      for (const host of columns) {
+        const hostSlots = slotsByHost.get(host.key);
+        if (!hostSlots) continue;
         hostSlots.sort((a, b) => {
           const orderA = a.rule.order ?? Number.POSITIVE_INFINITY;
           const orderB = b.rule.order ?? Number.POSITIVE_INFINITY;

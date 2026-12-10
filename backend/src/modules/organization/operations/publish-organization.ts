@@ -1,4 +1,4 @@
-import type { UserContext } from '#/core/context';
+import type { ActorContext, UserContext } from '#/core/context';
 import { requireNoWriteBetween } from '#/core/preconditions';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { dispatchMutation } from '#/lib/mutation-bus';
@@ -11,7 +11,7 @@ import { getValidChannel } from '#/permissions/get-valid-channel';
 import { log } from '#/utils/logger';
 
 /** Publishes a draft organization and emails the invitations it held; a repeat call emails only those still held. */
-export async function publishOrganizationOp(ctx: UserContext, id: string) {
+export async function publishOrganizationOp(ctx: UserContext & ActorContext, id: string) {
   const { entity: organization, membership } = await getValidChannel(ctx, id, 'organization', 'update');
 
   const wasDraft = organization.publishedAt === null;
@@ -20,7 +20,7 @@ export async function publishOrganizationOp(ctx: UserContext, id: string) {
     ? await tenantWrite(
         ctx,
         async (txCtx) => {
-          const userTxCtx: UserContext = { var: { ...ctx.var, db: txCtx.var.db } };
+          const userTxCtx: UserContext & ActorContext = { var: { ...ctx.var, db: txCtx.var.db } };
           const published = await publishOrganization(userTxCtx, { id: organization.id });
           if (published) {
             await dispatchMutation(userTxCtx, 'organization.updated', {

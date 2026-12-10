@@ -1,7 +1,6 @@
-import type { Context } from 'hono';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
-import type { Env } from '#/core/context';
+import type { RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { deviceColumns } from '#/lib/request-device';
@@ -143,7 +142,7 @@ interface StartSessionOpts {
 }
 
 /** Stores a session once a system admin passes the IP allow-list, then sends the sign-in emails. */
-const startSession = async (ctx: Context<Env>, user: UserModel, { authMethod, kind, extras, embedded }: StartSessionOpts) => {
+const startSession = async (ctx: RequestContext, user: UserModel, { authMethod, kind, extras, embedded }: StartSessionOpts) => {
   const isSystemAdmin = !!(await findSystemRole(dbCtx, { userId: user.id, role: 'admin' }));
 
   if (isSystemAdmin && !isSystemAccessAllowed(ctx)) throw new AppError(403, 'system_access_forbidden', 'warn');
@@ -165,7 +164,7 @@ const startSession = async (ctx: Context<Env>, user: UserModel, { authMethod, ki
 
 /** Signs the user in on this browser and ends the ordinary session the request presents, another account's too. */
 export const setUserSession = async (
-  ctx: Context<Env>,
+  ctx: RequestContext,
   user: UserModel,
   authMethod: AuthMethod,
   kind: SessionKind = 'regular',
@@ -183,13 +182,13 @@ export const setUserSession = async (
 
 /** Starts an embedded session from an LTI launch, with no MFA challenge or step-up, and ends no ordinary session. */
 export const setEmbeddedSession = async (
-  ctx: Context<Env>,
+  ctx: RequestContext,
   user: UserModel,
   { connectionId, browserKey }: { connectionId: string; browserKey: string },
 ) => (await startSession(ctx, user, { authMethod: 'lti', kind: 'regular', extras: { connectionId }, embedded: { browserKey } })).sessionToken;
 
 /** Refreshes or sets this partition's browser key; of two first launches at once, the earlier frame's key is lost. */
-export const keepBrowserKey = (ctx: Context<Env>) => {
+export const keepBrowserKey = (ctx: RequestContext) => {
   const browserKey = getAuthCookie(ctx, 'embedded-browser-key') ?? newHashedToken().raw;
   setAuthCookie(ctx, 'embedded-browser-key', browserKey, sessionLifetime);
   return browserKey;

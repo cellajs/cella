@@ -1,7 +1,6 @@
 import { OpenAPIHono, z } from '@hono/zod-openapi';
-import type { Context } from 'hono';
 import { describe, expect, it } from 'vitest';
-import type { Env } from '#/core/context';
+import type { Env, OrgContext, RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { publicGuard } from '#/middlewares/guard';
@@ -66,7 +65,7 @@ const ctx = {
   var: { tenantId: 'tenant-1', organizationId: 'org-1' },
   req: { url: 'http://localhost/tenant-1/org-1/mcp', header: (name: string) => (name === 'x-forwarded-for' ? '203.0.113.7' : undefined) },
   env: undefined,
-} as unknown as Context<Env>;
+} as unknown as RequestContext & OrgContext;
 
 const named = (name: string): McpTool => {
   const found = tools.find((candidate) => candidate.name === name);

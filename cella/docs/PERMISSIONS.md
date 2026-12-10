@@ -336,7 +336,7 @@ An aggregate your app counts in its own query filters by `listedProductsWhere` o
 
 You list a route's guards in `xGuard`, and they run in that order before the handler. The first proves who acts, or is `publicGuard` on a route anyone may call: a chain with neither is refused when its module loads. The next ones check that the actor is in the tenant and the organization the URL names.
 
-Organization content runs behind `[userGuard, tenantGuard, orgGuard]`. Where an API key or access token may call, `actorGuard` takes the place of `userGuard`. The user's account runs behind `[userGuard]` alone.
+Organization content runs behind `[userGuard, tenantGuard, orgGuard]`. Where an API key or access token may call, `actorGuard` takes the place of `userGuard`. The user's account runs behind `[userGuard]` alone. A handler reads only what its guards set: one that reads the organization behind `[userGuard]` alone fails the typecheck.
 
 | Guard | Admits | Refuses with |
 | --- | --- | --- |

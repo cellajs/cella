@@ -439,8 +439,9 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
       const row = rows[position.rowIdx];
       setSelectedPosition({ ...position, mode: 'EDIT', row, originalRow: row });
     } else if (samePosition) {
+      const grid = gridRef.current;
       // Scroll only for explicit keyboard or programmatic focus: mouse-selected cells are already visible.
-      if (options?.shouldFocusCell === true) scrollIntoView(getCellToScroll(gridRef.current!));
+      if (options?.shouldFocusCell === true && grid) scrollIntoView(getCellToScroll(grid));
     } else {
       shouldFocusCellRef.current = options?.shouldFocusCell === true;
       setSelectedPosition({ ...position, mode: 'SELECT' });
@@ -462,7 +463,9 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
   const selectHeaderCellLatest = useLatestCallback(selectHeaderCell);
 
   const focusCell = (shouldScroll = true) => {
-    const cell = getCellToScroll(gridRef.current!);
+    const grid = gridRef.current;
+    if (!grid) return;
+    const cell = getCellToScroll(grid);
     if (cell === null) return;
     if (shouldScroll) scrollIntoView(cell);
     cell.focus({ preventScroll: true });

@@ -29,7 +29,7 @@ const roles: Record<string, string> = { admin1: adminRole, admin2: adminRole, me
 const bindingsOf = (userId: string) => [{ channelType: 'organization', channelId: 'org-1', organizationId: 'org-1', role: roles[userId] }];
 
 // Stands in for the guard chain: a user without a role in `roles` is refused.
-const standInGuard = xMiddleware<Env>(
+const standInGuard = xMiddleware(
   { functionName: 'standInGuard', type: 'x-guard', security: [{ cookieAuth: [] }], provides: ['actor', 'tenant', 'organization'], errors: [403] },
   async (ctx, next) => {
     const userId = ctx.req.header('x-test-user') ?? '';

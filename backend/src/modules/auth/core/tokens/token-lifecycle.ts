@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 import type { Context } from 'hono';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
-import type { DbContext, Env } from '#/core/context';
+import type { DbContext, Env, RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb, type Tx } from '#/db/db';
 import { deleteAuthCookie, getAuthCookie, setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
@@ -99,7 +99,7 @@ export const issueToken = async (ctx: DbContext, token: NewToken) => {
 };
 
 /** Issues a cookie-carried token; its raw value lives only in the cookie this response sets. */
-export const issueCookieToken = async (ctx: Context<Env>, token: NewToken & { kind: CookieTokenKind }) => {
+export const issueCookieToken = async (ctx: RequestContext, token: NewToken & { kind: CookieTokenKind }) => {
   const { token: record, rawToken } = await issueToken(dbCtx, token);
   setAuthCookie(ctx, token.kind, rawToken, tokenPolicies[token.kind].ttl);
   return record;
@@ -261,7 +261,7 @@ export const isMagicLinkRequestedHere = (ctx: Context<Env>, tokenId: string) => 
 /** Drops this browser's magic-link marker. */
 export const forgetMagicLinkRequest = (ctx: Context<Env>) => deleteAuthCookie(ctx, 'magic-requested');
 
-const findCookieToken = async (ctx: Context<Env>, kind: AddressedTokenKind) => {
+const findCookieToken = async (ctx: RequestContext, kind: AddressedTokenKind) => {
   const cookie = getAuthCookie(ctx, kind);
   return cookie ? findTokenByCookie(dbCtx, { kind, cookie }) : undefined;
 };
@@ -271,7 +271,7 @@ const findCookieToken = async (ctx: Context<Env>, kind: AddressedTokenKind) => {
  * @throws AppError 401 `<kind>_not_found` without a cookie or for a value that names no row, 401 `<kind>_expired` once
  *   expired: one shape for a link and a cookie-carried kind alike.
  */
-export const readCookieToken = async (ctx: Context<Env>, kind: AddressedTokenKind): Promise<TokenModel> => {
+export const readCookieToken = async (ctx: RequestContext, kind: AddressedTokenKind): Promise<TokenModel> => {
   const token = await findCookieToken(ctx, kind);
   if (!token) throw new AppError(401, `${kind}_not_found`, 'warn');
   if (isExpiredDate(token.expiresAt)) throw expired(token);
@@ -280,7 +280,7 @@ export const readCookieToken = async (ctx: Context<Env>, kind: AddressedTokenKin
 };
 
 /** The live token this browser's cookie of `kind` names, or null: for a flow that goes on without it. */
-export const findLiveCookieToken = async (ctx: Context<Env>, kind: AddressedTokenKind): Promise<TokenModel | null> => {
+export const findLiveCookieToken = async (ctx: RequestContext, kind: AddressedTokenKind): Promise<TokenModel | null> => {
   const token = await findCookieToken(ctx, kind);
   return token && !isExpiredDate(token.expiresAt) ? token : null;
 };
@@ -324,7 +324,7 @@ type SpendCookieTokenOpts = { deleteCookie: 'now' } | { deleteCookie: 'by-caller
  *   or its session has ended).
  */
 export const spendCookieToken = async (
-  ctx: Context<Env>,
+  ctx: RequestContext,
   kind: AddressedTokenKind,
   opts: SpendCookieTokenOpts = { deleteCookie: 'now' },
 ): Promise<TokenModel | null> => {

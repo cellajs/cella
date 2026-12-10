@@ -1,5 +1,5 @@
 import type { AccessScope } from 'shared';
-import type { DbContext, UserContext } from '#/core/context';
+import type { DbContext, OrgContext, UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { ltiNrps } from '#/lib/lti-vocabulary';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
@@ -56,7 +56,7 @@ const requireFieldsRequested = ({ client }: Pick<LtiInstallationRecord, 'client'
  * @throws AppError 403 when the tenant's service account quota is spent, and what `getManagedServiceAccount` and
  *   `lockPendingInstallation` throw.
  */
-export async function approveLtiInstallationOp(ctx: UserContext, id: string) {
+export async function approveLtiInstallationOp(ctx: UserContext & OrgContext, id: string) {
   const { tenantId } = ctx.var;
   await getManagedServiceAccount(ctx, id);
 
@@ -88,7 +88,7 @@ const changedValues = <T>(next: T[] | undefined, stored: T[]) => {
  *   of the tenant, 409 `lti_installation_not_approved` while it waits for an approval, and what
  *   `getManagedServiceAccount` throws.
  */
-export async function updateLtiInstallationOp(ctx: UserContext, id: string, changes: UpdateLtiInstallationInput) {
+export async function updateLtiInstallationOp(ctx: UserContext & OrgContext, id: string, changes: UpdateLtiInstallationInput) {
   const { tenantId } = ctx.var;
   await getManagedServiceAccount(ctx, id);
 
@@ -119,7 +119,7 @@ export async function updateLtiInstallationOp(ctx: UserContext, id: string, chan
  * Its tokens are refused at their next request: the guard reads the installation at every request.
  * @throws AppError 404 `not_found` for no LTI installation of the tenant, and what `getManagedServiceAccount` throws.
  */
-export async function deleteLtiInstallationOp(ctx: UserContext, id: string) {
+export async function deleteLtiInstallationOp(ctx: UserContext & OrgContext, id: string) {
   const { tenantId } = ctx.var;
   await getManagedServiceAccount(ctx, id);
 

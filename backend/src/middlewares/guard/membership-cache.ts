@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import type { Env } from '#/core/context';
+import type { GuardVariables } from '#/core/context';
 import { baseDb } from '#/db/db';
 import { TTLCache } from '#/lib/ttl-cache';
 import { actorsTable } from '#/modules/actors/actors-db';
@@ -9,13 +9,13 @@ import { undeletedTenantWhere } from '#/modules/memberships/memberships-queries'
 import { coalesce } from '#/utils/request-coalescing';
 
 /** An entry serves only its bindings version, which every membership write replaces: the TTL only bounds memory. */
-const membershipCache = new TTLCache<{ version: string; memberships: Env['Variables']['memberships'] }>({ maxSize: 5000, defaultTtl: 30 * 60_000 });
+const membershipCache = new TTLCache<{ version: string; memberships: GuardVariables['memberships'] }>({ maxSize: 5000, defaultTtl: 30 * 60_000 });
 
 /**
  * The user's memberships at the request's bindings version; a list is never cached under a version newer than itself.
  * @returns The memberships, at least as current as the version.
  */
-export const loadMemberships = async (userId: string, bindingsVersion: string): Promise<Env['Variables']['memberships']> => {
+export const loadMemberships = async (userId: string, bindingsVersion: string): Promise<GuardVariables['memberships']> => {
   const cached = membershipCache.get(userId);
   if (cached?.version === bindingsVersion) return cached.memberships;
 
@@ -30,7 +30,7 @@ export const loadMemberships = async (userId: string, bindingsVersion: string): 
  * The user's memberships in undeleted tenants with the bindings version they hold at, read in one statement.
  * @returns No `version` when no actor row has the id.
  */
-export async function readMemberships(userId: string): Promise<{ version?: string; memberships: Env['Variables']['memberships'] }> {
+export async function readMemberships(userId: string): Promise<{ version?: string; memberships: GuardVariables['memberships'] }> {
   const rows = await baseDb
     .select({
       version: actorsTable.bindingsVersion,

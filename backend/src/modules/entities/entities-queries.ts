@@ -11,7 +11,7 @@ import { zeroChannelCounts } from '#/modules/entities/helpers/build-zero-counts'
 import { type ChannelCounts, countsReadableBy } from '#/modules/entities/helpers/channel-counts';
 import { productCountersTable } from '#/modules/entities/product-counters-db';
 import { syncStateTable } from '#/modules/entities/sync-state-db';
-import { accessFrom } from '#/permissions/access';
+import { type AccessContext, accessFrom } from '#/permissions/access';
 import type { ChannelRow } from '#/permissions/read-grants';
 import type { EntityModel, ResolvableTable, TableWithIdAndSlug } from '#/tables';
 import { getEntityTable } from '#/tables';
@@ -62,7 +62,7 @@ const channelCountsSelect = (entityType: ChannelEntityType) => {
  * Each channel's counts as the caller may read them; zeros while CDC has written none.
  * @returns The counts by channel id.
  */
-export const readChannelCounts = async (ctx: ActorContext, channelType: ChannelEntityType, channels: ChannelRow[]) => {
+export const readChannelCounts = async (ctx: DbContext & AccessContext, channelType: ChannelEntityType, channels: ChannelRow[]) => {
   const rows = channels.length
     ? await ctx.var.db
         .select({ channelKey: channelCountersTable.channelKey, ...channelCountsSelect(channelType) })

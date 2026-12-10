@@ -1,6 +1,5 @@
-import type { Context } from 'hono';
 import { nanoid } from 'shared/utils/nanoid';
-import type { Env } from '#/core/context';
+import type { RequestContext } from '#/core/context';
 import { lookupIp } from '#/lib/geoip';
 import { type RequestDevice, requestDevice } from '#/lib/request-device';
 import { getAuthCookie, setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
@@ -11,7 +10,7 @@ import { TimeSpan } from '#/utils/time-span';
 const deviceIdLifetime = new TimeSpan(400, 'd');
 
 /** Reads or mints the opaque per-browser device id; it is set only on a successful sign-in. */
-const readOrMintDeviceId = (ctx: Context<Env>): string => {
+const readOrMintDeviceId = (ctx: RequestContext): string => {
   const existing = getAuthCookie(ctx, 'device-id');
   const deviceId = existing || nanoid(24);
   setAuthCookie(ctx, 'device-id', deviceId, deviceIdLifetime);
@@ -29,7 +28,7 @@ export type SignInContext = {
 };
 
 /** Reads the sign-in request and sets the device id cookie; an embedded session's frame keeps no device cookie. */
-export const collectSignInContext = async (ctx: Context<Env>, { embedded = false } = {}): Promise<SignInContext> => {
+export const collectSignInContext = async (ctx: RequestContext, { embedded = false } = {}): Promise<SignInContext> => {
   const rawIp = getIp(ctx);
   const { regionCode, asn } = await lookupIp(rawIp);
 

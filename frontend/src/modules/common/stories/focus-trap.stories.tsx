@@ -205,7 +205,8 @@ export const ShouldHandleMiddleElementFocus: Story = {
   render: () => <TrapWithButtons active count={4} />,
   play: async ({ canvasElement, canvas, step }) => {
     const buttons = canvas.getAllByRole('button');
-    const container = canvasElement.querySelector<HTMLElement>('[data-focus-guard]')!.parentElement!;
+    const container = canvasElement.querySelector<HTMLElement>('[data-focus-guard]')?.parentElement;
+    if (!container) throw new Error('The focus trap rendered no guard');
 
     await step('interior buttons stay natively tabbable (tabindex 0)', async () => {
       // Tab cannot run headless: assert what native tabbing needs, an untouched tabindex on every button

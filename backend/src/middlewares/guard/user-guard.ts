@@ -13,6 +13,7 @@ import {
   getAuthCookie,
   readStepUp,
   resolveSession,
+  type SessionFacts,
   type StepUpMethod,
 } from '#/modules/auth/core';
 import { isSystemAccessAllowed } from '#/utils/system-access';
@@ -21,8 +22,8 @@ import { isSystemAccessAllowed } from '#/utils/system-access';
  * The system role needs a second factor, and a non-`GET` request needs it proven within the step-up window.
  * @returns What the user can offer to step up (`enroll` alone without a factor), or null when the role counts.
  */
-const withheldSystemRole = async (ctx: Context<Env>): Promise<StepUpMethod[] | null> => {
-  const { steppedUp, methods } = await readStepUp(ctx, 'factor');
+const withheldSystemRole = async (ctx: Context<Env>, session: SessionFacts): Promise<StepUpMethod[] | null> => {
+  const { steppedUp, methods } = await readStepUp({ var: { session, stepUpCookie: ctx.var.stepUpCookie } }, 'factor');
   if (!countingFactorMethods().some((factor) => methods.includes(factor))) return methods.filter((method) => method === 'enroll');
   return ctx.req.method === 'GET' || steppedUp ? null : methods;
 };
@@ -51,7 +52,7 @@ export const userGuard = xMiddleware(
     ctx.set('session', session);
     ctx.set('proof', { type: 'session', id: session.id });
     ctx.set('stepUpCookie', getAuthCookie(ctx, 'session-step-up'));
-    const withheld = !embedded && hasSystemRole && isSystemAccessAllowed(ctx) ? await withheldSystemRole(ctx) : undefined;
+    const withheld = !embedded && hasSystemRole && isSystemAccessAllowed(ctx) ? await withheldSystemRole(ctx, session) : undefined;
     ctx.set('isSystemAdmin', withheld === null);
     if (withheld) ctx.set('withheldSystemRole', withheld);
     ctx.set('db', baseDb);

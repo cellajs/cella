@@ -1,4 +1,4 @@
-import type { Env } from '#/core/context';
+import type { Env, GuardVariables } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { findStepUpFacts } from '#/modules/auth/core/sessions/sessions-queries';
@@ -14,7 +14,7 @@ import { isoDateAgo } from '#/utils/iso-date';
 
 const dbCtx = { var: { db: baseDb } };
 
-type StepUpContext = { var: Pick<Env['Variables'], 'session' | 'stepUpCookie'> };
+type StepUpContext = { var: Pick<GuardVariables, 'session'> & Pick<Env['Variables'], 'stepUpCookie'> };
 
 /**
  * Whether a session stands stepped up now for `tier`, and what its user can offer when it does not.

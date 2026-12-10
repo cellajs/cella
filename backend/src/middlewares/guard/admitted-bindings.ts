@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import type { DbContext, Env, ServiceActor, UserActor } from '#/core/context';
+import type { DbContext, Env, GuardVariables, ServiceActor, UserActor } from '#/core/context';
 import { refusingConnection } from '#/middlewares/guard/sign-in-policy';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { statusRefusal } from '#/modules/tenants/tenant-serving';
@@ -43,7 +43,7 @@ export const sessionMemberships = <B extends { tenantId: string }>(
  * Sets the actor with the admitted memberships alone: the request knows nothing of a tenant that refuses this sign-in.
  * Runs after the guard set `db`.
  */
-export const setAdmittedUserActor = async (ctx: Context<Env>, actor: UserActor, held: Env['Variables']['memberships']): Promise<void> => {
+export const setAdmittedUserActor = async (ctx: Context<Env>, actor: UserActor, held: GuardVariables['memberships']): Promise<void> => {
   const admitted = await admitUserMemberships(ctx, actor, held);
   ctx.set('memberships', admitted);
   ctx.set('actor', { ...actor, bindings: admitted });

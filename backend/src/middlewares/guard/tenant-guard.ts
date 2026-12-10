@@ -1,5 +1,4 @@
-import type { Context } from 'hono';
-import type { Actor, Env } from '#/core/context';
+import type { Actor, DbContext } from '#/core/context';
 import { xMiddleware } from '#/core/x-middleware';
 import { admissionRefusal } from '#/middlewares/guard/admitted-bindings';
 import { routeTarget } from '#/middlewares/guard/route-target';
@@ -10,7 +9,7 @@ import { tenantRefusalError } from '#/modules/tenants/tenant-serving';
 import type { TenantModel } from '#/modules/tenants/tenants-db';
 
 /** An unbound foothold: the creator's, until the first organization makes them its admin. */
-const holdsUnboundFoothold = async (ctx: Context<Env>, actor: Actor, tenant: TenantModel): Promise<boolean> => {
+const holdsUnboundFoothold = async (ctx: DbContext, actor: Actor, tenant: TenantModel): Promise<boolean> => {
   if (actor.kind === 'service_account') return false;
   // An embedded session acts only in its connection's tenant, which has an organization.
   if (tenant.createdBy !== actor.id || actor.authMethod === 'lti') return false;
@@ -18,7 +17,7 @@ const holdsUnboundFoothold = async (ctx: Context<Env>, actor: Actor, tenant: Ten
 };
 
 /** A membership this sign-in is not admitted with; an embedded session learns of no tenant but its connection's. */
-const holdsRefusedMembership = async (ctx: Context<Env>, actor: Actor, tenant: TenantModel): Promise<boolean> =>
+const holdsRefusedMembership = async (ctx: DbContext, actor: Actor, tenant: TenantModel): Promise<boolean> =>
   actor.kind === 'user' && actor.authMethod !== 'lti' && (await holdsMembershipInTenant(ctx, { userId: actor.id, tenantId: tenant.id }));
 
 /**

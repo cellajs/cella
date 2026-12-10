@@ -49,7 +49,8 @@ export function useTriggerNavItem() {
     // On desktop the menu button turns a one-organization sheet into the full menu; a phone's menu holds the switcher
     if (id === navSheetOpen && (isMobile || !navSheetOrganizationId)) return closeNavSheet();
 
-    const navItem: NavItem = navItems.find((item) => item.id === id)!;
+    const navItem: NavItem | undefined = navItems.find((item) => item.id === id);
+    if (!navItem) return;
 
     if (navItem.action) return navItem.action(triggerRef);
 

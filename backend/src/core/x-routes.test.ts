@@ -366,7 +366,7 @@ describe('route helpers', () => {
   });
 
   it('refuses a tool route whose guards take no access token, and names it', () => {
-    const toolRoute = (guard: typeof userGuard) =>
+    const toolRoute = (guard: XMiddlewareHandler) =>
       createXRoute({
         operationId: 'getThings',
         method: 'get',
@@ -383,5 +383,32 @@ describe('route helpers', () => {
     // Positive controls: a guard that takes a token, and a public route, which asks for no proof at all.
     expect(toolRoute(actorGuard)).toMatchObject({ 'x-mcp-tool': { entity: 'attachment' } });
     expect(toolRoute(publicGuard)).toMatchObject({ 'x-mcp-tool': { entity: 'attachment' } });
+  });
+
+  it('types a handler on what its route’s guards set: a read of what no guard set fails the typecheck', () => {
+    const app = new OpenAPIHono<Env>();
+    const responses = { 200: json('Thing', itemSchema) };
+    const inOrganization = createXRoute({
+      operationId: 'readsOrganization',
+      method: 'get',
+      path: '/in',
+      xGuard: [userGuard, tenantGuard, orgGuard],
+      tags: ['things'],
+      summary: 'Reads',
+      responses,
+    });
+    app.openapi(inOrganization, (ctx) => ctx.json({ id: `${ctx.var.user.id}${ctx.var.tenant.id}${ctx.var.organization.id}` }, 200));
+    const signedIn = createXRoute({
+      operationId: 'readsUser',
+      method: 'get',
+      path: '/out',
+      xGuard: [userGuard],
+      tags: ['things'],
+      summary: 'Reads',
+      responses,
+    });
+    // @ts-expect-error no guard of this route sets the organization
+    app.openapi(signedIn, (ctx) => ctx.json({ id: `${ctx.var.user.id}${ctx.var.organization.id}` }, 200));
+    expect(app.routes.map((route) => route.path)).toEqual(expect.arrayContaining(['/in', '/out']));
   });
 });

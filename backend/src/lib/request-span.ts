@@ -3,14 +3,12 @@ import type { Context } from 'hono';
 import { decodeJwt } from 'jose';
 import { appConfig } from 'shared';
 import { pageOrganizationHeader } from 'shared/page-organization';
-import type { Env } from '#/core/context';
+import type { Env, GuardVariables } from '#/core/context';
 import { type UsageDays, usageDays } from '#/middlewares/active-days';
 import type { ProofType } from '#/modules/activities/activities-db';
 import { asksForEmbeddedSession, getAuthCookie } from '#/modules/auth/core';
 import { bearerJwtFrom } from '#/modules/oauth-server/verify-access-token';
 import { apiKeyFrom, parseApiKey } from '#/modules/service-accounts/helpers/api-key';
-
-type Variables = Env['Variables'];
 
 /** Characters of the `User-Agent` header a span keeps; a real browser's stays well below. */
 const userAgentMaxLength = 512;
@@ -22,11 +20,11 @@ const isBackgroundRead = (method: string, pageOrganizationId: string | undefined
   pageOrganizationId !== undefined && pageOrganizationId !== organizationId && readMethods.has(method);
 
 /** Who a request acts as and where, as the guards set them; a guard that never ran leaves its field unset. */
-interface GuardVariables {
-  tenant?: Pick<Variables['tenant'], 'id' | 'name' | 'kind'>;
-  organization?: Pick<Variables['organization'], 'id' | 'name' | 'timeZone'>;
-  user?: Pick<Variables['user'], 'id'>;
-  proof?: Pick<NonNullable<Variables['proof']>, 'type'>;
+interface ActingAs {
+  tenant?: Pick<GuardVariables['tenant'], 'id' | 'name' | 'kind'>;
+  organization?: Pick<GuardVariables['organization'], 'id' | 'name' | 'timeZone'>;
+  user?: Pick<GuardVariables['user'], 'id'>;
+  proof?: Pick<NonNullable<Env['Variables']['proof']>, 'type'>;
 }
 
 /** What a request carried without a verified proof: never an id, a hash or a part of a cookie or key. */
@@ -68,7 +66,7 @@ export const requestSpanAttributes = ({
   background,
   userAgent,
   usage,
-}: GuardVariables & Presented & { background?: boolean; userAgent?: string; usage?: UsageDays }): Attributes => ({
+}: ActingAs & Presented & { background?: boolean; userAgent?: string; usage?: UsageDays }): Attributes => ({
   ...(tenant && { 'tenant.id': tenant.id, 'tenant.name': tenant.name, 'tenant.kind': tenant.kind }),
   ...(organization && { 'organization.id': organization.id, 'organization.name': organization.name }),
   ...(organization?.timeZone && { 'organization.timezone': organization.timeZone }),
@@ -92,7 +90,7 @@ export const setRequestSpanAttributes = async (ctx: Context<Env>, at: Date): Pro
   const span = trace.getActiveSpan();
   if (!span?.isRecording()) return;
 
-  const { tenant, organization, user, proof }: GuardVariables = ctx.var;
+  const { tenant, organization, user, proof }: ActingAs = ctx.var;
   const background = !!organization && isBackgroundRead(ctx.req.method, ctx.req.header(pageOrganizationHeader), organization.id);
   const usage = organization && tenant && (await usageDays({ tenant, organization, user, proof, status: ctx.res.status, background }, at));
   // Cookies are read only for a request no proof verified: each read costs an HMAC per secret.

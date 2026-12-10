@@ -1,10 +1,10 @@
 import type { MiddlewareHandler } from 'hono';
 import type { AccessScope, AccessScopedEntityType, ConfigSwitch, EntityActionType } from 'shared';
-import type { Env } from '#/core/context';
+import type { Env, GuardContext } from '#/core/context';
 import type { RateLimitPolicy } from '#/middlewares/rate-limiter/types';
 import type { ErrorCode } from '#/schemas/error-response-schemas';
 
-type MiddlewareArray<E extends Env = Env> = readonly XMiddlewareHandler<E>[];
+type MiddlewareArray = readonly XMiddlewareHandler[];
 
 type ExtensionMetadata = {
   /** The route prop name, e.g. `xGuard`. */
@@ -48,18 +48,19 @@ export type ExtensionType = keyof typeof extensionMap;
 /** One OpenAPI security requirement alternative, e.g. `{ cookieAuth: [] }`. */
 export type SecurityRequirement = Record<string, string[]>;
 
-/** What a guard sets for the guards after it; only `publicGuard` sets `public`, only `userGuard` sets `session`. */
-export type GuardContext = 'actor' | 'public' | 'session' | 'tenant' | 'organization';
-
-/** A middleware marked by `xMiddleware`. */
-export type XMiddlewareHandler<E extends Env = Env> = MiddlewareHandler<E> & {
+/**
+ * A middleware marked by `xMiddleware`, its handler typed on what it `requires`; `P` is what it `provides`.
+ * A list of them holds handlers whose envs differ, which `any` admits.
+ */
+// biome-ignore lint/suspicious/noExplicitAny: a Hono `Context` of one env fits no other
+export type XMiddlewareHandler<E extends Env = any, P extends readonly GuardContext[] = readonly GuardContext[]> = MiddlewareHandler<E> & {
   /** Unset on a middleware `createXRoute` derives from a route's declaration: no list names it. */
   __extensionType?: ExtensionType;
   __description?: string;
   __errors?: readonly ErrorCode[];
   __security?: SecurityRequirement[];
-  __provides?: GuardContext[];
-  __requires?: GuardContext[];
+  __provides?: P;
+  __requires?: readonly GuardContext[];
   __limiters?: XMiddlewareHandler[];
 };
 
@@ -94,6 +95,7 @@ export type XRouteProps = {
   xScope?: AccessScope | readonly AccessScope[];
   /** The config switch the route belongs to; `createXRoute` refuses the route while it is off, before its guards. */
   xEnabledBy?: ConfigSwitch;
+  /** `createXRoute` types the handler's `ctx.var` from what these provide. */
   xGuard: MiddlewareArray;
   /** Admits an anonymous session, which a route that binds the session to no tenant refuses by default. */
   xAnonymous?: true;

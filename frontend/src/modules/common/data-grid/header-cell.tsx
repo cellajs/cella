@@ -32,10 +32,10 @@ export function HeaderCell<R, SR>({
 }: HeaderCellProps<R, SR>) {
   // set the tabIndex to 0 when there is no selected cell so grid can receive focus
   const { tabIndex, childTabIndex, onFocus } = useRovingTabIndex(shouldFocusGrid || isCellSelected);
-  const sortIndex = sortColumns?.findIndex((sort) => sort.columnKey === column.key);
-  const sortColumn = sortIndex !== undefined && sortIndex > -1 ? sortColumns![sortIndex] : undefined;
+  const sortIndex = sortColumns ? sortColumns.findIndex((sort) => sort.columnKey === column.key) : -1;
+  const sortColumn = sortColumns && sortIndex > -1 ? sortColumns[sortIndex] : undefined;
   const sortDirection = sortColumn?.direction;
-  const priority = sortColumn !== undefined && sortColumns!.length > 1 ? sortIndex! + 1 : undefined;
+  const priority = sortColumns && sortColumn !== undefined && sortColumns.length > 1 ? sortIndex + 1 : undefined;
   const ariaSort = sortDirection && !priority ? (sortDirection === 'ASC' ? 'ascending' : 'descending') : undefined;
   const { sortable, resizable } = column;
 
@@ -47,7 +47,7 @@ export function HeaderCell<R, SR>({
   function onSort(ctrlClick: boolean) {
     if (onSortColumnsChange == null) return;
     const { sortDescendingFirst } = column;
-    if (sortColumn === undefined) {
+    if (!sortColumns || sortColumn === undefined) {
       const nextSort: SortColumn = { columnKey: column.key, direction: sortDescendingFirst ? 'DESC' : 'ASC' };
       onSortColumnsChange(sortColumns && ctrlClick ? [...sortColumns, nextSort] : [nextSort]);
     } else {
@@ -56,9 +56,9 @@ export function HeaderCell<R, SR>({
         nextSortColumn = { columnKey: column.key, direction: sortDirection === 'ASC' ? 'DESC' : 'ASC' };
       }
       if (ctrlClick) {
-        const nextSortColumns = [...sortColumns!];
-        if (nextSortColumn) nextSortColumns[sortIndex!] = nextSortColumn;
-        else nextSortColumns.splice(sortIndex!, 1);
+        const nextSortColumns = [...sortColumns];
+        if (nextSortColumn) nextSortColumns[sortIndex] = nextSortColumn;
+        else nextSortColumns.splice(sortIndex, 1);
         onSortColumnsChange(nextSortColumns);
       } else {
         onSortColumnsChange(nextSortColumn ? [nextSortColumn] : []);
@@ -132,8 +132,9 @@ function ResizeHandle<R, SR>({ column, onColumnResize }: ResizeHandleProps<R, SR
     event.preventDefault();
 
     const { currentTarget, pointerId } = event;
+    const headerCell = currentTarget.parentElement;
+    if (!headerCell) return;
     currentTarget.setPointerCapture(pointerId);
-    const headerCell = currentTarget.parentElement!;
     const { right, left } = headerCell.getBoundingClientRect();
     resizingOffsetRef.current = right - event.clientX;
     initialLeftRef.current = left;
@@ -142,8 +143,9 @@ function ResizeHandle<R, SR>({ column, onColumnResize }: ResizeHandleProps<R, SR
   function onPointerMove(event: React.PointerEvent<HTMLDivElement>) {
     const offset = resizingOffsetRef.current;
     const initialLeft = initialLeftRef.current;
-    if (offset === undefined || initialLeft === undefined) return;
-    const { width } = event.currentTarget.parentElement!.getBoundingClientRect();
+    const headerCell = event.currentTarget.parentElement;
+    if (offset === undefined || initialLeft === undefined || !headerCell) return;
+    const { width } = headerCell.getBoundingClientRect();
     // Use initial left edge so left-side column shifts don't eat the drag delta
     const newWidth = event.clientX + offset - initialLeft;
     if (width > 0 && newWidth !== width) onColumnResize(column, newWidth);

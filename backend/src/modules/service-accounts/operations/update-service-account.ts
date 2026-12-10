@@ -1,4 +1,4 @@
-import type { UserContext } from '#/core/context';
+import type { OrgContext, UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { withActorRef } from '#/modules/actors/actor-refs';
@@ -13,7 +13,7 @@ import { log } from '#/utils/logger';
  * Updates name and status; re-enabling asks the same step-up as a new key because it restores the keys' access.
  * @throws AppError 409 `service_account_pending` for a status change of a pending installation.
  */
-export async function updateServiceAccountOp(ctx: UserContext, serviceAccountId: string, input: UpdateServiceAccountInput) {
+export async function updateServiceAccountOp(ctx: UserContext & OrgContext, serviceAccountId: string, input: UpdateServiceAccountInput) {
   const { account } = await getManagedServiceAccount(ctx, serviceAccountId);
   if (input.status && account.status === 'pending') throw new AppError(409, 'service_account_pending', 'warn', { meta: { serviceAccountId } });
   if (input.status === 'active' && account.status !== 'active') await requireStepUp(ctx, 'factor');

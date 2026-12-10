@@ -1,6 +1,6 @@
 import { appConfig } from 'shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { UserContext } from '#/core/context';
+import type { ActorContext } from '#/core/context';
 
 const partitionByPermission = vi.fn();
 vi.mock('#/permissions/split-by-permission', () => ({ partitionByPermission: (...args: unknown[]) => partitionByPermission(...args) }));
@@ -9,7 +9,7 @@ vi.mock('#/modules/attachment/helpers/signed-url', () => ({ getSignedUrlFromKey:
 
 const { getPresignedUrlsOp } = await import('./get-presigned-urls');
 
-const ctx = { var: { memberships: [] } } as unknown as UserContext;
+const ctx = { var: { memberships: [] } } as unknown as ActorContext;
 
 // Keys lie under the organization's upload prefix in the app's private bucket, like real uploads.
 const attachmentA = {

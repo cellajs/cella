@@ -2,7 +2,7 @@ import type { z } from '@hono/zod-openapi';
 import { and, count, eq, exists, inArray, isNull, ne, notExists, notInArray, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { hierarchy } from 'shared';
-import type { ActorContext, DbContext, UserContext } from '#/core/context';
+import type { ActorContext, DbContext, TenantDbContext, UserContext } from '#/core/context';
 import { preconditionWhere } from '#/core/preconditions';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { servedColumns } from '#/db/utils/served-columns';
@@ -96,7 +96,7 @@ export const updateOrganization = async (ctx: ActorContext, { id, values }: { id
 };
 
 /** Undefined when the organization is no draft, another call published it first, or the preconditions fail. */
-export const publishOrganization = async (ctx: UserContext, { id }: { id: string }) => {
+export const publishOrganization = async (ctx: UserContext & TenantDbContext, { id }: { id: string }) => {
   const { db, tenantId, user } = ctx.var;
   const at = getIsoDate();
   const rows = await db

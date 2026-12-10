@@ -1,7 +1,6 @@
 import { type OpenAPIHono, type RouteConfig, z } from '@hono/zod-openapi';
-import type { Context } from 'hono';
 import { type AccessScope, type AccessScopedEntityType, accessScopes, type ConfigSwitch, type EntityActionType } from 'shared';
-import type { Env } from '#/core/context';
+import type { Env, OrgContext, RequestContext } from '#/core/context';
 import { toolAction, type XMcpTool } from '#/core/openapi-extensions';
 import { createServerStx, createServerStxStamping } from '#/core/stx/create-server-stx';
 
@@ -29,7 +28,7 @@ export interface McpTool {
   enabledBy?: ConfigSwitch;
   descriptor: McpToolDescriptor;
   /** Runs the route as the caller, through its guards, limiters and cache; bad arguments throw a `ZodError`. */
-  call: (ctx: Context<Env>, args: unknown) => Promise<McpToolOutcome>;
+  call: (ctx: RequestContext & OrgContext, args: unknown) => Promise<McpToolOutcome>;
 }
 
 /** Route parameters the MCP endpoint already resolved; never model input. */

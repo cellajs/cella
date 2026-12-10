@@ -452,7 +452,8 @@ export const ShouldResizeColumn: Story = {
 
     await step('Ctrl+Arrow on a resizable header should widen the column', async () => {
       const grid = canvas.getByRole('grid');
-      const firstHeader = grid.querySelector<HTMLElement>('[role="columnheader"]')!;
+      const firstHeader = grid.querySelector<HTMLElement>('[role="columnheader"]');
+      if (!firstHeader) throw new Error('The grid rendered no column header');
       // Headless layout is unreliable: assert the inline grid-template-columns, which React derives from the widths
       const initialTemplate = grid.style.gridTemplateColumns;
 

@@ -1,7 +1,7 @@
 import type { z } from '@hono/zod-openapi';
 import { checkRoleAssignment, type EntityRole, rowToCheck } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
-import type { UserContext } from '#/core/context';
+import type { OrgContext, UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { channelIdColumnsOf, isHeldInvitation } from '#/modules/memberships/helpers/membership-helpers';
@@ -39,7 +39,7 @@ const requireInviteAllowed = async (ctx: ManageMembersContext, channel: z.infer<
  * An earlier invitation at a role the inviter may not hand out is left out as refused.
  * An address the tenant emailed in the last day gets no email; past the tenant's daily emails nothing is done.
  */
-export async function createMembershipsOp(ctx: UserContext, { emails, role, channelId, channelType }: CreateMembershipsInput) {
+export async function createMembershipsOp(ctx: UserContext & OrgContext, { emails, role, channelId, channelType }: CreateMembershipsInput) {
   const { db, user, organization, tenantId } = ctx.var;
 
   const { entity, stored } = await requireInviteAllowed(ctx, { channelId, channelType }, role);

@@ -1,14 +1,14 @@
-import type { Context } from 'hono';
 import { appConfig } from 'shared';
 import { describe, expect, it } from 'vitest';
+import type { RequestContext } from '#/core/context';
 import { getIp } from '#/utils/get-ip';
 
 /** A Context stub holding only what `getIp` reads. */
-const makeCtx = (headers: Record<string, string>, remoteAddress?: string): Context =>
+const makeCtx = (headers: Record<string, string>, remoteAddress?: string): RequestContext =>
   ({
     req: { header: (name: string) => headers[name.toLowerCase()] },
     env: { incoming: { socket: { remoteAddress } } },
-  }) as unknown as Context;
+  }) as unknown as RequestContext;
 
 // The client writes every entry left of those its proxies appended: `spoof` and `6.6.6.6` are the client's.
 const cases: { hops: number; xff?: string; socket?: string; expected: string | null }[] = [
