@@ -12,18 +12,18 @@ interface NewsletterStatic {
 type NewsletterRecipient = EmailRecipient & { unsubscribeLink: string };
 
 export const newsletterEmail = defineEmailTemplate<NewsletterStatic, NewsletterRecipient>()({
+  name: 'newsletter',
   translate(lng, { content, subject, testEmail }) {
     return {
       subject,
       previewText: subject,
       headerHtml: i18n.t('backend:email.newsletter.title', { lng }),
       unsubscribeText: i18n.t('backend:email.unsubscribe', { lng }),
-      supportText: i18n.t('backend:email.support_email', { lng }),
       content,
       testEmail: testEmail ?? false,
     };
   },
-  component({ previewText, headerHtml, unsubscribeText, supportText, content, testEmail, unsubscribeLink, frame }) {
+  component({ previewText, headerHtml, unsubscribeText, content, testEmail, unsubscribeLink, frame }) {
     return (
       <EmailLayout
         frame={frame}
@@ -32,7 +32,6 @@ export const newsletterEmail = defineEmailTemplate<NewsletterStatic, NewsletterR
         wide
         headChildren={<style>{newsletterContentStyles}</style>}
         unsubscribe={{ label: unsubscribeText, href: unsubscribeLink }}
-        supportText={supportText}
       >
         {testEmail && <EmailText>THIS IS A TEST</EmailText>}
         <SafeHtml html={content} policy="richText" as="div" className="bn-email-content" />

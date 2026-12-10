@@ -12,11 +12,9 @@ export const EmailBody = ({ children }: { children: React.ReactNode }): JSX.Elem
       width: '100%',
       fontSize: '0.875rem',
       lineHeight: '1.3rem',
-      color: text,
     }}
   >
     <div
-      className="email-panel"
       style={{
         backgroundColor: panel,
         color: text,

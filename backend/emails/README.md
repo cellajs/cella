@@ -9,14 +9,17 @@ A template is a `defineEmailTemplate()` definition with two parts:
 - `translate(lng, statics)`: pure function returning every translated string (plus any pass-through statics the component needs). Must include `subject`.
 - `component(props)`: a dumb React shell built from `components/` and `components/primitives/`. No i18n calls.
 
-`defineEmailTemplate` types `component()` to exactly what `translate()` returns (plus per-recipient placeholder strings), so the two cannot drift. Each definition carries a `preview: { statics, recipient }` field with sample data, type-checked against its own props, and a template whose email reads differently per case (a sign-up, a waitlist) adds each case under a name in `previewVariants`. Export the template from [index.ts](index.ts), register its preview slug in [preview-fixtures.ts](preview-fixtures.ts) and add a story for it and for each variant in `frontend/src/stories/email-templates.stories.tsx`.
+`defineEmailTemplate` types `component()` to exactly what `translate()` returns (plus per-recipient placeholder strings), so the two cannot drift. Each definition carries a `preview: { statics, recipient }` field with sample data, type-checked against its own props, and a template whose email reads differently per case (a sign-up, a waitlist) adds each case under a name in `previewVariants`. Its `name` is the preview's slug. The module that sends the template lists it in `emails` of `defineBackendModule`, which makes it previewable; a template in `backend/emails/templates/` is also exported from [index.ts](index.ts).
 
-Two components carry the shared markup:
+Every template renders `EmailLayout`, the frame around the message: sender avatar, header, body panel, unsubscribe link, logo and footer. The body is its children, written top to bottom as the email reads:
 
-- `EmailMessage` is the whole email for a standard message: greeting, one translated HTML paragraph, an action button and a fine-print note, each optional except the paragraph. Most templates are only this.
-- `EmailLayout` is the frame around every email: sender avatar, header, body panel, unsubscribe link, logo and footer. A template whose body is more than one paragraph (welcome, newsletter, digest) passes its own children to it.
+- `EmailGreeting`: the "Hi <name>," line.
+- `EmailParagraph`: a paragraph of translated HTML.
+- `EmailButton`: the email's one action.
+- `EmailNote`: fine print under the action, such as when its link expires.
+- `EmailText`: any other paragraph, in plain text.
 
-Headers are translated HTML, like bodies. Add a prop to either component only when a template needs it.
+The layout's props fill the places children cannot reach: the inbox preview, the avatar, the header and the ending under the request details. Headers and endings are translated HTML, like paragraphs. The layout draws the request details, so no template can leave them out.
 
 ## Escaping
 
@@ -36,7 +39,7 @@ Brevo reads the subject and body as templates. The mailer's `neutralizeBrevoTags
 
 ## Colors
 
-Email is light-only: it declares no dark styles. Its colors are the roles of `appConfig.theme.email`, which the app's `brand/` sets in hex, because email clients read no CSS variables. A component reads a role where one fits. The avatars, the heading's black and the newsletter's code and notices keep colors of their own.
+Email is light-only: it declares no dark styles. Its colors are the roles of `appConfig.theme.email`, which the app's `brand/` sets in hex, because email clients read no CSS variables. A component reads a role where one fits. The avatars and the heading's black keep colors of their own.
 
 Gmail's apps and Outlook for Windows recolor an email for dark mode on their own and leave a dark fill alone. The button's edge keeps it visible there. `tests/emails/email-colors.test.ts` checks the text and the button on white and on the dark panels those clients use.
 
@@ -55,9 +58,9 @@ The email that replaces a room message says why. A template the room can take ac
 
 ## Previewing
 
-`preview-fixtures.ts` maps each preview slug (used in URLs and Storybook story names) to its template; the sample props live on the template's `preview` field and are shared by previews and tests.
+The previews are the templates modules list in `emails`, by `name`; the sample props live on the template's `preview` field and are shared by previews and tests.
 
-- **Storybook**: the _Emails / Email templates_ stories fetch rendered HTML from the backend into an iframe, with language and placeholder controls.
+- **Storybook**: the _Emails / Email templates_ story picks a preview from the dev route's list and fetches its HTML into an iframe, with language and placeholder controls.
 - **Dev route**: with the backend running (`pnpm dev`), `http://localhost:4000/dev/emails` lists templates and their variants, and `/dev/emails/:name?lng=&variant=&placeholders=1` renders one. Mounted only outside production. For each template with a chat text, the list links `/dev/emails/:name/chat?lng=`, which shows the formatted message and its plain text.
 
-`tests/emails/email-templates.test.ts` renders every fixture and variant in every language.
+`tests/emails/email-templates.test.ts` renders every preview and variant in every language, and fails for a template in an `emails/` folder that no module lists.

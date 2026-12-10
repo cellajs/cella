@@ -3,49 +3,79 @@ import { useEffect, useState } from 'react';
 import { appConfig } from 'shared';
 
 interface EmailPreviewArgs {
-  name: string;
-  /** One of the template's preview variants; absent means the template's default preview. */
-  variant?: string;
   lng: string;
   placeholders: boolean;
 }
 
-/** Renders backend email HTML through the same-origin `/api/dev/emails` proxy in `.storybook/main.ts`. */
-const EmailPreview = ({ name, variant, lng, placeholders }: EmailPreviewArgs) => {
+const devEmails = '/api/dev/emails';
+const textStyle = { font: '14px system-ui, sans-serif' };
+
+const readOk = (res: Response) => {
+  if (!res.ok) throw new Error(`Backend responded ${res.status}`);
+  return res;
+};
+
+/** Renders backend email HTML through the same-origin `/api/dev/emails` proxy in `.storybook/main.ts`, picked from its `/list`. */
+const EmailPreview = ({ lng, placeholders }: EmailPreviewArgs) => {
+  const [names, setNames] = useState<string[]>([]);
+  const [picked, setPicked] = useState<string | null>(null);
   const [html, setHtml] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const current = picked ?? names[0];
 
   useEffect(() => {
+    fetch(`${devEmails}/list`)
+      .then(readOk)
+      .then((res) => res.json())
+      .then((list: { names: string[] }) => setNames(list.names))
+      .catch((err) => setError(err.message));
+  }, []);
+
+  useEffect(() => {
+    if (!current) return;
     let active = true;
     setHtml(null);
-    setError(null);
 
-    const url = `/api/dev/emails/${name}?lng=${lng}&placeholders=${placeholders ? '1' : '0'}${variant ? `&variant=${variant}` : ''}`;
+    // A preview path can carry its own `?variant=`, so the query joins through URL.
+    const url = new URL(`${devEmails}/${current}`, window.location.origin);
+    url.searchParams.set('lng', lng);
+    url.searchParams.set('placeholders', placeholders ? '1' : '0');
     fetch(url)
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`Backend responded ${res.status}`);
-        return res.text();
-      })
+      .then(readOk)
+      .then((res) => res.text())
       .then((text) => active && setHtml(text))
       .catch((err) => active && setError(err.message));
 
     return () => {
       active = false;
     };
-  }, [name, variant, lng, placeholders]);
+  }, [current, lng, placeholders]);
 
   if (error) {
     return (
-      <div style={{ font: '14px system-ui, sans-serif', color: '#b00', padding: '1rem' }}>
+      <div style={{ ...textStyle, color: '#b00', padding: '1rem' }}>
         Could not load email preview: {error}.<br />
         Start the dev backend with <code>pnpm dev</code>.
       </div>
     );
   }
 
-  if (html === null) return <div style={{ font: '14px system-ui, sans-serif', padding: '1rem' }}>Loading…</div>;
-
-  return <iframe title={`${name} (${lng})`} srcDoc={html} style={{ width: '100%', height: '80vh', border: 0 }} />;
+  return (
+    <>
+      <select aria-label="Email" value={current ?? ''} onChange={(event) => setPicked(event.target.value)} style={{ ...textStyle, margin: '0.5rem' }}>
+        {names.map((name) => (
+          <option key={name} value={name}>
+            {name}
+          </option>
+        ))}
+      </select>
+      {html === null ? (
+        <div style={{ ...textStyle, padding: '1rem' }}>Loading…</div>
+      ) : (
+        <iframe title={`${current} (${lng})`} srcDoc={html} style={{ width: '100%', height: '80vh', border: 0 }} />
+      )}
+    </>
+  );
 };
 
 const meta = {
@@ -54,8 +84,6 @@ const meta = {
   tags: ['!test', '!autodocs'],
   parameters: { layout: 'fullscreen' },
   argTypes: {
-    name: { table: { disable: true } },
-    variant: { table: { disable: true } },
     lng: { options: appConfig.languageCodes, control: { type: 'radio' } },
     placeholders: { control: 'boolean' },
   },
@@ -64,33 +92,4 @@ const meta = {
 
 export default meta;
 
-type Story = StoryObj<typeof meta>;
-
-const makeEmailStory = (name: string, variant?: string): Story => ({ args: { name, variant } });
-
-export const Welcome = makeEmailStory('welcome');
-export const AccountSecurity = makeEmailStory('account-security');
-export const AccountExists = makeEmailStory('account-exists');
-export const OauthVerification = makeEmailStory('oauth-verification');
-export const MagicLink = makeEmailStory('magic-link');
-export const MagicLinkSignup = makeEmailStory('magic-link', 'signup');
-export const MagicLinkSignupInvited = makeEmailStory('magic-link', 'signup-invited');
-export const SsoRequired = makeEmailStory('sso-required');
-export const StepUp = makeEmailStory('step-up');
-export const SystemInvite = makeEmailStory('system-invite');
-export const MemberInvite = makeEmailStory('member-invite');
-export const MemberInviteInOrganization = makeEmailStory('member-invite', 'in-organization');
-export const MemberInviteWithToken = makeEmailStory('member-invite-with-token');
-export const MemberInviteWithTokenInOrganization = makeEmailStory('member-invite-with-token', 'in-organization');
-export const MemberAdded = makeEmailStory('member-added');
-export const MemberAddedInOrganization = makeEmailStory('member-added', 'in-organization');
-export const InvitationAddress = makeEmailStory('invitation-address');
-export const Newsletter = makeEmailStory('newsletter');
-export const RequestWasSent = makeEmailStory('request-was-sent');
-export const RequestWasSentWaitlist = makeEmailStory('request-was-sent', 'waitlist');
-export const RequestWasSentInfo = makeEmailStory('request-was-sent', 'info');
-export const RequestWasSentAdmin = makeEmailStory('request-was-sent-admin');
-export const TenantRemoved = makeEmailStory('tenant-removed');
-export const Mention = makeEmailStory('mention');
-export const Comment = makeEmailStory('comment');
-export const Digest = makeEmailStory('digest');
+export const Templates: StoryObj<typeof meta> = {};

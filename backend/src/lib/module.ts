@@ -8,6 +8,7 @@ import type { SecurityEventDeclaration } from '#/modules/activities/security-eve
 import type { StreamSignalDeclaration } from '#/modules/entities/stream/audiences';
 import type { ModuleNotifications } from '#/modules/notification/notification-sources';
 import type { YjsMaterializer } from '#/modules/yjs/yjs-materializers';
+import type { AnyEmailTemplateDef } from '../../emails/types';
 
 /**
  * A job on a singleton queue named after it, run once per period by the jobs service; a throw is not retried.
@@ -105,6 +106,8 @@ export interface BackendModule extends ModuleConfig {
   routes?: BackendRoute[];
   service?: BackendService;
   crossSiteRequests?: CrossSiteRequest[];
+  /** Email templates this module owns: the dev preview route and the email tests list them. */
+  emails?: AnyEmailTemplateDef[];
 }
 
 const backendModules: BackendModule[] = [];
@@ -115,10 +118,11 @@ const backendRoutes: BackendRoute[] = [];
 const backendServices: BackendService[] = [];
 const backendCrossSiteRequests: CrossSiteRequest[] = [];
 const products = new Map<ProductEntityType, ProductModuleConfig>();
+const emailTemplates = new Map<string, AnyEmailTemplateDef>();
 
 /**
  * Registers a module's metadata and backend capabilities; call it once, at module load.
- * @throws Error for a product another module already declares.
+ * @throws Error for a product or an email name another module already declares.
  */
 export function defineBackendModule(module: BackendModule): void {
   const {
@@ -131,12 +135,17 @@ export function defineBackendModule(module: BackendModule): void {
     securityEvents: _securityEvents,
     service,
     product,
+    emails = [],
     ...metadata
   } = module;
   if (product) {
     const declaring = backendModules.find((other) => other.product?.entityType === product.entityType);
     if (declaring) throw new Error(`Module '${module.name}' declares product '${product.entityType}', which module '${declaring.name}' declares`);
     products.set(product.entityType, product);
+  }
+  for (const email of emails) {
+    if (emailTemplates.has(email.name)) throw new Error(`Module '${module.name}' declares email '${email.name}', which another module declares`);
+    emailTemplates.set(email.name, email);
   }
   registerModule(metadata);
   backendModules.push(module);
@@ -153,6 +162,9 @@ export const getBackendRoutes = (): readonly BackendRoute[] => backendRoutes;
 
 /** The product block a module declares for `entityType`; undefined when none does. */
 export const getProductModule = (entityType: ProductEntityType): ProductModuleConfig | undefined => products.get(entityType);
+
+/** Every module's email templates by name. */
+export const getEmailTemplates = (): ReadonlyMap<string, AnyEmailTemplateDef> => emailTemplates;
 
 /** Every module's cross-site requests. */
 export const getCrossSiteRequests = (): readonly CrossSiteRequest[] => backendCrossSiteRequests;

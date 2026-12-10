@@ -1,7 +1,6 @@
-import { EmailLayout, EmailText, SafeHtml } from '../components';
+import { EmailGreeting, EmailLayout, EmailParagraph, EmailText } from '../components';
 import { i18n, plainText } from '../i18n';
-import { greetingStyle } from '../styles';
-import { defineEmailTemplate, type EmailRecipient } from '../types';
+import { defineEmailTemplate } from '../types';
 
 interface StepUpStatic {
   code: string;
@@ -12,7 +11,8 @@ interface StepUpStatic {
 const codeStyle = { fontSize: '1.75rem', fontWeight: 700, letterSpacing: '0.3em', textAlign: 'center', margin: '1.5rem 0' } as const;
 
 /** The step-up code with the asking browser, country and time, for a reader talked into sharing the code. */
-export const stepUpEmail = defineEmailTemplate<StepUpStatic, EmailRecipient & { email: string }>()({
+export const stepUpEmail = defineEmailTemplate<StepUpStatic>()({
+  name: 'step-up',
   translate(lng, { code, name }) {
     return {
       subject: i18n.t('backend:email.step_up.subject', { lng, ...plainText }),
@@ -21,17 +21,14 @@ export const stepUpEmail = defineEmailTemplate<StepUpStatic, EmailRecipient & { 
       hiText: name ? i18n.t('backend:email.hi', { lng, name, ...plainText }) : '',
       bodyHtml: i18n.t('backend:email.step_up.text', { lng }),
       endingHtml: i18n.t('backend:email.step_up.not_you', { lng }),
-      supportText: i18n.t('backend:email.support_email', { lng }),
       code,
     };
   },
-  component({ previewText, headerHtml, hiText, bodyHtml, endingHtml, code, supportText, frame }) {
+  component({ previewText, headerHtml, hiText, bodyHtml, endingHtml, code, frame }) {
     return (
-      <EmailLayout frame={frame} previewText={previewText} headerHtml={headerHtml} endingHtml={endingHtml} supportText={supportText}>
-        {hiText && <EmailText style={greetingStyle}>{hiText}</EmailText>}
-        <EmailText>
-          <SafeHtml html={bodyHtml} policy="inline" />
-        </EmailText>
+      <EmailLayout frame={frame} previewText={previewText} headerHtml={headerHtml} endingHtml={endingHtml}>
+        {hiText && <EmailGreeting>{hiText}</EmailGreeting>}
+        <EmailParagraph html={bodyHtml} />
         <EmailText style={codeStyle}>{code}</EmailText>
       </EmailLayout>
     );

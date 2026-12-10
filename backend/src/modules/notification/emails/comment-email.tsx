@@ -12,6 +12,7 @@ interface CommentStatic {
 
 /** Instant comment or reply email; off unless `has.commentEmails` is set and the recipient turns comment emails on. */
 export const commentEmail = defineEmailTemplate<CommentStatic, SubjectEmailRecipient>()({
+  name: 'comment',
   translate(lng, { actorName, channelName, reply }, param = plainParam) {
     const key = reply ? 'reply' : 'comment';
     return {
@@ -22,7 +23,6 @@ export const commentEmail = defineEmailTemplate<CommentStatic, SubjectEmailRecip
       inText: i18n.t('c:email.mention.in', { lng, channelName, ...plainText }),
       buttonText: i18n.t('c:email.mention.button', { lng }),
       unsubscribeText: i18n.t('c:email.unsubscribe_comments', { lng }),
-      supportText: i18n.t('backend:email.support_email', { lng }),
     };
   },
   component(props) {

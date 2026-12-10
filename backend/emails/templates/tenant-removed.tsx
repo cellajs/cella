@@ -23,20 +23,20 @@ const recordLines = (lng: string, { tenantId, deletedAt, removedAt, counts }: Te
 
 /** Tells the operator a tenant was removed after its deleted-tenant period: the written record of a destruction. */
 export const tenantRemovedEmail = defineEmailTemplate<TenantRemovedStatic>()({
+  name: 'tenant-removed',
   translate(lng, statics) {
     const subject = i18n.t('backend:email.tenant_removed.title', { name: statics.tenantName, lng, ...plainText });
     return {
       subject,
       previewText: subject,
       headerHtml: i18n.t('backend:email.tenant_removed.title', { name: statics.tenantName, lng }),
-      supportText: i18n.t('backend:email.support_email', { lng }),
       lines: recordLines(lng, statics),
       endingHtml: statics.deliveryNote,
     };
   },
-  component({ previewText, headerHtml, supportText, lines, endingHtml, frame }) {
+  component({ previewText, headerHtml, lines, endingHtml, frame }) {
     return (
-      <EmailLayout frame={frame} previewText={previewText} headerHtml={headerHtml} supportText={supportText} endingHtml={endingHtml}>
+      <EmailLayout frame={frame} previewText={previewText} headerHtml={headerHtml} endingHtml={endingHtml}>
         {lines.map((line) => (
           <EmailText key={line}>{line}</EmailText>
         ))}

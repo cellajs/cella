@@ -1,5 +1,5 @@
 import { type EntityRole, hierarchy } from 'shared';
-import { EmailMessage } from '../components';
+import { EmailButton, EmailGreeting, EmailLayout, EmailParagraph } from '../components';
 import { i18n, plainText } from '../i18n';
 import { endingFor, organizationScope, replyToSenderText, senderHtml } from '../shared-texts';
 import { defineEmailTemplate, type EmailRecipient, plainParam } from '../types';
@@ -25,6 +25,7 @@ const previewRecipient = { name: 'Emily', memberInviteLink: 'https://example.com
 
 /** For existing users; new users get member-invite-with-token. */
 export const memberInviteEmail = defineEmailTemplate<MemberInviteStatic, MemberInviteRecipient>()({
+  name: 'member-invite',
   translate(lng, { senderName, senderEmail, entityName, organizationName, role }, param = plainParam) {
     const scope = organizationScope(organizationName);
     return {
@@ -42,23 +43,16 @@ export const memberInviteEmail = defineEmailTemplate<MemberInviteStatic, MemberI
       }),
       buttonText: i18n.t('c:accept', { lng }),
       endingHtml: `${endingFor(lng, 'invitation')} ${replyToSenderText(lng, { senderName, senderEmail })}`,
-      supportText: i18n.t('backend:email.support_email', { lng }),
       senderName,
     };
   },
-  component({ previewText, headerHtml, hiText, bodyHtml, buttonText, endingHtml, supportText, senderName, memberInviteLink, frame }) {
+  component({ previewText, headerHtml, hiText, bodyHtml, buttonText, endingHtml, senderName, memberInviteLink, frame }) {
     return (
-      <EmailMessage
-        frame={frame}
-        previewText={previewText}
-        avatarName={senderName}
-        headerHtml={headerHtml}
-        greeting={hiText}
-        bodyHtml={bodyHtml}
-        action={{ label: buttonText, href: memberInviteLink }}
-        endingHtml={endingHtml}
-        supportText={supportText}
-      />
+      <EmailLayout frame={frame} previewText={previewText} avatarName={senderName} headerHtml={headerHtml} endingHtml={endingHtml}>
+        <EmailGreeting>{hiText}</EmailGreeting>
+        <EmailParagraph html={bodyHtml} />
+        <EmailButton href={memberInviteLink}>{buttonText}</EmailButton>
+      </EmailLayout>
     );
   },
   preview: { statics: previewStatics, recipient: previewRecipient },

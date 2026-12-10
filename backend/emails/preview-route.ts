@@ -1,23 +1,22 @@
 import { Hono } from 'hono';
 import { appConfig } from 'shared';
+import { getEmailTemplates } from '#/lib/module';
 import { renderChatText } from './chat-text';
-import { type EmailPreviewName, emailPreviewList, emailPreviews, previewData, previewPath, previewRequestDetails } from './preview-fixtures';
+import { emailPreviewList, previewData, previewPath, previewRequestDetails } from './preview-fixtures';
 import { renderEmailPreview } from './render-preview';
 import { escapeString } from './renderer/escape-string';
 
 const app = new Hono();
 
-const isPreviewName = (value: string): value is EmailPreviewName => Object.hasOwn(emailPreviews, value);
-
 app.get('/', (c) => {
   // Without a trailing slash, `./<name>` resolves beside this page, not below it: the base adds the last segment.
   const base = c.req.path.endsWith('/') ? './' : `./${c.req.path.split('/').pop()}/`;
-  const rows = emailPreviewList
-    .map(({ name, variant }) => {
+  const rows = emailPreviewList()
+    .map(({ template, variant }) => {
       const query = variant ? `&variant=${variant}` : '';
       const links = (path: string) => appConfig.languageCodes.map((lng) => `<a href="${base}${path}?lng=${lng}${query}">${lng}</a>`).join(' · ');
-      const chat = emailPreviews[name].chat ? ` · chat: ${links(`${name}/chat`)}` : '';
-      return `<li><strong>${previewPath({ name, variant })}</strong>: ${links(name)}${chat}</li>`;
+      const chat = template.chat ? ` · chat: ${links(`${template.name}/chat`)}` : '';
+      return `<li><strong>${previewPath({ template, variant })}</strong>: ${links(template.name)}${chat}</li>`;
     })
     .join('\n');
 
@@ -41,14 +40,15 @@ app.get('/', (c) => {
   return c.html(html);
 });
 
-app.get('/list', (c) => c.json({ names: emailPreviewList.map(previewPath), languages: appConfig.languageCodes }));
+app.get('/list', (c) => c.json({ names: emailPreviewList().map(previewPath), languages: appConfig.languageCodes }));
 
 app.get('/:name', async (c) => {
   const name = c.req.param('name');
-  if (!isPreviewName(name)) return c.text(`Unknown email preview: ${name}`, 404);
+  const def = getEmailTemplates().get(name);
+  if (!def) return c.text(`Unknown email preview: ${name}`, 404);
 
   const variant = c.req.query('variant') || undefined;
-  if (!previewData(name, variant)) return c.text(`Unknown variant of email preview ${name}: ${variant}`, 404);
+  if (!previewData(def, variant)) return c.text(`Unknown variant of email preview ${name}: ${variant}`, 404);
 
   const lng = c.req.query('lng') || appConfig.languageCodes[0];
   const placeholders = c.req.query('placeholders') === '1';
@@ -59,13 +59,12 @@ app.get('/:name', async (c) => {
 
 app.get('/:name/chat', (c) => {
   const name = c.req.param('name');
-  if (!isPreviewName(name)) return c.text(`Unknown email preview: ${name}`, 404);
-
-  const def = emailPreviews[name];
+  const def = getEmailTemplates().get(name);
+  if (!def) return c.text(`Unknown email preview: ${name}`, 404);
   if (!def.chat) return c.text(`No chat text for email preview ${name}`, 404);
 
   const variant = c.req.query('variant') || undefined;
-  const data = previewData(name, variant);
+  const data = previewData(def, variant);
   if (!data) return c.text(`Unknown variant of email preview ${name}: ${variant}`, 404);
 
   const lng = c.req.query('lng') || appConfig.languageCodes[0];
@@ -85,7 +84,7 @@ app.get('/:name/chat', (c) => {
     </style>
   </head>
   <body>
-    <h1>${previewPath({ name, variant })}</h1>
+    <h1>${previewPath({ template: def, variant })}</h1>
     <div class="message">${formatted_body}</div>
     <p><small>Plain text and phone notification</small></p>
     <pre>${escapeString(body)}</pre>

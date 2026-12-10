@@ -1,6 +1,7 @@
 import { defineBackendModule } from '#/lib/module';
 import { removeDueTenants } from '#/modules/tenants/operations/remove-due-tenants';
 import { demoHandlers, tenantHandlers } from '#/modules/tenants/tenants-handlers';
+import { tenantRemovedEmail } from '../../../emails';
 
 defineBackendModule({
   name: 'tenants',
@@ -17,4 +18,5 @@ defineBackendModule({
     { path: '/tenants', app: tenantHandlers },
     { path: '/demos', app: demoHandlers },
   ],
+  emails: [tenantRemovedEmail],
 });

@@ -20,6 +20,8 @@ export interface EmailFrame {
   sentTo?: string;
   /** The company's postal address on one line, country in the email's language; unset when the config has none. */
   postalAddress?: string;
+  /** The label of the footer's link to the support address. */
+  supportText: string;
 }
 
 const postalAddress = (lng: string) => {
@@ -83,5 +85,6 @@ export function emailFrame<TStatic>(
     requestDetails: details && declared ? requestDetailRows(lng, details) : undefined,
     sentTo: i18n.t('backend:email.sent_to', { lng, email: param('email'), ...plainText }),
     postalAddress: postalAddress(lng),
+    supportText: i18n.t('backend:email.support_email', { lng }),
   };
 }

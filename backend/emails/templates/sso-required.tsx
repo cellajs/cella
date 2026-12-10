@@ -1,4 +1,4 @@
-import { EmailMessage } from '../components';
+import { EmailButton, EmailGreeting, EmailLayout, EmailParagraph } from '../components';
 import { i18n, plainText } from '../i18n';
 import { endingFor } from '../shared-texts';
 import { defineEmailTemplate } from '../types';
@@ -13,6 +13,7 @@ interface SsoRequiredStatic {
 
 /** Answers a magic link request for an address that must sign in through SSO; the form answers any address alike. */
 export const ssoRequiredEmail = defineEmailTemplate<SsoRequiredStatic>()({
+  name: 'sso-required',
   translate(lng, { name, institution, entryUrl }) {
     return {
       subject: i18n.t('backend:email.sso_required.subject', { lng, institution, ...plainText }),
@@ -23,21 +24,15 @@ export const ssoRequiredEmail = defineEmailTemplate<SsoRequiredStatic>()({
       buttonText: i18n.t('c:sign_in_with_institution', { lng, institution, ...plainText }),
       entryUrl,
       endingHtml: endingFor(lng, 'no_change'),
-      supportText: i18n.t('backend:email.support_email', { lng }),
     };
   },
-  component({ previewText, headerHtml, hiText, bodyHtml, buttonText, entryUrl, endingHtml, supportText, frame }) {
+  component({ previewText, headerHtml, hiText, bodyHtml, buttonText, entryUrl, endingHtml, frame }) {
     return (
-      <EmailMessage
-        frame={frame}
-        previewText={previewText}
-        headerHtml={headerHtml}
-        greeting={hiText}
-        bodyHtml={bodyHtml}
-        action={{ label: buttonText, href: entryUrl }}
-        endingHtml={endingHtml}
-        supportText={supportText}
-      />
+      <EmailLayout frame={frame} previewText={previewText} headerHtml={headerHtml} endingHtml={endingHtml}>
+        {hiText && <EmailGreeting>{hiText}</EmailGreeting>}
+        <EmailParagraph html={bodyHtml} />
+        <EmailButton href={entryUrl}>{buttonText}</EmailButton>
+      </EmailLayout>
     );
   },
   requestDetails: true,

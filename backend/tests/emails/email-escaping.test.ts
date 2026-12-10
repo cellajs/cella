@@ -17,7 +17,9 @@ describe('email templates escape names interpolated into HTML', () => {
   it('must not inject a link into a member invite via the sender or organization name', async () => {
     const statics = { senderName: hostile, entityName: hostile, role: memberRole };
     const translated = memberInviteEmail.translate('en', statics);
-    const html = await render(memberInviteEmail.component({ ...translated, name: 'Emily', memberInviteLink: link, frame: { lang: 'en' } }));
+    const html = await render(
+      memberInviteEmail.component({ ...translated, name: 'Emily', memberInviteLink: link, frame: { lang: 'en', supportText: 'Support' } }),
+    );
 
     expect(html).not.toMatch(anchorToEvil);
     expect(html).toContain('&lt;a href=');
@@ -31,9 +33,9 @@ describe('email templates escape names interpolated into HTML', () => {
     const added = memberAddedEmail.translate('en', statics);
     const system = systemInviteEmail.translate('en', { senderName: hostile });
     const htmls = await Promise.all([
-      render(memberInviteWithTokenEmail.component({ ...withToken, inviteLink: link, frame: { lang: 'en' } })),
-      render(memberAddedEmail.component({ ...added, name: 'Emily', entityLink: link, frame: { lang: 'en' } })),
-      render(systemInviteEmail.component({ ...system, inviteLink: link, frame: { lang: 'en' } })),
+      render(memberInviteWithTokenEmail.component({ ...withToken, inviteLink: link, frame: { lang: 'en', supportText: 'Support' } })),
+      render(memberAddedEmail.component({ ...added, name: 'Emily', entityLink: link, frame: { lang: 'en', supportText: 'Support' } })),
+      render(systemInviteEmail.component({ ...system, inviteLink: link, frame: { lang: 'en', supportText: 'Support' } })),
     ]);
 
     for (const html of htmls) {
@@ -51,7 +53,7 @@ describe('email templates escape names interpolated into HTML', () => {
         excerpt: 'See this',
         link,
         unsubscribeLink: 'https://app.example.test/unsubscribe',
-        frame: { lang: 'en' },
+        frame: { lang: 'en', supportText: 'Support' },
       }),
     );
 
@@ -86,7 +88,9 @@ describe('email plain-text parts keep names as typed', () => {
     expect(translated.subject).toContain('Jane invited you to R&D <Lab>');
     expect(translated.previewText).toContain('R&D <Lab>');
 
-    const html = await render(memberInviteEmail.component({ ...translated, name: 'Emily', memberInviteLink: link, frame: { lang: 'en' } }));
+    const html = await render(
+      memberInviteEmail.component({ ...translated, name: 'Emily', memberInviteLink: link, frame: { lang: 'en', supportText: 'Support' } }),
+    );
     expect(html).not.toMatch(doubleEscaped);
     expect(html).not.toContain('<Lab>');
   });
@@ -95,7 +99,7 @@ describe('email plain-text parts keep names as typed', () => {
     const translated = magicLinkEmail.translate('en', { magicLinkUrl: link, name: "O'Brien & <Co>", isNewUser: false, invited: false });
     expect(translated.hiText).toBe("Hi O'Brien & <Co>,");
 
-    const html = await render(magicLinkEmail.component({ ...translated, frame: { lang: 'en' } }));
+    const html = await render(magicLinkEmail.component({ ...translated, frame: { lang: 'en', supportText: 'Support' } }));
     expect(html).not.toMatch(doubleEscaped);
     expect(html).not.toContain('<Co>');
   });
