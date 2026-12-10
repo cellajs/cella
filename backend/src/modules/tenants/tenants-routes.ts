@@ -3,7 +3,7 @@ import { publicGuard, sysAdminGuard, userGuard } from '#/middlewares/guard';
 import { demoLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
 import { requireNoBot } from '#/middlewares/require-no-bot';
 import { mockTenantResponse, mockTenantsPageResponse } from '#/modules/tenants/tenants-mocks';
-import { selfCreateTenantBodySchema, tenantListQuerySchema, tenantSchema, updateTenantBodySchema } from '#/modules/tenants/tenants-schema';
+import { tenantListQuerySchema, tenantSchema, updateTenantBodySchema } from '#/modules/tenants/tenants-schema';
 import { listPageSchema, tenantOnlyParamSchema } from '#/schemas';
 
 const tenantRoutes = createXRoutes(['tenants', 'cella'], {
@@ -25,8 +25,7 @@ const tenantRoutes = createXRoutes(['tenants', 'cella'], {
     summary: 'Create a tenant for yourself',
     description:
       'Creates a new tenant (workspace) for the authenticated user. A user may create several, up to the number the app allows; ' +
-      'an org-less tenant from a prior failed attempt is reused, and takes the new name. An anonymous session creates none.',
-    request: { body: jsonBody(selfCreateTenantBodySchema) },
+      'an org-less tenant from a prior failed attempt is reused. A tenant is named by the organization it holds. An anonymous session creates none.',
     responses: { 201: json('Created tenant', tenantSchema) },
   }),
 

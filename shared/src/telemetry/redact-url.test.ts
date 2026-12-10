@@ -62,6 +62,10 @@ describe('redactUrl', () => {
       expect(redacted).toContain('X-Amz-Expires=900');
     });
 
+    it('redacts the search words of a list: the privacy policy says reports leave out what a person types', () => {
+      expect(redactUrl('/organizations/o1/attachments?q=tax%20return&limit=20')).toBe('/organizations/o1/attachments?q=[REDACTED]&limit=20');
+    });
+
     it('redacts sensitive keys case-insensitively', () => {
       expect(redactUrl('/x?Token=abc')).toBe('/x?Token=[REDACTED]');
     });

@@ -29,7 +29,7 @@ describe.skipIf(process.env.TEST_MODE !== 'full')('Full CDC Flow', () => {
     await clearDatabase();
 
     // Orgs require the tenant FK.
-    const [tenant] = await db.insert(tenantsTable).values({ name: 'Test Tenant' }).returning({ id: tenantsTable.id });
+    const [tenant] = await db.insert(tenantsTable).values({}).returning({ id: tenantsTable.id });
 
     const orgData = mockOrganization();
     [testOrg] = await db

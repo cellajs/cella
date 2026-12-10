@@ -20,8 +20,8 @@ export interface ConsentDetails {
   redirectHost: string;
   scopes: string[];
   resource: ResourceRef;
-  /** Names of the tenant and, for an MCP resource, the organization; null where the user is not a member. */
-  target: { tenant: string | null; organization: string | null };
+  /** Name of the organization the grant reaches; null where the user is not a member or the resource names none. */
+  organization: string | null;
   user: { id: string; name: string };
   /** What the provider is asking for (`login`, `consent`) and why; the page shows the reasons when it refuses. */
   prompt: { name: string; reasons: string[] };

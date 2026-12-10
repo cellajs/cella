@@ -1,8 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import i18n from 'i18next';
-import { Link2OffIcon, UserRoundPlusIcon } from 'lucide-react';
-import type { ComponentProps } from 'react';
+import { ArrowUpRightIcon, UserRoundPlusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Tenant } from 'sdk';
 import { isAuthMethodEnabled } from 'shared';
@@ -16,6 +15,7 @@ import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { NamedText } from '~/modules/common/named-text';
 import { sheeter, type TriggerRef } from '~/modules/common/sheeter/use-sheeter';
+import { StatusDot, type StatusDotVariant } from '~/modules/common/status-dot';
 import { ToolCard } from '~/modules/common/tool-card';
 import { findMembership } from '~/modules/me/memberships-cache';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
@@ -23,14 +23,23 @@ import { ConnectionsCard } from '~/modules/tenants/connections/connections-card'
 import { useJoinOrganizationMutation } from '~/modules/tenants/query';
 import { statusOptions, UpdateTenantForm } from '~/modules/tenants/update-tenant-form';
 import { Badge } from '~/modules/ui/badge';
-import { Button } from '~/modules/ui/button';
+import { Button, buttonVariants } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
-type BadgeVariant = ComponentProps<typeof Badge>['variant'];
+const statusDots: Record<Tenant['status'], StatusDotVariant> = { active: 'success', suspended: 'warning', deleted: 'muted' };
 
-const statusTextClasses: Record<Tenant['status'], string> = { active: 'text-success', suspended: 'text-warning', deleted: 'text-muted-foreground' };
+/** A demo shows as a badge; the other kinds as text, a test tenant's faded. */
+const kindTextClasses: Record<Exclude<Tenant['kind'], 'demo'>, string> = { live: 'text-foreground', test: 'text-muted-foreground' };
 
-const kindVariants: Record<Tenant['kind'], BadgeVariant> = { live: 'success', test: 'secondary', demo: 'warning' };
+function TenantStatus({ status, className }: { status: Tenant['status']; className?: string }) {
+  const { t } = useTranslation();
+  return (
+    <span className={cn('flex items-center gap-2', status === 'deleted' && 'text-muted-foreground', className)}>
+      <StatusDot variant={statusDots[status]} pulse={false} />
+      {t(`c:${status}`)}
+    </span>
+  );
+}
 
 export const openUpdateTenantSheet = (tenant: Tenant, triggerRef: TriggerRef) => {
   const hasConnections = isAuthMethodEnabled('sso');
@@ -65,84 +74,65 @@ export const useColumns = () => {
   const columns: ColumnOrColumnGroup<Tenant>[] = [
     CheckboxColumn,
     {
-      key: 'id',
-      name: t('c:id'),
-      minBreakpoint: 'md',
-      resizable: true,
-      width: 100,
-      renderCell: ({ row }) => <code className="text-xs">{row.id}</code>,
-    },
-    {
-      key: 'name',
-      name: t('c:name'),
+      // A tenant is named by the organization it holds; on mobile its status takes the id's line.
+      key: 'organization',
+      name: t('c:organization'),
       sortable: true,
       resizable: true,
-      minWidth: 180,
-      // Narrow enough on mobile for the three columns to fit a phone without sideways scroll.
-      modes: { mobile: { minWidth: 120 } },
+      minWidth: 240,
       renderCell: ({ row, tabIndex }) => (
         <Button variant="cell" size="cell" tabIndex={tabIndex} onClick={(event) => openUpdateTenantSheet(row, { current: event.currentTarget })}>
-          <CellLabel className="font-medium">
-            <HighlightText text={row.name || '-'} />
-          </CellLabel>
+          {row.organization ? (
+            <EntityAvatar entity={row.organization} className="size-8" />
+          ) : (
+            <span className="size-8 shrink-0 rounded-md border border-dashed" />
+          )}
+          <span className="min-w-0 text-start">
+            <CellLabel className={cn('block font-medium', !row.organization && 'text-muted-foreground')}>
+              {row.organization ? <HighlightText text={row.organization.name} /> : t('c:no_organization_held')}
+            </CellLabel>
+            <code className="text-muted-foreground block truncate text-xs max-sm:hidden">
+              <HighlightText text={row.id} />
+            </code>
+            <TenantStatus status={row.status} className="text-muted-foreground text-xs sm:hidden" />
+          </span>
         </Button>
       ),
     },
     {
-      // One organization per tenant; on mobile only its avatar or join icon shows, and screen readers read its name.
-      key: 'organization',
-      name: t('c:organization'),
-      resizable: true,
-      minWidth: 200,
+      // One action per row: join an organization or open one you are in; on mobile only its icon shows.
+      key: 'access',
+      name: t('c:access'),
+      width: 110,
       modes: { mobile: { width: 56, minWidth: 56 } },
       headerCellClass: 'max-sm:*:sr-only',
       renderCell: ({ row, tabIndex }) => {
         const org = row.organization;
-        if (!org) {
+        // A tenant that serves no one admits no member and refuses the join.
+        if (!org || row.status !== 'active' || !myMemberships) return null;
+        if (findMembership(myMemberships.results, org.id)) {
           return (
-            <Badge soft>
-              <Link2OffIcon className="sm:hidden" />
-              <span className="max-sm:sr-only">{t('c:not_linked')}</span>
-            </Badge>
-          );
-        }
-        if (!findMembership(myMemberships?.results ?? [], org.id)) {
-          // A tenant that serves no one refuses the join.
-          const joinable = !!myMemberships && row.status === 'active';
-          return (
-            <span className="flex h-full items-center gap-2">
-              <EntityAvatar entity={org} className={cn('size-8', joinable && 'max-sm:hidden')} />
-              <span className="truncate max-sm:sr-only">{org.name || '-'}</span>
-              {joinable && (
-                <Button
-                  variant="cell"
-                  size="cell"
-                  className="w-auto shrink-0"
-                  tabIndex={tabIndex}
-                  loading={join.isPending && join.variables.body.organizationId === org.id}
-                  onClick={() => join.mutate({ body: { organizationId: org.id } })}
-                >
-                  <UserRoundPlusIcon className="size-4" />
-                  <CellLabel className="max-sm:sr-only">{t('c:join')}</CellLabel>
-                </Button>
-              )}
-            </span>
+            <Link
+              to="/$tenantId/$organizationSlug/organization"
+              params={{ tenantId: row.id, organizationSlug: org.slug }}
+              tabIndex={tabIndex}
+              className={cn(buttonVariants({ variant: 'outline', size: 'xs' }))}
+            >
+              <ArrowUpRightIcon className="size-4" />
+              <span className="max-sm:sr-only">{t('c:open')}</span>
+            </Link>
           );
         }
         return (
           <Button
-            variant="cell"
-            size="cell"
-            render={
-              <Link
-                to="/$tenantId/$organizationSlug/organization/members"
-                tabIndex={tabIndex}
-                params={{ tenantId: row.id, organizationSlug: org.slug }}
-              />
-            }
+            variant="outline"
+            size="xs"
+            tabIndex={tabIndex}
+            loading={join.isPending && join.variables.body.organizationId === org.id}
+            onClick={() => join.mutate({ body: { organizationId: org.id } })}
           >
-            <EntityAvatar entity={org} className="size-8" />
-            <CellLabel className="max-sm:sr-only">{org.name || '-'}</CellLabel>
+            <UserRoundPlusIcon className="size-4" />
+            <span className="max-sm:sr-only">{t('c:join')}</span>
           </Button>
         );
       },
@@ -150,11 +140,12 @@ export const useColumns = () => {
     {
       key: 'status',
       name: t('c:status'),
+      minBreakpoint: 'sm',
       resizable: true,
-      width: 100,
+      width: 120,
       editable: true,
       editorOptions: enumSelectEditorOptions,
-      renderCell: ({ row }) => <span className={cn('font-medium', statusTextClasses[row.status])}>{t(`c:${row.status}`)}</span>,
+      renderCell: ({ row }) => <TenantStatus status={row.status} />,
       renderEditCell: (props) => (
         <RenderEnumSelect
           {...props}
@@ -170,11 +161,12 @@ export const useColumns = () => {
       name: t('c:kind'),
       minBreakpoint: 'md',
       width: 100,
-      renderCell: ({ row }) => (
-        <Badge variant={kindVariants[row.kind]} soft>
-          {t(`c:${row.kind}`)}
-        </Badge>
-      ),
+      renderCell: ({ row }) =>
+        row.kind === 'demo' ? (
+          <Badge variant="outline">{t('c:demo')}</Badge>
+        ) : (
+          <span className={kindTextClasses[row.kind]}>{t(`c:${row.kind}`)}</span>
+        ),
     },
     dateColumn('createdAt', { name: t('c:created_at') }),
     dateColumn('expiresAt', { name: t('c:expires_at'), sortable: false, hidden: true }),

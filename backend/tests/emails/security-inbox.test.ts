@@ -64,14 +64,14 @@ describe('security inbox emails', async () => {
 
   it('reports a new tenant', async () => {
     const user = await createTestUser(signUpUser.email);
-    await createTenant({ var: { db } }, { name: 'Acme', createdBy: user.id, userEmail: user.email });
+    const tenant = await createTenant({ var: { db } }, { createdBy: user.id, userEmail: user.email });
 
     expect(inboxEmails()).toEqual([
       {
         name: 'Security',
         type: 'tenant-created',
         lng: appConfig.defaultLanguageCode,
-        details: { tenantName: 'Acme', userEmail: user.email },
+        details: { tenantId: tenant.id, userEmail: user.email },
       },
     ]);
   });

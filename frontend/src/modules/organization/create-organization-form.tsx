@@ -58,7 +58,7 @@ function CreateOrganizationForm({ callback }: CreateOrganizationFormProps) {
   const onSubmit = async (values: FormValues) => {
     let tenantId: string;
     try {
-      const tenant = await selfCreateTenantMutation.mutateAsync({ name: values.name });
+      const tenant = await selfCreateTenantMutation.mutateAsync();
       tenantId = tenant.id;
     } catch {
       // The global error handler says what went wrong

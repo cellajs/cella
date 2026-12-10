@@ -3,7 +3,7 @@ import { check, index, jsonb, snakeCase, varchar } from 'drizzle-orm/pg-core';
 import { tenantKindValues } from 'shared';
 import { nanoidTenant } from 'shared/utils/nanoid';
 import { auditColumns } from '#/db/utils/audit-columns';
-import { maxLength, tenantIdLength } from '#/db/utils/constraints';
+import { tenantIdLength } from '#/db/utils/constraints';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import type { AuthMethod } from '#/modules/auth/core';
 import type { Restrictions } from '#/modules/tenants/tenants-schema';
@@ -16,7 +16,6 @@ export const tenantsTable = snakeCase.table(
   'tenants',
   {
     id: varchar({ length: tenantIdLength }).primaryKey().$defaultFn(nanoidTenant),
-    name: varchar({ length: maxLength.field }).notNull(),
     /** Kinds in `appConfig.tenantKinds`: a system admin sets `test`, and only `createDemo` sets `demo`. */
     kind: varchar({ enum: tenantKindValues }).notNull().default('live'),
     status: varchar({ enum: tenantStatusValues }).notNull().default('active'),

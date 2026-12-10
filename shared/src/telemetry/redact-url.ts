@@ -3,8 +3,9 @@ import { redactFailedQuery } from './failed-query.ts';
 
 const redacted = '[REDACTED]';
 
-/** Query keys with a secret value: app tokens, push endpoints, OAuth, OIDC and LTI parameters, signed storage URLs. */
+/** Query keys with a secret or private value: app tokens, push endpoints, OAuth, OIDC and LTI parameters, signed storage URLs, a list's search words. */
 const sensitiveQueryKeys = [
+  'q',
   'token',
   'embeddedSession',
   'handoff',

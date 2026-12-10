@@ -1,7 +1,7 @@
 import { getTableName } from 'drizzle-orm';
 import { appConfig } from 'shared';
 import { allAdminOnlyWriteTables } from '#/db/immutability-triggers';
-import { appRlsTables, appRuntimeGrants, appTablesWithoutTenant, appTenantTablesOutsideRls, productTables } from '#/db/product-tables.app';
+import { appRlsTables, appRuntimeGrants, appTenantTablesOutsideRls, productTables } from '#/db/product-tables.app';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';
@@ -119,7 +119,6 @@ export function classifyRlsTables(): {
     sessions: "a user's sign-in spans tenants; its connection names the trust it came through",
     lti_installations: "extends its service account, one tenant's row, and is read only through it",
     lti_context_memberships: "extends its LTI context and membership, one tenant's rows, and is read only through them",
-    ...appTablesWithoutTenant,
   };
 
   return {

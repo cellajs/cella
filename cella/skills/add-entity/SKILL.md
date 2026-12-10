@@ -78,7 +78,7 @@ and the renderers.
   ancestor column), adds an index for the list's default order, and ends with `organizationForeignKey(table)` and
   `tenantPolicy('<name>s', table)`. A secret column (a hash, a token) goes in
   `backend/src/db/secret-columns.app.ts` (pinned). Stored files take an attachment's `bucketName` and `keys`,
-  which the delete trigger queues without an entry; columns of another shape go in `backend/src/db/storage-columns.app.ts`.
+  the one shape the delete trigger queues.
 - A lazy getter in `backend/src/db/product-tables.app.ts`, which feeds `entityTables`: RLS grants, the
   CDC publication, triggers and activity tracking follow from it.
 - `<name>-schema.ts` from `attachment-schema.ts`: the response schema (the select schema with
@@ -344,9 +344,9 @@ exist need a data migration that gives them the new id column.
 - **Limits**: `defaultRestrictions.quotas` for a per-tenant cap, `pageSizes` for the default page size of its list.
 - **Tables that are no entity**: a table that holds an organization's rows takes a `tenant_id` and goes in
   `appRlsTables` of `backend/src/db/product-tables.app.ts`, with the tenant policy in its schema; the runtime
-  role then reads and writes it under that policy. Only a table that holds no tenant's rows goes in the other
-  lists there: `appRuntimeGrants` with the privileges the runtime role's code uses, and `appTablesWithoutTenant`
-  with its reason when it still has an `organization_id` or a key to a tenant table. Either kind may also take
+  role then reads and writes it under that policy. Only a table that holds no tenant's rows goes in
+  `appRuntimeGrants` there, with the privileges the runtime role's code uses. A table with an `organization_id` or
+  a key to a tenant table always takes a `tenant_id`: the release verify refuses one without it. Either kind may also take
   `appSweepRules` for rows that age out (each period from `appConfig.retention`), and `appUnloggedTables` for one a
   crash may empty.
   The RLS migration revokes the runtime role's grants on every table first: a table outside

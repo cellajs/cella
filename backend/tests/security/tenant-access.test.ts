@@ -39,7 +39,7 @@ describe('Tenant access', async () => {
 
   /** A tenant created by `createdBy`, who is no member of it or its organization. */
   const createdTenant = async (createdBy: string, withOrganization: boolean) => {
-    const [tenant] = await db.insert(tenantsTable).values({ name: 'Created Tenant', createdBy }).returning();
+    const [tenant] = await db.insert(tenantsTable).values({ createdBy }).returning();
     if (withOrganization) await db.insert(organizationsTable).values({ ...mockOrganization(), tenantId: tenant.id });
     return tenant;
   };

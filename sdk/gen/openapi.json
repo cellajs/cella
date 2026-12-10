@@ -4388,10 +4388,6 @@
             "type": "string",
             "maxLength": 24
           },
-          "name": {
-            "type": "string",
-            "maxLength": 255
-          },
           "kind": {
             "type": "string",
             "enum": ["live", "test", "demo"],
@@ -4607,7 +4603,6 @@
         },
         "required": [
           "id",
-          "name",
           "kind",
           "status",
           "statusChangedAt",
@@ -4623,7 +4618,6 @@
         "description": "The top-level isolation and billing boundary. Tenant and organization are 1:1: a tenant holds one organization, or none until that organization is created. System admins list and update tenants; a signed-in user can create one of their own.",
         "example": {
           "id": "ddoplg",
-          "name": "Lubowitz, Waters and Haley",
           "kind": "live",
           "status": "active",
           "statusChangedAt": "2024-08-10T00:42:04.704Z",
@@ -22310,7 +22304,7 @@
           {
             "schema": {
               "type": "string",
-              "enum": ["createdAt", "createdAt asc", "createdAt desc", "name", "name asc", "name desc"],
+              "enum": ["createdAt", "createdAt asc", "createdAt desc", "organization", "organization asc", "organization desc"],
               "default": "createdAt desc",
               "description": "A field to order by, then `asc` or `desc`; ascending when left out.",
               "example": "createdAt desc"
@@ -22352,7 +22346,6 @@
                   "results": [
                     {
                       "id": "jbtqtl",
-                      "name": "Predovic, Bahringer and Morar",
                       "kind": "live",
                       "status": "active",
                       "statusChangedAt": "2024-10-17T20:38:21.060Z",
@@ -22394,7 +22387,6 @@
                     },
                     {
                       "id": "dbwf7b",
-                      "name": "Crooks, Kuphal and Roob-Blick",
                       "kind": "live",
                       "status": "active",
                       "statusChangedAt": "2024-04-30T09:09:16.797Z",
@@ -22489,28 +22481,9 @@
         "operationId": "createTenant",
         "tags": ["tenants", "cella"],
         "summary": "Create a tenant for yourself",
-        "description": "Creates a new tenant (workspace) for the authenticated user. A user may create several, up to the number the app allows; an org-less tenant from a prior failed attempt is reused, and takes the new name. An anonymous session creates none.",
+        "description": "Creates a new tenant (workspace) for the authenticated user. A user may create several, up to the number the app allows; an org-less tenant from a prior failed attempt is reused. A tenant is named by the organization it holds. An anonymous session creates none.",
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["pointsLimiter"],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 255,
-                    "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$"
-                  }
-                },
-                "required": ["name"]
-              }
-            }
-          }
-        },
         "responses": {
           "201": {
             "description": "Created tenant",
@@ -22530,12 +22503,6 @@
           },
           "403": {
             "$ref": "#/components/responses/ForbiddenError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLargeError"
-          },
-          "415": {
-            "$ref": "#/components/responses/UnsupportedMediaTypeError"
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequestsError"
@@ -22574,12 +22541,6 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 255,
-                    "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$"
-                  },
                   "status": {
                     "type": "string",
                     "enum": ["active", "suspended", "deleted"]
@@ -22763,12 +22724,6 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 255,
-                    "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$"
-                  },
                   "status": {
                     "type": "string",
                     "enum": ["active", "suspended", "deleted"]
@@ -23004,7 +22959,6 @@
               "application/json": {
                 "example": {
                   "id": "3yu7ph",
-                  "name": "Donnelly - Wisozk",
                   "kind": "live",
                   "status": "active",
                   "statusChangedAt": "2024-12-04T09:29:12.309Z",
@@ -23056,7 +23010,6 @@
               "application/json": {
                 "example": {
                   "id": "3yu7ph",
-                  "name": "Donnelly - Wisozk",
                   "kind": "live",
                   "status": "active",
                   "statusChangedAt": "2024-12-04T09:29:12.309Z",

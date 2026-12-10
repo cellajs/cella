@@ -12,13 +12,21 @@ function buildInitialMenu<const T extends readonly { entityType: ChannelEntityTy
 
 const baseMenu = buildInitialMenu(appConfig.menuStructure);
 
+const parentIdFieldIn = (section: MenuSection) => section.parentIdField ?? appConfig.entityIdColumnKeys[section.entityType];
+
+/** Null for a field the membership leaves empty or lacks: `parentIdField` may name a column only an app's memberships have. */
+const parentIdIn = (membership: UserMenuItem['membership'], field: string) => {
+  const value: unknown = Reflect.get(membership, field);
+  return typeof value === 'string' && value ? value : null;
+};
+
 export function buildMenu(byType: Map<MenuSection['entityType'] | MenuSection['nestedType'], UserMenuItem[]>, menuStructure: MenuSection[]) {
   const menu = { ...baseMenu };
 
   // A channel type nested under a parent may have a section of its own too, for the memberships filed under no parent
-  const parentIdFieldOf = new Map<string, (typeof appConfig.entityIdColumnKeys)[MenuSection['entityType']]>();
+  const parentIdFieldOf = new Map<string, string>();
   for (const section of menuStructure) {
-    if (section.nestedType) parentIdFieldOf.set(section.nestedType, appConfig.entityIdColumnKeys[section.entityType]);
+    if (section.nestedType) parentIdFieldOf.set(section.nestedType, parentIdFieldIn(section));
   }
 
   for (const section of menuStructure) {
@@ -27,17 +35,17 @@ export function buildMenu(byType: Map<MenuSection['entityType'] | MenuSection['n
     // Even a hidden row, which shows no submenu, gets its sub-items: unseen badge counts read them.
     if (!section.nestedType) {
       const parentIdField = parentIdFieldOf.get(section.entityType);
-      const unfiled = parentIdField ? items.filter((item) => !item.membership[parentIdField]) : items;
+      const unfiled = parentIdField ? items.filter((item) => !parentIdIn(item.membership, parentIdField)) : items;
       menu[section.entityType] = unfiled.map((item) => ({ ...item, submenu: [] }));
       continue;
     }
 
     const subitems = byType.get(section.nestedType) ?? [];
-    const parentIdField = appConfig.entityIdColumnKeys[section.entityType];
+    const parentIdField = parentIdFieldIn(section);
 
     const subitemsByParent = new Map<string, UserMenuItem[]>();
     for (const subitem of subitems) {
-      const parentId = subitem?.membership?.[parentIdField];
+      const parentId = parentIdIn(subitem.membership, parentIdField);
       if (!parentId) continue;
       const siblings = subitemsByParent.get(parentId);
       if (siblings) siblings.push(subitem);

@@ -10,7 +10,6 @@ import { useBeforeUnload } from '~/hooks/use-before-unload';
 import { useFormWithDraft } from '~/modules/common/form-draft/use-form-with-draft';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
-import { InputFormField } from '~/modules/common/form-fields/input';
 import { SelectFormField } from '~/modules/common/form-fields/select';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { useOverlayClose } from '~/modules/common/overlay-close';
@@ -20,7 +19,7 @@ import { Checkbox } from '~/modules/ui/checkbox';
 import { FieldContent, FieldLabel, FieldLayout, FieldTitle, Form, FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/field';
 import { formResolver, formValuesOf } from '~/utils/form-resolver';
 
-const formSchema = zUpdateTenantBody.pick({ name: true, status: true, authMethods: true });
+const formSchema = zUpdateTenantBody.pick({ status: true, authMethods: true });
 
 type FormValues = z.infer<typeof formSchema>;
 
@@ -66,7 +65,6 @@ export function UpdateTenantForm({ tenant }: { tenant: Tenant }) {
   return (
     <Form {...form}>
       <form noValidate onSubmit={form.handleChanges(onSubmit)} className="flex flex-col gap-6">
-        <InputFormField control={form.control} name="name" label={t('c:name')} required />
         <SelectFormField
           control={form.control}
           name="status"

@@ -111,10 +111,7 @@ describe('orgGuard: organization lookup within the tenant', () => {
   let otherTenantId: string;
 
   beforeAll(async () => {
-    const [own, other] = await seedDb
-      .insert(tenantsTable)
-      .values([{ name: 'org guard tenant' }, { name: 'org guard other tenant' }])
-      .returning({ id: tenantsTable.id });
+    const [own, other] = await seedDb.insert(tenantsTable).values([{}, {}]).returning({ id: tenantsTable.id });
     [organization] = await seedDb
       .insert(organizationsTable)
       .values({ ...mockOrganization(), tenantId: own.id })

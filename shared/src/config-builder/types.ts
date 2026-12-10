@@ -329,6 +329,8 @@ export interface ProductBinding<P extends string = string> {
 export interface MenuStructureItem<C extends string = string, S extends string = C> {
   entityType: C;
   nestedType: S | null;
+  /** The `S` membership field naming the `C` row it lists under, for a per-member filing; the `C` id column by default. */
+  parentIdField?: string;
   /** `false`: nobody hides a membership of `entityType`, for a channel that only groups others. On by default. */
   hideable?: boolean;
 }

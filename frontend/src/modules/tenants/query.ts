@@ -2,7 +2,6 @@ import { infiniteQueryOptions, queryOptions, useMutation, useQueryClient } from 
 import {
   type Connection,
   type CreateConnectionData,
-  type CreateTenantData,
   createConnection,
   createDemo,
   createTenant,
@@ -74,9 +73,9 @@ export const useCreateDemoMutation = () =>
 export const useSelfCreateTenantMutation = () => {
   const queryClient = useQueryClient();
 
-  return useMutation<Tenant, ApiError, CreateTenantData['body']>({
+  return useMutation<Tenant, ApiError>({
     mutationKey: tenantQueryKeys.selfCreate,
-    mutationFn: (body) => createTenant({ body }),
+    mutationFn: () => createTenant(),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: tenantQueryKeys.list.base });
     },

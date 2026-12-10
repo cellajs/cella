@@ -38,10 +38,7 @@ export const organizationsSeed = async () => {
   }
 
   // One organization per tenant: a constraint allows no more
-  const tenantRecords = Array.from({ length: tenantCount }, (_, i) => ({
-    name: `Tenant ${i + 1}`,
-    createdBy: defaultAdminUser.id,
-  }));
+  const tenantRecords = Array.from({ length: tenantCount }, () => ({ createdBy: defaultAdminUser.id }));
   const tenants = await db.insert(tenantsTable).values(tenantRecords).returning().onConflictDoNothing();
 
   const organizationRecords = mockMany(mockOrganization, tenantCount).map((org, i) => ({

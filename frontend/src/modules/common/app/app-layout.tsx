@@ -2,10 +2,9 @@ import { Outlet, useParams } from '@tanstack/react-router';
 import { Suspense } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { appConfig } from 'shared';
-import { memoryBoot } from '~/lib/memory-boot';
+import { type MemoryBoot, memoryBoot } from '~/lib/memory-boot';
 import { Alerter } from '~/modules/common/alerter/alerter';
 import { DownAlert } from '~/modules/common/alerter/down-alert';
-import { MemoryBootHeader } from '~/modules/common/app/memory-boot-header.app';
 import { Dialoger } from '~/modules/common/dialoger/provider';
 import { Dropdowner } from '~/modules/common/dropdowner/provider';
 import { errorNoticeFallback } from '~/modules/common/error-notice';
@@ -76,7 +75,7 @@ export function AppLayout() {
   // Blank once the session ends, until the next page loads: every page below reads the user.
   const signedIn = useUserStore((state) => state.user !== null);
   if (!signedIn) return null;
-  if (memoryBoot) return <MemoryBootLayout />;
+  if (memoryBoot) return <MemoryBootLayout Header={memoryBoot.Header} />;
 
   return (
     <div className="max-sm:not-in-[.floating-nav]:mb-[calc(4rem+env(safe-area-inset-bottom,0px))]">
@@ -114,11 +113,11 @@ export function AppLayout() {
 }
 
 /** The layout of a boot that keeps nothing: no stream, tab election, seen tracking or uploads. */
-function MemoryBootLayout() {
+function MemoryBootLayout({ Header }: Pick<MemoryBoot, 'Header'>) {
   return (
     <div className="max-sm:not-in-[.floating-nav]:mb-[calc(4rem+env(safe-area-inset-bottom,0px))]">
       {/* Outside the boundary: the header still shows when the layout fails */}
-      <MemoryBootHeader />
+      {Header && <Header />}
       <ErrorBoundary fallbackRender={errorNoticeFallback('root')}>
         <SidebarWrapper>
           <AppNav />

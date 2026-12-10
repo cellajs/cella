@@ -192,7 +192,7 @@ export function BlockNote({
   const uploadingMedia: UploadingMedia | undefined =
     files && upload ? { organizationId: files.organizationId, tenantId: files.tenantId, upload } : undefined;
   // A boolean, not `upload`: a host builds its upload anew per render, and a new object would rebuild the menus' items.
-  const canUpload = !!upload;
+  const canUpload = !!uploadingMedia;
   const allowedBlockTypes = blockTypes.filter(
     (type) => !excludeBlockTypes?.includes(type) && (isMediaBlockType(type) ? canUpload : type !== 'linkCard' || appConfig.has.linkCards),
   );

@@ -96,7 +96,9 @@ export function AboutPage() {
           title="about:standards.title"
           text="about:standards.text"
           textComponents={{
-            interoperabilityLink: <Link to="/docs/page/$" params={{ _splat: 'interoperability' }} className="link-inline hover:text-primary" />,
+            interoperabilityLink: (
+              <Link to="/docs/page/$" params={{ _splat: 'architecture/interoperability' }} className="link-inline hover:text-primary" />
+            ),
           }}
         >
           <Standards />

@@ -37,10 +37,7 @@ describe('A tenant that no longer serves its members', async () => {
 
   const seedAcme = async (tenant: Partial<typeof tenantsTable.$inferInsert> = {}) => {
     const label = nanoid(6).toLowerCase();
-    const [{ id: tenantId }] = await db
-      .insert(tenantsTable)
-      .values({ name: 'Acme', ...tenant })
-      .returning();
+    const [{ id: tenantId }] = await db.insert(tenantsTable).values(tenant).returning();
     const [organization] = await db
       .insert(organizationsTable)
       .values({ ...mockOrganization(), tenantId })

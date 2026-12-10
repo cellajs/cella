@@ -586,7 +586,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
 
     const [demoTenant] = await db
       .insert(tenantsTable)
-      .values({ name: 'Demo', kind: 'demo', expiresAt: new Date(Date.now() + hour).toISOString() })
+      .values({ kind: 'demo', expiresAt: new Date(Date.now() + hour).toISOString() })
       .returning();
     const [demoOrg] = await db
       .insert(organizationsTable)

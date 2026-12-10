@@ -6,7 +6,8 @@ import { defineEmailTemplate } from '../types';
 
 interface TenantRemovedStatic extends DeliveryNoteStatic {
   tenantId: string;
-  tenantName: string;
+  /** Null for a tenant that held no organization. */
+  organizationName: string | null;
   /** ISO moments of the deletion (a demo's expiry) and of the removal. */
   deletedAt: string;
   removedAt: string;
@@ -21,15 +22,18 @@ const recordLines = (lng: string, { tenantId, deletedAt, removedAt, counts }: Te
   ...counts,
 ];
 
+/** A tenant is named by its organization; one that held none, by its id. */
+const tenantLabel = ({ tenantId, organizationName }: TenantRemovedStatic) => organizationName ?? tenantId;
+
 /** Tells the operator a tenant was removed after its deleted-tenant period: the written record of a destruction. */
 export const tenantRemovedEmail = defineEmailTemplate<TenantRemovedStatic>()({
   name: 'tenant-removed',
   translate(lng, statics) {
-    const subject = i18n.t('backend:email.tenant_removed.title', { name: statics.tenantName, lng, ...plainText });
+    const subject = i18n.t('backend:email.tenant_removed.title', { name: tenantLabel(statics), lng, ...plainText });
     return {
       subject,
       previewText: subject,
-      headerHtml: i18n.t('backend:email.tenant_removed.title', { name: statics.tenantName, lng }),
+      headerHtml: i18n.t('backend:email.tenant_removed.title', { name: tenantLabel(statics), lng }),
       lines: recordLines(lng, statics),
       endingHtml: statics.deliveryNote,
     };
@@ -45,14 +49,14 @@ export const tenantRemovedEmail = defineEmailTemplate<TenantRemovedStatic>()({
   },
   chat(lng, statics) {
     return {
-      headlineHtml: i18n.t('backend:chat.tenant_removed', { name: statics.tenantName, lng }),
+      headlineHtml: i18n.t('backend:chat.tenant_removed', { name: tenantLabel(statics), lng }),
       quote: recordLines(lng, statics).join('\n'),
     };
   },
   preview: {
     statics: {
       tenantId: 'abc123',
-      tenantName: 'Example School',
+      organizationName: 'Example School',
       deletedAt: '2026-06-01T10:00:00.000Z',
       removedAt: '2026-09-29T03:00:00.000Z',
       counts: ['members: 42', 'attachment: 310'],

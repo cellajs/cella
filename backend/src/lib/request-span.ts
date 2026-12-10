@@ -20,7 +20,7 @@ const isBackgroundRead = (method: string, pageOrganizationId: string | undefined
 
 /** Who a request acts as and where, as the guards set them; a guard that never ran leaves its field unset. */
 interface ActingAs {
-  tenant?: Pick<GuardVariables['tenant'], 'id' | 'name' | 'kind'>;
+  tenant?: Pick<GuardVariables['tenant'], 'id' | 'kind'>;
   organization?: Pick<GuardVariables['organization'], 'id' | 'name' | 'timeZone'>;
   user?: Pick<GuardVariables['user'], 'id'>;
   proof?: Pick<NonNullable<Env['Variables']['proof']>, 'type'>;
@@ -66,7 +66,7 @@ export const requestSpanAttributes = ({
   userAgent,
   usage,
 }: ActingAs & Presented & { background?: boolean; userAgent?: string; usage?: UsageDays }): Attributes => ({
-  ...(tenant && { 'tenant.id': tenant.id, 'tenant.name': tenant.name, 'tenant.kind': tenant.kind }),
+  ...(tenant && { 'tenant.id': tenant.id, 'tenant.kind': tenant.kind }),
   ...(organization && { 'organization.id': organization.id, 'organization.name': organization.name }),
   ...(organization?.timeZone && { 'organization.timezone': organization.timeZone }),
   ...(user && { 'user.id': user.id }),

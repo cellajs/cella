@@ -9,7 +9,6 @@ export const mockTenantResponse = (key = 'tenant:default') =>
     const timestamps = mockTimestamps();
     return {
       id: mockTenantId(),
-      name,
       kind: 'live' as const,
       status: 'active' as const,
       statusChangedAt: timestamps.createdAt,

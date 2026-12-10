@@ -331,7 +331,7 @@ try {
     check('offline: the stored document opens editable', opened.ok, { ...opened, status: await statusText(sheet) });
     const text = marker('offline');
     await typeAtEnd(me.page, editor, ` ${text}`);
-    const kept = await pollFor(async () => (await statusText(sheet)) === strings['collaboration_offline.text'], 5_000);
+    const kept = await pollFor(async () => (await statusText(sheet)) === strings.offline_edits_kept, 5_000);
     check('offline: the status says the edits are kept', kept.ok, { status: await statusText(sheet) });
     await me.page.waitForTimeout(2000);
     check('offline: the peer gets nothing', !(await editorText(peer.editor)).includes(text));

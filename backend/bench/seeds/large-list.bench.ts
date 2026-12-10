@@ -23,7 +23,7 @@ export default [
     },
     async seed({ pool, now }) {
       const tenantId = LARGE_LIST_TENANT_ID;
-      await upsertBenchTenant(pool, tenantId, 'Load Test Large List', now);
+      await upsertBenchTenant(pool, tenantId, now);
       const organization = {
         ...loadtestOrganization(),
         id: LARGE_LIST_ORG_ID,

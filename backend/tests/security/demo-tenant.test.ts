@@ -92,7 +92,7 @@ describe('Demo tenants', async () => {
     const me = (await call(getMe, { headers: demo.headers })).data as { user: { email: string | null; isAnonymous: boolean } };
     expect(me.user).toMatchObject({ email: null, isAnonymous: true });
 
-    const tenant = await call(createTenant, { body: { name: 'Escape' }, headers: demo.headers });
+    const tenant = await call(createTenant, { headers: demo.headers });
     await expectRefusal(tenant, 403, 'anonymous_session_restricted');
 
     const totp = await call(createTotp, { body: { code: '000000' }, headers: demo.headers });

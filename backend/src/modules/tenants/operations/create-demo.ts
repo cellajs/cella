@@ -44,7 +44,7 @@ async function buildDemo() {
 
     const user = await insertAnonymousUser(txCtx, { id: userId, name: 'Guest', slug: `demo-${handle}` });
     const tenant = await insertTenant(txCtx, {
-      values: { id: tenantId, name, kind: 'demo', createdBy: userId, expiresAt, restrictions: kindRestrictionsPatch('demo') },
+      values: { id: tenantId, kind: 'demo', createdBy: userId, expiresAt, restrictions: kindRestrictionsPatch('demo') },
     });
     const [organization] = await insertOrganizations(txCtx, {
       orgs: [{ name, shortName: 'Demo', slug: `demo-${handle}`, tenantId, welcomeText: defaultWelcomeText, createdBy: userId }],

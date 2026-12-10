@@ -315,6 +315,8 @@ const viteConfig = {
         // Root-level SHOUTCASE .md files compile too: an app keeps its release-please CHANGELOG.md at the repo root.
         include: /\/(src\/content\/docs\/.*\.(md|mdx)|(cella\/)?[A-Z][A-Z_]*\.md|[a-z-]+\/README\.md)$/,
         format: 'detect',
+        // Follows NODE_ENV, as React's runtime does: `pnpm offline` builds production React in development mode.
+        development: process.env.NODE_ENV !== 'production',
         // MDXProvider context reaches the repo docs a wrapper page imports; a `components` prop does not.
         providerImportSource: '@mdx-js/react',
         remarkPlugins: [remarkFrontmatter, remarkGfm, remarkStripRepoDocH1, [remarkLinkRepoPaths, repoLinks]],

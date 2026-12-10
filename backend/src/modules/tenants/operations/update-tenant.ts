@@ -17,7 +17,7 @@ import { applyMergePatch } from '#/utils/merge-patch';
 type UpdateTenantInput = z.infer<typeof updateTenantBodySchema>;
 
 /**
- * Updates a tenant's name, status, end, sign-in policy or restrictions.
+ * Updates a tenant's status, end, sign-in policy or restrictions.
  * @throws AppError 404 `not_found` for an unknown tenant.
  */
 export async function updateTenantOp(ctx: UserContext, tenantId: string, updates: UpdateTenantInput) {

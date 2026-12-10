@@ -939,7 +939,6 @@ export type ApiKey = {
  */
 export type Tenant = {
   id: string;
-  name: string;
   /**
    * What the tenant is for: `live` serves customers, `test` staff and automated runs, `demo` a visitor.
    */
@@ -9988,7 +9987,7 @@ export type ListTenantsData = {
     /**
      * A field to order by, then `asc` or `desc`; ascending when left out.
      */
-    orderBy?: 'createdAt' | 'createdAt asc' | 'createdAt desc' | 'name' | 'name asc' | 'name desc';
+    orderBy?: 'createdAt' | 'createdAt asc' | 'createdAt desc' | 'organization' | 'organization asc' | 'organization desc';
     /**
      * Filter by status
      */
@@ -10046,9 +10045,7 @@ export type ListTenantsResponses = {
 export type ListTenantsResponse = ListTenantsResponses[keyof ListTenantsResponses];
 
 export type CreateTenantData = {
-  body: {
-    name: string;
-  };
+  body?: never;
   path?: never;
   query?: never;
   url: '/tenants';
@@ -10068,14 +10065,6 @@ export type CreateTenantErrors = {
    */
   403: ForbiddenError;
   /**
-   * Payload too large
-   */
-  413: PayloadTooLargeError;
-  /**
-   * Unsupported media type
-   */
-  415: UnsupportedMediaTypeError;
-  /**
    * Too many requests
    */
   429: TooManyRequestsError;
@@ -10094,7 +10083,6 @@ export type CreateTenantResponse = CreateTenantResponses[keyof CreateTenantRespo
 
 export type UpdateTenantData = {
   body: {
-    name?: string;
     status?: 'active' | 'suspended' | 'deleted';
     authMethods?: Array<'github' | 'google' | 'microsoft' | 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext'>;
     /**

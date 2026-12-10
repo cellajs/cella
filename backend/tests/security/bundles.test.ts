@@ -19,6 +19,7 @@ import {
 } from 'sdk';
 import { appConfig, buildPolicyIndex, type PolicyIndex, policyMatrix } from 'shared';
 import { bundleLimits } from 'shared/bundle/limits';
+import { transloaditService } from 'shared/transloadit-config';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { expiryBatchSql } from '#/db/retention-batches';
@@ -110,7 +111,7 @@ describe('Bundles', async () => {
   const sentAssemblies = () =>
     vi
       .mocked(fetch)
-      .mock.calls.filter(([url, init]) => String(url).startsWith('https://api2.transloadit.com/assemblies') && init?.method === 'POST')
+      .mock.calls.filter(([url, init]) => String(url).startsWith(`${transloaditService}/assemblies`) && init?.method === 'POST')
       .map(([, init]) => {
         const form = init?.body;
         if (!(form instanceof FormData)) throw new Error('An Assembly create sends a form');

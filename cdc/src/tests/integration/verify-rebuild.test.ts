@@ -169,9 +169,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
     });
 
     startedAt = await dbNow();
-    await cdcDb.execute(
-      sql`INSERT INTO tenants (id, name) VALUES (${tenantId}, ${`verify-${tenantId}`}), (${smallTenantId}, ${`verify-${smallTenantId}`})`,
-    );
+    await cdcDb.execute(sql`INSERT INTO tenants (id) VALUES (${tenantId}), (${smallTenantId})`);
     await cdcDb.insert(organizationsTable).values([
       { ...mockOrganization(), id: organizationId, tenantId, slug: `verify-${tenantId}`, createdBy: null },
       { ...mockOrganization(), id: smallOrganizationId, tenantId: smallTenantId, slug: `verify-${smallTenantId}`, createdBy: null },

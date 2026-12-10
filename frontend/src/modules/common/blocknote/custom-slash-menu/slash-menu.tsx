@@ -3,8 +3,8 @@ import { type DefaultReactSuggestionItem, getDefaultReactSlashMenuItems, Suggest
 import { createContext, use, useEffect, useRef } from 'react';
 import { useEventListener } from '~/hooks/use-event-listener';
 import { getChecklistSlashItem } from '~/modules/common/blocknote/custom-elements/checklist/checklist-item-block';
+import { setAddAt } from '~/modules/common/blocknote/custom-elements/media/media-uploads-extension';
 import { getNotifySlashItem } from '~/modules/common/blocknote/custom-elements/notify/notify-block';
-import { arrangeSlashItems } from '~/modules/common/blocknote/custom-slash-menu/slash-menu.app';
 import type { CustomBlockNoteEditor, CustomBlockNoteMenuProps, CustomBlockTypes, SlashItemKeys } from '~/modules/common/blocknote/types';
 import { Separator } from '~/modules/ui/separator';
 
@@ -30,19 +30,43 @@ const baseBlockNoteTypeToKeys = {
   divider: ['divider'],
 } satisfies Record<CustomBlockTypes, SlashItemKeys[]>;
 
-export type SlashItem = DefaultReactSuggestionItem & { key: SlashItemKeys };
+type SlashItem = DefaultReactSuggestionItem & { key: SlashItemKeys };
 
-/** The slash menu an app arranges: `indexed` first, picked by the digit keys (at most nine), then `rest`. */
-export interface SlashMenuArrangement {
+/** `indexed` comes first, picked by the digit keys (at most nine), then `rest`. */
+interface OrderedSlashItems {
   indexed: SlashItem[];
   rest: SlashItem[];
 }
+
+const mediaKeys: SlashItemKeys[] = ['image', 'video', 'audio', 'file'];
+const listKeys: SlashItemKeys[] = ['bullet_list', 'numbered_list', 'checklistItem', 'notify'];
+const mediaAliases = ['image', 'picture', 'photo', 'screenshot', 'video', 'audio'];
+
+/** The `file` item as Files: it opens the upload dialog, which takes every kind of file. */
+const anyFileItem = (item: SlashItem, editor: CustomBlockNoteEditor): SlashItem => ({
+  ...item,
+  aliases: [...new Set([...(item.aliases ?? []), ...mediaAliases])],
+  onItemClick: () => setAddAt(editor, editor.getTextCursorPosition().block.id),
+});
+
+/** Files and lists go on the digit keys, the other items after them in BlockNote's order. */
+const orderSlashItems = (items: SlashItem[], editor: CustomBlockNoteEditor): OrderedSlashItems => {
+  const pick = (keys: SlashItemKeys[]) => keys.flatMap((key) => items.filter((item) => item.key === key));
+  const fileItem = items.find((item) => item.key === 'file');
+  // An editor that takes no plain file keeps its media kinds apart: an any-file dialog would let other kinds in.
+  const files = fileItem ? [anyFileItem(fileItem, editor)] : pick(['image', 'video', 'audio']);
+
+  return {
+    indexed: [...files, ...pick(listKeys)],
+    rest: items.filter((item) => !mediaKeys.includes(item.key) && !listKeys.includes(item.key)),
+  };
+};
 
 const getSlashMenuItems = (
   editor: CustomBlockNoteEditor,
   allowedTypes: CustomBlockTypes[],
   headingLevels: CustomBlockNoteMenuProps['headingLevels'],
-): SlashMenuArrangement => {
+): OrderedSlashItems => {
   const baseItems = [...getDefaultReactSlashMenuItems(editor), getNotifySlashItem(editor), getChecklistSlashItem(editor)];
 
   const { heading, ...restTypeToKeys } = baseBlockNoteTypeToKeys;
@@ -56,7 +80,7 @@ const getSlashMenuItems = (
   const allowedKeys: Set<string> = new Set(allowedTypes.flatMap((type) => allowedTypeToKeys[type]));
 
   const items = baseItems.filter((item): item is SlashItem => 'key' in item && typeof item.key === 'string' && allowedKeys.has(item.key));
-  return arrangeSlashItems(items, editor);
+  return orderSlashItems(items, editor);
 };
 
 const SlashMenuCounts = createContext({ itemCount: 0, indexedCount: 0 });

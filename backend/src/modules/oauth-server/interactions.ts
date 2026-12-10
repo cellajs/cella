@@ -13,7 +13,7 @@ import { setRequestId } from '#/middlewares/request-id';
 import { findSession, getAuthCookie, requireStepUp } from '#/modules/auth/core';
 import { clientKindOf } from '#/modules/oauth-server/adapter';
 import { grantRefusal } from '#/modules/oauth-server/grant-policy';
-import { deleteProviderSession, findConsentTargetNames, stampGrantSignIn } from '#/modules/oauth-server/oauth-server-queries';
+import { deleteProviderSession, findConsentOrganizationName, stampGrantSignIn } from '#/modules/oauth-server/oauth-server-queries';
 import { parseResource } from '#/modules/oauth-server/resources';
 import { runWithLogContext } from '#/utils/logger';
 
@@ -122,11 +122,9 @@ async function loadInteraction(provider: Provider, c: RequestContext) {
   // The session's user is gone since the session was read: consent starts over from sign-in.
   if (refusal === 'unknown_user') throw new AppError(401, 'no_session', 'warn');
 
-  // Target names come from the server and are never shown to someone outside the tenant.
-  const target =
-    user && refusal !== 'not_a_member'
-      ? await findConsentTargetNames({ var: { db: baseDb } }, { userId: user.id, resource })
-      : { tenant: null, organization: null };
+  // The name comes from the server and is never shown to someone outside the tenant.
+  const organization =
+    user && refusal !== 'not_a_member' ? await findConsentOrganizationName({ var: { db: baseDb } }, { userId: user.id, resource }) : null;
 
   const shown: Omit<ConsentDetails, 'user'> = {
     // A metadata document's author could claim any name, and a logo would show them each viewer's address.
@@ -137,7 +135,7 @@ async function loadInteraction(provider: Provider, c: RequestContext) {
     redirectHost: redirectTarget(String(interaction.params.redirect_uri)),
     scopes: requested,
     resource,
-    target,
+    organization,
     prompt: { name: interaction.prompt.name, reasons: interaction.prompt.reasons },
     refusal,
   };

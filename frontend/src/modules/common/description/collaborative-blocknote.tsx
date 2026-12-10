@@ -1,4 +1,5 @@
-import { type ComponentProps, type ReactNode, Suspense, useState } from 'react';
+import { CloudOffIcon, LoaderCircleIcon } from 'lucide-react';
+import { type ComponentProps, type ReactNode, Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { YjsDocRef } from 'shared';
 import type { YjsRefusal } from 'shared/documents/yjs-protocol';
@@ -10,6 +11,7 @@ import { UploadHostProvider } from '~/modules/common/blocknote/custom-file-panel
 import { EditorStatus } from '~/modules/common/blocknote/editor-status';
 import { BlockNoteFullHtml } from '~/modules/common/blocknote/lazy-full-html';
 import type { DocumentFiles } from '~/modules/common/blocknote/types';
+import { type DescriptionConnection, setDescriptionConnection } from '~/modules/common/description/description-connection-store';
 import { useYjsToken } from '~/modules/common/yjs/use-yjs-token';
 import { useCreatePending, useYjsConnection } from '~/modules/common/yjs/yjs-connections';
 import { isYjsEnabled, useStoredYDoc } from '~/modules/common/yjs/yjs-store';
@@ -37,12 +39,22 @@ type CollaborativeBlockNoteProps = PassthroughProps &
     waitingFallback?: ReactNode;
     /** The document's ids and its entity id as `documentKey` fill the rest. */
     files?: Pick<DocumentFiles, 'zipName' | 'opensPreview'>;
+    /**
+     * Where connecting and offline show: by default a tag under the description's end, out of the flow.
+     * `host` shows nothing but a screen reader's status: the host reads `useDescriptionConnection`.
+     */
+    connectionStatus?: 'tag' | 'host';
   };
 
 type CollaborativeHostProps = PassthroughProps &
-  Pick<CollaborativeBlockNoteProps, 'updateData' | 'description'> & { files: DocumentFiles; scope: YjsDocRef; staticView: ReactNode };
+  Pick<CollaborativeBlockNoteProps, 'updateData' | 'description'> & {
+    files: DocumentFiles;
+    scope: YjsDocRef;
+    staticView: ReactNode;
+    connectionStatus: 'tag' | 'host';
+  };
 
-/** Delay before "connecting" shows: a connection quicker than this swaps to the editor without a reflow. */
+/** Delay before "connecting" shows: a connection quicker than this swaps to the editor with no tag shown. */
 const connectingNoticeMs = 1_000;
 
 /**
@@ -57,6 +69,12 @@ const refusalTexts: Record<YjsRefusal | 'other', TKey> = {
   other: 'c:description_refused.text',
 };
 
+const connectionTexts: Record<DescriptionConnection, TKey> = {
+  connecting: 'c:connecting',
+  offline: 'c:offline',
+  'offline-unsynced': 'c:offline_edits_kept',
+};
+
 /** With Yjs on, saves through the relay or the API's HTTP routes; with Yjs off, through `updateData`. */
 export function CollaborativeBlockNote({
   entityType,
@@ -68,6 +86,7 @@ export function CollaborativeBlockNote({
   updateData,
   waitingFallback,
   files: hostFiles,
+  connectionStatus = 'tag',
   ...hostProps
 }: CollaborativeBlockNoteProps) {
   const files: DocumentFiles = { organizationId, tenantId, documentKey: entityId, ...hostFiles };
@@ -89,6 +108,7 @@ export function CollaborativeBlockNote({
       description={description}
       updateData={updateData}
       staticView={staticView}
+      connectionStatus={connectionStatus}
     />
   ) : (
     <BlockNote
@@ -103,7 +123,7 @@ export function CollaborativeBlockNote({
   return upload ? <UploadHostProvider media={{ organizationId, tenantId, upload }}>{host}</UploadHostProvider> : host;
 }
 
-function CollaborativeHost({ scope, description, updateData, staticView, ...blockNoteProps }: CollaborativeHostProps) {
+function CollaborativeHost({ scope, description, updateData, staticView, connectionStatus, ...blockNoteProps }: CollaborativeHostProps) {
   const { entityId } = scope;
   const { t } = useTranslation();
   const user = useCurrentUser();
@@ -138,15 +158,28 @@ function CollaborativeHost({ scope, description, updateData, staticView, ...bloc
   const connecting = isOnline && !denied && !deleted && !stopped && (!connection?.ready || connection.transport === 'none');
   const connectingNoticed = useDelayedFlag(connecting, connectingNoticeMs);
 
+  // A line of the description's own: it takes the place of any connection state.
   const statusText = () => {
     if (deleted) return t('c:deleted');
     if (denied) return t('c:read_only');
     if (stopped) return stopReason === 'expired' ? t('error:sync_token_expired.text') : t('c:collaboration_stopped.text');
-    if (!isOnline) return t(connection?.ready && connection.unsynced ? 'c:collaboration_offline.text' : 'c:offline');
-    if (connection?.transport === 'http') return t('c:sync_limited.text');
-    return connectingNoticed ? t('c:connecting') : null;
+    if (isOnline && connection?.transport === 'http') return t('c:sync_limited.text');
+    return null;
   };
   const status = statusText();
+
+  const connectionFor = (): DescriptionConnection | null => {
+    if (status) return null;
+    if (!isOnline) return connection?.ready && connection.unsynced ? 'offline-unsynced' : 'offline';
+    return connectingNoticed ? 'connecting' : null;
+  };
+  const connectionState = connectionFor();
+
+  useEffect(() => {
+    setDescriptionConnection(entityId, connectionState);
+    return () => setDescriptionConnection(entityId, null);
+  }, [entityId, connectionState]);
+  const connectionView = <ConnectionStatus connection={connectionState} placement={connectionStatus} />;
 
   // Not ready means nothing typed yet; with nothing left to edit, unsaved edits are offered as a copy.
   if (!connection?.ready || deleted || denied || stopReason === 'refused') {
@@ -154,6 +187,7 @@ function CollaborativeHost({ scope, description, updateData, staticView, ...bloc
       <>
         {status && <EditorStatus text={status} />}
         {staticView}
+        {connectionView}
       </>
     );
   }
@@ -185,6 +219,34 @@ function CollaborativeHost({ scope, description, updateData, staticView, ...bloc
         // Nothing typed after the session ended can reach a server; offline edits are kept until a server saves them.
         editable={!stopped}
       />
+      {connectionView}
     </>
+  );
+}
+
+/** Connecting and offline, out of the flow: the description never moves as they come and go. */
+function ConnectionStatus({ connection, placement }: { connection: DescriptionConnection | null; placement: 'tag' | 'host' }) {
+  const { t } = useTranslation();
+  if (placement === 'host') {
+    return (
+      connection && (
+        <span role="status" className="sr-only">
+          {t(connectionTexts[connection])}
+        </span>
+      )
+    );
+  }
+  return (
+    <div className="relative h-0">
+      {connection && (
+        <p
+          role="status"
+          className="bg-muted text-muted-foreground pointer-events-none absolute top-0.5 right-0 inline-flex items-center gap-1 rounded-full px-2 text-xs leading-[1.125rem] whitespace-nowrap"
+        >
+          {connection === 'connecting' ? <LoaderCircleIcon className="size-3 animate-spin" /> : <CloudOffIcon className="size-3" />}
+          {t(connectionTexts[connection])}
+        </p>
+      )}
+    </div>
   );
 }

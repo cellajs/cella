@@ -58,7 +58,7 @@ export async function removeDueTenants(): Promise<number> {
       log.info('Tenant removed', { tenantId: tenant.id, kind: tenant.kind, counts, orphanedAccounts: orphaned.length });
       if (!operatorEmails) continue;
       const deletedAt = tenant.status === 'deleted' ? tenant.statusChangedAt : (tenant.expiresAt ?? due.now);
-      const statics = { tenantId: tenant.id, tenantName: tenant.name, deletedAt, removedAt: getIsoDate(), counts };
+      const statics = { tenantId: tenant.id, organizationName: tenant.organizationName, deletedAt, removedAt: getIsoDate(), counts };
       await sendToSystemRoom(tenantRemovedEmail, statics).catch((err) =>
         log.error('Failed to report the removal of a tenant', { tenantId: tenant.id, err }),
       );

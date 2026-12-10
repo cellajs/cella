@@ -149,6 +149,9 @@ const newsletter = {
   use: ['image'] as const,
 };
 
+/** Transloadit's EU host: an assembly made through it is processed in eu-west-1 (Ireland), where the global host picks the nearest region. */
+export const transloaditService = 'https://api2-eu-west-1.transloadit.com';
+
 /**
  * Transloadit pipelines per upload template. `publicBucket` decides where the API lets a template store: `true`
  * writes public-read objects to the public bucket, for what the app shows publicly by design (avatars, logos,

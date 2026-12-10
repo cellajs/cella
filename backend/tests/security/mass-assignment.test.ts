@@ -38,7 +38,7 @@ describe('Columns outside the body pick', async () => {
   beforeAll(async () => {
     organization = await createTestOrganization();
     admin = await createOrgUser(call, organization.tenantId, organization.id, 'mass-assignment-admin', adminRole);
-    const [other] = await db.insert(tenantsTable).values({ name: 'Other Tenant', createdBy: admin.id }).returning();
+    const [other] = await db.insert(tenantsTable).values({ createdBy: admin.id }).returning();
     otherTenantId = other.id;
   });
 

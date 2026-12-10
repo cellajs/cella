@@ -3,7 +3,6 @@ import type { MiddlewareHandler } from 'hono';
 import { type AccessScope, accessScopes } from 'shared';
 import type { Env, GuardContext, GuardEnv, RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { appGateExceptions } from '#/core/gate-exceptions.app';
 import {
   collectExtensionMiddleware,
   createMetadataExtensions,
@@ -223,7 +222,7 @@ export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'pat
   const limited = config.method === 'get' && !config.xRateLimiter?.length ? { ...config, xRateLimiter: [readLimiter] } : config;
   const [authGuard, ...listed] = collectExtensionMiddleware(limited);
   const existing = [config.middleware ?? []].flat();
-  const target = Object.hasOwn(appGateExceptions.routesWithoutPreconditions, config.operationId) ? undefined : preconditionTarget(config);
+  const target = preconditionTarget(config);
   if (config.xCache?.length && (existing.length > 0 || target)) {
     const [skipped, fix] =
       existing.length > 0

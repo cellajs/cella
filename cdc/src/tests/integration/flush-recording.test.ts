@@ -53,7 +53,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
   let handedOver: { subjectIds: unknown[]; activityIds: string[]; seqs: (number | undefined)[] }[] = [];
 
   beforeAll(async () => {
-    await cdcDb.execute(sql`INSERT INTO tenants (id, name) VALUES (${tenantId}, ${`flush-${tenantId}`})`);
+    await cdcDb.execute(sql`INSERT INTO tenants (id) VALUES (${tenantId})`);
     await cdcDb
       .insert(organizationsTable)
       .values({ ...mockOrganization(), id: organizationId, tenantId, slug: `flush-${tenantId}`, createdBy: null });
@@ -423,11 +423,11 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
 
   it('hands rows that are no product to the API one at a time, in commit order', async () => {
     const [firstTenant, secondTenant] = [nanoidTenant(), nanoidTenant()];
-    for (const id of [firstTenant, secondTenant]) await cdcDb.execute(sql`INSERT INTO tenants (id, name) VALUES (${id}, ${`order-${id}`})`);
+    for (const id of [firstTenant, secondTenant]) await cdcDb.execute(sql`INSERT INTO tenants (id) VALUES (${id})`);
     const tenantChange = async (tag: 'insert' | 'update', id: string): Promise<PendingChange> => {
       const row = (await cdcDb.execute<Record<string, unknown>>(sql`SELECT * FROM tenants WHERE id = ${id}`)).rows[0];
-      // An update without a changed column is no change: the old row carries another name.
-      const result = parseMessage(dmlMessage(tag, 'tenants', row, tag === 'update' ? { ...row, name: 'before' } : undefined));
+      // An update without a changed column is no change: the old row carries another status.
+      const result = parseMessage(dmlMessage(tag, 'tenants', row, tag === 'update' ? { ...row, status: 'suspended' } : undefined));
       if (!result) throw new Error(`The parser dropped the ${tag} of tenant ${id}`);
       return pendingChange(nextLsn(), result);
     };

@@ -4418,26 +4418,21 @@ export const listTenants = <ThrowOnError extends boolean = true>(
 /**
  * Create a tenant for yourself
  *
- * Creates a new tenant (workspace) for the authenticated user. A user may create several, up to the number the app allows; an org-less tenant from a prior failed attempt is reused, and takes the new name. An anonymous session creates none.
+ * Creates a new tenant (workspace) for the authenticated user. A user may create several, up to the number the app allows; an org-less tenant from a prior failed attempt is reused. A tenant is named by the organization it holds. An anonymous session creates none.
  *
  * **POST /tenants** ·· [createTenant](https://www.cellajs.com/docs/operations?operationTag=tenants#tag/tenants/POST/tenants) ·· _tenants · cella_
  *
  * @param {createTenantData} options
- * @param {string} options.body.name - `string`
- * @returns Possible status codes: 201, 400, 401, 403, 413, 415, 429
+ * @returns Possible status codes: 201, 400, 401, 403, 429
  */
 export const createTenant = <ThrowOnError extends boolean = true>(
-  options: Options<CreateTenantData, ThrowOnError>,
+  options?: Options<CreateTenantData, ThrowOnError>,
 ): RequestResult<CreateTenantResponses, CreateTenantErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).post<CreateTenantResponses, CreateTenantErrors, ThrowOnError, 'data'>({
+  (options?.client ?? client).post<CreateTenantResponses, CreateTenantErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zCreateTenantResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/tenants',
     ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
   });
 
 /**
@@ -4449,7 +4444,6 @@ export const createTenant = <ThrowOnError extends boolean = true>(
  *
  * @param {updateTenantData} options
  * @param {string} options.path.tenantId - `string`
- * @param {string=} options.body.name - `string` (optional)
  * @param {enum=} options.body.status - `enum` (optional)
  * @param {enum[]=} options.body.authMethods - `enum[]` (optional)
  * @param {string | null=} options.body.expiresAt - `string | null` (optional)
