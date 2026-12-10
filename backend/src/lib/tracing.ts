@@ -57,7 +57,8 @@ export function instrumentations(tracedPorts: readonly number[]): Instrumentatio
       ignoreIncomingRequestHook: ({ socket }) => socket.localPort !== undefined && tracedPorts.includes(socket.localPort),
     }),
     new UndiciInstrumentation(),
-    new PgInstrumentation({ requireParentSpan: true }),
+    // A connect makes no span: a transaction's span times its own wait for a connection.
+    new PgInstrumentation({ requireParentSpan: true, ignoreConnectSpans: true }),
   ];
 }
 
