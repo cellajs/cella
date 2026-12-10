@@ -1,9 +1,9 @@
 import { appConfig } from 'shared';
 import welcomeConfig from '../../../shared/json/text-blocks.app.json';
-import { EmailLayout, EmailText } from '../components';
+import { EmailGreeting, EmailLayout, EmailText } from '../components';
 import { Link } from '../components/primitives';
 import { i18n, plainText } from '../i18n';
-import { greetingStyle, smallTextStyle } from '../styles';
+import { smallTextStyle } from '../styles';
 import { defineEmailTemplate, type EmailRecipient, plainParam } from '../types';
 
 type WelcomeRecipient = EmailRecipient & { name: string };
@@ -16,6 +16,7 @@ const { welcomeEmail } = welcomeConfig;
 
 /** The marketing copy is app-specific, in `shared/json/text-blocks.app.json` under `welcomeEmail`. */
 export const welcomeEmailTemplate = defineEmailTemplate<Record<string, never>, WelcomeRecipient>()({
+  name: 'welcome',
   translate(lng, _statics, param = plainParam) {
     return {
       subject: withAppName(welcomeEmail.subject),
@@ -28,13 +29,12 @@ export const welcomeEmailTemplate = defineEmailTemplate<Record<string, never>, W
       signOff: withAppName(welcomeEmail.signOff),
       founderName: welcomeEmail.founderName,
       founderRole: withAppName(welcomeEmail.founderRole),
-      supportText: i18n.t('backend:email.support_email', { lng }),
     };
   },
-  component({ previewText, hiText, intro, stepsHeading, steps, ps, signOff, founderName, founderRole, supportText, frame }) {
+  component({ previewText, hiText, intro, stepsHeading, steps, ps, signOff, founderName, founderRole, frame }) {
     return (
-      <EmailLayout frame={frame} previewText={previewText} avatarName={founderName} supportText={supportText}>
-        <EmailText style={greetingStyle}>{hiText}</EmailText>
+      <EmailLayout frame={frame} previewText={previewText} avatarName={founderName}>
+        <EmailGreeting>{hiText}</EmailGreeting>
 
         {intro.map((paragraph) => (
           <EmailText key={paragraph}>{paragraph}</EmailText>

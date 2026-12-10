@@ -96,6 +96,7 @@ Three rules keep names alike across services:
 | Family | Emitted by | What it shows |
 | --- | --- | --- |
 | HTTP server, outbound fetch, Postgres query | Backend | Every request except an untraced one and the favicon as one server span, and every query that runs inside a span such as a request's, by the OTel conventions: a request's method, route, path and query, status and the caller's user agent, and a query's text without its values |
+| `db.transaction` span | Backend | Each transaction that runs inside a span such as a request's, with its statements as query spans beside it. Its wait for a connection, its opening and its COMMIT or ROLLBACK are timed as attributes of this span and make no span of their own |
 | `job <name>` span | Jobs service | Each run of a cron job and each batch of a queue handler as a root span, with its queries and log lines inside. A failed one records its exception and ends with status ERROR |
 | `nodejs.eventloop.*`, `v8js.*`, `process.*` | Every service | Event loop delay and use, heap and garbage collection, resident memory against its limit, CPU, uptime |
 | `db.client.connection.*` | Every service | Its main pool's connections in use and idle, its maximum, requests waiting |

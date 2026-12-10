@@ -18,7 +18,7 @@ import {
   startBundleVolume,
 } from 'sdk';
 import { appConfig, buildPolicyIndex, type PolicyIndex, policyMatrix } from 'shared';
-import { bundleLimits, liveBundlesPerCreator } from 'shared/bundle/limits';
+import { bundleLimits } from 'shared/bundle/limits';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { expiryBatchSql } from '#/db/retention-batches';
@@ -29,6 +29,7 @@ import { guardedFetch } from '#/lib/guarded-fetch';
 import { deleteStoredObjects } from '#/lib/object-storage';
 import { buildInsertableProduct } from '#/mocks';
 import { bundlesTable } from '#/modules/bundle/bundle-db';
+import { liveBundlesPerCreator } from '#/modules/bundle/operations/create-bundle';
 import { deletedStorageTable } from '#/modules/entities/deleted-storage-db';
 import { notificationsTable } from '#/modules/notification/notification-db';
 import { fanOutNotifications } from '#/modules/notification/operations/fan-out';
@@ -123,7 +124,7 @@ describe('Bundles', async () => {
   const start = (bundleId: string, body: StartBundleVolumeData['body'], user = creator) =>
     call(startBundleVolume, { path: { ...path(), bundleId }, body, headers: as(user) });
 
-  const fileOf = (attachmentId: string, filePath = `files/${attachmentId}.pdf`) => ({ attachmentId, path: filePath, variant: 'original' as const });
+  const fileOf = (attachmentId: string, filePath = `files/${attachmentId}.pdf`) => ({ attachmentId, path: filePath });
 
   /** Creates a bundle and starts each volume with one file; `volume` is the first volume's Assembly and token. */
   const started = async (volumeCount = 1) => {
@@ -291,10 +292,8 @@ describe('Bundles', async () => {
       ['files/${assembly.id}.pdf'],
     ];
     for (const paths of refusedPaths) {
-      const files = paths.map((filePath, index) => ({
-        ...fileOf(readableId, filePath),
-        variant: index ? ('converted' as const) : ('original' as const),
-      }));
+      // A file of its own per path: a path taken twice is refused as a path, not as one file named twice
+      const files = paths.map((filePath, index) => fileOf(index ? hugeId : readableId, filePath));
       await expectRefusal(await start(id, { volume: 1, files, textCount: 0, textBytes: 0 }), 400, 'invalid_request', paths.join(', '));
     }
     expect(sentAssemblies()).toEqual([]);

@@ -1,5 +1,5 @@
 import { type EntityRole, hierarchy } from 'shared';
-import { EmailMessage } from '../components';
+import { EmailButton, EmailLayout, EmailNote, EmailParagraph } from '../components';
 import { i18n, plainText } from '../i18n';
 import { endingFor, invitePreviewText, linkExpiresText, organizationScope, replyToSenderText, senderHtml } from '../shared-texts';
 import { defineEmailTemplate, type EmailRecipient } from '../types';
@@ -25,6 +25,7 @@ const previewRecipient = { inviteLink: 'https://example.com/invite' };
 
 /** Invites an address without an account, by token and without a greeting; an account gets member-invite. */
 export const memberInviteWithTokenEmail = defineEmailTemplate<MemberInviteWithTokenStatic, MemberInviteWithTokenRecipient>()({
+  name: 'member-invite-with-token',
   translate(lng, { senderName, senderEmail, entityName, organizationName, role }) {
     const scope = organizationScope(organizationName);
     return {
@@ -41,23 +42,16 @@ export const memberInviteWithTokenEmail = defineEmailTemplate<MemberInviteWithTo
       expiresText: linkExpiresText(lng, 'invitation'),
       buttonText: i18n.t('c:join', { lng }),
       endingHtml: `${endingFor(lng, 'invitation')} ${replyToSenderText(lng, { senderName, senderEmail })}`,
-      supportText: i18n.t('backend:email.support_email', { lng }),
       senderName,
     };
   },
-  component({ previewText, headerHtml, bodyHtml, expiresText, buttonText, endingHtml, supportText, senderName, inviteLink, frame }) {
+  component({ previewText, headerHtml, bodyHtml, expiresText, buttonText, endingHtml, senderName, inviteLink, frame }) {
     return (
-      <EmailMessage
-        frame={frame}
-        previewText={previewText}
-        avatarName={senderName}
-        headerHtml={headerHtml}
-        bodyHtml={bodyHtml}
-        action={{ label: buttonText, href: inviteLink }}
-        note={expiresText}
-        endingHtml={endingHtml}
-        supportText={supportText}
-      />
+      <EmailLayout frame={frame} previewText={previewText} avatarName={senderName} headerHtml={headerHtml} endingHtml={endingHtml}>
+        <EmailParagraph html={bodyHtml} />
+        <EmailButton href={inviteLink}>{buttonText}</EmailButton>
+        <EmailNote>{expiresText}</EmailNote>
+      </EmailLayout>
     );
   },
   preview: { statics: previewStatics, recipient: previewRecipient },

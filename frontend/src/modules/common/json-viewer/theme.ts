@@ -7,7 +7,7 @@ export const jsonViewerTheme = {
   boolean: tw('text-code-boolean'),
   null: tw('text-muted-foreground'),
   key: tw('text-code-key'),
-  bracket: tw('text-faint-foreground group-data-[openapi-mode=schema]/json-viewer:hidden'),
+  bracket: tw('text-muted-foreground group-data-[openapi-mode=schema]/json-viewer:hidden'),
   index: tw('text-muted-foreground text-xs'),
   schemaType: tw('text-code-type italic'),
   badge: tw('rounded px-1 py-0.5 text-xs'),

@@ -5,7 +5,7 @@ import { Link } from './primitives';
 
 const { muted } = appConfig.theme.email;
 const lineStyle: React.CSSProperties = { ...smallTextStyle, color: muted, textAlign: 'center', margin: '0 0 0.75rem' };
-const linkStyle: React.CSSProperties = { ...smallTextStyle, color: muted, textDecoration: 'underline' };
+const linkStyle: React.CSSProperties = { color: muted, textDecoration: 'underline' };
 
 /** "Sent to <address> by <app>" with the support link on one line, then the postal address. */
 export const EmailFooter = ({ supportText, sentTo, postalAddress }: { supportText: string; sentTo?: string; postalAddress?: string }) => (

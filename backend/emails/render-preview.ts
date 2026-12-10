@@ -1,5 +1,6 @@
+import { getEmailTemplates } from '#/lib/module';
 import { emailFrame } from './frame';
-import { type EmailPreviewName, emailPreviews, previewData, previewRecipientEmail, previewRequestDetails } from './preview-fixtures';
+import { previewData, previewRecipientEmail, previewRequestDetails } from './preview-fixtures';
 import { render } from './renderer/render';
 import { brevoPlaceholder } from './types';
 
@@ -13,11 +14,12 @@ export interface RenderEmailPreviewOptions {
 
 /**
  * Uses the real render pipeline, so preview output matches what the mailer sends.
- * @throws Error for a variant the template does not declare.
+ * @throws Error for a template no module declares, or a variant the template does not declare.
  */
-export async function renderEmailPreview(name: EmailPreviewName, { lng, variant, placeholders = false }: RenderEmailPreviewOptions) {
-  const def = emailPreviews[name];
-  const data = previewData(name, variant);
+export async function renderEmailPreview(name: string, { lng, variant, placeholders = false }: RenderEmailPreviewOptions) {
+  const def = getEmailTemplates().get(name);
+  if (!def) throw new Error(`Unknown email preview: ${name}`);
+  const data = previewData(def, variant);
   if (!data) throw new Error(`Unknown preview variant of ${name}: ${variant}`);
 
   const htmlParams = { ...def.htmlParams };

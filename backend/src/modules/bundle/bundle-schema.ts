@@ -95,7 +95,6 @@ export const bundleStartVolumeBodySchema = z.object({
       z.object({
         attachmentId: validUuidSchema,
         path: z.string().max(bundlePathMaxLength),
-        variant: z.enum(['original', 'converted']).default('original'),
       }),
     )
     .max(bundleLimits.filesPerVolume),

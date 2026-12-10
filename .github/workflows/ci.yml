@@ -40,7 +40,7 @@ jobs:
 
       # A fix left unapplied here changes every app at its next upgrade, in a file the app never touched.
       - name: Run Biome and check it has no fix left to apply
-        run: pnpm biome check --write --unsafe --error-on-warnings && git diff --exit-code
+        run: pnpm biome check --write --error-on-warnings && pnpm lint:classes && git diff --exit-code
 
       - name: Run style checks (terminology / docs / comments / frontend)
         run: pnpm cella style
@@ -124,7 +124,7 @@ jobs:
       - name: Install the base
         if: ${{ !cancelled() }}
         working-directory: .base
-        run: pnpm install --frozen-lockfile --filter cella-tools... --filter shared...
+        run: pnpm install --frozen-lockfile --filter "{./cella}..." --filter shared...
 
       - name: Say what the change owes
         if: ${{ !cancelled() }}
@@ -301,7 +301,7 @@ jobs:
       - name: Install the workspace
         uses: ./.github/actions/install-workspace
         with:
-          filter: --filter cella-tools... --filter shared...
+          filter: --filter {./cella}... --filter shared...
 
       - name: Compare the release with the last apply
         env:

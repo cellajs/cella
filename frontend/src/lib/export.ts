@@ -1,5 +1,5 @@
 import i18n from 'i18next';
-import { spreadsheetCsv } from 'shared/bundle/csv';
+import { spreadsheetCsv } from 'shared/bundle/tables';
 import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
 
 // biome-ignore lint/suspicious/noExplicitAny: rows of any entity, read by column key.

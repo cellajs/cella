@@ -1,5 +1,5 @@
 import { type EntityRole, hierarchy } from 'shared';
-import { EmailMessage } from '../components';
+import { EmailButton, EmailGreeting, EmailLayout, EmailParagraph } from '../components';
 import { i18n, plainText } from '../i18n';
 import { organizationScope, replyToSenderText, senderHtml } from '../shared-texts';
 import { defineEmailTemplate, type EmailRecipient, plainParam } from '../types';
@@ -24,6 +24,7 @@ const previewStatics: MemberAddedStatic = {
 const previewRecipient = { name: 'Emily', entityLink: 'https://example.com/acme' };
 
 export const memberAddedEmail = defineEmailTemplate<MemberAddedStatic, MemberAddedRecipient>()({
+  name: 'member-added',
   translate(lng, { senderName, senderEmail, entityName, organizationName, role }, param = plainParam) {
     const scope = organizationScope(organizationName);
     return {
@@ -40,23 +41,16 @@ export const memberAddedEmail = defineEmailTemplate<MemberAddedStatic, MemberAdd
       }),
       buttonText: i18n.t('c:view', { lng }),
       endingHtml: replyToSenderText(lng, { senderName, senderEmail }),
-      supportText: i18n.t('backend:email.support_email', { lng }),
       senderName,
     };
   },
-  component({ previewText, headerHtml, hiText, bodyHtml, buttonText, endingHtml, supportText, senderName, entityLink, frame }) {
+  component({ previewText, headerHtml, hiText, bodyHtml, buttonText, endingHtml, senderName, entityLink, frame }) {
     return (
-      <EmailMessage
-        frame={frame}
-        previewText={previewText}
-        avatarName={senderName}
-        headerHtml={headerHtml}
-        greeting={hiText}
-        bodyHtml={bodyHtml}
-        action={{ label: buttonText, href: entityLink }}
-        endingHtml={endingHtml || undefined}
-        supportText={supportText}
-      />
+      <EmailLayout frame={frame} previewText={previewText} avatarName={senderName} headerHtml={headerHtml} endingHtml={endingHtml}>
+        <EmailGreeting>{hiText}</EmailGreeting>
+        <EmailParagraph html={bodyHtml} />
+        <EmailButton href={entityLink}>{buttonText}</EmailButton>
+      </EmailLayout>
     );
   },
   preview: { statics: previewStatics, recipient: previewRecipient },

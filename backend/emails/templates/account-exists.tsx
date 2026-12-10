@@ -1,5 +1,5 @@
 import { appConfig } from 'shared';
-import { EmailMessage } from '../components';
+import { EmailButton, EmailGreeting, EmailLayout, EmailParagraph } from '../components';
 import { i18n, plainText } from '../i18n';
 import { endingFor } from '../shared-texts';
 import { defineEmailTemplate } from '../types';
@@ -10,6 +10,7 @@ interface AccountExistsStatic {
 
 /** Answers a waitlist request from an account's address; the form answers any address alike, and nothing is stored. */
 export const accountExistsEmail = defineEmailTemplate<AccountExistsStatic>()({
+  name: 'account-exists',
   translate(lng, { name }) {
     return {
       subject: i18n.t('backend:email.account_exists.subject', { lng, ...plainText }),
@@ -20,21 +21,15 @@ export const accountExistsEmail = defineEmailTemplate<AccountExistsStatic>()({
       buttonText: i18n.t('c:sign_in', { lng }),
       signInUrl: `${appConfig.frontendUrl}/auth/authenticate`,
       endingHtml: endingFor(lng, 'ignore'),
-      supportText: i18n.t('backend:email.support_email', { lng }),
     };
   },
-  component({ previewText, headerHtml, hiText, bodyHtml, buttonText, signInUrl, endingHtml, supportText, frame }) {
+  component({ previewText, headerHtml, hiText, bodyHtml, buttonText, signInUrl, endingHtml, frame }) {
     return (
-      <EmailMessage
-        frame={frame}
-        previewText={previewText}
-        headerHtml={headerHtml}
-        greeting={hiText}
-        bodyHtml={bodyHtml}
-        action={{ label: buttonText, href: signInUrl }}
-        endingHtml={endingHtml}
-        supportText={supportText}
-      />
+      <EmailLayout frame={frame} previewText={previewText} headerHtml={headerHtml} endingHtml={endingHtml}>
+        {hiText && <EmailGreeting>{hiText}</EmailGreeting>}
+        <EmailParagraph html={bodyHtml} />
+        <EmailButton href={signInUrl}>{buttonText}</EmailButton>
+      </EmailLayout>
     );
   },
   requestDetails: true,

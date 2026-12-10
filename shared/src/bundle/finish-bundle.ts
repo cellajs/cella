@@ -1,6 +1,6 @@
 import { appConfig } from '../config-builder/app-config.ts';
-import { type BundleEntry, type BundleFileEntry, type BundleTextEntry, isFileEntry, utf8Length } from './entries.ts';
-import { type BundleLimits, bundleLimits } from './limits.ts';
+import { type BundleEntry, type BundleFileEntry, type BundleTextEntry, byPath, isFileEntry, utf8Length } from './entries.ts';
+import type { BundleLimits } from './limits.ts';
 import {
   type BundleFileLine,
   type BundleManifest,
@@ -9,9 +9,9 @@ import {
   bundleManifestFormat,
   bundleManifestPath,
   bundleManifestVersion,
+  bundleReadme,
   bundleReadmePath,
 } from './manifest.ts';
-import { bundleReadme } from './readme.ts';
 import { type BundleVolume, planVolumes, type VolumePlan } from './volumes.ts';
 
 type FinishedBundle = { volumes: BundleVolume[]; manifest: BundleManifest } | Extract<VolumePlan, { refusal: unknown }>;
@@ -39,8 +39,6 @@ export const jsonLinesParts = (rows: readonly unknown[], maxPartBytes: number): 
   return parts;
 };
 
-const byPath = (a: BundleFileEntry, b: BundleFileEntry) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
-
 /** A bundle's entries and the manifest content its source returned once done. */
 export async function collectBundle(
   source: AsyncGenerator<BundleEntry, BundleManifestContent>,
@@ -53,7 +51,7 @@ export async function collectBundle(
 }
 
 /** Plans a bundle into volumes and adds its manifest, file list and readme to volume 1. */
-export function finishBundle(entries: readonly BundleEntry[], content: BundleManifestContent, limits: BundleLimits = bundleLimits): FinishedBundle {
+export function finishBundle(entries: readonly BundleEntry[], content: BundleManifestContent, limits: BundleLimits): FinishedBundle {
   const files = entries.filter(isFileEntry).sort(byPath);
   const write = (volumeCount: number, volumeOf: (file: BundleFileEntry) => number) => {
     const manifest: BundleManifest = {
@@ -65,13 +63,11 @@ export function finishBundle(entries: readonly BundleEntry[], content: BundleMan
       fileCount: files.length,
       volumeCount,
     };
-    const lines = files.map(
-      (file): BundleFileLine => ({ path: file.path, attachmentId: file.attachmentId, variant: file.variant ?? 'original', volume: volumeOf(file) }),
-    );
+    const lines = files.map((file): BundleFileLine => ({ path: file.path, attachmentId: file.attachmentId, volume: volumeOf(file) }));
     const written: BundleTextEntry[] = [
       { path: bundleManifestPath, text: `${JSON.stringify(manifest, null, 2)}\n` },
       { path: bundleFileListPath, text: jsonLines(lines) },
-      { path: bundleReadmePath, text: bundleReadme(manifest, entries) },
+      { path: bundleReadmePath, text: bundleReadme },
     ];
     return { manifest, written };
   };

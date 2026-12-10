@@ -1,4 +1,4 @@
-import { EmailMessage } from '../components';
+import { EmailButton, EmailLayout, EmailNote, EmailParagraph } from '../components';
 import { i18n, plainText } from '../i18n';
 import { endingFor, linkExpiresText } from '../shared-texts';
 import { defineEmailTemplate } from '../types';
@@ -12,6 +12,7 @@ interface InvitationAddressStatic {
 
 /** Asks the invited inbox to confirm its address for the signed-in account; only that account can use the link. */
 export const invitationAddressEmail = defineEmailTemplate<InvitationAddressStatic>()({
+  name: 'invitation-address',
   translate(lng, { entityName, accountEmail, confirmUrl }) {
     return {
       subject: i18n.t('backend:email.invitation_address.subject', { lng, entityName, ...plainText }),
@@ -21,22 +22,16 @@ export const invitationAddressEmail = defineEmailTemplate<InvitationAddressStati
       expiresText: linkExpiresText(lng, 'invitation'),
       endingHtml: endingFor(lng, 'ignore'),
       buttonText: i18n.t('c:confirm', { lng }),
-      supportText: i18n.t('backend:email.support_email', { lng }),
       confirmUrl,
     };
   },
-  component({ previewText, headerHtml, bodyHtml, expiresText, endingHtml, buttonText, supportText, confirmUrl, frame }) {
+  component({ previewText, headerHtml, bodyHtml, expiresText, endingHtml, buttonText, confirmUrl, frame }) {
     return (
-      <EmailMessage
-        frame={frame}
-        previewText={previewText}
-        headerHtml={headerHtml}
-        bodyHtml={bodyHtml}
-        action={{ label: buttonText, href: confirmUrl }}
-        note={expiresText}
-        endingHtml={endingHtml}
-        supportText={supportText}
-      />
+      <EmailLayout frame={frame} previewText={previewText} headerHtml={headerHtml} endingHtml={endingHtml}>
+        <EmailParagraph html={bodyHtml} />
+        <EmailButton href={confirmUrl}>{buttonText}</EmailButton>
+        <EmailNote>{expiresText}</EmailNote>
+      </EmailLayout>
     );
   },
   requestDetails: true,

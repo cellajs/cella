@@ -1,6 +1,6 @@
 import { Zip, ZipDeflate } from 'fflate';
 import { type BundleTextEntry, bundlePathKey, isSafeBundlePath, utf8Length } from 'shared/bundle/entries';
-import { bundleLimits } from 'shared/bundle/limits';
+import { browserMemoryBytes, browserZipEntries, bundleLimits } from 'shared/bundle/limits';
 import type { ZipTarget } from '~/modules/bundle/zip-target';
 
 /** Awaits each entry's write: a slow disk holds the writer back. */
@@ -51,7 +51,7 @@ export class ZipRefusedError extends Error {
 
 function createZipTally(target: ZipTarget) {
   // fflate writes no zip64; memory holds far less
-  const maxBytes = target.streamsToDisk ? bundleLimits.bytesPerVolume : bundleLimits.browserMemoryBytes;
+  const maxBytes = target.streamsToDisk ? bundleLimits.bytesPerVolume : browserMemoryBytes;
   const written = { entries: 0, bytes: 0 };
   const keys = new Set<string>();
   return {
@@ -62,7 +62,7 @@ function createZipTally(target: ZipTarget) {
       keys.add(bundlePathKey(path));
       written.entries++;
       written.bytes += bytes;
-      if (written.entries > bundleLimits.browserZipEntries) throw new ZipRefusedError('too_many_entries', path);
+      if (written.entries > browserZipEntries) throw new ZipRefusedError('too_many_entries', path);
       if (written.bytes > maxBytes) throw new ZipRefusedError('too_large', path);
     },
   };

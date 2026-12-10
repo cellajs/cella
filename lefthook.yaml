@@ -12,7 +12,12 @@ pre-commit:
   commands:
     biome:
       glob: '*.{js,ts,cjs,mjs,d.cts,d.mts,jsx,tsx,json,jsonc}'
-      run: pnpm biome check --write --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
+      run: pnpm biome check --write --error-on-warnings --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
+      stage_fixed: true
+    # Class order runs in the gates only, for the reason above the tailwind block in biome.jsonc.
+    classes:
+      glob: '*.{ts,tsx}'
+      run: pnpm lint:classes --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
       stage_fixed: true
     typescript:
       # `pnpm sdk` reads the working tree, unstaged edits included, and its output is staged with the commit.

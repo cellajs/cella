@@ -63,11 +63,9 @@ const documents = (row: RowBase, { folder, entityType, file }: BundleSectionCont
   const [title] = blocks;
   // A title document holds the name in its first block, whose children stay
   const body = firstBlockText(blocks) === name ? [...(Array.isArray(title?.children) ? title.children : []), ...blocks.slice(1)] : blocks;
-  const markdown = blocksToMarkdown(body, {
-    resolveFile: (attachmentId) => {
-      const entry = file(attachmentId);
-      return entry && relativeHref(path, entry.path);
-    },
+  const markdown = blocksToMarkdown(body, (attachmentId) => {
+    const entry = file(attachmentId);
+    return entry && relativeHref(path, entry.path);
   });
   const text = [`---\nid: ${JSON.stringify(row.id)}\n---`, `# ${escapeMarkdownText(name)}`, markdown].filter(Boolean).join('\n\n');
   return [{ path, text: `${text}\n` }, ...files];

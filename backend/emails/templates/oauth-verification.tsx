@@ -1,7 +1,7 @@
-import { EmailMessage } from '../components';
+import { EmailButton, EmailGreeting, EmailLayout, EmailNote, EmailParagraph } from '../components';
 import { i18n, plainText } from '../i18n';
 import { endingFor, linkExpiresText } from '../shared-texts';
-import { defineEmailTemplate, type EmailRecipient, plainParam } from '../types';
+import { defineEmailTemplate, plainParam } from '../types';
 
 interface OAuthVerificationStatic {
   name: string;
@@ -12,7 +12,8 @@ interface OAuthVerificationStatic {
   isNewUser: boolean;
 }
 
-export const oauthVerificationEmail = defineEmailTemplate<OAuthVerificationStatic, EmailRecipient & { email: string }>()({
+export const oauthVerificationEmail = defineEmailTemplate<OAuthVerificationStatic>()({
+  name: 'oauth-verification',
   translate(lng, { name, verificationLink, providerEmail, providerName, isNewUser }, param = plainParam) {
     const keyBase = isNewUser ? 'backend:email.oauth_verification.signup' : 'backend:email.oauth_verification';
     return {
@@ -24,23 +25,17 @@ export const oauthVerificationEmail = defineEmailTemplate<OAuthVerificationStati
       buttonText: i18n.t(`${keyBase}.verify`, { lng, provider: providerName, ...plainText }),
       expiresText: linkExpiresText(lng, 'oauth-verification'),
       endingHtml: endingFor(lng, 'ignore'),
-      supportText: i18n.t('backend:email.support_email', { lng }),
       verificationLink,
     };
   },
-  component({ previewText, headerHtml, hiText, bodyHtml, buttonText, expiresText, endingHtml, verificationLink, supportText, frame }) {
+  component({ previewText, headerHtml, hiText, bodyHtml, buttonText, expiresText, endingHtml, verificationLink, frame }) {
     return (
-      <EmailMessage
-        frame={frame}
-        previewText={previewText}
-        headerHtml={headerHtml}
-        greeting={hiText}
-        bodyHtml={bodyHtml}
-        action={{ label: buttonText, href: verificationLink }}
-        note={expiresText}
-        endingHtml={endingHtml}
-        supportText={supportText}
-      />
+      <EmailLayout frame={frame} previewText={previewText} headerHtml={headerHtml} endingHtml={endingHtml}>
+        {hiText && <EmailGreeting>{hiText}</EmailGreeting>}
+        <EmailParagraph html={bodyHtml} />
+        <EmailButton href={verificationLink}>{buttonText}</EmailButton>
+        <EmailNote>{expiresText}</EmailNote>
+      </EmailLayout>
     );
   },
   requestDetails: true,

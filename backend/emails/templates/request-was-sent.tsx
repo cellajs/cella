@@ -1,5 +1,5 @@
 import type { requestKinds } from '#/modules/requests/requests-db';
-import { EmailMessage } from '../components';
+import { EmailLayout, EmailParagraph } from '../components';
 import { i18n, plainText } from '../i18n';
 import { endingFor } from '../shared-texts';
 import { defineEmailTemplate } from '../types';
@@ -12,6 +12,7 @@ interface RequestResponseStatic {
 
 /** Confirms a request; the email never repeats what was typed, since anyone can type any address into the form. */
 export const requestResponseEmail = defineEmailTemplate<RequestResponseStatic>()({
+  name: 'request-was-sent',
   translate(lng, { kind }) {
     const subject = i18n.t(`backend:email.${kind}_request.subject`, { lng, ...plainText });
     return {
@@ -20,19 +21,13 @@ export const requestResponseEmail = defineEmailTemplate<RequestResponseStatic>()
       headerHtml: i18n.t(`backend:email.${kind}_request.title`, { lng }),
       bodyHtml: i18n.t(`backend:email.${kind}_request.text`, { lng }),
       endingHtml: endingFor(lng, 'reply'),
-      supportText: i18n.t('backend:email.support_email', { lng }),
     };
   },
-  component({ previewText, headerHtml, bodyHtml, endingHtml, supportText, frame }) {
+  component({ previewText, headerHtml, bodyHtml, endingHtml, frame }) {
     return (
-      <EmailMessage
-        frame={frame}
-        previewText={previewText}
-        headerHtml={headerHtml}
-        bodyHtml={bodyHtml}
-        endingHtml={endingHtml}
-        supportText={supportText}
-      />
+      <EmailLayout frame={frame} previewText={previewText} headerHtml={headerHtml} endingHtml={endingHtml}>
+        <EmailParagraph html={bodyHtml} />
+      </EmailLayout>
     );
   },
   requestDetails: true,

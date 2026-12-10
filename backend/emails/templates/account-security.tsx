@@ -1,4 +1,4 @@
-import { EmailMessage } from '../components';
+import { EmailGreeting, EmailLayout, EmailParagraph } from '../components';
 import { formatEmailTime } from '../frame';
 import { i18n, plainText } from '../i18n';
 import { durationText, endingFor } from '../shared-texts';
@@ -42,6 +42,7 @@ interface AccountSecurityStatic {
 }
 
 export const accountSecurityEmail = defineEmailTemplate<AccountSecurityStatic>()({
+  name: 'account-security',
   translate(lng, { name, type, details = {} }) {
     const baseProps = { lng };
     const values = {
@@ -59,20 +60,14 @@ export const accountSecurityEmail = defineEmailTemplate<AccountSecurityStatic>()
       // Details stay escaped: they can carry request-derived text, and the body renders as HTML.
       bodyHtml: i18n.t(`backend:email.account_security.${type}.text`, { ...baseProps, ...values }),
       endingHtml: forAccountHolder ? endingFor(lng, 'secure') : undefined,
-      supportText: i18n.t('backend:email.support_email', { lng }),
     };
   },
-  component({ previewText, headerHtml, hiText, bodyHtml, endingHtml, supportText, frame }) {
+  component({ previewText, headerHtml, hiText, bodyHtml, endingHtml, frame }) {
     return (
-      <EmailMessage
-        frame={frame}
-        previewText={previewText}
-        headerHtml={headerHtml}
-        greeting={hiText}
-        bodyHtml={bodyHtml}
-        endingHtml={endingHtml}
-        supportText={supportText}
-      />
+      <EmailLayout frame={frame} previewText={previewText} headerHtml={headerHtml} endingHtml={endingHtml}>
+        {hiText && <EmailGreeting>{hiText}</EmailGreeting>}
+        <EmailParagraph html={bodyHtml} />
+      </EmailLayout>
     );
   },
   requestDetails: true,

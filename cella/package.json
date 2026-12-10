@@ -1,5 +1,5 @@
 {
-  "name": "cella-tools",
+  "name": "cella-ops",
   "private": true,
   "description": "The app's side of the cella CLI: its config, the infra description and the checks against the engine",
   "type": "module",

@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { env } from '#/env';
 import { mailer, neutralizeBrevoTags } from '#/lib/mailer';
+import { getEmailTemplates } from '#/lib/module';
+import '#/modules.app'; // composition root: registers every module's email templates
 import { digestEmail } from '#/modules/notification/emails/digest-email';
 import { mentionEmail } from '#/modules/notification/emails/mention-email';
 import { describeDigestRow, htmlToExcerpt, renderSectionsHtml } from '#/modules/notification/helpers/render-digest-html';
 import type { SafeHtmlPolicy } from '../../emails/components/safe-html';
-import { emailPreviews } from '../../emails/preview-fixtures';
 import { render } from '../../emails/renderer/render';
 import { memberInviteEmail } from '../../emails/templates/member-invite';
 import { oauthVerificationEmail } from '../../emails/templates/oauth-verification';
@@ -206,14 +207,14 @@ describe('neutralizeBrevoTags', () => {
     const keys = Object.keys(def.preview.recipient);
     const { subject, ...props } = def.translate('en', def.preview.statics);
     const placeholders = Object.fromEntries(keys.map((key) => [key, brevoPlaceholder(key, htmlParams)]));
-    const html = await render(def.component({ ...props, ...placeholders, frame: { lang: 'en' } }));
+    const html = await render(def.component({ ...props, ...placeholders, frame: { lang: 'en', supportText: 'Support' } }));
     const params = [...keys, 'email'];
     expect(neutralizeBrevoTags(html, { params, htmlParams: Object.keys(htmlParams) }, 'html')).toBe(html);
     expect(neutralizeBrevoTags(subject, { params }, 'text')).toBe(subject);
   };
 
   it('leaves every template, rendered as the mailer renders it, unchanged', async () => {
-    for (const def of Object.values(emailPreviews)) await expectUnchanged(def);
+    for (const def of getEmailTemplates().values()) await expectUnchanged(def);
   });
 
   it('keeps |safe only for a declared HTML param', () => {

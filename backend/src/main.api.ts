@@ -4,6 +4,7 @@ import pc from 'picocolors';
 import { type AppServiceConfig, appConfig, isAuthMethodEnabled } from 'shared';
 import { setupGracefulShutdown } from 'shared/service/service-lifecycle';
 import { registerOpenApiDocs, writeOpenApiCache } from '#/core/openapi-registration';
+import { checksAuthoringRules } from '#/core/openapi-validation';
 import { baseDb } from '#/db/db';
 import '#/lib/i18n';
 import process from 'node:process';
@@ -38,6 +39,9 @@ if (appConfig.isLocal) await writeOpenApiCache(openApiDoc);
 const main = async () => {
   const { port, internalPort } = appConfig.services.backend;
   console.info(`${timestamp()} [boot] mode=${appConfig.mode} port=${port}`);
+  if (appConfig.mode === 'development' && !checksAuthoringRules) {
+    console.info(`${timestamp()} [boot] SKIP_AUTHORING_CHECKS is set: answers go unchecked against route authoring rules`);
+  }
 
   try {
     await baseDb.execute(sql`SELECT 1`);

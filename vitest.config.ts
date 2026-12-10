@@ -1,9 +1,6 @@
 import { coverageConfigDefaults, defineConfig } from 'vitest/config';
 
-const coverageReporters =
-  process.env.COVERAGE_REPORTERS === 'summary'
-    ? ['json-summary']
-    : ['text-summary', 'html', 'lcov', 'json-summary'];
+const coverageReporters = process.env.COVERAGE_REPORTERS === 'summary' ? ['json-summary'] : ['text-summary', 'html', 'lcov', 'json-summary'];
 
 // UTC+2 (POSIX inverts the sign): a timestamp parsed without its zone fails in tests, which UTC would hide.
 // Set before the worker pool starts: a worker's `Date` reads the zone from the C library, not its `process.env`.
@@ -13,15 +10,7 @@ export default defineConfig({
   test: {
     passWithNoTests: true,
     // A `project` filter would make vitest match `coverage.include` per project root, where these globs match nothing.
-    projects: [
-      'backend',
-      'shared',
-      'yjs',
-      'cdc',
-      'cella',
-      'frontend',
-      'sdk',
-    ],
+    projects: ['backend', 'shared', 'yjs', 'cdc', 'cella', 'frontend', 'sdk'],
     coverage: {
       provider: 'v8',
       reportsDirectory: '.coverage',

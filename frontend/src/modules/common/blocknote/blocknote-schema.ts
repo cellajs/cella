@@ -22,7 +22,10 @@ const withLanguageFallback = (spec: ReturnType<typeof createCodeBlockSpec>) => {
       ...spec.implementation,
       meta: { ...spec.implementation.meta, highlight },
       render(this: unknown, block: Parameters<Render>[0], editor: Parameters<Render>[1]) {
-        return baseRender.call(this, { ...block, props: { ...block.props, language: supportedLanguage(block.props.language) } }, editor);
+        const rendered = baseRender.call(this, { ...block, props: { ...block.props, language: supportedLanguage(block.props.language) } }, editor);
+        // prosemirror-view 1.43+ cancels each mousedown it sees, and BlockNote passes it those of a selectable block: the select would never open.
+        rendered.dom.querySelector('select')?.addEventListener('mousedown', (event) => event.stopPropagation());
+        return rendered;
       },
     },
   };

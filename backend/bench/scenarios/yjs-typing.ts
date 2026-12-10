@@ -19,16 +19,18 @@ export default defineScenario({
     'yjs.docs_not_persisted',
     'yjs.docs_diverged',
     'yjs.closes',
+    'yjs.close.4001',
     'yjs.connection_errors',
     'yjs.sse_errors',
     'yjs.reconnects',
+    'yjs.token_renewals',
   ],
   histograms: YJS_HISTOGRAMS,
   primary: 'yjs.peer_latency_ms.p95',
   checks: {
     maxErrorShare: 0,
     expect: ['yjs.keystrokes', 'yjs.materializations'],
-    forbid: ['yjs.unsaved_frames', 'yjs.docs_not_persisted', 'yjs.docs_diverged'],
+    forbid: ['yjs.unsaved_frames', 'yjs.docs_not_persisted', 'yjs.docs_diverged', 'yjs.close.4001'],
   },
   async run(ctx) {
     const report = await runYjsTyping(yjsTypingOptions(ctx.short), {
@@ -43,9 +45,11 @@ export default defineScenario({
     ctx.counter('yjs.docs_not_persisted', report.end.docsNotPersisted);
     ctx.counter('yjs.docs_diverged', report.end.docsDiverged);
     ctx.counter('yjs.closes', sumOf(report.counters, 'yjs.close.'));
+    ctx.counter('yjs.close.4001', report.counters['yjs.close.4001'] ?? 0);
     ctx.counter('yjs.connection_errors', sumOf(report.counters, 'yjs.connection_error'));
     ctx.counter('yjs.sse_errors', sumOf(report.counters, 'sse.error'));
     ctx.counter('yjs.reconnects', report.counters['yjs.reconnects'] ?? 0);
+    ctx.counter('yjs.token_renewals', report.counters['yjs.token_renewals'] ?? 0);
     ctx.log(formatYjsTypingReport(report));
     ctx.attach('yjs-typing', report);
   },

@@ -1,7 +1,7 @@
-import { EmailMessage } from '../components';
+import { EmailButton, EmailGreeting, EmailLayout, EmailNote, EmailParagraph } from '../components';
 import { i18n, plainText } from '../i18n';
 import { endingFor, linkExpiresText } from '../shared-texts';
-import { defineEmailTemplate, type EmailRecipient } from '../types';
+import { defineEmailTemplate } from '../types';
 
 interface MagicLinkStatic {
   magicLinkUrl: string;
@@ -14,7 +14,8 @@ interface MagicLinkStatic {
 
 const previewStatics: MagicLinkStatic = { magicLinkUrl: 'https://example.com/magic', name: 'Emily', isNewUser: false, invited: false };
 
-export const magicLinkEmail = defineEmailTemplate<MagicLinkStatic, EmailRecipient & { email: string }>()({
+export const magicLinkEmail = defineEmailTemplate<MagicLinkStatic>()({
+  name: 'magic-link',
   translate(lng, { magicLinkUrl, name, isNewUser, invited }) {
     const keyBase = isNewUser ? 'backend:email.magic_link.signup' : 'backend:email.magic_link';
     return {
@@ -26,23 +27,17 @@ export const magicLinkEmail = defineEmailTemplate<MagicLinkStatic, EmailRecipien
       buttonText: i18n.t(isNewUser ? 'c:sign_up' : 'c:sign_in', { lng }),
       expiresText: linkExpiresText(lng, 'magic'),
       endingHtml: `${endingFor(lng, 'ignore')} ${i18n.t('backend:email.ending.no_forward', { lng })}`,
-      supportText: i18n.t('backend:email.support_email', { lng }),
       magicLinkUrl,
     };
   },
-  component({ previewText, headerHtml, hiText, bodyHtml, buttonText, expiresText, endingHtml, magicLinkUrl, supportText, frame }) {
+  component({ previewText, headerHtml, hiText, bodyHtml, buttonText, expiresText, endingHtml, magicLinkUrl, frame }) {
     return (
-      <EmailMessage
-        frame={frame}
-        previewText={previewText}
-        headerHtml={headerHtml}
-        greeting={hiText}
-        bodyHtml={bodyHtml}
-        action={{ label: buttonText, href: magicLinkUrl }}
-        note={expiresText}
-        endingHtml={endingHtml}
-        supportText={supportText}
-      />
+      <EmailLayout frame={frame} previewText={previewText} headerHtml={headerHtml} endingHtml={endingHtml}>
+        {hiText && <EmailGreeting>{hiText}</EmailGreeting>}
+        <EmailParagraph html={bodyHtml} />
+        <EmailButton href={magicLinkUrl}>{buttonText}</EmailButton>
+        <EmailNote>{expiresText}</EmailNote>
+      </EmailLayout>
     );
   },
   requestDetails: true,

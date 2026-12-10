@@ -23,7 +23,7 @@ interface NodeKeyProps {
   ref?: Ref<HTMLSpanElement>;
 }
 
-const colon = <span className="text-faint-foreground mr-1">:</span>;
+const colon = <span className="text-muted-foreground mr-1">:</span>;
 
 function getValueType(value: unknown): string {
   if (value === null) return 'null';
@@ -299,7 +299,7 @@ function JsonNodeBase({ value, path, keyName, depth, visualDepth }: JsonNodeProp
           // biome-ignore lint/suspicious/noArrayIndexKey: rendering an inline primitive array; items have no stable id.
           <span key={index}>
             <InlinePrimitiveValue value={item} />
-            {index < value.length - 1 && <span className="text-faint-foreground">, </span>}
+            {index < value.length - 1 && <span className="text-muted-foreground">, </span>}
           </span>
         ))}
         <span className={jsonViewerTheme.bracket}>]</span>

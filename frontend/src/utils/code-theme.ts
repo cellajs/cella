@@ -6,12 +6,13 @@ const type = 'var(--code-type)';
 export const codeTheme = {
   name: 'code' as const,
   type: 'light',
-  fg: 'var(--muted-foreground)',
+  fg: 'var(--foreground-soft)',
   bg: 'transparent',
   settings: [
-    { settings: { foreground: 'var(--muted-foreground)', background: 'transparent' } },
-    { scope: ['punctuation', 'keyword.operator'], settings: { foreground: 'var(--faint-foreground)' } },
-    { scope: ['comment', 'punctuation.definition.comment'], settings: { foreground: 'var(--faint-foreground)' } },
+    { settings: { foreground: 'var(--foreground-soft)', background: 'transparent' } },
+    { scope: ['keyword', 'storage'], settings: { foreground: 'var(--foreground)', fontStyle: 'bold' } },
+    { scope: ['punctuation', 'keyword.operator', 'storage.type.function.arrow'], settings: { foreground: 'var(--muted-foreground)', fontStyle: '' } },
+    { scope: ['comment', 'punctuation.definition.comment'], settings: { foreground: 'var(--faint-foreground)', fontStyle: 'italic' } },
     {
       scope: ['string', 'punctuation.definition.string', 'meta.definition.variable', 'markup.heading', 'markup.bold', 'markup.inline.raw'],
       settings: { foreground: 'var(--foreground)' },

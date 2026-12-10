@@ -74,6 +74,8 @@ const envSchema = z
   .object({
     NODB: envFlag('false'),
     DEBUG: envFlag('false'),
+    // A measured development stack, such as a bench's testbed, leaves out the checks of every answer; a test never does.
+    SKIP_AUTHORING_CHECKS: envFlag('false'),
     DATABASE_URL: localDatabase('runtime_role'),
     // Admin role, which skips RLS as the tables' owner (no BYPASSRLS); only migrate, seed and maintenance need it.
     DATABASE_ADMIN_URL: appConfig.isLocal ? localDatabase('postgres') : z.url().optional(),

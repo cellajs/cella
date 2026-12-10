@@ -10,6 +10,7 @@ interface MentionStatic {
 
 /** Instant email for a direct mention, the one activity email on by default: a mention addresses the recipient. */
 export const mentionEmail = defineEmailTemplate<MentionStatic, SubjectEmailRecipient>()({
+  name: 'mention',
   translate(lng, { actorName, channelName }, param = plainParam) {
     return {
       subject: i18n.t('c:email.mention.subject', { lng, actorName, channelName, ...plainText }),
@@ -19,7 +20,6 @@ export const mentionEmail = defineEmailTemplate<MentionStatic, SubjectEmailRecip
       inText: i18n.t('c:email.mention.in', { lng, channelName, ...plainText }),
       buttonText: i18n.t('c:email.mention.button', { lng }),
       unsubscribeText: i18n.t('c:email.unsubscribe_mentions', { lng }),
-      supportText: i18n.t('backend:email.support_email', { lng }),
     };
   },
   component(props) {

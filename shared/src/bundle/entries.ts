@@ -1,12 +1,8 @@
-export type BundleFileVariant = 'original' | 'converted';
-
 export type BundleTextEntry = { path: string; text: string };
 
 export type BundleFileEntry = {
   path: string;
   attachmentId: string;
-  /** Absent reads the original. */
-  variant?: BundleFileVariant;
   /** Absent counts as 0. */
   bytes?: number;
 };
@@ -15,6 +11,9 @@ export type BundleFileEntry = {
 export type BundleEntry = BundleTextEntry | BundleFileEntry;
 
 export const isFileEntry = (entry: BundleEntry): entry is BundleFileEntry => 'attachmentId' in entry;
+
+/** Orders entries by path in code unit order, which is the same on every machine. */
+export const byPath = (a: { path: string }, b: { path: string }): number => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 
 const maxSegmentLength = 120;
 // ext4 and APFS take at most 255 bytes per name
@@ -76,7 +75,7 @@ const capSegment = (name: string) => {
 };
 
 /** `text` without control characters and the bidi controls that show one string as another. */
-export const withoutControls = (text: string): string =>
+const withoutControls = (text: string): string =>
   Array.from(text.replace(bidiControls, ''))
     .filter((char) => !isControl(char.codePointAt(0) ?? 0))
     .join('');

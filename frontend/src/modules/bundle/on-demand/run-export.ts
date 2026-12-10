@@ -93,7 +93,7 @@ async function startVolume(
   const { tenantId, organizationId } = definition.scope;
   const body = {
     volume: number,
-    files: volume.fileEntries.map(({ attachmentId, path, variant = 'original' }) => ({ attachmentId, path, variant })),
+    files: volume.fileEntries.map(({ attachmentId, path }) => ({ attachmentId, path })),
     textCount: volume.textEntries.length,
     textBytes: volume.textEntries.reduce((sum, { text }) => sum + utf8Length(text), 0),
   };

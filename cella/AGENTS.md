@@ -8,7 +8,7 @@ Base config: [shared/config/config.default.ts](../shared/config/config.default.t
 
 ## Before you finish
 
-**Always run `pnpm check` at the repo root after any code change, and only report the work done once it passes clean.** Also run `pnpm generate` if you touched DB schemas, `pnpm test:registry` if you touched `backend/src`, `shared/config` or a migration, and `pnpm --filter cella-tools test` if you touched `cella/infra/`. The deploy engine itself lives in [cella-cli](https://github.com/cellajs/cella-cli/tree/main/src/infra), with its tests. If `pnpm check` fails, fix it or say so explicitly.
+**Always run `pnpm check` at the repo root after any code change, and only report the work done once it passes clean.** Also run `pnpm generate` if you touched DB schemas, `pnpm test:registry` if you touched `backend/src`, `shared/config` or a migration, and `pnpm --filter ./cella test` if you touched `cella/infra/`. The deploy engine itself lives in [cella-cli](https://github.com/cellajs/cella-cli/tree/main/src/infra), with its tests. If `pnpm check` fails, fix it or say so explicitly.
 
 ## Routing
 

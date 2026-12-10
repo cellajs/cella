@@ -11616,8 +11616,7 @@
                 "files": [
                   {
                     "attachmentId": "a9794890-55d0-466a-a652-08c159776b7b",
-                    "path": "files/report.pdf",
-                    "variant": "original"
+                    "path": "files/report.pdf"
                   }
                 ],
                 "textCount": 2,
@@ -11643,11 +11642,6 @@
                         "path": {
                           "type": "string",
                           "maxLength": 1024
-                        },
-                        "variant": {
-                          "type": "string",
-                          "enum": ["original", "converted"],
-                          "default": "original"
                         }
                       },
                       "required": ["attachmentId", "path"]

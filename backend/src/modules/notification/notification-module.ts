@@ -1,4 +1,7 @@
 import { defineBackendModule } from '#/lib/module';
+import { commentEmail } from '#/modules/notification/emails/comment-email';
+import { digestEmail } from '#/modules/notification/emails/digest-email';
+import { mentionEmail } from '#/modules/notification/emails/mention-email';
 import { notificationHandlers } from '#/modules/notification/notification-handlers';
 import { runDigest } from '#/modules/notification/operations/run-digest';
 
@@ -19,4 +22,5 @@ defineBackendModule({
     { type: 'notification.created', audiences: ['user'] },
     { type: 'notification.read', audiences: ['user'] },
   ],
+  emails: [mentionEmail, commentEmail, digestEmail],
 });

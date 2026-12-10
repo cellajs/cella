@@ -1,6 +1,5 @@
 import type { z } from '@hono/zod-openapi';
 import { appConfig } from 'shared';
-import { liveBundlesPerCreator } from 'shared/bundle/limits';
 import type { OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { buildStx } from '#/core/stx';
@@ -21,6 +20,9 @@ import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 
 type CreateBundleInput = z.infer<typeof bundleCreateBodyStxSchema>;
+
+/** Live bundles one person holds at once: the tenant's quota is shared, and one person must not fill it. */
+export const liveBundlesPerCreator = 10;
 
 /**
  * Creates a pending bundle of `volumeCount` pending volumes.

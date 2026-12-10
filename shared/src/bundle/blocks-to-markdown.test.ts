@@ -151,7 +151,7 @@ const rows: [string, DescriptionBlock[], string][] = [
 
 describe('blocksToMarkdown', () => {
   it.each(rows)('%s', (_name, blocks, expected) => {
-    expect(blocksToMarkdown(blocks, { resolveFile })).toBe(expected);
+    expect(blocksToMarkdown(blocks, resolveFile)).toBe(expected);
   });
 });
 
@@ -175,7 +175,7 @@ describe('blocksToMarkdown of a hostile document', () => {
     ['&#106;avascript:alert(1)', '[click](%26#106;avascript:alert%281%29)'],
     ['javascript\\:alert(1)', '[click](javascript%5C:alert%281%29)'],
   ])('links %j as %j', (href, expected) => {
-    expect(blocksToMarkdown(link(href))).toBe(expected);
+    expect(blocksToMarkdown(link(href), resolveFile)).toBe(expected);
   });
 
   const tableOf = (cell: Inline[]): DescriptionBlock[] => [
@@ -186,12 +186,12 @@ describe('blocksToMarkdown of a hostile document', () => {
     ['raw HTML', '\\|<img src=x onerror=alert(1)>', '`\\\\\\|<img src=x onerror=alert(1)>`'],
     ['a javascript: link', 'a\\|[x](javascript:alert(1))', '`a\\\\\\|[x](javascript:alert(1))`'],
   ])('keeps code that spells %s after a backslash and a pipe inside its table cell', (_name, code, expected) => {
-    expect(blocksToMarkdown(tableOf([t(code, { code: true })]))).toBe(`| h |\n| --- |\n| ${expected} |`);
+    expect(blocksToMarkdown(tableOf([t(code, { code: true })]), resolveFile)).toBe(`| h |\n| --- |\n| ${expected} |`);
   });
 
   it('keeps a code language to one word, so the fence holds', () => {
-    expect(blocksToMarkdown([block('codeBlock', [t('x')], { language: 'js\n<script>alert(1)</script>' })])).toBe('```js\nx\n```');
-    expect(blocksToMarkdown([block('codeBlock', [t('x')], { language: 'a`b' })])).toBe('```a\nx\n```');
+    expect(blocksToMarkdown([block('codeBlock', [t('x')], { language: 'js\n<script>alert(1)</script>' })], resolveFile)).toBe('```js\nx\n```');
+    expect(blocksToMarkdown([block('codeBlock', [t('x')], { language: 'a`b' })], resolveFile)).toBe('```a\nx\n```');
   });
 
   const deep = (levels: number): DescriptionBlock[] => {
@@ -215,6 +215,6 @@ describe('blocksToMarkdown of a hostile document', () => {
     ['table content that is null', [{ type: 'table', content: null }]],
     ['20,000 levels of children', deep(20_000)],
   ])('writes %s without failing', (_name, blocks) => {
-    expect(() => blocksToMarkdown(blocks as DescriptionBlock[])).not.toThrow();
+    expect(() => blocksToMarkdown(blocks as DescriptionBlock[], resolveFile)).not.toThrow();
   });
 });

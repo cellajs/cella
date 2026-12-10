@@ -1,6 +1,5 @@
-import { EmailLayout, EmailText, SafeHtml } from '../../../../emails/components';
+import { EmailGreeting, EmailLayout, EmailText, SafeHtml } from '../../../../emails/components';
 import { i18n, plainText } from '../../../../emails/i18n';
-import { greetingStyle } from '../../../../emails/styles';
 import { defineEmailTemplate, type EmailRecipient, plainParam } from '../../../../emails/types';
 
 interface DigestStatic {
@@ -12,6 +11,7 @@ type DigestRecipient = EmailRecipient & { name: string; sectionsHtml: string; un
 
 /** The daily or weekly digest: a recipient's unread notifications in sections per channel. */
 export const digestEmail = defineEmailTemplate<DigestStatic, DigestRecipient>()({
+  name: 'digest',
   translate(lng, { daily }, param = plainParam) {
     const key = daily ? 'daily' : 'weekly';
     return {
@@ -21,10 +21,9 @@ export const digestEmail = defineEmailTemplate<DigestStatic, DigestRecipient>()(
       hiText: i18n.t('backend:email.hi', { lng, name: param('name'), ...plainText }),
       introText: i18n.t('c:email.digest.intro', { lng }),
       unsubscribeText: i18n.t('c:email.unsubscribe_digest', { lng }),
-      supportText: i18n.t('backend:email.support_email', { lng }),
     };
   },
-  component({ previewText, headerHtml, hiText, introText, unsubscribeText, supportText, sectionsHtml, unsubscribeLink, frame }) {
+  component({ previewText, headerHtml, hiText, introText, unsubscribeText, sectionsHtml, unsubscribeLink, frame }) {
     return (
       <EmailLayout
         frame={frame}
@@ -32,9 +31,8 @@ export const digestEmail = defineEmailTemplate<DigestStatic, DigestRecipient>()(
         headerHtml={headerHtml}
         wide
         unsubscribe={{ label: unsubscribeText, href: unsubscribeLink }}
-        supportText={supportText}
       >
-        <EmailText style={greetingStyle}>{hiText}</EmailText>
+        <EmailGreeting>{hiText}</EmailGreeting>
         <EmailText>{introText}</EmailText>
         <SafeHtml html={sectionsHtml} policy="richText" as="div" />
       </EmailLayout>

@@ -4657,7 +4657,6 @@ export type StartBundleVolumeData = {
     files: Array<{
       attachmentId: string;
       path: string;
-      variant?: 'original' | 'converted';
     }>;
     textCount: number;
     textBytes: number;

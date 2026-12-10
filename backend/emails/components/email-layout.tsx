@@ -1,6 +1,6 @@
 import { appConfig } from 'shared';
 import type { EmailFrame } from '../frame';
-import { avatarRowStyle, headStyles, smallTextStyle } from '../styles';
+import { headStyles, smallTextStyle } from '../styles';
 import { EmailAvatar } from './email-avatar';
 import { EmailBody } from './email-body';
 import { EmailFooter } from './email-footer';
@@ -24,7 +24,6 @@ export interface EmailLayoutProps {
   headChildren?: React.ReactNode;
   /** Rendered as the last line of the body panel. */
   unsubscribe?: { label: string; href: string };
-  supportText: string;
   /** Translated HTML under the body's divider, after any request details. */
   endingHtml?: string;
   frame: EmailFrame;
@@ -39,7 +38,6 @@ export const EmailLayout = ({
   wide,
   headChildren,
   unsubscribe,
-  supportText,
   endingHtml,
   frame,
   children,
@@ -47,7 +45,6 @@ export const EmailLayout = ({
   <Html lang={frame.lang}>
     <Head>
       <meta name="color-scheme" content="light" />
-      <meta name="supported-color-schemes" content="light" />
       <style>{headStyles}</style>
       {headChildren}
     </Head>
@@ -55,7 +52,7 @@ export const EmailLayout = ({
       <Preview>{previewText}</Preview>
       <Container style={{ maxWidth: wide ? '40rem' : '30rem', width: '100%', margin: '0 auto' }}>
         {avatarName && (
-          <Row style={avatarRowStyle}>
+          <Row style={{ margin: '1.5rem 0 1rem' }}>
             <Column align="center">
               <EmailAvatar name={avatarName} />
             </Column>
@@ -83,7 +80,7 @@ export const EmailLayout = ({
           )}
         </EmailBody>
         <EmailLogo />
-        <EmailFooter supportText={supportText} sentTo={frame.sentTo} postalAddress={frame.postalAddress} />
+        <EmailFooter supportText={frame.supportText} sentTo={frame.sentTo} postalAddress={frame.postalAddress} />
       </Container>
     </Body>
   </Html>

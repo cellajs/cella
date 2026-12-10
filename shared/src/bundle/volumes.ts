@@ -1,5 +1,5 @@
-import { type BundleEntry, type BundleFileEntry, type BundleTextEntry, bundlePathKey, isFileEntry, utf8Length } from './entries.ts';
-import { type BundleLimits, bundleLimits } from './limits.ts';
+import { type BundleEntry, type BundleFileEntry, type BundleTextEntry, bundlePathKey, byPath, isFileEntry, utf8Length } from './entries.ts';
+import type { BundleLimits } from './limits.ts';
 
 /** One zip of a bundle, its entries in path order. */
 export interface BundleVolume {
@@ -17,8 +17,6 @@ export type VolumePlan = { volumes: BundleVolume[] } | { refusal: VolumeRefusal;
 type Sized = { entry: BundleEntry; bytes: number };
 
 type Tally = { files: number; texts: number; textBytes: number; bytes: number };
-
-const byPath = (a: Sized, b: Sized) => (a.entry.path < b.entry.path ? -1 : a.entry.path > b.entry.path ? 1 : 0);
 
 const topFolder = (path: string) => {
   const slash = path.indexOf('/');
@@ -39,16 +37,12 @@ const tallyOf = (items: readonly Sized[], start: Tally = { files: 0, texts: 0, t
 };
 
 /** Splits entries into volumes: root text and `firstVolume` in volume 1, each top-level folder whole where it fits. */
-export function planVolumes(
-  entries: readonly BundleEntry[],
-  limits: BundleLimits = bundleLimits,
-  firstVolume: readonly BundleTextEntry[] = [],
-): VolumePlan {
+export function planVolumes(entries: readonly BundleEntry[], limits: BundleLimits, firstVolume: readonly BundleTextEntry[]): VolumePlan {
   const pinned = new Set<BundleEntry>(firstVolume);
   // In path order first: the same entries give the same plan, and the same refusal, in any order
   const sized = [...entries, ...firstVolume]
     .map((entry): Sized => ({ entry, bytes: isFileEntry(entry) ? (entry.bytes ?? 0) : utf8Length(entry.text) }))
-    .sort(byPath);
+    .sort((a, b) => byPath(a.entry, b.entry));
 
   const invalid = sized.find(({ bytes }) => !Number.isSafeInteger(bytes) || bytes < 0);
   if (invalid) return { refusal: 'invalid_size', path: invalid.entry.path };
@@ -117,10 +111,9 @@ export function planVolumes(
   }
 
   if (volumes.length > limits.volumesPerBundle) return { refusal: 'too_many_volumes' };
-  const pathOrder = (a: BundleEntry, b: BundleEntry) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
   for (const volume of volumes) {
-    volume.textEntries.sort(pathOrder);
-    volume.fileEntries.sort(pathOrder);
+    volume.textEntries.sort(byPath);
+    volume.fileEntries.sort(byPath);
   }
   return { volumes };
 }

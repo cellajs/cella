@@ -1,8 +1,9 @@
 import type { z } from '@hono/zod-openapi';
+import { appConfig } from 'shared';
 import { bundlePathKey, isSafeBundlePath, safeFileName } from 'shared/bundle/entries';
-import { bundleLimits, bundleStartWindowMs } from 'shared/bundle/limits';
+import { bundleLimits } from 'shared/bundle/limits';
 import { bundleReservedPaths } from 'shared/bundle/manifest';
-import { isSignableFile, variantKeyOf } from 'shared/storage-key';
+import { isSignableFile } from 'shared/storage-key';
 import type { ActorContext, DbContext, OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { preconditionWhere, requireNoWriteBetween } from '#/core/preconditions';
@@ -28,6 +29,9 @@ import { log } from '#/utils/logger';
 
 type StartVolumeInput = z.infer<typeof bundleStartVolumeBodySchema>;
 
+/** Window from a bundle's create for its volumes to start: half of `unfinishedBundleDays`, which leaves each zip the other half to finish. */
+const bundleStartWindowMs = (appConfig.retention.unfinishedBundleDays * 24 * 60 * 60 * 1000) / 2;
+
 /** Paths the browser writes into volume 1 itself, which no file may take. */
 const reservedPathKeys = new Set(bundleReservedPaths.map(bundlePathKey));
 
@@ -35,15 +39,14 @@ const reservedPathKeys = new Set(bundleReservedPaths.map(bundlePathKey));
 const requireSafeFiles = (files: StartVolumeInput['files']) => {
   const paths = new Set<string>();
   const named = new Set<string>();
-  for (const { attachmentId, variant, path } of files) {
+  for (const { attachmentId, path } of files) {
     if (!isSafeBundlePath(path)) throw bundleRequestRefused('unsafe_path');
     const key = bundlePathKey(path);
-    const file = `${attachmentId}:${variant}`;
     if (reservedPathKeys.has(key)) throw bundleRequestRefused('reserved_path');
     if (paths.has(key)) throw bundleRequestRefused('duplicate_path');
-    if (named.has(file)) throw bundleRequestRefused('duplicate_file');
+    if (named.has(attachmentId)) throw bundleRequestRefused('duplicate_file');
     paths.add(key);
-    named.add(file);
+    named.add(attachmentId);
   }
 };
 
@@ -117,10 +120,10 @@ async function claimVolume(ctx: OrgContext, bundleId: string, { volume, files, t
     });
     // A readable file no signed URL reaches is left out and counted: the caller could read its row anyway.
     const resolved = readFiles
-      .filter(({ file, attachment }) => isSignableFile(attachment, file.variant))
+      .filter(({ attachment }) => isSignableFile(attachment, 'original'))
       .map(({ file, attachment }) => ({
         path: file.path,
-        key: variantKeyOf(attachment.keys, file.variant),
+        key: attachment.keys.original,
         bucketName: attachment.bucketName,
         size: attachment.size,
       }));

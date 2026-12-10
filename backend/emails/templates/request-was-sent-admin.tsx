@@ -1,6 +1,6 @@
 import { appConfig } from 'shared';
 import type { DeliveryNoteStatic } from '../chat-text';
-import { EmailLayout, EmailText, SafeHtml } from '../components';
+import { EmailLayout, EmailParagraph, EmailText } from '../components';
 import { requestOrigin } from '../frame';
 import { i18n, plainText } from '../i18n';
 import { escapeString } from '../renderer/escape-string';
@@ -15,6 +15,7 @@ interface RequestReceivedStatic extends DeliveryNoteStatic {
 
 /** Notifies the team of a waitlist signup, info request or contact form submission. */
 export const requestReceivedEmail = defineEmailTemplate<RequestReceivedStatic>()({
+  name: 'request-was-sent-admin',
   translate(lng, { kind, email, message, deliveryNote }) {
     const subject = i18n.t(`backend:email.received_request.${kind}`, { lng, ...plainText });
     return {
@@ -23,19 +24,14 @@ export const requestReceivedEmail = defineEmailTemplate<RequestReceivedStatic>()
       headerHtml: i18n.t(`backend:email.received_request.${kind}`, { lng }),
       email,
       message,
-      supportText: i18n.t('backend:email.support_email', { lng }),
       endingHtml: deliveryNote,
     };
   },
-  component({ previewText, headerHtml, email, message, supportText, endingHtml, frame }) {
+  component({ previewText, headerHtml, email, message, endingHtml, frame }) {
     return (
-      <EmailLayout frame={frame} previewText={previewText} headerHtml={headerHtml} supportText={supportText} endingHtml={endingHtml}>
+      <EmailLayout frame={frame} previewText={previewText} headerHtml={headerHtml} endingHtml={endingHtml}>
         <EmailText>Email: {email}</EmailText>
-        {message && (
-          <EmailText>
-            <SafeHtml html={message.split(/\r?\n/).map(escapeString).join('<br>')} policy="inline" />
-          </EmailText>
-        )}
+        {message && <EmailParagraph html={message.split(/\r?\n/).map(escapeString).join('<br>')} />}
       </EmailLayout>
     );
   },
