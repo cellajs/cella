@@ -22,6 +22,8 @@ export const openImageUpload = ({ templateId, organizationId, title, onUploaded,
   uploader.getState().create({
     organizationId,
     plugins: ['webcam', 'image-editor', 'url'],
+    // One picture, cropped and uploaded in one step
+    restrictions: { maxNumberOfFiles: 1, allowedFileTypes: ['image/*'] },
     templateId,
     onComplete(results) {
       const key = results[resultStep][0].url;

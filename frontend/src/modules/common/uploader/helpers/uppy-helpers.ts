@@ -1,8 +1,8 @@
 import { onlineManager } from '@tanstack/react-query';
-import Audio from '@uppy/audio';
 import { type Body, type Meta, Uppy } from '@uppy/core';
 import ImageEditor, { type ImageEditorOptions } from '@uppy/image-editor';
 import ScreenCapture from '@uppy/screen-capture';
+import ThumbnailGenerator from '@uppy/thumbnail-generator';
 import Transloadit, { type AssemblyResponse, COMPANION_ALLOWED_HOSTS, COMPANION_URL } from '@uppy/transloadit';
 import Url from '@uppy/url';
 import Webcam, { type WebcamOptions } from '@uppy/webcam';
@@ -74,6 +74,9 @@ export const createUppy = async (uppyOptions: CustomUppyOptions, tokenQuery: Upl
     },
   });
 
+  // The rows show it, and the offline path stores it as the file's address
+  uppy.use(ThumbnailGenerator, { thumbnailWidth: 80, waitForThumbnailsBeforeUpload: false });
+
   uppy.on('upload', async (_uploadId, uploadFiles) => {
     // With cloud upload, localStatus is 'pending': offline the files wait for the connection
     if (!hasCloudUpload || !onlineManager.isOnline()) {
@@ -85,7 +88,8 @@ export const createUppy = async (uppyOptions: CustomUppyOptions, tokenQuery: Upl
 
     // Stored as `uploading` for a retry on failure: the upload service would upload a `pending` blob a second time
     const { organizationId, templateId } = tokenQuery;
-    if (organizationId) await storeUploadBlobs(uploadFiles, organizationId, templateId, 'uploading');
+    const localFiles = uploadFiles.filter((file) => !file.isRemote);
+    if (organizationId) await storeUploadBlobs(localFiles, organizationId, templateId, 'uploading');
   });
 
   if (hasCloudUpload) {
@@ -227,6 +231,7 @@ const baseCropperOptions = {
   zoomable: false,
   zoomOnTouch: false,
   zoomOnWheel: false,
+  background: false,
 };
 
 const baseActions = {
@@ -256,7 +261,14 @@ export const registerUppyPlugins = (uppy: CustomUppy, plugins: Plugins, template
     uppy.use(Webcam, webcamOptions);
   }
   if (plugins.includes('image-editor')) uppy.use(ImageEditor, getImageEditorOptions(templateId));
-  if (plugins.includes('audio')) uppy.use(Audio);
   if (plugins.includes('url')) uppy.use(Url, { companionUrl: COMPANION_URL, companionAllowedHosts: COMPANION_ALLOWED_HOSTS });
   if (plugins.includes('screen-capture')) uppy.use(ScreenCapture, { preferredVideoMimeType: webmVideo });
+};
+
+/** Adds the file a link points to, which Companion fetches; the Url plugin's own form calls the same method. */
+export const addLinkFile = (uppy: CustomUppy, link: string) => {
+  const plugin = uppy.getPlugin('Url');
+  if (!plugin) throw new Error('Url plugin is not registered');
+  // biome-ignore lint/complexity/useLiteralKeys: `addFile` is private in the plugin's types
+  return plugin['addFile'](link);
 };

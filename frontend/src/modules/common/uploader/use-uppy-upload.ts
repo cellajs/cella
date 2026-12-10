@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { createUppy, registerUppyPlugins } from '~/modules/common/uploader/helpers/uppy-helpers';
-import { type CustomUppy, type CustomUppyOptions, uploadResultsOf } from '~/modules/common/uploader/types';
+import { type CustomUppy, type CustomUppyOptions, type Plugins, uploadResultsOf } from '~/modules/common/uploader/types';
 import { uploader, useUploader } from '~/modules/common/uploader/use-uploader';
 
 const defaultRestrictions = appConfig.uppy.defaultRestrictions;
@@ -13,7 +13,7 @@ export function useUppyUpload() {
   const { t } = useTranslation();
   const uploadData = useUploader((state) => state.uploadData);
 
-  const [uppy, setUppy] = useState<CustomUppy | null>(null);
+  const [upload, setUpload] = useState<{ uppy: CustomUppy; plugins: Plugins } | null>(null);
 
   useEffect(() => {
     if (!uploadData) return;
@@ -56,7 +56,7 @@ export function useUppyUpload() {
           localUppy.destroy();
           return;
         }
-        setUppy(localUppy);
+        setUpload({ uppy: localUppy, plugins: sourcePlugins });
       } catch (error) {
         console.error('Failed to initialize upload:', error);
         if (!isMounted) return;
@@ -69,10 +69,10 @@ export function useUppyUpload() {
 
     return () => {
       isMounted = false;
-      setUppy(null);
+      setUpload(null);
       if (localUppy) localUppy.destroy();
     };
   }, [uploadData]);
 
-  return { uppy, uploadData };
+  return { upload, uploadData };
 }
