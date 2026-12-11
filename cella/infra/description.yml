@@ -182,6 +182,15 @@ runtimeSecrets:
     description: "Headers every OTLP export sends, as `name=value` pairs joined by commas: the destination's key"
     services: [backend, cdc, yjs, jobs]
     group: Telemetry export
+  # The jobs service alone posts the app's counts; the singleVM host carries its values.
+  APP_COUNTS_URL:
+    description: "Address the jobs service posts the app's counts to every 15 minutes, with APP_COUNTS_KEY; unset, nothing is posted"
+    services: [jobs]
+    group: App counts
+  APP_COUNTS_KEY:
+    description: "Bearer token of the counts' post: the destination's key"
+    services: [jobs]
+    group: App counts
   GITHUB_CLIENT_ID: { description: GitHub OAuth client ID, services: [backend, mcp], group: GitHub sign-in }
   GITHUB_CLIENT_SECRET: { description: GitHub OAuth client secret, services: [backend, mcp], group: GitHub sign-in }
   GOOGLE_CLIENT_ID: { description: Google OAuth client ID, services: [backend], group: Google sign-in }

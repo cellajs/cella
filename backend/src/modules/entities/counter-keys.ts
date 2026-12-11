@@ -6,8 +6,12 @@ export const entityCountHomePrefix = 'e:c:h:';
 export const frontierPrefix = 'e:f:';
 /** A signal's version on the organization's row, `s:{signal type}`: it only rises, and a recount leaves it alone. */
 export const signalVersionPrefix = 's:';
+/** The members of a channel at a role: `m:c:{role}`. Two keys are no role: `m:c:total` and `m:c:pending`, the open invitations. */
+export const memberCountPrefix = 'm:c:';
+/** The members of a channel at any role. */
+export const memberTotalKey = `${memberCountPrefix}total`;
 
-const plainCountPrefixes = [entityCountPrefix, 'm:c:'];
+const plainCountPrefixes = [entityCountPrefix, memberCountPrefix];
 /** Last insert and update timestamps of a type's rows homed at the channel: `e:li:h:{type}`, `e:lu:h:{type}`. */
 const stampPrefixes = ['e:li:', 'e:lu:'];
 const maxMergePrefixes = [...stampPrefixes, frontierPrefix];
