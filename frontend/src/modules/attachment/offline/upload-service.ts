@@ -7,7 +7,7 @@ import Transloadit, { type AssemblyResponse } from '@uppy/transloadit';
 import { getUploadToken, linkAttachmentKeys } from 'sdk';
 import { appConfig } from 'shared';
 import { transloaditService } from 'shared/transloadit-config';
-import { ApiError } from '~/lib/api';
+import { ApiError, isUpdateRequired } from '~/lib/api';
 import { reportCriticalError } from '~/lib/tracing';
 import { uploadedFileKeys } from '~/modules/attachment/helpers/parse-uploaded';
 import { type AttachmentBlob, attachmentsDb } from '~/modules/attachment/offline/attachments-db';
@@ -176,6 +176,9 @@ class AttachmentUploadService {
       const status = error instanceof ApiError ? error.status : null;
       // The row already holds a stored file, which other devices can fetch.
       if (status === 409) return attachmentStorage.markKeysLinked(blob.id);
+
+      // The API of another release cannot read this link: the page's next release sends it, and the wait spends no attempt.
+      if (isUpdateRequired(error)) return;
 
       // A 404 can be a create still queued offline; any other 4xx is permanent.
       const isPermanent = status !== null && status !== 404 && status < 500;

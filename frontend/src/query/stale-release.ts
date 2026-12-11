@@ -11,8 +11,13 @@ export function markReleaseStale(): void {
   void checkForUpdate();
 }
 
-/** Whether a newer release runs beside this one, which must stop persisting. */
+/** Whether a newer release runs beside this one, which then writes none of the stored queries. */
 export const isReleaseStale = (): boolean => staleRelease;
+
+/** An answer from an API on another release looks for this page's update; an answer that names no release says nothing. */
+export function noteApiRelease(release: string | null): void {
+  if (release && release !== __APP_VERSION__) void checkForUpdate();
+}
 
 /** Test-only: clears the sticky stale flag between tests. */
 export function resetReleaseStale(): void {

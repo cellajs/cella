@@ -177,6 +177,25 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     expect((await storedQuery(['me']))?.state.data).toEqual({ name: 'user' });
   });
 
+  // An edit queued after a newer release wrote the cache survives a close of this tab.
+  it('keeps saving its queue, and nothing else, once a newer release wrote the cache', async () => {
+    const client = await reload();
+    client.setQueryData(['me'], { name: 'user' });
+    await save();
+    const db = getLocalUserDb()!;
+    await db.meta.put({ ...(await db.meta.get('rq'))!, clientCacheVersion: appConfig.clientCacheVersion + 1 });
+
+    queueWrite(client, [productType, 'update'], { id: 'p1', ops: { name: 'offline edit' } });
+    client.setQueryData(productKey('org-1'), [{ id: 'p1', name: 'offline edit' }]);
+    await save();
+
+    const [record] = await tabRecords();
+    expect(record.key).toBe(`rq:mut:${thisTabId()}`);
+    expect(record.mutations?.map(({ state }) => state.variables)).toEqual([{ id: 'p1', ops: { name: 'offline edit' } }]);
+    expect((await db.meta.get('rq'))?.clientCacheVersion).toBe(appConfig.clientCacheVersion + 1);
+    expect(await storedQuery(productKey('org-1'))).toBeUndefined();
+  });
+
   it('stores a query that is no product list as a record of its own, and restores it from there', async () => {
     const client = await reload();
     client.setQueryData(['me'], { name: 'user' });

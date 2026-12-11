@@ -5,6 +5,7 @@ import type { Attachment } from 'sdk';
 import { attachmentCreateOptions, attachmentDeleteOptions, prepareAttachmentDelete } from '~/modules/attachment/query';
 import type { AttachmentPlacement } from '~/modules/attachment/types';
 import { queryClient } from '~/query/query-client';
+import { untilHeldForUpdate } from '~/query/writes/mutation-retry';
 import { createStxForCreate } from '~/query/writes/stx';
 
 /** Uses the upload table's queued create to keep a block's id pointing at a row. */
@@ -31,7 +32,9 @@ export function persistAttachments(
   // The mutation's onError already reports a failed create.
   created.catch(() => {});
   // Offline, the create stays paused until its replay: the caller waits only until the create is queued.
-  return onlineManager.isOnline() ? created : Promise.resolve();
+  if (!onlineManager.isOnline()) return Promise.resolve();
+  // A create that waits for this page's update replays after the reload, as a paused one does.
+  return Promise.race([created, untilHeldForUpdate(queryClient, mutation)]);
 }
 
 /** Deletes the rows no document took, through the queued delete. */

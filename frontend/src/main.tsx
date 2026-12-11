@@ -16,7 +16,6 @@ import '~/modules'; // Composition root: registers every frontend module before 
 import { client } from 'sdk/client.gen';
 import { appConfig } from 'shared';
 import { pageOrganizationHeader } from 'shared/page-organization';
-import { ApiError } from '~/lib/api';
 import { createClientConfig } from '~/lib/api-client';
 import { isEmbedded } from '~/lib/embedded-context';
 import { memoryBoot } from '~/lib/memory-boot';
@@ -27,7 +26,7 @@ import { ToasterProvider } from '~/modules/common/toaster/toaster-provider';
 import { getPageOrganizationId } from '~/query/lists/org-tenant-ids';
 import { MemoryQueryProvider } from '~/query/memory-query-provider';
 import { PersistedQueryProvider } from '~/query/persisted-query-provider';
-import { checkForUpdate, reloadOntoWaitingWorker } from '~/utils/app-update';
+import { reloadOntoWaitingWorker } from '~/utils/app-update';
 import { canonicalOriginUrl, leaveForCanonicalOrigin } from '~/utils/canonical-origin';
 import { initFaviconBadge } from '~/utils/init-favicon-badge';
 import { initInputModality } from '~/utils/input-modality';
@@ -44,8 +43,6 @@ client.interceptors.request.use((request) => {
 // An error after an ok response is the SDK's response check refusing the body; a TypeError is a failed body read.
 client.interceptors.error.use((error, response, request) => {
   if (response?.ok && !(error instanceof TypeError)) reportRejectedResponse(error, request ? new URL(request.url).pathname : '', response.status);
-  // A refused body or a 5xx can mean a newer release is out; a 5xx is an `ApiError` here, without a response.
-  if (response?.ok || (error instanceof ApiError && error.status >= 500)) void checkForUpdate();
   return error;
 });
 

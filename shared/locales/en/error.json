@@ -381,6 +381,8 @@
   "unsupported_oauth.text": "This sign-in provider is not supported. Use another method.",
   "untrusted_media_url": "Media linked from other sites is not shown and will be rejected on save. Upload it instead.",
   "untrusted_media_url_dropped": "Media linked from other sites is not shown and is saved without its address: upload the file instead.",
+  "update_required": "Update needed",
+  "update_required.text": "This page and the server run different versions. Reload the page and try again.",
   "update_resource": "{{resource}} could not be updated",
   "user_mismatch": "Signed in as someone else",
   "user_mismatch.text": "This link is for another account. Sign out, then open it again.",

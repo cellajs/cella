@@ -158,7 +158,7 @@ function handleBroadcastMessage(event: MessageEvent<BroadcastMessage>): void {
   if (message.type === 'tab-announcement') {
     const { cacheVersion } = message;
     if (cacheVersion > appConfig.clientCacheVersion) {
-      // A newer release runs in another tab: stop persisting and look for its update (stale-release).
+      // A newer release runs in another tab: save the queue alone and look for its update (stale-release).
       markReleaseStale();
     } else if (cacheVersion < appConfig.clientCacheVersion) {
       // An older tab announced itself after this tab booted: announce again so the older tab learns.

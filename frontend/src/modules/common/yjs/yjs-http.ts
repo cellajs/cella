@@ -1,7 +1,7 @@
 // review status:unreviewed
 
 import * as Y from 'yjs';
-import { ApiError } from '~/lib/api';
+import { ApiError, isUpdateRequired } from '~/lib/api';
 import { pullYjsDiff, pushYjsDiff } from '~/modules/common/yjs/query';
 import { applyRemoteUpdate, handshakeProof, type YjsConnection } from '~/modules/common/yjs/yjs-connections';
 import type { UnsaveableReason } from '~/query/local-user-db';
@@ -51,6 +51,8 @@ function classify(error: unknown): Failure {
   if (!(error instanceof ApiError)) return { kind: 'retry' };
   if (error.status === 403) return { kind: 'end', reason: 'denied' };
   if (error.status === 404) return { kind: 'end', reason: 'deleted' };
+  // The API of another release cannot read this request: the edits wait for the page's update.
+  if (isUpdateRequired(error)) return { kind: 'retry' };
   if (error.status === 400 || error.status === 413) return { kind: 'end', reason: 'refused' };
   if (error.status === 409) {
     const generation = error.generation;

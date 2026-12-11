@@ -7,16 +7,19 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import { useOnlineManager } from '~/hooks/use-online-manager';
+import { isUpdateRequired } from '~/lib/api';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { queryClient } from '~/query/query-client';
 import { getRouter } from '~/routes/-router-instance';
-import { checkForUpdate, readWaitingRelease, reloadApp, takeOverSearchParam, type WaitingRelease } from '~/utils/app-update';
+import { checkForUpdate, readWaitingRelease, registersWorker, reloadApp, takeOverSearchParam, type WaitingRelease } from '~/utils/app-update';
 import { dateShort } from '~/utils/date-short';
 import { blockIdleTakeover, watchForIdleTakeover } from '~/utils/idle-takeover';
 
-/** A paused write whose key has mutation defaults: it is stored and a reload restores it with its `mutationFn`. */
+/** A paused write, or one held for this update, whose key has mutation defaults: it is stored and a reload restores it with its `mutationFn`. */
 const replaysAfterReload: NonNullable<MutationFilters['predicate']> = ({ state, options }) =>
-  state.isPaused && !!options.mutationKey && !!queryClient.getMutationDefaults(options.mutationKey).mutationFn;
+  (state.isPaused || isUpdateRequired(state.failureReason)) &&
+  !!options.mutationKey &&
+  !!queryClient.getMutationDefaults(options.mutationKey).mutationFn;
 
 const swUpdateInterval = 15 * 60 * 1000;
 const reloadToastId = 'reload-prompt';
@@ -43,10 +46,11 @@ export function ReloadPrompt() {
   const waiting = !!update;
   const isOnline = useOnlineManager();
   const isWriting = useIsMutating({ predicate: (mutation) => !replaysAfterReload(mutation) }) > 0;
+  const isHeld = useIsMutating({ predicate: ({ state }) => isUpdateRequired(state.failureReason) }) > 0;
 
   useEffect(() => {
     // The dev server serves no worker; main.tsx unregisters leftovers.
-    if (!appConfig.has.pwa || import.meta.env.DEV) return;
+    if (!registersWorker()) return;
     const cleanups: (() => void)[] = [];
     let cancelled = false;
 
@@ -99,7 +103,9 @@ export function ReloadPrompt() {
     }
 
     const { release } = update;
-    const message = release ? (
+    const message = isHeld ? (
+      t('c:refresh_pwa_app.required')
+    ) : release ? (
       <Trans
         t={t}
         i18nKey="c:refresh_pwa_app.available_since"
@@ -137,7 +143,7 @@ export function ReloadPrompt() {
 
     // Reruns re-add under the same id, which updates the open toast in place
     showPrompt(false);
-  }, [update, t, isOnline]);
+  }, [update, t, isOnline, isHeld]);
 
   return null;
 }

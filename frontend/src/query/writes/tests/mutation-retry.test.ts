@@ -37,4 +37,13 @@ describe('replayRetry', () => {
     const live = replayRetry(() => ({ id: 'task-1', stx: { mutationId: 'm-1' } }));
     expect(live(0, rateLimited)).toBe(false);
   });
+
+  it('holds a sync write the API of another release refuses past any count, and settles a write without an stx', () => {
+    const updateRequired = new ApiError({ status: 400, type: 'update_required' });
+    const sync = replayRetry(() => ({ id: 'task-1', stx: { mutationId: 'm-1' } }));
+    expect([0, 3, 50].map((failureCount) => sync(failureCount, updateRequired))).toEqual([true, true, true]);
+
+    const plain = replayRetry(() => ({ email: 'someone@example.com' }));
+    expect(plain(0, updateRequired)).toBe(false);
+  });
 });

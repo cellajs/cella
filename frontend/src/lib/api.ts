@@ -46,5 +46,8 @@ export const isNetworkError = (error: unknown): error is NetworkError => error i
 export const isRateLimited = (error: unknown): boolean =>
   error instanceof ApiError ? error.status === 429 : error instanceof Error && isRateLimited(error.cause);
 
+/** True for the API's answer to a request it cannot read from a page on another release. */
+export const isUpdateRequired = (error: unknown): boolean => error instanceof ApiError && error.type === 'update_required';
+
 /** Statuses a proxy answers while the API behind it is down or slow, e.g. during a deploy. */
 export const gatewayStatuses: ReadonlySet<number> = new Set([502, 503, 504]);

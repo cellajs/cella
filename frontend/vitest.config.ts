@@ -12,6 +12,7 @@ export default defineConfig({
   // vitest does not load vite.config.ts, so build-time literals are repeated here.
   define: {
     __DEV_TOOLS__: 'true',
+    __APP_VERSION__: JSON.stringify('test-release'),
   },
   // Top-level alias: this config also works when the root vitest config loads it as a single project.
   resolve: {

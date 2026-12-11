@@ -4,7 +4,7 @@ import { hashKey, type MutationFunctionContext } from '@tanstack/react-query';
 import { exceedsDeltaBound, foldUpdates } from 'shared/sync/fold-updates';
 import { batchUpdateMax } from 'shared/sync/sync-pace';
 import { isRecord } from 'shared/utils/as-record';
-import { ApiError, gatewayStatuses, isNetworkError, isRateLimited } from '~/lib/api';
+import { ApiError, gatewayStatuses, isNetworkError, isRateLimited, isUpdateRequired } from '~/lib/api';
 import type { QueryOrgContext } from '~/query/types';
 import { isReplayed, queuedUpdateOf, type UpdateVariables } from '~/query/writes/mutation-variables';
 
@@ -90,9 +90,9 @@ function collectRun<TOps>(
 
 const refusal = () => new ApiError({ status: 403, type: 'forbidden' });
 
-/** The API gave no answer or asked to wait: the update retries and collects its run again. */
+/** The API gave no answer, asked to wait or runs another release: the update retries and collects its run again. */
 const mayRetry = (error: unknown): boolean =>
-  isNetworkError(error) || isRateLimited(error) || (error instanceof ApiError && gatewayStatuses.has(error.status));
+  isNetworkError(error) || isRateLimited(error) || isUpdateRequired(error) || (error instanceof ApiError && gatewayStatuses.has(error.status));
 
 /** Sends the updates queued behind this update in one request; each settles in its turn through its own callbacks. */
 export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(

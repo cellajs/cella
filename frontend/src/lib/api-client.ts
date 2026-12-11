@@ -4,12 +4,15 @@ import { onlineManager } from '@tanstack/react-query';
 import type { CreateClientConfig } from 'sdk/client.gen';
 import { appConfig } from 'shared';
 import { embeddedSessionHeader } from 'shared/embedded-session';
+import { releaseHeader } from 'shared/release-header';
 import { ApiError, type ApiErrorInit, gatewayStatuses, NetworkError } from '~/lib/api';
 import { embeddedSessionToken, isEmbedded } from '~/lib/embedded-context';
 import { noteOwnWrite } from '~/lib/own-writes';
 import { recordReportedBudgets, reportsSpent, untilReadBudget } from '~/lib/reported-budgets';
 import { alertStore } from '~/modules/common/alerter/alert-store';
 import { reportNetworkFailure, reportReachable } from '~/query/connectivity';
+import { noteApiRelease } from '~/query/stale-release';
+import { takesUpdates } from '~/utils/app-update';
 
 /** A 4xx gets no `type`: its status describes the error. */
 const apiErrorFromStatus = (status: number) => {
@@ -95,6 +98,7 @@ const send = async (request: Request): Promise<Response> => {
   // Below 500 the API itself answered: the service is back.
   if (response.status < 500) alertStore.getState().setDownAlert(false);
   recordReportedBudgets(response);
+  if (takesUpdates()) noteApiRelease(response.headers.get(releaseHeader));
   return response;
 };
 
@@ -102,6 +106,8 @@ const send = async (request: Request): Promise<Response> => {
 export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   // OTel FetchInstrumentation drops the init argument when the input is a Request: credentials go on the Request.
   const request = new Request(input, { ...init, credentials: 'include' });
+  // Only a page that hears of its update names its release: the API then answers `update_required` to a request it cannot read.
+  if (takesUpdates()) request.headers.set(releaseHeader, __APP_VERSION__);
   // With this header the API reads only the embedded session; the token stays empty until the handoff.
   if (isEmbedded) request.headers.set(embeddedSessionHeader, embeddedSessionToken());
   const isRead = request.method === 'GET';

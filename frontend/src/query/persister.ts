@@ -154,7 +154,7 @@ async function flush(): Promise<void> {
   timer = null;
   queueWriteArmed = false;
   const db = getLocalUserDb();
-  if (!writeOwed || !source || !db || isReleaseStale()) return;
+  if (!writeOwed || !source || !db) return;
   writeOwed = false;
   const startedIn = epoch;
 
@@ -166,11 +166,9 @@ async function flush(): Promise<void> {
   try {
     // A newer release may have written the store since this one booted; the broadcast can lose the race to the first write.
     const existing = await db.meta.get(cacheKey);
-    if (existing && isStoreAhead(existing)) {
-      markReleaseStale();
-      console.debug('[QueryPersister] A newer release wrote the store, persisting disabled');
-      return;
-    }
+    if (existing && isStoreAhead(existing)) markReleaseStale();
+    // A stale release saves its own queue alone: the queries, the kv records and the meta record are the newer release's.
+    const queueOnly = isReleaseStale();
 
     const upserts: PersistedQueryRecord[] = [];
     const currentHashes = new Set<string>();
@@ -188,6 +186,17 @@ async function flush(): Promise<void> {
     // Each tab writes its queue to a record of its own: no tab overwrites another tab's queue.
     const mutationsSnapshot = JSON.stringify(mutations);
     const mutationsChanged = mutationsSnapshot !== lastMutationsSnapshot;
+
+    if (queueOnly) {
+      if (!mutationsChanged) return;
+      await db.transaction('rw', db.meta, async () => {
+        if (mutations.length === 0) await db.meta.delete(tabMutationKey);
+        else await db.meta.put({ key: tabMutationKey, timestamp, mutations });
+      });
+      if (epoch === startedIn && getLocalUserDb() === db) lastMutationsSnapshot = mutationsSnapshot;
+      console.debug(`[QueryPersister] A newer release wrote the store: wrote ${mutations.length} paused mutations (tab record) alone`);
+      return;
+    }
 
     if (upserts.length === 0 && removedHashes.length === 0 && records.length === 0 && !mutationsChanged) return;
     await db.transaction('rw', db.queries, db.meta, db.kv, async () => {

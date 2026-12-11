@@ -2,6 +2,7 @@
 
 import { Hono } from 'hono';
 import { secureHeaders } from 'hono/secure-headers';
+import { releaseHeader } from '../release-header.ts';
 
 export type FullHealth = { httpStatus: 200 | 503; body: unknown };
 
@@ -25,7 +26,7 @@ export const createHealthApp = ({ version, full }: HealthAppOptions): Hono => {
   );
 
   app.get('/health', async (c) => {
-    c.header('X-App-Version', version);
+    c.header(releaseHeader, version);
     c.header('Cache-Control', 'public, max-age=5');
 
     if (c.req.query('depth') !== 'full') return c.body(null, 204);

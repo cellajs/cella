@@ -232,7 +232,7 @@ The queue can reason about pending work, since a product's create, update and de
 
 A paused mutation can outlive the release that queued it. A release that changes a mutation's own shape declares a version and an upgrade. A mutation no upgrade can read is dropped.
 
-A replay the server refuses with a 4xx rolls back and toasts, as a live edit does. A replay that meets a lost session stays queued for the same user's next sign-in.
+A replay the server refuses with a 4xx rolls back and toasts, as a live edit does. A replay that meets a lost session stays queued for the same user's next sign-in. A write refused with `update_required`, the answer to a page on another release, stays queued until the page reloads ([A new release](./CLIENT.md#a-new-release)).
 
 A replayed create is idempotent by its row ids, and a replayed delete by its mutation id. Rows an earlier attempt deleted count as deleted, not refused. An update has no such check.
 
