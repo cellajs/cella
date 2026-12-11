@@ -32,7 +32,7 @@ Seeded attachments render from a shared public development bucket. S3 and Transl
 
 ## Check
 
-Regenerates the OpenAPI spec and the SDK, checks types and schema evolution, fixes code style:
+Regenerates the OpenAPI spec and the SDK, checks types, fixes code style:
 
 ```bash
 pnpm check

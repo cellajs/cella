@@ -35,7 +35,7 @@
     "seed": "pnpm --filter backend seed",
     "migrate": "pnpm --filter backend migrate",
     "sync": "pnpm --filter cdc sync",
-    "check": "pnpm sdk && pnpm ts && pnpm --filter shared lens:check && pnpm config:write && pnpm review-marks && pnpm lint:fix",
+    "check": "pnpm sdk && pnpm ts && pnpm config:write && pnpm review-marks && pnpm lint:fix",
     "shape:check": "node shared/scripts/check-config-shape.ts",
     "config:write": "node shared/scripts/write-template-config.ts && node shared/scripts/write-permissions-table.ts",
     "boot:check": "pnpm docker:test && node shared/scripts/check-service-boot.ts",

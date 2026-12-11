@@ -59,7 +59,7 @@ export const organizationWithMembershipSchema = organizationSchema.extend({
   included: organizationIncludedSchema.extend({ membership: membershipBaseSchema }),
 });
 
-/** Lens-widened schemas bound to the organization entity at runtime. */
+/** The organization's create and update body schemas. */
 export const organizationContract = evolutionContract.channel('organization', {
   createItem: z.object({
     id: validTempIdSchema,

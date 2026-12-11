@@ -1,10 +1,8 @@
 // review status:unreviewed
 
 import { z } from '@hono/zod-openapi';
-import type { ProductEntityType } from 'shared';
 import { batchUpdateMax } from 'shared/sync/sync-pace';
 import { markFieldOperations } from '#/core/openapi-validation';
-import { widenBodySchema } from '#/core/schema-evolution/body-lenses';
 import { isArrayDelta } from '#/core/stx/array-delta';
 import { translatedError, validUuidSchema } from '#/schemas/common-schemas';
 import { type StxBase, stxBaseSchema } from '#/schemas/sync-transaction-schemas';
@@ -30,14 +28,14 @@ const checkOps = (val: { ops: Record<string, unknown>; stx: StxBase }, ctx: z.Re
 };
 
 /** Update schema for `{ ops, stx }`: an op is an AWSet delta (`{ add, remove }`) or an LWW scalar with an HLC. */
-export function createUpdateSchema<T extends z.ZodRawShape>(entityType: ProductEntityType, opsShape: T) {
-  const partialOps = widenBodySchema(entityType, z.object(opsShape).partial());
+export function createUpdateSchema<T extends z.ZodRawShape>(opsShape: T) {
+  const partialOps = z.object(opsShape).partial();
   return markFieldOperations(z.object({ ops: partialOps, stx: stxBaseSchema }).superRefine(checkOps));
 }
 
 /** One row of a batch update: the single update's `{ ops, stx }` with the row's id. */
-export function createUpdateItemSchema<T extends z.ZodRawShape>(entityType: ProductEntityType, opsShape: T) {
-  const partialOps = widenBodySchema(entityType, z.object(opsShape).partial());
+export function createUpdateItemSchema<T extends z.ZodRawShape>(opsShape: T) {
+  const partialOps = z.object(opsShape).partial();
   return z.object({ id: validUuidSchema, ops: partialOps, stx: stxBaseSchema }).superRefine(checkOps);
 }
 

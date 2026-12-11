@@ -14,7 +14,6 @@ import { env } from '#/env';
 import { getCrossSiteRequests } from '#/lib/module';
 import { setRequestSpanAttributes } from '#/lib/request-span';
 import { dynamicBodyLimit } from '#/middlewares/body-limit';
-import { clientVersionMiddleware } from '#/middlewares/client-version';
 import { compressResponse } from '#/middlewares/compress';
 import { loggerMiddleware } from '#/middlewares/logger';
 import { requestIdHeader, setRequestId } from '#/middlewares/request-id';
@@ -103,8 +102,6 @@ const csrfMiddleware = csrf({ origin: appConfig.frontendUrl });
 const carriesMachineProof = (ctx: RequestContext) => hasApiKeyHeader(ctx) || bearerJwtFrom(ctx) !== null;
 const isCrossSiteRequest = (ctx: RequestContext) => getCrossSiteRequests().some((request) => request.matches(ctx));
 app.use('*', (ctx, next) => (carriesMachineProof(ctx) || isCrossSiteRequest(ctx) ? next() : csrfMiddleware(ctx, next)));
-
-app.use('*', clientVersionMiddleware);
 
 app.use('*', dynamicBodyLimit);
 

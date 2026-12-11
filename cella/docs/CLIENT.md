@@ -95,7 +95,7 @@ The persister lets every user work offline. It snapshots the query cache into th
 
 A refetch that gets no response or a server error keeps the last data on disk, and the restore marks it for a refetch.
 
-Two version stamps guard every restore. Before you change a cached wire shape, read [Schema evolution](./SCHEMA_EVOLUTION.md).
+One version stamp guards every restore, `appConfig.clientCacheVersion`. A PR that changes the shape of a cached answer raises it by one, and the breaking-change gate in CI fails a breaking OpenAPI diff without a higher number. A client with an older cache drops its queries and keeps its queued mutations. A tab that meets a newer cache leaves it alone and looks for its update.
 
 Paused mutations are persisted too. A running write is persisted only when it carries an `stx`. One cut off by a closed tab or a reload is then sent again as a replay.
 

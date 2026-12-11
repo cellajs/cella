@@ -2,12 +2,10 @@
 
 import type { z } from '@hono/zod-openapi';
 import { appConfig, type ChannelEntityType, entityIdColumnKey, hierarchy, type ProductEntityType } from 'shared';
-import { normalizeOps, widenedOpsKeyMap } from 'shared/schema-evolution';
 import type { ActorContext } from '#/core/context';
-import { normalizeBody, normalizeCreateItem, widenBodySchema } from '#/core/schema-evolution/body-lenses';
 import { createUpdateItemSchema, createUpdateSchema } from '#/core/schema-evolution/update-schema';
 import { isArrayDelta } from '#/core/stx/array-delta';
-import { resolveNormalizedUpdateOps, resolveServerUpdateOps } from '#/core/stx/resolve-update';
+import { resolveServerUpdateOps, resolveUpdateOps } from '#/core/stx/resolve-update';
 import { shareColumns } from '#/db/utils/share-columns';
 import { filterExistingProductIds } from '#/modules/entities/embedding-queries';
 import { type StxBase, stxBaseSchema } from '#/schemas/sync-transaction-schemas';
@@ -45,22 +43,10 @@ const validateNoAncestorColumns = (entityType: ChannelEntityType | ProductEntity
 /** A host body key holding embedded ids: the id array `hostColumn`, or `<hostColumn>Id` for a single reference. */
 type EmbeddedIdKey = { key: string; embeddedProductType: ProductEntityType };
 
-/** `column` and each older name an expand lens mirror-writes its value to (`normalizeOps`): every twin is filtered. */
-const twinNames = (entityType: ProductEntityType, column: string): string[] => {
-  const renames = Object.entries(widenedOpsKeyMap(entityType));
-  const names = [column];
-  for (const name of names) {
-    for (const [from, to] of renames) if (to === name && !names.includes(from)) names.push(from);
-  }
-  return names;
-};
-
 const embeddedIdKeys = (entityType: ProductEntityType): EmbeddedIdKey[] =>
   appConfig.productEmbeddings
     .filter(({ hostProductType }) => hostProductType === entityType)
-    .flatMap(({ embeddedProductType, hostColumn }) =>
-      [hostColumn, `${hostColumn}Id`].flatMap((column) => twinNames(entityType, column)).map((key) => ({ key, embeddedProductType })),
-    );
+    .flatMap(({ embeddedProductType, hostColumn }) => [hostColumn, `${hostColumn}Id`].map((key) => ({ key, embeddedProductType })));
 
 const namedIds = (value: unknown): string[] => {
   if (typeof value === 'string') return [value];
@@ -97,7 +83,12 @@ const keepReadableEmbeddedIds = async <V extends AnyRecord>(ctx: ActorContext, k
   return kept;
 };
 
-/** One registration point per entity type for version-tolerant create and update body schemas. */
+const registeredTypes = new Set<string>();
+
+/** The entity types whose module registered its bodies; the registry test compares them with the config. */
+export const contractEntityTypes = (): ReadonlySet<string> => registeredTypes;
+
+/** One registration point per entity type for its create and update body schemas. */
 export const evolutionContract = {
   product<CS extends z.ZodRawShape, U extends z.ZodRawShape, B extends (keyof CS & string) | (keyof U & string) = never>(
     entityType: ProductEntityType,
@@ -108,6 +99,7 @@ export const evolutionContract = {
       blockFields?: readonly B[];
     },
   ) {
+    registeredTypes.add(entityType);
     validateNoShareColumns(entityType, 'create item', Object.keys(options.createItem.shape));
     validateNoShareColumns(entityType, 'update ops', Object.keys(options.updateOps));
     validateNoAncestorColumns(entityType, 'update ops', Object.keys(options.updateOps));
@@ -116,25 +108,19 @@ export const evolutionContract = {
     return {
       entityType,
       /** One create item with its `stx`; the module bounds the request array with `.array().min().max()`. */
-      createItemSchema: widenBodySchema(entityType, options.createItem.extend({ stx: stxBaseSchema })),
-      updateBodySchema: createUpdateSchema(entityType, options.updateOps),
+      createItemSchema: options.createItem.extend({ stx: stxBaseSchema }),
+      updateBodySchema: createUpdateSchema(options.updateOps),
       /** One row of a batch update, which takes no block field: one block document may fill a whole request body. */
-      updateItemSchema: createUpdateItemSchema(entityType, omitKeys(options.updateOps, blockFields)),
-      /** The create items in the current shape, without the embedded ids the writer does not read. */
+      updateItemSchema: createUpdateItemSchema(omitKeys(options.updateOps, blockFields)),
+      /** The create items without the embedded ids the writer does not read. */
       normalizeCreateItems: <T extends { stx: StxBase }>(ctx: ActorContext, items: T[]): Promise<T[]> =>
-        keepReadableEmbeddedIds(
-          ctx,
-          embeddedKeys,
-          items.map((item) => normalizeCreateItem(entityType, item)),
-        ),
-      /** Filters embedded ids after the lenses: an older host column name would overwrite the filtered value. */
+        keepReadableEmbeddedIds(ctx, embeddedKeys, items),
+      /** Resolves the ops without the embedded ids the writer does not read. */
       resolveUpdateOps: async <T extends AnyRecord>(ctx: ActorContext, entity: AnyRecord & { stx: StxBase }, rawOps: T, rawStx: StxBase) => {
-        const normalized = normalizeOps(entityType, rawOps, rawStx);
-        const [ops] = await keepReadableEmbeddedIds(ctx, embeddedKeys, [normalized.ops], entity);
-        return resolveNormalizedUpdateOps<T>(entity, ops, normalized.stx);
+        const [ops] = await keepReadableEmbeddedIds(ctx, embeddedKeys, [rawOps], entity);
+        return resolveUpdateOps<T>(entity, ops, rawStx);
       },
-      resolveServerUpdateOps: <T extends AnyRecord>(entity: AnyRecord & { stx: StxBase }, rawOps: T) =>
-        resolveServerUpdateOps(entityType, entity, rawOps),
+      resolveServerUpdateOps: <T extends AnyRecord>(entity: AnyRecord & { stx: StxBase }, rawOps: T) => resolveServerUpdateOps(entity, rawOps),
       /** Refuses (400) a create item or update ops whose `blockFields` reference media outside `organizationId`. */
       requireBlockFields: (input: AnyRecord, organizationId: string): void => {
         for (const field of blockFields) {
@@ -148,12 +134,8 @@ export const evolutionContract = {
     entityType: ChannelEntityType,
     options: { createItem: z.ZodObject<CS>; updateBody: z.ZodObject<US> },
   ) {
+    registeredTypes.add(entityType);
     validateNoAncestorColumns(entityType, 'update body', Object.keys(options.updateBody.shape));
-    return {
-      entityType,
-      createItemSchema: widenBodySchema(entityType, options.createItem),
-      updateBodySchema: widenBodySchema(entityType, options.updateBody),
-      normalizeBody: <T extends AnyRecord>(body: T): T => normalizeBody(entityType, body),
-    };
+    return { entityType, createItemSchema: options.createItem, updateBodySchema: options.updateBody };
   },
 };

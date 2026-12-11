@@ -10,7 +10,7 @@ import { msUntilBudget, userReadShare } from '~/lib/reported-budgets';
 import { canAccess, currentAccess } from '~/modules/entities/use-can';
 import { memberQueryKeys } from '~/modules/memberships/query';
 import type { UserMenuItem } from '~/modules/navigation/types';
-import { productTypeOf } from '~/query/cache-migration';
+import { productTypeOf } from '~/query/lists/create-query-keys';
 import { getRouteOrganizationId } from '~/query/lists/org-tenant-ids';
 import { queryClient } from '~/query/query-client';
 import { isOpaqueView } from '~/query/sync/catchup';

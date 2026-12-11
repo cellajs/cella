@@ -8,7 +8,6 @@ import { AppError } from '#/core/error';
 import { routablePath } from '#/core/openapi-validation';
 import { appErrorHandler } from '#/lib/error';
 import { healthApp } from '#/lib/health';
-import '#/lib/lens-telemetry'; // registers doba lens otel hooks
 import { app as middlewares } from '#/middlewares/app';
 import { defaultHook } from '#/utils/default-hook';
 

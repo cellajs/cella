@@ -2,12 +2,9 @@
 
 import { type DehydratedState, type DehydrateOptions, dehydrate, hydrate, type Query, type QueryClient } from '@tanstack/react-query';
 import { appConfig } from 'shared';
-import { currentSchemaVersion } from 'shared/schema-evolution';
 import { isRecord } from 'shared/utils/as-record';
-import { chunks } from 'shared/utils/chunks';
 import { sharedNamePrefix } from '~/lib/embedded-context';
 import { reportCriticalError } from '~/lib/tracing';
-import { entityTypeOf, migrateMutations, migrateQueryState } from '~/query/cache-migration';
 import { cacheWriteRecords, onCacheWriteRecord } from '~/query/idb-kv-storage';
 import { getLocalUserDb, type LocalUserDatabase, type PersistedMetaRecord, type PersistedQueryRecord } from '~/query/local-user-db';
 import { isReleaseStale, markReleaseStale } from '~/query/stale-release';
@@ -103,9 +100,6 @@ async function liveTabSessionIds(): Promise<Set<string> | null> {
 /** Query churn is written at most once per interval; a change to the queue skips the wait. */
 const persistThrottleMs = 1000;
 
-/** Records per Dexie transaction in the lens migration. */
-const migrationChunkSize = 200;
-
 /** Key of the meta record, and the prefix of every query record and tab queue record. */
 const cacheKey = 'rq';
 const mutationRecordPrefix = `${cacheKey}:mut:`;
@@ -137,54 +131,20 @@ function storedCacheVersion({ clientCacheVersion }: PersistedMetaRecord): number
   return typeof clientCacheVersion === 'number' ? clientCacheVersion : 0;
 }
 
-/** Whether a newer release wrote the stored cache: its cache version or its lens pointer is ahead of this release's. */
-const isStoreAhead = (meta: PersistedMetaRecord): boolean =>
-  storedCacheVersion(meta) > appConfig.clientCacheVersion || (meta.schemaVersion ?? currentSchemaVersion) > currentSchemaVersion;
+/** Whether a newer release wrote the stored cache: its cache version is ahead of this release's. */
+const isStoreAhead = (meta: PersistedMetaRecord): boolean => storedCacheVersion(meta) > appConfig.clientCacheVersion;
 
-/** Every tab's queue stays, and the meta record keeps the lens pointer a restore migrates the queues from. */
+/** Every tab's queue stays. */
 async function bustQueriesKeepMutations(db: LocalUserDatabase) {
   await db.transaction('rw', db.queries, db.meta, async () => {
     await db.queries.clear();
     const existing = await db.meta.get(cacheKey);
     // Rewritten field by field: a field of an older layout goes with its queries.
     if (existing) {
-      const { timestamp, schemaVersion } = existing;
-      await db.meta.put({ key: cacheKey, timestamp, schemaVersion, clientCacheVersion: appConfig.clientCacheVersion });
+      await db.meta.put({ key: cacheKey, timestamp: existing.timestamp, clientCacheVersion: appConfig.clientCacheVersion });
     }
   });
   resetTracker();
-}
-
-/** The lenses are idempotent: a pass cut short runs again safely. */
-async function migrateCacheToCurrent(db: LocalUserDatabase, fromVersion: number) {
-  const records = await db.queries.toArray();
-  for (const chunk of chunks(records, migrationChunkSize)) {
-    // Rewrites precede the write: Dexie transactions auto-commit on non-Dexie awaits and the lens chain is async.
-    const rewritten: PersistedQueryRecord[] = [];
-    for (const record of chunk) {
-      const entityType = entityTypeOf(record.queryKey);
-      if (!entityType) continue;
-      rewritten.push({ ...record, state: await migrateQueryState(entityType, record.state, fromVersion) });
-    }
-    if (rewritten.length > 0) await db.queries.bulkPut(rewritten);
-  }
-
-  // The variables upgrade runs before the lenses, which find the rows under the keys this release reads.
-  const mutationRecords = await db.meta.where('key').startsWith(mutationRecordPrefix).toArray();
-  for (const record of mutationRecords) {
-    await db.meta.put({ ...record, mutations: migrateMutations(inCurrentShape(record.mutations ?? []), fromVersion) });
-  }
-
-  const meta = await db.meta.get(cacheKey);
-  if (!meta) return;
-  // Final write advances the pointer once every row is rewritten.
-  await db.meta.put({ ...meta, schemaVersion: currentSchemaVersion });
-  console.debug(`[QueryPersister] Lens migration v${fromVersion} → v${currentSchemaVersion} complete`);
-}
-
-async function withMigrationLock(migrate: () => Promise<void>) {
-  if (hasWebLocks) await navigator.locks.request(`cache-migration:${cacheKey}`, migrate);
-  else await migrate();
 }
 
 /** Writes the cache as it stands, when a change waits for a write. */
@@ -238,7 +198,7 @@ async function flush(): Promise<void> {
         if (mutations.length === 0) await db.meta.delete(tabMutationKey);
         else await db.meta.put({ key: tabMutationKey, timestamp, mutations });
       }
-      await db.meta.put({ key: cacheKey, timestamp, clientCacheVersion: appConfig.clientCacheVersion, schemaVersion: currentSchemaVersion });
+      await db.meta.put({ key: cacheKey, timestamp, clientCacheVersion: appConfig.clientCacheVersion });
     });
     // The trackers follow a committed write to the database still bound: the next flush retries a failed one.
     if (epoch === startedIn && getLocalUserDb() === db) {
@@ -309,10 +269,10 @@ function startWriting(queryClient: QueryClient): void {
   oweWrite(false);
 }
 
-/** The migrated cache with the queues of this tab and closed tabs; null when this release must not write the store. */
+/** The stored cache with the queues of this tab and closed tabs; null when this release must not write the store. */
 async function readStore(db: LocalUserDatabase): Promise<DehydratedState | null> {
   try {
-    let meta = await db.meta.get(cacheKey);
+    const meta = await db.meta.get(cacheKey);
     if (!meta) return { queries: [], mutations: [] };
 
     // A newer tab or a rollback deploy wrote the store: this release stops persisting and reads none of it.
@@ -322,20 +282,7 @@ async function readStore(db: LocalUserDatabase): Promise<DehydratedState | null>
     }
 
     // An older cache version wipes the cached queries and keeps the queued mutations.
-    if (storedCacheVersion(meta) < appConfig.clientCacheVersion) {
-      await bustQueriesKeepMutations(db);
-      meta = (await db.meta.get(cacheKey)) ?? meta;
-    }
-
-    // A lens pointer behind the release upgrades the rows and queued mutations; a missing one seeds current.
-    if ((meta.schemaVersion ?? currentSchemaVersion) < currentSchemaVersion) {
-      await withMigrationLock(async () => {
-        // Re-read after acquiring the lock; another tab may have migrated.
-        const fresh = await db.meta.get(cacheKey);
-        const freshPointer = fresh?.schemaVersion ?? currentSchemaVersion;
-        if (freshPointer < currentSchemaVersion) await migrateCacheToCurrent(db, freshPointer);
-      });
-    }
+    if (storedCacheVersion(meta) < appConfig.clientCacheVersion) await bustQueriesKeepMutations(db);
 
     const queryRecords = await db.queries.toArray();
 

@@ -69,19 +69,19 @@ As a reviewer you only fill in the review status: `unreviewed`, `partly` or `rev
 
 <!-- review-count -->
 <details>
-<summary>Reviewed so far: 18 files wholly and 0 partly out of about 3,220 (1%)</summary>
+<summary>Reviewed so far: 18 files wholly and 0 partly out of about 3,200 (1%)</summary>
 
 | Package | Files | Wholly | Partly | Share |
 | :-- | --: | --: | --: | --: |
 | frontend | 1,450 | 0 | 0 | 0% |
-| backend | 1,280 | 0 | 0 | 0% |
-| shared | 220 | 0 | 0 | 0% |
+| backend | 1,270 | 0 | 0 | 0% |
+| shared | 210 | 0 | 0 | 0% |
 | cella | 110 | 5 | 0 | 4% |
 | cdc | 80 | 0 | 0 | 0% |
 | yjs | 52 | 0 | 0 | 0% |
 | sdk | 16 | 0 | 0 | 0% |
 | (root) | 15 | 13 | 0 | 87% |
-| **total** | **3,220** | **18** | **0** | **1%** |
+| **total** | **3,200** | **18** | **0** | **1%** |
 
 </details>
 <!-- /review-count -->

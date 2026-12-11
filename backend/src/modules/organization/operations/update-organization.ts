@@ -14,7 +14,7 @@ import { slugIsFree } from '#/modules/entities/operations/check-slug';
 import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
 import { toOrganizationResponse } from '#/modules/organization/operations/to-organization-response';
 import { updateOrganization } from '#/modules/organization/organization-queries';
-import { organizationContract, type organizationUpdateBodySchema } from '#/modules/organization/organization-schema';
+import type { organizationUpdateBodySchema } from '#/modules/organization/organization-schema';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { log } from '#/utils/logger';
 import { applyMergePatch } from '#/utils/merge-patch';
@@ -26,8 +26,8 @@ import { requireBlockMediaUrls } from '#/utils/validate-block-media';
  * @throws 409 `slug_exists` when another row of the tenant holds the new slug.
  * @throws 400 `default_language_not_offered` when a sent language field leaves the default outside the languages.
  */
-export async function updateOrganizationOp(ctx: ActorContext, id: string, rawInput: z.infer<typeof organizationUpdateBodySchema>) {
-  const { organizationFlags, setupConfig, toolsConfig, ...input } = organizationContract.normalizeBody(rawInput);
+export async function updateOrganizationOp(ctx: ActorContext, id: string, body: z.infer<typeof organizationUpdateBodySchema>) {
+  const { organizationFlags, setupConfig, toolsConfig, ...input } = body;
   const actorId = ctx.var.actor.id;
 
   const { organization, membership, updatedRecord, written } = await tenantWrite(

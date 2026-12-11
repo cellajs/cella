@@ -1,6 +1,6 @@
 ---
 name: add-entity
-description: Add a product or channel entity to an app built from cella. Settles kind, name, parent and roles with the user, declares the entity in the hierarchy, copies the reference module, fills every registration point (the typecheck, lens:check and the config-driven tests name most of them), keeps each edit where a template sync leaves it alone, and proves the result in the running app.
+description: Add a product or channel entity to an app built from cella. Settles kind, name, parent and roles with the user, declares the entity in the hierarchy, copies the reference module, fills every registration point (the typecheck and the config-driven tests name most of them), keeps each edit where a template sync leaves it alone, and proves the result in the running app.
 ---
 <!-- review status:unreviewed -->
 
@@ -86,7 +86,7 @@ and the renderers.
   `auditShape`, `tombstoneShape` and `stx`, named with `.openapi('<Name>', …)`), then
   `<name>Contract = evolutionContract.product('<name>', { createItem, updateOps, blockFields })`.
   `blockFields` names the BlockNote columns, empty when there are none. A request array takes a
-  `.max()`. `lens:check` fails a product without its contract ([Schema evolution](../../docs/SCHEMA_EVOLUTION.md)).
+  `.max()`. `pnpm test:registry` fails an entity type without its contract.
 - `operations/`, one file per operation:
   - **Create** (`create-attachments.ts`): normalize the items with `await <name>Contract.normalizeCreateItems(ctx, items)`.
     `findReplayedRows(ctx, <name>sTable, ids)` runs first, and only the items it did not return go on:
@@ -258,7 +258,7 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   from the locked row (`filterNoOpFields`), the operation calls `requirePreconditionsChecked` and returns that row,
   as `updateOrganization` does. A written update dispatches `<name>.updated` in its transaction, and a delete
   `<name>.deleted`, as the organization's do.
-- **Create** (`create-organizations.ts`): normalize with `<name>Contract.normalizeBody`; check the
+- **Create** (`create-organizations.ts`): check the
   slugs with `freeSlugs(ctx, slugs, { entityType: '<name>', tenantId })` and reject a taken one as
   `slug_exists` (where the server picks the slug, `generateUniqueSlugs(ctx, names, { entityType: '<name>', tenantId })`);
   apply the quota; for a parent below the organization, read it and refuse one from another organization;

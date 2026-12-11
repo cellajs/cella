@@ -29,7 +29,7 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # lens:check compares each dated lens module with its first commit (append-only guard).
+          # The style check compares with the merge base on main, and the breaking-change gate reads the first parent.
           fetch-depth: 0
           persist-credentials: false
 
@@ -45,9 +45,6 @@ jobs:
 
       - name: Run style checks (terminology / docs / comments / frontend)
         run: pnpm cella style
-
-      - name: Run lens checks (append-only / collision / expand-before-contract / purity / wire completeness)
-        run: pnpm --filter shared lens:check
 
       - name: Check for unused files and dependencies
         run: pnpm unused

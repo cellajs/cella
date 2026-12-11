@@ -3,7 +3,6 @@
 import { useEffect } from 'react';
 import type { CatchUpMyStreamResponse, StreamChange, StreamSignal } from 'sdk';
 import { appConfig } from 'shared';
-import { currentSchemaVersion } from 'shared/schema-evolution';
 import { createStore } from 'zustand/vanilla';
 import { isEmbedded, sharedNamePrefix } from '~/lib/embedded-context';
 import type { SyncHealth } from '~/query/lists/sync-stale-state';
@@ -21,16 +20,15 @@ export type LeaderMessage =
   | { type: 'catchup'; response: CatchUpMyStreamResponse }
   | { type: 'sync-health'; health: SyncHealth };
 
-/** What a tab says as it opens, and again to an older tab that opens after it: the versions its release stores the cache under. */
+/** What a tab says as it opens, and again to an older tab that opens after it: the version its release stores the cache under. */
 interface TabAnnouncement {
   type: 'tab-announcement';
-  schemaVersion: number;
   cacheVersion: number;
 }
 
 type BroadcastMessage = LeaderMessage | TabAnnouncement;
 
-const announcement: TabAnnouncement = { type: 'tab-announcement', schemaVersion: currentSchemaVersion, cacheVersion: appConfig.clientCacheVersion };
+const announcement: TabAnnouncement = { type: 'tab-announcement', cacheVersion: appConfig.clientCacheVersion };
 
 interface TabCoordinatorState {
   isLeader: boolean;
@@ -158,11 +156,11 @@ function handleBroadcastMessage(event: MessageEvent<BroadcastMessage>): void {
   const message = event.data;
 
   if (message.type === 'tab-announcement') {
-    const { schemaVersion, cacheVersion } = message;
-    if (schemaVersion > currentSchemaVersion || cacheVersion > appConfig.clientCacheVersion) {
+    const { cacheVersion } = message;
+    if (cacheVersion > appConfig.clientCacheVersion) {
       // A newer release runs in another tab: stop persisting and look for its update (stale-release).
       markReleaseStale();
-    } else if (schemaVersion < currentSchemaVersion || cacheVersion < appConfig.clientCacheVersion) {
+    } else if (cacheVersion < appConfig.clientCacheVersion) {
       // An older tab announced itself after this tab booted: announce again so the older tab learns.
       broadcastChannel?.postMessage(announcement);
     }

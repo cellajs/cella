@@ -4,7 +4,6 @@ import { onlineManager } from '@tanstack/react-query';
 import type { CreateClientConfig } from 'sdk/client.gen';
 import { appConfig } from 'shared';
 import { embeddedSessionHeader } from 'shared/embedded-session';
-import { currentSchemaVersion } from 'shared/schema-evolution';
 import { ApiError, type ApiErrorInit, gatewayStatuses, NetworkError } from '~/lib/api';
 import { embeddedSessionToken, isEmbedded } from '~/lib/embedded-context';
 import { noteOwnWrite } from '~/lib/own-writes';
@@ -103,7 +102,6 @@ const send = async (request: Request): Promise<Response> => {
 export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   // OTel FetchInstrumentation drops the init argument when the input is a Request: credentials go on the Request.
   const request = new Request(input, { ...init, credentials: 'include' });
-  request.headers.set('x-client-version', String(currentSchemaVersion));
   // With this header the API reads only the embedded session; the token stays empty until the handoff.
   if (isEmbedded) request.headers.set(embeddedSessionHeader, embeddedSessionToken());
   const isRead = request.method === 'GET';

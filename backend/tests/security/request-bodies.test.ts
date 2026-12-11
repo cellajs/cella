@@ -2,6 +2,7 @@
 
 import { appConfig } from 'shared';
 import { describe, expect, it } from 'vitest';
+import { contractEntityTypes } from '#/core/schema-evolution/evolution-contract';
 import { auditColumns, tombstoneColumns } from '#/db/utils/audit-columns';
 
 const httpMethods = ['get', 'post', 'put', 'patch', 'delete'] as const;
@@ -158,5 +159,14 @@ describe('request bodies', () => {
       }),
     );
     expect([...new Set(found)]).toEqual([]);
+  });
+
+  // The contract refuses share and ancestor columns in a body and filters the embedded ids a writer does not read.
+  it('must register a contract for every entity type', async () => {
+    await loadDocument();
+    const registered = contractEntityTypes();
+
+    const missing = [...appConfig.productEntityTypes, ...appConfig.channelEntityTypes].filter((type) => !registered.has(type));
+    expect(missing).toEqual([]);
   });
 });

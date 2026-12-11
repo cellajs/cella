@@ -15,7 +15,6 @@ const staleClientHLC = '1600000000000:0001:aaaaa';
 describe('resolveUpdateOps write ordering', () => {
   it('online: accepts a write whose client timestamp is behind the stored value, stamped with a newer server HLC', () => {
     const resolved = resolveUpdateOps(
-      'attachment',
       entity,
       { name: 'live edit' },
       { mutationId: 'm1', sourceId: 'tab-1', fieldTimestamps: { name: staleClientHLC } },
@@ -30,7 +29,6 @@ describe('resolveUpdateOps write ordering', () => {
 
   it('replayed: keeps client timestamps as intent time, so a stale replay loses', () => {
     const resolved = resolveUpdateOps(
-      'attachment',
       entity,
       { name: 'queued while offline' },
       { mutationId: 'm1', sourceId: 'tab-1', fieldTimestamps: { name: staleClientHLC }, replayed: true },
@@ -41,7 +39,6 @@ describe('resolveUpdateOps write ordering', () => {
   it('replayed: a newer intent time still wins and is stored as sent', () => {
     const newerHLC = '1750000000000:0001:aaaaa';
     const resolved = resolveUpdateOps(
-      'attachment',
       entity,
       { name: 'queued after' },
       { mutationId: 'm1', sourceId: 'tab-1', fieldTimestamps: { name: newerHLC }, replayed: true },
@@ -52,7 +49,6 @@ describe('resolveUpdateOps write ordering', () => {
 
   it('an array delta that adds a present id and removes an absent one changes nothing', () => {
     const resolved = resolveUpdateOps(
-      'attachment',
       { ...entity, labels: ['present'] },
       { labels: { add: ['present'], remove: ['absent'] } },
       { mutationId: 'm1', sourceId: 'tab-1', fieldTimestamps: {} },
