@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { UserConfig } from '@hey-api/openapi-ts';
 import { defineConfig } from '@hey-api/openapi-ts';
 import { defineConfig as tsdocPlugin } from './src/plugins/tsdoc';

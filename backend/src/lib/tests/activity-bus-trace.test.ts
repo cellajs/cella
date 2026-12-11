@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { context, propagation, trace } from '@opentelemetry/api';
 import type { ReadableSpan } from '@opentelemetry/sdk-trace';
 import { createOtelSDK } from 'shared/telemetry/otel';

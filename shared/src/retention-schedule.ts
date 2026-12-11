@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { RetentionConfig } from './config-builder/types.ts';
 
 /** A key of `appConfig.retention`: a period in days. */

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { onlineManager, type QueryKey, type UseMutationOptions } from '@tanstack/react-query';
 import i18n from 'i18next';
 import type { ProductEntityType } from 'shared';

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { describe, expect, it } from 'vitest';
 import { failedLookup } from '../testing/telemetry.ts';
 import { redactFailedQuery, withoutFailedQuery } from './failed-query.ts';

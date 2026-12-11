@@ -2,6 +2,7 @@
 name: a11y-review
 description: Run the WCAG audit, fix what it finds, check each fix in the running app, and review the criteria the audit leaves open, recording every decision with its evidence in the conformance ledger.
 ---
+<!-- review status:unreviewed -->
 
 # The accessibility audit loop
 

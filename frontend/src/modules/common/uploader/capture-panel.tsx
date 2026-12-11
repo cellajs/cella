@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { useScreenCapture, useWebcam } from '@uppy/react';
 import type { WebcamStatus } from '@uppy/webcam';
 import { SquareIcon } from 'lucide-react';

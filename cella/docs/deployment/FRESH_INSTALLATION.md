@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # Fresh installation
 
 This document walks through installing a Cella app's first environment on [Scaleway](https://www.scaleway.com/en/docs/) with the [Infra CLI](../../infra/README.md).

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WebSocket } from 'ws';
 import { type ActivityEvent, activityBus } from '#/lib/activity-bus';

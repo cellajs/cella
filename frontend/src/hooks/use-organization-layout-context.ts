@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { type RegisteredRouter, type RouterState, useRouterState } from '@tanstack/react-router';
 
 // Matched by context shape: importing the layout route would create an import cycle that breaks Vite HMR

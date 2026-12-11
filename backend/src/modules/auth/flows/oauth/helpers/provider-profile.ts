@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { JsonValue, UserInfoResponse } from 'oauth4webapi';
 import slugify from 'slugify';
 import type { GithubUserEmailProps, GithubUserProps } from '#/modules/auth/flows/oauth/helpers/providers';

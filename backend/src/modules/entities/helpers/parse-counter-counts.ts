@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { frontierPrefix, signalVersionPrefix } from '#/modules/entities/counter-keys';
 
 /** Reads signal versions by signal type and frontiers by entity type from the `counts` of a `channel_counters` row. */

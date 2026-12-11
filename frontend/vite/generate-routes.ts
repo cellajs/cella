@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /** Regenerates `src/routes/routeTree.gen.ts` without a Vite build or dev server. */
 import { fileURLToPath } from 'node:url';
 import { Generator, getConfig } from '@tanstack/router-generator';

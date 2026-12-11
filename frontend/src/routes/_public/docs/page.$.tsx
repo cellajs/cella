@@ -1,6 +1,8 @@
+// review status:unreviewed
+
 import { createFileRoute } from '@tanstack/react-router';
 import i18n from 'i18next';
-import { DocsPageComponent } from '~/modules/docs/page-route-components';
+import { DocsPageComponent } from '~/modules/docs/route-components';
 import { ensureDocPageComponent, getDocPage } from '~/modules/page/content';
 import { RouteNotFoundComponent } from '~/routes/-route-utils';
 import { pageHead } from '~/utils/app-title';

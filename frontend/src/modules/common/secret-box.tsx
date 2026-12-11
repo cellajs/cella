@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { CopyIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useCopyToClipboard } from '~/hooks/use-copy-to-clipboard';

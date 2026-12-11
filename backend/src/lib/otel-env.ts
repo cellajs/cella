@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { serviceIdentity } from 'shared/telemetry/service-identity';
 import { env } from '#/env';
 

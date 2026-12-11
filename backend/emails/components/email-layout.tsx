@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig } from 'shared';
 import type { EmailFrame } from '../frame';
 import { headStyles, smallTextStyle } from '../styles';

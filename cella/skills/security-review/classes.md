@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # Vector classes
 
 One class is one review iteration. The scout verifies every path below at the reviewed commit before anyone attacks, because paths move. "Holds" names files in `backend/tests/security/` unless a path says otherwise. The advisory counts come from the intake of 2026-10-28 (362 advisories over 176 direct dependencies). Paths were last verified on 2026-10-29 at main 99b66bbbd (A5, B1, C1, C3, C4, C5 at ddf0595aa; A6, B4, B5, C7, C8, D1 at c19b4138c; G1, G2, H1, H2 at 7f85b820a). In Files, `backend/src/modules/auth/` is written `auth/` where a bullet starts from it. A `Sheets` line names the OWASP cheat sheets a class owns among those an [intake](./intake.md) has read.
@@ -647,7 +648,7 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Files:**
   - `pnpm-workspace.yaml`: `allowBuilds`, `blockExoticSubdeps`, `minimumReleaseAge` (with an exclude for `@cellajs/cli`), `overrides`, `updateConfig.ignoreDependencies`. No `trustPolicy`, `onlyBuiltDependencies` or `.npmrc`.
   - `package.json` (`packageManager`).
-  - `.github/workflows/ci.yml`, `.github/workflows/release.yml` (no `.github/actions`); `lefthook.yaml`.
+  - `.github/workflows/`: `ci.yml`, `release.yml`, `pr-title.yml`, `deploy-status.yml`; `.github/actions/install-workspace`, the composite action CI installs the workspace with; `lefthook.yaml`.
   - `shared/src/frontend-csp.ts`, set by `cella-cli:src/infra/caddy/Caddyfile` from `{$FRONTEND_CSP}`.
   - Dockerfiles: `Dockerfile`, `cella-cli:src/infra/agent/Dockerfile`, `cella-cli:src/infra/caddy/Dockerfile`, `backend/db/Dockerfile`.
   - `pnpm cella audit` lives in `@cellajs/cli` (not in this repo; `.github/SECURITY.md` names it); the repo config is the `updateConfig` block in `pnpm-workspace.yaml`.
@@ -673,7 +674,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `frontend/vitest.config.ts` (storybook project in headless Chromium via the playwright provider).
   - `backend/scripts/drizzle-studio/start.ts` (`pnpm dev` and `pnpm studio`; port is the frontend port + 4006; runs `drizzle-kit studio --port` with no `--host`; the studio page is a website talking to the local port). Studio answers every origin with `DATABASE_ADMIN_URL`: an accepted exposure, kept in `pnpm dev` by the developer's choice.
   - `shared/README.md` (dev ports).
-  - `backend/compose.yaml` (services `db`, `db_test`, `db_testbed`; no `network_mode: host`); `.env.example` (postgres superuser, `runtime_role`, `admin_role`).
+  - `backend/compose.yaml` (services `db`, `db_test`, `db_testbed`; no `network_mode: host`); `shared/src/local-database.ts` (passwords of the postgres superuser, `runtime_role`, `admin_role`, `yjs_role`).
   - Listeners: API `servePublic` and internal `serveInternal` in `backend/src/lib/listeners.ts` (default `0.0.0.0`), called from `backend/src/main.api.ts`; relay `yjs/src/server/ws-server.ts`; cdc health `cdc/src/index.ts`; mcp `backend/src/modules/mcp/mcp-service.ts`; jobs health `backend/src/lib/jobs-service.ts`.
   - Seeds: `backend/scripts/seeds/00-init.seed.ts` (admin user is magic link by email, no password); `backend/scripts/mint-session.ts` (mints a signed cookie, refuses outside development and test); `backend/src/routes.ts` mounts `/dev/emails` whenever mode is not production.
   - `pnpm testbed` in `@cellajs/cli` (ports shifted by 70, its own database `DATABASE_TESTBED_PORT`), `backend/bench/config.ts` (default admin URL).

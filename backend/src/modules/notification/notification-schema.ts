@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { z } from '@hono/zod-openapi';
 import { createSelectSchema } from '#/db/utils/drizzle-schema';
 import { digestFrequencies, notificationsTable } from '#/modules/notification/notification-db';

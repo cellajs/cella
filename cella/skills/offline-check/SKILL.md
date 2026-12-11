@@ -2,6 +2,7 @@
 name: offline-check
 description: Check that the built app keeps working without a connection - reloads of pages opened before, a boot with nothing cached or no stored user, an API that never answers, the sign-in page with a session, and a description edited offline - on a testbed with its service worker. Run it after a change to the boot path, connectivity, the API client, the service worker or release takeover, the query persister, the Yjs connection layer or the auth pages, and before a release.
 ---
+<!-- review status:unreviewed -->
 
 # Offline check
 

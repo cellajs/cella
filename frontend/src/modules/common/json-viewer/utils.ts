@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { isRecord } from 'shared/utils/as-record';
 import { foldText } from 'shared/utils/text-match';
 import type { SchemaConstraints, SchemaLabelsProps } from '~/modules/common/json-viewer/schema-labels';

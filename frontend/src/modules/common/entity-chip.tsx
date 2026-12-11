@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { EntityType } from 'shared';
 import { type AvatarEntity, EntityAvatar } from '~/modules/common/entity-avatar';
 import type { IconComponent } from '~/modules/common/icons/types';

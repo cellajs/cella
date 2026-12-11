@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # Bench
 
 This document explains how to load-test the API, CDC and the Yjs relay with `pnpm cella bench`: the scenarios, their checks and their results.
@@ -115,7 +116,7 @@ Checks decide whether a run passes. A failed run is neither compared nor saved. 
 - **Counters with `--short`.** Only `forbid` is checked, since each role plays once.
 - **Activities.** `bench.rows_written` must match the activities CDC recorded in the bench organization.
 - **Counts.** `bench.rows_created.<type>` minus `bench.rows_deleted.<type>` must equal the change in `channel_counters`.
-- **Books.** A full run ends with the books check that `pnpm sync:verify` runs: every counter must match its table.
+- **Books.** A full run ends with the books check that `pnpm sync verify` runs: every counter must match its table.
 - **Convergence.** A sync scenario forbids `bench.rows_diverged`: a row a client holds that differs from the database.
 
 Your own scenario gets the response check for free, and the CDC checks once it counts the rows it writes, creates and deletes.

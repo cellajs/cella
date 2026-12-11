@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import { initViewportObserver } from './viewport-observer';

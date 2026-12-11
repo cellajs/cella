@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig, type ChannelEntityType, hierarchy, isSwitchOn, type ProductEntityType } from 'shared';
 import { type BundleEntry, type BundleFileEntry, isFileEntry, safeFileName, safePath, takenPaths, uniquePath } from 'shared/bundle/entries';
 import { jsonLinesParts } from 'shared/bundle/finish-bundle';

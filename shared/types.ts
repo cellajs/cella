@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { hierarchy, roles } from './config/config.default.ts';
 import { appConfig } from './src/config-builder/app-config.ts';
 import type { MenuStructureItem } from './src/config-builder/types.ts';

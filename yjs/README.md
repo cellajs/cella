@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # Yjs relay
 
 This document explains how the Yjs relay lets people edit [BlockNote](https://www.blocknotejs.org) descriptions together with [Yjs](https://docs.yjs.dev).

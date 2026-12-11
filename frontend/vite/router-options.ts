@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /** File-based routing options shared by the Vite plugin and `pnpm generate:routes`: both write the same tree. */
 export const routerOptions = {
   target: 'react',

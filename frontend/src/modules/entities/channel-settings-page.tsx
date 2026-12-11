@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, Suspense } from 'react';
 import { appConfig, type ChannelEntityType } from 'shared';

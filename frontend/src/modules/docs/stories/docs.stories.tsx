@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Suspense } from 'react';
 import type { GenComponentSchema, GenOperationDetail, GenOperationSummary, GenResponseSummary } from 'sdk/docs-types';
@@ -254,6 +256,7 @@ const docPage = (id: string, name: string, parentId: string | null = null): DocP
   layout: 'default',
   draft: false,
   hidden: false,
+  review: { status: 'unreviewed' },
   depth: parentId ? 1 : 0,
   headings: [],
 });

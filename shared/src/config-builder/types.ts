@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /** Widens boolean and number leaves: the default config's `satisfies` keeps literals a mode file could not override. */
 export type WidenScalars<T> = T extends boolean
   ? boolean
@@ -506,8 +508,11 @@ export interface RequiredConfig<T extends ConfigStringArrays = ConfigStringArray
      * In a local mode a DSN on `localhost` without a port takes the app's origin.
      */
     dsn: string;
-    /** Where the jobs service posts the app's counts every 15 minutes, with `APP_COUNTS_KEY` as the bearer token. */
-    countsUrl: string;
+    /**
+     * The OTLP/HTTP base URL every service exports its traces, metrics and logs to, while `OTEL_EXPORTER_OTLP_HEADERS`
+     * holds its key; a machine's `OTEL_EXPORTER_OTLP_ENDPOINT` overrides it.
+     */
+    otlpEndpoint: string;
   };
   /** Hosts a Web Push subscription endpoint may name; `*.` matches any subdomain. */
   pushServiceHosts: readonly string[];

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import process from 'node:process';
 import { loadPlaywright, mintSession, signOut } from '@cellajs/cli/drive';
 import { printHeader } from './lib.mjs';

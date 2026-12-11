@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 export function getScrollParent(node: HTMLElement): HTMLElement | Window {
   let parent: HTMLElement | null = node;
   // biome-ignore lint/suspicious/noAssignInExpressions: required for short-circuit assignment pattern

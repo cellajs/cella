@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import countries from '#json/countries.json';
 import { regionName } from '~/utils/region-name';
 

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /// <reference lib="webworker" />
 import type { ListNotificationsResponse } from 'sdk';
 import { ExpirationPlugin, type PrecacheEntry, Serwist, StaleWhileRevalidate } from 'serwist';

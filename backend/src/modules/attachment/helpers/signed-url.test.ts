@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { describe, expect, it, vi } from 'vitest';
 
 // The presigner signs locally (HMAC): fake keys produce a real URL offline.

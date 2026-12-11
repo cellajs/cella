@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { afterEach, describe, expect, it } from 'vitest';
 import { AppError } from '#/core/error';
 import { i18n } from '#/lib/i18n';

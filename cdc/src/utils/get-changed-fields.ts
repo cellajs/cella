@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { RowData } from '../types';
 
 /** Columns whose value differs between two row images; both need camelCase keys from `convertRowKeys`. */

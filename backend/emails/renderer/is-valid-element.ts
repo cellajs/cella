@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 interface ReactElementLike {
   $$typeof: symbol;
   key: string | null;

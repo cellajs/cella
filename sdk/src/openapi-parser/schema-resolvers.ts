@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { GenSchema } from '../docs-types.ts';
 import type { OpenApiSchema, OpenApiSpec } from './types.ts';
 

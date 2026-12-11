@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 // No DOM: every rule here runs in a plain unit test. Rules and examples: resizable-panels.md
 
 export interface PanelConfig {

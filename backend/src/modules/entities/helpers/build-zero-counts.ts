@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { type ChannelEntityType, type EntityRole, hierarchy, isProduct, recordFromKeys, roles } from 'shared';
 
 /** The counts of a channel nothing has been counted for yet, in the shape of `channelIncludedSchema`. */

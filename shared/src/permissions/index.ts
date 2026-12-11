@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 export { accessScopes, policyMatrix, visitorViews } from '../../config/permissions-config.ts';
 export type { AccessScope, AccessScopedEntityType } from './access-scopes.ts';
 export { archiveCloses } from './archive-closes.ts';

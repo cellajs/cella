@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { RouterProvider } from '@tanstack/react-router';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import { isEmbedded } from '~/lib/embedded-context';

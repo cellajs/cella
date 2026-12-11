@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { SubjectEmail, type SubjectEmailRecipient } from '#/modules/notification/emails/subject-email';
 import { i18n, plainText } from '../../../../emails/i18n';
 import { defineEmailTemplate, plainParam } from '../../../../emails/types';

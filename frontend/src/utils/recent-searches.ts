@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 const maxRecentSearches = 5;
 
 const normalize = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');

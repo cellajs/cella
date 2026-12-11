@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { documentedTasks, isOperatorActionId, menuRows, operatorActions } from '@cellajs/cli/infra/contract';

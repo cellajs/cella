@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig, type FederationKey } from 'shared';
 import type { FederationConfig } from 'shared/config-builder/types';
 import { AppError } from '#/core/error';

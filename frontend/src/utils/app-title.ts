@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { StaticDataRouteOption } from '@tanstack/react-router';
 import i18n from 'i18next';
 import { appConfig } from 'shared';

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { type ChildProcess, spawn } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -192,10 +194,9 @@ try {
   if (taken.length) throw new Error(`Port ${taken.join(', ')} is in use: stop that stack, or set DEV_PORT_OFFSET to move these.`);
 
   const backend = stage('backend');
-  const backendArgs = ['--disable-warning=ExperimentalWarning'];
-  const api: Service = { name: 'api', cwd: backend, args: [...backendArgs, 'dist/main.js'] };
+  const api: Service = { name: 'api', cwd: backend, args: ['dist/main.js'] };
   const cdc: Service = { name: 'cdc', cwd: stage('cdc'), args: ['dist/main.js'] };
-  const yjs: Service = { name: 'yjs', cwd: stage('yjs'), args: ['--no-experimental-webstorage', 'dist/main.js'] };
+  const yjs: Service = { name: 'yjs', cwd: stage('yjs'), args: ['dist/main.js'] };
 
   await resetDatabase(true);
   await run({ ...api, name: 'migrate', env: { SERVICE: 'migrate' } }, 180_000);

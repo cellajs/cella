@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { ChannelEntityType, EntityActionType, EntityIdColumns, EntityRole, EntityType } from '../../../types.ts';
 import type { VisitorViews } from '../types.ts';
 import type { HierarchyOverrides } from './resolve-hierarchy.ts';

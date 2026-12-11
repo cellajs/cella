@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { ComponentType } from 'react';
 
 /** A module of its own: `content.ts` accepts a new glob without a reload. */

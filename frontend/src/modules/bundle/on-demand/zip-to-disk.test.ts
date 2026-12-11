@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { unzipSync } from 'fflate';
 import type { BundleTextEntry } from 'shared/bundle/entries';
 import { afterEach, describe, expect, it } from 'vitest';

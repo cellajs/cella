@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { eq, getColumns, or, type SQL } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
 import { appConfig, hierarchy, type ProductEntityType } from 'shared';

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { HashIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useCopyToClipboard } from '~/hooks/use-copy-to-clipboard';

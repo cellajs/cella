@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { create } from 'zustand';
 
 /** The error boundary a debug crash reaches: the content's, or the app layout's root boundary. */

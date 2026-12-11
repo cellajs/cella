@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { EmailButton, EmailGreeting, EmailLayout, EmailText } from '../../../../emails/components';
 import type { EmailFrame } from '../../../../emails/frame';
 import type { EmailRecipient } from '../../../../emails/types';

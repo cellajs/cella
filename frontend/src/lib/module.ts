@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { ModuleConfig } from 'shared/module-registry';
 import type { StreamSignalType } from 'shared/sync/stream-signal-types';
 import type { ChannelModuleConfig, ProductModuleConfig } from '~/lib/entity-modules';

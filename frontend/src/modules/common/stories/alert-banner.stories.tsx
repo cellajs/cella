@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { ArrowRightIcon, CircleCheckBigIcon, InfoIcon, ShieldAlertIcon, TriangleAlertIcon } from 'lucide-react';
 import type { TKey } from '~/lib/i18n-locales';

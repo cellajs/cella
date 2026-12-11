@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { addI18nFormatters } from 'shared/i18n-text';

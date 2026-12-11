@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig, type FederationKey, isAuthMethodEnabled } from 'shared';
 import { baseDb } from '#/db/db';
 import { isFederationConfigured, isFederationKey } from '#/modules/auth/core/federations/federations';

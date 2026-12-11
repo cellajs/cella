@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { describe, expect, it } from 'vitest';
 import { findMatchRanges, foldText, matchesTerms, parseTerms, trimAroundMatch } from './text-match.ts';
 

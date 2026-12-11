@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /** The audience a token from this server carries: an organization's MCP server or a tenant's REST API. */
 export type ResourceRef = { type: 'mcp'; tenantId: string; organizationId: string } | { type: 'api'; tenantId: string };
 

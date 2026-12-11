@@ -1,3 +1,4 @@
+// review:flipvanhaaren status:reviewed (2026-12-11, 6ad4c42e)
 {
   "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "vcs": {
@@ -20,7 +21,7 @@
       "!frontend/src/styling/brand.gen.css",
       "!frontend/src/modules/common/logo-art.gen.tsx",
       "!shared/config/brand.gen.ts",
-      // What `pnpm permissions:write` writes keeps one line per cell
+      // The policy table `pnpm config:write` writes keeps one line per cell
       "!shared/config/permissions.gen.md",
       "frontend/.storybook/**",
       "frontend/vite/**",

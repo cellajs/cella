@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { getMe } from 'sdk';
 import { type AccessScope, accessScopes, type ConfigSwitch, isSwitchOn } from 'shared';

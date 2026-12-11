@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
 
 /** Human-readable file size from a byte count; anything that is no positive finite number reads as `0 B`. */

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { getScrollParent, scrollTopOf, viewportTopOf } from '~/utils/scroll-parent';
 
 /** Keeps the router's hash scroll, which runs on a load or history step, off the section anchors. */

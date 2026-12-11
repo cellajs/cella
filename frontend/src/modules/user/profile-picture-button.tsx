@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { CameraIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { UserBase } from 'sdk';

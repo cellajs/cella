@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { ActiveModes, CalculatedColumn, Column, ColumnMergeRule, ColumnWidth, GridMode } from '../types';
 
 /** Later modes win per overridden property. */

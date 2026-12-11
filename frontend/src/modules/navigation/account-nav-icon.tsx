@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import type { IconComponent } from '~/modules/common/icons/types';
 import { useUserStore } from '~/modules/user/user-store';

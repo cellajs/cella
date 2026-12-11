@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { isRecord } from '../utils/as-record.ts';
 import type { DeepPartial } from './types.ts';
 

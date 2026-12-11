@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 const isTextEditor = (element: Element | null) => {
   if (!(element instanceof HTMLElement)) return false;
   if (element instanceof HTMLTextAreaElement) return !element.readOnly && !element.disabled;

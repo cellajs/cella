@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { Pgoutput } from 'pg-logical-replication';
 import { hierarchy, isProduct } from 'shared';
 import { isReferenceStripWrite } from '../embeddings/embedding-strip';

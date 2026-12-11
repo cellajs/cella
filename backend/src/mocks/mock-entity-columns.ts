@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { faker } from '@faker-js/faker';
 import { type ChannelEntityType, type EntityIdColumns, type EntityType, hierarchy, type ProductEntityType } from 'shared';
 import type { ToolsConfig } from 'shared/tools-config';

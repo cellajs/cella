@@ -4,6 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: supportText, support_email
 ---
+<!-- review status:unreviewed -->
 
 # An email's body is the children of `EmailLayout`
 

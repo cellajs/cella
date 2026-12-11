@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { ProductEntityType } from '../types.ts';
 import { redirectedApexOrigin } from './apex-origin.ts';
 import { appConfig } from './config-builder/app-config.ts';

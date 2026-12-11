@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { components, create, insertMultiple, search, type Tokenizer } from '@orama/orama';
 import type { GenComponentSchema, GenOperationSummary } from 'sdk/docs-types';
 import { parseTerms, trimAroundMatch } from 'shared/utils/text-match';

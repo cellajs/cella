@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { type ArrayDelta, isArrayDelta } from './array-delta.ts';
 
 /** How many ids a set delta's `add` or `remove` holds at most, unless a product's schema sets its own bound. */

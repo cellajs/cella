@@ -1,5 +1,6 @@
+// review:flipvanhaaren status:reviewed (2026-12-11, 368cb1ee)
 {
-  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "$schema": "./node_modules/knip/schema.json",
   // `@testSeam`: a test loads the export through `vi.importActual`, which knip cannot resolve.
   // `@sideEffect`: constructing the export does the work (a Pulumi resource), and nothing reads its name.
   "tags": ["-testSeam", "-sideEffect"],

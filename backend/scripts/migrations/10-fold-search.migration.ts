@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
 /** The database side of `foldText` (shared/utils/text-match): both must fold alike for a term to match a column. */

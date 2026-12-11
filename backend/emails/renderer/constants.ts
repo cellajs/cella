@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 export const AttributeAliases = {
   acceptCharset: 'acceptcharset',
   accessKey: 'accesskey',

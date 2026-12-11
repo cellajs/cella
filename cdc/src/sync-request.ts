@@ -1,8 +1,10 @@
+// review status:unreviewed
+
 import process from 'node:process';
 import { awaitBooksAnswer, requestBooks } from '#/modules/entities/sync-requests';
 import { cdcDb } from './lib/db';
 
-/** `pnpm sync:verify` and `pnpm sync:rebuild`: asks the running CDC to verify its books or rebuild them, and waits. */
+/** `pnpm sync verify` and `pnpm sync rebuild`: asks the running CDC to verify its books or rebuild them, and waits. */
 async function main(): Promise<void> {
   const request = process.argv[2];
   if (request !== 'verify' && request !== 'rebuild') throw new Error('Usage: sync-request <verify|rebuild>');

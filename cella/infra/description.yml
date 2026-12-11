@@ -1,3 +1,4 @@
+# review status:unreviewed
 # yaml-language-server: $schema=../../node_modules/@cellajs/cli/dist/infra-description.schema.json
 # An app keeps its own lines in description.app.yml beside this file; the engine merges them into this one.
 general:
@@ -172,21 +173,11 @@ runtimeSecrets:
   ADMIN_EMAIL: { description: Primary administrative contact email, required: true, services: [backend], group: Admin email, secret: false }
   BREVO_API_KEY: { description: Brevo transactional email API key, services: [backend, mcp, jobs], group: Brevo email }
   SCW_AI_API_KEY: { description: "Scaleway AI API key for the app's own AI features; the MCP endpoint never needs it", services: [backend, mcp], group: Scaleway AI }
-  OTEL_EXPORTER_OTLP_ENDPOINT:
-    secretName: otlp-endpoint
-    description: 'OTLP/HTTP base URL every service exports its traces, metrics and logs to; unset, nothing is exported'
-    services: [backend, cdc, yjs, jobs]
-    group: Telemetry export
-    secret: false
   OTEL_EXPORTER_OTLP_HEADERS:
     secretName: otlp-headers
-    description: "Headers every OTLP export sends, as `name=value` pairs joined by commas: the destination's key"
+    description: "Headers every OTLP export to the mode's monitoring.otlpEndpoint sends, as `name=value` pairs joined by commas: the destination's key; unset, nothing is exported"
     services: [backend, cdc, yjs, jobs]
     group: Telemetry export
-  APP_COUNTS_KEY:
-    description: "Bearer token the jobs service sends with the app's counts to the mode's monitoring.countsUrl: the destination's key"
-    services: [jobs]
-    group: App counts
   GITHUB_CLIENT_ID: { description: GitHub OAuth client ID, services: [backend, mcp], group: GitHub sign-in, secret: false }
   GITHUB_CLIENT_SECRET: { description: GitHub OAuth client secret, services: [backend, mcp], group: GitHub sign-in }
   GOOGLE_CLIENT_ID: { description: Google OAuth client ID, services: [backend], group: Google sign-in, secret: false }

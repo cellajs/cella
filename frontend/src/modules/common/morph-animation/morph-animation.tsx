@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { type MorphPalette, MorphRenderer, type MorphStamp, type MorphVariant } from '~/modules/common/morph-animation/renderer';

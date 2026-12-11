@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { isSpanContextValid, trace } from '@opentelemetry/api';
 import type { Context } from 'hono';

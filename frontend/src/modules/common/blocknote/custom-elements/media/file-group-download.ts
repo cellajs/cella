@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import i18n from 'i18next';
 import { appConfig } from 'shared';
 import { safeFileName, takenPaths, uniquePath } from 'shared/bundle/entries';

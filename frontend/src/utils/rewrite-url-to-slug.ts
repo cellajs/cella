@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { redirect } from '@tanstack/react-router';
 
 /** `to: '.'` resolves against the pending location: a layout's redirect keeps the path below the layout. */

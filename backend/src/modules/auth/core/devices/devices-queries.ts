@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { and, eq, gt, sql } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';
 import { devicesTable } from '#/modules/auth/core/devices/devices-db';

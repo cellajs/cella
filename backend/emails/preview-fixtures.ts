@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { getEmailTemplates } from '#/lib/module';
 import type { RequestDetails } from '#/lib/request-details';
 import type { AnyEmailTemplateDef } from './types';

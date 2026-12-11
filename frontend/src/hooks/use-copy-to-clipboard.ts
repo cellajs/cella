@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { useEffect, useRef, useState } from 'react';
 
 export const useCopyToClipboard = (timeoutMs = 3000) => {

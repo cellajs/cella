@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { SSEStreamingApi } from 'hono/streaming';
 import { streamPingMs } from 'shared/sync/sync-pace';
 import type { StreamSubscriber } from '#/modules/entities/helpers/send-to-stream';

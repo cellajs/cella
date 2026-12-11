@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { Zip, ZipDeflate } from 'fflate';
 import { type BundleTextEntry, bundlePathKey, isSafeBundlePath, utf8Length } from 'shared/bundle/entries';
 import { browserMemoryBytes, browserZipEntries, bundleLimits } from 'shared/bundle/limits';

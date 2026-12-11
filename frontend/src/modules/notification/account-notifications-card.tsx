@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { GetNotificationPreferencesResponse } from 'sdk';

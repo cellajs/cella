@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { vi } from 'vitest';
 
 // `console.error` stays intact: real problems must still show in CI.

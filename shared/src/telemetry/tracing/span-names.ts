@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /** Span names follow `layer.domain.action`; add a name here when code starts a span with it. */
 export const cdcSpanNames = { sendMessage: 'cdc.message.send', createActivity: 'cdc.activity.create' } as const;
 

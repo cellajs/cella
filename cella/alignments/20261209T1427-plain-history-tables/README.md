@@ -5,6 +5,7 @@ caughtBy: compiler
 grep: apply_retention, maintain_partitions, verify_side_effects, partman
 generate: true
 ---
+<!-- review status:unreviewed -->
 
 # History tables are plain, and retention and the release verify run in TypeScript
 

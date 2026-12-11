@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig } from 'shared';
 import { LegalContact, SupportEmailLink } from '~/modules/legal/legal-contact';
 import { LegalCrossLink } from '~/modules/legal/legal-cross-link';

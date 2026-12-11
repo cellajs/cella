@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { PaperclipIcon } from 'lucide-react';
 import { appConfig, isSwitchOn } from 'shared';
 import { defineFrontendModule } from '~/lib/module';

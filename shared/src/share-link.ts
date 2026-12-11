@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /** Characters of a row's share code: a digit, then eleven of `[a-z0-9]`, about 60 bits. */
 export const shareCodeLength = 12;
 

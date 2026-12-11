@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig } from 'shared';
 import { ltiNrps } from '#/lib/lti-vocabulary';
 import type { LtiToolConfig } from '#/modules/lti-platform/lti-platform-schema';

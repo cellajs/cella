@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { z } from '@hono/zod-openapi';
 import { type TOptions, t } from 'i18next';
 import { appConfig } from 'shared';

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { maxWalkedBlockLevels } from '../documents/document-limits.ts';
 import { attachmentIdOf, type DescriptionBlock, type DescriptionInline } from '../documents/text-from-block.ts';
 import { isRecord } from '../utils/as-record.ts';

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { z } from '@hono/zod-openapi';
 import { type Access, appConfig, checkAccessPerRow, isUnpublishedDraft, type ProductEntityType, type RowToCheck, rowToCheck } from 'shared';
 import { isSignableKey, variantKeyOf } from 'shared/storage-key';

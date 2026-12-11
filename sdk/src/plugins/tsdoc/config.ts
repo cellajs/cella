@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { definePluginConfig } from '@hey-api/openapi-ts';
 import { handler } from './plugin';
 import type { TsdocPlugin } from './types';

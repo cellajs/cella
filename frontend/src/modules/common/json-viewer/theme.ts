@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { tw } from '~/utils/tw';
 
 /** Each color matches its part in `code-theme.ts`: a schema reads alike as JSON and as code. */

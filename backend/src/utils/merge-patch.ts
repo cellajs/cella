@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /** A JSON Merge Patch (RFC 7396) of `T`: `null` removes a member, an object member is a patch of its own. */
 export type MergePatch<T> = {
   [K in keyof T]?:

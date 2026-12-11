@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { useInView } from '~/hooks/use-in-view';
 import type { CarouselItemData } from '~/modules/attachment/attachment-viewer';
 import { DeviceMockupFrame, type DeviceType } from '~/modules/marketing/device-mockup-frame';

@@ -1,15 +1,15 @@
+// review status:unreviewed
+
 import { appConfig } from 'shared';
 import { yjsTokenVerifyKey } from 'shared/documents/yjs-token';
-import { localDatabaseUrl } from 'shared/local-database';
-import { loadRootEnv, serviceEnvBase } from 'shared/service/service-env';
+import { databaseUrlEnv, loadRootEnv, serviceEnvBase } from 'shared/service/service-env';
 import { envFlag, parseEnv } from 'shared/utils/parse-env';
 import { z } from 'zod';
 
 loadRootEnv(import.meta.url);
 
 const envSchema = serviceEnvBase.extend({
-  // The relay's own login, `yjs_role`; a deployed relay receives the connection string as a runtime secret.
-  DATABASE_YJS_URL: appConfig.isLocal ? z.url().default(localDatabaseUrl('dev', 'yjs_role')) : z.url(),
+  DATABASE_YJS_URL: databaseUrlEnv('yjs_role'),
 
   // The public half of the backend's token key: verifies Yjs tokens, cannot sign one.
   YJS_TOKEN_PUBLIC_KEY: z.string().refine(

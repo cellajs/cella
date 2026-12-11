@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Tx } from '#/db/create-connection';
@@ -283,7 +285,7 @@ export async function answerBooksRequests(): Promise<void> {
   await verifyBooks();
 }
 
-/** Starts polling for books requests from `pnpm sync:verify`, `pnpm sync:rebuild`, a seed or the daily verify. */
+/** Starts polling for books requests from `pnpm sync verify`, `pnpm sync rebuild`, a seed or the daily verify. */
 export function startBooksSchedule(): void {
   if (scheduleTimer) return;
   scheduleTimer = setInterval(() => {

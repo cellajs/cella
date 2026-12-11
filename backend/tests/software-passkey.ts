@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 import { isoCBOR } from '@simplewebauthn/server/helpers';
 import { appConfig } from 'shared';

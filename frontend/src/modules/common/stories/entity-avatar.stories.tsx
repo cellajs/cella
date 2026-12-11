@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { BuildingIcon, ShieldCheckIcon, UserIcon } from 'lucide-react';
 import { EntityAvatar } from '~/modules/common/entity-avatar';

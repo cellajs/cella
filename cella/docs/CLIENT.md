@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # Client (React)
 
 This document explains how each tab holds server data in a [TanStack Query](https://tanstack.com/query/latest) client, keeps it offline in a per-user [Dexie](https://dexie.org/) database, boots from it and ends its session.

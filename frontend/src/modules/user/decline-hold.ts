@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig } from 'shared';
 
 const holdMs = appConfig.retention.declinedInvitationHoldDays * 24 * 60 * 60 * 1000;

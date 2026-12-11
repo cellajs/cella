@@ -1,18 +1,30 @@
 # check=skip=InvalidDefaultArgInFrom
+# review:flipvanhaaren status:reviewed (2026-12-11, 65ff655c)
+
 # Each target is a service's `target` in cella/infra/description.yml; `backend` also serves mcp, oauth and jobs.
 # NODE_VERSION is package.json `engines.node`, the version CI tests; `check=skip` on top lets it have no default.
-# The release build passes NODE_IMAGE by digest, from cella-cli:src/infra/lib/deploy/node-image.ts.
+# The release build passes NODE_IMAGE by digest from cella-cli:src/infra/lib/deploy/node-image.ts.
 
 ARG NODE_VERSION
 ARG NODE_IMAGE=node:${NODE_VERSION}-alpine
 
-FROM ${NODE_IMAGE} AS base
+# One stage for all services: with `--filter` and the lockfile, an unused manifest changes nothing installed.
+FROM ${NODE_IMAGE} AS manifests
 
 WORKDIR /app
 
 # Node 25+ images ship no corepack: pnpm comes from npm at the `packageManager` pin CI's pnpm/action-setup reads.
 COPY package.json ./
-RUN npm install -g --no-fund --no-audit "$(node -p "require('./package.json').packageManager.split('+')[0]")"
+RUN npm install -g --no-fund --no-audit "$(node -p "require('./package.json').packageManager")"
+
+COPY pnpm-lock.yaml pnpm-workspace.yaml ./
+# pnpm refuses an install that misses a patch file, filtered or not; the glob lets an app without patches build.
+COPY patche[s] ./patches/
+COPY backend/package.json ./backend/
+COPY shared/package.json ./shared/
+COPY sdk/package.json ./sdk/
+COPY cdc/package.json ./cdc/
+COPY yjs/package.json ./yjs/
 
 # The process can read its code and dependencies but not rewrite them: files a production stage copies stay root's.
 FROM ${NODE_IMAGE} AS runtime
@@ -30,18 +42,6 @@ ENV NODE_ENV=production
 
 USER app
 
-# One stage for all services: with `--filter` and the lockfile, an unused manifest changes nothing installed.
-FROM base AS manifests
-
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-# pnpm refuses an install that misses a patch file, filtered or not; the glob lets an app without patches build.
-COPY patche[s] ./patches/
-COPY backend/package.json ./backend/
-COPY shared/package.json ./shared/
-COPY sdk/package.json ./sdk/
-COPY cdc/package.json ./cdc/
-COPY yjs/package.json ./yjs/
-
 # =============================================================================
 # backend: Hono API server
 # =============================================================================
@@ -57,7 +57,7 @@ FROM manifests AS backend-builder
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts --filter backend...
 
-# Every workspace tsconfig extends the root one, and the build stops without it.
+# Every workspace tsconfig extends the root version.
 COPY tsconfig.json ./
 COPY backend/ ./backend/
 COPY shared/ ./shared/
@@ -82,11 +82,8 @@ USER root
 RUN mkdir -p backend/geoip && chown app:app backend/geoip
 USER app
 
-EXPOSE 4000
-
 WORKDIR /app/backend
-# The passkey library probes Web Crypto's algorithms at load, which Node 26 answers with experimental warnings.
-CMD ["node", "--disable-warning=ExperimentalWarning", "dist/main.js"]
+CMD ["node", "dist/main.js"]
 
 # =============================================================================
 # cdc: Change Data Capture
@@ -155,8 +152,5 @@ COPY --from=yjs-builder /app/yjs/package.json ./yjs/
 COPY --from=yjs-deps /app/node_modules ./node_modules
 COPY --from=yjs-deps /app/yjs/node_modules ./yjs/node_modules
 
-EXPOSE 4002
-
 WORKDIR /app/yjs
-# lib0 probes localStorage at load; without Web Storage it uses its in-memory store and Node 26 prints no warning.
-CMD ["node", "--no-experimental-webstorage", "dist/main.js"]
+CMD ["node", "dist/main.js"]

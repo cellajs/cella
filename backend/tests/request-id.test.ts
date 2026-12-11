@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { context, SpanKind } from '@opentelemetry/api';
 import { suppressTracing } from '@opentelemetry/core';
 import { Hono } from 'hono';

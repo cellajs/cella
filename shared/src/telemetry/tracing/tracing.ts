@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { type Context, ROOT_CONTEXT, TraceFlags, trace } from '@opentelemetry/api';
 
 /** No undefined values. */

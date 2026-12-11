@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # Failure modes
 
 This document lists what can fail in the sync engine and which level answers it, with the function that gives the answer.

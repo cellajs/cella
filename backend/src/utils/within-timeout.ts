@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /**
  * Waits at most `ms` for `pending`, which goes on in the background after a timeout.
  * @param ms - How long to wait, in milliseconds.

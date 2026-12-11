@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { Context } from 'hono';
 import { embeddedSessionHeader, embeddedSessionParam } from 'shared/embedded-session';
 import { AppError } from '#/core/error';

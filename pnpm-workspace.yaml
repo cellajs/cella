@@ -1,3 +1,4 @@
+# review:flipvanhaaren status:reviewed (2026-12-11, 0405f655)
 ---
 allowBuilds:
   # Without this verdict pnpm fails a checkout installed before the switch to `lefthook`; remove once all reinstalled.
@@ -9,10 +10,7 @@ blockExoticSubdeps: true
 # An optional dependency of a code path the app never runs: pdfjs's Node canvas (PDFs render in the browser).
 ignoredOptionalDependencies:
   - '@napi-rs/canvas'
-# A version installs a day after its publish (supply-chain guard): a release needing a new create-cella waits a day.
 minimumReleaseAge: 1440
-# The deploy engine ships in @cellajs/cli, and an engine fix should reach an app the hour it is released.
-# Its releases publish only by OIDC from cella-cli's release workflow; a prerelease's `next` tag matches no caret range.
 minimumReleaseAgeExclude:
   - '@cellajs/cli'
 overrides:
@@ -21,17 +19,13 @@ overrides:
   # instrumentation-pg lists these type packages as runtime dependencies, so every service image installed them.
   '@opentelemetry/instrumentation-pg>@types/pg': '-'
   '@opentelemetry/instrumentation-pg>@types/pg-pool': '-'
-  # Tailwind pins lightningcss exactly, one minor behind Vite: a second set of native bindings until it catches up.
-  '@tailwindcss/node>lightningcss': ^1.33.0
   cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
   glob@>=13.0.5 <=14.0.5: ^14.0.6
   js-yaml@>=4.0.0 <4.3.2: ^4.3.2
   minimatch@>=7.0.0 <11.0.10: ^11.0.10
   # Storybook pins an older oxc-resolver exactly; knip's version serves both.
-  oxc-resolver: 11.24.2
+  oxc-resolver: 11.25.0
   postcss-selector-parser@<6.1.5: ^6.1.5
-  # Pulumi pins the OpenTelemetry API to ~1.9, which vitest's optional peer takes in cella/: a second vitest build.
-  vitest>@opentelemetry/api: ^1.10.0
   # react-scan's CLI linter (eslint, oxlint, a second TypeScript) at "latest"; the app imports only the runtime.
   react-scan>react-doctor: '-'
 packages:
@@ -48,7 +42,6 @@ patchedDependencies:
   # BlockNote keeps its Word and Google Docs clean-up to its own paste; blocknote/helpers/text-file.ts needs it too.
   '@blocknote/core@0.57.1': patches/@blocknote__core@0.57.1.patch
 updateConfig:
-  # `pnpm outdated`, `pnpm update --latest` and `pnpm cella audit` leave these out; `pnpm audit` still checks them.
   ignoreDependencies:
     # 2.6 rewrites about 280 files and adds new lint errors, so it waits for an upgrade of its own (cella#1450).
     - '@biomejs/biome'

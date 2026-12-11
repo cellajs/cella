@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { accessScopes, policyMatrix, visitorViews } from '../../config/permissions-config.ts';
 import type { ChannelEntityType, EntityActionType, EntityType } from '../../types.ts';
 import type { ProductBinding } from '../config-builder/types.ts';

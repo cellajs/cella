@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { ProductEntityType } from 'shared';
 import { isDebugMode } from '~/env';
 import { getSeenChannelId } from '~/modules/seen/helpers';

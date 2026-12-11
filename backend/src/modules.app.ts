@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /**
  * Backend module composition root: importing this file runs every module's `defineBackendModule` and register calls,
  * which fill the mutation bus, yjs materializers, and shared module metadata. Imported once per entrypoint that

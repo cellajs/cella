@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { actionToVerb, activityActions, appConfig, type EntityType, hierarchy, type ResourceType, rowToCheck, rowToCheckFrom } from 'shared';
 import { type ActivityEvent, activityBus, getEventRow } from '#/lib/activity-bus';
 import { authEvents } from '#/modules/auth/core';

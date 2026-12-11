@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { Plugin } from 'vite';
 
 /** The escaping EJS applies to `<%= %>` output. */

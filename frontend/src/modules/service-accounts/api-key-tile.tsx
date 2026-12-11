@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { KeyRoundIcon, UnplugIcon } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';

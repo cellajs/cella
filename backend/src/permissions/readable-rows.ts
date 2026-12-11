@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { and, eq, type SQL, sql } from 'drizzle-orm';
 import { appConfig, type ChannelEntityType, channelReadGrants, hierarchy, type ProductEntityType, readGrants, scopeAllows } from 'shared';
 import type { ActorContext, TenantOrgIdsContext } from '#/core/context';

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig } from 'shared';
 import { yjsTokenTtlMs } from 'shared/documents/yjs-protocol';
 import { readBudget } from 'shared/sync/sync-pace';
@@ -63,6 +65,17 @@ export const oneClickUnsubscribeLimiter = rateLimiter('limit', 'oneClickUnsubscr
   countsInProcess: true,
   name: 'One-click unsubscribes',
   description: "Requests for each IP address, whatever the answer: an email provider posts many recipients' unsubscribes from one address.",
+});
+
+/**
+ * Asks for the app's counts per IP: a monitor asks a few times an hour. An ask within the 10 minutes after a count
+ * answers 429 without reading the database.
+ */
+export const appCountsAskLimiter = rateLimiter('limit', 'appCountsAsk', ['ip'], {
+  limits: { points: 30, duration: 60 * 60 },
+  countsInProcess: true,
+  name: 'Asks for app counts',
+  description: 'Asks for each IP address, whatever the answer.',
 });
 
 /** A budget that holds for the hour, like API points: the client keeps the links it got. */

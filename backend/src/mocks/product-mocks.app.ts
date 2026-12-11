@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { ProductEntityType } from 'shared';
 import type { ProductMockFn } from '#/mocks/product-mock-registry';
 

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { Table } from 'drizzle-orm';
 import type { ActivityVerb, ChannelEntityType, ProductEntityType } from 'shared';
 import type { ActorContext, OrgContext } from '#/core/context';
@@ -17,7 +19,8 @@ export type HandedRow<T extends TrackedType> = T extends TrackedType ? Omit<Trac
 
 /**
  * An event's batched rows: `before` and `after` index-aligned for updates, `before` alone for deletes.
- * `changedFields` names the fields each update accepted, aligned with `after`; a server-driven write sends none.
+ * `changedFields` names the fields each product update accepted, aligned with `after`; a channel update sends none,
+ * and so does a write of fields only the server writes.
  */
 export interface MutationRows<E extends MutationEventType = MutationEventType> {
   before?: HandedRow<SubjectOf<E>>[];

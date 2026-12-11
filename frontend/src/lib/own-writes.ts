@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /** A signal follows its write within seconds: one about a write older than these counts as another hand's. */
 const keptWrites = 200;
 

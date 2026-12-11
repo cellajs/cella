@@ -1,3 +1,5 @@
+// review:flipvanhaaren status:reviewed (2026-12-11, 40eef1a6)
+
 import { auditContrast, defineA11yBase, type Page, type Session, settle } from '@cellajs/cli/a11y';
 import { createClient, createConfig } from '../sdk/gen/client/index.ts';
 import { getMe, listMyMemberships, listOrganizations, updateMe } from '../sdk/gen/index.ts';

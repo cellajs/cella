@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { TFunction } from 'i18next';
 import type { GenExtensionDefinition, GenRateLimitPolicy } from 'sdk/docs-types';
 import { upperFirst } from '~/modules/docs/helpers/upper-first';

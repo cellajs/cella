@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # Backend Scripts
 
 The backend's commands, and the database release code the migrate service runs. The root commands (`pnpm generate`, `pnpm seed`, `pnpm studio`, `pnpm docker`) call into this folder; the others run from the repo root as `pnpm --filter backend <script>`.
@@ -26,5 +27,5 @@ The backend's commands, and the database release code the migrate service runs. 
 
 - **types.ts** - The shapes a side-effect producer and a seed export
 - **fixtures.ts** - The ids and addresses of the seeded admin and agent users
-- **seeds/** - Seed data, one `*.seed.ts` per subject: `init` (the system admin), `organizations`, `attachments`, `lti`, `agent`, `factors`, `counters` and `notifications`, plus the explicit `showcase`. `agent` seeds `agent-test@cellajs.com`, the user agents sign in as, with the admin's memberships; `pnpm seed agent` adds it to a database seeded before it. `factors` gives both the factor their system role needs: the admin the passkeys and authenticator app of `.env`, the agent user an authenticator app whose secret nobody keeps. `*.app.*` files are the app's to fill
+- **seeds/** - Seed data, one `*.seed.ts` per subject: `init` (the system admin), `organizations`, `attachments`, `lti`, `agent`, `factors`, `counters` and `notifications`, plus the explicit `showcase`. `agent` seeds `agent-test@cellajs.com`, the user agents sign in as, with the admin's memberships; `pnpm seed agent` adds it to a database seeded before it. `factors` gives both the factor their system role needs: the admin the passkeys and authenticator app of `.env`, with MFA on once it gives both, the agent user an authenticator app whose secret nobody keeps. `*.app.*` files are the app's to fill
 - **seeds/assets/** - Source files of the seeded attachments, one folder per file with `original` plus optional `thumbnail`, `preview` and `converted` variants; a changed set gets a new version prefix in `seeds/seed-assets.ts`

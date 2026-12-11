@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this refuses
 const controlCharacters = /[\u0000-\u001f\u007f]/;
 /** Raw or encoded backslashes and encoded slashes: browsers and servers disagree on whether they separate segments. */

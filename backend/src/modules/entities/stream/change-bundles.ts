@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { type ActivityAction, actionToVerb, activityActions, hierarchy, isBoundRow } from 'shared';
 import { readBudget, userReadShare } from 'shared/sync/sync-pace';
 import { asRecord } from 'shared/utils/as-record';

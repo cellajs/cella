@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { Link } from '@tanstack/react-router';
 import { Trans, useTranslation } from 'react-i18next';
 import type { TKey } from '~/lib/i18n-locales';

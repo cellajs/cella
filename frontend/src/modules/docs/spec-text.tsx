@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 
 /** Renders backtick spans of OpenAPI prose as code; every part keeps the search highlights. */

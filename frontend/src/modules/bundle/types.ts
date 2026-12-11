@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { Bundle } from 'sdk';
 import type { ChannelEntityType, ProductEntityType } from 'shared';
 import type { BundleEntry, BundleFileEntry } from 'shared/bundle/entries';

@@ -1,7 +1,5 @@
+# review:flipvanhaaren status:reviewed (2026-12-11, 15679df9)
 name: Deploy status
-
-# Nothing here deploys or reads a Scaleway key: the release's commit has to answer on the public health endpoint.
-# The repository variable PRODUCTION_URL holds the app's address without a trailing slash.
 
 permissions: {}
 
@@ -29,6 +27,7 @@ jobs:
       deployments: write
     env:
       GH_TOKEN: ${{ github.token }}
+      # PRODUCTION_URL holds the app's address without a trailing slash.
       PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       TAG: ${{ inputs.tag || github.event.release.tag_name }}

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig, type ProductEntityType, seenBatchMax } from 'shared';
 import { describe, expect, it, vi } from 'vitest';
 

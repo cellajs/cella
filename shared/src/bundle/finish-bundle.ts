@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig } from '../config-builder/app-config.ts';
 import { type BundleEntry, type BundleFileEntry, type BundleTextEntry, byPath, isFileEntry, utf8Length } from './entries.ts';
 import type { BundleLimits } from './limits.ts';

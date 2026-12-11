@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { ArrowLeftIcon, InfoIcon, MailIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';

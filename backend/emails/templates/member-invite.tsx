@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { type EntityRole, hierarchy } from 'shared';
 import { EmailButton, EmailGreeting, EmailLayout, EmailParagraph } from '../components';
 import { i18n, plainText } from '../i18n';

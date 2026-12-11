@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { execSync } from 'node:child_process';
 import { appConfig } from 'shared';
 import { composeEnv } from 'shared/local-database';

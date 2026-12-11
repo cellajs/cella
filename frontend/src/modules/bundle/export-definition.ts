@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { ChannelBundleScope, ExportDefinition } from '~/modules/bundle/types';
 
 /** `<scope name> <yyyy-mm-dd>` in local time. */

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /** The `readLimiter` budget of a GET route without a limiter of its own: `points` reads per `duration` seconds. */
 export const readBudget = { points: 1000, duration: 300 };
 

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { type MouseEvent, type PointerEvent, useEffect, useRef, useState, type WheelEvent } from 'react';
 
 /** Zoom 1 fits the image to the dialog stage; the limits keep it visible zoomed out and navigable zoomed in. */

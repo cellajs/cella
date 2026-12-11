@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { useState } from 'react';
 import { foldText } from 'shared/utils/text-match';
 import { JsonViewerContext, type JsonViewerContextValue, useJsonViewerContext } from '~/modules/common/json-viewer/context';

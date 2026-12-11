@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { Attachment } from 'sdk';
 import { zAttachment } from 'sdk/zod.gen';
 import { splitFileName } from 'shared/file-kind';

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { MembershipBase } from 'sdk';
 import { type ChannelEntityType, hierarchy } from 'shared';
 import type { ContextRole } from 'shared/tools-config';

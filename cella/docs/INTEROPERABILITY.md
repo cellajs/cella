@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # Interoperability
 
 This document explains how other software reaches your app through [OpenAPI](https://spec.openapis.org/oas/v3.1.0), [OAuth 2.1](https://oauth.net/2.1/), [MCP](https://modelcontextprotocol.io) and [LTI](https://www.1edtech.org/standards/lti), and which open standards the template follows.

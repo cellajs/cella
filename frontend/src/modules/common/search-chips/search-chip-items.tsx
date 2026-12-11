@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { useTranslation } from 'react-i18next';
 import type { SearchChip, WordLook } from '~/modules/common/search-chips/types';
 import { Button } from '~/modules/ui/button';

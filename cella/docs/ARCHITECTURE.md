@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # Architecture
 
 This document explains how a Cella app fits together on [PostgreSQL](https://www.postgresql.org/docs/), [Hono](https://hono.dev/) and [TanStack Query](https://tanstack.com/query/latest).
@@ -5,7 +6,7 @@ This document explains how a Cella app fits together on [PostgreSQL](https://www
 ### TL;DR
 
 Cella is a **full-stack TypeScript project template for collaborative web apps**.
-PostgreSQL is the source of truth. The API's OpenAPI routes generate the typed SDK your React app uses. Entities are declared once. Permissions and tenant boundaries follow from them. TanStack Query keeps your data synced and available offline.
+PostgreSQL is the source of truth. The API's OpenAPI routes generate the typed SDK your React app uses.
 
 ## Overview
 
@@ -98,7 +99,7 @@ The permission engine is in `shared/` so that different parts of the web app can
 What a delete or an archive does depends on the entity:
 
 - **Product**: a hidden tombstone until the deleted-items period ends.
-- **Product with an end date**: becomes such a tombstone on a date of its own, as an export does a few days after it is ready.
+- **Product with an end date**: becomes such a tombstone on a date of its own (e.g. export `bundle`).
 - **Organization**: deleting it marks its tenant deleted and ends access at once.
 - **Deleted tenant**: removed with everything in it after the deleted-tenant period, restorable until then.
 - **Nested channel**: removed at once, with the channels and products in it.

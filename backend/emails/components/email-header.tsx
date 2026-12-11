@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { JSX } from 'react';
 
 export const EmailHeader = ({ headerText }: { headerText: React.ReactNode }): JSX.Element => (

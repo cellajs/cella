@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 // Edits text on real Android Chrome and reports anything left pinned over the page while the editor has focus.
 // Run from the repo root after emulator.sh start.
 // Exits 1 when something floats while editing, the editor never takes focus, or it keeps focus after leaving.

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig } from '../config-builder/app-config.ts';
 
 /** How far back an entity counts as unseen; server and client must share it, or badges miscount with no error. */

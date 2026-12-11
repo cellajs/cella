@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /** Raw SQL that Drizzle Kit cannot derive from the schema diff, combined with every other block into one migration. */
 export interface SideEffectBlock {
   /** Stable id such as `rls_setup`, unique across producers: the collector rejects a duplicate. */

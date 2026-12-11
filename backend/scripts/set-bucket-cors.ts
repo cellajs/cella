@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { GetBucketCorsCommand, PutBucketCorsCommand } from '@aws-sdk/client-s3';
 import { appConfig } from 'shared';
 import { getS3Client, isObjectStorageConfigured } from '#/lib/object-storage';

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { ProductEntityType } from 'shared';
 import { deriveDescriptionFields } from '~/modules/common/description/description-derivation';
 import { cacheUpdate, writeKeepingMark } from '~/query/lists/cache-mutations';

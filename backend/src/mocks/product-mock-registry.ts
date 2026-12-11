@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { getTableColumns } from 'drizzle-orm';
 import { appConfig, hierarchy, type ProductEntityType } from 'shared';
 import { appProductMocks } from '#/mocks/product-mocks.app';

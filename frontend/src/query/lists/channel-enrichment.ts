@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { Query } from '@tanstack/react-query';
 import { type ChannelEntityType, hierarchy, isChannel } from 'shared';
 import { asRecord } from 'shared/utils/as-record';

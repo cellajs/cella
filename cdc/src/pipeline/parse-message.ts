@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { Pgoutput } from 'pg-logical-replication';
 import type { ChannelIdColumns } from 'shared';
 import type { PermissionRowData } from 'shared/sync/permission-row-data';

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { CalculatedColumn, CellNavigationMode, Position } from '../types';
 
 export function isCellEditableUtil<R, SR>(column: CalculatedColumn<R, SR>, row: R): boolean {

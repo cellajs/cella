@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 /** `ease` tracks a critically damped spring; a glide on the compositor needs no delay for the page mount. */

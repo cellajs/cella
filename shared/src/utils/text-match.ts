@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /** `[start, end)` in the original string's code units. */
 export type MatchRange = [start: number, end: number];
 

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import '~/lib/zod-config'; // Must run before shared and sdk build schemas: zod reads jitless when a schema is built
 import '~/lib/history-bind'; // Must run before monitoring and the router: they all patch history
 import '~/lib/monitoring'; // Next, so an error while the app boots is reported

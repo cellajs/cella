@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import path from 'node:path';
 import { writeLocaleTypes } from './locales-plugin.ts';
 

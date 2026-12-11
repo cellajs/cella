@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { z } from '@hono/zod-openapi';
 import { type LensEntityType, normalizeOps, widenedOpsKeyMap } from 'shared/schema-evolution';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';

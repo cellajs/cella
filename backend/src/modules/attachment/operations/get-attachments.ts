@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { z } from '@hono/zod-openapi';
 import { eq, type SQL } from 'drizzle-orm';
 import { readGrants, readsWholeChannel } from 'shared';

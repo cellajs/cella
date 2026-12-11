@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig, hierarchy } from 'shared';
 import { activityBus, getEventRow } from '#/lib/activity-bus';
 import { endBroughtAlongMemberships } from '#/modules/memberships/operations/end-brought-along-memberships';

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { BaseProps, JsxEmailComponent } from '../../renderer/types.js';
 
 export interface RowProps extends BaseProps<'table'> {}

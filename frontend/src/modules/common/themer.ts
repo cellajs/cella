@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { useLayoutEffect } from 'react';
 import { appConfig, type Theme } from 'shared';
 import { type Contrast, type Mode, uiStore } from '~/modules/ui/ui-store';

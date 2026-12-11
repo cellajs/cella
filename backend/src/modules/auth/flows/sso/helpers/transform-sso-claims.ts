@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { Federation } from '#/modules/auth/core/federations/federations';
 import type { SsoClaims } from '#/modules/auth/flows/sso/helpers/federation-client';
 import { displayNameFromEmail, slugFromEmail } from '#/utils/slug';

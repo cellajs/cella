@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { Combobox as ComboboxPrimitive } from '@base-ui/react/combobox';
 import { CheckIcon, ChevronDownIcon, XIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -22,7 +24,7 @@ function ComboboxTrigger({ className, children, ...props }: ComboboxPrimitive.Tr
 function ComboboxClear({ className, ...props }: ComboboxPrimitive.Clear.Props) {
   return (
     <ComboboxPrimitive.Clear data-slot="combobox-clear" render={<InputGroupButton size="icon-xs" />} className={className} {...props}>
-      <XIcon className="pointer-events-none size-3.5" />
+      <XIcon className="pointer-events-none size-4" />
     </ComboboxPrimitive.Clear>
   );
 }

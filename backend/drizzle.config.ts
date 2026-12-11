@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { existsSync } from 'node:fs';
 import { defineConfig } from 'drizzle-kit';
 import { localDatabaseUrl } from 'shared/local-database';
@@ -6,7 +8,7 @@ import { localDatabaseUrl } from 'shared/local-database';
 if (existsSync('../.env')) process.loadEnvFile('../.env');
 
 // Drizzle Studio and push use the admin URL, which RLS does not restrict; the fallback is the dev superuser.
-const databaseAdminUrl = process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL || localDatabaseUrl('dev', 'postgres');
+const databaseAdminUrl = process.env.DATABASE_ADMIN_URL || localDatabaseUrl('dev', 'postgres');
 
 /**
  * Drizzle configuration.

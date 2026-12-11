@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { CropIcon, XIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatBytes } from 'shared/utils/format-bytes';

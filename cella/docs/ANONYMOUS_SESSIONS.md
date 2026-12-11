@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # Anonymous sessions
 
 This document explains what an anonymous account is, how a server flow mints its session, what that session reaches and when the account goes.

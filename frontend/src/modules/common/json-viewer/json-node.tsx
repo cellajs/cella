@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import i18n from 'i18next';
 import { ChevronRightIcon, CopyIcon } from 'lucide-react';
 import { type MouseEvent, memo, type Ref, useState } from 'react';

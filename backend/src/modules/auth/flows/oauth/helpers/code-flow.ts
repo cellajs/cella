@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import * as oauth from 'oauth4webapi';
 
 /** How long a provider or federation may take to answer one request: the browser waits on the redirect meanwhile. */

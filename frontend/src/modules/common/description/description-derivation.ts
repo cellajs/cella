@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { ProductEntityType } from 'shared';
 
 /** Derives the columns an entity's update operation stores from its description; pure and synchronous. */

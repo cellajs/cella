@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /** Kinds a content type sorts a file into; each kind has an icon, a word in the app and a link preview image. */
 export const fileKindNames = [
   'spreadsheet',

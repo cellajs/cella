@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type {
   BaseAuthMethods,
   FederationConfig,
@@ -397,7 +399,7 @@ export const config = {
   mapStyleUrls: { light: '', dark: '' },
   mapZoom: 3,
   // None here: a mode that reports names its addresses in its own config file.
-  monitoring: { dsn: '', countsUrl: '' },
+  monitoring: { dsn: '', otlpEndpoint: '' },
   /**
    * Hosts a Web Push subscription endpoint may name: the push services of Chrome and most Chromium browsers (FCM),
    * Firefox, Safari and Edge (WNS). `*.` matches any subdomain; entries compare lowercased, without one trailing dot.

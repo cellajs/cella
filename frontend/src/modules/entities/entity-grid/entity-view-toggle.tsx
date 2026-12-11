@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { LayoutGridIcon, Rows4Icon } from 'lucide-react';
 import { ViewToggle, type ViewToggleMode } from '~/modules/common/view-toggle';
 import type { EntityViewMode } from '~/modules/entities/entity-grid/view-mode';

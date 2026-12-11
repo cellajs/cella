@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig, type EnabledOAuthProvider, isAuthMethodEnabled } from 'shared';
 import type { UserContext } from '#/core/context';
 import { findNewDevices } from '#/modules/auth/core/devices/devices-queries';

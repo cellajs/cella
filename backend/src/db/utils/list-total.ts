@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /**
  * A list's `total`: the page length, an eventually consistent `counter` or an `exact` `COUNT(*)`.
  * `getTotal` builds a fresh query: drizzle builders mutate, and a shared one carries the page's limit and offset.

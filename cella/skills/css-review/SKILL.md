@@ -2,6 +2,7 @@
 name: css-review
 description: Review how the whole frontend writes and ships its classes and CSS (state variants nothing can satisfy, one mechanism per state, shorter classes through Tailwind itself, what a state change costs in the browser) with scripts first, then agent passes, a sibling comparison and a refutation, and a fix commit per pass in one PR. Use it after a large UI change, a Tailwind or Base UI upgrade, or for a periodic pass; the consistency sweep goes module by module for readability.
 ---
+<!-- review status:unreviewed -->
 
 # CSS review
 

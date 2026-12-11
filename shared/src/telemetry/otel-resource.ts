@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { Attributes } from '@opentelemetry/api';
 import {
   detectResources,

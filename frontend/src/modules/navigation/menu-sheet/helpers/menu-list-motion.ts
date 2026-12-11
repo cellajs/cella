@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { collapseMotion } from '~/modules/common/motion-presets';
 
 /** Clips only while the list opens or closes: rows that a hide or show moves in stay visible. */

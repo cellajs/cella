@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { TKey } from '~/lib/i18n-locales';
 import { SimpleHeader } from '~/modules/common/simple-header';

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { type ActivityAction, type EntityHierarchy, type EntityType, hierarchy, type ResourceType } from 'shared';
 import type { StreamSignalType } from 'shared/sync/stream-signal-types';
 

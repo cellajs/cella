@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /** Column length constraints, re-exported by `#/schemas` so Zod validation matches the DB. */
 export const maxLength = {
   /** Entity ids, foreign keys and other id-like references. */

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { getTableName } from 'drizzle-orm';
 import pg from 'pg';
 import { appConfig } from 'shared';
@@ -86,7 +88,7 @@ export function pipelineFindings(before: PipelineSnapshot, after: PipelineSnapsh
 }
 
 /**
- * Asks CDC to verify its books against the tables, like `pnpm sync:verify` does, and waits for the answer.
+ * Asks CDC to verify its books against the tables, like `pnpm sync verify` does, and waits for the answer.
  * @returns Findings for the run, empty when the books were right; a missing answer is a finding too.
  */
 export async function booksFindings(waitSeconds = 60): Promise<string[]> {

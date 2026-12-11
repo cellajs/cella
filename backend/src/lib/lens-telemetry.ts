@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { configureLensTelemetry, type RegistryHooks } from 'shared/schema-evolution';
 import { otel } from '#/lib/tracing';
 

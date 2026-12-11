@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import Autoplay from 'embla-carousel-autoplay';
 import { PauseIcon, PlayIcon } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';

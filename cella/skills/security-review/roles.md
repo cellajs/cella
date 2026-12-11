@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # Roles
 
 Three agents per class and one combiner per run, each with one prompt template, one file to write and one final-message contract. A prompt carries four facts and nothing class-specific: the class id, the review checkout and its commit, the path of the file to write, and the list of earlier reports that settled a vector ("cite, do not redo"). The class section in [classes.md](./classes.md) and the previous agent's file carry the rest; an orchestrator that restates leads in the prompt pays for them twice and gets a word wrong once in thirty times. An intake ([intake.md](./intake.md)) adds one reader per batch.

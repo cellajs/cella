@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { createHmac } from 'node:crypto';
 
 /** Deterministic session token per user index. */

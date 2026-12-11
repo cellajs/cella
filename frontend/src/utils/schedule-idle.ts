@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 const hasIdleCallback = typeof requestIdleCallback === 'function';
 
 /** In Safari, which lacks `requestIdleCallback`, the callback runs after the full `timeoutMs`. */

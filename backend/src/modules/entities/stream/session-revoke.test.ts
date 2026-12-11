@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { authEvents } from '#/modules/auth/core/auth-events';
 import '#/modules/entities/entities-listeners';

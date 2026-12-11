@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { useTranslation } from 'react-i18next';
 import type { GenComponentSchema } from 'sdk/docs-types';
 import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';

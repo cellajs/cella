@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig, hierarchy, type ProductEntityType } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
 import { guardYjsOwnedFields } from '~/modules/common/description/yjs-owned-fields';

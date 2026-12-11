@@ -1,7 +1,11 @@
+// review status:unreviewed
+
 import { existsSync } from 'node:fs';
 import process from 'node:process';
 import { z } from 'zod';
 import { severityLevels } from '../../types.ts';
+import { appConfig } from '../config-builder/app-config.ts';
+import { type LocalDatabaseRole, localDatabaseUrl } from '../local-database.ts';
 import { envFlag } from '../utils/parse-env.ts';
 import { checkoutRelease } from './checkout-release.ts';
 
@@ -18,6 +22,9 @@ export function loadRootEnv(moduleUrl: string): void {
   const envFile = new URL('../../.env', moduleUrl);
   if (existsSync(envFile)) process.loadEnvFile(envFile);
 }
+
+/** A database URL: a local stack defaults to the dev container as `role`, a deployed one receives it as a runtime secret. */
+export const databaseUrlEnv = (role: LocalDatabaseRole) => (appConfig.isLocal ? z.url().default(localDatabaseUrl('dev', role)) : z.url());
 
 /** Base env of CDC and the Yjs relay; each extends it with fields of its own. */
 export const serviceEnvBase = z.object({

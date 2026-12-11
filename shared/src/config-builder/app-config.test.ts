@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FederationConfig } from './types.ts';
 import { mergeDeep } from './utils.ts';

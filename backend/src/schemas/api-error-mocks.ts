@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /** Per documented status, an error type and the `title`, `detail` and extra members `AppError` gives that type. */
 const errorTexts = {
   400: { type: 'invalid_request', title: "Something's missing or wrong", detail: 'Check what you entered and try again.' },

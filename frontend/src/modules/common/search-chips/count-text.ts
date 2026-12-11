@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { TFunction } from 'i18next';
 import type { ResultCount } from '~/modules/common/search-chips/types';
 

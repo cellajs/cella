@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # shared/src/documents
 
 ## BlockNote schema configs: [blocknote-schema-configs.ts](./blocknote-schema-configs.ts)

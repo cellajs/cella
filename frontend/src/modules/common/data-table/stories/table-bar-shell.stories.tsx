@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import i18n from 'i18next';
 import type { ReactNode } from 'react';

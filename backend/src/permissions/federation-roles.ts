@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { buildPolicyIndex, type EntityHierarchy, type EntityType, hierarchy, type PolicyMatrix, policyMatrix, resolveHierarchy } from 'shared';
 
 /** The non-zero cells a `channelType:role` key holds on `types`, formatted `type.action = cell`. */

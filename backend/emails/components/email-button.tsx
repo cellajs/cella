@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig } from 'shared';
 import { escapeString } from '../renderer/escape-string';
 import { Section } from './primitives';

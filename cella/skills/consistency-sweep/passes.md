@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # The five passes
 
 Each pass is one agent over the whole group, in this order: removals first, so later passes work on the final shapes, and comments last, so they are checked against the final code. Earlier passes are committed when the next one starts, so names and line numbers in the scout report may have moved: an agent locates a lead by what it describes. Every pass follows [brief.md](./brief.md); below is what each adds.

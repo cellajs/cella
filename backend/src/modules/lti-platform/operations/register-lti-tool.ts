@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { AccessScope } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { AppError } from '#/core/error';

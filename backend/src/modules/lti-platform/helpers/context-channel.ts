@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig, type ChannelEntityType } from 'shared';
 import { AppError } from '#/core/error';
 import { ltiContextTypes } from '#/modules/lti-platform/launch-context.app';

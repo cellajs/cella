@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { desc, eq, inArray, sql } from 'drizzle-orm';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoidTenant } from 'shared/utils/nanoid';
@@ -567,7 +569,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
   });
 
   describe('requests, answered while CDC reads', () => {
-    it('verifies when asked through the sync state, as `pnpm sync:verify` does', async () => {
+    it('verifies when asked through the sync state, as `pnpm sync verify` does', async () => {
       await readingWithNoFence();
       const before = await dbNow();
       const since = await requestBooks(cdcDb, 'verify');
@@ -602,7 +604,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       expect((await counts())['e:c:attachment']).toBe(live);
     }, 60_000);
 
-    it('rebuilds when asked through the sync state, as `pnpm sync:rebuild` does, and must not end the subscription for it', async () => {
+    it('rebuilds when asked through the sync state, as `pnpm sync rebuild` does, and must not end the subscription for it', async () => {
       await readingWithNoFence();
       const replicationClient = replicationState.client;
       const since = await requestBooks(cdcDb, 'rebuild');

@@ -363,6 +363,8 @@
   "sync_token_expired.text": "Refresh the page to keep editing.",
   "system_access_forbidden": "System access forbidden",
   "system_access_forbidden.text": "Access denied: signing in as system admin from this IP is not permitted.",
+  "telemetry_export_off": "Telemetry export off",
+  "telemetry_export_off.text": "This app exports no telemetry, so its counts have nowhere to go.",
   "too_many_requests": "Too many attempts",
   "too_many_requests.text": "Wait a moment, then try again.",
   "totp_code_used": "Code already used",

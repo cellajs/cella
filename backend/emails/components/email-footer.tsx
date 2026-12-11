@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig } from 'shared';
 import { smallTextStyle } from '../styles';
 import { EmailText } from './email-text';

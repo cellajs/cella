@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { AccessScope } from 'shared';
 
 /** The member of a platform's OpenID configuration that describes it as an LTI platform. */

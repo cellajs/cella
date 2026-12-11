@@ -2,6 +2,7 @@
 name: security-review
 description: Review the app one vector class at a time (who acts, what they may do, what goes in, what comes out, abuse and failure, platform, the database below the app, the app built on it) with a cheap scout, one attack-and-judge agent and a fix commit per class, all of a run in one PR. Use it when a new advisory names a vector no brief covers, to read every OWASP cheat sheet and every advisory of the listed peer projects into the classes, for a periodic pass over the classes that changed most, or to run an app's own entities through the access classes.
 ---
+<!-- review status:unreviewed -->
 
 # Security review by vector class
 
@@ -16,7 +17,7 @@ The unit of a review is a **vector class**, never an advisory or a file: every a
 - **A periodic pass.** Rank classes by commits since their last reviewed commit touched their files (`git log --since` over each class's file list) and run the top batch.
 - **An app after a new entity or module.** Run B1, B2, B3, E2 and H1 over the app's own entities, and G1 and G2 over the tables and grants it adds: the briefs are the template's, the attacks are against the app's hierarchy, roles and registrations.
 - **A new boundary.** Code that parses, signs, fetches, renders or stores for the first time gets its class before it ships.
-- **Before a release.** `pnpm cella pentest` runs the cross-tenant access probe, Nuclei and ZAP against a throwaway testbed of the app, and `pnpm cella pentest report --json` hands the last run's findings to a scout ([CLI README](https://github.com/cellajs/cella-cli#pentest)). A probe finding is a B1 lead; a scanner finding files into its class by the same rules as an advisory, by its CWE.
+- **Before a release.** `pnpm cella pentest` runs the cross-tenant access probe, Nuclei and ZAP against a throwaway testbed of the app and zizmor on its GitHub Actions workflows, and `pnpm cella pentest report --json` hands the last run's findings to a scout ([CLI README](https://github.com/cellajs/cella-cli#pentest)). A probe finding is a B1 lead and a zizmor finding an F1 lead; any other scanner finding files into its class by the same rules as an advisory, by its CWE.
 
 ## The pipeline per class
 

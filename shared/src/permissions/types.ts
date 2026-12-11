@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { ChannelEntityType, ChannelRoleOf, EntityActionType, EntityRole, EntityType } from '../../types.ts';
 import type { RowConditionName } from './row-conditions.ts';
 

@@ -1,3 +1,4 @@
+/* review status:unreviewed */
 /* The gradient lives in a variable so .rich-veil can paint it a second time, above whatever sits on the backdrop. */
 .rich-gradient {
   --rich-gradient-image:

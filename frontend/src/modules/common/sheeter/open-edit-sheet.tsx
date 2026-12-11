@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import i18n from 'i18next';
 import type { ReactNode } from 'react';
 import type { TKey } from '~/lib/i18n-locales';

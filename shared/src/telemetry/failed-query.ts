@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 const failedQueryPrefix = 'Failed query: ';
 
 /** Stands for a failed query's SQL and values when the database's own reason is missing. */

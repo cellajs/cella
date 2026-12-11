@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { describe, expect, it } from 'vitest';
 import type { CdcHealthReport } from '#/lib/cdc-socket';
 import {

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig } from 'shared';
 import type { BaseProps, JsxEmailComponent } from '../../renderer/types.js';
 

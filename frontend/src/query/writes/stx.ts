@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { StxBase } from 'sdk';
 import { formatHlc } from 'shared/sync/hlc';
 import { uuidv7 } from 'uuidv7';

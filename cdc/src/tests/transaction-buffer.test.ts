@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TransactionBuffer } from '../lib/transaction-buffer';
 import type { ParseMessageResult } from '../pipeline/parse-message';

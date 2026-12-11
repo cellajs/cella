@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { type Access, checkAccess, checkRoleAssignment, hierarchy, rowToCheck } from 'shared';
 import type { ActorBinding } from '#/core/context';
 import { AppError } from '#/core/error';

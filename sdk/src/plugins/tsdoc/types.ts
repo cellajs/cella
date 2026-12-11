@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { DefinePlugin } from '@hey-api/openapi-ts';
 
 export type Config = {

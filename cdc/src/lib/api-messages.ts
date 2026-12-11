@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { hierarchy, type ProductEntityType } from 'shared';
 import type { PermissionRowData } from 'shared/sync/permission-row-data';
 import type { TraceContext } from 'shared/telemetry/tracing';

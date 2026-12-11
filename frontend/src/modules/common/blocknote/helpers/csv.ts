@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 const delimiters: readonly string[] = [',', ';', '\t'];
 
 // Excel's first line naming the delimiter, `sep=;`, which is no row of the table.

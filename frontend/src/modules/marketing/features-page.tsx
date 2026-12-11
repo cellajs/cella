@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { Suspense } from 'react';
 import { useBreakpointAbove } from '~/hooks/use-breakpoints';
 import { AboutSection } from '~/modules/marketing/about/section';

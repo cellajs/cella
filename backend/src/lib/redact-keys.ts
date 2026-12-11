@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { secretColumns, spreadSecretColumns } from '#/db/secret-columns';
 
 /** Keys that carry a secret in transit but are no column. */

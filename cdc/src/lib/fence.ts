@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { isPlainCountKey } from '#/modules/entities/counter-keys';
 import type { CounterDeltas } from '../types';
 

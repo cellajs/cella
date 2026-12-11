@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { z } from '@hono/zod-openapi';
 import { appConfig, type ChannelEntityType } from 'shared';
 import { validIdSchema, validSlugSchema } from '#/schemas';

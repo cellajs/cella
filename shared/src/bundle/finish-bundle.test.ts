@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { describe, expect, it } from 'vitest';
 import { type BundleEntry, utf8Length } from './entries.ts';
 import { finishBundle, jsonLines } from './finish-bundle.ts';

@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # OAuth
 
 This document covers the OAuth service: the app's own [OAuth 2.1](https://oauth.net/2.1/) authorization server, issuing the access tokens the REST API and MCP accept.

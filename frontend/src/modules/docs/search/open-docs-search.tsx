@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import i18n from 'i18next';
 import { dialoger, type TriggerRef } from '~/modules/common/dialoger/use-dialoger';
 import { DocsSearch, docsSearchDialogId } from '~/modules/docs/search/docs-search';

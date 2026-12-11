@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # Query
 
 This folder holds the client's server state: query keys, list reads and the rows written into cached lists, the writes that wait offline and replay, and the client half of the sync engine, which keeps cached rows fresh from the change stream. [React Client](../../../cella/docs/CLIENT.md) gives the state model, the startup sequence and the persistence boundaries.

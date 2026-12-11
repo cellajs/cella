@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { getTableName } from 'drizzle-orm';
 import { productBindingTables } from '#/db/host-columns';
 import type { SideEffectBlock, SideEffectProducer } from '../types';

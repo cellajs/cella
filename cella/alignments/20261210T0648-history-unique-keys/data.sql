@@ -1,3 +1,4 @@
+-- review status:unreviewed
 -- At the top of the generated schema folder's migration.sql, above Drizzle's statements: the keys they add refuse duplicates.
 
 -- One seen mark per user and product: the earliest stays.

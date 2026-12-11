@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig } from 'shared';
 import type { DeliveryNoteStatic } from '../chat-text';
 import { EmailLayout, EmailParagraph, EmailText } from '../components';

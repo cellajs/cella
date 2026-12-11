@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { ProductEntityType } from 'shared';
 
 /** Rows gone for this reader: deleted, moved out of reach, or below a deleted channel. */

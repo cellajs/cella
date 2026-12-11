@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { type CustomBlock, isMediaBlock } from '~/modules/common/blocknote/types';
 
 export const blocknoteHasContent = (strBlocks: string): boolean => {

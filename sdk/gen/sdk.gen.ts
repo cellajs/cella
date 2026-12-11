@@ -398,6 +398,9 @@ import type {
   RevokeUserSessionsData,
   RevokeUserSessionsErrors,
   RevokeUserSessionsResponses,
+  SendAppCountsData,
+  SendAppCountsErrors,
+  SendAppCountsResponses,
   SendMagicLinkData,
   SendMagicLinkErrors,
   SendMagicLinkResponses,
@@ -3516,6 +3519,25 @@ export const getPublicCounts = <ThrowOnError extends boolean = true>(
     responseValidator: async (data) => await zGetPublicCountsResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/public/metrics',
+    ...options,
+  });
+
+/**
+ * Send app counts
+ *
+ * Starts a count of the app and answers before it runs. The count leaves as one log record of the event `app.counts` over the app’s OpenTelemetry export, to the monitor that receives its telemetry. A process counts at most once in 10 minutes: an ask within them answers 429. Without a telemetry export it answers 409 `telemetry_export_off`.
+ *
+ * **POST /public/metrics:send-counts** ·· [sendAppCounts](https://www.cellajs.com/docs/operations?operationTag=metrics#tag/metrics/POST/public/metrics:send-counts) ·· _metrics · cella_
+ *
+ * @param {sendAppCountsData} options
+ * @returns Possible status codes: 202, 400, 409, 429
+ */
+export const sendAppCounts = <ThrowOnError extends boolean = true>(
+  options?: Options<SendAppCountsData, ThrowOnError>,
+): RequestResult<SendAppCountsResponses, SendAppCountsErrors, ThrowOnError, 'data'> =>
+  (options?.client ?? client).post<SendAppCountsResponses, SendAppCountsErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    url: '/public/metrics:send-counts',
     ...options,
   });
 

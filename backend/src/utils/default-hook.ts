@@ -1,5 +1,6 @@
-import type { Hook } from '@hono/zod-openapi';
-import { ZodError } from 'zod';
+// review status:unreviewed
+
+import { type Hook, z } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
 import { AppError, type ErrorKey } from '#/core/error';
 
@@ -8,7 +9,7 @@ import { AppError, type ErrorKey } from '#/core/error';
  * Only the first issue travels: a `ZodError`'s message and stack list every issue.
  */
 export const defaultHook: Hook<unknown, Env, '', unknown> = (result) => {
-  if (!result.success && result.error instanceof ZodError) {
+  if (!result.success && result.error instanceof z.ZodError) {
     const issue = result.error.issues[0];
     const { message, code } = issue;
 

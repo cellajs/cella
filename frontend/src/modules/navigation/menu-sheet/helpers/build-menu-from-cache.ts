@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { MembershipBase } from 'sdk';
 import { appConfig, type ChannelEntityType, menuSections } from 'shared';
 import { getChannelListQuery } from '~/lib/entity-modules';

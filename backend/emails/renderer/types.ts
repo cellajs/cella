@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type React from 'react';
 
 /** Vendored from jsx-email v3.2.1 (MIT), excluding CLI-only types and globals. */

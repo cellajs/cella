@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import './lib/tracing'; // the relay's gauges, also where the API process hosts the relay under `singleVM`
 import { waitForApi } from 'shared/service/wait-for-api';
 import { catchUpEverySession, onLogNotice } from './collab/relay';

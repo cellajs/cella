@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { useEffect, useSyncExternalStore } from 'react';
 import { getSection, registerSections, subscribeSection, unregisterSections } from '~/hooks/scroll-spy-store';
 

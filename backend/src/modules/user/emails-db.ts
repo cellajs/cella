@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { index, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
 import type { EnabledOAuthProvider, FederationKey } from 'shared';
 import { generateId } from 'shared/utils/entity-id';

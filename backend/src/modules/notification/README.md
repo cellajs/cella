@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # Notifications
 
 This module turns product writes into an inbox per recipient, with an instant email for a mention (and for a comment or reply where the app turns those on), a push to a device that has no open stream, and a daily or weekly digest of the rest.
