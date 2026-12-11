@@ -150,8 +150,7 @@ const envSchema = z
     // The OTel exporters read these from the environment themselves, the per-signal variables too.
     OTEL_EXPORTER_OTLP_ENDPOINT: z.string().optional(),
     OTEL_EXPORTER_OTLP_HEADERS: z.string().optional(),
-    // Where the jobs service posts the app's counts and the bearer key it sends, both or neither.
-    APP_COUNTS_URL: appConfig.isLocal ? z.url({ protocol: /^https?$/ }).optional() : z.url({ protocol: /^https$/ }).optional(),
+    // The bearer key the jobs service sends with the app's counts to `appConfig.monitoring.countsUrl`.
     APP_COUNTS_KEY: secretString('APP_COUNTS_KEY', 32).optional(),
 
     // Key material for the Ed25519 key that signs Yjs editor tokens; the relay holds only the public half.
@@ -189,10 +188,9 @@ const envSchema = z
       ctx.addIssue({ code: 'custom', path: [name], message: `${name} is required when SERVICE=${values.SERVICE}` });
     }
     for (const [name, message] of appEnvIssues(values)) ctx.addIssue({ code: 'custom', path: [name], message });
-    // An address of the app's counts without its key, or a key without the address.
-    if (!values.APP_COUNTS_URL !== !values.APP_COUNTS_KEY) {
-      const [missing, set] = values.APP_COUNTS_URL ? ['APP_COUNTS_KEY', 'APP_COUNTS_URL'] : ['APP_COUNTS_URL', 'APP_COUNTS_KEY'];
-      ctx.addIssue({ code: 'custom', path: [missing], message: `${missing} is required when ${set} is set: the app's counts take both` });
+    if (appConfig.monitoring.countsUrl && values.SERVICE === 'jobs' && !values.APP_COUNTS_KEY) {
+      const message = "APP_COUNTS_KEY is required when SERVICE=jobs: the mode's config names monitoring.countsUrl";
+      ctx.addIssue({ code: 'custom', path: ['APP_COUNTS_KEY'], message });
     }
     for (const name of publishedSecrets()) {
       const message = `${name} equals its public value in .env.example, which tunnel mode refuses: set a fresh value in .env, for example from \`openssl rand -hex 32\``;

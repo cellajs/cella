@@ -62,11 +62,15 @@ A session's duration is the time its page was visible. Each time the page hides,
 
 ## App counts
 
-The jobs service posts the app's counts every 15 minutes when you set `APP_COUNTS_URL` and `APP_COUNTS_KEY`. One without the other stops the boot. The key travels as a bearer token. A post that fails or is refused logs a warning, and the next run replaces it. On a deployed machine, both are runtime secrets of the jobs service.
+The jobs service posts the app's counts every 15 minutes when the mode's config names `monitoring.countsUrl`. It sends `APP_COUNTS_KEY` as a bearer token, and without the key its boot stops. A post that fails or is refused logs a warning, and the next run replaces it. On a deployed machine, the key is a runtime secret of the jobs service.
+
+```ts
+// shared/config/config.production.ts: the monitor's address for counts
+monitoring: { countsUrl: 'https://<monitor>/counts' },
+```
 
 ```sh
-# .env: the monitor's address for counts, and its key
-APP_COUNTS_URL=https://<monitor>/counts
+# .env: its key
 APP_COUNTS_KEY=<key>
 ```
 
