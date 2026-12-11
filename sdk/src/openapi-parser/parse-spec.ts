@@ -235,7 +235,7 @@ export function parseOpenApiSpec(spec: OpenApiSpec): ParsedOpenApiSpec {
         const value = op[ext.key];
         if (!Array.isArray(value)) continue;
         extensions[ext.id] = value;
-        for (const id of value) if (ext.values?.[id]?.name) extensionNames.push(ext.values[id].name);
+        for (const id of value) extensionNames.push(ext.values?.[id]?.name ?? id);
       }
 
       const entityType = opTags.map((tag: string) => tagToEntityType.get(tag)).find(Boolean);

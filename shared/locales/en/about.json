@@ -107,7 +107,7 @@
   "features.seen_unseen": "Seen & unseen counts",
   "features.seen_unseen.text": "Track who has seen each item and show live unseen counts. Perfect for notification badges.",
   "features.service_accounts": "Service accounts & API keys",
-  "features.service_accounts.text": "Servers and CI jobs call the same REST API with an API key. The key belongs to a service account that holds roles like any member, and every change it makes carries its name.",
+  "features.service_accounts.text": "Servers and CI jobs call the same REST API with an API key. The key belongs to a service account that holds roles like any member.",
   "features.soft_delete": "Soft delete",
   "features.soft_delete.text": "Removed items are marked as deleted, not erased, so they stay in sequence and all clients can catch up on removals.",
   "features.sso_federation": "Institutional sign-in (SSO)",

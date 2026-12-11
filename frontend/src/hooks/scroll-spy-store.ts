@@ -110,6 +110,40 @@ const blockHashWrites = (ms: number) => {
   }, ms + 50);
 };
 
+/** Input that hands the scroll back to the person during an arrival hold. */
+const personInputs = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+/** The longest an arrival's hash target is held in view. */
+const arrivalHoldMs = 2000;
+let releaseArrivalHold = () => {};
+
+/** Scrolls to an arrival's hash target, and again each time content renders around it, until input or `arrivalHoldMs`. */
+const holdArrivalTarget = (id: string) => {
+  releaseArrivalHold();
+  const anchor = spyAnchor(id);
+  if (!anchor) return;
+
+  // An unregister leaves the hold alone: a strict-mode remount unregisters and restores the section at once
+  const place = () => {
+    if (!anchor.isConnected) return release();
+    blockHashWrites(1000);
+    anchor.scrollIntoView({ behavior: 'instant' });
+  };
+  // A section that renders above the target grows one of the target's ancestors
+  const resizes = new ResizeObserver(place);
+  for (let element = anchor.parentElement; element; element = element.parentElement) resizes.observe(element);
+  const inputs = new AbortController();
+  const release = () => {
+    resizes.disconnect();
+    inputs.abort();
+    clearTimeout(timer);
+    releaseArrivalHold = () => {};
+  };
+  for (const type of personInputs) window.addEventListener(type, release, { capture: true, passive: true, signal: inputs.signal });
+  const timer = window.setTimeout(release, arrivalHoldMs);
+  releaseArrivalHold = release;
+  requestAnimationFrame(place);
+};
+
 const getBestSection = (): string | null => {
   const visible = [...sections.entries()].filter(([, ratio]) => ratio > 0);
   if (!visible.length) return null;
@@ -205,7 +239,7 @@ export const registerSections = (ids: readonly string[]) => {
     markActiveLinks();
     notify();
     blockHashWrites(1000);
-    requestAnimationFrame(() => spyAnchor(hash)?.scrollIntoView({ behavior: 'instant' }));
+    holdArrivalTarget(hash);
     return;
   }
 

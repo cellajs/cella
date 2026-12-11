@@ -512,7 +512,7 @@
     },
     {
       "name": "metrics",
-      "description": "Endpoints for retrieving high-level counts for entities such as users and organizations.",
+      "description": "Endpoints for retrieving high-level counts for entities such as users and organizations. With a destination set, the jobs service posts the app's counts to a monitor every 15 minutes.",
       "x-parent": "cella",
       "x-kind": "module"
     },

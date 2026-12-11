@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEventListener } from '~/hooks/use-event-listener';
+import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { createPopoverHandle, Popover, PopoverContent, PopoverTrigger } from '~/modules/ui/popover';
 import { cn } from '~/utils/cn';
 
@@ -96,7 +97,13 @@ interface AccessCellProps {
 /** The popup lives in `AccessCellPopover`, shared by every cell: a hover never renders the grid. */
 export function AccessCell({ label, items, tabIndex, className }: AccessCellProps) {
   const text = items.map(({ name }) => name).join(', ');
-  if (!items.some(({ description }) => description)) return <div className={cn('text-muted-foreground truncate text-xs', className)}>{text}</div>;
+  if (!items.some(({ description }) => description)) {
+    return (
+      <div className={cn('text-muted-foreground truncate text-xs', className)}>
+        <HighlightText text={text} />
+      </div>
+    );
+  }
 
   const isLong = items.length > 1 && text.length > maxCellText;
 
@@ -112,7 +119,9 @@ export function AccessCell({ label, items, tabIndex, className }: AccessCellProp
         className,
       )}
     >
-      <span className={cn('truncate', explainedUnderline)}>{isLong ? items[0].name : text}</span>
+      <span className={cn('truncate', explainedUnderline)}>
+        <HighlightText text={isLong ? items[0].name : text} />
+      </span>
       {isLong && <span className="bg-muted text-muted-foreground shrink-0 rounded-full px-1.5">+{items.length - 1}</span>}
     </PopoverTrigger>
   );

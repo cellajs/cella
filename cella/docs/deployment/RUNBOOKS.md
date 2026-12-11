@@ -37,7 +37,7 @@ A run ends blocked when a value it needs is missing. The running release stays: 
 
 - **An operator value:** `pnpm cella infra env` says above its table which deploy waits for which values, and lists each first as `missing · required`. Pick its row and set it. Storing it starts the target again.
 - **A generated or database value:** `pnpm cella infra apply`.
-- **The uploads key:** `pnpm cella infra identities`.
+- **The uploads key or a bucket key:** `pnpm cella infra identities`.
 
 No scheduled run starts a blocked target again. Storing the value or the apply does.
 
@@ -206,7 +206,9 @@ scw rdb privilege set instance-id=<instance-id> region=<region> database-name=<d
 scw rdb privilege set instance-id=<instance-id> region=<region> database-name=<database> user-name=yjs_role permission=readonly
 ```
 
-Run `pnpm migrate` right after, with the connection string [open the database](#open-the-database) prints as `DATABASE_ADMIN_URL`. It grants the runtime role and the relay's role their own privileges, as every release does. Until it runs, the app reads but writes nothing.
+Set the level of each app login again the same way, as its store's `logins` states it.
+
+Run `pnpm migrate` right after, with the connection string [open the database](#open-the-database) prints as `DATABASE_ADMIN_URL`. It grants the runtime role and the relay's role their own privileges, as every release does. An app's migrations take back its logins' table rights in the same step. Until it runs, the app reads but writes nothing.
 
 Then delete those accounts again. Their sessions go with the `users` rows:
 
@@ -241,6 +243,7 @@ The app's operators, observer and Transloadit application stay, since they serve
 It keeps these, with their contents:
 
 - the two upload buckets
+- the app's buckets
 - the boot-diag bucket with the run records and the rotations
 - the state bucket
 - the `data-encryption-key` and `pii-hash-secret` (`DATA_HASH_SECRET`) containers in `/runtime/`
@@ -265,7 +268,7 @@ A dump restored into a new install reads its encrypted fields only with the kept
 
 To leave nothing of a torn-down environment, delete in the console what the teardown kept:
 
-1. Object Storage: the two upload buckets, the boot-diag bucket and `<slug>-pulumi-state`, emptied first. Bucket names stay reserved for several hours.
+1. Object Storage: the two upload buckets, the app's buckets, the boot-diag bucket and `<slug>-pulumi-state`, emptied first. Bucket names stay reserved for several hours.
 2. Secret Manager, the environment's project: `data-encryption-key` and `pii-hash-secret` in `/runtime/`. With them goes every encrypted field of the final dump.
 3. The `SCW_DEFAULT_PROJECT_ID` line of `cella/infra/.env.<mode>`. When nothing else lives in the project, delete it too.
 4. Revoke the Owner API key you pasted.

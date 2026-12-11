@@ -4,13 +4,15 @@ This document walks through installing a Cella app's first environment on [Scale
 
 ### TL;DR
 
-A fresh install takes a domain, the Pulumi CLI, Docker and an Owner API key. The wizard follows a launch checklist. In one Owner moment it writes the identities and makes a one-day operator key, on which it makes the state storage and the first infrastructure. It commits the stack file and ends at the first deploy or at your first release. From then on a schedule deploys every release, and the first admin signs in with a magic link.
+A fresh install takes a domain, the Pulumi CLI, Docker and an Owner API key. A private repository also takes a read-only GitHub token. The wizard follows a launch checklist.
+
+In one Owner moment it writes the identities and makes a one-day operator key, on which it makes the state storage and the first infrastructure. You commit the stack file. It ends at the first deploy or your first release. From then on a schedule deploys every release, and the first admin signs in with a magic link.
 
 ## How the CLI runs
 
 The install wizard takes an environment from nothing to its first deploy. Without a local `Pulumi.<mode>.yaml`, `pnpm cella infra` runs it. On a stack that is installed, `pnpm cella infra` opens on the home screen.
 
-The wizard opens on the **launch checklist**: Tools, Repository, Domain, Sign in, Create, Connect, First release and First admin. You can quit at any step: the next `pnpm cella infra` recommends **resume**, which shows the checklist again and continues where the install stopped.
+The wizard opens on the **launch checklist**: Tools, Repository, Domain, Sign in, Create, Connect, Read key, First release and First admin. You can quit at any step: the next `pnpm cella infra` recommends **resume**, which shows the checklist again and continues where the install stopped.
 
 A fresh install defaults to **production**. Staging is optional and billed apart: you set it up through the same wizard with `pnpm cella infra --mode staging`.
 
@@ -64,14 +66,16 @@ A second environment of the same app runs the same two parts. An install of an e
 
 ## 4. The first deploy
 
-The install goes on to connect the repository and ends at the first deploy:
+The install ends with your commit and the first deploy:
 
-1. **Connect.** It offers to commit `cella/infra/Pulumi.<mode>.yaml` and push it, and prints each git command it runs. For staging, the same commit adds the line `staging branch:main` to `cella/infra/environments`, naming your default branch. Without it no scheduled run deploys staging. Off the default branch, or when the push is refused, it says to open a pull request. The environment deploys once that merges.
+1. **Connect.** It names `cella/infra/Pulumi.<mode>.yaml` for you to commit to your default branch. Where that branch is protected, the commit goes through a pull request. For staging it first adds the line `staging branch:main` to `cella/infra/environments`, naming your default branch, and names that file too. Without that line no scheduled run deploys staging. The environment deploys once both files are on the default branch.
 2. **First release.** Production deploys the newest release, and a new repository has none. The install then ends by asking you to publish the first release ([Releases](../RELEASES.md#setup)). The next scheduled run deploys it. Production with a release, and staging, are offered **deploy-now**.
 
-A private repository needs its read key before any deploy ([Repository read key](./KEYS.md#repository-read-key)). Without it a run reads neither `cella/infra/environments` nor the release tags. Decline the deploy, store the key with `pnpm cella infra repository-key`, then run `pnpm cella infra deploy-now`.
+A private repository needs its read key before any deploy ([Repository read key](./KEYS.md#repository-read-key)). Without it a run reads neither `cella/infra/environments` nor the release tags. The install and **deploy-now** ask for it before a deploy starts. `pnpm cella infra repository-key` replaces it before it expires.
 
-You do a step you declined by hand: commit and push the stack file and staging's line, or run `pnpm cella infra deploy-now`. From then on the first scheduled run after each change deploys the environment's target. **logs** shows each run.
+The install also asks the admin email when none is stored. It names every other required runtime value without one, as a deploy waits for each, and **env** stores them.
+
+A deploy you declined runs with `pnpm cella infra deploy-now`. Once the stack file is on the default branch, the first scheduled run after each change deploys the environment's target. **logs** shows each run.
 
 Revoke the Owner API key at [IAM → API Keys](https://console.scaleway.com/iam/api-keys) if the Owner moment did not, and delete an Application you made for it. At later sittings you make a one-day operator key in the console ([Operator key](./KEYS.md#operator-key)).
 

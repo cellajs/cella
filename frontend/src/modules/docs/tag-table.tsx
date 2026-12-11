@@ -3,6 +3,7 @@ import type { ComponentProps } from 'react';
 import { scrollToSectionById } from '~/hooks/scroll-spy-store';
 import { DataTable } from '~/modules/common/data-table/data-table';
 import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
+import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { type DocsReference, docsReferences } from '~/modules/docs/helpers/reference-links';
 import { Badge } from '~/modules/ui/badge';
 import { isModifiedClick } from '~/utils/is-modified-click';
@@ -70,7 +71,10 @@ export function TagBadges({ kind, values }: { kind: string; values: string[] }) 
     <div className="flex flex-wrap gap-1">
       {values.map((tag) => (
         <Badge key={tag} variant={kind === 'maintainer' ? 'secondary' : 'outline'}>
-          {tag}
+          {/* One span: the badge's flex gap would split a mark from the rest of the word */}
+          <span>
+            <HighlightText text={tag} />
+          </span>
         </Badge>
       ))}
     </div>

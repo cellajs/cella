@@ -12,18 +12,9 @@ const kindOrder = ['maintainer', 'entity'];
 /** Tag kinds without a filter option: the sidebar picks the module, and schema tags do not apply to operations. */
 const unfilteredKinds = ['module', 'schema'];
 
+/** Only text a table row shows: every match is visible in its row. */
 const searchFields = (op: GenOperationSummary) =>
-  [
-    op.summary,
-    op.id,
-    op.method,
-    op.path,
-    op.description,
-    ...op.tags,
-    ...Object.values(op.tagsByKind).flat(),
-    ...Object.values(op.extensions).flat(),
-    ...op.extensionNames,
-  ].map(foldText);
+  [op.summary, op.id, op.method, op.path, ...op.tags, ...Object.values(op.tagsByKind).flat(), ...op.extensionNames].map(foldText);
 
 /** `filter` is `${kind}:${value}` or the MCP tools filter. */
 export function filterOperations(operations: GenOperationSummary[], { q, filter }: OperationSearch) {

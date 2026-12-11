@@ -60,6 +60,26 @@ The first page view of a page load also names the referring site's host as `page
 
 A session's duration is the time its page was visible. Each time the page hides, the session's update carries the visible seconds so far.
 
+## App counts
+
+The jobs service posts the app's counts every 15 minutes when you set `APP_COUNTS_URL` and `APP_COUNTS_KEY`. One without the other stops the boot. The key travels as a bearer token. A post that fails or is refused logs a warning, and the next run replaces it. On a deployed machine, both are runtime secrets of the jobs service.
+
+```sh
+# .env: the monitor's address for counts, and its key
+APP_COUNTS_URL=https://<monitor>/counts
+APP_COUNTS_KEY=<key>
+```
+
+The count reads the channel counters CDC keeps, which never count a draft. Only tenants of a counted kind count: a demo's or a test's organization never leaves the app. No field names a person.
+
+The body is one JSON object, gzipped:
+
+- `environment`: the mode, which every signal sends as `deployment.environment.name`
+- `userCount` and `organizationCount`: the totals of the public counts
+- `memberCounts`: members at each organization role over all organizations, zeros included
+- `entityCounts`: `type` and `count` of each type below the organization: the first product type, the channel types, the other product types
+- `organizations`: at most 6,000, the most members first, each with `id`, `name` and its roles and types that are not zero
+
 ## Add a service
 
 Give a new service the parts below. CDC is the reference:

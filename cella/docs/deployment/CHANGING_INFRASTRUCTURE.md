@@ -64,12 +64,18 @@ Each apply sets the repository variable `INFRA_APPLIED_DESCRIPTION_<MODE>` to it
 
 ## Identities
 
-An environment declares two identities, the IAM applications its keys belong to. One is the deploy key's application. The other, where a service sets `s3Access` in [description.yml](../../infra/description.yml), is the uploads application. Its policy reaches the objects of the upload buckets.
+An environment declares its identities, the IAM applications its keys belong to:
+
+- the deploy key's application
+- the uploads application, where a service sets `s3Access` in [description.yml](../../infra/description.yml): its policy reaches the objects of the upload buckets
+- an application per access of an app bucket (`buckets`): its policy holds the object permissions of the access's rights
 
 No machine and no builder has an identity, as they fetch and write through links the deploy key signs. No identity changes when you toggle `enabled` or `singleVM` or change which services receive a runtime secret.
 
 Only an Owner moment writes identities, since they are IAM. A deploy does not read identities. The install writes them first. An identity update (`pnpm cella infra identities`) writes them after an upgrade that changes a declared policy, the deploy key's included. It reads what differs with the observer key, and asks for an Owner API key only when something has to change. On that key it:
 
-- makes the uploads application and its key
-- deletes a policy beside a declared one, and a key beside the uploads key, which its plan names
+- makes the uploads application, each bucket access's application, and their keys
+- deletes a policy beside a declared one, and a key beside a declared one, which its plan names
 - makes the app's Transloadit application for an environment that stores a Transloadit auth key, and adds the environment's project to its policy; the upload buckets admit it at the next apply ([Transloadit key](./KEYS.md#transloadit-key))
+
+A new bucket access needs this update before the apply that makes its bucket. An apply stops while the identities differ from the declared ones.
