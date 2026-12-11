@@ -169,7 +169,7 @@ runtimeSecrets:
     description: Root key for reversible encryption of sensitive database fields
     generation: random
     services: [backend, mcp, oauth, jobs]
-  ADMIN_EMAIL: { description: Primary administrative contact email, required: true, services: [backend], group: Admin email }
+  ADMIN_EMAIL: { description: Primary administrative contact email, required: true, services: [backend], group: Admin email, secret: false }
   BREVO_API_KEY: { description: Brevo transactional email API key, services: [backend, mcp, jobs], group: Brevo email }
   SCW_AI_API_KEY: { description: "Scaleway AI API key for the app's own AI features; the MCP endpoint never needs it", services: [backend, mcp], group: Scaleway AI }
   OTEL_EXPORTER_OTLP_ENDPOINT:
@@ -177,6 +177,7 @@ runtimeSecrets:
     description: 'OTLP/HTTP base URL every service exports its traces, metrics and logs to; unset, nothing is exported'
     services: [backend, cdc, yjs, jobs]
     group: Telemetry export
+    secret: false
   OTEL_EXPORTER_OTLP_HEADERS:
     secretName: otlp-headers
     description: "Headers every OTLP export sends, as `name=value` pairs joined by commas: the destination's key"
@@ -187,30 +188,32 @@ runtimeSecrets:
     description: "Address the jobs service posts the app's counts to every 15 minutes, with APP_COUNTS_KEY; unset, nothing is posted"
     services: [jobs]
     group: App counts
+    secret: false
   APP_COUNTS_KEY:
     description: "Bearer token of the counts' post: the destination's key"
     services: [jobs]
     group: App counts
-  GITHUB_CLIENT_ID: { description: GitHub OAuth client ID, services: [backend, mcp], group: GitHub sign-in }
+  GITHUB_CLIENT_ID: { description: GitHub OAuth client ID, services: [backend, mcp], group: GitHub sign-in, secret: false }
   GITHUB_CLIENT_SECRET: { description: GitHub OAuth client secret, services: [backend, mcp], group: GitHub sign-in }
-  GOOGLE_CLIENT_ID: { description: Google OAuth client ID, services: [backend], group: Google sign-in }
+  GOOGLE_CLIENT_ID: { description: Google OAuth client ID, services: [backend], group: Google sign-in, secret: false }
   GOOGLE_CLIENT_SECRET: { description: Google OAuth client secret, services: [backend], group: Google sign-in }
   MICROSOFT_TENANT_ID:
     description: 'Microsoft Entra tenant the sign-in narrows to: organizations, consumers or a tenant GUID, never its domain name. None means every tenant'
     services: [backend]
     group: Microsoft sign-in
-  MICROSOFT_CLIENT_ID: { description: Microsoft OAuth client ID, services: [backend], group: Microsoft sign-in }
+    secret: false
+  MICROSOFT_CLIENT_ID: { description: Microsoft OAuth client ID, services: [backend], group: Microsoft sign-in, secret: false }
   MICROSOFT_CLIENT_SECRET: { description: Microsoft OAuth client secret, services: [backend], group: Microsoft sign-in }
   # One pair per key of appConfig.federations, named as backend/src/env.ts derives them.
-  SSO_SURFCONEXT_CLIENT_ID: { description: SURFconext federation client ID, services: [backend], group: SURFconext sign-in }
+  SSO_SURFCONEXT_CLIENT_ID: { description: SURFconext federation client ID, services: [backend], group: SURFconext sign-in, secret: false }
   SSO_SURFCONEXT_CLIENT_SECRET: { description: SURFconext federation client secret, services: [backend], group: SURFconext sign-in }
-  VAPID_PUBLIC_KEY: { description: Web Push VAPID public key, services: [backend], group: Web push }
+  VAPID_PUBLIC_KEY: { description: Web Push VAPID public key, services: [backend], group: Web push, secret: false }
   VAPID_PRIVATE_KEY: { description: Web Push VAPID private key, services: [backend], group: Web push }
-  VAPID_SUBJECT: { description: 'Web Push VAPID subject: a mailto: or https: URL', services: [backend], group: Web push }
+  VAPID_SUBJECT: { description: 'Web Push VAPID subject: a mailto: or https: URL', services: [backend], group: Web push, secret: false }
   MATRIX_ACCESS_TOKEN: { description: Matrix bot access token for the system room, services: [backend, jobs], group: Matrix chat }
-  TRANSLOADIT_KEY: { description: Transloadit auth key that signed upload assemblies carry, services: [backend], group: Transloadit uploads }
+  TRANSLOADIT_KEY: { description: Transloadit auth key that signed upload assemblies carry, services: [backend], group: Transloadit uploads, secret: false }
   TRANSLOADIT_SECRET: { description: Transloadit auth secret that signs upload assembly params, services: [backend], group: Transloadit uploads }
-  SYSTEM_ADMIN_IP_ALLOWLIST: { description: "System admin IP allowlist ('off' to disable, '*' for any IP, or comma-separated IPv4 addresses)", services: [backend, mcp], group: Admin IP allowlist }
+  SYSTEM_ADMIN_IP_ALLOWLIST: { description: "System admin IP allowlist ('off' to disable, '*' for any IP, or comma-separated IPv4 addresses)", services: [backend, mcp], group: Admin IP allowlist, secret: false }
 
 stores:
   primary:

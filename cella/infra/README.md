@@ -112,7 +112,7 @@ The CLI keeps `.env.<mode>` at `0600`, in case a key was left in it, and drops `
 
 - per service: its machine size, how it is replaced and drained, its load balancer route and env
 - per runtime secret: who makes it and which services receive it
-- the database, the stores, the managed keys and the schedule
+- the database, the stores and their logins, the app's buckets, the managed keys and the schedule
 
 Each service states its port, and its internal port and path prefix where it has them. Once the mode's `appConfig` loads, the engine refuses a port that differs from `appConfig.services` in `shared` and names both. A service `appConfig` does not know is not compared, and neither is the proxy's port.
 
@@ -121,6 +121,8 @@ A runtime secret is keyed by its variable, and its entry says how it gets its va
 - `generation: random`: the engine makes it.
 - `derivedFrom`: it follows another secret through the function the file names.
 - neither: an operator sets it.
+
+An operator value that is no secret, such as an email address or a public client id, states `secret: false`. **env** then shows it as it is typed.
 
 A secret's stored name never changes, since the secret's resources are named by it. A secret the engine generates states it as `secretName`: renaming its variable then never renames the stored secret by accident. Any other secret's stored name is the variable in kebab-case unless it states one.
 
@@ -156,7 +158,20 @@ To add a store:
 1. A new kind of store is engine code: a provisioner in the engine's [resources/stores/](https://github.com/cellajs/cella-cli/tree/main/src/infra/resources/stores) and a `kind` the file accepts.
 2. Add an entry under `stores` in `description.app.yml`.
 
-Either change deploys after you apply: both files are part of the applied description.
+To add a login to a store:
+
+1. Add it under the store's `logins` in `description.app.yml`, keyed by its SQL role name. It states a `level`, the `variable` its connection string fills and the `services` that read that variable.
+2. In the app's migrations, take back the rights the level gives that the login must not hold. A level covers every table that exists when the apply sets it. Each release does the same for the template's runtime role.
+3. Apply. The apply makes the login, keeps its password and writes its connection string.
+
+To add a bucket:
+
+1. Add an entry under `buckets` in `description.app.yml`. Its id names the bucket `<slug>-<id>`. Code that names the bucket itself uses that name.
+2. Give it an `access` per key: the `rights` (`read`, `write`, `delete`), the `services` that read the key and the two `variables` its halves fill. A `path` names a variable that holds the bucket's `s3://` address.
+3. Run **identities** with an Owner API key. It makes each access's application and key ([Identities](../docs/deployment/CHANGING_INFRASTRUCTURE.md#identities)).
+4. Apply. The apply makes the bucket and its policy, which limits each key to the bucket.
+
+Each change deploys after you apply: both files are part of the applied description.
 
 ## File map
 
@@ -210,6 +225,9 @@ One name per concept across code and docs:
 | **deploy key** | An environment's `<slug>-<mode>-ci-deploy` key, which its main job deploys with. |
 | **uploads key** | An environment's `<slug>-<mode>-uploads` key, which signs the backend's uploads and presigned URLs and lets the jobs service delete the files of deleted rows, kept in the runtime folder. |
 | **Transloadit key** | The app's `<app>-transloadit` key, which only writes objects of the upload buckets. Kept in Transloadit's Template Credentials. |
+| **app bucket** | A private bucket the app declares under `buckets`, named `<slug>-<id>`. Each of its accesses has a key of its own. |
+| **bucket key** | The `<slug>-<mode>-bucket-<id>-<access>` key of one access to an app bucket, kept in the runtime folder. Its bucket's policy limits it to that bucket. |
+| **login** | A database user the engine makes: the template's three roles, and each one a store's `logins` declares for the app. |
 | **privileged** | A resource only an apply on the operator key changes. |
 | **boot plan** | JSON cloud-init writes for the agent: role, services, links, agent ports. No key and no secret value. |
 | **manifest** | The `manifest` key of a machine's user data: its role, its release and the drain order. |

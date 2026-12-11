@@ -32,7 +32,10 @@ Every key is named after its bearer, the way the Scaleway console shows it.
 | **Deploy**: `<slug>-<mode>-ci-deploy` | One environment's machines with their private NICs, and its boot-diag bucket but the final dumps. Reads the load balancer and the runtime folder | Any address | `deploy-key` in the engine folder | **rotate-keys** |
 | **Observer**: `<app>-observer` | Read-only on the app's projects, and on the boot accounts, run records and `control/` of the boot-diag bucket. No machine, archive, env file or state | Any address | `~/.config/<app>/observer.env` | Deleted in the console. **identities** makes a machine a new one |
 | **Uploads**: `<slug>-<mode>-uploads` | Objects of the two upload buckets: the backend's uploads and presigned URLs | Any address | The runtime folder, and the env file of each machine that signs uploads | **rotate-keys** |
+| **Bucket**: `<slug>-<mode>-bucket-<id>-<access>` | Objects of one app bucket, within the rights its access declares | Any address | The runtime folder, and the env file of each machine whose services read it | **rotate-keys** |
 | **Transloadit**: `<app>-transloadit` | Writes objects of the upload buckets. No read, no list, no delete | Any address | Transloadit's Template Credentials. Shown once when made | A new key in the console ([Transloadit key](#transloadit-key)) |
+
+**Bucket keys.** An app declares a key per access to each of its buckets. The key's rights are object permissions on the whole project. The bucket's policy is what limits the key to its bucket. A bucket of the project without a policy of its own is open to it.
 
 **Owner moments.** The CLI asks for an Owner API key only where IAM is written:
 
@@ -90,7 +93,7 @@ An environment's secret folders sit at the root of its own Scaleway project:
 - `/runtime/`: one container per value, read by the deploy key
 - `/engine/`: the deploy key's copy and the database passwords, read only by the operator
 
-`/runtime/` holds every runtime secret, the uploads key's two halves and the repository read key. A change in which services read a value writes no IAM: a deploy composes each machine's env file from the values its services read (`runtimeSecrets` in [description.yml](../../infra/description.yml)).
+`/runtime/` holds every runtime secret, the halves of the uploads key and of each bucket key, and the repository read key. A change in which services read a value writes no IAM: a deploy composes each machine's env file from the values its services read (`runtimeSecrets` in [description.yml](../../infra/description.yml)).
 
 Services that share a host to save costs share their secrets too: they read one env file.
 
@@ -103,6 +106,7 @@ Services that share a host to save costs share their secrets too: they read one 
 | Observer key | Read-only views, no machine, image or secret value, from any address | Delete that machine's key in the console ([Someone leaves](#someone-leaves)) |
 | Deploy key | Its environment's runtime secrets, machines, private networks, archives and env files, from any address | **rotate-keys**, then **rotate-secrets** |
 | Uploads key | The objects of its environment's upload buckets | **rotate-keys** |
+| Bucket key | The objects of its app bucket, within its rights | **rotate-keys** |
 | Transloadit key | Writes to the upload buckets of every environment. It reads no file, and a file it replaces keeps its earlier version | A new key in the console, then delete the lost one ([Transloadit key](#transloadit-key)) |
 | A machine's links | While they last, its own env file and the release's archives | They end within minutes. **rotate-secrets** when a link may have been read |
 
@@ -167,11 +171,11 @@ You paste third-party keys anew in **env**.
 
 ### Rotate keys
 
-`pnpm cella infra` → **more** → **rotate-keys** replaces the deploy key and the uploads key, and deletes the old ones. It asks for your operator key first, then an Owner API key.
+`pnpm cella infra` → **more** → **rotate-keys** replaces the deploy key, the uploads key and each bucket key, and deletes the old ones. It asks for your operator key first, then an Owner API key.
 
-After a compromise, run **rotate-keys** once per environment: it covers the deploy and uploads keys. The inventory names a key an intruder added. Delete it in the console.
+After a compromise, run **rotate-keys** once per environment: it covers the deploy, uploads and bucket keys. The inventory names a key an intruder added. Delete it in the console.
 
-The running backend machines hold the deleted uploads key in their env file. Their uploads and presigned URLs fail until the deploy of the live release replaces them. Afterwards, revoke the Owner API key you pasted.
+The running machines hold the deleted uploads and bucket keys in their env files. Their uploads, presigned URLs and bucket reads fail until the deploy of the live release replaces them. Afterwards, revoke the Owner API key you pasted.
 
 ### Transloadit key
 
