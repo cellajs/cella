@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { EmailGreeting, EmailLayout, EmailText, SafeHtml } from '../../../../emails/components';
 import { i18n, plainText } from '../../../../emails/i18n';
 import { defineEmailTemplate, type EmailRecipient, plainParam } from '../../../../emails/types';

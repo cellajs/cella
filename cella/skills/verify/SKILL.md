@@ -2,6 +2,7 @@
 name: verify
 description: Build, launch, and drive the cella frontend to verify UI changes at runtime.
 ---
+<!-- review status:unreviewed -->
 
 # Verifying cella frontend changes
 

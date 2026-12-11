@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /** Infinity: `'static'` would also ignore the invalidations catchup reconciles with. */
 const syncTrustedStaleTime = Number.POSITIVE_INFINITY;
 

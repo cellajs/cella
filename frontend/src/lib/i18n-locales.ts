@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import i18n, { type ParseKeys } from 'i18next';
 import { localeFilesOf, toRuntimeNamespaces } from 'shared/locale-namespaces';
 import enAbout from '../../../shared/locales/en/about.json';

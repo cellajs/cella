@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # Infra CLI
 
 This document describes the Infra CLI, which runs an app on [Scaleway](https://www.scaleway.com/) with [Pulumi](https://www.pulumi.com/docs/): its commands, status checks, description, files and vocabulary.

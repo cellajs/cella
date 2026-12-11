@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { isRecord } from 'shared/utils/as-record';
 import { create } from 'zustand';
 import { createJSONStorage, devtools, persist } from 'zustand/middleware';

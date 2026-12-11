@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { requestKinds } from '#/modules/requests/requests-db';
 import { EmailLayout, EmailParagraph } from '../components';
 import { i18n, plainText } from '../i18n';

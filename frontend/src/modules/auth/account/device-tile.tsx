@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { MonitorIcon, SmartphoneIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ExpandableTile, ExpandableTileDetail, type ExpandableTileProps, TileIconBadge } from '~/modules/common/expandable-tile';

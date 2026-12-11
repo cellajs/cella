@@ -1,3 +1,5 @@
+# review:flipvanhaaren status:reviewed (2026-12-11, bf6ffa99)
+
 name: Install the workspace
 description: >-
   pnpm and Node at the versions the root package.json pins, the dependencies from the lockfile, and the example env
@@ -12,16 +14,16 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Setup pnpm
-      uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+    - name: Set up pnpm
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-    - name: Setup Node.js
-      uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+    - name: Set up Node
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version-file: package.json
-        cache: "pnpm"
+        cache: pnpm
 
-    - name: Create .env files
+    - name: Copy the example env files
       if: inputs.env-files == 'true'
       shell: bash
       run: |

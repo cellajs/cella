@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /** Hands out each value a generator makes once, until `resetMockEnforcers`. */
 interface MockUniqueEnforcer {
   /** Calls `generate` until it returns an unused value; throws after `maxRetries` repeats or `maxTime` ms. */

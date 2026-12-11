@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import * as encoding from 'lib0/encoding';
 import type { YjsDocKey, YjsDocRef } from 'shared';
 import { type YjsRefusal, yjsMessageTypes, yjsRefusals } from 'shared/documents/yjs-protocol';

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { type ReactNode, Suspense } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useInView } from '~/hooks/use-in-view';

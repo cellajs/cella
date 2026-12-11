@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { type PeerCertificate, checkServerIdentity as tlsCheckServerIdentity } from 'node:tls';
 
 interface VerifiedPostgresSslOptions {

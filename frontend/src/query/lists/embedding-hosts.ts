@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { StreamChange } from 'sdk';
 import { appConfig, type ProductEntityType } from 'shared';
 import { asRecord, isRecord } from 'shared/utils/as-record';

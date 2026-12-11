@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { getMe } from 'sdk';
 import { endSession } from '~/modules/auth/end-session';
 import { userStore } from '~/modules/user/user-store';

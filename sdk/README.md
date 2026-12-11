@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # sdk
 
 Auto-generated TypeScript SDK for the backend API.

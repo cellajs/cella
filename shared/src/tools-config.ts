@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { ChannelEntityType, EntityRole } from '../types.ts';
 import type { ChannelSlot } from './placements.ts';
 

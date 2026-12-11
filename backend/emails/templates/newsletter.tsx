@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { EmailLayout, EmailText, SafeHtml } from '../components';
 import { i18n } from '../i18n';
 import { newsletterContentStyles } from '../styles';

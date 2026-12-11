@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { LinkComponentProps } from '@tanstack/react-router';
 import { type ChannelEntityType, hierarchy, typedEntries } from 'shared';
 import type { NotificationLinkSearch } from 'shared/notification-link';

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { type RefObject, useEffect } from 'react';
 
 /** `offsetTop` follows the sticky offset but no transform: an overlay's entrance zoom never sets `data-stuck`. */

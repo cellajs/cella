@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { GetUnseenCountsResponse } from 'sdk';
 import type { ProductEntityType } from 'shared';
 import { seenKeys } from '~/modules/seen/helpers';

@@ -7926,6 +7926,37 @@ export type GetPublicCountsResponses = {
 
 export type GetPublicCountsResponse = GetPublicCountsResponses[keyof GetPublicCountsResponses];
 
+export type SendAppCountsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/public/metrics:send-counts';
+};
+
+export type SendAppCountsErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Conflict
+   */
+  409: ConflictError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type SendAppCountsError = SendAppCountsErrors[keyof SendAppCountsErrors];
+
+export type SendAppCountsResponses = {
+  /**
+   * Count started
+   */
+  202: unknown;
+};
+
 export type ListNotificationsData = {
   body?: never;
   path?: never;

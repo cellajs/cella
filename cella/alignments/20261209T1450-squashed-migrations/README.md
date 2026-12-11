@@ -5,6 +5,7 @@ caughtBy: nothing
 grep: loggedAgainTables, verify_side_effects, NO FORCE ROW LEVEL SECURITY, apply_retention, maintain_partitions
 generate: true
 ---
+<!-- review status:unreviewed -->
 
 # Squash the migration history into one baseline
 

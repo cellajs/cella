@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { EventEmitter } from 'node:events';
 import type { SessionRevocationReason } from '#/modules/auth/core/sessions/sessions-db';
 

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { CdcRowData, RowData } from '../types';
 import { snakeToCamel } from './snake-to-camel';
 

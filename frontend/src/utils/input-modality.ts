@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /** Tracks touch and pen input per gesture: focusing a text field after a tap opens the on-screen keyboard. */
 
 let touch: boolean | null = null;

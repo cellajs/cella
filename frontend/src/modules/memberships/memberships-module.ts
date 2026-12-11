@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig } from 'shared';
 import { defineFrontendModule } from '~/lib/module';
 import { invalidateChannelDetails, invalidateChannelList } from '~/modules/entities/channel-caches';

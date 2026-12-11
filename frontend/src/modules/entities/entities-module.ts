@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { defineFrontendModule } from '~/lib/module';
 import { handleChannelUpdated } from '~/modules/entities/channel-updated';
 import { handleChannelDeleted } from '~/query/sync/channel-deleted';

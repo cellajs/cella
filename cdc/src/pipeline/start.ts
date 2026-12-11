@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { PgoutputPlugin } from 'pg-logical-replication';
 import { cdcPublicationName, cdcSlotName } from '../constants';
 import { metrics } from '../lib/cdc-metrics';

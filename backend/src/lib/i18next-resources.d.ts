@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { LocaleResources } from '../../../shared/locales/resources.gen';
 
 declare module 'i18next' {

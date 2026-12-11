@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { Attachment } from 'sdk';
 import { attachmentIdOf } from 'shared/documents/text-from-block';
 import { hasCloudFile } from 'shared/storage-key';

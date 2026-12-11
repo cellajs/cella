@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 export type HealthStatus = 'healthy' | 'degraded' | 'unhealthy';
 
 /** One service or dependency in the health envelope; `details` holds free-form diagnostics. */

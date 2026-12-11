@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { describe, expect, it, vi } from 'vitest';
 import { type ActivityEvent, activityBus } from '#/lib/activity-bus';
 import { endBroughtAlongMemberships } from '#/modules/memberships/operations/end-brought-along-memberships';

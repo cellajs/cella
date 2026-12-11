@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { z } from '@hono/zod-openapi';
 import { accessScopes, appConfig, hierarchy, roles } from 'shared';
 import { schemaTags } from '#/core/openapi-helpers';

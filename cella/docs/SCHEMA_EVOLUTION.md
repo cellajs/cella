@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # Schema evolution
 
 This document explains how breaking changes to entity wire shapes ship without stranding offline clients.

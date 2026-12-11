@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { ChannelEntityType } from 'shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { type ChannelRoute, getProductRoute, type ProductLocation } from '~/utils/channel-route';

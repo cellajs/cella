@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { Skeleton } from '~/modules/ui/skeleton';
 
 export function SearchResultsSkeleton() {

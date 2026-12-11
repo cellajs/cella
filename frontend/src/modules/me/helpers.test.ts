@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** What `/me` answers: the user this browser's cookies name. */

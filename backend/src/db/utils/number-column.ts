@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { type SQL, sql } from 'drizzle-orm';
 import { integer, type PgColumn, uniqueIndex } from 'drizzle-orm/pg-core';
 import { appConfig, hierarchy, type ProductEntityType } from 'shared';

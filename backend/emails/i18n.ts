@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import i18next from 'i18next';
 import { appConfig } from 'shared';
 import { addI18nFormatters, i18nDefaultVariables } from 'shared/i18n-text';

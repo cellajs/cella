@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { EmailButton, EmailLayout, EmailNote, EmailParagraph } from '../components';
 import { i18n, plainText } from '../i18n';
 import { endingFor, invitePreviewText, linkExpiresText, replyToSenderText, senderHtml } from '../shared-texts';

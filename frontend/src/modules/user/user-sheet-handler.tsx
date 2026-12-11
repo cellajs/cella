@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { useQuery } from '@tanstack/react-query';
 import { FlameKindlingIcon, ServerCrashIcon, WifiOffIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';

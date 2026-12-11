@@ -1,14 +1,16 @@
+// review status:unreviewed
+
 import { existsSync, readFileSync } from 'node:fs';
 import process from 'node:process';
 import { parseEnv as parseDotenv } from 'node:util';
+import { z } from '@hono/zod-openapi';
 import { appConfig, severityLevels } from 'shared';
 import { yjsTokenPublicKey } from 'shared/documents/yjs-token';
 import { localDatabaseUrl } from 'shared/local-database';
 import { checkoutRelease } from 'shared/service/checkout-release';
-import { loadRootEnv, nodeEnvs } from 'shared/service/service-env';
+import { databaseUrlEnv, loadRootEnv, nodeEnvs } from 'shared/service/service-env';
 import { defaultCdcSlotName } from 'shared/sync/replication';
 import { envFlag, parseEnv } from 'shared/utils/parse-env';
-import { z } from 'zod';
 import { appEnvIssues, appEnvShape } from '#/env.app';
 import { missingServiceSecrets, processServices, type ServiceSecret } from '#/env-service-secrets';
 
@@ -25,10 +27,6 @@ const secretString = (name: string, min = minSecretLength) => {
   secretNames.add(name);
   return z.string().min(min, `${name} must be at least ${min} characters`);
 };
-
-/** A local stack's database URLs default to the compose containers; a deployed one receives them as runtime secrets. */
-const localDatabase = (role: Parameters<typeof localDatabaseUrl>[1]) =>
-  appConfig.isLocal ? z.url().default(localDatabaseUrl('dev', role)) : z.url();
 
 /**
  * Secrets still equal to their public `.env.example` value: through a tunnel, anyone could sign cookies with them.
@@ -76,11 +74,9 @@ const envSchema = z
     DEBUG: envFlag('false'),
     // A measured development stack, such as a bench's testbed, leaves out the checks of every answer; a test never does.
     SKIP_AUTHORING_CHECKS: envFlag('false'),
-    DATABASE_URL: localDatabase('runtime_role'),
+    DATABASE_URL: databaseUrlEnv('runtime_role'),
     // Admin role, which skips RLS as the tables' owner (no BYPASSRLS); only migrate, seed and maintenance need it.
-    DATABASE_ADMIN_URL: appConfig.isLocal ? localDatabase('postgres') : z.url().optional(),
-    // admin_role's password when the roles are created; unset, it takes the runtime role's from DATABASE_URL.
-    DATABASE_ADMIN_ROLE_PASSWORD: z.string().optional(),
+    DATABASE_ADMIN_URL: appConfig.isLocal ? z.url().default(localDatabaseUrl('dev', 'postgres')) : z.url().optional(),
     // Runtime pool ceiling; each deployed service sets its own in cella/infra/description.yml against max_connections.
     DATABASE_POOL_MAX: z.coerce.number().default(20),
     // Milliseconds a runtime statement may go unanswered before the client asks after its backend; unset, no deadline.
@@ -150,8 +146,6 @@ const envSchema = z
     // The OTel exporters read these from the environment themselves, the per-signal variables too.
     OTEL_EXPORTER_OTLP_ENDPOINT: z.string().optional(),
     OTEL_EXPORTER_OTLP_HEADERS: z.string().optional(),
-    // The bearer key the jobs service sends with the app's counts to `appConfig.monitoring.countsUrl`.
-    APP_COUNTS_KEY: secretString('APP_COUNTS_KEY', 32).optional(),
 
     // Key material for the Ed25519 key that signs Yjs editor tokens; the relay holds only the public half.
     YJS_TOKEN_PRIVATE_KEY: secretString('YJS_TOKEN_PRIVATE_KEY', 32).optional(),
@@ -188,10 +182,6 @@ const envSchema = z
       ctx.addIssue({ code: 'custom', path: [name], message: `${name} is required when SERVICE=${values.SERVICE}` });
     }
     for (const [name, message] of appEnvIssues(values)) ctx.addIssue({ code: 'custom', path: [name], message });
-    if (appConfig.monitoring.countsUrl && values.SERVICE === 'jobs' && !values.APP_COUNTS_KEY) {
-      const message = "APP_COUNTS_KEY is required when SERVICE=jobs: the mode's config names monitoring.countsUrl";
-      ctx.addIssue({ code: 'custom', path: ['APP_COUNTS_KEY'], message });
-    }
     for (const name of publishedSecrets()) {
       const message = `${name} equals its public value in .env.example, which tunnel mode refuses: set a fresh value in .env, for example from \`openssl rand -hex 32\``;
       ctx.addIssue({ code: 'custom', path: [name], message });

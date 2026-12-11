@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { type RefObject, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 
 /** A height change below this many pixels is subpixel noise (zoom, rounding), not a resize. */

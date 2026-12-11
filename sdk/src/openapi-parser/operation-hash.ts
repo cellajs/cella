@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /** Scalar-like operation hash, formatted tag/{tagName}/{METHOD}{path}. */
 export function generateOperationHash(method: string, path: string, tags: string[]): string {
   const tag = tags[0] || 'default';

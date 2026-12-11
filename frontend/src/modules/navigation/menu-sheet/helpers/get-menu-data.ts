@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig } from 'shared';
 import { isNetworkError } from '~/lib/api';
 import { getChannelListQuery } from '~/lib/entity-modules';

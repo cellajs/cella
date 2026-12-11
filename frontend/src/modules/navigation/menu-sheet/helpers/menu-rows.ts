@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { TFunction } from 'i18next';
 import { type ChannelEntityType, hierarchy, isChannelHideable } from 'shared';
 import { getMenuSection } from '~/lib/entity-modules';

@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # CDC
 
 This document covers the pipeline, failures and rebuilds of CDC, the service that reads committed Postgres changes through [logical replication](https://www.postgresql.org/docs/current/logical-replication.html) and turns them into what the sync engine serves.
@@ -144,8 +145,8 @@ Each row names its answers per level.
 
 Verify and rebuild keep the books equal to the tables. There is one repair, the rebuild. A verify only detects. Both run while writes go on.
 
-- **Verify** compares the books with a recount from the tables and ends in a rebuild when they differ. It runs daily, and you start one with `pnpm sync:verify`.
-- **Rebuild** replaces the books between two flushes: on a failed verify, on a lost case, or when you start one with `pnpm sync:rebuild`.
+- **Verify** compares the books with a recount from the tables and ends in a rebuild when they differ. It runs daily, and you start one with `pnpm sync verify`.
+- **Rebuild** replaces the books between two flushes: on a failed verify, on a lost case, or when you start one with `pnpm sync rebuild`.
 
 CDC settles the lost cases by itself before it reads the stream. It makes a new slot for one that is missing, invalidated or dropped at the WAL bound.
 

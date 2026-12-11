@@ -1,3 +1,4 @@
+# review:flipvanhaaren status:reviewed (2026-12-11, 3cfd18c4)
 name: cella
 # The app hashes no password, only random tokens, WebAuthn challenges and cookie contents; tests are not shipped code.
 query-filters:

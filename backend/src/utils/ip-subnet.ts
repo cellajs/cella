@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { isIPv4, isIPv6 } from 'node:net';
 
 /** Strips the IPv4-mapped prefix: `::ffff:192.168.0.1` and `::ffff:c0a8:1` both read as `192.168.0.1`. */

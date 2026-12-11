@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { type RefObject, useLayoutEffect, useState } from 'react';
 
 /** The "+N" button's width: the `w-9` of `MoreChipsButton`. */

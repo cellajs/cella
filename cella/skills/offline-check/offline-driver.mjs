@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 // Offline checks on a testbed with its service worker; SKILL.md holds the matrix and the usage.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

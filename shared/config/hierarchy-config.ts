@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { createEntityHierarchy, createRoleRegistry } from '../src/config-builder/entity-hierarchy.ts';
 
 /** Single source of truth for all entity roles used in memberships and permissions. */

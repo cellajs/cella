@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { getTableName } from 'drizzle-orm';
 import type { Pgoutput } from 'pg-logical-replication';
 import { isChannel } from 'shared';

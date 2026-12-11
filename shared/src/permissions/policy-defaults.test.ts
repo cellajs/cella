@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { describe, expect, it } from 'vitest';
 import type { EntityActionType, EntityType } from '../../types.ts';
 import { createEntityHierarchy, createRoleRegistry } from '../config-builder/entity-hierarchy.ts';

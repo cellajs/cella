@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { signOut } from 'sdk';
 import { appConfig } from 'shared';
 import { safeRedirectPath } from 'shared/utils/safe-redirect-path';

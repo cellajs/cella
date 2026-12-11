@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /// <reference types="vite-plugin-svgr/client" />
 /** `RELEASE_SHA`, else the checkout's commit, else 'unknown'; the servers report the same release. */
 declare const __APP_VERSION__: string;

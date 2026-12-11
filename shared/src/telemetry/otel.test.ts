@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { context, propagation, SpanKind, SpanStatusCode, trace } from '@opentelemetry/api';
@@ -37,7 +39,7 @@ describe('createOtelSDK', () => {
     vi.stubEnv('OTEL_METRIC_EXPORT_INTERVAL', '1');
     try {
       expect(() =>
-        createOtelSDK({ service: { name: 'test-service', sink: resolveOtlpSink({ OTEL_EXPORTER_OTLP_ENDPOINT: 'http://collector:4318' }) } }),
+        createOtelSDK({ service: { name: 'test-service', sink: resolveOtlpSink({ OTEL_EXPORTER_OTLP_ENDPOINT: 'http://collector:4318' }, '') } }),
       ).not.toThrow();
     } finally {
       vi.unstubAllEnvs();
@@ -70,33 +72,41 @@ describe('createOtelSDK', () => {
     expect(exported.map((span) => span.name)).toEqual(['work']);
   });
 
-  it('exports every signal to the endpoint and headers the standard OTLP variables name', async () => {
-    const requests: { path?: string; key?: string | string[] }[] = [];
-    const server = createServer((req, res) => {
-      requests.push({ path: req.url, key: req.headers['x-ingest-key'] });
-      req.resume();
-      res.setHeader('content-type', 'application/json').end('{}');
-    });
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-    const { port } = server.address() as AddressInfo;
-    const endpoint = `http://127.0.0.1:${port}`;
-    vi.stubEnv('OTEL_EXPORTER_OTLP_ENDPOINT', endpoint);
-    vi.stubEnv('OTEL_EXPORTER_OTLP_HEADERS', 'x-ingest-key=abc');
-    const otel = createOtelSDK({ service: { name: 'test-service', sink: resolveOtlpSink({ OTEL_EXPORTER_OTLP_ENDPOINT: endpoint }) } });
-    otel.start();
+  it.each(['variable', 'config'] as const)(
+    'exports every signal to the endpoint the %s names, with the key of the headers variable',
+    async (source) => {
+      const requests: { path?: string; key?: string | string[] }[] = [];
+      const server = createServer((req, res) => {
+        requests.push({ path: req.url, key: req.headers['x-ingest-key'] });
+        req.resume();
+        res.setHeader('content-type', 'application/json').end('{}');
+      });
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+      const { port } = server.address() as AddressInfo;
+      const endpoint = `http://127.0.0.1:${port}`;
+      const headers = 'x-ingest-key=abc';
+      vi.stubEnv('OTEL_EXPORTER_OTLP_HEADERS', headers);
+      if (source === 'variable') vi.stubEnv('OTEL_EXPORTER_OTLP_ENDPOINT', endpoint);
+      const sink =
+        source === 'variable'
+          ? resolveOtlpSink({ OTEL_EXPORTER_OTLP_ENDPOINT: endpoint, OTEL_EXPORTER_OTLP_HEADERS: headers }, '')
+          : resolveOtlpSink({ OTEL_EXPORTER_OTLP_HEADERS: headers }, `${endpoint}/`);
+      const otel = createOtelSDK({ service: { name: 'test-service', sink } });
+      otel.start();
 
-    try {
-      trace.getTracer('test').startSpan('work').end();
-      otel.meterProvider.getMeter('test').createCounter('work.done').add(1);
-      await otel.verifyConnection();
-      await otel.shutdown();
-    } finally {
-      server.close();
-      vi.unstubAllEnvs();
-    }
+      try {
+        trace.getTracer('test').startSpan('work').end();
+        otel.meterProvider.getMeter('test').createCounter('work.done').add(1);
+        await otel.verifyConnection();
+        await otel.shutdown();
+      } finally {
+        server.close();
+        vi.unstubAllEnvs();
+      }
 
-    for (const signal of ['traces', 'metrics', 'logs']) expect(requests).toContainEqual({ path: `/v1/${signal}`, key: 'abc' });
-  });
+      for (const signal of ['traces', 'metrics', 'logs']) expect(requests).toContainEqual({ path: `/v1/${signal}`, key: 'abc' });
+    },
+  );
 
   it('reports the release as service.version, and leaves it off without one', async () => {
     const versionOf = async (version?: string) => {

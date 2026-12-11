@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { useQuery } from '@tanstack/react-query';
 import type { ProductEntityType } from 'shared';
 import { type CanRow, useCan } from '~/modules/entities/use-can';

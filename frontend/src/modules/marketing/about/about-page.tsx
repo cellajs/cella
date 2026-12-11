@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { Link } from '@tanstack/react-router';
 import { CopyIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /**
  * The only stream signal types the API sends.
  * An app adds its own with `declare module 'shared/sync/stream-signal-types'`.

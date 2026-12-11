@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { JSX } from 'react';
 import { appConfig } from 'shared';
 import { Section } from './primitives';

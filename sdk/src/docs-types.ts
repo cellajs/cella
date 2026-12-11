@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { AccessScopedEntityType, ConfigSwitch } from 'shared';
 import type { OpenApiTagKind } from '../../backend/src/core/openapi-tag-registry.ts';
 

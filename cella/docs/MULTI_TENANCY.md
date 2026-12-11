@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # Multi-tenancy
 
 This document explains how tenant data stays isolated: which layer does what, how far the [row-level security](https://www.postgresql.org/docs/current/ddl-rowsecurity.html) backstop reaches, the database roles, and a tenant's kinds and lifecycle.

@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # Frontend Vite plugins
 
 The frontend Vite config treats documentation as content, not application source. Markdown and MDX files under `src/content/docs` become lazy React page chunks. Thin MDX pages may import repository documents so canonical engineering docs appear in the app without copying.

@@ -100,6 +100,15 @@
         "required": false,
         "kind": "middleware",
         "values": {
+          "appCountsAskLimiter": {
+            "name": "Asks for app counts",
+            "description": "Asks for each IP address, whatever the answer.",
+            "policy": {
+              "mode": "limit",
+              "points": 30,
+              "duration": 3600
+            }
+          },
           "bundleLimiter": {
             "name": "Exports",
             "description": "Export creates and volume starts for each user or service account.",
@@ -512,7 +521,7 @@
     },
     {
       "name": "metrics",
-      "description": "Endpoints for retrieving high-level counts for entities such as users and organizations. With a destination set, the jobs service posts the app's counts to a monitor every 15 minutes.",
+      "description": "Endpoints for retrieving high-level counts for entities such as users and organizations. A monitor asks for the app's counts, and the API sends them as one log record over its OpenTelemetry export.",
       "x-parent": "cella",
       "x-kind": "module"
     },
@@ -17741,6 +17750,31 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/public/metrics:send-counts": {
+      "post": {
+        "security": [],
+        "operationId": "sendAppCounts",
+        "tags": ["metrics", "cella"],
+        "summary": "Send app counts",
+        "description": "Starts a count of the app and answers before it runs. The count leaves as one log record of the event `app.counts` over the app’s OpenTelemetry export, to the monitor that receives its telemetry. A process counts at most once in 10 minutes: an ask within them answers 429. Without a telemetry export it answers 409 `telemetry_export_off`.",
+        "x-guard": ["publicGuard"],
+        "x-rate-limiter": ["appCountsAskLimiter"],
+        "responses": {
+          "202": {
+            "description": "Count started"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequestsError"

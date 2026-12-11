@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /** Ids only, never content: nothing sensitive passes through the push service. */
 export interface NotificationPushPayload {
   t: 'notif';

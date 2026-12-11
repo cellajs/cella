@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import process from 'node:process';
 import { logs } from '@opentelemetry/api';
 import type { OtelSDK } from '../telemetry/otel.ts';

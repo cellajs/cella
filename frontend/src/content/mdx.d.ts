@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 declare module '*.mdx' {
   import type { ComponentType } from 'react';
 

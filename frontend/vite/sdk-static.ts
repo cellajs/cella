@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import type { Plugin } from 'vite';

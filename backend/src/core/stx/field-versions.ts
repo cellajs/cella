@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { isDeepStrictEqual } from 'node:util';
 import { compareHLC, isBeyondClockSkew, isValidHLC } from '#/core/stx/hlc';
 

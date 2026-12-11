@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /** Fullscreen triangle from gl_VertexID; no attributes or buffers needed. */
 export const vertexSource = `#version 300 es
 void main(){

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   makeInfiniteData,
@@ -11,6 +13,7 @@ vi.mock('shared', () => ({
   appConfig: mockAppConfig,
   hierarchy: mockHierarchy,
   isChannel: mockHierarchy.isChannel,
+  isProduct: mockHierarchy.isProduct,
 }));
 vi.mock('~/query/query-client', () => ({ queryClient }));
 vi.mock('~/query/lists/entity-query-registry', () => ({ getRegisteredEntityTypes: mockGetRegisteredEntityTypes }));

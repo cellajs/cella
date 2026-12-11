@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig } from 'shared';
 import welcomeConfig from '../../../shared/json/text-blocks.app.json';
 import { EmailGreeting, EmailLayout, EmailText } from '../components';

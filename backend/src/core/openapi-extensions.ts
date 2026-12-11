@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { MiddlewareHandler } from 'hono';
 import type { AccessScope, AccessScopedEntityType, ConfigSwitch, EntityActionType } from 'shared';
 import type { Env, GuardContext } from '#/core/context';
@@ -101,7 +103,9 @@ export type XRouteProps = {
   xAnonymous?: true;
   /** Runs after the guards and may answer ahead of the limiter. */
   xCache?: MiddlewareArray;
+  /** Default for a `get`: `readLimiter`. */
   xRateLimiter?: MiddlewareArray;
+  /** Offers the route to MCP clients as a tool; its guards must accept an access token. */
   xMcpTool?: XMcpTool;
 };
 

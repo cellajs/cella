@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { RowData } from '../types';
 
 /** Expects a row with camelCase keys; null when the column holds no string. */

@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # Runbooks
 
 This document collects the procedures for a running deployment on [Scaleway](https://www.scaleway.com/en/docs/) with the [Infra CLI](../../infra/README.md), from a failed deploy to tearing a stack down.

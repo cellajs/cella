@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { ChannelEntityType, ProductEntityType } from '../../types.ts';
 
 /** Channel entities get no `ops` or `stx` normalization: their updates are patches of the sent fields. */

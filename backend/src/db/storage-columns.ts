@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { getColumns, getTableName } from 'drizzle-orm';
 import { channelTables } from '#/db/channel-tables.app';
 import { productTables } from '#/db/product-tables.app';

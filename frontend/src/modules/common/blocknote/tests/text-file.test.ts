@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 // @vitest-environment jsdom
 import { fileKindOf, splitFileName, textFileTypeOf } from 'shared/file-kind';
 import { describe, expect, it, vi } from 'vitest';

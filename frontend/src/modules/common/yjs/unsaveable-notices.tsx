@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import i18n from 'i18next';
 import { CopyIcon } from 'lucide-react';
 import { useState } from 'react';

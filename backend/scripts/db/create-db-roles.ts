@@ -1,19 +1,16 @@
+// review status:unreviewed
+
 import { sql } from 'drizzle-orm';
 import pc from 'picocolors';
 import { getAdminDb } from '#/db/db';
 import { env } from '#/env';
 import { durationSuffix, timestamp } from '#/utils/console';
 
-function parseCredentials(connectionString: string): { username: string; password: string } {
-  const url = new URL(connectionString);
-  return {
-    username: decodeURIComponent(url.username),
-    password: decodeURIComponent(url.password),
-  };
-}
-
-/** Idempotent role setup for development: a deployed database's logins are the provider's users, made by the deploy engine. */
-function buildCreateRolesSql(runtimePassword: string, adminPassword: string): string {
+/**
+ * Idempotent role setup for development: a deployed database's logins are the provider's users, made by the deploy engine.
+ * @param runtimePassword The runtime role's, from `DATABASE_URL`; `yjs_role` and `admin_role` take it too.
+ */
+function buildCreateRolesSql(runtimePassword: string): string {
   const escSql = (s: string) => s.replace(/'/g, "''");
 
   return `
@@ -27,7 +24,7 @@ ELSE
   ALTER ROLE runtime_role WITH PASSWORD '${escSql(runtimePassword)}';
 END IF;
 
--- yjs_role: the Yjs relay, subject to RLS on the tables the migrations grant it. It takes the runtime role's password.
+-- yjs_role: the Yjs relay, subject to RLS on the tables the migrations grant it.
 IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'yjs_role') THEN
   CREATE ROLE yjs_role WITH LOGIN PASSWORD '${escSql(runtimePassword)}';
   RAISE NOTICE 'Created role yjs_role';
@@ -37,22 +34,12 @@ END IF;
 -- Needs REPLICATION (for the CDC slot). It bypasses RLS as the owner of every RLS table (RLS is
 -- enabled, never forced), so BYPASSRLS is deliberately not requested: managed providers such as
 -- Scaleway cannot grant it and dev should mirror that shape.
--- Try with REPLICATION first; fall back without it on managed providers that forbid the attribute.
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'admin_role') THEN
-    CREATE ROLE admin_role WITH LOGIN REPLICATION PASSWORD '${escSql(adminPassword)}';
-    RAISE NOTICE 'Created role admin_role with REPLICATION';
-  ELSE
-    ALTER ROLE admin_role WITH REPLICATION PASSWORD '${escSql(adminPassword)}';
-  END IF;
-EXCEPTION WHEN OTHERS THEN
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'admin_role') THEN
-    CREATE ROLE admin_role WITH LOGIN PASSWORD '${escSql(adminPassword)}';
-    RAISE NOTICE 'Created role admin_role without REPLICATION (managed provider)';
-  ELSE
-    ALTER ROLE admin_role WITH PASSWORD '${escSql(adminPassword)}';
-  END IF;
-END;
+IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'admin_role') THEN
+  CREATE ROLE admin_role WITH LOGIN REPLICATION PASSWORD '${escSql(runtimePassword)}';
+  RAISE NOTICE 'Created role admin_role';
+ELSE
+  ALTER ROLE admin_role WITH REPLICATION PASSWORD '${escSql(runtimePassword)}';
+END IF;
 
 -- Grant schema access
 GRANT USAGE ON SCHEMA public TO runtime_role, yjs_role;
@@ -133,11 +120,7 @@ export async function createDbRoles() {
     return;
   }
 
-  const runtime = parseCredentials(env.DATABASE_URL);
-
-  const adminPassword = env.DATABASE_ADMIN_ROLE_PASSWORD ?? runtime.password;
-
-  const createRolesSql = buildCreateRolesSql(runtime.password, adminPassword);
+  const createRolesSql = buildCreateRolesSql(decodeURIComponent(new URL(env.DATABASE_URL).password));
 
   try {
     await migrationDb.execute(sql.raw(createRolesSql));

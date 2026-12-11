@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { ListMyInvitationsResponse, User } from 'sdk';
 
 export type MeUser = User;

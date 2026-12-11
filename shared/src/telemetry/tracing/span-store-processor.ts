@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { SpanStatusCode } from '@opentelemetry/api';
 import type { ReadableSpan, SpanProcessor } from '@opentelemetry/sdk-trace';
 import type { CleanSpanAttributes, SpanData } from './tracing.ts';

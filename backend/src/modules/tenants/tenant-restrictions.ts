@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig, type EntityType, type RestrictionCap, recordFromKeys, type TenantKind, type TenantKindConfig, tenantKindValues } from 'shared';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';

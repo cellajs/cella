@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -64,8 +66,10 @@ function checkAppendOnly(files: string[]) {
       continue;
     }
     if (!firstCommit) continue; // not yet committed, nothing to compare against
-    const original = execFileSync('git', ['show', `${firstCommit}:${rel}`], { cwd: repoRoot, encoding: 'utf8' });
-    const current = readFileSync(abs, 'utf8');
+    // A review of the lens rewrites its review line, which the lens's behaviour does not depend on.
+    const withoutReviewLine = (source: string) => source.replace(/^\/\/ review[ :|].*\n\n?/, '');
+    const original = withoutReviewLine(execFileSync('git', ['show', `${firstCommit}:${rel}`], { cwd: repoRoot, encoding: 'utf8' }));
+    const current = withoutReviewLine(readFileSync(abs, 'utf8'));
     if (original !== current) {
       failures.push(`Append-only violation: ${rel} changed since its first commit (${firstCommit.slice(0, 8)}).`);
     }

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // onError dispatches by severity (toaster.error/warning/info), so the mock needs those methods.

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig, isAuthMethodEnabled } from 'shared';
 import { appDataTypes, appRetentionRecordLabels, appSubprocessors } from '~/modules/legal/legal-config.app';
 import type { LegalTexts, RetentionRecordLabels, RetentionRowWording, SharedDataType, Subprocessor } from '~/modules/legal/legal-types';

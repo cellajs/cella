@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: ${VAR} placeholders are Transloadit assembly variables
 const thumbnail = {
   publicBucket: true,

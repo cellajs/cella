@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /** Layout around a failed route or an `ErrorNotice`; `root` means none. */
 export type BoundaryType = 'root' | 'app' | 'public' | 'auth';
 

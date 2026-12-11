@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { getOrganization } from 'sdk';
 import { channelSlotConfig } from '~/lib/placements';
 import { guardNavTabs } from '~/modules/common/page/tab-nav';

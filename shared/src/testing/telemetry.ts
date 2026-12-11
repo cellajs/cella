@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { randomUUID } from 'node:crypto';
 import type { ReadableSpan, SpanExporter } from '@opentelemetry/sdk-trace';
 import { createLogger } from '../telemetry/pino.ts';

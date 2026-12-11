@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { create } from 'zustand';
 
 /** A mounted description's wait for a live editor: offline with edits that no server has yet is `offline-unsynced`. */

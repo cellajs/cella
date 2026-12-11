@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 // Boot smoke for a checkout or a new app: starts the dev stack, signs in as the seeded admin and opens the first pages.
 // Usage, from the app's repo root: [START='pnpm dev'] [EMAIL=<admin email>] [OUT_DIR=<dir>] node <cella>/cella/skills/verify/smoke-driver.mjs
 // START= (empty) attaches to a stack that already answers at the app's URLs.
@@ -115,6 +117,12 @@ const signInWithPrintedLink = async () => {
 
   await page.goto(link, { waitUntil: 'domcontentloaded' });
   const landed = new URL(page.url());
+  // An admin with MFA on, as `.env` can seed it, is asked for a second factor this driver holds none of
+  if (landed.pathname === '/auth/mfa') {
+    log('skipped', 'the magic link sign-in: the admin signs in with MFA');
+    await context.close();
+    return;
+  }
   const me = await page.request.get(`${api}/me`);
   check('the seeded admin signs in with the magic link the backend prints', !landed.pathname.startsWith('/auth') && me.ok(), {
     landed: landed.pathname,

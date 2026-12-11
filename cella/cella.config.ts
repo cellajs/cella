@@ -1,3 +1,5 @@
+// review:flipvanhaaren status:reviewed (2026-12-11, 4a3a07ee)
+
 import { defineConfig } from '@cellajs/cli/config';
 
 /**
@@ -17,36 +19,33 @@ export default defineConfig({
     { name: 'tracy', localPath: '../tracy', remoteUrl: 'git@github.com:cellajs/tracy.git', pullBranch: 'main' },
   ],
 
-  // Paths the app owns whole: never merged, whether existing or new.
-  // Three kinds of path need no entry. A file with `.app.` in its name, such as each file of brand/, is pinned: the
-  // template ships a stub, the app fills it. Generated output (a `gen` folder, a `.gen.` name, the images
-  // `pnpm cella brand` writes) and a module with `maintainer: 'app'`, with its static assets, are ignored. The CLI manages
-  // package.jsons, the lockfile and this file.
+  // Ignored paths are never merged.
+  // Three kinds of path need no entry:
+  // 1. A file with `.app.` in its name
+  // 2. Generated output (a `gen` folder, a `.gen.` name, the images
+  // 3. The CLI manages package.jsons, the lockfile and this file
   ignored: [
-    // The repository's own docs and release files
     'README.md',
     '.github/release-please-manifest.json',
     '.github/release-please-config.json',
     '.github/SECURITY.md',
-    // Config, migrations and the deployment's values
-    'shared/config',
-    'backend/drizzle',
+
+    'cella/a11y-ledger.json',
     'cella/infra/Pulumi.production.yaml',
     'cella/infra/environments',
-    // The link preview and the animated mark, which brand/ does not produce
+
+    'backend/drizzle',
+
     'frontend/public/thumbnail.jpg',
     'frontend/src/modules/common/morph-animation',
-    // Content: docs pages, the about page's texts, and the routes of the app-owned marketing module
     'frontend/src/content',
-    'shared/locales/en/about.json',
     'frontend/src/routes/_public/_marketing',
     'frontend/src/routes/_public/_marketing.tsx',
-    // Accessibility results are about one product
-    'cella/a11y-ledger.json',
     'frontend/public/static/common/accessibility-conformance-report.pdf',
+
+    'shared/config',
+    'shared/locales/en/about.json',
   ],
-  // Template files the app overrides whole: the app copy wins and upstream hunks never merge in. Each entry says why
-  // and names an extension point the template lacks. Adopt upstream's changes by hand from the analyze list
-  // ("protected but behind upstream").
+  // Template files where app copy wins and upstream hunks never merge in.
   pinned: [],
 });

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig } from 'shared';
 import { brand } from 'shared/config/brand.gen';
 import { LogoMark, LogoText } from '~/modules/common/logo-art.gen';

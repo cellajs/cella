@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { signOut } from 'sdk';
 import { nanoid } from 'shared/utils/nanoid';
 import { afterEach, describe, expect, it, vi } from 'vitest';

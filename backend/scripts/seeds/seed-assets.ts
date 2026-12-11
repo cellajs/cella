@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import manifest from './seed-assets.json' with { type: 'json' };
 
 /** Bucket prefix of the seed assets; its objects never change: a changed set ships under the next version. */

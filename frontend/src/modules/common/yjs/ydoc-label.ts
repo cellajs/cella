@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import i18n from 'i18next';
 import type { ProductEntityType } from 'shared';
 import { yjsFragmentName } from 'shared/documents/yjs-protocol';

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { z } from '@hono/zod-openapi';
 
 /** A Matrix account the app acts as. */

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { onlineManager } from '@tanstack/react-query';
 import { BirdIcon, MailIcon, ServerCrashIcon, XIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';

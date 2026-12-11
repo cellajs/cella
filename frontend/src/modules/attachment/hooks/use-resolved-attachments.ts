@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import i18n from 'i18next';
 import { useEffect, useRef, useState } from 'react';
 import type { CarouselItemData } from '~/modules/attachment/attachment-viewer';

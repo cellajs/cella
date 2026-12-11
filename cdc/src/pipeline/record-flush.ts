@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { sql } from 'drizzle-orm';
 import { type EntityType, isProduct, type ProductEntityType } from 'shared';
 import { type CleanSpanAttributes, cdcSpanNames } from 'shared/telemetry/tracing';

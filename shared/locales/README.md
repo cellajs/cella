@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # Locales
 
 [i18next](https://www.i18next.com/), [react-i18next](https://react.i18next.com/), [i18n Ally](https://github.com/lokalise/i18n-ally/wiki).

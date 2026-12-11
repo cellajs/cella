@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import typographyPlugin from '@tailwindcss/typography';
 import { appConfig } from 'shared';
 import plugin from 'tailwindcss/plugin';

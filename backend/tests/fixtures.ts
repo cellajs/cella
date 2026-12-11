@@ -1,3 +1,6 @@
+// review status:unreviewed
+
+import type { LogRecordExporter, ReadableLogRecord } from '@opentelemetry/sdk-logs';
 import { appConfig, hierarchy } from 'shared';
 import type { OtelSDKOptions } from 'shared/telemetry/otel';
 
@@ -51,3 +54,13 @@ export const assemblyCreatedAnswer = (assemblyId: string) =>
 
 export type ExportedSpan = Parameters<NonNullable<OtelSDKOptions['traceExporter']>['export']>[0][number];
 export { collectingExporter } from 'shared/testing/telemetry';
+
+/** A log record exporter that keeps every record it receives. */
+export const collectingLogExporter = (records: ReadableLogRecord[]): LogRecordExporter => ({
+  export: (batch, done) => {
+    records.push(...batch);
+    done({ code: 0 });
+  },
+  shutdown: async () => {},
+  forceFlush: async () => {},
+});

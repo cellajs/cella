@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /**
  * The app's secret-bearing columns by table name (pinned; apps list theirs), which `secret-columns.ts` adds to its own:
  * response schemas omit them, logs redact them and CDC strips them. Only the app's own tables: a table the

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { useEffect } from 'react';
 
 export function useBodyClass(classMappings: Record<string, boolean>) {

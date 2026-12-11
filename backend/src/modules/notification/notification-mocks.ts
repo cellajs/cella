@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { faker } from '@faker-js/faker';
 import type { ProductEntityType } from 'shared';
 import { homeChannelOf } from '#/db/utils/home-channel';

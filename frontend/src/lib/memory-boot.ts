@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { ComponentType } from 'react';
 import type { StateStorage } from 'zustand/middleware';
 import { appMemoryBoot } from '~/lib/memory-boot.app';

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 type RefusalState = { refusedIds: string[]; refusalReasons: Record<string, string[]> };
 
 /** @public */

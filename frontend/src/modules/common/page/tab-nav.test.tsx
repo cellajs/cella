@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 // @vitest-environment jsdom
 // tab-nav.tsx transitively imports use-breakpoints.ts, which reads `window` at module load.
 import { beforeEach, describe, expect, it, vi } from 'vitest';

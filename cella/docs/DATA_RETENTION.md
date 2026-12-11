@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # Data retention
 
 This document lists how long each entity type and record of an app lives, and when its last copy is gone.

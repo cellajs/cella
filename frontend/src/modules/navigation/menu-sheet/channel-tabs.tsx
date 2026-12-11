@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { resolveChannelTabs } from '~/modules/common/page/tab-nav';

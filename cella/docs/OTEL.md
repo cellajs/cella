@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # Observability
 
 This document explains where the services send [OpenTelemetry](https://opentelemetry.io/docs/) traces, metrics and logs, how to instrument a service, and what the health endpoints answer.
@@ -34,17 +35,21 @@ Spans and metrics also carry `service.instance.id`, one id per process, which te
 
 ## Destination
 
-A process exports when you set `OTEL_EXPORTER_OTLP_ENDPOINT`: traces, metrics and logs go to this OTLP base URL, as JSON over HTTP, gzipped unless `OTEL_EXPORTER_OTLP_COMPRESSION` says otherwise. The destination's key travels in `OTEL_EXPORTER_OTLP_HEADERS`. Without the endpoint, telemetry stays in the process. No service serves a Prometheus scrape target: `/public/metrics` holds only the public counts the website shows.
+A process exports when the mode's config names `monitoring.otlpEndpoint` and `OTEL_EXPORTER_OTLP_HEADERS` holds the destination's key. Traces, metrics and logs go to this OTLP base URL, as JSON over HTTP, gzipped unless `OTEL_EXPORTER_OTLP_COMPRESSION` says otherwise. Without the endpoint or the key, telemetry stays in the process. No service serves a Prometheus scrape target: `/public/metrics` holds only the public counts the website shows.
+
+```ts
+// shared/config/config.production.ts: the monitor's OTLP endpoint
+monitoring: { otlpEndpoint: 'https://<monitor>/otlp' },
+```
 
 ```sh
-# .env: a local Collector, or any backend that takes OTLP over HTTP
-OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+# .env: its key
 OTEL_EXPORTER_OTLP_HEADERS=authorization=Bearer <key>
 ```
 
-The other standard `OTEL_*` variables apply too, such as an endpoint for traces alone or the trace sampler. Without `OTEL_TRACES_SAMPLER`, a service records every request it serves, also one whose caller flags its trace as not sampled; any other span keeps its remote sender's choice.
+`OTEL_EXPORTER_OTLP_ENDPOINT` wins over the config, with or without headers. It points one machine at a local Collector, or any backend that takes OTLP over HTTP. The other standard `OTEL_*` variables apply too, such as an endpoint for traces alone or the trace sampler. Without `OTEL_TRACES_SAMPLER`, a service records every request it serves, also one whose caller flags its trace as not sampled; any other span keeps its remote sender's choice.
 
-On a deployed machine, you set the endpoint and its headers as runtime secrets, and any other variable in the service's `env` in [description.yml](../infra/description.yml).
+On a deployed machine, you set the headers as a runtime secret, and any other variable in the service's `env` in [description.yml](../infra/description.yml).
 
 ### Browser reports
 
@@ -62,27 +67,36 @@ A session's duration is the time its page was visible. Each time the page hides,
 
 ## App counts
 
-The jobs service posts the app's counts every 15 minutes when the mode's config names `monitoring.countsUrl`. It sends `APP_COUNTS_KEY` as a bearer token, and without the key its boot stops. A post that fails or is refused logs a warning, and the next run replaces it. On a deployed machine, the key is a runtime secret of the jobs service.
+A monitor asks for the app's counts with a `POST` to `/public/metrics:send-counts` of the API, an empty JSON object as its body. The ask needs no key: the counts go only where the app's telemetry goes. The API answers before it counts:
 
-```ts
-// shared/config/config.production.ts: the monitor's address for counts
-monitoring: { countsUrl: 'https://<monitor>/counts' },
-```
+- 202: the count runs.
+- 429: this process counted less than 10 minutes ago, and `Retry-After` says when to ask again.
+- 409 `telemetry_export_off`: no OTLP endpoint is set, so the counts have nowhere to go.
 
-```sh
-# .env: its key
-APP_COUNTS_KEY=<key>
-```
+The counts leave as one log record, alone in its export. Its event name is `app.counts` and its severity INFO. Its body is a string of JSON text. The resource's `deployment.environment.name` names the environment, as on every record.
 
 The count reads the channel counters CDC keeps, which never count a draft. Only tenants of a counted kind count: a demo's or a test's organization never leaves the app. No field names a person.
 
-The body is one JSON object, gzipped:
+The text is one JSON object in columns:
 
-- `environment`: the mode, which every signal sends as `deployment.environment.name`
 - `userCount` and `organizationCount`: the totals of the public counts
-- `memberCounts`: members at each organization role over all organizations, zeros included
-- `entityCounts`: `type` and `count` of each type below the organization: the first product type, the channel types, the other product types
-- `organizations`: at most 6,000, the most members first, each with `id`, `name` and its roles and types that are not zero
+- `roles`: the organization's roles, in declared order
+- `types`: the types below the organization: the first product type, the channel types, the other product types
+- `memberCounts` and `entityCounts`: the totals over all organizations, in the order of `roles` and `types`
+- `organizations`: at most 6,000, those with the most members, sorted by id
+
+Each organization is an array of its id, its name, its members by role and its rows by type, in the same orders. A count is a whole number, zeros included. Each id, role and type appears once, and an unchanged count gives the same text.
+
+```json
+{
+  "userCount": 2140, "organizationCount": 37,
+  "roles": ["admin", "member"], "types": ["attachment", "page"],
+  "memberCounts": [41, 2310], "entityCounts": [5120, 880],
+  "organizations": [["<id>", "Acme", [3, 40], [410, 72]]]
+}
+```
+
+The text keeps a budget. Escaped as a JSON string, it stays under 3 MiB, and under 900 KiB gzipped. Over budget, names are cut to 64 characters first. Then the smallest organizations, by members plus rows, leave the list until the text fits. The totals still count them.
 
 ## Add a service
 

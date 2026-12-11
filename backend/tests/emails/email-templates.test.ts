@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /// <reference types="vite/client" />
 
 import { appConfig, typedEntries } from 'shared';

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { spawn, spawnSync } from 'node:child_process';
 import pc from 'picocolors';
 import { appConfig } from 'shared';

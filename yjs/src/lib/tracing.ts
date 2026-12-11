@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { createOtelSDK, type OtelSDK } from 'shared/telemetry/otel';
 import { service } from './pino';
 

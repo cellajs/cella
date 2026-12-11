@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { menuSections } from '../types.ts';
 
 /** A member can hide their membership of a channel type unless its menu section sets `hideable: false`. */

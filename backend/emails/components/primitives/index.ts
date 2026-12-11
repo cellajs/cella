@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 // Vendored subset of jsx-email primitives (v3.2.1, MIT). See ../../README.md for what was kept.
 
 export { Body } from './body.js';

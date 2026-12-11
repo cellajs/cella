@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { ProductEntityType } from 'shared';
 
 /** Who stamps an edit and when the edit was made: a replayed edit keeps its intent time. */

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig } from './config-builder/app-config.ts';
 
 /** Values every translation may interpolate without its call site passing them: `{{appName}}`, `{{company}}`. */

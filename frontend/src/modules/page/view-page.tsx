@@ -1,16 +1,34 @@
+// review status:unreviewed
+
 import { MDXProvider } from '@mdx-js/react';
 import { notFound } from '@tanstack/react-router';
 import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
+import { appConfig } from 'shared';
 import { spyPrefix } from '~/hooks/scroll-spy-store';
 import { RegisterSpySections } from '~/hooks/use-scroll-spy';
 import { Spinner } from '~/modules/common/spinner';
 import { DocsTileCard } from '~/modules/docs/docs-landing-page';
-import { getDocPageComponent, pageSectionId, useChildDocPages, useDocPage } from '~/modules/page/content';
+import { type DocReview, getDocPageComponent, pageSectionId, useChildDocPages, useDocPage } from '~/modules/page/content';
 import { mdxComponents } from '~/modules/page/mdx-components';
 import { TocAside } from '~/modules/page/toc-aside';
 import { cn } from '~/utils/cn';
 import { dateShort } from '~/utils/date-short';
+
+/** Who reviewed the page and when; while no person has, a link to the README's AI policy where the app names its repository. */
+function ReviewNote({ review }: { review: DocReview }) {
+  const { t } = useTranslation();
+  if (review.status === 'unreviewed') {
+    if (!appConfig.repositoryUrl) return t('c:not_reviewed_yet');
+    return (
+      <a href={`${appConfig.repositoryUrl}#ai-policy`} target="_blank" rel="noreferrer">
+        {t('c:not_reviewed_yet')}
+      </a>
+    );
+  }
+  const values = { names: review.reviewers.join(', '), date: dateShort(review.date, 'day') };
+  return review.status === 'reviewed' ? t('c:reviewed_by_on', values) : t('c:partly_reviewed_by_on', values);
+}
 
 export function ViewPage({ slug }: { slug: string }) {
   const { t } = useTranslation();
@@ -33,11 +51,10 @@ export function ViewPage({ slug }: { slug: string }) {
         <div className={cn('min-w-0 flex-1', wide ? 'max-w-292' : 'max-w-208')}>
           <div id={`${spyPrefix}${pageSectionId}`} className="prose dark:prose-invert max-w-none">
             <h1 className="pt-6">{page.name}</h1>
-            {page.updatedAt && (
-              <p className="text-muted-foreground text-sm">
-                {t('c:last_edited')} {dateShort(page.updatedAt)}
-              </p>
-            )}
+            <p className="text-muted-foreground text-sm">
+              {page.updatedAt && `${t('c:last_edited')} ${dateShort(page.updatedAt)} · `}
+              <ReviewNote review={page.review} />
+            </p>
 
             {renderMode !== 'nodeOnly' && (
               <Suspense fallback={<Spinner className="my-16" />}>

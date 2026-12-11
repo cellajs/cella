@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { type AnyColumn, sql } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';
 import { passkeysTable } from '#/modules/auth/flows/passkeys/passkeys-db';

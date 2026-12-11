@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { CdcRowData, TableMeta } from '../types';
 
 /** Drops the table's stripped keys, which never cross to the API; call it after `changedFields` is computed. */

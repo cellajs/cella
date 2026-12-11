@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import namespaces from '../locales/namespaces.json' with { type: 'json' };
 
 /** Runtime namespaces merged from several locale files in order: a later file's keys win. */

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { usePreloadLazyComponents } from '~/hooks/use-preload-lazy-components';

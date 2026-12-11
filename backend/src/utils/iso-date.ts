@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { TimeSpan } from '#/utils/time-span';
 
 /** ISO 8601, e.g. "2025-02-18T12:34:56.789Z". */

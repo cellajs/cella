@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { type AppChecks, type CheckResult, type RunOutcome, runBench } from '@cellajs/cli/bench';

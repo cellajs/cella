@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { promises as fsp } from 'node:fs';
 import path from 'node:path';
 import { localeFilesOf, toRuntimeNamespaces } from 'shared/locale-namespaces';

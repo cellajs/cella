@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { escapeRegExp } from '../utils/escape-regexp.ts';
 
 /** OpenTelemetry instruments only modules the loader hands it, `pg` included; pino starts threads from file paths. */

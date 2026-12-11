@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # Documentation module
 
 Documentation pages live in `frontend/src/content/docs` as Markdown or MDX. The path relative to that directory is the slug; an `index` file represents its directory and is the parent of nested pages. The root `index.mdx` supplies landing-page and sidebar configuration, not a regular page.

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { GenComponentSchema, GenOperationSummary } from 'sdk/docs-types';
 
 /** A half of the API reference: a page of tags. */

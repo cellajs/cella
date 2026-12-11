@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { createRegistry, type Registry, type RegistryHooks } from 'dobajs';
 import { isRecord } from '../utils/as-record.ts';
 import { type AddDelta, deltaRenameMap, type LensContext, type LensDefinition, type LensEntityType } from './define.ts';

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { type ActivityAction, appConfig, boundHostIdOf, checkAccessPerActor, type ProductEntityType, rowToCheck } from 'shared';
 import { deriveDescription } from 'shared/documents/derive-description-core';
 import { buildNotificationLink } from 'shared/notification-link';

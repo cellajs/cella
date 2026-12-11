@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { ImageAssetContentType } from '#/modules/link-cards/link-cards-schema';
 
 /** A raster image's format, from its signature, and its size in pixels. */

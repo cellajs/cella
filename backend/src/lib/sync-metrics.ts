@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { type Span, trace } from '@opentelemetry/api';
 import type { EntityType } from 'shared';
 import { apiSpanNames, type CleanSpanAttributes, remoteParentContext, type TraceContext } from 'shared/telemetry/tracing';

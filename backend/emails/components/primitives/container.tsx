@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { BaseProps, JsxEmailComponent } from '../../renderer/types.js';
 
 export interface ContainerProps extends Omit<BaseProps<'table'>, 'align' | 'cellPadding' | 'cellSpacing' | 'width'> {}

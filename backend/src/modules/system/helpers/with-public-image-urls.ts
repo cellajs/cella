@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig } from 'shared';
 
 /** Rewrites image keys in newsletter HTML to public CDN URLs; a `blob:` key stays as it is. */

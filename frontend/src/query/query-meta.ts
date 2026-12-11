@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { ApiError, NetworkError } from '~/lib/api';
 
 /** A type alias: `Register` needs a meta that extends `Record<string, unknown>`, and an interface does not. */

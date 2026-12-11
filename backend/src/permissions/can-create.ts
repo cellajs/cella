@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { checkAccess, hierarchy, productBindingOf, type RowToCheck } from 'shared';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { DeliveryNoteStatic } from '../chat-text';
 import { EmailLayout, EmailText } from '../components';
 import { formatEmailTime } from '../frame';

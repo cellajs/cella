@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 export const parseSearch = (searchStr: string): Record<string, string> => Object.fromEntries(new URLSearchParams(searchStr));
 
 // A comma or a colon is a valid query character, and a list reads better with its commas kept

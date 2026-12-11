@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Logo } from '~/modules/common/logo';
 import { LogoMark, LogoText } from '~/modules/common/logo-art.gen';

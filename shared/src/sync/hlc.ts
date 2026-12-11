@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /** An HLC's tie-breaker: a djb2 hash of the sourceId in five base-36 characters. */
 function hashSourceId(sourceId: string): string {
   let hash = 0;

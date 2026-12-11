@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # Deployment
 
 This document explains how a Cella app deploys to [Scaleway](https://www.scaleway.com/en/docs/) with the [Infra CLI](../infra/README.md): its resources, a deploy run, secret delivery and the description file.

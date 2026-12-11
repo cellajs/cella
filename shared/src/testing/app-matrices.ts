@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { EntityActionType, EntityType } from '../../types.ts';
 import { createEntityHierarchy, createRoleRegistry, type EntityHierarchy } from '../config-builder/entity-hierarchy.ts';
 import { configurePermissions, type PermissionsConfigResult, type PolicyCallback, type PolicyCellInput } from '../permissions/index.ts';

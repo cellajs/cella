@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { QueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { operationsQueryOptions, schemasQueryOptions } from '~/modules/docs/query';

@@ -1,3 +1,4 @@
+-- review status:unreviewed
 -- One sorted line per schema object, its name and its definition: diff the output of two databases.
 -- Column order, oids and the migrations table are left out, so a database migrated through a long history and one
 -- built from a baseline print the same lines when their schemas agree.

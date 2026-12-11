@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { createLogger } from 'shared/telemetry/pino';
 import { describe, expect, it } from 'vitest';
 import { backendRedactPaths } from '#/lib/pino';

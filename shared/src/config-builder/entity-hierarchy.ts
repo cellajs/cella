@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { entityIdColumnKey, entityIdColumnName } from './entity-id-column.ts';
 
 type RoleRegistry<T extends readonly string[]> = { readonly all: T } & { readonly [K in T[number]]: K };

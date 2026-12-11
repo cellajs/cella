@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { and, eq } from 'drizzle-orm';
 import { openLinkToken, sendMagicLink } from 'sdk';
 import { buildNotificationPath } from 'shared/notification-link';

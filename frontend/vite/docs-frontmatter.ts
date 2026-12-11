@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import GithubSlugger from 'github-slugger';
@@ -75,6 +77,7 @@ function toTextContent(markdown: string): string {
 function toPlainText(markdown: string): string {
   return markdown
     .replace(/<!--[\s\S]*?-->/g, ' ') // html comments
+    .replace(/\{\/\*[\s\S]*?\*\/\}/g, ' ') // mdx comments
     .replace(/^(import|export)\s.+$/gm, '') // mdx module lines
     .replace(/<\/?[A-Za-z][^>\n]*>/g, ' ') // jsx/html tags
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1') // links/images → label
@@ -144,6 +147,32 @@ function parseFrontmatter(source: string): unknown {
   return match ? parse(match[1]) : {};
 }
 
+/** A review line in Markdown or MDX comments once the commit hook stamped it; an unstamped line records no review yet. */
+const STAMPED_REVIEW_LINE =
+  /^(?:<!--|\{\/\*) review:(?<reviewers>[\w-]+(?:,[\w-]+)*) status:(?<status>partly|reviewed) \((?<date>\d{4}-\d{2}-\d{2}), [0-9a-f]{8}\) (?:-->|\*\/\})$/;
+
+/** The stamped review of one file, whose review line is its first line or the line under its front matter. */
+function stampedReview(source: string) {
+  const lines = source.split('\n');
+  const index = lines[0] === '---' ? lines.indexOf('---', 1) + 1 : 0;
+  const groups = STAMPED_REVIEW_LINE.exec(lines[index] ?? '')?.groups;
+  return groups && { status: groups.status, reviewers: groups.reviewers.split(','), date: groups.date };
+}
+
+/** Page `review`: reviewed when every file of its body is, partly when some are, by everyone who reviewed one. */
+function withReview(frontmatter: unknown, bodies: string[]): unknown {
+  const record = frontmatter && typeof frontmatter === 'object' ? frontmatter : {};
+  const stamped = bodies.map(stampedReview).filter((review) => review !== undefined);
+  if (!stamped.length) return { ...record, review: { status: 'unreviewed' } };
+  const whole = stamped.length === bodies.length && stamped.every((review) => review.status === 'reviewed');
+  const reviewers = [...new Set(stamped.flatMap((review) => review.reviewers))];
+  const date = stamped
+    .map((review) => review.date)
+    .sort()
+    .at(-1);
+  return { ...record, review: { status: whole ? 'reviewed' : 'partly', reviewers, date } };
+}
+
 /** Page `updatedAt`: newest of the frontmatter stamp and the Git dates of the page and its imported documents. */
 function withUpdatedAt(frontmatter: unknown, files: string[], resolver: UpdatedAtResolver): unknown {
   const record = frontmatter && typeof frontmatter === 'object' ? (frontmatter as Record<string, unknown>) : {};
@@ -199,11 +228,12 @@ export function docsFrontmatter(llms?: LlmsOptions): Plugin {
       for (const target of imports) targets.add(target);
       const relative = path.relative(contentDir, file).replaceAll(path.sep, '/');
       const key = `/src/content/docs/${relative}`;
-      // A wrapper page renders an imported repo doc as its body: an edit to the doc bumps the page's `updatedAt`.
-      const parsed = parseFrontmatter(source);
-      const frontmatter = resolver ? withUpdatedAt(parsed, [file, ...imports], resolver) : parsed;
-      // Each imported document is read once for the structure, the size and the llms copy.
+      // Each imported document is read once for the review, the structure, the size and the llms copy.
       const imported = imports.filter((target) => existsSync(target)).map((target) => ({ file: target, source: readFileSync(target, 'utf8') }));
+      // A wrapper page renders an imported repo doc as its body: the doc's edits and review are the page's.
+      const parsed = parseFrontmatter(source);
+      const dated = resolver ? withUpdatedAt(parsed, [file, ...imports], resolver) : parsed;
+      const frontmatter = withReview(dated, imported.length ? imported.map((entry) => entry.source) : [source]);
       const own = extractStructure(source);
       const importedStructures = imported.map((entry) => extractStructure(entry.source, { stripLeadingH1: true }));
       const headings = [...own.headings, ...importedStructures.flatMap((structure) => structure.headings)];

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { type ReactNode, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TKey } from '~/lib/i18n-locales';

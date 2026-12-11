@@ -1,6 +1,8 @@
+// review status:unreviewed
+
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';
-import { context, DiagConsoleLogger, diag, logs, propagation, SpanKind, type TextMapPropagator, trace } from '@opentelemetry/api';
+import { context, DiagConsoleLogger, diag, type Logger, logs, propagation, SpanKind, type TextMapPropagator, trace } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import {
   CompositePropagator,
@@ -39,7 +41,7 @@ import { registerProcessMetrics } from './process-metrics.ts';
 import type { ServiceIdentity } from './service-identity.ts';
 import { createRedactingSpanProcessor } from './tracing/redacting-span-processor.ts';
 
-const exportOffMsg = '[otel] no OTEL_EXPORTER_OTLP_ENDPOINT set: telemetry export is off';
+const exportOffMsg = '[otel] telemetry export is off: set OTEL_EXPORTER_OTLP_ENDPOINT, or monitoring.otlpEndpoint and OTEL_EXPORTER_OTLP_HEADERS';
 
 // A connection refused on both of a host's addresses is an `AggregateError` with an empty message.
 const errorText = (err: unknown): string =>
@@ -47,6 +49,12 @@ const errorText = (err: unknown): string =>
 
 // One id per process, shared by every SDK it makes: a monitor tells two machines of one service apart by it.
 const serviceInstanceId = randomUUID();
+
+/** Milliseconds the export of the app's counts may take in every mode: a large count outlasts development's 1 s. */
+const countsExportTimeoutMs = 10_000;
+let startedCountsProvider: LoggerProvider | undefined;
+/** The logger of the app's counts record, of the SDK `start()` registered last; undefined while no counts exporter runs. */
+export const appCountsLogger = (): Logger | undefined => startedCountsProvider?.getLogger('app-counts');
 
 // Under cumulative temporality a gauge keeps exporting a value its callback stopped observing, e.g. a dropped slot's.
 class LatestGaugeExporter extends OTLPMetricExporter {
@@ -106,6 +114,11 @@ export interface OtelSDKOptions {
   pool?: ObservedPool;
   /** Receives finished spans; defaults to an OTLP exporter for the sink. */
   traceExporter?: SpanExporter;
+  /**
+   * Receives the log records of the Logs API and the app's counts. Defaults to an OTLP exporter for the sink; tests
+   * pass an in-memory one.
+   */
+  logRecordExporter?: LogRecordExporter;
 }
 
 export interface OtelSDK {
@@ -167,21 +180,31 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
 
   // Probes the log path in `verifyConnection`, and exports the Logs API's records.
   const logExporter = exporterOptions ? new OTLPLogExporter(exporterOptions('logs')) : undefined;
+  const logRecordExporter = options.logRecordExporter ?? logExporter;
   const loggerProvider = new LoggerProvider({
     resource,
-    processors: logExporter ? [new BatchLogRecordProcessor({ exporter: logExporter, scheduledDelayMillis: 5000 })] : [],
+    processors: logRecordExporter ? [new BatchLogRecordProcessor({ exporter: logRecordExporter, scheduledDelayMillis: 5000 })] : [],
   });
+  // Each export holds one counts record: a monitor that refuses it loses no other record.
+  const countsExporter =
+    options.logRecordExporter ?? (exporterOptions && new OTLPLogExporter({ ...exporterOptions('logs'), timeoutMillis: countsExportTimeoutMs }));
+  const countsProvider = countsExporter && new LoggerProvider({ resource, processors: [new SimpleLogRecordProcessor({ exporter: countsExporter })] });
 
   if (!traceExporter && spanProcessors.length === 0) {
     return {
       tracerProvider: undefined,
       meterProvider,
       callbackTimeoutMs,
-      start: () => logs.setGlobalLoggerProvider(loggerProvider),
-      shutdown: async () => {
-        if (flushOnShutdown) await Promise.all([meterProvider.shutdown(), loggerProvider.shutdown()]);
+      start: () => {
+        logs.setGlobalLoggerProvider(loggerProvider);
+        startedCountsProvider = countsProvider;
       },
-      forceFlush: () => loggerProvider.forceFlush(),
+      shutdown: async () => {
+        if (flushOnShutdown) await Promise.all([meterProvider.shutdown(), loggerProvider.shutdown(), countsProvider?.shutdown()]);
+      },
+      forceFlush: async () => {
+        await Promise.all([loggerProvider.forceFlush(), countsProvider?.forceFlush()]);
+      },
       verifyConnection: async () => console.info(exportOffMsg),
     };
   }
@@ -214,6 +237,7 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
     propagation.setGlobalPropagator(new CompositePropagator({ propagators: [new W3CTraceContextPropagator(), inboundBaggagePropagator] }));
     trace.setGlobalTracerProvider(tracerProvider);
     logs.setGlobalLoggerProvider(loggerProvider);
+    startedCountsProvider = countsProvider;
   }
 
   async function runWithTimeout(operation: Promise<unknown>, label: string): Promise<void> {
@@ -240,11 +264,13 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
 
   async function shutdown(): Promise<void> {
     if (!flushOnShutdown) return;
-    await runWithTimeout(Promise.all([tracerProvider.shutdown(), meterProvider.shutdown(), loggerProvider.shutdown()]), 'shutdown');
+    const counts = countsProvider?.shutdown();
+    await runWithTimeout(Promise.all([tracerProvider.shutdown(), meterProvider.shutdown(), loggerProvider.shutdown(), counts]), 'shutdown');
   }
 
   async function forceFlush(): Promise<void> {
-    await runWithTimeout(Promise.all([tracerProvider.forceFlush(), loggerProvider.forceFlush()]), 'flush');
+    const counts = countsProvider?.forceFlush();
+    await runWithTimeout(Promise.all([tracerProvider.forceFlush(), loggerProvider.forceFlush(), counts]), 'flush');
   }
 
   async function verifyConnection(): Promise<void> {

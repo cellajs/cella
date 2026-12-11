@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';
 import { type IdentityKind, type IdentityModel, type InsertIdentityModel, identitiesTable } from '#/modules/user/identities-db';

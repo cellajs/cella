@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { YjsDocKey } from 'shared';
 
 /** Grace period after the last client leaves before the relay compacts the session's log and forgets the session. */

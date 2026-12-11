@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { createFileRoute } from '@tanstack/react-router';
 import i18n from 'i18next';
 import { withSuspense } from '~/modules/common/with-suspense';

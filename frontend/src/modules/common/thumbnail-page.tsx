@@ -1,10 +1,21 @@
+// review status:unreviewed
+
+import { getRouteApi } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { FileKindName } from 'shared/file-kind';
 import { fileKindView } from '~/modules/attachment/file-placeholder';
 import { useUIStore } from '~/modules/ui/ui-store';
 
-/** The link preview image `index.html` names; `pnpm cella shoot thumbnail` writes it to `thumbnail.jpg`. */
+const thumbnailRoute = getRouteApi('/_public/thumbnail');
+
+/** The app's link preview, or with `file` a file kind's. */
 export function ThumbnailPage() {
+  const file = thumbnailRoute.useSearch({ select: (search) => search.file });
+  return file ? <FileKindThumbnail kind={file} /> : <AppThumbnail />;
+}
+
+/** The link preview image `index.html` names; `pnpm cella shoot thumbnail` writes it to `thumbnail.jpg`. */
+function AppThumbnail() {
   const { t } = useTranslation();
   const mode = useUIStore((state) => state.mode);
 
@@ -22,7 +33,7 @@ export function ThumbnailPage() {
 }
 
 /** A file share link's preview shows its kind, never the file; `pnpm cella shoot` writes one per kind. */
-export function FileKindThumbnail({ kind }: { kind: FileKindName }) {
+function FileKindThumbnail({ kind }: { kind: FileKindName }) {
   const { t } = useTranslation();
   const { icon: Icon, label } = fileKindView(kind);
 

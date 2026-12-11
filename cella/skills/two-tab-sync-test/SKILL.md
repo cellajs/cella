@@ -2,6 +2,7 @@
 name: two-tab-sync-test
 description: Drive two signed-in browser tabs or two users with playwright to verify or diagnose realtime sync at runtime, for entity changes (CDC → SSE → fetch prioritizer → cache patch) and for collaborative descriptions (Yjs relay → saved row, outside writes, offline, a relay outage).
 ---
+<!-- review status:unreviewed -->
 
 # Two-tab realtime sync testing
 

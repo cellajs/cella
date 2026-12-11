@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { SpanStatusCode, trace } from '@opentelemetry/api';
 import { createOtelSDK, type OtelSDK } from 'shared/telemetry/otel';
 import { type CleanSpanAttributes, createSpanStoreProcessor, type TraceContext } from 'shared/telemetry/tracing';

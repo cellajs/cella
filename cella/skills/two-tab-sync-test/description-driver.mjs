@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 // Collaborative description checks on attachments: user A acts, user B keeps the description open and observes.
 // Usage, from the repo root: [EMAIL=..] [EMAIL_B=..] [EMAIL_VIEWER=..] [ORG_PATH=..] [ROW=..] [DELETE_ROW=..] [ONLY=..] [OUT_DIR=..] node cella/skills/two-tab-sync-test/description-driver.mjs
 import { randomUUID } from 'node:crypto';

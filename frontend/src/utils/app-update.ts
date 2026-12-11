@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { z } from 'zod';
 import { isReachable } from '~/query/connectivity';
 

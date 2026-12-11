@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig } from '../config-builder/app-config.ts';
 import { type OtlpSink, type OtlpSinkEnv, resolveOtlpSink } from './otlp-sink.ts';
 
@@ -15,5 +17,5 @@ export interface ServiceIdentity {
 export const serviceIdentity = (suffix: string, env: OtlpSinkEnv & { RELEASE_SHA?: string }): ServiceIdentity => ({
   name: `${appConfig.slug}-${suffix}`,
   version: env.RELEASE_SHA,
-  sink: resolveOtlpSink(env),
+  sink: resolveOtlpSink(env, appConfig.monitoring.otlpEndpoint),
 });

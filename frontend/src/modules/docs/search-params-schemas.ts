@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { z } from 'zod';
 
 /** Search both operations views share: the view toggle carries it across. */

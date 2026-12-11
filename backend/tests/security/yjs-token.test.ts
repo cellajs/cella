@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { getYjsToken } from 'sdk';
 import { appConfig } from 'shared';
 import { verifyYjsToken, yjsTokenVerifyKey } from 'shared/documents/yjs-token';

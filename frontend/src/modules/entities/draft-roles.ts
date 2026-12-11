@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import i18n from 'i18next';
 import { type ChannelEntityType, hierarchy } from 'shared';
 import { formatList } from '~/utils/format-list';

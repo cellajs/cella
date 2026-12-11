@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 export type ModulePackage = 'backend' | 'frontend';
 
 /** A module's manifest; the cella CLI never merges an `app` module. */

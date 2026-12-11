@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { BellIcon, EllipsisIcon, HomeIcon, MenuIcon, SearchIcon, UserIcon } from 'lucide-react';
 import { appConfig } from 'shared';
 import { AccountNavIcon } from '~/modules/navigation/account-nav-icon';

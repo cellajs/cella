@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
 import { appConfig, type ChannelEntityType, checkAccess, hierarchy, type RestrictionCap, rowToCheckFrom } from 'shared';

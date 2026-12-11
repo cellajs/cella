@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { ComponentType } from 'react';
 import { appConfig, type ChannelEntityType, isChannel, isProduct, type ProductEntityType } from 'shared';
 import { onFrontendModuleRegister } from '~/lib/module';

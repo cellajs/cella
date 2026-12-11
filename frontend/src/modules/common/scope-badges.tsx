@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import type { TKey } from '~/lib/i18n-locales';

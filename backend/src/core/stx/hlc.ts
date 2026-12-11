@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { formatHlc } from 'shared/sync/hlc';
 
 /** The digit bounds cap the `BigInt` cost of a request stamp and the length of every later server stamp. */

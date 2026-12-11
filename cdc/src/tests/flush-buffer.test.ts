@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FlushBuffer } from '../lib/flush-buffer';
 import type { PendingEntry } from '../types';

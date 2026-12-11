@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { ShieldCheckIcon, ShieldMinusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { appConfig, type ChannelEntityType, hierarchy, isChannel, isSwitchOn } from 'shared';

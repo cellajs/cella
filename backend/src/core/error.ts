@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { STATUS_CODES } from 'node:http';
 import type { z } from '@hono/zod-openapi';
 import { i18n } from '#/lib/i18n';

@@ -2,6 +2,7 @@
 name: cella-upgrade
 description: Drive a pnpm cella upgrade or analyze for an app forked from the cella template. Covers conflict triage (pinned, both-added tests, fork markers), alignment bookkeeping, silent auto-merge damage checks, and the drift decision matrix that keeps fork friction shrinking instead of growing.
 ---
+<!-- review status:unreviewed -->
 
 # Cella upgrade for a forked app
 

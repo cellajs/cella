@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { YjsRefusal } from './yjs-protocol.ts';
 
 /** Below the server's 1,000,000-character cap, leaving room in a 1 MiB body for other fields and concurrent edits. */

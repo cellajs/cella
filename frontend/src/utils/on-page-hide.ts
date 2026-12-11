@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /** Calls `flush` when the tab hides and when the page unloads: a reload fires only `pagehide`. */
 export function onPageHide(flush: () => void, { first = false } = {}): () => void {
   if (typeof document === 'undefined') return () => {};

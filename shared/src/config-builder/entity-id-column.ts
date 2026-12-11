@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { toColumnName } from '../utils/schema-naming.ts';
 
 /** The id-column key of any entity type; config validation pins `appConfig.entityIdColumnKeys` to this shape. */

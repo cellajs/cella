@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # Authentication
 
 This document explains how people sign in and sign up, and the tokens, [passkeys](https://www.w3.org/TR/webauthn/), second factors, step-up and rate limits behind it.

@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { Pgoutput } from 'pg-logical-replication';
 
 /** When a BEGIN's transaction committed, in Unix ms: the replication client gives Unix-epoch microseconds. */

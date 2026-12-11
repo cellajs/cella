@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { type Column, sql } from 'drizzle-orm';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
 

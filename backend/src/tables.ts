@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
 import { type appConfig, hierarchy, type ProductEntityType, type ResourceType } from 'shared';
 import type { RetentionAnchor, RetentionKey } from 'shared/retention-schedule';

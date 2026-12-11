@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import sanitizeHtml, { type IOptions } from 'sanitize-html';
 
 const inlinePolicy: IOptions = {

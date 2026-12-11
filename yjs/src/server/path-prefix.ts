@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { servicePaths } from 'shared';
 
 /** Strips the `/yjs` prefix the load balancer keeps on the app origin; the query string survives. */

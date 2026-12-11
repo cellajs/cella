@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /** Runs tasks one at a time in enqueue order; a failing task reports and does not block the next. */
 export interface SerialQueue {
   /** Resolves once the task has run (or was skipped because the queue closed). Never rejects. */

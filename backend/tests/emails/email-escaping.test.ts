@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { describe, expect, it } from 'vitest';
 import { mentionEmail } from '#/modules/notification/emails/mention-email';
 import { describeDigestRow } from '#/modules/notification/helpers/render-digest-html';

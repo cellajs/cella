@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { StreamSignal } from 'sdk';
 import { type EntityType, hierarchy } from 'shared';
 import { asRecord } from 'shared/utils/as-record';

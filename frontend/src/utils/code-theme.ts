@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { ThemeRegistration } from '@shikijs/core';
 
 const type = 'var(--code-type)';

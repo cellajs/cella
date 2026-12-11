@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { resolveHierarchy } from './resolve-hierarchy.ts';
 import type { Binding, EngineAccess, PermissionCheckOptions, RowToCheck } from './types.ts';
 

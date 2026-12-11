@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import {
   type Breadcrumb,
   browserSessionIntegration,

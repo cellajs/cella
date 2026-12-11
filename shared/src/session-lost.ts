@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 const types = ['unauthorized', 'no_session', 'session_expired', 'session_revoked'] as const;
 
 /** A 401 type meaning the session is gone and the client signs out; any other 401 only refuses a proof. */

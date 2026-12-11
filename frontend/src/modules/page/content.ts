@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { docsIndex } from 'virtual:docs-frontmatter';
 import { type ComponentType, lazy } from 'react';
 import { z } from 'zod';
@@ -18,6 +20,14 @@ export type DocRenderMode = (typeof docRenderModes)[number];
 const docLayouts = ['default', 'wide'] as const;
 type DocLayout = (typeof docLayouts)[number];
 
+/** Set by the docs build from the review lines of the files that hold a page's body. */
+const reviewSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('unreviewed') }),
+  z.object({ status: z.enum(['partly', 'reviewed']), reviewers: z.array(z.string()).min(1), date: z.string() }),
+]);
+
+export type DocReview = z.infer<typeof reviewSchema>;
+
 const frontmatterSchema = z.object({
   title: z.string().min(1),
   description: z.string().optional(),
@@ -28,6 +38,7 @@ const frontmatterSchema = z.object({
   draft: z.boolean().default(false),
   hidden: z.boolean().default(false),
   updatedAt: z.string().optional(),
+  review: reviewSchema,
 });
 
 const docsTileSchema = z.object({
@@ -82,6 +93,7 @@ export type DocPage = {
   /** Routable but excluded from the sidebar tree and child-page lists. */
   hidden: boolean;
   updatedAt?: string;
+  review: DocReview;
   depth: number;
   headings: DocHeading[];
 };

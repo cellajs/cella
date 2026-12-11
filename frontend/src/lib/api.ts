@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { ClientErrorStatusCode, ServerErrorStatusCode } from 'hono/utils/http-status';
 import type { ApiError as ApiErrorPayload } from 'sdk';
 

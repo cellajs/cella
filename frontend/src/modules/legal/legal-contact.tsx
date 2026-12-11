@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { BuildingIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';

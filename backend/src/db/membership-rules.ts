@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { hierarchy } from 'shared';
 
 /** The constraint that refuses a membership write leaving an organization without an admin. */

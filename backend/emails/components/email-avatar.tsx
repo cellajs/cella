@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { getInitials } from 'shared/utils/get-initials';
 
 // Every color keeps white initials at a 4.5:1 contrast or more.

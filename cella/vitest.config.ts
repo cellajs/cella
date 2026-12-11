@@ -1,3 +1,5 @@
+// review:flipvanhaaren status:reviewed (2026-12-11, 3858967f)
+
 import { defineProject } from 'vitest/config';
 
 /** Checks of the app's env schemas, docs, workflows and shared copies against the engine in @cellajs/cli. */

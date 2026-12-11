@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { chromeBorder, chromeFill } from '~/modules/marketing/device-mockup-frame';

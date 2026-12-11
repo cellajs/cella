@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { EmailGreeting, EmailLayout, EmailParagraph } from '../components';
 import { formatEmailTime } from '../frame';
 import { i18n, plainText } from '../i18n';

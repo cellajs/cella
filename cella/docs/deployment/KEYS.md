@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # Keys and rotation
 
 This document explains the [Scaleway IAM](https://www.scaleway.com/en/docs/iam/concepts/) keys a deployment uses, how to rotate them, and what to do when one is lost.

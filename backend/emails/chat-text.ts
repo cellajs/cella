@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import sanitizeHtml, { type IOptions } from 'sanitize-html';
 import { escapeString } from './renderer/escape-string';
 import { htmlToText } from './renderer/html-to-text';

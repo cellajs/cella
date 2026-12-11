@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { AppError } from '#/core/error';
 
 /** The error `run` throws; fails the test, naming `guardName`, when `run` resolves. */

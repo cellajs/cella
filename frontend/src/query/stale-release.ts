@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { checkForUpdate } from '~/utils/app-update';
 
 let staleRelease = false;

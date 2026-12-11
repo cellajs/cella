@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # MCP
 
 This document covers the MCP service: one [Model Context Protocol](https://modelcontextprotocol.io) endpoint per organization, exposing opted-in routes as MCP tools to clients with an [OAuth 2.1](https://oauth.net/2.1/) access token.

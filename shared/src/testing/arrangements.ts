@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { afterEach, beforeEach } from 'vitest';
 import { appConfig } from '../config-builder/app-config.ts';
 import type { SlotArrangement } from '../config-builder/types.ts';

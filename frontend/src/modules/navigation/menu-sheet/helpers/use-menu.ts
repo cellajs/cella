@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { useQuery } from '@tanstack/react-query';
 import { appConfig, type ChannelEntityType } from 'shared';
 import { myMembershipsQueryOptions } from '~/modules/me/query';

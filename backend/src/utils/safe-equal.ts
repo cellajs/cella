@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { hash, timingSafeEqual } from 'node:crypto';
 
 /** Constant-time equality whose timing reveals neither a matching prefix nor the expected secret's length. */

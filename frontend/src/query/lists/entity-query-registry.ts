@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { type EntityType, isProduct, type ProductEntityType, type SeqRange } from 'shared';
 import { pageSizeCap } from 'shared/sync/sync-pace';
 import { asRecord } from 'shared/utils/as-record';

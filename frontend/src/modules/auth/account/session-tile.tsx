@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { LogOutIcon, ShieldCheckIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { appConfig, type FederationKey } from 'shared';

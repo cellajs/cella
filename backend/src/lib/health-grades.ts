@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { type HealthComponent, type HealthStatus, worstStatus } from 'shared/health-status';
 import { eventLoopDelayLimitsMs } from 'shared/service/event-loop-monitor';
 import type { CdcHealthReport } from '#/lib/cdc-socket';

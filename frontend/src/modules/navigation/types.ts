@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import type { ComponentType, ReactNode, RefObject } from 'react';
 import type { MembershipBase } from 'sdk';
 import type { ChannelEntityType, MenuSection } from 'shared';

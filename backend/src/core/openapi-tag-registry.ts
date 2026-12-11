@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { onModuleRegister } from 'shared/module-registry';
 
 /** OpenAPI 3.2 tag kind: `module` is a sidebar group, `schema` a schema bucket, `hidden` is dropped from the docs. */

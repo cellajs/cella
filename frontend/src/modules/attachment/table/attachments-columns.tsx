@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { Link2Icon, TrashIcon, UserIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Attachment } from 'sdk';

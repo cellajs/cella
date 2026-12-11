@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { appConfig } from 'shared';
 import { describe, expect, it } from 'vitest';
 import { type DigestSection, htmlToExcerpt, renderSectionsHtml } from './render-digest-html';

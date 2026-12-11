@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 /** An add-wins set (AWSet) delta of a set-type field, applied to the stored array and to the cached one. */
 export type ArrayDelta = { add: string[]; remove: string[] };
 

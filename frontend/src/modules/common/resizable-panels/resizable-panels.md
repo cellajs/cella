@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # Resizable panels: rules & visual examples
 
 These rules state what the component does and is meant to do. Rule ids are stable: code comments refer to them, so a removed rule leaves a gap in the numbering. Rule ids name their tests.

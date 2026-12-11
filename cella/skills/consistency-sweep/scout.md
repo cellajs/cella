@@ -1,3 +1,4 @@
+<!-- review status:unreviewed -->
 # The scout
 
 A read-only agent that reads the group before any pass. Its report is what makes a pass precise: the pilot's first pass applied 12 of 13 coordinator leads and found 5 more; later groups ran on scout reports of 70 to 110 leads with a handful declined per pass.

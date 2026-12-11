@@ -1,3 +1,5 @@
+// review status:unreviewed
+
 import { getTableName } from 'drizzle-orm';
 import { appConfig } from 'shared';
 import { allAdminOnlyWriteTables } from '#/db/immutability-triggers';
