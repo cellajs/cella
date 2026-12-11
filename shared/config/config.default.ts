@@ -405,8 +405,8 @@ export const config = {
   // OpenFreeMap: free, no key, no cookies. Any MapLibre style URL works; its origin is added to the CSP.
   mapStyleUrls: { light: 'https://tiles.openfreemap.org/styles/positron', dark: 'https://tiles.openfreemap.org/styles/dark' },
   mapZoom: 3,
-  // None here: a mode that reports names its DSN in its own config file.
-  monitoring: { dsn: '' },
+  // None here: a mode that reports names its addresses in its own config file.
+  monitoring: { dsn: '', countsUrl: '' },
   /**
    * Hosts a Web Push subscription endpoint may name: the push services of Chrome and most Chromium browsers (FCM),
    * Firefox, Safari and Edge (WNS). `*.` matches any subdomain; entries compare lowercased, without one trailing dot.

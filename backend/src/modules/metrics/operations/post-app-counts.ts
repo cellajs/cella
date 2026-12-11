@@ -86,8 +86,9 @@ export const countAppForPost = () =>
     ),
   );
 
-/** Where the app's counts go: `APP_COUNTS_URL`, with `APP_COUNTS_KEY` as the bearer token. Undefined without them. */
-export const appCountsDestination = env.APP_COUNTS_URL && env.APP_COUNTS_KEY ? { url: env.APP_COUNTS_URL, key: env.APP_COUNTS_KEY } : undefined;
+/** Where the app's counts go, with `APP_COUNTS_KEY` as the bearer token. Undefined without an address or a key. */
+export const appCountsDestination =
+  appConfig.monitoring.countsUrl && env.APP_COUNTS_KEY ? { url: appConfig.monitoring.countsUrl, key: env.APP_COUNTS_KEY } : undefined;
 
 const refusalSchema = z.object({ detail: z.string() });
 

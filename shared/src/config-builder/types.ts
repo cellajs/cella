@@ -499,11 +499,16 @@ export interface RequiredConfig<T extends ConfigStringArrays = ConfigStringArray
   mapStyleUrls: { light: string; dark: string };
   /** MapLibre zoom of the contact map: 3 shows Europe, 14 a few streets. */
   mapZoom: number;
-  /**
-   * The browser's Sentry envelope DSN, empty for none; `VITE_MONITORING_DSN` overrides it in development and tunnel.
-   * In a local mode a DSN on `localhost` without a port takes the app's origin.
-   */
-  monitoring: { dsn: string };
+  /** Where the app reports, each address empty for none. */
+  monitoring: {
+    /**
+     * The browser's Sentry envelope DSN; `VITE_MONITORING_DSN` overrides it in development and tunnel.
+     * In a local mode a DSN on `localhost` without a port takes the app's origin.
+     */
+    dsn: string;
+    /** Where the jobs service posts the app's counts every 15 minutes, with `APP_COUNTS_KEY` as the bearer token. */
+    countsUrl: string;
+  };
   /** Hosts a Web Push subscription endpoint may name; `*.` matches any subdomain. */
   pushServiceHosts: readonly string[];
 
