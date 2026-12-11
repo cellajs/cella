@@ -1,11 +1,10 @@
 import { useRef } from 'react';
-import type { TKey } from '~/lib/i18n-locales';
 import type { AvatarEntity } from '~/modules/common/entity-avatar';
 import { ActiveTabMarker, useTabIndicator } from '~/modules/common/page/tab-indicator';
-import { TabNavLabel, TabNavShell, tabNavItemClass } from '~/modules/common/page/tab-nav-shell';
+import { type TabLabel, TabNavLabel, TabNavShell, tabNavItemClass } from '~/modules/common/page/tab-nav-shell';
 import { getScrollParent, viewportTopOf } from '~/utils/scroll-parent';
 
-export type LocalTab = { id: string; label: TKey };
+export type LocalTab = TabLabel & { id: string };
 
 interface LocalTabNavProps {
   tabs: LocalTab[];
@@ -40,7 +39,7 @@ export function LocalTabNav({ tabs, activeId, onTabChange, title, avatar, classN
     <>
       <div ref={sentinelRef} aria-hidden className="h-0" />
       <TabNavShell title={title} avatar={avatar} className={className} indicator={indicator}>
-        {tabs.map(({ id, label }) => {
+        {tabs.map(({ id, ...caption }) => {
           const isActive = id === activeId;
           return (
             <button
@@ -53,7 +52,7 @@ export function LocalTabNav({ tabs, activeId, onTabChange, title, avatar, classN
               aria-current={isActive || undefined}
               onClick={() => select(id)}
             >
-              <TabNavLabel label={label} />
+              <TabNavLabel {...caption} />
               {isActive && <ActiveTabMarker indicator={indicator} />}
             </button>
           );

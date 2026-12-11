@@ -55,7 +55,7 @@ export interface GenOperationSummary {
   hasExample: boolean;
   /** Dynamic x-extensions keyed by camelCase name */
   extensions: Record<string, string[]>;
-  /** The names declared for the values in `extensions` */
+  /** The label each value in `extensions` shows: its declared name, else the value */
   extensionNames: string[];
   tagsByKind: Record<string, string[]>;
   /** Entity type derived from a tag (`users` gives `user`); unset when no tag matches an entity type. */
