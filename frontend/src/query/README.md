@@ -66,7 +66,6 @@ The client half of the sync engine: the change stream, the catchup after a time 
 
 ## Root
 
-- `cache-migration.ts`: runs the lenses over persisted queries and mutations of an older shape.
 - `connectivity.ts`: whether the API is reachable.
 - `idb-kv-storage.ts`: IndexedDB key-value storage for persisted stores.
 - `local-user-db.ts`: the per-user database.

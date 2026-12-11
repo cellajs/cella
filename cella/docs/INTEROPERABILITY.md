@@ -104,7 +104,7 @@ Each organization has an MCP endpoint that accepts only access tokens ([MCP](./M
 
 ### Changes to the API
 
-A breaking change to a field gives older clients time to move. It ships with a lens ([Schema evolution](./SCHEMA_EVOLUTION.md)): for an expand window the API accepts the old and the new name, and the OpenAPI document shows the current shape. A client that sends its schema version in `X-Client-Version` is accounted for when an old name retires.
+A breaking change to a field ships in a release the changelog marks as breaking. The API reads the current shape only, which the OpenAPI document shows.
 
 ## Embedding
 

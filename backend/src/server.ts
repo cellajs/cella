@@ -8,8 +8,8 @@ import { AppError } from '#/core/error';
 import { routablePath } from '#/core/openapi-validation';
 import { appErrorHandler } from '#/lib/error';
 import { healthApp } from '#/lib/health';
-import '#/lib/lens-telemetry'; // registers doba lens otel hooks
 import { app as middlewares } from '#/middlewares/app';
+import { isFromAnotherRelease } from '#/middlewares/release-header';
 import { defaultHook } from '#/utils/default-hook';
 
 /** Prefixes the load balancer keeps on same-origin requests; each is stripped once before routing. */
@@ -36,7 +36,9 @@ export function createBaseApp() {
 
   app.route('/', healthApp);
 
-  app.notFound(() => {
+  app.notFound((ctx) => {
+    // A page on another release may ask for a route this release lacks.
+    if (isFromAnotherRelease(ctx)) throw new AppError(400, 'update_required', 'warn');
     throw new AppError(404, 'route_not_found', 'warn');
   });
 

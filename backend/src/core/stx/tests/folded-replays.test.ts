@@ -3,7 +3,7 @@
 import { foldUpdates, type UpdateOps } from 'shared/sync/fold-updates';
 import { formatHlc } from 'shared/sync/hlc';
 import { describe, expect, it } from 'vitest';
-import { resolveNormalizedUpdateOps } from '#/core/stx/resolve-update';
+import { resolveUpdateOps } from '#/core/stx/resolve-update';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
 
 type Row = Record<string, unknown> & { stx: StxBase };
@@ -24,7 +24,7 @@ const edit = (at: number, ops: Record<string, unknown>): UpdateOps => ({
 
 /** The row after the server resolved one replayed update of it. */
 function replay(row: Row, { ops, fieldTimestamps }: UpdateOps): Row {
-  const resolved = resolveNormalizedUpdateOps<Record<string, unknown>>(row, ops, {
+  const resolved = resolveUpdateOps<Record<string, unknown>>(row, ops, {
     mutationId: 'replay',
     sourceId: 'offline-tab',
     fieldTimestamps,

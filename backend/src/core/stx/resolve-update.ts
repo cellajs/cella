@@ -1,7 +1,5 @@
 // review status:unreviewed
 
-import type { ProductEntityType } from 'shared';
-import { normalizeOps } from 'shared/schema-evolution';
 import { type ArrayDelta, applyArrayDelta, isArrayDelta } from '#/core/stx/array-delta';
 import { buildStx } from '#/core/stx/build-stx';
 import { createServerStx } from '#/core/stx/create-server-stx';
@@ -67,19 +65,8 @@ function resolvePreparedOps<T extends Record<string, unknown>>(
  * An online edit from a device whose clock runs behind is never discarded; a replay can lose to a later edit.
  */
 export function resolveUpdateOps<T extends Record<string, unknown>>(
-  entityType: ProductEntityType,
   entity: Record<string, unknown> & { stx: StxBase },
-  rawOps: T,
-  rawStx: StxBase,
-): UpdateResult<T> {
-  const { ops, stx } = normalizeOps(entityType, rawOps, rawStx);
-  return resolveNormalizedUpdateOps<T>(entity, ops, stx);
-}
-
-/** `resolveUpdateOps` for ops and stx that `normalizeOps` already brought to the current shape. */
-export function resolveNormalizedUpdateOps<T extends Record<string, unknown>>(
-  entity: Record<string, unknown> & { stx: StxBase },
-  ops: Record<string, unknown>,
+  ops: T,
   stx: StxBase,
 ): UpdateResult<T> {
   return stx.replayed ? resolvePreparedOps<T>(entity, prepareOps(entity, ops), stx) : resolveWithServerClock<T>(entity, ops, stx);
@@ -90,13 +77,11 @@ export function resolveNormalizedUpdateOps<T extends Record<string, unknown>>(
  * @param baseStx Keeps a client's mutation and source ids for idempotency and echo recognition; server writes omit it.
  */
 export function resolveServerUpdateOps<T extends Record<string, unknown>>(
-  entityType: ProductEntityType,
   entity: Record<string, unknown> & { stx: StxBase },
   rawOps: T,
   baseStx: StxBase = createServerStx(),
 ): UpdateResult<T> {
-  const { ops, stx } = normalizeOps(entityType, rawOps, baseStx);
-  return resolveWithServerClock<T>(entity, ops, stx);
+  return resolveWithServerClock<T>(entity, rawOps, baseStx);
 }
 
 function resolveWithServerClock<T extends Record<string, unknown>>(

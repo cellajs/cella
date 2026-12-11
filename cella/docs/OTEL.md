@@ -111,7 +111,7 @@ Give a new service the parts below. CDC is the reference:
 
 ### Metrics
 
-Use observable gauges for runtime state, and counters or histograms for request-scoped measurements. A gauge callback that reads elsewhere, such as the database, must fit its read in `otel.callbackTimeoutMs`. Name a metric without its unit and pass the unit as `unit`, such as `lens.transform.duration` with `unit: 'ms'`.
+Use observable gauges for runtime state, and counters or histograms for request-scoped measurements. A gauge callback that reads elsewhere, such as the database, must fit its read in `otel.callbackTimeoutMs`. Name a metric without its unit and pass the unit as `unit`, such as `process.memory.usage` with `unit: 'By'`.
 
 A service started on its own reports its runtime, its process and its database pool once a minute. `OTEL_METRIC_EXPORT_INTERVAL` sets another interval in milliseconds. Pass a service's main pool to `createOtelSDK` as `pool`.
 
@@ -141,7 +141,6 @@ Three rules keep names alike across services:
 | `postgresql.*` | Jobs service | Sessions against the server's limit, lock waits, the WAL its replication slots hold, and more |
 | `user.count`, `organization.count` | Jobs service | The app's accounts with a proven address and its organizations, test tenants left out, counted every 15 minutes |
 | `sync.*` | Backend | A change arriving from CDC and its fan-out to streams |
-| `lens.*`, `schema.*` | Backend | Schema evolution: transform time, warnings, client versions seen |
 | `cdc.*` | CDC | Each WAL message and recorded activity, replication status, the socket to the API |
 | `yjs.*` | Yjs | Open connections, documents and clients |
 | `sync.message.process`, `client.*` | Frontend, devtools only | A sync message handled, a failure the app caught and continued from, which the browser also reports as a handled error |

@@ -33,8 +33,8 @@ still use in `grep`.>
 
 ## Blast radius
 
-<At most 50 words: who is affected, whether it is breaking, bumps `clientCacheVersion`, ships a
-lens, or touches the database. Say when an app that never customized this area is unaffected.>
+<At most 50 words: who is affected, whether it is breaking, bumps `clientCacheVersion`
+or touches the database. Say when an app that never customized this area is unaffected.>
 
 ## Run
 

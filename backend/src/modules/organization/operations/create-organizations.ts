@@ -15,7 +15,7 @@ import { withOrganizationDefaults } from '#/modules/organization/helpers/select'
 import { organizationMemberContext } from '#/modules/organization/operations/member-context';
 import type { InsertOrganizationModel } from '#/modules/organization/organization-db';
 import { countOrganizationsByTenant, insertOrganizations } from '#/modules/organization/organization-queries';
-import { organizationContract } from '#/modules/organization/organization-schema';
+import type { organizationContract } from '#/modules/organization/organization-schema';
 import { takeWithRestriction } from '#/utils/batch-refusals';
 import { log } from '#/utils/logger';
 import { defaultWelcomeText } from '#json/text-blocks.app.json';
@@ -24,8 +24,7 @@ import { defaultWelcomeText } from '#json/text-blocks.app.json';
  * Creates the tenant's one organization with its creator as admin; other items are refused as `org_limit_reached`.
  * @throws 403 `restrict_by_app` when the tenant holds one, or its quota is spent.
  */
-export async function createOrganizationsOp(ctx: UserContext & ActorContext, rawItems: z.infer<typeof organizationContract.createItemSchema>[]) {
-  const items = rawItems.map((item) => organizationContract.normalizeBody(item));
+export async function createOrganizationsOp(ctx: UserContext & ActorContext, items: z.infer<typeof organizationContract.createItemSchema>[]) {
   const { user, tenantId } = ctx.var;
 
   const existingOrgsCount = await countOrganizationsByTenant(ctx, { tenantId });

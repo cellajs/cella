@@ -35,7 +35,7 @@ export async function writeServerUpdate(
   stx: StxBase | undefined,
   columns: Record<string, unknown> = {},
 ) {
-  const resolved = resolveServerUpdateOps(entityType, entity, ops, stx);
+  const resolved = resolveServerUpdateOps(entity, ops, stx);
   if (!resolved.changed) {
     requirePreconditionsChecked(txCtx, entityType);
     return { row: entity, written: false };

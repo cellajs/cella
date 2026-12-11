@@ -913,6 +913,7 @@
   "record_video": "Record video",
   "refresh": "Refresh",
   "refresh_pwa_app.available_since": "Version <version_anchor>{{version}}</version_anchor> has been available since {{date}}.",
+  "refresh_pwa_app.required": "Reload to send your latest changes: they wait for the new version.",
   "refresh_pwa_app.text": "New version available. Reload page for optimal use.",
   "region_code": "Country",
   "registration_link": "Registration link",

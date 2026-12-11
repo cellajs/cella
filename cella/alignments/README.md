@@ -26,7 +26,7 @@ the upgrade never copies this folder into an app, and apps read them with `pnpm 
 | Key | Value | Required |
 |---|---|---|
 | `breaking` | `true` when app-specific code has to follow, `false` when nothing breaks and an app that copied the pattern follows where it serves the app | always |
-| `clientCacheBump` | `true` when upstream bumped `clientCacheVersion` or shipped a lens, so an app that sets its own bumps it too | always |
+| `clientCacheBump` | `true` when upstream bumped `clientCacheVersion`: an app that sets its own bumps it too | always |
 | `caughtBy` | `compiler` (typecheck flags every app site), `tests` (a test the app inherits fails), `nothing` (a behavior change only reading the app's code finds) | when `breaking: true` |
 | `grep` | comma-separated identifiers, wire fields or config keys that app code may still use | no |
 | `generate` | `true` when the change needs `pnpm generate` | no |

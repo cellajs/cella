@@ -39,17 +39,6 @@ vi.mock('shared', async (importOriginal) => {
   return { ...actual, appConfig: { ...actual.appConfig, productEmbeddings } };
 });
 
-// An expand lens that renamed the id array: the update schema still takes the older name `files`.
-vi.mock('shared/schema-evolution/lens-list', async () => {
-  const { defineLens } = await import('shared/schema-evolution/define');
-  const delta = { setRename: { from: 'files', to: 'attachments' } };
-  return {
-    lenses: [
-      defineLens({ id: '2026-12-08-attachment-files-to-attachments', entityType: 'attachment', description: 'rename', phase: 'expand', delta }),
-    ],
-  };
-});
-
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 /** A host row answers with the fields of the rows it embeds: it keeps only the ids its writer reads. */
@@ -160,16 +149,6 @@ describe('Embedded ids and create homes', async () => {
       });
       expect(await update({ attachments: add([alsoHidden]) })).toEqual({ changed: false });
       expect(await update({ groupId: alsoHidden })).toEqual({ changed: false });
-    });
-
-    it('must not add one under an older name of the host column', async () => {
-      // Sent under both names, the older name wins: the lens renames `files` onto `attachments`.
-      const ops = { attachments: add([readable]), files: add([alsoHidden, readable]) };
-      expect(hostContract.updateBodySchema.safeParse({ ops, stx }).success).toBe(true);
-
-      const resolved = await update(ops);
-      expect(resolved).toMatchObject({ changed: true, values: { attachments: [hidden, readable] } });
-      expect(JSON.stringify(resolved)).not.toContain(alsoHidden);
     });
   });
 

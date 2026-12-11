@@ -1,7 +1,14 @@
 // review status:unreviewed
 
 import type { QueryKey } from '@tanstack/react-query';
-import type { EntityType, ProductEntityType } from 'shared';
+import { type EntityType, isProduct, type ProductEntityType } from 'shared';
+
+const keyHead = (key: unknown): string | undefined => (Array.isArray(key) && typeof key[0] === 'string' ? key[0] : undefined);
+
+export function productTypeOf(key: unknown): ProductEntityType | undefined {
+  const head = keyHead(key);
+  return isProduct(head) ? head : undefined;
+}
 
 /** The default `TFiltered` fits both `createEntityKeys` and `createProductKeys`, whose filtered builders differ. */
 export type EntityKeys<TFiltered extends (...args: never[]) => QueryKey = (...args: never[]) => QueryKey> = {

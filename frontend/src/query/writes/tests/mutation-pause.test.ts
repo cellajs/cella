@@ -3,7 +3,8 @@
 import '~/query/tests/query-client-env';
 import { MutationObserver, onlineManager } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NetworkError } from '~/lib/api';
+import { ApiError, NetworkError } from '~/lib/api';
+import { untilHeldForUpdate } from '~/query/writes/mutation-retry';
 
 const { queryClient } = await import('~/query/query-client');
 
@@ -128,5 +129,39 @@ describe('mutation pausing on connectivity failure', () => {
 
     expect(paused.stx).toEqual({ mutationId: 'm-3', replayed: true });
     expect(live.stx).toEqual({ mutationId: 'm-4' });
+  });
+});
+
+// An upload's caller writes its blocks once the create is answered or stored: one that waited on a held create lost them at the reload.
+describe('a create the API of another release refuses', () => {
+  afterEach(() => queryClient.clear());
+
+  const create = (mutationId: string, answer: () => Promise<unknown>) => {
+    const mutation = queryClient
+      .getMutationCache()
+      .build(queryClient, { mutationKey: ['thing', 'create'], scope: { id: 'thing' }, retryDelay: 60_000, mutationFn: answer });
+    const answered = mutation.execute({ stx: { mutationId } }).then(
+      () => 'answered',
+      () => 'refused',
+    );
+    return Promise.race([answered, untilHeldForUpdate(queryClient, mutation).then(() => 'held')]);
+  };
+
+  it('releases its caller, and the caller of a create queued behind it', async () => {
+    const updateRequired = () => Promise.reject(new ApiError({ status: 400, type: 'update_required' }));
+    const first = create('m-7', updateRequired);
+    const queued = create('m-8', async () => null);
+
+    expect(await Promise.all([first, queued])).toEqual(['held', 'held']);
+    expect(
+      queryClient
+        .getMutationCache()
+        .getAll()
+        .map(({ state }) => state.status),
+    ).toEqual(['pending', 'pending']);
+  });
+
+  it('leaves a create the API refuses for another reason to its own answer', async () => {
+    expect(await create('m-9', () => Promise.reject(new ApiError({ status: 409 })))).toBe('refused');
   });
 });

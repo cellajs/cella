@@ -9,23 +9,6 @@ import { NetworkError } from '~/lib/api';
 import type { QueryMeta } from '~/query/query-meta';
 import type { DehydratedMutation } from '~/query/types';
 
-// A store behind the one schema version runs the lens pass; `lensPassSaw` records the queue that pass was handed.
-const lensPassSaw = vi.hoisted(() => ({ variables: [] as unknown[] }));
-vi.mock('shared/schema-evolution', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('shared/schema-evolution')>()),
-  currentSchemaVersion: 1,
-}));
-vi.mock('~/query/cache-migration', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('~/query/cache-migration')>();
-  return {
-    ...actual,
-    migrateMutations: (mutations: Parameters<typeof actual.migrateMutations>[0], fromVersion: number) => {
-      lensPassSaw.variables.push(...mutations.map(({ state }) => state.variables));
-      return actual.migrateMutations(mutations, fromVersion);
-    },
-  };
-});
-
 // The env's navigator has no locks API: a tab's liveness falls back to the age of its record.
 vi.stubGlobal('document', { addEventListener: vi.fn(), visibilityState: 'visible' });
 const addWindowListener = vi.fn();
@@ -192,6 +175,25 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     await save();
 
     expect((await storedQuery(['me']))?.state.data).toEqual({ name: 'user' });
+  });
+
+  // An edit queued after a newer release wrote the cache survives a close of this tab.
+  it('keeps saving its queue, and nothing else, once a newer release wrote the cache', async () => {
+    const client = await reload();
+    client.setQueryData(['me'], { name: 'user' });
+    await save();
+    const db = getLocalUserDb()!;
+    await db.meta.put({ ...(await db.meta.get('rq'))!, clientCacheVersion: appConfig.clientCacheVersion + 1 });
+
+    queueWrite(client, [productType, 'update'], { id: 'p1', ops: { name: 'offline edit' } });
+    client.setQueryData(productKey('org-1'), [{ id: 'p1', name: 'offline edit' }]);
+    await save();
+
+    const [record] = await tabRecords();
+    expect(record.key).toBe(`rq:mut:${thisTabId()}`);
+    expect(record.mutations?.map(({ state }) => state.variables)).toEqual([{ id: 'p1', ops: { name: 'offline edit' } }]);
+    expect((await db.meta.get('rq'))?.clientCacheVersion).toBe(appConfig.clientCacheVersion + 1);
+    expect(await storedQuery(productKey('org-1'))).toBeUndefined();
   });
 
   it('stores a query that is no product list as a record of its own, and restores it from there', async () => {
@@ -454,7 +456,6 @@ describe('a queued write across a change of its variables shape', () => {
   const versionedKey = [productType, 'delete'];
 
   beforeEach(() => {
-    lensPassSaw.variables.length = 0;
     registerVariablesVersion(versionedKey, 2, (variables) => {
       if (typeof variables !== 'object' || variables === null || !('tasks' in variables)) return null;
       const { tasks, ...rest } = variables;
@@ -462,28 +463,23 @@ describe('a queued write across a change of its variables shape', () => {
     });
   });
 
-  it('hands the lens pass the queue in the shape this release reads, so it finds the rows of an older delete', async () => {
+  it('restores a queued delete stored without a variables version in the shape this release reads', async () => {
     const client = await reload();
     client.setQueryData(['me'], { name: 'user' });
     queueWrite(client, versionedKey, { tenantId: 't', tasks: [{ id: 'p1' }] });
     await save();
-    // The store as a release before versions left it: a queue without stamps, one schema version behind this release.
+    // The store as a release before versions left it: a queue without stamps.
     const db = getLocalUserDb()!;
     const [record] = await tabRecords();
     await db.meta.put({ ...record, mutations: (record.mutations ?? []).map(({ meta: _stamp, ...mutation }) => mutation) });
-    await db.meta.put({ ...(await db.meta.get('rq'))!, schemaVersion: 0 });
 
     const restored = await reload();
 
-    expect(lensPassSaw.variables).toEqual([{ tenantId: 't', rows: [{ id: 'p1' }] }]);
     expect(
       restored
         .getMutationCache()
         .getAll()
         .map(({ meta, state }) => ({ meta, state })),
     ).toMatchObject([{ meta: { variablesVersion: 2 }, state: { variables: { tenantId: 't', rows: [{ id: 'p1' }] } } }]);
-    // The store holds the upgraded queue with its stamp: a second restore has nothing left to upgrade.
-    const [upgraded] = await tabRecords();
-    expect(upgraded.mutations).toMatchObject([{ meta: { variablesVersion: 2 }, state: { variables: { rows: [{ id: 'p1' }] } } }]);
   });
 });

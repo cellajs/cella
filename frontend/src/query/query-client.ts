@@ -4,7 +4,7 @@ import { MutationCache, onlineManager, QueryCache, QueryClient } from '@tanstack
 import { isRecord } from 'shared/utils/as-record';
 import { ApiError, type NetworkError } from '~/lib/api';
 import { onReadsHeld } from '~/lib/reported-budgets';
-import { productTypeOf } from '~/query/cache-migration';
+import { productTypeOf } from '~/query/lists/create-query-keys';
 import type { QueryMeta } from '~/query/query-meta';
 import { mutationRetry, mutationRetryDelay, replayRetry } from '~/query/writes/mutation-retry';
 import { reportReplacedFields } from '~/query/writes/replaced-fields';

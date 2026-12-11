@@ -2,7 +2,7 @@
 
 import { type QueryClient, type QueryKey, type QueryMeta, replaceEqualDeep, type SkipToken } from '@tanstack/react-query';
 import { hierarchy, type ProductEntityType } from 'shared';
-import { productTypeOf } from '~/query/cache-migration';
+import { productTypeOf } from '~/query/lists/create-query-keys';
 import { getEntityRangeFetch, rangeChunkSize, rowOutsideRange, seqOf } from '~/query/lists/entity-query-registry';
 import { isListPage, isPagedList, listRows } from '~/query/lists/list-data';
 import { syncStaleTime } from '~/query/lists/sync-stale-state';

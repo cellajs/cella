@@ -1,7 +1,16 @@
 // review status:unreviewed
 
+import { appConfig } from 'shared';
 import { z } from 'zod';
+import { isEmbedded } from '~/lib/embedded-context';
+import { memoryBoot } from '~/lib/memory-boot';
 import { isReachable } from '~/query/connectivity';
+
+/** Whether this page registers the service worker: the dev server serves none, and an embedded page or a memory boot shows no prompt. */
+export const registersWorker = (): boolean => appConfig.has.pwa && !import.meta.env.DEV && !isEmbedded && !memoryBoot;
+
+/** Whether this page hears of a newer release and can move to it: a service worker controls it, whose successor raises the reload prompt. */
+export const takesUpdates = (): boolean => registersWorker() && 'serviceWorker' in navigator && !!navigator.serviceWorker.controller;
 
 // Milliseconds the waiting worker gets to take control before the takeover gives up.
 const activateTimeout = 5000;

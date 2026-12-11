@@ -5,7 +5,6 @@ import { appConfig } from 'shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LeaderMessage } from '~/query/sync/tab-coordinator';
 
-vi.mock('shared/schema-evolution', () => ({ currentSchemaVersion: 1 }));
 vi.mock('~/query/stale-release', () => ({ markReleaseStale: vi.fn() }));
 
 /** Web Locks fake: a FIFO waiter queue per lock name, and a lock held until its callback's promise settles. */
@@ -210,7 +209,7 @@ describe('what the leader tells the other tabs', () => {
     const posted = FakeBroadcastChannel.opened?.posted ?? [];
     const saidBefore = posted.filter((message) => (message as { type: string }).type === 'sync-health').length;
 
-    receive({ type: 'tab-announcement', schemaVersion: 1, cacheVersion: appConfig.clientCacheVersion });
+    receive({ type: 'tab-announcement', cacheVersion: appConfig.clientCacheVersion });
 
     expect(posted.filter((message) => (message as { type: string }).type === 'sync-health')).toHaveLength(saidBefore + 1);
     expect(posted.at(-1)).toEqual({ type: 'sync-health', health: down });

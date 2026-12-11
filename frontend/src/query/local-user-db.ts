@@ -27,8 +27,6 @@ export interface PersistedMetaRecord {
   timestamp: number;
   /** The `appConfig.clientCacheVersion` of the release that wrote the cache; a string predates numbered versions. */
   clientCacheVersion?: number | string;
-  /** Persisted lens schema version. Values behind the release trigger boot migration. */
-  schemaVersion?: number;
   mutations?: DehydratedState['mutations'];
 }
 

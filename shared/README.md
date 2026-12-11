@@ -64,7 +64,6 @@ shared
     ├── config-builder/            Merges base + mode config → appConfig, service paths, entity hierarchy, load-time config checks
     ├── documents/                 Stored documents: BlockNote schemas, text and derived data, media references, Yjs seed and token
     ├── permissions/               Access policies and the permission engine, shared by backend & frontend
-    ├── schema-evolution/          Lenses and the engine that applies them
     ├── service/                   What a Node service boots with: health app, listen host, service lifecycle (Node only)
     ├── sync/                      Sync engine pieces both ends read: stream frames, seen windows, clocks, replication names
     ├── telemetry/                 OpenTelemetry, tracing, Pino logger, metrics, URL redaction

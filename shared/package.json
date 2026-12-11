@@ -5,7 +5,6 @@
   "scripts": {
     "ts": "cd .. && tsgo -p shared/tsconfig.json --pretty",
     "tsperf": "tsgo --noEmit --incremental false --extendedDiagnostics",
-    "lens:check": "node scripts/check-lenses.ts",
     "test": "vitest run"
   },
   "exports": {
@@ -29,7 +28,6 @@
     "@opentelemetry/sdk-metrics": "^3.1.2",
     "@opentelemetry/sdk-trace": "^3.1.2",
     "@opentelemetry/semantic-conventions": "^1.45.0",
-    "dobajs": "0.1.0",
     "hono": "^5.0.0",
     "lib0": "^0.2.120",
     "nanoid": "^6.0.2",

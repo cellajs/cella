@@ -95,7 +95,9 @@ The persister lets every user work offline. It snapshots the query cache into th
 
 A refetch that gets no response or a server error keeps the last data on disk, and the restore marks it for a refetch.
 
-Two version stamps guard every restore. Before you change a cached wire shape, read [Schema evolution](./SCHEMA_EVOLUTION.md).
+One version stamp guards every restore, `appConfig.clientCacheVersion`. A PR that changes the shape of a cached answer raises it by one, and the breaking-change gate in CI fails a breaking OpenAPI diff without a higher number.
+
+A client with an older cache drops its queries and keeps its queued mutations. A tab that finds a newer cache at boot leaves it alone. A tab that learns of a newer cache while it runs stops writing queries and keeps saving its own queue. Both look for their update.
 
 Paused mutations are persisted too. A running write is persisted only when it carries an `stx`. One cut off by a closed tab or a reload is then sent again as a replay.
 
@@ -171,3 +173,7 @@ The service worker of a new release installs beside the running one and waits. E
 A waiting release also takes over by itself once no tab is in use. A tab is in use for some minutes after its last input. It is also in use while a form holds unsaved changes, and while a write is on its way. Tabs that are not in use reload onto the release. A tab in use keeps its prompt. A screen nobody touches follows each release this way, such as a dashboard on a wall.
 
 Unsaved changes count once a form passes them to `useBeforeUnload`. That hook also asks before the page closes. Unsaved work your app keeps anywhere else needs the same call. A browser without Web Locks only prompts.
+
+The API names its release in `X-App-Version` on every answer, and a page that a service worker controls names its own on every request. A page that hears another release looks for its update. A request from such a page that the API cannot read answers `update_required`. A sync write refused that way stays queued and stored, and is sent again after the reload.
+
+While a write waits this way the prompt says a reload sends it, and the write does not keep its tab in use.

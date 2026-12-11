@@ -9,14 +9,15 @@ import { csrf } from 'hono/csrf';
 import { routePath } from 'hono/route';
 import { secureHeaders } from 'hono/secure-headers';
 import { appConfig } from 'shared';
+import { releaseHeader } from 'shared/release-header';
 import type { Env, RequestContext } from '#/core/context';
 import { env } from '#/env';
 import { getCrossSiteRequests } from '#/lib/module';
 import { setRequestSpanAttributes } from '#/lib/request-span';
 import { dynamicBodyLimit } from '#/middlewares/body-limit';
-import { clientVersionMiddleware } from '#/middlewares/client-version';
 import { compressResponse } from '#/middlewares/compress';
 import { loggerMiddleware } from '#/middlewares/logger';
+import { releaseHeaderMiddleware } from '#/middlewares/release-header';
 import { requestIdHeader, setRequestId } from '#/middlewares/request-id';
 import { bearerJwtFrom } from '#/modules/oauth-server/verify-access-token';
 import { hasApiKeyHeader } from '#/modules/service-accounts/helpers/api-key';
@@ -40,6 +41,8 @@ app.use('*', async (ctx, next) => {
   if (!ctx.res.headers.has('Cache-Control')) ctx.res.headers.set('Cache-Control', 'private, no-store');
 });
 
+app.use('*', releaseHeaderMiddleware);
+
 app.use(
   '*',
   secureHeaders({
@@ -57,7 +60,7 @@ const handlerRoute = (ctx: Context) => routePath(ctx, -1);
 const requestSpanConfig = {
   serviceName: appConfig.name,
   serviceVersion: env.RELEASE_SHA,
-  captureRequestHeaders: ['sec-ch-ua', 'sec-ch-ua-mobile', 'sec-ch-ua-platform'],
+  captureRequestHeaders: ['sec-ch-ua', 'sec-ch-ua-mobile', 'sec-ch-ua-platform', releaseHeader],
   captureResponseHeaders: [requestIdHeader],
   spanNameFactory: (ctx: Context) => `${ctx.req.method} ${handlerRoute(ctx)}`,
   getRoute: handlerRoute,
@@ -103,8 +106,6 @@ const csrfMiddleware = csrf({ origin: appConfig.frontendUrl });
 const carriesMachineProof = (ctx: RequestContext) => hasApiKeyHeader(ctx) || bearerJwtFrom(ctx) !== null;
 const isCrossSiteRequest = (ctx: RequestContext) => getCrossSiteRequests().some((request) => request.matches(ctx));
 app.use('*', (ctx, next) => (carriesMachineProof(ctx) || isCrossSiteRequest(ctx) ? next() : csrfMiddleware(ctx, next)));
-
-app.use('*', clientVersionMiddleware);
 
 app.use('*', dynamicBodyLimit);
 
