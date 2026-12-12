@@ -1572,9 +1572,9 @@ export const signInWithPasskey = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Start connecting a provider
+ * Start connecting a provider or institution
  *
- * Ties this browser's next provider sign-in with `kind=connect` to the current user, for ten minutes and once: the provider's callback connects the provider account to the user that started it. Call it right before sending the browser to the provider.
+ * Ties this browser's next provider or institution sign-in with `kind=connect` to the current user, for ten minutes and once: the callback connects that account to the user that started it. Call it right before sending the browser there.
  *
  * **POST /auth/start-oauth-connect** ·· [startOAuthConnect](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/start-oauth-connect) ·· _auth · cella_
  *

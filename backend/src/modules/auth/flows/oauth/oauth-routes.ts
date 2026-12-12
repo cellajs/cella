@@ -11,12 +11,12 @@ export const authOAuthRoutes = createXRoutes(['auth', 'cella'], {
   startOAuthConnect: xRoute({
     method: 'post',
     path: '/start-oauth-connect',
-    xEnabledBy: { authMethod: 'oauth' },
+    // No method switch: a provider's and an institution's callback both spend the connect, each behind its own.
     xGuard: [userGuard, stepUpGuard],
     xRateLimiter: [singlePointsLimiter],
-    summary: 'Start connecting a provider',
+    summary: 'Start connecting a provider or institution',
     description:
-      "Ties this browser's next provider sign-in with `kind=connect` to the current user, for ten minutes and once: the provider's callback connects the provider account to the user that started it. Call it right before sending the browser to the provider.",
+      "Ties this browser's next provider or institution sign-in with `kind=connect` to the current user, for ten minutes and once: the callback connects that account to the user that started it. Call it right before sending the browser there.",
     responses: { 204: { description: 'Connect started', headers: z.object({ 'Set-Cookie': cookieSchema }) } },
   }),
   startGithubOAuth: xRoute({
