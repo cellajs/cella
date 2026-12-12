@@ -7,12 +7,12 @@ One class is one review iteration. The scout verifies every path below at the re
 
 ### A1 Token and link lifecycle
 - **Gain:** account takeover.
-- **Merges:** replay, a link opened in another browser, expiry, single-use races, hash-only storage, randomness and length, every carrier (magic, invitation, oauth-verification, mfa-challenge, oauth-connect, step-up code, unsubscribe).
+- **Merges:** replay, a link opened in another browser, expiry, single-use races, hash-only storage, randomness and length, every carrier (magic, invitation, mfa-challenge, sso-connect, step-up code, unsubscribe).
 - **Advisories:** 9 (nanoid predictability and looping on bad sizes).
 - **Files:**
   - `backend/src/modules/auth/core/tokens/`: `token-lifecycle.ts`, `token-policies.ts`, `tokens-queries.ts` (the compare-and-set), `tokens-db.ts`, `operations/open-link-token.ts`, tests `token-lifecycle.test.ts`, `token-policies.test.ts`.
-  - Token kinds in `shared/config/config.default.ts` (and `config.template.ts`): six, `oauth-verification, invitation, mfa-challenge, magic, oauth-connect, step-up`; policies are exhaustive through `satisfies Record<TokenType, TokenPolicy>`.
-  - Issuers: `auth/magic/operations/send-magic-link.ts`, `auth/oauth/operations/send-oauth-verification-email.ts`, `auth/oauth/oauth-handlers.ts` (connect token), `auth/mfa/operations/mfa-challenge.ts`, `auth/step-up/operations/send-step-up-code.ts`.
+  - Token kinds in `shared/config/config.default.ts` (and `config.template.ts`): `invitation, mfa-challenge, magic, sso-connect, step-up` and the five LTI kinds; policies are exhaustive through `satisfies Record<TokenType, TokenPolicy>`.
+  - Issuers: `auth/magic/operations/send-magic-link.ts`, `auth/flows/sso/sso-handlers.ts` (connect token), `auth/mfa/operations/mfa-challenge.ts`, `auth/step-up/operations/send-step-up-code.ts`.
   - Invitation issuers: `modules/memberships/operations/email-invitations.ts` (every membership invitation link), `auth/invitations/operations/{resend-invitation,confirm-invitation-address}.ts`, `modules/system/operations/invite-users.ts`.
   - Spenders: `auth/sessions/operations/sign-out.ts`, `auth/mfa/operations/mfa-challenge.ts`, `auth/passkeys/passkeys-handlers.ts`, `auth/oauth/operations/{spend-connect-token,run-oauth-callback}.ts`, `auth/general/general-handlers.ts` (invitation), `auth/step-up/step-up-handlers.ts`.
   - Unsubscribe: `modules/notification/helpers/category-token.ts`, `operations/unsubscribe.ts`, routes in `notification-routes.ts`.
@@ -26,7 +26,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `backend/tests/invitations/*`: replay after accept, a token bound to another user, the single-use cookie, expiry, two racing sessions, another invitation's data.
   - Two auth-1 removals re-verified at HEAD in `removed-protections.json`.
 - **Asks:** one table, token kind x (issue, open, spend, expire, revoke with its session, race, other account) -> the line that enforces it and the test; where each random value comes from (`crypto` or nanoid) and its length.
-- **Not this class:** session cookie, MAC and fixation belong to A2. TOTP, passkey and MFA factor verification belong to A3. Provider sign-in and callback state belong to A4. API keys, access tokens and signing keys belong to A5. Invitation-address takeover and cross-site GET per type belong to C7. Secrets at rest and logs belong to D1.
+- **Not this class:** session cookie, MAC and fixation belong to A2. TOTP, passkey and MFA factor verification belong to A3. Institutional sign-in and callback state belong to A4. API keys, access tokens and signing keys belong to A5. Invitation-address takeover and cross-site GET per type belong to C7. Secrets at rest and logs belong to D1.
 
 ### A2 Sessions and cookies
 - **Gain:** account takeover.
@@ -62,7 +62,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `verifyTotp` callers: `mfa-challenge.ts`, `step-up-handlers.ts`; `confirmTotpSetup` caller: `totps-handlers.ts` (setup).
   - `requireStepUp` outside the guards: `modules/oauth-server/interactions.ts` (consent), `modules/service-accounts/operations/update-service-account.ts` (re-enable); `readStepUp` in `toggle-mfa.ts`, `send-step-up-code.ts`, `step-up-handlers.ts`.
   - Stamp writers: `updateSessionSteppedUp` in `auth/sessions/sessions-queries.ts` (called from `passkeys-handlers.ts`, `totps-handlers.ts`, `step-up-handlers.ts`); `setUserSession(... steppedUpVia)` in `mfa-challenge.ts` and `toggle-mfa.ts`.
-  - Sign-in without an MFA challenge: `finish-sign-in.ts` runs `startMfaChallenge` for magic and provider sign-in; a passkey sign-in sets the session at once (documented in `AUTHENTICATION.md`).
+  - Sign-in without an MFA challenge: `finish-sign-in.ts` runs `startMfaChallenge` for magic and institutional sign-in; a passkey sign-in sets the session at once (documented in `AUTHENTICATION.md`).
 - **Holds:**
   - `passkey-challenges`: a reused sign-in challenge, a sign-in challenge answering MFA, another account's passkey on MFA, a stale counter, a clone whose counter moved during verification, another account's credential id on registration.
   - `passkey-verification`: wrong challenge, foreign origin, foreign rpId, user presence without verification, a signature of another key.
@@ -77,34 +77,32 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Asks:** the WebAuthn L3 verification steps as a checklist against the `@simplewebauthn/server` options; the step-up-routes table against the AUTHENTICATION.md table.
 - **Not this class:** session cookie MAC, fixation and `setCookie` values belong to A2, including the `totp-challenge` cookie signing and name binding. The `sso` stamp, `email_verified` and the connection id through MFA belong to A4. Machine tokens, API key hashing and OAuth consent contents belong to A5 (the step-up on them is table 2). Secrets in logs and `DATA_ENCRYPTION_KEY` handling belong to D1. The rate limiter store shape belongs to C8.
 
-### A4 Provider and institutional sign-in
+### A4 Institutional sign-in
 - **Gain:** account takeover.
-- **Merges:** state, nonce, PKCE, id_token verification, which provider claims are trusted (`email_verified`), account linking and its 409 family, the verification email, every `ctx.redirect` target, SAML and OIDC federation (assertion signature, audience, replay, metadata trust), the tenant sign-in policy.
+- **Merges:** state, nonce, PKCE, id_token verification, which federation claims are trusted, account linking and its 409 family, every `ctx.redirect` target, SAML and OIDC federation (assertion signature, audience, replay, metadata trust), the tenant sign-in policy.
 - **Advisories:** none.
 - **Files:**
-  - `backend/src/modules/auth/flows/oauth/`: `oauth-handlers.ts`, `oauth-routes.ts`, `oauth-schema.ts`, `identities-{db,queries}.ts`, `helpers/{providers,code-flow,oauth-cookie,provider-profile}.ts`, `operations/{provider-round-trip,redirect-to-provider,run-oauth-callback,oauth-verification-url,send-oauth-verification-email,spend-connect-token}.ts`.
-  - `backend/src/modules/auth/flows/sso/`: `sso-routes.ts`, `role-from-claims.app.ts`, `helpers/{federation-client,federations,federation-keys,transform-sso-claims}.ts`, `operations/{start-sso,sso-callback,complete-sso-sign-in,connect-sso-identity,create-sso-account,sso-recovery,insert-sso-membership,get-sso-entry,list-sign-in-federations}.ts`.
+  - `backend/src/modules/auth/flows/sso/`: `sso-routes.ts`, `role-from-claims.app.ts`, `helpers/{federation-client,federations,federation-keys,transform-sso-claims,code-flow,state-cookie}.ts`, `operations/{start-sso,sso-callback,spend-connect-token,complete-sso-sign-in,connect-sso-identity,create-sso-account,sso-recovery,insert-sso-membership,get-sso-entry,list-sign-in-federations}.ts`.
   - `backend/src/modules/connections/`: routes, queries, `operations/{create,update,delete,get,assert-claim-values-free}`.
   - Tenant sign-in methods: no tenants method module; the policy field is `tenants.authMethods` in `modules/tenants/tenants-db.ts`, enforced in `backend/src/middlewares/guard/tenant-guard.ts`.
   - Redirect: `backend/src/lib/error.ts` (redirect handling).
   - Docs: `cella/docs/AUTHENTICATION.md`, `cella/docs/authentication/SSO.md`.
-  - Routes: social starts and callbacks use `publicGuard` with `tokenLimiter` on callbacks; SSO routes are all `publicGuard`; connections CRUD uses `userGuard, sysAdminGuard` and takes the tenant from the path.
-  - Tests live at: `backend/tests/sign-in/{oauth,sso,sso-policy}.test.ts`, `backend/tests/sso-federation-client.test.ts`, `backend/tests/connections.test.ts`, `backend/tests/invitations/claim-on-signup.test.ts`, `backend/tests/security/oauth-connect.test.ts`.
+  - Routes: SSO routes are `publicGuard`, with `tokenLimiter` on the callback, except the connect pin (`userGuard, stepUpGuard`); connections CRUD uses `userGuard, sysAdminGuard` and takes the tenant from the path.
+  - Tests live at: `backend/tests/sign-in/{sso,sso-policy}.test.ts`, `backend/tests/sso-federation-client.test.ts`, `backend/tests/connections.test.ts`, `backend/tests/invitations/claim-on-signup.test.ts`, `backend/tests/security/sso-connect.test.ts`.
 - **Holds:**
-  - Login CSRF and injected callback: `oauth` (invalid state, no state cookie for each provider; the cookie must name the same provider).
-  - Authorization code swap: `oauth` (PKCE binding), `sso-federation-client` (S256 and nonce in the URL).
-  - Forged or replayed id_token: `sso-federation-client` (other nonce, other client, userinfo of another subject; a rejected code forgets discovery). The nonce check for social sign-in is the oauth4webapi `expectedNonce` in `auth/oauth/helpers/providers.ts`.
-  - Implicit linking by address: `oauth` (an address that matches a local user without identity gives 409, connect to another user's address gives 409, a provider account of another user).
-  - A signed-out sign-in moving a verification to another inbox: `oauth`.
-  - Connect to a victim account via forged state or stale pin: `oauth-connect`, `oauth`.
-  - An account from an unproven address (OAuth sign-up, invite): `oauth`.
+  - Login CSRF and injected callback: `sso-connect` (a callback with the state of a replaced start answers `invalid_state`).
+  - Authorization code swap: `sso-federation-client` (S256 and nonce in the URL).
+  - Forged or replayed id_token: `sso-federation-client` (other nonce, other client, userinfo of another subject; a rejected code forgets discovery).
+  - Implicit linking by address: `sso` (a first sign-in refuses an address another account holds, a connect refuses an institution account of another user).
+  - Connect to a victim account via forged state or stale pin: `sso-connect` (no pin without a session), `sso` (a connect without a pin).
+  - An account from an unproven address: `sso` (an address outside the connection's domains, or on a subdomain of them).
   - Wrong institution or domain: `sso` (institution not accepted, no address, provisioning off, another user's identity without pin). Recovery abuse: `sso`.
   - Tenant policy: `sso-policy` (a member's identity bound however they signed in, no magic link to an institution-proven address).
   - Connections admin: `connections` (non-sysadmin and sso off, domain uniqueness).
   - Claim on proof: `invitations/claim-on-signup` (claims bind only to the proven account).
-  - Redirect: `oauth` (an attacker `redirectPath`), plus the `shared` safe-redirect unit tests.
-- **Asks:** the RFC 9700 client checklist per provider; a table of trusted claims; a table of redirect targets and their origin (all build on `appConfig.frontendUrl` today); federation metadata refresh and signature.
-- **Not this class:** machine tokens, the OAuth server, consent and the `oauth-grants` test belong to A5 (that test covers the OAuth server, not provider sign-in). Sessions, MFA, step-up after sign-in and the device cookie belong to A2 and A3. Invitation-address takeover through the confirmation link belongs to C7. Magic-link mechanics belong to A1. Log content of federation refusals belongs to D1. The discovery fetch (`oauth-metadata-fetch-*` tests) belongs to C5.
+  - Redirect: the `shared` safe-redirect unit tests.
+- **Asks:** the RFC 9700 client checklist per federation; a table of trusted claims; a table of redirect targets and their origin (all build on `appConfig.frontendUrl` today); federation metadata refresh and signature.
+- **Not this class:** machine tokens, the OAuth server, consent and the `oauth-grants` test belong to A5 (that test covers the OAuth server, not institutional sign-in). Sessions, MFA, step-up after sign-in and the device cookie belong to A2 and A3. Invitation-address takeover through the confirmation link belongs to C7. Magic-link mechanics belong to A1. Log content of federation refusals belongs to D1. The discovery fetch (`oauth-metadata-fetch-*` tests) belongs to C5.
 
 ### A5 Machine proofs and the authorization server
 - **Gain:** token forgery, so everything a tenant holds.
@@ -556,8 +554,8 @@ One class is one review iteration. The scout verifies every path below at the re
   - `backend/src/utils/sanitize-email-subject.ts` (control characters to a space, 150 characters).
   - Notification emails: `backend/src/modules/notification/emails/{mention,comment,digest}-email.tsx`, `operations/{run-digest,build-digest,send-instant-emails,fan-out,unsubscribe}.ts`, `helpers/{category-token,render-digest-html}.ts`.
   - `backend/src/modules/push/{push-sender,push-queries,push-schema,push-routes,push-handlers}.ts`, `helpers/push-service-endpoint.ts`.
-  - `mailer.sendEmails` callers: `send-invitation-emails.ts`, `send-magic-link.ts`, `send-step-up-code.ts`, `send-oauth-verification-email.ts`, `send-account-security-email.ts`, `confirm-invitation-address.ts`, `create-request.ts`, `remove-due-tenants.ts`, `send-newsletter.ts`, `run-digest.ts`, `send-instant-emails.ts`.
-  - Invitation email senders (`send-invitation-emails.ts`): `sendChannelInviteEmails` from `email-invitations.ts`, `sendMemberAddedEmails` from `create-memberships.ts`, `sendSystemInviteEmails` from `resend-invitation.ts` and `invite-users.ts`. `sendAccountSecurityEmail` callers: `run-oauth-callback.ts`, `totp-budget.ts`, `totps-handlers.ts`, `passkeys-handlers.ts`, `connect-sso-identity.ts`, `send-sign-in-emails.ts`, `toggle-mfa.ts`. `sendSecurityInboxEmail` callers: `sys-admin-guard.ts`, `send-sign-in-emails.ts`, `create-tenant.ts`, `system-listeners.ts`.
+  - `mailer.sendEmails` callers: `send-invitation-emails.ts`, `send-magic-link.ts`, `send-step-up-code.ts`, `send-account-security-email.ts`, `confirm-invitation-address.ts`, `create-request.ts`, `remove-due-tenants.ts`, `send-newsletter.ts`, `run-digest.ts`, `send-instant-emails.ts`.
+  - Invitation email senders (`send-invitation-emails.ts`): `sendChannelInviteEmails` from `email-invitations.ts`, `sendMemberAddedEmails` from `create-memberships.ts`, `sendSystemInviteEmails` from `resend-invitation.ts` and `invite-users.ts`. `sendAccountSecurityEmail` callers: `totp-budget.ts`, `totps-handlers.ts`, `passkeys-handlers.ts`, `connect-sso-identity.ts`, `send-sign-in-emails.ts`, `toggle-mfa.ts`. `sendSecurityInboxEmail` callers: `sys-admin-guard.ts`, `send-sign-in-emails.ts`, `create-tenant.ts`, `system-listeners.ts`.
   - CSRF skip: `crossSiteRequests` in `notification-module.ts`, read by `backend/src/middlewares/app.ts` and pinned in `backend/tests/security/csrf.test.ts`. Limiters: `backend/src/middlewares/rate-limiter/limiters.ts` (`spamLimiter`), `core.ts`.
 - **Holds:**
   - Brevo tag injection: `neutralizeBrevoTags` breaks every opener except the mailer's nonce-keyed placeholders (`tests/emails/brevo-send`).

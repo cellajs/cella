@@ -7,7 +7,7 @@ This document explains how sessions, devices and the auth cookies work.
 
 A session is a random token in a cookie, and the database keeps only its hash. It expires after a week, an account
 holds a capped number, and every early end records who ended it and why. Every auth cookie is signed, and only the
-ones a click from an email or a provider's callback must carry are Lax.
+ones a click from an email or a federation's callback must carry are Lax.
 
 ## Sessions
 
@@ -45,14 +45,14 @@ Auth cookies carry the session and the steps of a sign-in.
 | `session-step-up` | The proof of the session's last step-up, which counts only with it | Strict |
 | `device-id` | The browser's device id | Lax |
 | `magic-requested` | The magic link this browser asked for | Lax |
-| `magic-held`, `invitation-held`, `oauth-verification-held` | A link opened here that waits for confirmation | Strict |
-| `oauth-state` | The provider round trip, which a new start replaces | Lax |
+| `magic-held`, `invitation-held` | A link opened here that waits for confirmation | Strict |
+| `sso-state` | The federation round trip, which a new start replaces | Lax |
 | `sso-recovery` | An institution's refused sign-in | Strict |
 | `passkey-challenge`, `totp-challenge` | The WebAuthn challenge, and the TOTP secret being set up | Strict |
 | `embedded-browser-key` | The browser's key for the embedded sessions on one platform's site | None, Partitioned |
 | A token kind's own cookie | The token, or a redeemed link's single-use value | Its policy |
 
-Lax cookies are the ones a navigation from another site must carry: the click from an email, the provider's callback.
+Lax cookies are the ones a navigation from another site must carry: the click from an email, the federation's callback.
 
 - **Signed.** Every auth cookie is signed in every mode, over its name, expiry and content.
 - **Tied to its name.** A value moved to another cookie, or kept past its max age, reads as nothing.
