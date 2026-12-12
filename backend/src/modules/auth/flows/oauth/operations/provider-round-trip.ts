@@ -4,8 +4,6 @@ import { generateRandomCodeVerifier, generateRandomNonce, generateRandomState } 
 import type { EnabledOAuthProvider } from 'shared';
 import type { BaseOAuthProviders } from 'shared/config-builder/types';
 import { AppError } from '#/core/error';
-import { providerDeadline } from '#/modules/auth/flows/oauth/helpers/code-flow';
-import { readOAuthCookie } from '#/modules/auth/flows/oauth/helpers/oauth-cookie';
 import { type ProviderProfile, transformGithubProfile, transformOidcClaims } from '#/modules/auth/flows/oauth/helpers/provider-profile';
 import {
   type GithubUserEmailProps,
@@ -16,9 +14,11 @@ import {
   OAuthCodeExchangeError,
   type ProviderGrant,
 } from '#/modules/auth/flows/oauth/helpers/providers';
-import type { OAuthCallbackContext, OAuthStartContext } from '#/modules/auth/flows/oauth/oauth-schema';
-import { redirectToProvider } from '#/modules/auth/flows/oauth/operations/redirect-to-provider';
 import { runOAuthCallback } from '#/modules/auth/flows/oauth/operations/run-oauth-callback';
+import { providerDeadline } from '#/modules/auth/flows/sso/helpers/code-flow';
+import { readOAuthCookie } from '#/modules/auth/flows/sso/helpers/oauth-cookie';
+import { redirectToProvider } from '#/modules/auth/flows/sso/operations/redirect-to-provider';
+import type { OAuthCallbackContext, OAuthStartContext } from '#/modules/auth/flows/sso/sso-schema';
 
 interface OAuthProviderEntry {
   client: typeof githubAuth;

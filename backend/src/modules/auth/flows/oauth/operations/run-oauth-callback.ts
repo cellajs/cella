@@ -20,9 +20,9 @@ import { readCookieToken, spendCookieToken } from '#/modules/auth/core/tokens/to
 import type { PendingSignUp, TokenModel } from '#/modules/auth/core/tokens/tokens-queries';
 import { finishSignIn } from '#/modules/auth/flows/finish-sign-in';
 import type { ProviderProfile } from '#/modules/auth/flows/oauth/helpers/provider-profile';
-import type { RoundTrip } from '#/modules/auth/flows/oauth/oauth-schema';
 import { sendOAuthVerificationEmail } from '#/modules/auth/flows/oauth/operations/send-oauth-verification-email';
-import { spendConnectToken } from '#/modules/auth/flows/oauth/operations/spend-connect-token';
+import { spendConnectToken } from '#/modules/auth/flows/sso/operations/spend-connect-token';
+import type { RoundTrip } from '#/modules/auth/flows/sso/sso-schema';
 import type { UserWithActorTimes } from '#/modules/user/helpers/select';
 import type { IdentityModel } from '#/modules/user/identities-db';
 import { findIdentityBySubject, insertIdentity, updateIdentity } from '#/modules/user/identities-queries';

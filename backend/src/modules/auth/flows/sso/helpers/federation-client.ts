@@ -9,7 +9,7 @@ import {
   authorizationUrl,
   isProviderRefusal,
   providerDeadline,
-} from '#/modules/auth/flows/oauth/helpers/code-flow';
+} from '#/modules/auth/flows/sso/helpers/code-flow';
 import { log } from '#/utils/logger';
 
 /** The verified id_token claims with userinfo over them; `sub`, `iss`, `acr` and `auth_time` stay the id_token's. */

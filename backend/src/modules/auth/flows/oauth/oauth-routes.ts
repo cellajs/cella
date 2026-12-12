@@ -4,7 +4,7 @@ import { z } from '@hono/zod-openapi';
 import { createXRoutes, errors, xRoute } from '#/core/x-routes';
 import { publicGuard, stepUpGuard, userGuard } from '#/middlewares/guard';
 import { singlePointsLimiter, tokenLimiter } from '#/middlewares/rate-limiter/limiters';
-import { oauthCallbackQuerySchema, oauthQuerySchema } from '#/modules/auth/flows/oauth/oauth-schema';
+import { oauthCallbackQuerySchema, oauthQuerySchema } from '#/modules/auth/flows/sso/sso-schema';
 import { cookieSchema, locationSchema } from '#/schemas';
 
 export const authOAuthRoutes = createXRoutes(['auth', 'cella'], {

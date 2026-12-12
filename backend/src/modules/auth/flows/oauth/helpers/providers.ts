@@ -9,7 +9,7 @@ import {
   authorizationUrl,
   isProviderRefusal,
   providerDeadline,
-} from '#/modules/auth/flows/oauth/helpers/code-flow';
+} from '#/modules/auth/flows/sso/helpers/code-flow';
 
 /** Thrown when the provider refuses the code, or its response or tokens fail verification. */
 export class OAuthCodeExchangeError extends Error {

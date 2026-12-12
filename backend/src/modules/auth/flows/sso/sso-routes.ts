@@ -5,8 +5,13 @@ import { createXRoutes, errors, json, xRoute } from '#/core/x-routes';
 import { publicGuard } from '#/middlewares/guard';
 import { spamLimiter, tokenLimiter } from '#/middlewares/rate-limiter/limiters';
 import { requireNoBot } from '#/middlewares/require-no-bot';
-import { oauthCallbackQuerySchema, oauthQuerySchema } from '#/modules/auth/flows/oauth/oauth-schema';
-import { ssoConnectionParamSchema, ssoEntrySchema, ssoFederationParamSchema } from '#/modules/auth/flows/sso/sso-schema';
+import {
+  oauthCallbackQuerySchema,
+  oauthQuerySchema,
+  ssoConnectionParamSchema,
+  ssoEntrySchema,
+  ssoFederationParamSchema,
+} from '#/modules/auth/flows/sso/sso-schema';
 import { locationSchema } from '#/schemas';
 
 export const authSsoRoutes = createXRoutes(['auth', 'cella'], {

@@ -4,9 +4,9 @@ import { generateRandomCodeVerifier, generateRandomNonce, generateRandomState } 
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { type Federation, getFederation, isFederationKey } from '#/modules/auth/core/federations/federations';
-import type { OAuthStartContext } from '#/modules/auth/flows/oauth/oauth-schema';
-import { redirectToProvider } from '#/modules/auth/flows/oauth/operations/redirect-to-provider';
 import { createFederationAuthorizationUrl } from '#/modules/auth/flows/sso/helpers/federation-client';
+import { redirectToProvider } from '#/modules/auth/flows/sso/operations/redirect-to-provider';
+import type { OAuthStartContext } from '#/modules/auth/flows/sso/sso-schema';
 import { findConnectionById } from '#/modules/connections/connections-queries';
 import { connectionServes } from '#/modules/tenants/tenant-serving';
 

@@ -4,7 +4,7 @@ import type { Context } from 'hono';
 import type { Env } from '#/core/context';
 import { deleteAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { readJsonCookie } from '#/modules/auth/core/general/helpers/read-json-cookie';
-import { type RoundTrip, roundTripSchema } from '#/modules/auth/flows/oauth/oauth-schema';
+import { type RoundTrip, roundTripSchema } from '#/modules/auth/flows/sso/sso-schema';
 import { safeEqual } from '#/utils/safe-equal';
 
 /**

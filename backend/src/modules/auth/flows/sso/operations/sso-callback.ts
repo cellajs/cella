@@ -2,10 +2,10 @@
 
 import { AppError } from '#/core/error';
 import { getFederation, isFederationKey } from '#/modules/auth/core/federations/federations';
-import { readOAuthCookie } from '#/modules/auth/flows/oauth/helpers/oauth-cookie';
-import type { OAuthCallbackContext } from '#/modules/auth/flows/oauth/oauth-schema';
 import { exchangeFederationCode } from '#/modules/auth/flows/sso/helpers/federation-client';
+import { readOAuthCookie } from '#/modules/auth/flows/sso/helpers/oauth-cookie';
 import { completeSsoSignIn } from '#/modules/auth/flows/sso/operations/complete-sso-sign-in';
+import type { OAuthCallbackContext } from '#/modules/auth/flows/sso/sso-schema';
 
 /**
  * Resumes the SSO round trip that `state` names, from the state cookie that holds its federation, verifier and nonce.

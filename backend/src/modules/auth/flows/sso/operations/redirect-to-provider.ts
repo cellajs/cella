@@ -6,7 +6,7 @@ import { maxLength } from '#/db/utils/constraints';
 import { setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { resolveSession } from '#/modules/auth/core/sessions/operations/resolve-session';
 import { readCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
-import type { OAuthStartContext, RoundTrip } from '#/modules/auth/flows/oauth/oauth-schema';
+import type { OAuthStartContext, RoundTrip } from '#/modules/auth/flows/sso/sso-schema';
 import { log } from '#/utils/logger';
 import { TimeSpan } from '#/utils/time-span';
 
