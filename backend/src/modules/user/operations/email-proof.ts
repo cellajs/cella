@@ -19,12 +19,12 @@ export const markEmailProven = async (ctx: DbContext, { userId, email, via }: Em
 
 /**
  * Adds an inbox the user just proved, or refreshes its stamps when the user already holds it.
- * @throws AppError 409 `oauth_conflict` when another account holds the address: a proof never moves an address.
+ * @throws AppError 409 `sso_conflict` when another account holds the address: a proof never moves an address.
  */
 export const addProvenEmail = async (ctx: DbContext, { userId, email, via }: EmailProofOpts): Promise<void> => {
   // No row back: another account holds the address.
   const row = await upsertProvenEmail(ctx, { userId, email, via });
-  if (!row) throw new AppError(409, 'oauth_conflict', 'warn');
+  if (!row) throw new AppError(409, 'sso_conflict', 'warn');
 
   await claimEmailForUser(ctx, { userId, email });
 };

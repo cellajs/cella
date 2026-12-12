@@ -79,7 +79,7 @@ describe('addProvenEmail', () => {
 
     await expect(addProvenEmail({ var: { db } }, { userId: other.id, email: owner.email, via: 'surfconext' })).rejects.toMatchObject({
       status: 409,
-      type: 'oauth_conflict',
+      type: 'sso_conflict',
     });
     expect((await emailRow(owner.email)).userId).toBe(owner.id);
   });

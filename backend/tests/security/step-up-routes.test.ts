@@ -11,7 +11,7 @@ import {
   deleteTotp,
   generateTotpKey,
   revokeMySessions,
-  startOAuthConnect,
+  startSsoConnect,
   stepUp,
   toggleMfa,
   updateServiceAccount,
@@ -187,13 +187,13 @@ describe('account-security routes need a step-up', async () => {
   it('must not connect an institution account via a stale session', async () => {
     const user = await createTestUser('connect@security-test.com');
     const session = await insertStaleSession(user);
-    const pins = () => db.select().from(tokensTable).where(eq(tokensTable.kind, 'oauth-connect'));
+    const pins = () => db.select().from(tokensTable).where(eq(tokensTable.kind, 'sso-connect'));
 
-    await expectStepUpRequired(await call(startOAuthConnect, { headers: session.headers }));
+    await expectStepUpRequired(await call(startSsoConnect, { headers: session.headers }));
     expect(await pins()).toHaveLength(0);
 
     await stepUpByEmail(session);
-    expect((await call(startOAuthConnect, { headers: session.headers })).response.status).toBe(204);
+    expect((await call(startSsoConnect, { headers: session.headers })).response.status).toBe(204);
     expect(await pins()).toHaveLength(1);
   });
 

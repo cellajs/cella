@@ -1510,7 +1510,7 @@ export const zGetSsoEntryResponse = z.object({
 /**
  * Connect started
  */
-export const zStartOAuthConnectResponse = z.void();
+export const zStartSsoConnectResponse = z.void();
 
 export const zStartSsoPath = z.object({
   connectionId: z.string().max(50),

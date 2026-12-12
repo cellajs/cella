@@ -132,7 +132,7 @@ describe('SSO sign-in through an institution', async () => {
 
   const stateOf = (response: Response) => new URL(response.headers.get('location') ?? 'http://x').searchParams.get('state') ?? '';
   const statePayload = (state: string) => {
-    const payload = JSON.parse(mockCookieStore.get('oauth-state') ?? '{}');
+    const payload = JSON.parse(mockCookieStore.get('sso-state') ?? '{}');
     expect(payload.state).toBe(state);
     return payload;
   };
@@ -145,11 +145,11 @@ describe('SSO sign-in through an institution', async () => {
   const signInThrough = async (connectionId: string, claims: Record<string, unknown> = claimsOf()) =>
     finish(stateOf((await start(connectionId)).response), claims);
   const lastSessionCall = () => vi.mocked(setUserSession).mock.calls.at(-1)?.slice(2);
-  /** Recreates the pin that `startOAuthConnect` leaves for the user and the session that asked. */
+  /** Recreates the pin that `startSsoConnect` leaves for the user and the session that asked. */
   const pinConnect = async (user: { id: string; email: string }) => {
     const { id: sessionId } = await insertTestSession(user, { expiresInMs: 60 * 60 * 1000 });
-    const pin = await insertTestToken('oauth-connect', user, { sessionId, expiresInMs: 10 * 60 * 1000 });
-    mockCookieStore.set('oauth-connect', pin.raw);
+    const pin = await insertTestToken('sso-connect', user, { sessionId, expiresInMs: 10 * 60 * 1000 });
+    mockCookieStore.set('sso-connect', pin.raw);
     vi.mocked(resolveSession).mockResolvedValueOnce({ user: { id: user.id }, session: { id: sessionId } } as never);
   };
   const connectThrough = async (connectionId: string, claims: Record<string, unknown>) =>
@@ -180,7 +180,7 @@ describe('SSO sign-in through an institution', async () => {
     expect(location.searchParams.get('login_hint')).toBe('https://idp.hu.nl/students,https://idp.hu.nl/employees');
 
     const payload = statePayload(stateOf(response));
-    expect(payload).toMatchObject({ provider: 'surfconext', kind: 'auth', connectionId: connection.id });
+    expect(payload).toMatchObject({ federation: 'surfconext', kind: 'auth', connectionId: connection.id });
     expect(payload.codeVerifier).toBeTruthy();
     expect(payload.nonce).toBeTruthy();
   });
@@ -526,7 +526,7 @@ describe('SSO sign-in through an institution', async () => {
       const user = await createTestUser('l.jansen@hu.nl');
       await pinConnect(user);
       const started = (await start(connection.id, { kind: 'connect' })).response;
-      await expectRefusal(await finish(stateOf(started), claimsOf()), 409, 'oauth_conflict');
+      await expectRefusal(await finish(stateOf(started), claimsOf()), 409, 'sso_conflict');
       expect(await identitiesOf(user.id)).toHaveLength(0);
 
       expect((await start(connection.id, { kind: 'connect' })).response.status).toBe(401);

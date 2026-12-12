@@ -4,7 +4,7 @@
 --   select id, auth_methods from tenants
 --     where auth_methods <> '[]'::jsonb and auth_methods - 'github' - 'google' - 'microsoft' = '[]'::jsonb;
 DELETE FROM "sessions" WHERE "auth_method" IN ('github', 'google', 'microsoft');--> statement-breakpoint
-DELETE FROM "tokens" WHERE "kind" = 'oauth-verification' OR "auth_method" IN ('github', 'google', 'microsoft');--> statement-breakpoint
+DELETE FROM "tokens" WHERE "kind" IN ('oauth-verification', 'oauth-connect') OR "auth_method" IN ('github', 'google', 'microsoft');--> statement-breakpoint
 DELETE FROM "identities" WHERE "kind" = 'oauth';--> statement-breakpoint
 UPDATE "tenants" SET "auth_methods" = "auth_methods" - 'github' - 'google' - 'microsoft' WHERE "auth_methods" ?| array['github', 'google', 'microsoft'];--> statement-breakpoint
 ALTER TABLE "tokens" DROP CONSTRAINT "tokens_identity_id_identities_id_fkey";--> statement-breakpoint

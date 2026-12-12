@@ -1,7 +1,7 @@
 // review status:unreviewed
 
 import { eq } from 'drizzle-orm';
-import { ssoCallback, startOAuthConnect, startSsoFederation } from 'sdk';
+import { ssoCallback, startSsoConnect, startSsoFederation } from 'sdk';
 import { appConfig } from 'shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
@@ -57,14 +57,14 @@ afterEach(async () => {
   vi.mocked(exchangeFederationCode).mockReset();
 });
 
-const pins = () => db.select().from(tokensTable).where(eq(tokensTable.kind, 'oauth-connect'));
+const pins = () => db.select().from(tokensTable).where(eq(tokensTable.kind, 'sso-connect'));
 
 /** A connect is pinned to the account that starts it, by a token only this browser's Lax cookie carries. */
 describe('starting an institution connect', async () => {
   const call = await createAppClient();
 
   it('must not pin a connect via a request without a session', async () => {
-    const { response } = await call(startOAuthConnect, { headers: defaultHeaders });
+    const { response } = await call(startSsoConnect, { headers: defaultHeaders });
 
     expect(response.status).toBe(401);
     expect(await pins()).toHaveLength(0);
@@ -74,10 +74,10 @@ describe('starting an institution connect', async () => {
     const user = await createTestUser('connecting@security-test.com');
     const session = await insertTestSession(user);
 
-    const { response } = await call(startOAuthConnect, { headers: { ...defaultHeaders, Cookie: session.cookie } });
+    const { response } = await call(startSsoConnect, { headers: { ...defaultHeaders, Cookie: session.cookie } });
 
     expect(response.status).toBe(204);
-    expect(setCookieOf(response, 'oauth-connect').line).toContain('SameSite=Lax');
+    expect(setCookieOf(response, 'sso-connect').line).toContain('SameSite=Lax');
     expect(await pins()).toEqual([expect.objectContaining({ userId: user.id, createdBy: user.id })]);
   });
 });
@@ -127,7 +127,7 @@ describe('starting an institution sign-in', async () => {
       states.push(new URL(response.headers.get('location') ?? '').searchParams.get('state') ?? '');
       browser.absorb(response);
     }
-    expect(browser.header().match(/oauth-state/g)).toHaveLength(1);
+    expect(browser.header().match(/sso-state/g)).toHaveLength(1);
     // Node answers 431 to every request whose headers pass 16 KiB.
     expect(browser.header().length).toBeLessThan(16 * 1024);
 
@@ -137,6 +137,6 @@ describe('starting an institution sign-in', async () => {
     const { response } = await callback(states[states.length - 1]);
     expect(response.status).toBe(302);
     expect(cookieChange(response, 'session')).toBe('set');
-    expect(cookieChange(response, 'oauth-state')).toBe('cleared');
+    expect(cookieChange(response, 'sso-state')).toBe('cleared');
   });
 });

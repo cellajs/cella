@@ -12,13 +12,13 @@ import { safeEqual } from '#/utils/safe-equal';
  * Call it before judging the federation's answer: from this read on, a connect's refusals go back to the account page.
  * @returns null when the cookie is missing, unreadable or holds another round trip's state.
  */
-export const readOAuthCookie = (ctx: Context<Env>, state: string): RoundTrip | null => {
+export const readStateCookie = (ctx: Context<Env>, state: string): RoundTrip | null => {
   if (!state) return null;
 
-  const roundTrip = readJsonCookie(ctx, 'oauth-state', roundTripSchema);
+  const roundTrip = readJsonCookie(ctx, 'sso-state', roundTripSchema);
   if (!roundTrip || !safeEqual(roundTrip.state, state)) return null;
 
-  deleteAuthCookie(ctx, 'oauth-state');
+  deleteAuthCookie(ctx, 'sso-state');
   if (roundTrip.kind === 'connect') ctx.set('errorPagePath', '/account');
   return roundTrip;
 };

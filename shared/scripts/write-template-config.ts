@@ -37,7 +37,7 @@ const templateLeaves: readonly TemplateLeaf[] = [
   { path: 'clientCacheVersion', value: '1' },
   {
     path: 'enabledAuthMethods',
-    value: "['passkey', 'oauth', 'totp', 'magic'] as readonly BaseAuthMethods[]",
+    value: "['passkey', 'totp', 'magic'] as readonly BaseAuthMethods[]",
     comment: 'No `sso` until the app declares a federation.',
   },
   {

@@ -3393,14 +3393,14 @@ export type GetSsoEntryResponses = {
 
 export type GetSsoEntryResponse = GetSsoEntryResponses[keyof GetSsoEntryResponses];
 
-export type StartOAuthConnectData = {
+export type StartSsoConnectData = {
   body?: never;
   path?: never;
   query?: never;
-  url: '/auth/start-oauth-connect';
+  url: '/auth/sso/connect';
 };
 
-export type StartOAuthConnectErrors = {
+export type StartSsoConnectErrors = {
   /**
    * Bad request
    */
@@ -3419,16 +3419,16 @@ export type StartOAuthConnectErrors = {
   429: TooManyRequestsError;
 };
 
-export type StartOAuthConnectError = StartOAuthConnectErrors[keyof StartOAuthConnectErrors];
+export type StartSsoConnectError = StartSsoConnectErrors[keyof StartSsoConnectErrors];
 
-export type StartOAuthConnectResponses = {
+export type StartSsoConnectResponses = {
   /**
    * Connect started
    */
   204: void;
 };
 
-export type StartOAuthConnectResponse = StartOAuthConnectResponses[keyof StartOAuthConnectResponses];
+export type StartSsoConnectResponse = StartSsoConnectResponses[keyof StartSsoConnectResponses];
 
 export type StartSsoData = {
   body?: never;

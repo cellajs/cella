@@ -28,28 +28,28 @@ export const ssoEntrySchema = z
   });
 
 /** A round trip signs in, or connects the institution account to the signed-in user. */
-const oauthFlowKinds = ['auth', 'connect'] as const;
+const ssoFlowKinds = ['auth', 'connect'] as const;
 
-export const oauthQuerySchema = z.object({ kind: z.enum(oauthFlowKinds).default('auth'), redirectPath: z.string().max(maxLength.url).optional() });
+export const ssoStartQuerySchema = z.object({ kind: z.enum(ssoFlowKinds).default('auth'), redirectPath: z.string().max(maxLength.url).optional() });
 
 /** The request of a route that starts a round trip. */
-export type OAuthStartContext = Context<Env, string, { out: { query: z.infer<typeof oauthQuerySchema> } }>;
+export type SsoStartContext = Context<Env, string, { out: { query: z.infer<typeof ssoStartQuerySchema> } }>;
 
-/** The state cookie of one round trip; `provider` is its federation key, `connectionId` the institution the start was pinned to. */
+/** The state cookie of one round trip; `connectionId` is the institution the start was pinned to. */
 export const roundTripSchema = z.object({
   state: z.string(),
-  provider: z.string(),
-  kind: z.enum(oauthFlowKinds).default('auth'),
+  federation: z.string(),
+  kind: z.enum(ssoFlowKinds),
   redirectPath: z.string().optional(),
-  codeVerifier: z.string().optional(),
-  nonce: z.string().optional(),
+  codeVerifier: z.string(),
+  nonce: z.string(),
   connectionId: z.string().optional(),
 });
 
 export type RoundTrip = z.infer<typeof roundTripSchema>;
 
 /** A federation's denial returns `error` and `state` without a `code` (RFC 6749 §4.1.2.1). */
-export const oauthCallbackQuerySchema = z.object({
+export const ssoCallbackQuerySchema = z.object({
   code: z.string().max(maxLength.url).optional(),
   state: z.string().max(maxLength.field),
   /** The issuer that answered (RFC 9207), which the client compares with the server it sent the browser to. */
@@ -60,4 +60,4 @@ export const oauthCallbackQuerySchema = z.object({
 });
 
 /** The request of the federation callback. */
-export type OAuthCallbackContext = Context<Env, string, { out: { query: z.infer<typeof oauthCallbackQuerySchema> } }>;
+export type SsoCallbackContext = Context<Env, string, { out: { query: z.infer<typeof ssoCallbackQuerySchema> } }>;

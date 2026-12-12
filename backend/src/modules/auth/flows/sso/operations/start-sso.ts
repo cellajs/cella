@@ -10,7 +10,7 @@ import { setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { resolveSession } from '#/modules/auth/core/sessions/operations/resolve-session';
 import { readCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { createFederationAuthorizationUrl } from '#/modules/auth/flows/sso/helpers/federation-client';
-import type { OAuthStartContext, RoundTrip } from '#/modules/auth/flows/sso/sso-schema';
+import type { RoundTrip, SsoStartContext } from '#/modules/auth/flows/sso/sso-schema';
 import { findConnectionById } from '#/modules/connections/connections-queries';
 import { connectionServes } from '#/modules/tenants/tenant-serving';
 import { log } from '#/utils/logger';
@@ -28,10 +28,10 @@ export type SsoTarget = { connectionId: string } | { federation: string };
  * Starts an SSO round trip: stores its state, verifier, nonce and connection in the state cookie and redirects to the
  * federation. The cookie never names a user, and each start replaces it: repeated starts cannot grow the request headers.
  * @throws AppError 404 `not_found` for an unknown connection or federation, 403 `sso_not_active` for a connection
- *   that does not serve (`connectionServes`), 401 `oauth-connect_not_found` for a connect whose token this browser's
+ *   that does not serve (`connectionServes`), 401 `sso-connect_not_found` for a connect whose token this browser's
  *   session does not hold, and `getFederation`'s refusal.
  */
-export const startSso = async (ctx: OAuthStartContext, target: SsoTarget) => {
+export const startSso = async (ctx: SsoStartContext, target: SsoTarget) => {
   const { kind, redirectPath } = ctx.req.valid('query');
 
   let federation: Federation;
@@ -62,22 +62,22 @@ export const startSso = async (ctx: OAuthStartContext, target: SsoTarget) => {
   if (kind === 'connect') {
     // A connect starts from the account page, which explains its refusals.
     ctx.set('errorPagePath', '/account');
-    const [connectToken, { user, session }] = await Promise.all([readCookieToken(ctx, 'oauth-connect'), resolveSession(ctx)]);
+    const [connectToken, { user, session }] = await Promise.all([readCookieToken(ctx, 'sso-connect'), resolveSession(ctx)]);
     const ofOtherSession = connectToken.userId !== user.id || connectToken.sessionId !== session.id;
-    if (ofOtherSession) throw new AppError(401, 'oauth-connect_not_found', 'warn');
+    if (ofOtherSession) throw new AppError(401, 'sso-connect_not_found', 'warn');
   }
 
   // Normalized now: a raw path can percent-encode past the 4096 octets a browser keeps of a cookie.
   const roundTrip: RoundTrip = {
     state,
-    provider: federation.key,
+    federation: federation.key,
     codeVerifier,
     nonce,
     kind,
     redirectPath: safeRedirectPath(redirectPath, maxLength.field),
     connectionId,
   };
-  setAuthCookie(ctx, 'oauth-state', JSON.stringify(roundTrip), roundTripLifetime);
+  setAuthCookie(ctx, 'sso-state', JSON.stringify(roundTrip), roundTripLifetime);
 
   log.info('User redirected to federation', { authMethod: federation.key, kind });
 

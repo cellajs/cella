@@ -3,10 +3,10 @@
 import * as oauth from 'oauth4webapi';
 
 /** How long a federation may take to answer one request: the browser waits on the redirect meanwhile. */
-const providerTimeoutMs = 10_000;
+const federationTimeoutMs = 10_000;
 
 /** A signal that aborts one federation request past the deadline, with a `TimeoutError`. */
-export const providerDeadline = () => AbortSignal.timeout(providerTimeoutMs);
+export const federationDeadline = () => AbortSignal.timeout(federationTimeoutMs);
 
 interface AuthorizationUrlParams {
   clientId: string;
@@ -16,7 +16,7 @@ interface AuthorizationUrlParams {
   /** Sent as its S256 challenge: the code exchange must present the verifier. */
   codeVerifier: string;
   /** The value the id_token must echo. */
-  nonce?: string;
+  nonce: string;
   loginHint?: string;
 }
 
@@ -33,7 +33,7 @@ export const authorizationUrl = async (
   url.searchParams.set('state', state);
   url.searchParams.set('code_challenge', await oauth.calculatePKCECodeChallenge(codeVerifier));
   url.searchParams.set('code_challenge_method', 'S256');
-  if (nonce) url.searchParams.set('nonce', nonce);
+  url.searchParams.set('nonce', nonce);
   if (loginHint) url.searchParams.set('login_hint', loginHint);
   return url;
 };
@@ -53,7 +53,7 @@ export const authorizationResponseParams = ({ code, state, iss }: AuthorizationR
 };
 
 /** True when oauth4webapi refused what the federation answered; any other error is a fault on this side. */
-export const isProviderRefusal = (error: unknown): error is Error =>
+export const isFederationRefusal = (error: unknown): error is Error =>
   error instanceof oauth.ResponseBodyError ||
   error instanceof oauth.AuthorizationResponseError ||
   error instanceof oauth.WWWAuthenticateChallengeError ||

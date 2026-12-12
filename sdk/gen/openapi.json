@@ -9121,14 +9121,14 @@
         }
       }
     },
-    "/auth/start-oauth-connect": {
+    "/auth/sso/connect": {
       "post": {
         "security": [
           {
             "cookieAuth": []
           }
         ],
-        "operationId": "startOAuthConnect",
+        "operationId": "startSsoConnect",
         "tags": ["auth", "cella"],
         "summary": "Start connecting an institution account",
         "description": "Ties this browser's next institution sign-in with `kind=connect` to the current user, for ten minutes and once: the callback connects that account to the user that started it. Call it right before sending the browser there.",

@@ -439,9 +439,9 @@ import type {
   StartLtiToolRegistrationData,
   StartLtiToolRegistrationErrors,
   StartLtiToolRegistrationResponses,
-  StartOAuthConnectData,
-  StartOAuthConnectErrors,
-  StartOAuthConnectResponses,
+  StartSsoConnectData,
+  StartSsoConnectErrors,
+  StartSsoConnectResponses,
   StartSsoData,
   StartSsoErrors,
   StartSsoFederationData,
@@ -625,7 +625,7 @@ import {
   zStartBundleVolumeResponse,
   zStartLtiLaunchResponse,
   zStartLtiToolRegistrationResponse,
-  zStartOAuthConnectResponse,
+  zStartSsoConnectResponse,
   zStepUpResponse,
   zToggleMfaResponse,
   zUnarchiveChannelResponse,
@@ -1660,18 +1660,18 @@ export const getSsoEntry = <ThrowOnError extends boolean = true>(
  *
  * Ties this browser's next institution sign-in with `kind=connect` to the current user, for ten minutes and once: the callback connects that account to the user that started it. Call it right before sending the browser there.
  *
- * **POST /auth/start-oauth-connect** ·· [startOAuthConnect](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/start-oauth-connect) ·· _auth · cella_
+ * **POST /auth/sso/connect** ·· [startSsoConnect](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/sso/connect) ·· _auth · cella_
  *
- * @param {startOAuthConnectData} options
+ * @param {startSsoConnectData} options
  * @returns Possible status codes: 204, 400, 401, 403, 429
  */
-export const startOAuthConnect = <ThrowOnError extends boolean = true>(
-  options?: Options<StartOAuthConnectData, ThrowOnError>,
-): RequestResult<StartOAuthConnectResponses, StartOAuthConnectErrors, ThrowOnError, 'data'> =>
-  (options?.client ?? client).post<StartOAuthConnectResponses, StartOAuthConnectErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zStartOAuthConnectResponse.parseAsync(data),
+export const startSsoConnect = <ThrowOnError extends boolean = true>(
+  options?: Options<StartSsoConnectData, ThrowOnError>,
+): RequestResult<StartSsoConnectResponses, StartSsoConnectErrors, ThrowOnError, 'data'> =>
+  (options?.client ?? client).post<StartSsoConnectResponses, StartSsoConnectErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zStartSsoConnectResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/auth/start-oauth-connect',
+    url: '/auth/sso/connect',
     ...options,
   });
 

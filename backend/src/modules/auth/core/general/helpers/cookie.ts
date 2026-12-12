@@ -32,13 +32,13 @@ export type CookieName =
   | 'magic-requested'
   | `${LinkTokenKind}-held`
   | 'sso-recovery'
-  | 'oauth-state';
+  | 'sso-state';
 
 /**
  * Cookies read on a navigation another site starts stay SameSite Lax, and a token kind's cookie follows its policy.
  * All others but the embedded browser key, sessions included, are same-origin only.
  */
-const laxCookies = new Set<CookieName>(['oauth-state', 'device-id', 'magic-requested']);
+const laxCookies = new Set<CookieName>(['sso-state', 'device-id', 'magic-requested']);
 const isLaxCookie = (name: CookieName) => {
   if (!isTokenKind(name)) return laxCookies.has(name);
   const policy: TokenPolicy = tokenPolicies[name];

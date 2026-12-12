@@ -5,7 +5,7 @@ import { useSearch } from '@tanstack/react-router';
 import { BuildingIcon, InfoIcon, MailIcon, UnplugIcon } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type MeAuth, startOAuthConnect } from 'sdk';
+import { type MeAuth, startSsoConnect } from 'sdk';
 import { appConfig, isAuthMethodEnabled } from 'shared';
 import { MfaSwitch } from '~/modules/auth/account/mfa-switch';
 import { PasskeysList } from '~/modules/auth/account/passkeys-list';
@@ -107,7 +107,7 @@ export function AccountAuthenticationCard() {
 
   // The backend pins the next sign-in's callback to this account: that sign-in links the identity.
   const { mutate: startConnect } = useMutation({
-    mutationFn: (_connectionId: string) => withStepUp(() => startOAuthConnect()),
+    mutationFn: (_connectionId: string) => withStepUp(() => startSsoConnect()),
     onMutate: (connectionId) => setConnecting(connectionId),
     onSuccess: (_data, connectionId) =>
       window.location.assign(ssoStartUrl({ connectionId }, { kind: 'connect', redirectPath: window.location.pathname + window.location.hash })),

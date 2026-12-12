@@ -303,7 +303,7 @@ export const config = {
     'invitation',
     'mfa-challenge',
     'magic',
-    'oauth-connect',
+    'sso-connect',
     'step-up',
     'lti-registration',
     'lti-tool-registration',
