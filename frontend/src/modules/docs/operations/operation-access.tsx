@@ -42,7 +42,7 @@ export function OperationAccess({ operation }: { operation: GenOperationSummary 
   const { data: info } = useSuspenseQuery(infoQueryOptions);
 
   const security = operation.security ?? [];
-  const schemes = security.flatMap((requirement) => Object.keys(requirement));
+  const schemes = [...new Set(security.flatMap((requirement) => Object.keys(requirement)))];
   const scopes = [...new Set(security.flatMap((requirement) => Object.values(requirement).flat()))];
   const middleware = info.extensions.filter((ext) => ext.kind === 'middleware' && operation.extensions[ext.id]?.length);
   const { tool } = operation;

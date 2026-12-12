@@ -30,7 +30,10 @@ export const productListResponseSchema = <T extends z.ZodObject>(entityType: Pro
   const totalSize = totalSizeSchema.describe(
     "Results across all pages, after filters. Exact, except an organization-wide read without a search on a list that has a counter, which counts from the organization's counter and can trail a write by moments. A range read counts its own results.",
   );
-  return listPageSchema(z.union([schema, tombstone]), totalSize);
+  const page = listPageSchema(z.union([schema, tombstone]), totalSize);
+  return page.extend({
+    results: page.shape.results.describe('The rows of the page. A range read also returns soft-deleted rows, in the second shape.'),
+  });
 };
 
 /** `results` holds rows of `itemSchema`, and must be empty when no `itemSchema` is passed. */

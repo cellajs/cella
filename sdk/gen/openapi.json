@@ -773,7 +773,7 @@
         "table": "requests",
         "what": "Contact messages, waitlist entries and info requests",
         "period": "requestDays",
-        "days": 365,
+        "days": 90,
         "anchor": "creation",
         "job": "retention"
       },
@@ -5147,7 +5147,8 @@
                             "description": "A soft-deleted row: the fields that place it, without its content."
                           }
                         ]
-                      }
+                      },
+                      "description": "The rows of the page. A range read also returns soft-deleted rows, in the second shape."
                     },
                     "nextPageToken": {
                       "type": "string",
@@ -11192,7 +11193,8 @@
                             "description": "A soft-deleted row: the fields that place it, without its content."
                           }
                         ]
-                      }
+                      },
+                      "description": "The rows of the page. A range read also returns soft-deleted rows, in the second shape."
                     },
                     "nextPageToken": {
                       "type": "string",

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, ca2f9db2)
 
 import { useSyncExternalStore } from 'react';
 import { appConfig } from 'shared';

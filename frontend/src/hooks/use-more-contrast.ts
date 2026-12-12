@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, ca2b6fc2)
 
 import { useSyncExternalStore } from 'react';
 import { uiStore, useUIStore } from '~/modules/ui/ui-store';

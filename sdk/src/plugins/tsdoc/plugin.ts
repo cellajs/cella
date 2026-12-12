@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 9fcf4f2e)
 
 import type { IR } from '@hey-api/openapi-ts';
 import { config } from 'shared/config/config.default';

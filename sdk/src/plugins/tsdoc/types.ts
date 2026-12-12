@@ -1,9 +1,8 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 5da7a407)
 
 import type { DefinePlugin } from '@hey-api/openapi-ts';
 
 export type Config = {
-  /** Unique across plugins. */
   name: 'tsdoc';
 };
 

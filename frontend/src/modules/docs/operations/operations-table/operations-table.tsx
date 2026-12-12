@@ -16,8 +16,8 @@ import { OperationsBar } from '~/modules/docs/operations/operations-bar';
 import { filterOperations } from '~/modules/docs/operations/operations-filter';
 import { useColumns } from '~/modules/docs/operations/operations-table/operations-columns';
 import { infoQueryOptions, operationsQueryOptions } from '~/modules/docs/query';
+import { operationsTableRouteSearchParamsSchema } from '~/modules/docs/search-params-schemas';
 import { collectTagKinds } from '~/modules/docs/tag-table';
-import type { OperationsTableRouteSearchParams } from '~/modules/docs/types';
 import { useUIStore } from '~/modules/ui/ui-store';
 
 /** `''` for missing or empty values: the comparator pins those last. */
@@ -46,7 +46,7 @@ function sortOperations(operations: GenOperationSummary[], sortColumns: SortColu
 export function OperationsTable() {
   const { t } = useTranslation();
   const focusView = useUIStore((state) => state.focusView);
-  const { search, setSearch } = useSearchParams<OperationsTableRouteSearchParams>({ from: '/_public/docs/operations_/table' });
+  const { search, setSearch } = useSearchParams({ schema: operationsTableRouteSearchParamsSchema, from: '/_public/docs/operations_/table' });
   const { q, filter } = search;
 
   const { sortColumns, setSortColumns } = useSortColumns(search.orderBy, setSearch);

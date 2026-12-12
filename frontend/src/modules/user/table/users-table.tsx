@@ -7,12 +7,13 @@ import { useInfiniteRows } from '~/modules/common/data-table/use-infinite-rows';
 import { useRowSelection } from '~/modules/common/data-table/use-row-selection';
 import { SearchScope } from '~/modules/common/match-highlight/match-scope';
 import { usersListQueryOptions } from '~/modules/user/query';
+import { usersSearchSchema } from '~/modules/user/search-params-schemas';
 import { UsersTableBar } from '~/modules/user/table/users-bar';
 import { useColumns } from '~/modules/user/table/users-columns';
-import type { BaseUser, UsersRouteSearchParams } from '~/modules/user/types';
+import type { BaseUser } from '~/modules/user/types';
 
 export function UsersTable() {
-  const { search, setSearch } = useSearchParams<UsersRouteSearchParams>({ from: '/_app/system/users' });
+  const { search, setSearch } = useSearchParams({ schema: usersSearchSchema, from: '/_app/system/users' });
 
   const { q, role, accounts, orderBy } = search;
 

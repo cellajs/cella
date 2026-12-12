@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 17f92209)
 
 import { parseOpenApiSpec } from './parse-spec.ts';
 import type { OpenApiSpec } from './types.ts';
