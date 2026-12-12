@@ -461,7 +461,7 @@
     },
     {
       "name": "auth",
-      "description": "Endpoints for authentication, supporting sign-in by magic link, passkey (WebAuthn), OAuth (Google, Microsoft, GitHub) and institutional SSO through a federation (SURFconext), with TOTP as a second factor. They cover sign-up, sign-in, MFA, step-up, email verification and account linking. As an LTI tool the app registers at an LTI platform by Dynamic Registration, imports a context's people from a platform built on the template, lists each context with how its last import ran for an organization admin, and rotates each connection's key.",
+      "description": "Endpoints for authentication, supporting sign-in by magic link, passkey (WebAuthn) and institutional SSO through a federation (SURFconext), with TOTP as a second factor. They cover sign-up, sign-in, MFA, step-up and account linking. As an LTI tool the app registers at an LTI platform by Dynamic Registration, imports a context's people from a platform built on the template, lists each context with how its last import ran for an organization admin, and rotates each connection's key.",
       "x-parent": "cella",
       "x-kind": "module"
     },
@@ -2073,45 +2073,6 @@
       "MeAuth": {
         "type": "object",
         "properties": {
-          "oauthIdentities": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "provider": {
-                  "type": "string",
-                  "enum": ["github"]
-                },
-                "id": {
-                  "type": "string"
-                },
-                "email": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "createdAt": {
-                  "type": "string"
-                },
-                "lastUsedAt": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              },
-              "required": ["provider", "id", "email", "createdAt", "lastUsedAt"]
-            }
-          },
           "institutions": {
             "type": "array",
             "items": {
@@ -2262,7 +2223,7 @@
                 },
                 "authMethod": {
                   "type": "string",
-                  "enum": ["github", "google", "microsoft", "passkey", "totp", "email", "magic", "anonymous", "lti", "surfconext"]
+                  "enum": ["passkey", "totp", "email", "magic", "anonymous", "lti", "surfconext"]
                 },
                 "connectionId": {
                   "type": ["string", "null"],
@@ -2387,39 +2348,30 @@
             }
           }
         },
-        "required": ["oauthIdentities", "institutions", "secondaryEmails", "totp", "sessions", "passkeys"],
-        "description": "How the signed-in user signs in: connected OAuth identities, the institutions of their organizations (connected or not), proven addresses besides the primary, passkeys, TOTP, and their live sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.",
+        "required": ["institutions", "secondaryEmails", "totp", "sessions", "passkeys"],
+        "description": "How the signed-in user signs in: the institutions of their organizations (connected or not), proven addresses besides the primary, passkeys, TOTP, and their live sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.",
         "example": {
-          "oauthIdentities": [
-            {
-              "id": "0ff9d780-10bf-4531-b073-c93c225553bc",
-              "provider": "github",
-              "email": "Mitchel81@gmail.com",
-              "createdAt": "2024-05-28T17:45:48.607Z",
-              "lastUsedAt": "2024-05-28T17:45:48.607Z"
-            }
-          ],
           "institutions": [],
           "secondaryEmails": [],
           "totp": null,
           "sessions": [
             {
-              "id": "b301e7af-e587-410c-8dd4-a5c678f6be37",
-              "userId": "762de52f-1e7d-4747-b5cd-78321ddccbcf",
+              "id": "0ff9d780-10bf-4531-b073-c93c225553bc",
+              "userId": "3fdbee2a-ceb3-401e-b7af-e58710cdd4a5",
               "kind": "regular",
               "createdAt": "2024-05-28T17:45:48.607Z",
               "expiresAt": "2024-06-04T17:45:48.607Z",
-              "deviceName": "Safari on iPhone",
+              "deviceName": "Firefox on Windows",
               "deviceType": "desktop",
               "deviceOs": "iOS",
-              "browser": "Chrome",
+              "browser": "Edge",
               "authMethod": "passkey",
               "connectionId": null,
               "ipHash": null,
               "ipSubnetHash": null,
               "ipRegionCode": null,
               "ipAsn": null,
-              "deviceIdHash": "fc6384d2bccf20f80aead7f95bbeb2ca",
+              "deviceIdHash": "9ad4a3a84be73e1e9b96a7acab442bcb",
               "revokedAt": null,
               "revocationReason": null,
               "steppedUpAt": null,
@@ -4584,7 +4536,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": ["github", "google", "microsoft", "passkey", "totp", "email", "magic", "anonymous", "lti", "surfconext"]
+              "enum": ["passkey", "totp", "email", "magic", "anonymous", "lti", "surfconext"]
             }
           },
           "createdAt": {
@@ -7320,14 +7272,14 @@
         "operationId": "openLinkToken",
         "tags": ["auth", "cella"],
         "summary": "Open a link token",
-        "description": "Opens an emailed link of a link-carried token kind and redirects to the app. A magic link signs in once, in the browser that asked for it. An invitation or a provider address verification is held in this browser for its confirm page, which redeems it (`redeemLinkToken`), so an email scanner that fetches the link uses up nothing; one this browser redeemed before goes on at once.",
+        "description": "Opens an emailed link of a link-carried token kind and redirects to the app. A magic link signs in once, in the browser that asked for it. An invitation is held in this browser for its confirm page, which redeems it (`redeemLinkToken`), so an email scanner that fetches the link uses up nothing; one this browser redeemed before goes on at once.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["tokenLimiter"],
         "parameters": [
           {
             "schema": {
               "type": "string",
-              "enum": ["oauth-verification", "invitation", "magic"]
+              "enum": ["invitation", "magic"]
             },
             "required": true,
             "name": "kind",
@@ -7382,14 +7334,14 @@
         "operationId": "redeemLinkToken",
         "tags": ["auth", "cella"],
         "summary": "Redeem held link",
-        "description": "Redeems the invitation or address verification link this browser holds, confirmed on the page opening it led to, and hands the browser a single-use token session in a cookie. Answers where the browser goes next, which the page navigates to: the app for an invitation, the provider for a verification.",
+        "description": "Redeems the invitation link this browser holds, confirmed on the page opening it led to, and hands the browser a single-use token session in a cookie. Answers where the browser goes next, which the page navigates to.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["tokenLimiter"],
         "parameters": [
           {
             "schema": {
               "type": "string",
-              "enum": ["oauth-verification", "invitation"]
+              "enum": ["invitation"]
             },
             "required": true,
             "name": "kind",
@@ -7398,7 +7350,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Link redeemed\n\nWhere the browser goes next: the app with the token session, or the provider for a verification.",
+            "description": "Link redeemed\n\nWhere the browser goes next: the app with the token session.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7441,7 +7393,7 @@
           {
             "schema": {
               "type": "string",
-              "enum": ["oauth-verification", "invitation", "magic"]
+              "enum": ["invitation", "magic"]
             },
             "required": true,
             "name": "kind",
@@ -7693,7 +7645,7 @@
         "operationId": "getMyAuth",
         "tags": ["auth", "cella"],
         "summary": "Get auth data",
-        "description": "Returns authentication related data of current user, including sessions, passkeys, TOTP and the enabled sign-in providers.",
+        "description": "Returns authentication related data of current user, including sessions, passkeys, TOTP and the institutions the user can connect.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -7859,7 +7811,7 @@
                           },
                           "authMethod": {
                             "type": "string",
-                            "enum": ["github", "google", "microsoft", "passkey", "totp", "email", "magic", "anonymous", "lti", "surfconext"]
+                            "enum": ["passkey", "totp", "email", "magic", "anonymous", "lti", "surfconext"]
                           },
                           "connectionId": {
                             "type": ["string", "null"],
@@ -8117,8 +8069,8 @@
         ],
         "operationId": "removeMyIdentity",
         "tags": ["auth", "cella"],
-        "summary": "Disconnect a provider or institution account",
-        "description": "Disconnects a provider or institution account from the current user: it no longer signs in to the account. Every other session of the user ends, and the user is emailed. An id the user does not hold answers 204 too.",
+        "summary": "Disconnect an institution account",
+        "description": "Disconnects an institution account from the current user: it no longer signs in to the account. Every other session of the user ends, and the user is emailed. An id the user does not hold answers 204 too.",
         "x-guard": ["userGuard", "stepUpGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -8204,7 +8156,7 @@
         "operationId": "removeUserIdentities",
         "tags": ["auth", "cella"],
         "summary": "Remove a user's connected accounts",
-        "description": "Disconnects every provider and institution account of the user and removes every address besides their primary, for an account someone else got into: either may be theirs. Every session of the user ends as well, and the person is emailed. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.",
+        "description": "Disconnects every institution account of the user and removes every address besides their primary, for an account someone else got into: either may be theirs. Every session of the user ends as well, and the person is emailed. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -8228,7 +8180,7 @@
                   "properties": {
                     "identities": {
                       "type": "number",
-                      "description": "Provider and institution accounts disconnected"
+                      "description": "Institution accounts disconnected"
                     },
                     "emails": {
                       "type": "number",
@@ -9053,527 +9005,6 @@
         }
       }
     },
-    "/auth/start-oauth-connect": {
-      "post": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "startOAuthConnect",
-        "tags": ["auth", "cella"],
-        "summary": "Start connecting a provider or institution",
-        "description": "Ties this browser's next provider or institution sign-in with `kind=connect` to the current user, for ten minutes and once: the callback connects that account to the user that started it. Call it right before sending the browser there.",
-        "x-guard": ["userGuard", "stepUpGuard"],
-        "x-rate-limiter": ["pointsLimiter"],
-        "responses": {
-          "204": {
-            "description": "Connect started",
-            "headers": {
-              "Set-Cookie": {
-                "schema": {
-                  "type": "string",
-                  "maxLength": 255
-                },
-                "required": true
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/auth/github": {
-      "get": {
-        "security": [],
-        "operationId": "startGithubOAuth",
-        "tags": ["auth", "cella"],
-        "summary": "Authenticate with GitHub",
-        "description": "Starts OAuth authentication with GitHub. Can be used for account connection, email verification, invitation process, defaults to authentication.",
-        "x-enabled-by": {
-          "authMethod": "oauth",
-          "provider": "github"
-        },
-        "x-guard": ["publicGuard"],
-        "x-rate-limiter": ["readLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "enum": ["auth", "connect", "invite", "verify"],
-              "default": "auth"
-            },
-            "required": false,
-            "name": "kind",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 2048
-            },
-            "required": false,
-            "name": "redirectPath",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "302": {
-            "description": "Redirect to GitHub",
-            "headers": {
-              "Location": {
-                "schema": {
-                  "type": "string"
-                },
-                "required": true
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/auth/google": {
-      "get": {
-        "security": [],
-        "operationId": "startGoogleOAuth",
-        "tags": ["auth", "cella"],
-        "summary": "Authenticate with Google",
-        "description": "Starts OAuth authentication with Google. Can be used for account connection, email verification, invitation process, defaults to authentication.",
-        "x-enabled-by": {
-          "authMethod": "oauth",
-          "provider": "google"
-        },
-        "x-guard": ["publicGuard"],
-        "x-rate-limiter": ["readLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "enum": ["auth", "connect", "invite", "verify"],
-              "default": "auth"
-            },
-            "required": false,
-            "name": "kind",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 2048
-            },
-            "required": false,
-            "name": "redirectPath",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "302": {
-            "description": "Redirect to Google",
-            "headers": {
-              "Location": {
-                "schema": {
-                  "type": "string"
-                },
-                "required": true
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/auth/microsoft": {
-      "get": {
-        "security": [],
-        "operationId": "startMicrosoftOAuth",
-        "tags": ["auth", "cella"],
-        "summary": "Authenticate with Microsoft",
-        "description": "Starts OAuth authentication with Microsoft. Can be used for account connection, email verification, invitation process, defaults to authentication.",
-        "x-enabled-by": {
-          "authMethod": "oauth",
-          "provider": "microsoft"
-        },
-        "x-guard": ["publicGuard"],
-        "x-rate-limiter": ["readLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "enum": ["auth", "connect", "invite", "verify"],
-              "default": "auth"
-            },
-            "required": false,
-            "name": "kind",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 2048
-            },
-            "required": false,
-            "name": "redirectPath",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "302": {
-            "description": "Redirect to Microsoft",
-            "headers": {
-              "Location": {
-                "schema": {
-                  "type": "string"
-                },
-                "required": true
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/auth/github/callback": {
-      "get": {
-        "security": [],
-        "operationId": "githubCallback",
-        "tags": ["auth", "cella"],
-        "summary": "Callback for GitHub",
-        "description": "Handles GitHub OAuth callback, retrieves user identity, and establishes a session or links account.",
-        "x-enabled-by": {
-          "authMethod": "oauth",
-          "provider": "github"
-        },
-        "x-guard": ["publicGuard"],
-        "x-rate-limiter": ["tokenLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 2048
-            },
-            "required": false,
-            "name": "code",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 255
-            },
-            "required": true,
-            "name": "state",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 2048
-            },
-            "required": false,
-            "name": "iss",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 255
-            },
-            "required": false,
-            "name": "error",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 2048
-            },
-            "required": false,
-            "name": "error_description",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 2048
-            },
-            "required": false,
-            "name": "error_uri",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "302": {
-            "description": "Redirect to frontend",
-            "headers": {
-              "Location": {
-                "schema": {
-                  "type": "string"
-                },
-                "required": true
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "409": {
-            "$ref": "#/components/responses/ConflictError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/auth/google/callback": {
-      "get": {
-        "security": [],
-        "operationId": "googleCallback",
-        "tags": ["auth", "cella"],
-        "summary": "Callback for Google",
-        "description": "Handles Google OAuth callback, retrieves user identity, and establishes a session or links account.",
-        "x-enabled-by": {
-          "authMethod": "oauth",
-          "provider": "google"
-        },
-        "x-guard": ["publicGuard"],
-        "x-rate-limiter": ["tokenLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 2048
-            },
-            "required": false,
-            "name": "code",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 255
-            },
-            "required": true,
-            "name": "state",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 2048
-            },
-            "required": false,
-            "name": "iss",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 255
-            },
-            "required": false,
-            "name": "error",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 2048
-            },
-            "required": false,
-            "name": "error_description",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 2048
-            },
-            "required": false,
-            "name": "error_uri",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "302": {
-            "description": "Redirect to frontend",
-            "headers": {
-              "Location": {
-                "schema": {
-                  "type": "string"
-                },
-                "required": true
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "409": {
-            "$ref": "#/components/responses/ConflictError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/auth/microsoft/callback": {
-      "get": {
-        "security": [],
-        "operationId": "microsoftCallback",
-        "tags": ["auth", "cella"],
-        "summary": "Callback for Microsoft",
-        "description": "Handles Microsoft OAuth callback, retrieves user identity, and establishes a session or links account.",
-        "x-enabled-by": {
-          "authMethod": "oauth",
-          "provider": "microsoft"
-        },
-        "x-guard": ["publicGuard"],
-        "x-rate-limiter": ["tokenLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 2048
-            },
-            "required": false,
-            "name": "code",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 255
-            },
-            "required": true,
-            "name": "state",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 2048
-            },
-            "required": false,
-            "name": "iss",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 255
-            },
-            "required": false,
-            "name": "error",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 2048
-            },
-            "required": false,
-            "name": "error_description",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 2048
-            },
-            "required": false,
-            "name": "error_uri",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "302": {
-            "description": "Redirect to frontend",
-            "headers": {
-              "Location": {
-                "schema": {
-                  "type": "string"
-                },
-                "required": true
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "409": {
-            "$ref": "#/components/responses/ConflictError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
     "/auth/sso/connections/{connectionId}": {
       "get": {
         "security": [],
@@ -9690,6 +9121,50 @@
         }
       }
     },
+    "/auth/start-oauth-connect": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "startOAuthConnect",
+        "tags": ["auth", "cella"],
+        "summary": "Start connecting an institution account",
+        "description": "Ties this browser's next institution sign-in with `kind=connect` to the current user, for ten minutes and once: the callback connects that account to the user that started it. Call it right before sending the browser there.",
+        "x-enabled-by": {
+          "authMethod": "sso"
+        },
+        "x-guard": ["userGuard", "stepUpGuard"],
+        "x-rate-limiter": ["pointsLimiter"],
+        "responses": {
+          "204": {
+            "description": "Connect started",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "required": true
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
     "/auth/sso/connections/{connectionId}/start": {
       "get": {
         "security": [],
@@ -9715,7 +9190,7 @@
           {
             "schema": {
               "type": "string",
-              "enum": ["auth", "connect", "invite", "verify"],
+              "enum": ["auth", "connect"],
               "default": "auth"
             },
             "required": false,
@@ -9788,7 +9263,7 @@
           {
             "schema": {
               "type": "string",
-              "enum": ["auth", "connect", "invite", "verify"],
+              "enum": ["auth", "connect"],
               "default": "auth"
             },
             "required": false,
@@ -22725,9 +22200,9 @@
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "enum": ["github", "google", "microsoft", "passkey", "totp", "email", "magic", "anonymous", "lti", "surfconext"]
+                      "enum": ["passkey", "totp", "email", "magic", "anonymous", "lti", "surfconext"]
                     },
-                    "maxItems": 10
+                    "maxItems": 7
                   },
                   "expiresAt": {
                     "type": ["string", "null"],
@@ -22908,9 +22383,9 @@
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "enum": ["github", "google", "microsoft", "passkey", "totp", "email", "magic", "anonymous", "lti", "surfconext"]
+                      "enum": ["passkey", "totp", "email", "magic", "anonymous", "lti", "surfconext"]
                     },
-                    "maxItems": 10
+                    "maxItems": 7
                   },
                   "expiresAt": {
                     "type": ["string", "null"],

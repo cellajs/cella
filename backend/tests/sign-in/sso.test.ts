@@ -185,7 +185,7 @@ describe('SSO sign-in through an institution', async () => {
     expect(payload.nonce).toBeTruthy();
   });
 
-  it('refuses before the redirect: a connection that is not active, an unknown one, and a flow SSO does not run', async () => {
+  it('refuses before the redirect: a connection that is not active, and an unknown one', async () => {
     const pending = await seedConnection({ status: 'pending' });
     await expectRefusal(await start(pending.connection.id), 403, 'sso_not_active', 'pending');
 
@@ -193,9 +193,6 @@ describe('SSO sign-in through an institution', async () => {
     await expectRefusal(await start(disabled.connection.id), 403, 'sso_not_active', 'disabled');
 
     await expectRefusal(await start(generateId()), 404, 'not_found', 'unknown');
-
-    const active = await seedConnection();
-    await expectRefusal(await start(active.connection.id, { kind: 'invite' }), 400, 'invalid_request', 'invite flow');
   });
 
   it('a first sign-in creates the account, its verified identity and its membership, with the address proven by the institution', async () => {

@@ -28,12 +28,11 @@ export type TokenPolicy =
 /**
  * A new token kind also needs a `replacedTokensWhere` entry, and a link kind a handler in `open-link-token.ts`.
  * - `invitation`: its single-use window outlasts a magic-link sign-in plus a second-factor challenge.
- * - `invitation`, `oauth-verification` and `oauth-connect` are Lax: an OAuth provider's callback reads them.
+ * - `invitation` and `oauth-connect` are Lax: the navigation back from a federation carries them.
  */
 export const tokenPolicies = {
   invitation: { carrier: 'link', ttl: new TimeSpan(7, 'd'), singleUseWindow: new TimeSpan(30, 'm'), sameSite: 'lax' },
   magic: { carrier: 'link', ttl: new TimeSpan(15, 'm'), singleUseWindow: new TimeSpan(5, 'm'), sameSite: 'strict' },
-  'oauth-verification': { carrier: 'link', ttl: new TimeSpan(2, 'h'), singleUseWindow: new TimeSpan(5, 'm'), sameSite: 'lax' },
   'mfa-challenge': { carrier: 'cookie', ttl: new TimeSpan(10, 'm'), sameSite: 'strict' },
   'oauth-connect': { carrier: 'cookie', ttl: new TimeSpan(10, 'm'), sameSite: 'lax' },
   'step-up': { carrier: 'code', ttl: new TimeSpan(10, 'm') },

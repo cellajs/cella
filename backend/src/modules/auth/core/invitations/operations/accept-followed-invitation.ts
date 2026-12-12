@@ -31,7 +31,6 @@ export const findFollowedInvitation = async (ctx: RequestContext): Promise<Follo
 export type JoinedChannel = Pick<NotificationLinkSearch, 'tenantId' | 'organizationId' | 'channelId' | 'channelType'>;
 
 interface AcceptFollowedInvitationOpts {
-  /** Proven by a magic link or a verification email, or by the provider together with the invitation link. */
   provenEmail: string;
   followed: FollowedInvitation | null;
 }

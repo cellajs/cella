@@ -88,7 +88,6 @@ export type {
   ActivityVerb,
   AncestorChannelType,
   ChannelEntityType,
-  EnabledOAuthProvider,
   EntityActionType,
   EntityIdColumnKey,
   EntityIdColumns,

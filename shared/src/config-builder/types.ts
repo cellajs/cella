@@ -11,7 +11,7 @@ export type DeepPartial<T> = T extends object
   : WidenBooleans<T>;
 
 export type ConfigMode = 'development' | 'tunnel' | 'staging' | 'production' | 'test';
-export type BaseAuthMethods = 'passkey' | 'oauth' | 'totp' | 'magic' | 'sso' | 'lti';
+export type BaseAuthMethods = 'passkey' | 'totp' | 'magic' | 'sso' | 'lti';
 
 /** An `sso` identity federation; its key is the sign-in method, provider slug and env prefix `SSO_<KEY>_`. */
 export interface FederationConfig {
@@ -36,9 +36,6 @@ export interface FederationConfig {
   /** `acr` values that assert MFA, which start a sign-in stepped up; none when unset. */
   mfaAcr?: readonly string[];
 }
-/** OAuth providers the template supports; `enabledOAuthProviders` picks from them. */
-export const oauthProviders = ['github', 'google', 'microsoft'] as const;
-export type BaseOAuthProviders = (typeof oauthProviders)[number];
 
 /** app-config derives the optional fields from the slug. */
 export interface S3ConfigInput {
@@ -459,7 +456,6 @@ export interface RequiredConfig<T extends ConfigStringArrays = ConfigStringArray
   matrix?: MatrixConfig;
 
   enabledAuthMethods: readonly BaseAuthMethods[];
-  enabledOAuthProviders: readonly BaseOAuthProviders[];
   ltiFrameAncestors: string[];
   /** Asks LTI platforms for each person's email beside their name. */
   ltiAsksEmail?: true;

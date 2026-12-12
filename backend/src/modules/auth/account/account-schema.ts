@@ -6,7 +6,6 @@ import { mockMeAuthResponse } from '#/modules/auth/auth-mocks';
 import { federationRefSchema } from '#/modules/auth/core/federations/federations-schema';
 import { sessionBaseSchema } from '#/modules/auth/core/sessions/sessions-schema';
 import { passkeySchema } from '#/modules/auth/flows/passkeys/passkeys-schema';
-import { enabledOAuthProvidersSchema } from '#/modules/user/user-schema';
 import { userIdParamSchema, validIdSchema } from '#/schemas';
 
 const sessionSchema = sessionBaseSchema.extend({
@@ -16,7 +15,7 @@ const sessionSchema = sessionBaseSchema.extend({
 
 const methodDatesShape = { createdAt: z.string(), lastUsedAt: z.union([z.string(), z.null()]) };
 
-/** An external identity the account holds; `email` is the address its provider asserted last. */
+/** An external identity the account holds; `email` is the address its federation asserted last. */
 const identityShape = { id: z.string(), email: z.union([z.string(), z.null()]), ...methodDatesShape };
 
 /** An active SSO connection of a tenant the user belongs to, or of an identity the user holds. */
@@ -29,7 +28,6 @@ const institutionAccountSchema = z.object({
 
 export const meAuthSchema = z
   .object({
-    oauthIdentities: z.array(z.object({ provider: enabledOAuthProvidersSchema, ...identityShape })),
     institutions: z.array(institutionAccountSchema),
     secondaryEmails: z
       .array(z.object({ id: z.string(), email: z.string(), provenAt: z.string() }))
@@ -42,7 +40,7 @@ export const meAuthSchema = z
   })
   .openapi('MeAuth', {
     description:
-      'How the signed-in user signs in: connected OAuth identities, the institutions of their organizations (connected or not), proven addresses besides the primary, passkeys, TOTP, and their live sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.',
+      'How the signed-in user signs in: the institutions of their organizations (connected or not), proven addresses besides the primary, passkeys, TOTP, and their live sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.',
     example: mockMeAuthResponse(),
     'x-tags': schemaTags('data', 'auth', 'cella'),
   });
@@ -66,6 +64,6 @@ export const factorRemovedSchema = z.object({
 
 /** What an administrator's removal of a user's connected accounts did. */
 export const identitiesRemovedSchema = z.object({
-  identities: z.number().describe('Provider and institution accounts disconnected'),
+  identities: z.number().describe('Institution accounts disconnected'),
   emails: z.number().describe('Addresses besides the primary removed'),
 });

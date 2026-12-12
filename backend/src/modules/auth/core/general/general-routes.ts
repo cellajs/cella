@@ -58,7 +58,7 @@ export const authGeneralRoutes = createXRoutes(['auth', 'cella'], {
     middleware: requireNoBot,
     summary: 'Open a link token',
     description:
-      'Opens an emailed link of a link-carried token kind and redirects to the app. A magic link signs in once, in the browser that asked for it. An invitation or a provider address verification is held in this browser for its confirm page, which redeems it (`redeemLinkToken`), so an email scanner that fetches the link uses up nothing; one this browser redeemed before goes on at once.',
+      'Opens an emailed link of a link-carried token kind and redirects to the app. A magic link signs in once, in the browser that asked for it. An invitation is held in this browser for its confirm page, which redeems it (`redeemLinkToken`), so an email scanner that fetches the link uses up nothing; one this browser redeemed before goes on at once.',
     request: { params: z.object({ kind: z.enum(linkTokenKinds), token: z.string().max(maxLength.field) }) },
     responses: { 302: { description: 'Redirect to the app', headers: locationSchema }, ...errors(401, 403, 404, 409) },
   }),
@@ -70,13 +70,10 @@ export const authGeneralRoutes = createXRoutes(['auth', 'cella'], {
     middleware: requireNoBot,
     summary: 'Redeem held link',
     description:
-      'Redeems the invitation or address verification link this browser holds, confirmed on the page opening it led to, and hands the browser a single-use token session in a cookie. Answers where the browser goes next, which the page navigates to: the app for an invitation, the provider for a verification.',
+      'Redeems the invitation link this browser holds, confirmed on the page opening it led to, and hands the browser a single-use token session in a cookie. Answers where the browser goes next, which the page navigates to.',
     request: { params: z.object({ kind: z.enum(heldLinkKinds) }) },
     responses: {
-      200: json(
-        'Link redeemed\n\nWhere the browser goes next: the app with the token session, or the provider for a verification.',
-        z.object({ redirectUrl: z.string() }),
-      ),
+      200: json('Link redeemed\n\nWhere the browser goes next: the app with the token session.', z.object({ redirectUrl: z.string() })),
       ...errors(401, 409),
     },
   }),

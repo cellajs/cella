@@ -8,7 +8,6 @@ export { memberAddedEmail } from './templates/member-added';
 export { memberInviteEmail } from './templates/member-invite';
 export { memberInviteWithTokenEmail } from './templates/member-invite-with-token';
 export { newsletterEmail } from './templates/newsletter';
-export { oauthVerificationEmail } from './templates/oauth-verification';
 export { requestResponseEmail } from './templates/request-was-sent';
 export { requestReceivedEmail } from './templates/request-was-sent-admin';
 export { ssoRequiredEmail } from './templates/sso-required';

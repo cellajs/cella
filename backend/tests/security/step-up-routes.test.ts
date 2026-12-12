@@ -53,7 +53,7 @@ import {
   type TestSession,
 } from './session-helpers';
 
-setTestConfig({ enabledAuthMethods: ['passkey', 'totp', 'oauth', 'magic'], enabledOAuthProviders: ['github'] });
+setTestConfig({ enabledAuthMethods: ['passkey', 'totp', 'magic', 'sso'] });
 
 afterEach(async () => await clearSecurityTestData());
 
@@ -184,7 +184,7 @@ describe('account-security routes need a step-up', async () => {
     expect(await mfaOf()).toBe(true);
   });
 
-  it('must not connect a provider via a stale session', async () => {
+  it('must not connect an institution account via a stale session', async () => {
     const user = await createTestUser('connect@security-test.com');
     const session = await insertStaleSession(user);
     const pins = () => db.select().from(tokensTable).where(eq(tokensTable.kind, 'oauth-connect'));

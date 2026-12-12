@@ -4,12 +4,12 @@ import { nanoid } from 'nanoid';
 import { appConfig } from 'shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { HeldLinkKind } from '#/modules/auth/core/tokens/token-policies';
-import { cookieChange, createTestOrganization, createTestUser, insertTestToken, linkIdentity, openHeldLink, tokenRow } from '../helpers';
+import { cookieChange, createTestOrganization, createTestUser, openHeldLink, tokenRow } from '../helpers';
 import { createInvitation } from '../invitations/helpers';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData } from './helpers';
 
-setTestConfig({ enabledAuthMethods: ['magic', 'oauth'], enabledOAuthProviders: ['github'] });
+setTestConfig({ enabledAuthMethods: ['magic'] });
 
 afterEach(async () => await clearSecurityTestData());
 
@@ -20,7 +20,7 @@ const scannerHeaders = {
 };
 
 /** A scanner's GET or HEAD of a held link redeems nothing: only the confirm page's POST redeems it. */
-describe('invitation and verification links fetched by a scanner', () => {
+describe('invitation links fetched by a scanner', () => {
   const address = (label: string) => `${label}-${nanoid(6)}@security-test.com`.toLowerCase();
 
   const scan = async (type: HeldLinkKind, rawToken: string) => {
@@ -46,20 +46,5 @@ describe('invitation and verification links fetched by a scanner', () => {
     expect(opened.response.status).toBe(200);
     expect(opened.redirectUrl).toBe(`${appConfig.frontendUrl}/auth/authenticate?tokenId=${token.id}`);
     expect(cookieChange(opened.response, 'invitation')).toBe('set');
-  });
-
-  it('must not let a scanner use up an address verification link', async () => {
-    const user = await createTestUser(address('connecting'));
-    const identity = await linkIdentity(user, { provenAt: null });
-    const { raw, row } = await insertTestToken('oauth-verification', user, { identityId: identity.id, expiresInMs: 2 * 60 * 60 * 1000 });
-
-    await scan('oauth-verification', raw);
-    expect((await tokenRow(row.id)).redeemedAt).toBeNull();
-
-    // Positive control: the owner's confirmation redeems the link and goes on to the provider.
-    const opened = await openHeldLink('oauth-verification', raw);
-    expect(opened.response.status).toBe(200);
-    expect(new URL(opened.redirectUrl ?? '').pathname).toBe(new URL(`${appConfig.apiAuthUrl}/github`).pathname);
-    expect(cookieChange(opened.response, 'oauth-verification')).toBe('set');
   });
 });

@@ -2,8 +2,8 @@
 
 import { z } from '@hono/zod-openapi';
 import { createXRoutes, errors, json, xRoute } from '#/core/x-routes';
-import { publicGuard } from '#/middlewares/guard';
-import { spamLimiter, tokenLimiter } from '#/middlewares/rate-limiter/limiters';
+import { publicGuard, stepUpGuard, userGuard } from '#/middlewares/guard';
+import { singlePointsLimiter, spamLimiter, tokenLimiter } from '#/middlewares/rate-limiter/limiters';
 import { requireNoBot } from '#/middlewares/require-no-bot';
 import {
   oauthCallbackQuerySchema,
@@ -12,7 +12,7 @@ import {
   ssoEntrySchema,
   ssoFederationParamSchema,
 } from '#/modules/auth/flows/sso/sso-schema';
-import { locationSchema } from '#/schemas';
+import { cookieSchema, locationSchema } from '#/schemas';
 
 export const authSsoRoutes = createXRoutes(['auth', 'cella'], {
   getSsoEntry: xRoute({
@@ -25,6 +25,17 @@ export const authSsoRoutes = createXRoutes(['auth', 'cella'], {
       "What the entry page of an institution's sign-in shows: the organization, the institution and whether sign-in is active. Public by the connection id, the link an institution shares with its members.",
     request: { params: ssoConnectionParamSchema },
     responses: { 200: json('SSO entry', ssoEntrySchema), ...errors(404) },
+  }),
+  startOAuthConnect: xRoute({
+    method: 'post',
+    path: '/start-oauth-connect',
+    xEnabledBy: { authMethod: 'sso' },
+    xGuard: [userGuard, stepUpGuard],
+    xRateLimiter: [singlePointsLimiter],
+    summary: 'Start connecting an institution account',
+    description:
+      "Ties this browser's next institution sign-in with `kind=connect` to the current user, for ten minutes and once: the callback connects that account to the user that started it. Call it right before sending the browser there.",
+    responses: { 204: { description: 'Connect started', headers: z.object({ 'Set-Cookie': cookieSchema }) } },
   }),
   startSso: xRoute({
     method: 'get',

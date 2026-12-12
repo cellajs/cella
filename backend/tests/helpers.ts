@@ -427,14 +427,15 @@ export async function openHeldLink(kind: HeldLinkKind, token: string, browser = 
   return { ...redeemed, redirectUrl: (redeemed.data as { redirectUrl?: string } | undefined)?.redirectUrl ?? null };
 }
 
-/** Links an external identity to a user; by default a verified GitHub identity asserting the user's own address. */
+/** Links an external identity to a user; by default a proven institution identity asserting the user's own address. */
 export async function linkIdentity(user: { id: string; email: string }, overrides: Partial<InsertIdentityModel> = {}) {
   const [identity] = await db
     .insert(identitiesTable)
     .values({
       userId: user.id,
-      provider: 'github',
-      subject: 'github-user-id',
+      kind: 'sso',
+      provider: 'surfconext',
+      subject: 'institution-user-id',
       email: user.email,
       provenAt: mockPastIsoDate(),
       createdAt: mockPastIsoDate(),

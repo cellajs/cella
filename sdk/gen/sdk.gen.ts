@@ -217,10 +217,6 @@ import type {
   GetYjsTokenData,
   GetYjsTokenErrors,
   GetYjsTokenResponses,
-  GithubCallbackData,
-  GithubCallbackErrors,
-  GoogleCallbackData,
-  GoogleCallbackErrors,
   ImportLinkImageData,
   ImportLinkImageErrors,
   ImportLinkImageResponses,
@@ -320,8 +316,6 @@ import type {
   MarkSeenData,
   MarkSeenErrors,
   MarkSeenResponses,
-  MicrosoftCallbackData,
-  MicrosoftCallbackErrors,
   NotifyBundleData,
   NotifyBundleErrors,
   NotifyBundleResponses,
@@ -439,18 +433,12 @@ import type {
   StartBundleVolumeData,
   StartBundleVolumeErrors,
   StartBundleVolumeResponses,
-  StartGithubOAuthData,
-  StartGithubOAuthErrors,
-  StartGoogleOAuthData,
-  StartGoogleOAuthErrors,
   StartLtiLaunchData,
   StartLtiLaunchErrors,
   StartLtiLaunchResponses,
   StartLtiToolRegistrationData,
   StartLtiToolRegistrationErrors,
   StartLtiToolRegistrationResponses,
-  StartMicrosoftOAuthData,
-  StartMicrosoftOAuthErrors,
   StartOAuthConnectData,
   StartOAuthConnectErrors,
   StartOAuthConnectResponses,
@@ -1071,7 +1059,7 @@ export const getMfaChallenge = <ThrowOnError extends boolean = true>(
 /**
  * Open a link token
  *
- * Opens an emailed link of a link-carried token kind and redirects to the app. A magic link signs in once, in the browser that asked for it. An invitation or a provider address verification is held in this browser for its confirm page, which redeems it (`redeemLinkToken`), so an email scanner that fetches the link uses up nothing; one this browser redeemed before goes on at once.
+ * Opens an emailed link of a link-carried token kind and redirects to the app. A magic link signs in once, in the browser that asked for it. An invitation is held in this browser for its confirm page, which redeems it (`redeemLinkToken`), so an email scanner that fetches the link uses up nothing; one this browser redeemed before goes on at once.
  *
  * **GET /auth/invoke-token/{kind}/{token}** ·· [openLinkToken](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/invoke-token/{kind}/{token}) ·· _auth · cella_
  *
@@ -1092,7 +1080,7 @@ export const openLinkToken = <ThrowOnError extends boolean = true>(
 /**
  * Redeem held link
  *
- * Redeems the invitation or address verification link this browser holds, confirmed on the page opening it led to, and hands the browser a single-use token session in a cookie. Answers where the browser goes next, which the page navigates to: the app for an invitation, the provider for a verification.
+ * Redeems the invitation link this browser holds, confirmed on the page opening it led to, and hands the browser a single-use token session in a cookie. Answers where the browser goes next, which the page navigates to.
  *
  * **POST /auth/invoke-token/{kind}** ·· [redeemLinkToken](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/invoke-token/{kind}) ·· _auth · cella_
  *
@@ -1220,7 +1208,7 @@ export const signOut = <ThrowOnError extends boolean = true>(
 /**
  * Get auth data
  *
- * Returns authentication related data of current user, including sessions, passkeys, TOTP and the enabled sign-in providers.
+ * Returns authentication related data of current user, including sessions, passkeys, TOTP and the institutions the user can connect.
  *
  * **GET /auth/me** ·· [getMyAuth](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/me) ·· _auth · cella_
  *
@@ -1331,9 +1319,9 @@ export const removeUserFactor = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Disconnect a provider or institution account
+ * Disconnect an institution account
  *
- * Disconnects a provider or institution account from the current user: it no longer signs in to the account. Every other session of the user ends, and the user is emailed. An id the user does not hold answers 204 too.
+ * Disconnects an institution account from the current user: it no longer signs in to the account. Every other session of the user ends, and the user is emailed. An id the user does not hold answers 204 too.
  *
  * **DELETE /auth/identities/{identityId}** ·· [removeMyIdentity](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/identities/{identityId}) ·· _auth · cella_
  *
@@ -1375,7 +1363,7 @@ export const removeMyEmail = <ThrowOnError extends boolean = true>(
 /**
  * Remove a user's connected accounts
  *
- * Disconnects every provider and institution account of the user and removes every address besides their primary, for an account someone else got into: either may be theirs. Every session of the user ends as well, and the person is emailed. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.
+ * Disconnects every institution account of the user and removes every address besides their primary, for an account someone else got into: either may be theirs. Every session of the user ends as well, and the person is emailed. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.
  *
  * **DELETE /auth/users/{userId}/identities** ·· [removeUserIdentities](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/users/{userId}/identities) ·· _auth · cella_
  *
@@ -1647,164 +1635,6 @@ export const signInWithPasskey = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Start connecting a provider or institution
- *
- * Ties this browser's next provider or institution sign-in with `kind=connect` to the current user, for ten minutes and once: the callback connects that account to the user that started it. Call it right before sending the browser there.
- *
- * **POST /auth/start-oauth-connect** ·· [startOAuthConnect](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/start-oauth-connect) ·· _auth · cella_
- *
- * @param {startOAuthConnectData} options
- * @returns Possible status codes: 204, 400, 401, 403, 429
- */
-export const startOAuthConnect = <ThrowOnError extends boolean = true>(
-  options?: Options<StartOAuthConnectData, ThrowOnError>,
-): RequestResult<StartOAuthConnectResponses, StartOAuthConnectErrors, ThrowOnError, 'data'> =>
-  (options?.client ?? client).post<StartOAuthConnectResponses, StartOAuthConnectErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zStartOAuthConnectResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/auth/start-oauth-connect',
-    ...options,
-  });
-
-/**
- * Authenticate with GitHub
- *
- * Starts OAuth authentication with GitHub. Can be used for account connection, email verification, invitation process, defaults to authentication.
- *
- * **GET /auth/github** ·· [startGithubOAuth](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/github) ·· _auth · cella_
- *
- * @param {startGithubOAuthData} options
- * @param {enum=} options.query.kind - `enum` (optional)
- * @param {string=} options.query.redirectPath - `string` (optional)
- * @returns Possible status codes: 302, 400, 401, 429
- */
-export const startGithubOAuth = <ThrowOnError extends boolean = true>(
-  options?: Options<StartGithubOAuthData, ThrowOnError>,
-): RequestResult<unknown, StartGithubOAuthErrors, ThrowOnError, 'data'> =>
-  (options?.client ?? client).get<unknown, StartGithubOAuthErrors, ThrowOnError, 'data'>({
-    responseStyle: 'data',
-    url: '/auth/github',
-    ...options,
-  });
-
-/**
- * Authenticate with Google
- *
- * Starts OAuth authentication with Google. Can be used for account connection, email verification, invitation process, defaults to authentication.
- *
- * **GET /auth/google** ·· [startGoogleOAuth](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/google) ·· _auth · cella_
- *
- * @param {startGoogleOAuthData} options
- * @param {enum=} options.query.kind - `enum` (optional)
- * @param {string=} options.query.redirectPath - `string` (optional)
- * @returns Possible status codes: 302, 400, 401, 429
- */
-export const startGoogleOAuth = <ThrowOnError extends boolean = true>(
-  options?: Options<StartGoogleOAuthData, ThrowOnError>,
-): RequestResult<unknown, StartGoogleOAuthErrors, ThrowOnError, 'data'> =>
-  (options?.client ?? client).get<unknown, StartGoogleOAuthErrors, ThrowOnError, 'data'>({
-    responseStyle: 'data',
-    url: '/auth/google',
-    ...options,
-  });
-
-/**
- * Authenticate with Microsoft
- *
- * Starts OAuth authentication with Microsoft. Can be used for account connection, email verification, invitation process, defaults to authentication.
- *
- * **GET /auth/microsoft** ·· [startMicrosoftOAuth](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/microsoft) ·· _auth · cella_
- *
- * @param {startMicrosoftOAuthData} options
- * @param {enum=} options.query.kind - `enum` (optional)
- * @param {string=} options.query.redirectPath - `string` (optional)
- * @returns Possible status codes: 302, 400, 401, 429
- */
-export const startMicrosoftOAuth = <ThrowOnError extends boolean = true>(
-  options?: Options<StartMicrosoftOAuthData, ThrowOnError>,
-): RequestResult<unknown, StartMicrosoftOAuthErrors, ThrowOnError, 'data'> =>
-  (options?.client ?? client).get<unknown, StartMicrosoftOAuthErrors, ThrowOnError, 'data'>({
-    responseStyle: 'data',
-    url: '/auth/microsoft',
-    ...options,
-  });
-
-/**
- * Callback for GitHub
- *
- * Handles GitHub OAuth callback, retrieves user identity, and establishes a session or links account.
- *
- * **GET /auth/github/callback** ·· [githubCallback](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/github/callback) ·· _auth · cella_
- *
- * @param {githubCallbackData} options
- * @param {string=} options.query.code - `string` (optional)
- * @param {string} options.query.state - `string`
- * @param {string=} options.query.iss - `string` (optional)
- * @param {string=} options.query.error - `string` (optional)
- * @param {string=} options.query.error_description - `string` (optional)
- * @param {string=} options.query.error_uri - `string` (optional)
- * @returns Possible status codes: 302, 400, 401, 403, 404, 409, 429
- */
-export const githubCallback = <ThrowOnError extends boolean = true>(
-  options: Options<GithubCallbackData, ThrowOnError>,
-): RequestResult<unknown, GithubCallbackErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).get<unknown, GithubCallbackErrors, ThrowOnError, 'data'>({
-    responseStyle: 'data',
-    url: '/auth/github/callback',
-    ...options,
-  });
-
-/**
- * Callback for Google
- *
- * Handles Google OAuth callback, retrieves user identity, and establishes a session or links account.
- *
- * **GET /auth/google/callback** ·· [googleCallback](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/google/callback) ·· _auth · cella_
- *
- * @param {googleCallbackData} options
- * @param {string=} options.query.code - `string` (optional)
- * @param {string} options.query.state - `string`
- * @param {string=} options.query.iss - `string` (optional)
- * @param {string=} options.query.error - `string` (optional)
- * @param {string=} options.query.error_description - `string` (optional)
- * @param {string=} options.query.error_uri - `string` (optional)
- * @returns Possible status codes: 302, 400, 401, 403, 404, 409, 429
- */
-export const googleCallback = <ThrowOnError extends boolean = true>(
-  options: Options<GoogleCallbackData, ThrowOnError>,
-): RequestResult<unknown, GoogleCallbackErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).get<unknown, GoogleCallbackErrors, ThrowOnError, 'data'>({
-    responseStyle: 'data',
-    url: '/auth/google/callback',
-    ...options,
-  });
-
-/**
- * Callback for Microsoft
- *
- * Handles Microsoft OAuth callback, retrieves user identity, and establishes a session or links account.
- *
- * **GET /auth/microsoft/callback** ·· [microsoftCallback](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/microsoft/callback) ·· _auth · cella_
- *
- * @param {microsoftCallbackData} options
- * @param {string=} options.query.code - `string` (optional)
- * @param {string} options.query.state - `string`
- * @param {string=} options.query.iss - `string` (optional)
- * @param {string=} options.query.error - `string` (optional)
- * @param {string=} options.query.error_description - `string` (optional)
- * @param {string=} options.query.error_uri - `string` (optional)
- * @returns Possible status codes: 302, 400, 401, 403, 404, 409, 429
- */
-export const microsoftCallback = <ThrowOnError extends boolean = true>(
-  options: Options<MicrosoftCallbackData, ThrowOnError>,
-): RequestResult<unknown, MicrosoftCallbackErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).get<unknown, MicrosoftCallbackErrors, ThrowOnError, 'data'>({
-    responseStyle: 'data',
-    url: '/auth/microsoft/callback',
-    ...options,
-  });
-
-/**
  * Get an SSO entry
  *
  * What the entry page of an institution's sign-in shows: the organization, the institution and whether sign-in is active. Public by the connection id, the link an institution shares with its members.
@@ -1822,6 +1652,26 @@ export const getSsoEntry = <ThrowOnError extends boolean = true>(
     responseValidator: async (data) => await zGetSsoEntryResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/auth/sso/connections/{connectionId}',
+    ...options,
+  });
+
+/**
+ * Start connecting an institution account
+ *
+ * Ties this browser's next institution sign-in with `kind=connect` to the current user, for ten minutes and once: the callback connects that account to the user that started it. Call it right before sending the browser there.
+ *
+ * **POST /auth/start-oauth-connect** ·· [startOAuthConnect](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/start-oauth-connect) ·· _auth · cella_
+ *
+ * @param {startOAuthConnectData} options
+ * @returns Possible status codes: 204, 400, 401, 403, 429
+ */
+export const startOAuthConnect = <ThrowOnError extends boolean = true>(
+  options?: Options<StartOAuthConnectData, ThrowOnError>,
+): RequestResult<StartOAuthConnectResponses, StartOAuthConnectErrors, ThrowOnError, 'data'> =>
+  (options?.client ?? client).post<StartOAuthConnectResponses, StartOAuthConnectErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zStartOAuthConnectResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/auth/start-oauth-connect',
     ...options,
   });
 

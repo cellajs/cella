@@ -185,18 +185,9 @@ export const zChannelBase = z.object({
 });
 
 /**
- * How the signed-in user signs in: connected OAuth identities, the institutions of their organizations (connected or not), proven addresses besides the primary, passkeys, TOTP, and their live sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.
+ * How the signed-in user signs in: the institutions of their organizations (connected or not), proven addresses besides the primary, passkeys, TOTP, and their live sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.
  */
 export const zMeAuth = z.object({
-  oauthIdentities: z.array(
-    z.object({
-      provider: z.enum(['github']),
-      id: z.string(),
-      email: z.string().nullable(),
-      createdAt: z.string(),
-      lastUsedAt: z.string().nullable(),
-    }),
-  ),
   institutions: z.array(
     z.object({
       connectionId: z.string(),
@@ -237,7 +228,7 @@ export const zMeAuth = z.object({
       deviceType: z.enum(['desktop', 'mobile']),
       deviceOs: z.string().max(255).nullable(),
       browser: z.string().max(255).nullable(),
-      authMethod: z.enum(['github', 'google', 'microsoft', 'passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext']),
+      authMethod: z.enum(['passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext']),
       connectionId: z.uuid().nullable(),
       ipHash: z.string().max(64).nullable(),
       ipSubnetHash: z.string().max(64).nullable(),
@@ -746,7 +737,7 @@ export const zTenant = z.object({
     }),
     allowUnregisteredClients: z.boolean(),
   }),
-  authMethods: z.array(z.enum(['github', 'google', 'microsoft', 'passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext'])),
+  authMethods: z.array(z.enum(['passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext'])),
   createdAt: z.string(),
   createdBy: zActorRef.nullable(),
   updatedAt: z.string().nullable(),
@@ -1169,25 +1160,25 @@ export const zGetMfaChallengeResponse = z.object({
 });
 
 export const zOpenLinkTokenPath = z.object({
-  kind: z.enum(['oauth-verification', 'invitation', 'magic']),
+  kind: z.enum(['invitation', 'magic']),
   token: z.string().max(255),
 });
 
 export const zRedeemLinkTokenPath = z.object({
-  kind: z.enum(['oauth-verification', 'invitation']),
+  kind: z.enum(['invitation']),
 });
 
 /**
  * Link redeemed
  *
- * Where the browser goes next: the app with the token session, or the provider for a verification.
+ * Where the browser goes next: the app with the token session.
  */
 export const zRedeemLinkTokenResponse = z.object({
   redirectUrl: z.string(),
 });
 
 export const zGetRedeemedLinkPath = z.object({
-  kind: z.enum(['oauth-verification', 'invitation', 'magic']),
+  kind: z.enum(['invitation', 'magic']),
   id: z.string().max(50),
 });
 
@@ -1272,7 +1263,7 @@ export const zRevokeMySessionsResponse = z.object({
       deviceType: z.enum(['desktop', 'mobile']),
       deviceOs: z.string().max(255).nullable(),
       browser: z.string().max(255).nullable(),
-      authMethod: z.enum(['github', 'google', 'microsoft', 'passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext']),
+      authMethod: z.enum(['passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext']),
       connectionId: z.uuid().nullable(),
       ipHash: z.string().max(64).nullable(),
       ipSubnetHash: z.string().max(64).nullable(),
@@ -1489,53 +1480,6 @@ export const zSignInWithPasskeyBody = z.object({
  */
 export const zSignInWithPasskeyResponse = z.void();
 
-/**
- * Connect started
- */
-export const zStartOAuthConnectResponse = z.void();
-
-export const zStartGithubOAuthQuery = z.object({
-  kind: z.enum(['auth', 'connect', 'invite', 'verify']).optional().default('auth'),
-  redirectPath: z.string().max(2048).optional(),
-});
-
-export const zStartGoogleOAuthQuery = z.object({
-  kind: z.enum(['auth', 'connect', 'invite', 'verify']).optional().default('auth'),
-  redirectPath: z.string().max(2048).optional(),
-});
-
-export const zStartMicrosoftOAuthQuery = z.object({
-  kind: z.enum(['auth', 'connect', 'invite', 'verify']).optional().default('auth'),
-  redirectPath: z.string().max(2048).optional(),
-});
-
-export const zGithubCallbackQuery = z.object({
-  code: z.string().max(2048).optional(),
-  state: z.string().max(255),
-  iss: z.string().max(2048).optional(),
-  error: z.string().max(255).optional(),
-  error_description: z.string().max(2048).optional(),
-  error_uri: z.string().max(2048).optional(),
-});
-
-export const zGoogleCallbackQuery = z.object({
-  code: z.string().max(2048).optional(),
-  state: z.string().max(255),
-  iss: z.string().max(2048).optional(),
-  error: z.string().max(255).optional(),
-  error_description: z.string().max(2048).optional(),
-  error_uri: z.string().max(2048).optional(),
-});
-
-export const zMicrosoftCallbackQuery = z.object({
-  code: z.string().max(2048).optional(),
-  state: z.string().max(255),
-  iss: z.string().max(2048).optional(),
-  error: z.string().max(255).optional(),
-  error_description: z.string().max(2048).optional(),
-  error_uri: z.string().max(2048).optional(),
-});
-
 export const zGetSsoEntryPath = z.object({
   connectionId: z.string().max(50),
 });
@@ -1563,12 +1507,17 @@ export const zGetSsoEntryResponse = z.object({
     .nullable(),
 });
 
+/**
+ * Connect started
+ */
+export const zStartOAuthConnectResponse = z.void();
+
 export const zStartSsoPath = z.object({
   connectionId: z.string().max(50),
 });
 
 export const zStartSsoQuery = z.object({
-  kind: z.enum(['auth', 'connect', 'invite', 'verify']).optional().default('auth'),
+  kind: z.enum(['auth', 'connect']).optional().default('auth'),
   redirectPath: z.string().max(2048).optional(),
 });
 
@@ -1577,7 +1526,7 @@ export const zStartSsoFederationPath = z.object({
 });
 
 export const zStartSsoFederationQuery = z.object({
-  kind: z.enum(['auth', 'connect', 'invite', 'verify']).optional().default('auth'),
+  kind: z.enum(['auth', 'connect']).optional().default('auth'),
   redirectPath: z.string().max(2048).optional(),
 });
 
@@ -3723,8 +3672,8 @@ export const zCreateTenantResponse = zTenant;
 export const zUpdateTenantBody = z.object({
   status: z.enum(['active', 'suspended', 'deleted']).optional(),
   authMethods: z
-    .array(z.enum(['github', 'google', 'microsoft', 'passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext']))
-    .max(10)
+    .array(z.enum(['passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext']))
+    .max(7)
     .optional(),
   expiresAt: z.iso.datetime().max(64).nullish(),
   restrictions: z

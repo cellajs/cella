@@ -6,9 +6,6 @@ import type { AuthMethod } from '#/modules/auth/core/auth-methods';
 const builtInLabels = {
   passkey: 'Passkey',
   totp: 'Authenticator app',
-  github: 'GitHub',
-  google: 'Google',
-  microsoft: 'Microsoft',
   magic: 'Magic link',
   email: 'Email',
   anonymous: 'Anonymous',

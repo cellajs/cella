@@ -186,12 +186,6 @@ export const insertUsers = async (ctx: DbContext, { users, onConflictDoNothing =
   });
 };
 
-/** The email row of an address, of any account; undefined when no account holds the address. */
-export const findEmail = async (ctx: DbContext, { email }: { email: string }) => {
-  const rows = await ctx.var.db.select().from(emailsTable).where(eq(emailsTable.email, email)).limit(1);
-  return rows.at(0);
-};
-
 export interface EmailProofOpts {
   userId: string;
   email: string;

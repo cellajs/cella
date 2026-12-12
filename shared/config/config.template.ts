@@ -272,7 +272,6 @@ export const config = {
 
   /** No `sso` until the app declares a federation. */
   enabledAuthMethods: ['passkey', 'oauth', 'totp', 'magic'] as readonly BaseAuthMethods[],
-  enabledOAuthProviders: ['github'] as const,
   /**
    * The origins of the LTI platforms whose pages may frame the app's embedded pages (under `/embed/`), per mode while
    * `enabledAuthMethods` names `lti`: the frontend's CSP for those documents lists them in `frame-ancestors`. Empty
@@ -288,7 +287,6 @@ export const config = {
    */
   federations: {} as Record<string, FederationConfig>,
   tokenKinds: [
-    'oauth-verification',
     'invitation',
     'mfa-challenge',
     'magic',

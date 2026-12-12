@@ -1,16 +1,6 @@
 // review status:unreviewed
 
-import {
-  createTotp,
-  generatePasskeyChallenge,
-  generateTotpKey,
-  openLinkToken,
-  signInWithTotp,
-  startGithubOAuth,
-  startGoogleOAuth,
-  startMicrosoftOAuth,
-  toggleMfa,
-} from 'sdk';
+import { createTotp, generatePasskeyChallenge, generateTotpKey, openLinkToken, signInWithTotp, startSsoFederation, toggleMfa } from 'sdk';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { defaultHeaders } from '../fixtures';
 import { authCookie, createMfaToken, createTestSession, createTestUser, createTotpUser, type ErrorResponse, expectRefusal } from '../helpers';
@@ -23,50 +13,9 @@ afterEach(async () => {
   await clearDatabase();
 });
 
-describe('oauth method disabled', async () => {
-  beforeAll(() => {
-    setTestConfig({ enabledAuthMethods: ['passkey', 'totp'], enabledOAuthProviders: [], selfRegistration: true });
-  });
-  const call = await createAppClient();
-
-  it.each([
-    { provider: 'github', fn: startGithubOAuth },
-    { provider: 'google', fn: startGoogleOAuth },
-    { provider: 'microsoft', fn: startMicrosoftOAuth },
-  ])('should reject $provider OAuth initiation', async ({ provider, fn }) => {
-    const { response: res, error } = await call(fn, { query: {}, headers: defaultHeaders });
-    await expectRefusal({ response: res, error }, 400, 'unsupported_oauth');
-    expect((error as ErrorResponse).authMethod).toBe(provider);
-  });
-});
-
-describe('oauth provider configuration', async () => {
-  beforeAll(() => {
-    setTestConfig({ enabledAuthMethods: ['oauth'], enabledOAuthProviders: ['github'], selfRegistration: true });
-  });
-  const call = await createAppClient();
-
-  it('sends the browser to the enabled GitHub provider (positive control)', async () => {
-    const { response: res } = await call(startGithubOAuth, { query: {}, headers: defaultHeaders });
-    expect(res.status).toBe(302);
-    const location = new URL(res.headers.get('location') ?? '');
-    expect(location.origin).toBe('https://github.com');
-    expect(location.searchParams.get('state')).toBeTruthy();
-  });
-
-  it.each([
-    { provider: 'google', fn: startGoogleOAuth },
-    { provider: 'microsoft', fn: startMicrosoftOAuth },
-  ])('should reject disabled $provider provider', async ({ provider, fn }) => {
-    const { response: res, error } = await call(fn, { query: {}, headers: defaultHeaders });
-    await expectRefusal({ response: res, error }, 400, 'unsupported_oauth');
-    expect((error as ErrorResponse).authMethod).toBe(provider);
-  });
-});
-
 describe('passkey method disabled', async () => {
   beforeAll(() => {
-    setTestConfig({ enabledAuthMethods: ['oauth', 'totp'], selfRegistration: true });
+    setTestConfig({ enabledAuthMethods: ['totp'], selfRegistration: true });
   });
   const call = await createAppClient();
 
@@ -83,7 +32,7 @@ describe('passkey method disabled', async () => {
 
 describe('totp method disabled', async () => {
   beforeAll(() => {
-    setTestConfig({ enabledAuthMethods: ['oauth', 'passkey'], selfRegistration: true });
+    setTestConfig({ enabledAuthMethods: ['passkey'], selfRegistration: true });
   });
   const call = await createAppClient();
 
@@ -118,9 +67,9 @@ describe('all methods disabled', async () => {
   });
   const call = await createAppClient();
 
-  it('should reject OAuth attempts', async () => {
-    const { response: res, error } = await call(startGithubOAuth, { query: {}, headers: defaultHeaders });
-    await expectRefusal({ response: res, error }, 400, 'unsupported_oauth');
+  it('should reject an institution sign-in start', async () => {
+    const refused = await call(startSsoFederation, { path: { federation: 'surfconext' }, query: {}, headers: defaultHeaders });
+    await expectRefusal(refused, 400, 'forbidden_auth_method');
   });
 
   it('should reject passkey attempts', async () => {
@@ -131,7 +80,7 @@ describe('all methods disabled', async () => {
 
 describe('passkey method disabled as a second factor', () => {
   beforeAll(() => {
-    setTestConfig({ enabledAuthMethods: ['oauth', 'totp', 'magic'], selfRegistration: true });
+    setTestConfig({ enabledAuthMethods: ['totp', 'magic'], selfRegistration: true });
   });
 
   it('must not verify a second factor with a passkey while passkeys are off', async () => {

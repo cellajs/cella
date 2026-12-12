@@ -34,8 +34,6 @@ export type MenuSection = MenuStructureItem<MenuStructureEntry['entityType'], No
 
 export const menuSections: readonly MenuSection[] = appConfig.menuStructure;
 
-export type EnabledOAuthProvider = (typeof appConfig.enabledOAuthProviders)[number];
-
 export type FederationKey = keyof typeof appConfig.federations & string;
 
 export type UploadTemplateId = (typeof appConfig.uploadTemplateIds)[number];

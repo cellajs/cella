@@ -250,7 +250,7 @@ describe('Magic link authentication', async () => {
   describe('Proven secondary address', () => {
     it('signs in to the account that proved the address, creating no second user', async () => {
       const user = await createTestUser(signUpUser.email);
-      await addProvenEmail({ var: { db } }, { userId: user.id, email: 'work@example.com', via: 'github' });
+      await addProvenEmail({ var: { db } }, { userId: user.id, email: 'work@example.com', via: 'surfconext' });
 
       const { response: res } = await call(sendMagicLink, { body: { email: 'work@example.com' }, headers: defaultHeaders });
 

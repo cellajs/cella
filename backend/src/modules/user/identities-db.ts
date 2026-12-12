@@ -10,8 +10,8 @@ import { connectionsTable } from '#/modules/connections/connections-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { usersTable } from '#/modules/user/user-db';
 
-/** Trust class of an external identity: social OAuth, an institution's SSO federation, or an LTI platform's launch. */
-const identityKinds = ['oauth', 'sso', 'lti'] as const;
+/** Trust class of an external identity: an institution's SSO federation, or an LTI platform's launch. */
+const identityKinds = ['sso', 'lti'] as const;
 export type IdentityKind = (typeof identityKinds)[number];
 
 /** A user's external identities; `email` is a display snapshot, never a key or a lookup. */
@@ -24,16 +24,16 @@ export const identitiesTable = snakeCase.table(
       .notNull()
       .references(() => usersTable.id, { onDelete: 'cascade' })
       .$type<UserId>(),
-    kind: varchar({ enum: identityKinds }).notNull().default('oauth'),
-    /** The OAuth provider slug for `oauth`, a federation key for `sso`, the platform's issuer for `lti`. */
+    kind: varchar({ enum: identityKinds }).notNull(),
+    /** A federation key for `sso`, the platform's issuer for `lti`. */
     provider: varchar({ length: maxLength.field }).notNull(),
     subject: varchar({ length: maxLength.field }).notNull(),
     /** Tenant of an `lti` identity, null otherwise; a platform reaches only the accounts made through its tenant. */
     tenantId: varchar({ length: tenantIdLength }).references(() => tenantsTable.id, { onDelete: 'cascade' }),
     email: varchar({ length: maxLength.field }),
-    /** Null until proven by an inbox click or by a provider whose assertion counts as proof. */
+    /** Null until proven by an inbox click or by an assertion that counts as proof. */
     provenAt: isoTimestamp(),
-    /** The connection an `sso` identity came through or an `lti` one last launched through; null for `oauth`. */
+    /** The connection an `sso` identity came through or an `lti` one last launched through. */
     connectionId: uuid().references(() => connectionsTable.id, { onDelete: 'set null' }),
     /** Claims snapshot for sso identities (affiliations, acr); nothing reads it for authorization. */
     data: jsonb().$type<Record<string, unknown>>(),

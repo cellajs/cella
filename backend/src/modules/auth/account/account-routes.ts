@@ -25,7 +25,7 @@ export const authAccountRoutes = createXRoutes(['auth', 'cella'], {
     xGuard: [userGuard],
     xAnonymous: true,
     summary: 'Get auth data',
-    description: 'Returns authentication related data of current user, including sessions, passkeys, TOTP and the enabled sign-in providers.',
+    description: 'Returns authentication related data of current user, including sessions, passkeys, TOTP and the institutions the user can connect.',
     responses: { 200: json('Sign-in methods and sessions', meAuthSchema) },
   }),
   revokeMySessions: xRoute({
@@ -54,9 +54,9 @@ export const authAccountRoutes = createXRoutes(['auth', 'cella'], {
     path: '/identities/{identityId}',
     xGuard: [userGuard, stepUpGuard],
     xRateLimiter: [singlePointsLimiter],
-    summary: 'Disconnect a provider or institution account',
+    summary: 'Disconnect an institution account',
     description:
-      'Disconnects a provider or institution account from the current user: it no longer signs in to the account. Every other session of the user ends, and the user is emailed. An id the user does not hold answers 204 too.',
+      'Disconnects an institution account from the current user: it no longer signs in to the account. Every other session of the user ends, and the user is emailed. An id the user does not hold answers 204 too.',
     request: { params: identityIdParamSchema },
     responses: { 204: { description: 'Account disconnected' } },
   }),
@@ -100,7 +100,7 @@ export const authAccountRoutes = createXRoutes(['auth', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: "Remove a user's connected accounts",
     description:
-      'Disconnects every provider and institution account of the user and removes every address besides their primary, for an account someone else got into: either may be theirs. Every session of the user ends as well, and the person is emailed. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.',
+      'Disconnects every institution account of the user and removes every address besides their primary, for an account someone else got into: either may be theirs. Every session of the user ends as well, and the person is emailed. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.',
     request: { params: userIdParamSchema },
     responses: { 200: json('Connected accounts removed', identitiesRemovedSchema), ...errors(404) },
   }),

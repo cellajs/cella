@@ -10,7 +10,7 @@ describe('redactUrl', () => {
     });
 
     it('redacts the token segment for every token type', () => {
-      for (const type of ['magic', 'invitation', 'oauth-verification']) {
+      for (const type of ['magic', 'invitation']) {
         expect(redactUrl(`/auth/invoke-token/${type}/abc123`)).toBe(`/auth/invoke-token/${type}/[REDACTED]`);
       }
     });

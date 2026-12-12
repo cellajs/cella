@@ -8,12 +8,11 @@ import { xMiddleware } from '#/core/x-middleware';
 /**
  * Refuses a request while its config switch is off.
  * @throws AppError 404 `route_not_found` for a service, feature flag or product, as if the route did not exist.
- * @throws AppError 400 `forbidden_auth_method` for a sign-in method, `unsupported_oauth` for an OAuth provider.
+ * @throws AppError 400 `forbidden_auth_method` for a sign-in method.
  */
 export const requireSwitchOn = (on: ConfigSwitch): void => {
   if (isSwitchOn(on)) return;
   if (!('authMethod' in on)) throw new AppError(404, 'route_not_found', 'warn');
-  if (on.provider) throw new AppError(400, 'unsupported_oauth', 'warn', { meta: { authMethod: on.provider } });
   throw new AppError(400, 'forbidden_auth_method', 'warn', { meta: { authMethod: on.authMethod } });
 };
 

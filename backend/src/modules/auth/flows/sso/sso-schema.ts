@@ -2,10 +2,8 @@
 
 import { z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
-import { oauthProviders } from 'shared/config-builder/types';
 import type { Env } from '#/core/context';
 import { mockSsoEntryResponse } from '#/modules/auth/auth-mocks';
-import { federationKeys } from '#/modules/auth/core/federations/federation-keys';
 import { federationRefSchema } from '#/modules/auth/core/federations/federations-schema';
 import { connectionStatuses } from '#/modules/connections/connections-db';
 import { maxLength, validIdSchema } from '#/schemas';
@@ -29,17 +27,18 @@ export const ssoEntrySchema = z
     example: mockSsoEntryResponse(),
   });
 
-const oauthFlowKinds = ['auth', 'connect', 'invite', 'verify'] as const;
+/** A round trip signs in, or connects the institution account to the signed-in user. */
+const oauthFlowKinds = ['auth', 'connect'] as const;
 
 export const oauthQuerySchema = z.object({ kind: z.enum(oauthFlowKinds).default('auth'), redirectPath: z.string().max(maxLength.url).optional() });
 
 /** The request of a route that starts a round trip. */
 export type OAuthStartContext = Context<Env, string, { out: { query: z.infer<typeof oauthQuerySchema> } }>;
 
-/** The state cookie of one round trip; `connectionId` is the institution an SSO start was pinned to. */
+/** The state cookie of one round trip; `provider` is its federation key, `connectionId` the institution the start was pinned to. */
 export const roundTripSchema = z.object({
   state: z.string(),
-  provider: z.enum([...oauthProviders, ...federationKeys]),
+  provider: z.string(),
   kind: z.enum(oauthFlowKinds).default('auth'),
   redirectPath: z.string().optional(),
   codeVerifier: z.string().optional(),
@@ -49,7 +48,7 @@ export const roundTripSchema = z.object({
 
 export type RoundTrip = z.infer<typeof roundTripSchema>;
 
-/** A provider denial returns `error` and `state` without a `code` (RFC 6749 §4.1.2.1). */
+/** A federation's denial returns `error` and `state` without a `code` (RFC 6749 §4.1.2.1). */
 export const oauthCallbackQuerySchema = z.object({
   code: z.string().max(maxLength.url).optional(),
   state: z.string().max(maxLength.field),
@@ -60,5 +59,5 @@ export const oauthCallbackQuerySchema = z.object({
   error_uri: z.string().max(maxLength.url).optional(),
 });
 
-/** The request of a provider or federation callback. */
+/** The request of the federation callback. */
 export type OAuthCallbackContext = Context<Env, string, { out: { query: z.infer<typeof oauthCallbackQuerySchema> } }>;
