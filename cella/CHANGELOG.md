@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.54.0](https://github.com/cellajs/cella/compare/0.53.0...0.54.0) (2026-12-12)
+
+
+### ⚠ BREAKING CHANGES
+
+* config takes upload limits, service paths and the brought-along role, unstamped rows hold a seq below 0, and tailwind.css drops what another class covers ([#2050](https://github.com/cellajs/cella/issues/2050))
+* the lens system goes, and the API and its client name their release on every request ([#2049](https://github.com/cellajs/cella/issues/2049))
+* a review line in every file, a monitor asks for the app's counts over OTLP, and the seeded admin starts with MFA on ([#2048](https://github.com/cellajs/cella/issues/2048))
+* the app counts' address moves to appConfig.monitoring.countsUrl, and APP_COUNTS_KEY is the only env value ([#2047](https://github.com/cellajs/cella/issues/2047))
+
+### 🎉 New features
+
+* a review line in every file, a monitor asks for the app's counts over OTLP, and the seeded admin starts with MFA on ([#2048](https://github.com/cellajs/cella/issues/2048)) ([31318a5](https://github.com/cellajs/cella/commit/31318a571258a4b10368b75c900d91c91d81f73b))
+* the app counts' address moves to appConfig.monitoring.countsUrl, and APP_COUNTS_KEY is the only env value ([#2047](https://github.com/cellajs/cella/issues/2047)) ([6098a64](https://github.com/cellajs/cella/commit/6098a64ed260962cfde3d9653e86cc47529a4c9a))
+* the jobs service posts the app's counts to a monitor, the CLI moves to 0.15.5, and the docs search highlights what it matches ([#2045](https://github.com/cellajs/cella/issues/2045)) ([33a2f0c](https://github.com/cellajs/cella/commit/33a2f0c0ca075266e409ccf4388c4e550665d987))
+* the lens system goes, and the API and its client name their release on every request ([#2049](https://github.com/cellajs/cella/issues/2049)) ([0895815](https://github.com/cellajs/cella/commit/0895815e77257b6950be5f8a4449c2f07a5b5522))
+
+
+### 🔧 Small improvements
+
+* config takes upload limits, service paths and the brought-along role, unstamped rows hold a seq below 0, and tailwind.css drops what another class covers ([#2050](https://github.com/cellajs/cella/issues/2050)) ([fe7e96f](https://github.com/cellajs/cella/commit/fe7e96fcda618c95bda4d2dbdb64d0dcc00e3dee))
+
+
+### 🏗️ Build & deps
+
+* vitest runs in CI take every core of the runner ([#2044](https://github.com/cellajs/cella/issues/2044)) ([b4f4c2b](https://github.com/cellajs/cella/commit/b4f4c2b67adc1f8634d7a4c7ad67ea44f79f0018))
+
 ## [0.53.0](https://github.com/cellajs/cella/compare/0.52.0...0.53.0) (2026-12-10)
 
 
