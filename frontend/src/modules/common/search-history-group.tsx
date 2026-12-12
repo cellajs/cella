@@ -27,7 +27,7 @@ export function SearchHistoryGroup({ searches, onRemove }: { searches: string[];
             <span className="truncate font-medium">{search}</span>
           </div>
           <div className="flex items-center">
-            <span className="text-faint-foreground mx-3 text-xs max-sm:hidden">{index}</span>
+            <span className="text-muted-foreground mx-3 text-xs max-sm:hidden">{index}</span>
             <SearchRecentRemoveButton onRemove={() => onRemove(search)} />
           </div>
         </ComboboxItem>

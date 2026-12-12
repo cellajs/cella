@@ -16,7 +16,7 @@ function ComboboxTrigger({ className, children, ...props }: ComboboxPrimitive.Tr
   return (
     <ComboboxPrimitive.Trigger data-slot="combobox-trigger" className={cn("[&_svg:not([class*='size-'])]:size-4", className)} {...props}>
       {children}
-      <ChevronDownIcon data-slot="combobox-trigger-icon" className="text-faint-foreground pointer-events-none size-4" />
+      <ChevronDownIcon data-slot="combobox-trigger-icon" className="text-muted-foreground pointer-events-none size-4" />
     </ComboboxPrimitive.Trigger>
   );
 }
@@ -48,7 +48,7 @@ export function ComboboxInput({
     <ComboboxPrimitive.InputGroup render={<InputGroup className={cn('w-auto', className)} />}>
       <ComboboxPrimitive.Input render={<InputGroupInput disabled={disabled} />} {...props} />
       <InputGroupAddon align="inline-end">
-        {detail && <span className="text-faint-foreground font-normal tabular-nums">{detail}</span>}
+        {detail && <span className="text-muted-foreground font-normal tabular-nums">{detail}</span>}
         {showTrigger && (
           <InputGroupButton
             size="icon-xs"
@@ -149,7 +149,7 @@ export function ComboboxEmpty({ className, ...props }: ComboboxPrimitive.Empty.P
   return (
     <ComboboxPrimitive.Empty
       data-slot="combobox-empty"
-      className={cn('text-faint-foreground flex w-full items-center justify-center py-2 text-center text-sm empty:hidden', className)}
+      className={cn('text-muted-foreground flex w-full items-center justify-center py-2 text-center text-sm empty:hidden', className)}
       {...props}
     />
   );

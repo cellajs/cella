@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 16bec296)
 
 import type { ActivityModel } from '#/modules/activities/activities-db';
 import type { entityTables, resourceTables } from '#/tables';
@@ -7,57 +7,54 @@ import type { ParseMessageResult } from './pipeline/parse-message';
 /** Row data from a pgoutput message. */
 export type RowData = Record<string, unknown>;
 
-/** A row after camelCase conversion, where a `seq` is still text: pg leaves `int8` a string. */
+/** A camelCased row; its `seq` is still text, as pg sends `int8`. */
 export interface CdcRowData extends RowData {
   id: string;
 }
 
-/** A tracked table from the table registry; a resource table has no place of its own in the hierarchy. */
+/** A tracked table from the table registry. */
 export type TableMeta = (
   | { kind: 'entity'; table: (typeof entityTables)[keyof typeof entityTables]; type: keyof typeof entityTables }
   | { kind: 'resource'; table: (typeof resourceTables)[keyof typeof resourceTables]; type: keyof typeof resourceTables }
 ) & {
   /** camelCase key per database column name. */
   columnNameMap: Map<string, string>;
-  /** camelCase keys the parser strips from row images: long-text and unserved columns (`unservedColumnsOf`). */
+  /** Long-text and unserved keys, stripped from row images. */
   strippedKeys: ReadonlySet<string>;
-  /** camelCase keys whose old and new value an activity records in `changes`. */
+  /** Keys whose old and new values go into an activity's `changes`. */
   auditedColumns: readonly string[];
 };
 
-/** Counter values per channel key: the deltas a flush adds, or the counts a counter row holds. */
+/** Counts per channel key: a flush's deltas or a counter row's totals. */
 export type CounterDeltas = Map<string, Record<string, number>>;
 
-/** A change CDC keeps, on its way from its source transaction to a flush. */
+/** A change awaiting its flush. */
 export interface PendingChange {
-  /** Position of the change itself. */
   lsn: string;
-  /** Commit position of the change's source transaction, from its BEGIN. */
   commitLsn: string;
-  /** End of the source transaction's commit record; a flush acknowledges the `commitEndLsn` of its last change. */
+  /** End of the commit record: the position a flush acknowledges. */
   commitEndLsn: string;
-  /** Index of the change in its transaction, counted over every change received, kept or not. */
+  /** Position in its transaction, dropped changes included. */
   index: number;
-  /** Id of the change's source transaction, from its BEGIN: it tells whether a recount already saw the change. */
   xid: number;
-  /** On a channel delete: per channel key, the counts its cascaded rows take off; their own deletes are not kept. */
+  /** On a channel delete: the counts of its suppressed cascade. */
   cascadeCounts?: CounterDeltas;
-  /** The row's `seq` after its flush, read back on redelivery; absent for a hard delete or a row deleted meanwhile. */
+  /** The row's `seq` after its flush; absent for a hard delete or a row since deleted. */
   seq?: number;
   result: ParseMessageResult;
 }
 
-/** A security event's activity before its flush gives it an id. */
+/** A security event's activity before its flush assigns the id. */
 export type SecurityActivity = Omit<ActivityModel, 'id'>;
 
-/** A security event on its way to a flush: a message of its own, no change of a row. */
+/** A security event awaiting its flush. */
 export interface PendingSecurityEvent {
-  /** End of the event's message record; the activity id derives from this position. */
+  /** End of its message record; the activity id derives from it. */
   lsn: string;
-  /** Equals `lsn`: a flush that ends on the event acknowledges this position. */
+  /** Equals `lsn`. */
   commitEndLsn: string;
   activity: SecurityActivity;
 }
 
-/** What a flush records: changes of source transactions and security events, in stream order. */
+/** What a flush records, in stream order. */
 export type PendingEntry = PendingChange | PendingSecurityEvent;

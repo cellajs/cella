@@ -72,16 +72,28 @@ export function frontendCsp(config: BuiltConfig, frameAncestors = "'self'"): str
     .filter(Boolean)
     .join(' ');
 
+  // No `https:`: every image the app shows is its own file, a bucket object, a map asset or the chat widget's.
+  const imgSrc = [
+    `img-src 'self' blob: data:`,
+    cspOrigins.s3Buckets,
+    cspOrigins.s3Public,
+    cspOrigins.s3Private,
+    cspOrigins.maps,
+    cspOrigins.chatSupport,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   return [
     `default-src 'self'`,
     `script-src 'self' ${cspOrigins.chatSupport}`,
     `worker-src 'self' blob:`,
     `style-src 'self' 'unsafe-inline'`,
     connectSrc,
-    `img-src 'self' blob: https: data:`,
-    `media-src 'self' blob: data: https://i.ytimg.com ${cspOrigins.chatSupport} ${cspOrigins.s3Buckets} ${cspOrigins.s3Public} ${cspOrigins.s3Private}`,
+    imgSrc,
+    `media-src 'self' blob: data: ${cspOrigins.chatSupport} ${cspOrigins.s3Buckets} ${cspOrigins.s3Public} ${cspOrigins.s3Private}`,
     // With `ltiPlatform` on, the app frames each LTI tool a tenant installs, at any HTTPS origin the tenant registered.
-    `frame-src 'self' *.youtube.com *.vimeo.com ${cspOrigins.chatSupport}${config.has.ltiPlatform ? ' https:' : ''}`,
+    `frame-src 'self' ${cspOrigins.chatSupport}${config.has.ltiPlatform ? ' https:' : ''}`,
     `font-src 'self' data:`,
     `frame-ancestors ${frameAncestors}`,
     `object-src 'none'`,

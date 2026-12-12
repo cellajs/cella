@@ -9,9 +9,6 @@ type TemplateStorage = { use: readonly string[]; publicBucket?: boolean; systemA
 /** Storage prefix of system uploads; no organization id equals it, since organization ids are UUIDs. */
 export const systemUploadPrefix = 'system';
 
-/** Most files in one upload (the attachment uploader's batch); the signed assembly params hold every template to it. */
-export const maxFilesPerUpload = 20;
-
 /** Bucket of uploads through `templateId`: public only when its template says so, never by the client's choice. */
 export const uploadStorage = (templateId: UploadTemplateId) => {
   const template: TemplateStorage = uploadTemplates[templateId];

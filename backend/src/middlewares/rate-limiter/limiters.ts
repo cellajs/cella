@@ -110,7 +110,7 @@ export const bundleNotifyLimiter = rateLimiter('limit', 'bundleNotify', ['ip'], 
   description: 'Notifications for each IP address, whatever the answer.',
 });
 
-/** A budget: each token signs one assembly of up to `maxFilesPerUpload` files; offline uploads take one per file. */
+/** A budget: each token signs one assembly of up to `appConfig.uploads.maxFilesPerUpload` files; offline uploads take one per file. */
 export const uploadTokenLimiter = rateLimiter('limit', 'uploadToken', [['actorId', 'ip']], {
   limits: { points: 300, duration: 60 * 60 },
   name: 'Upload tokens',

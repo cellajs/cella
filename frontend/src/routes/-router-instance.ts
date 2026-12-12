@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, c6b8f268)
 
 import type { AnyRouteMatch, RegisteredRouter } from '@tanstack/react-router';
 

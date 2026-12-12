@@ -1,9 +1,10 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, d70163f3)
 
 import '~/lib/zod-config'; // Must run before shared and sdk build schemas: zod reads jitless when a schema is built
 import '~/lib/history-bind'; // Must run before monitoring and the router: they all patch history
 import '~/lib/monitoring'; // Next, so an error while the app boots is reported
 import '~/lib/embedded-context'; // Must run before the router: it takes a launch's handoff code out of the address
+
 import { LucideProvider } from 'lucide-react';
 import { MotionConfig } from 'motion/react';
 import { StrictMode } from 'react';
@@ -27,7 +28,6 @@ import { getPageOrganizationId } from '~/query/lists/org-tenant-ids';
 import { MemoryQueryProvider } from '~/query/memory-query-provider';
 import { PersistedQueryProvider } from '~/query/persisted-query-provider';
 import { reloadOntoWaitingWorker } from '~/utils/app-update';
-import { canonicalOriginUrl, leaveForCanonicalOrigin } from '~/utils/canonical-origin';
 import { initFaviconBadge } from '~/utils/init-favicon-badge';
 import { initInputModality } from '~/utils/input-modality';
 import { initTextEditingObserver } from '~/utils/text-editing-observer';
@@ -70,12 +70,7 @@ if (import.meta.env.DEV && 'serviceWorker' in navigator) {
   });
 }
 
-const canonicalUrl = canonicalOriginUrl(window.location, appConfig.frontendUrl, appConfig.mode);
-
-if (canonicalUrl) {
-  // No render, so this host registers no service worker of its own.
-  void leaveForCanonicalOrigin(canonicalUrl);
-} else if (!(await reloadOntoWaitingWorker())) {
+if (!(await reloadOntoWaitingWorker())) {
   ReactDOM.createRoot(root, {
     onUncaughtError: (error, errorInfo) => reportReactError('uncaught', error, errorInfo.componentStack),
     onCaughtError: (error, errorInfo) => reportReactError('boundary', error, errorInfo.componentStack),

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, c60f4ed1)
 
 // Edits text on real Android Chrome and reports anything left pinned over the page while the editor has focus.
 // Run from the repo root after emulator.sh start.

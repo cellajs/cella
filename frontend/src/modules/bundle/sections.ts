@@ -14,7 +14,7 @@ import type { RowBase } from '~/query/lists/types';
 const syncFields = new Set(['stx', 'seq', 'deletedAt', 'deletedBy']);
 
 // Fields a read adds for its reader: `included` holds their membership, the counts and the members
-const channelReaderFields = new Set(['included', 'ancestorSlugs']);
+const channelReaderFields = new Set(['included', 'organizationSlug']);
 
 const withoutKeys = (row: RowBase, ...sets: ReadonlySet<string>[]) =>
   Object.fromEntries(Object.entries(asRecord(row)).filter(([key]) => !sets.some((set) => set.has(key))));

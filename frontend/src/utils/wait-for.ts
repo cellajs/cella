@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 21cfec2b)
 
 export const waitFor = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -18,6 +18,7 @@ export const pause = (ms: number, signal?: AbortSignal) => abortable(ms > 0 ? wa
 export const shortWaitMs = 3000;
 export const longWaitMs = 10_000;
 
+/** Wait for a promise to settle (resolve or reject) within a given time: returning true if settled, false if it timed out. */
 export const settleWithin = (ms: number, promise: Promise<unknown>): Promise<boolean> =>
   new Promise((resolve) => {
     const timer = setTimeout(() => resolve(false), ms);
@@ -28,6 +29,7 @@ export const settleWithin = (ms: number, promise: Promise<unknown>): Promise<boo
     promise.then(settled, settled);
   });
 
+/** Wait for the document to become visible (or immediately resolve if already visible). */
 export const whenVisible = (): Promise<void> =>
   typeof document === 'undefined' || !document.hidden
     ? Promise.resolve()

@@ -618,7 +618,7 @@
         "entityType": "organization",
         "kind": "tenant",
         "hold": {
-          "period": "deletedTenantDays",
+          "period": "deletedDays",
           "days": 120,
           "anchor": "delete",
           "job": "tenants-removal"
@@ -633,7 +633,7 @@
         "entityType": "attachment",
         "kind": "product",
         "hold": {
-          "period": "deletedItemsDays",
+          "period": "deletedDays",
           "days": 120,
           "anchor": "delete",
           "job": "retention"
@@ -648,7 +648,7 @@
         "entityType": "bundle",
         "kind": "product",
         "hold": {
-          "period": "deletedItemsDays",
+          "period": "deletedDays",
           "days": 120,
           "anchor": "delete",
           "job": "retention"
@@ -672,7 +672,7 @@
       {
         "table": "bundles",
         "what": "Exports that never became ready",
-        "period": "unfinishedBundleDays",
+        "period": "unfinishedDays",
         "days": 1,
         "anchor": "lastChange",
         "job": "retention"
@@ -704,7 +704,7 @@
       {
         "table": "sessions",
         "what": "Sessions",
-        "period": "sessionDaysAfterExpiry",
+        "period": "signInRecordDays",
         "days": 30,
         "anchor": "end",
         "job": "retention"
@@ -712,7 +712,7 @@
       {
         "table": "tokens",
         "what": "Single-use tokens, such as sign-in links and codes",
-        "period": "tokenDaysAfterExpiry",
+        "period": "signInRecordDays",
         "days": 30,
         "anchor": "expiry",
         "job": "retention"
@@ -720,7 +720,7 @@
       {
         "table": "devices",
         "what": "Known devices",
-        "period": "deviceDaysSinceSignIn",
+        "period": "deviceDays",
         "days": 400,
         "anchor": "lastSignIn",
         "job": "retention"
@@ -740,7 +740,7 @@
       {
         "table": "api_keys",
         "what": "API keys",
-        "period": "apiKeyDaysAfterEnd",
+        "period": "signInRecordDays",
         "days": 30,
         "anchor": "end",
         "job": "retention"
@@ -764,7 +764,7 @@
       {
         "table": "oidc_payloads",
         "what": "OAuth server records once used",
-        "period": "oidcPayloadDaysAfterUse",
+        "period": "signInRecordDays",
         "days": 30,
         "anchor": "use",
         "job": "retention"
@@ -796,15 +796,15 @@
       {
         "table": "rate_limits",
         "what": "Rate limit counters",
-        "period": "rateLimitDaysAfterWindow",
-        "days": 1,
+        "period": null,
+        "days": 0,
         "anchor": "windowEnd",
         "job": "retention"
       },
       {
         "table": "connections",
         "what": "LTI connections a registration left pending",
-        "period": "pendingLtiConnectionDays",
+        "period": "unfinishedDays",
         "days": 1,
         "anchor": "creation",
         "job": "retention"
@@ -812,7 +812,7 @@
       {
         "table": "actors",
         "what": "Accounts an LTI member import made for someone who never launched",
-        "period": "unlaunchedLtiAccountDays",
+        "period": "unusedDays",
         "days": 30,
         "anchor": "creation",
         "job": "retention"
@@ -820,7 +820,7 @@
       {
         "table": "push_subscriptions",
         "what": "Push subscriptions",
-        "period": "pushSubscriptionDaysUnseen",
+        "period": "deviceDays",
         "days": 400,
         "anchor": "lastSeen",
         "job": "retention"
@@ -4766,12 +4766,6 @@
                       "maxLength": 255
                     },
                     "description": "The institution's IdP entity ids, passed as login_hint"
-                  },
-                  "logoUrl": {
-                    "type": "string",
-                    "maxLength": 255,
-                    "format": "uri",
-                    "description": "The institution's logo, for the entry page"
                   }
                 }
               }
@@ -4948,11 +4942,10 @@
           {
             "schema": {
               "type": "integer",
-              "minimum": 0,
-              "description": "Range read for sync: return the rows stamped after this sequence value. Requires untilSeq."
+              "description": "Range read: return the rows whose `seq` is above this value. Requires untilSeq. A row not stamped yet holds a `seq` below 0, which a read from the lowest safe integer returns too."
             },
             "required": false,
-            "description": "Range read for sync: return the rows stamped after this sequence value. Requires untilSeq.",
+            "description": "Range read: return the rows whose `seq` is above this value. Requires untilSeq. A row not stamped yet holds a `seq` below 0, which a read from the lowest safe integer returns too.",
             "name": "afterSeq",
             "in": "query"
           },
@@ -4960,22 +4953,11 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Range read for sync: the last sequence value to return. Requires afterSeq."
+              "description": "Range read: the last sequence value to return. Requires afterSeq."
             },
             "required": false,
-            "description": "Range read for sync: the last sequence value to return. Requires afterSeq.",
+            "description": "Range read: the last sequence value to return. Requires afterSeq.",
             "name": "untilSeq",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "description": "Range read: start after this row in (seq, id) order, among the rows at `afterSeq` too. A row not stamped yet holds seq 0: from `afterSeq` 0 and the nil uuid a read answers those first, and each next read continues after the last row returned."
-            },
-            "required": false,
-            "description": "Range read: start after this row in (seq, id) order, among the rows at `afterSeq` too. A row not stamped yet holds seq 0: from `afterSeq` 0 and the nil uuid a read answers those first, and each next read continues after the last row returned.",
-            "name": "afterId",
             "in": "query"
           },
           {
@@ -9475,12 +9457,9 @@
                       "properties": {
                         "name": {
                           "type": "string"
-                        },
-                        "logoUrl": {
-                          "type": ["string", "null"]
                         }
                       },
-                      "required": ["name", "logoUrl"]
+                      "required": ["name"]
                     },
                     "organization": {
                       "type": ["object", "null"],
@@ -9511,8 +9490,7 @@
                       "name": "SURFconext"
                     },
                     "institution": {
-                      "name": "Utrecht University",
-                      "logoUrl": null
+                      "name": "Utrecht University"
                     },
                     "organization": {
                       "id": "2bfc5bce-ced7-4d32-8cd1-d7e121a2a0af",
@@ -11017,11 +10995,10 @@
           {
             "schema": {
               "type": "integer",
-              "minimum": 0,
-              "description": "Range read for sync: return the rows stamped after this sequence value. Requires untilSeq."
+              "description": "Range read: return the rows whose `seq` is above this value. Requires untilSeq. A row not stamped yet holds a `seq` below 0, which a read from the lowest safe integer returns too."
             },
             "required": false,
-            "description": "Range read for sync: return the rows stamped after this sequence value. Requires untilSeq.",
+            "description": "Range read: return the rows whose `seq` is above this value. Requires untilSeq. A row not stamped yet holds a `seq` below 0, which a read from the lowest safe integer returns too.",
             "name": "afterSeq",
             "in": "query"
           },
@@ -11029,22 +11006,11 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Range read for sync: the last sequence value to return. Requires afterSeq."
+              "description": "Range read: the last sequence value to return. Requires afterSeq."
             },
             "required": false,
-            "description": "Range read for sync: the last sequence value to return. Requires afterSeq.",
+            "description": "Range read: the last sequence value to return. Requires afterSeq.",
             "name": "untilSeq",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "description": "Range read: start after this row in (seq, id) order, among the rows at `afterSeq` too. A row not stamped yet holds seq 0: from `afterSeq` 0 and the nil uuid a read answers those first, and each next read continues after the last row returned."
-            },
-            "required": false,
-            "description": "Range read: start after this row in (seq, id) order, among the rows at `afterSeq` too. A row not stamped yet holds seq 0: from `afterSeq` 0 and the nil uuid a read answers those first, and each next read continues after the last row returned.",
-            "name": "afterId",
             "in": "query"
           },
           {
@@ -13022,7 +12988,7 @@
         "operationId": "openShareLink",
         "tags": ["share-links", "cella"],
         "summary": "Open share link",
-        "description": "Serves the unfurl of the one row that holds a 12-character share code, from its visitor view, which sends a browser on to the app page of the share.",
+        "description": "Serves the unfurl of the one row that holds a 12-character share code, from its visitor view, which sends a browser on to the app page of the share. Capitals in the code and the label read as lowercase.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["shareLinkLimiter"],
         "parameters": [
@@ -13077,7 +13043,7 @@
             "schema": {
               "type": "string",
               "maxLength": 11,
-              "pattern": "^[a-z][1-9][0-9]*$"
+              "pattern": "^[a-zA-Z][1-9][0-9]*$"
             },
             "required": true,
             "name": "label",
@@ -16843,7 +16809,7 @@
         "operationId": "updateMembership",
         "tags": ["memberships", "cella"],
         "summary": "Update membership",
-        "description": "Updates a membership: its role, or the muted, hidden or display order status. Send at least one field. Muted, hidden and display order are set by the member only, and the response carries them only on the caller's own membership. A hide that sends no display order moves the row to the top of the hidden rows, a show to the bottom of the active ones. A channel type whose menu section sets `hideable: false` cannot be hidden. A role change, and any change to another member's membership, requires update permission on the channel.",
+        "description": "Updates a membership: its role, or the muted, hidden or display order status. Send at least one field. Muted, hidden and display order are set by the member only, and the response carries them only on the caller's own membership. A hide that sends no display order moves the row to the top of the hidden rows, a show to the bottom of the active ones. A role change, and any change to another member's membership, requires update permission on the channel.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -23322,10 +23288,6 @@
                   "jitProvisioning": {
                     "type": "boolean",
                     "description": "Admit the institution's members without an invitation; off unless set"
-                  },
-                  "logoUrl": {
-                    "type": "string",
-                    "maxLength": 255
                   }
                 },
                 "required": ["federation", "name", "claimValues", "idpEntityIds"]
@@ -23452,10 +23414,6 @@
                   "jitProvisioning": {
                     "type": "boolean",
                     "description": "Admit the institution's members without an invitation; off unless set"
-                  },
-                  "logoUrl": {
-                    "type": "string",
-                    "maxLength": 255
                   }
                 }
               }
@@ -23502,10 +23460,6 @@
                   "jitProvisioning": {
                     "type": "boolean",
                     "description": "Admit the institution's members without an invitation; off unless set"
-                  },
-                  "logoUrl": {
-                    "type": "string",
-                    "maxLength": 255
                   }
                 }
               }

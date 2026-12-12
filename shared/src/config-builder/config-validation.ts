@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 63d0370b)
 
 import { policyMatrix } from '../../config/permissions-config.ts';
 import { getEntityPolicies, isRowCondition } from '../permissions/index.ts';

@@ -5,7 +5,9 @@ import { Hono } from 'hono';
 import type Provider from 'oidc-provider';
 import { errors } from 'oidc-provider';
 import { accessScopes, appConfig } from 'shared';
+import { isCDNUrl } from 'shared/is-cdn-url';
 import type { ConsentDetails } from 'shared/oauth-consent';
+import { isOriginIn } from 'shared/utils/url-origin';
 import type { Env, RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
@@ -21,6 +23,9 @@ import { runWithLogContext } from '#/utils/logger';
 
 /** The consent page's decision; a missing `accept` refuses. */
 const decisionBodySchema = z.object({ accept: z.boolean().optional() });
+
+/** A registered app's logo, null unless it is on the app's own origin or CDN: the frontend's CSP loads images from no other host. */
+const shownLogo = (logoUri?: string) => (logoUri && (isCDNUrl(logoUri) || isOriginIn(logoUri, [appConfig.frontendUrl])) ? logoUri : null);
 
 /** A web redirect's host, or the URI without its query for a private-use scheme (RFC 8252 7.1), often hostless. */
 const redirectTarget = (redirectUri: string) => {
@@ -133,7 +138,7 @@ async function loadInteraction(provider: Provider, c: RequestContext) {
     client:
       clientKindOf(client) === 'cimd'
         ? { id: clientId, name: new URL(clientId).host, logoUri: null, kind: 'cimd' }
-        : { id: clientId, name: client.clientName ?? clientId, logoUri: client.logoUri ?? null, kind: 'registered' },
+        : { id: clientId, name: client.clientName ?? clientId, logoUri: shownLogo(client.logoUri), kind: 'registered' },
     redirectHost: redirectTarget(String(interaction.params.redirect_uri)),
     scopes: requested,
     resource,

@@ -12,7 +12,7 @@ const builtInLabels = {
   magic: 'Magic link',
   email: 'Email',
   anonymous: 'Anonymous',
-  lti: 'LTI launch',
+  lti: 'Platform launch',
 };
 
 const federationLabels = Object.fromEntries(Object.entries(appConfig.federations).map(([key, federation]) => [key, federation.name]));

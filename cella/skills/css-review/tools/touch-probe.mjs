@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, e18285a5)
 
 import process from 'node:process';
 import { loadPlaywright, mintSession, signOut } from '@cellajs/cli/drive';

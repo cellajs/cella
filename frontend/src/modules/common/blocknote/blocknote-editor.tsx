@@ -22,7 +22,6 @@ import {
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import { findSummarySource } from 'shared/documents/derive-description-core';
-import { maxFilesPerUpload } from 'shared/upload-visibility';
 import type { Awareness } from 'y-protocols/awareness';
 import type { XmlFragment } from 'yjs';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
@@ -137,7 +136,7 @@ const getDictionary = (manyFiles: boolean): Dictionary => {
   const dictionary = userDictionary();
   if (!manyFiles) return dictionary;
   const { slash_menu, file_blocks } = dictionary;
-  const plural = (type: 'file' | 'image' | 'video') => i18n.t(`c:${type}`, { count: maxFilesPerUpload });
+  const plural = (type: 'file' | 'image' | 'video') => i18n.t(`c:${type}`, { count: appConfig.uploads.maxFilesPerUpload });
   const add = (type: 'file' | 'image' | 'video') => i18n.t('c:add_resource', { resource: plural(type) });
   return {
     ...dictionary,

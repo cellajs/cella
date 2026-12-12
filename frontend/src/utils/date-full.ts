@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 2ac27435)
 
 import i18n from 'i18next';
 import { clockTime } from '~/utils/date-short';

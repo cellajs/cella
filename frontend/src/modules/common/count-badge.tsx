@@ -8,7 +8,7 @@ const variantClasses = {
   brand: 'bg-brand text-brand-foreground',
   // For rows the person put out of the way, e.g. hidden or archived
   muted: 'bg-muted text-muted-foreground',
-  destructive: 'bg-destructive text-destructive-foreground',
+  destructive: 'bg-destructive text-intent-foreground',
 };
 
 interface CountBadgeProps {
@@ -22,7 +22,7 @@ export function CountBadge({ count, variant = 'brand', className }: CountBadgePr
   return (
     <span
       className={cn(
-        'text-2xs flex h-4 min-w-4 items-center justify-center rounded-full px-1 leading-none font-bold',
+        'flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-xs leading-none font-bold',
         variantClasses[variant],
         className,
       )}

@@ -11,7 +11,8 @@ import { recountChannelCounters } from '#/modules/entities/counters-queries';
 import { syncBulkMarkersTable, syncIncidentsTable } from '#/modules/entities/sync-state-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { mockOrganization } from '#/modules/organization/organization-mocks';
-import { cdcPublicationName, cdcSlotName } from '../../constants';
+import { cdcPublicationName } from '../../constants';
+import { env } from '../../env';
 import { cdcDb } from '../../lib/db';
 import { replicationState } from '../../lib/replication-state';
 import { replicationStatus } from '../../lib/replication-status';
@@ -37,14 +38,14 @@ const ready = await probeReady();
 async function slotLagBytes(): Promise<number> {
   const res = await cdcDb.execute<{ lag: string | null }>(
     sql`SELECT pg_wal_lsn_diff(pg_current_wal_lsn(), confirmed_flush_lsn)::text AS lag
-        FROM pg_replication_slots WHERE slot_name = ${cdcSlotName}`,
+        FROM pg_replication_slots WHERE slot_name = ${env.CDC_SLOT_NAME}`,
   );
   return Number(res.rows[0]?.lag ?? 0);
 }
 
 async function slotReached(target: string): Promise<boolean> {
   const slot = await cdcDb.execute<{ reached: boolean }>(sql`
-    SELECT confirmed_flush_lsn >= ${target}::pg_lsn AS reached FROM pg_replication_slots WHERE slot_name = ${cdcSlotName}
+    SELECT confirmed_flush_lsn >= ${target}::pg_lsn AS reached FROM pg_replication_slots WHERE slot_name = ${env.CDC_SLOT_NAME}
   `);
   return slot.rows[0]?.reached === true;
 }

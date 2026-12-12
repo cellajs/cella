@@ -53,7 +53,7 @@ function SidebarOrganizationButton({ organization, unseenCount, isActive, isCurr
           // Only the organization you are in, or are opening, shows its color
           !isCurrent &&
             !isActive &&
-            'pointer-fine:group-[:not(:hover,:focus-visible)]:resting-avatar pointer-coarse:group-[:not(:focus-visible)]:resting-avatar',
+            'pointer-coarse:group-[:not(:focus-visible)]:grayscale pointer-fine:group-[:not(:hover,:focus-visible)]:grayscale',
         )}
         entity={organization}
       />

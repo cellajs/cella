@@ -2,14 +2,14 @@
 
 import type { UploadTemplateId } from 'shared';
 import { create } from 'zustand';
-import type { CustomUppyOptions, Plugins, UploadResults } from '~/modules/common/uploader/types';
+import type { Plugins, UploadRestrictions, UploadResults } from '~/modules/common/uploader/types';
 
 interface UploadData {
   templateId: UploadTemplateId;
   /** Absent for a personal upload. */
   organizationId?: string;
   plugins?: Plugins;
-  restrictions?: Partial<CustomUppyOptions['restrictions']>;
+  restrictions: UploadRestrictions;
   onComplete?: (results: UploadResults<UploadTemplateId>) => void | Promise<void>;
   /** Without it the dialog is named "Upload" for screen readers only. */
   title?: string;

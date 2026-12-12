@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 9786a46a)
 
 import type { AccessScopedEntityType, ConfigSwitch } from 'shared';
 import type { OpenApiTagKind } from '../../backend/src/core/openapi-tag-registry.ts';

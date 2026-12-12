@@ -1,0 +1,39 @@
+/* review status:unreviewed */
+@reference "../../styling/tailwind.app.css";
+
+/* In the utilities layer: these rules outrank focus-effect and the button's own busy fade. */
+@layer utilities {
+  /* Focus over the gradient: an outline leaves a real gap where the ring's offset would paint an opaque band. */
+  [data-slot="auth-layout"] .focus-effect:not([data-slot="auth-alternatives"] > *):focus-visible {
+    @apply focus-ring:outline-solid focus-ring:outline-2 focus-ring:outline-offset-2 outline-ring ring-0 ring-offset-0;
+  }
+
+  /* A row of the alternatives draws its ring as a pill inside itself, clear of the rounded corners of the group that clips it. */
+  [data-slot="auth-alternatives"] > * {
+    @apply relative focus-visible:ring-0 focus-visible:ring-offset-0 forced-colors:focus-visible:-outline-offset-4;
+
+    @variant focus-ring {
+      &:focus-visible::after {
+        content: "";
+        position: absolute;
+        inset: 0.25rem;
+        border-radius: var(--radius-lg);
+        box-shadow: 0 0 0 2px var(--ring);
+      }
+    }
+  }
+
+  /* Once one control is busy it keeps its strength, and the others fade and stop taking the pointer.
+     A keyboard still reaches them: a control whose second action would do harm also takes `disabled`. */
+  [data-slot="auth-layout"] main:has([aria-busy="true"]) :is([data-slot="button"], [data-slot="input"]):not(:disabled, .link-inline) {
+    &[aria-busy="true"] {
+      opacity: 1;
+    }
+
+    &:not([aria-busy="true"]) {
+      opacity: 0.5;
+      pointer-events: none;
+      transition: opacity 150ms linear 150ms;
+    }
+  }
+}

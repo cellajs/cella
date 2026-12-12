@@ -1,6 +1,6 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 56e85bc2)
 
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { appConfig } from '../src/config-builder/app-config.ts';
@@ -27,25 +27,33 @@ interface ProcessRow {
   args: string;
 }
 
-/** Every process of this machine by pid. Empty on Windows, where each listener ends alone. */
-const processes = new Map<number, ProcessRow>();
-if (os.platform() !== 'win32') {
-  for (const line of execFileSync('ps', ['-A', '-o', 'pid=,ppid=,pgid=,args='], { encoding: 'utf8' }).split('\n')) {
-    const match = line.match(/^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/);
-    if (match) processes.set(Number(match[1]), { ppid: Number(match[2]), pgid: Number(match[3]), args: match[4] });
+const processRows = new Map<number, ProcessRow | undefined>();
+
+/**
+ * One process of this machine, read once. The script reads this process, each listener and the processes above it up to its pnpm.
+ * @returns Undefined for a process that has ended, and on Windows, where each listener ends alone.
+ */
+function processRow(pid: number): ProcessRow | undefined {
+  if (os.platform() === 'win32') return undefined;
+  if (!processRows.has(pid)) {
+    const { error, stdout } = spawnSync('ps', ['-o', 'ppid=,pgid=,args=', '-p', String(pid)], { encoding: 'utf8' });
+    if (error) throw error;
+    const match = stdout.match(/^\s*(\d+)\s+(\d+)\s+(.*)$/m);
+    processRows.set(pid, match ? { ppid: Number(match[1]), pgid: Number(match[2]), args: match[3] } : undefined);
   }
+  return processRows.get(pid);
 }
-const ownGroup = processes.get(process.pid)?.pgid;
+const ownGroup = processRow(process.pid)?.pgid;
 
 /** True for pnpm's binary or its script run by node or a shell; a path into `node_modules/.pnpm` is no match. */
 const runsPnpm = (args: string) => /^(\S+\s+)?(\S*\/)?pnpm(\.[cm]?js)?(\s|$)/.test(args);
 
 /** The nearest pnpm above `listener`, else the negative id of its process group, which holds the rest of its run. */
 function stackOf(listener: number): number {
-  for (let pid = processes.get(listener)?.ppid; pid && pid > 1; pid = processes.get(pid)?.ppid) {
-    if (runsPnpm(processes.get(pid)?.args ?? '')) return pid;
+  for (let pid = processRow(listener)?.ppid; pid && pid > 1; pid = processRow(pid)?.ppid) {
+    if (runsPnpm(processRow(pid)?.args ?? '')) return pid;
   }
-  const group = processes.get(listener)?.pgid;
+  const group = processRow(listener)?.pgid;
   return group && group !== ownGroup ? -group : listener;
 }
 
@@ -71,7 +79,7 @@ for (const [target, targetPorts] of targets) {
     if (!(error instanceof Error && 'code' in error && error.code === 'ESRCH')) throw error;
   }
   const what =
-    target < 0 ? `process group ${-target}, whose pnpm is gone` : runsPnpm(processes.get(target)?.args ?? '') ? `pnpm ${target}` : `pid ${target}`;
+    target < 0 ? `process group ${-target}, whose pnpm is gone` : runsPnpm(processRow(target)?.args ?? '') ? `pnpm ${target}` : `pid ${target}`;
   console.info(`${checkMark} Ended ${what}: port ${targetPorts.join(', ')}`);
 }
 

@@ -81,7 +81,7 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Pr
   const spreadWindowMs = Math.max(0, ...Object.values(organizations).map((summary) => summary.spreadWindow ?? 0));
   const generationReset = syncState.adoptGeneration(response.generation, spreadWindowMs);
   // Away longer than a tombstone lives (less a margin), this device may hold rows whose tombstones are gone.
-  const awayReset = syncState.startOverIfAway((appConfig.retention.deletedItemsDays - syncAwayMarginDays) * dayMs);
+  const awayReset = syncState.startOverIfAway((appConfig.retention.deletedDays - syncAwayMarginDays) * dayMs);
   if (awayReset) console.debug('[Catchup] Away longer than tombstones live → cursors reset, synced data refetched');
   // Only a start over drops pending ranges: flushing them would move a new cursor past unread changes.
   if (generationReset || awayReset) resetFetchPrioritizer();

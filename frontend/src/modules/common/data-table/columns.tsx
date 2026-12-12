@@ -20,7 +20,7 @@ import { formatCount } from '~/utils/format-count';
 export function CellLabel({ className, ...props }: ComponentProps<'span'>) {
   return (
     <span
-      className={cn('link-decoration group-active/cell-button:link-decoration-strong truncate group-hover/cell-button:underline', className)}
+      className={cn('link-decoration truncate group-hover/cell-button:underline group-active/cell-button:decoration-current', className)}
       {...props}
     />
   );

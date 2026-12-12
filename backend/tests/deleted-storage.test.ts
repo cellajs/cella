@@ -66,7 +66,7 @@ describe('Deleted storage', async () => {
 
   it("deletes a purged or dropped row's files and documents, never a key a live row or a seed names", async () => {
     const { tenant, keyOf, insert } = await seed('deleted-storage');
-    const expiredAt = new Date(Date.now() - (appConfig.retention.deletedItemsDays + 1) * 86_400_000).toISOString();
+    const expiredAt = new Date(Date.now() - (appConfig.retention.deletedDays + 1) * 86_400_000).toISOString();
     // A fresh row: retention collects an old row no host names when attachments are an owned embedding.
     await insert({ original: keyOf('shared.pdf') }, { createdAt: getIsoDate() });
     await insert({ original: keyOf('gone.pdf'), preview: keyOf('shared.pdf') }, { deletedAt: expiredAt, seq: 5 });

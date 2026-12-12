@@ -50,7 +50,7 @@ function TileHead({ icon, title, badges, status, meta, wrapMeta }: TileHeadProps
               <span
                 key={status.pulse}
                 className={cn(
-                  'animate-dot-landed absolute inset-0 rounded-full bg-current opacity-0 motion-reduce:animate-none',
+                  'absolute inset-0 animate-[ping_1.2s_ease-out_2_forwards] rounded-full bg-current opacity-45 motion-reduce:hidden',
                   tileTones[status.tone].text,
                 )}
               />
@@ -145,7 +145,7 @@ export function TileListHeading({ title, count, className, children }: TileListH
     <div className={cn('flex items-center justify-between gap-2', children && 'min-h-9', className)}>
       <h3 className="group-label">
         {title}
-        <span className="text-faint-foreground ml-3 font-normal">{count}</span>
+        <span className="text-muted-foreground ml-3 font-normal">{count}</span>
       </h3>
       {children}
     </div>

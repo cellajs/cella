@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, c64ee857)
 
 /** Segment-safe prefix test: `o1/c7` covers `o1/c7` and `o1/c7/p9`, never `o1/c71`. */
 export const pathStartsWith = (path: string, prefix: string): boolean => path === prefix || path.startsWith(`${prefix}/`);

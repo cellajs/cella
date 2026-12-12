@@ -26,7 +26,7 @@ export const pushSubscriptionsTable = snakeCase.table(
     /** Coarse device hint for the user's own subscription list; never parsed. */
     userAgent: varchar({ length: maxLength.field }),
     createdAt: timestampColumns.createdAt,
-    /** Bumped on every re-subscribe; retention removes rows unseen for `retention.pushSubscriptionDaysUnseen`. */
+    /** Bumped on every re-subscribe; retention removes rows unseen for `retention.deviceDays`. */
     lastSeenAt: isoTimestamp().notNull(),
   },
   (table) => [index('push_subscriptions_user_index').on(table.userId)],

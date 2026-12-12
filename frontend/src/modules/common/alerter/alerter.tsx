@@ -1,19 +1,18 @@
 // review status:unreviewed
 
-import type { ComponentType } from 'react';
-import { alertsConfig } from '~/alert-config.app';
-import { AlertBanner, type AlertConfigEntry, type AlertContextMode } from '~/modules/common/alerter/alert-banner';
+import type { ComponentProps, ComponentType } from 'react';
+import { appAlerts } from '~/alerts.app';
+import { AlertBanner, type AlertContextMode } from '~/modules/common/alerter/alert-banner';
 
-/** An entry of `alertsConfig`: a banner, or a component that decides itself whether and how it shows. */
-type AppAlert = AlertConfigEntry | { id: string; modes?: AlertContextMode[]; component: ComponentType };
+/** An entry of the app's `appAlerts` (`alerts.app.tsx`): a banner, or a component that decides itself whether and how it shows. */
+export type AppAlert =
+  | (Omit<ComponentProps<typeof AlertBanner>, 'seenIn'> & { modes?: AlertContextMode[] })
+  | { id: string; modes?: AlertContextMode[]; component: ComponentType };
 
 export function Alerter({ mode }: { mode: AlertContextMode }) {
-  // Widened here, so an app whose config lists banners alone keeps compiling
-  const alerts: readonly AppAlert[] = alertsConfig;
-
   return (
     <>
-      {alerts.map((alert) => {
+      {appAlerts.map((alert) => {
         if (!alert.modes?.includes(mode)) return null;
         if ('component' in alert) return <alert.component key={alert.id} />;
 

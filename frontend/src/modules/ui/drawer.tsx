@@ -122,7 +122,8 @@ export function DrawerHeader({ className, sticky, closeButton = true, children, 
       className={cn(
         'relative flex shrink-0 items-center gap-2 p-3 group-data-[swipe-direction=down]/drawer-content:justify-center group-data-[swipe-direction=up]/drawer-content:justify-center',
         // top-5 is the handle's height, py-2 around h-1
-        sticky && 'stuck-edge sticky top-0 z-20 bg-(--sheet-bg) group-data-[swipe-direction=down]/drawer-content:top-5',
+        sticky &&
+          'data-stuck:border-border sticky top-0 z-20 border-b border-transparent bg-(--sheet-bg) transition-colors group-data-[swipe-direction=down]/drawer-content:top-5',
         className,
       )}
       {...props}

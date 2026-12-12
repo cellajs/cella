@@ -3,7 +3,6 @@
 import { faker } from '@faker-js/faker';
 import { appConfig, type ChannelEntityType, type ChannelIdColumns, type EntityRole, hierarchy } from 'shared';
 import { mockListPage, mockPastIsoDate, mockTenantId, mockUuid, withFakerSeed } from '#/mocks';
-import { broughtAlongOrganizationRoles } from '#/modules/memberships/helpers/membership-helpers';
 import type { InvitationModel } from '#/modules/memberships/invitations-db';
 import type { InsertMembershipModel, MembershipModel } from '#/modules/memberships/memberships-db';
 import { mockActorRef, mockUserBase } from '#/schemas/entity-base-mocks';
@@ -50,12 +49,10 @@ type MockMembershipBaseOptions = {
   role?: EntityRole;
 };
 
-const broughtAlongRoles = broughtAlongOrganizationRoles();
-
-/** For an organization, skips the roles a channel below brings along, unless no other role is left. */
+/** For an organization, skips the role a channel below brings along, unless no other role is left. */
 const randomRole = (channelType: ChannelEntityType) => {
   const roles = hierarchy.getRoles(channelType);
-  const drawn = channelType === 'organization' ? roles.filter((role) => !broughtAlongRoles.has(role)) : roles;
+  const drawn = channelType === 'organization' ? roles.filter((role) => role !== hierarchy.broughtAlongRole) : roles;
   return faker.helpers.arrayElement(drawn.length ? drawn : roles);
 };
 

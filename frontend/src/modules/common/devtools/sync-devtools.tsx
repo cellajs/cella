@@ -49,7 +49,7 @@ function Stat({ label, children }: { label: string; children: ReactNode }) {
 function SpanList({ spans, filter }: { spans: SpanData[]; filter: string }) {
   const filtered = filter ? spans.filter((span) => span.name.toLowerCase().includes(filter.toLowerCase())) : spans;
 
-  if (filtered.length === 0) return <div className="text-faint-foreground p-6 text-center">No spans recorded yet</div>;
+  if (filtered.length === 0) return <div className="text-muted-foreground p-6 text-center">No spans recorded yet</div>;
 
   return (
     <div>
@@ -60,7 +60,7 @@ function SpanList({ spans, filter }: { spans: SpanData[]; filter: string }) {
             {span.name.replace('sync.', '')}
           </div>
           <div className="text-muted-foreground">{formatDuration(span.duration)}</div>
-          <div className="text-2xs text-faint-foreground">{formatTimeAgo(span.startTime)}</div>
+          <div className="text-muted-foreground text-xs">{formatTimeAgo(span.startTime)}</div>
         </div>
       ))}
     </div>
@@ -146,7 +146,7 @@ export function SyncDevtools({ onClose }: { onClose: () => void }) {
           id="sync-devtools-filter"
           type="text"
           placeholder="Filter spans..."
-          className="bg-card placeholder:text-faint-foreground flex-1 rounded border px-2 py-1.5 outline-none"
+          className="bg-card placeholder:text-muted-foreground flex-1 rounded border px-2 py-1.5 outline-none"
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
         />

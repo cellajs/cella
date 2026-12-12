@@ -7,15 +7,14 @@ import { createSelectSchema } from '#/db/utils/drizzle-schema';
 import { federationKeySchema } from '#/modules/auth/core';
 import { connectionKinds, connectionStatuses, connectionsTable } from '#/modules/connections/connections-db';
 import { mockConnectionResponse } from '#/modules/connections/connections-mocks';
-import { tenantOnlyParamSchema, tenantOrgParamSchema, validDomainSchema, validIdSchema, validNameSchema, validUrlSchema } from '#/schemas';
+import { tenantOnlyParamSchema, tenantOrgParamSchema, validDomainSchema, validIdSchema, validNameSchema } from '#/schemas';
 import { auditShape } from '#/schemas/entity-base';
 
 const idpEntityIdSchema = z.string().min(1).max(maxLength.field);
 
-/** A single IdP entity id skips the federation's picker; the logo comes from the federation's metadata feed. */
+/** A single IdP entity id skips the federation's picker. */
 const ssoConnectionConfigSchema = z.object({
   idpEntityIds: z.array(idpEntityIdSchema).optional().describe("The institution's IdP entity ids, passed as login_hint"),
-  logoUrl: z.url().max(maxLength.field).optional().describe("The institution's logo, for the entry page"),
 });
 
 const platformAddressSchema = z.string().max(maxLength.url);
@@ -85,8 +84,6 @@ export const createConnectionBodySchema = z.object({
   idpEntityIds: z.array(idpEntityIdSchema).min(1).max(10).describe("The institution's IdP entity ids, all passed as login_hint"),
   status: z.enum(connectionStatuses).optional(),
   jitProvisioning: z.boolean().optional().describe("Admit the institution's members without an invitation; off unless set"),
-  // Same limit as the response: the frontend validates responses, and a longer stored URL would fail every read.
-  logoUrl: z.string().max(maxLength.field).pipe(validUrlSchema).optional(),
 });
 
 export const updateConnectionBodySchema = createConnectionBodySchema.omit({ federation: true }).partial();

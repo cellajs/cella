@@ -64,4 +64,4 @@ A deleted attachment keeps its files for the deleted-items period. When the row 
 
 The frontend gates upload (an unconditional `can.attachment.create`, on a channel in `attachmentUploadTargets`), inline rename and description edits (`update`; without it the sheet opens read-only) and row and bulk delete (`delete`, resolved per row).
 
-Upload restrictions: `appConfig.uppy.defaultRestrictions`; local-cache behavior: `appConfig.localBlobStorage` (enabled flag, per-file/total size caps, content-type filters, concurrency, retry delays).
+Upload limits and accepted file types: `appConfig.uploads`; local-cache behavior: `appConfig.localBlobStorage` (enabled flag, per-file/total size caps, content-type filters, concurrency, retry delays).

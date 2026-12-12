@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 01597bc2)
 
 import i18n from 'i18next';
 import { dayMs } from '~/utils/date-mini';

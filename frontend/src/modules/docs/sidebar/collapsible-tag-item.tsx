@@ -82,7 +82,7 @@ function CollapsibleTagItemBase<T>({
           onClick={() => requestAnimationFrame(() => scrollToSectionById(hash))}
         >
           <span className="truncate">{label}</span>
-          <span className="text-faint-foreground text-xs opacity-0 transition-opacity group-data-[expanded=true]/tag:hidden sm:group-hover/expand-row:opacity-100">
+          <span className="text-muted-foreground text-xs opacity-0 transition-opacity group-data-[expanded=true]/tag:hidden sm:group-hover/expand-row:opacity-100">
             {tag.count}
           </span>
         </Link>

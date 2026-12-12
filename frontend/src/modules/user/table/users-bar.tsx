@@ -82,7 +82,7 @@ export function UsersTableBar({ selected, queryKey, searchVars, setSearch, colum
         !barFilters.isFiltered &&
         pending > 0 && (
           <>
-            <span aria-hidden className="text-faint-foreground">
+            <span aria-hidden className="text-muted-foreground">
               ·
             </span>
             <span className="text-muted-foreground shrink-0">{t('c:resource_count', { count: pending, resource: t('c:pending') })}</span>

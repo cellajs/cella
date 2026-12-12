@@ -1,7 +1,7 @@
 // review status:unreviewed
 
 import type { z } from '@hono/zod-openapi';
-import { checkRoleAssignment, type EntityRole, rowToCheck } from 'shared';
+import { checkRoleAssignment, rowToCheck } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import type { OrgContext, UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
@@ -20,21 +20,13 @@ import { sendMemberAddedEmails } from '#/modules/memberships/operations/send-inv
 import { refundInvitationEmails, takeInvitationEmails } from '#/modules/memberships/operations/take-invitation-emails';
 import { requireTenantInvites } from '#/modules/tenants/tenant-restrictions';
 import { accessFrom } from '#/permissions/access';
-import { type ManageMembersContext, mayInvite, requireMemberManagement } from '#/permissions/role-assignment';
+import { requireMemberManagement } from '#/permissions/role-assignment';
 import type { channelRefSchema } from '#/schemas';
 import { log } from '#/utils/logger';
 
 type CreateMembershipsInput = z.infer<typeof membershipCreateBodySchema> & z.infer<typeof channelRefSchema>;
 
 type Planned<O extends PlannedAddress['outcome']> = Extract<PlannedAddress, { outcome: O }>;
-
-/** Also locks the members of `userIds`; `mayInvite` covers the roles an accept brings along above the channel. */
-const requireInviteAllowed = async (ctx: ManageMembersContext, channel: z.infer<typeof channelRefSchema>, role: EntityRole, userIds?: string[]) => {
-  const managed = await requireMemberManagement(ctx, channel, [role], 'update', { userIds });
-  if (!mayInvite(accessFrom(managed.stored), channel.channelType, managed.entity, role))
-    throw new AppError(403, 'forbidden', 'warn', { entityType: channel.channelType, meta: { reason: 'role_exceeds_actor', role } });
-  return managed;
-};
 
 /**
  * Invites each address as its plan says, for an inviter who may update the channel and read its people.
@@ -44,7 +36,7 @@ const requireInviteAllowed = async (ctx: ManageMembersContext, channel: z.infer<
 export async function createMembershipsOp(ctx: UserContext & OrgContext, { emails, role, channelId, channelType }: CreateMembershipsInput) {
   const { db, user, organization, tenantId } = ctx.var;
 
-  const { entity, stored } = await requireInviteAllowed(ctx, { channelId, channelType }, role);
+  const { entity, stored } = await requireMemberManagement(ctx, { channelId, channelType }, [role], 'update');
   requireTenantInvites(ctx.var.tenant);
 
   // Held: invites are recorded but emails are held and existing users are not added, all released at publish.
@@ -75,7 +67,7 @@ export async function createMembershipsOp(ctx: UserContext & OrgContext, { email
     const txCtx = { var: { db: tx } };
     // Locks `written` and the actor in one statement, in id order: the second lock in `insertMemberships` never waits.
     const written = [...adds, ...planned('member')].map(({ userId }) => userId);
-    await requireInviteAllowed({ var: { ...ctx.var, db: tx } }, { channelId, channelType }, role, written);
+    await requireMemberManagement({ var: { ...ctx.var, db: tx } }, { channelId, channelType }, [role], 'update', { userIds: written });
     const seats = {
       tenantId,
       organizationId: organization.id,

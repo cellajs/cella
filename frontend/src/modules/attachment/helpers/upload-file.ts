@@ -2,7 +2,6 @@
 
 import type { Attachment } from 'sdk';
 import { appConfig } from 'shared';
-import { maxFilesPerUpload } from 'shared/upload-visibility';
 import { parseUploadedAttachments } from '~/modules/attachment/helpers/parse-uploaded';
 import { uploadResultsOf } from '~/modules/common/uploader/types';
 
@@ -13,16 +12,9 @@ const uploadTimeoutMs = 5 * 60 * 1000;
 export const uploadAttachmentFiles = async (files: File[], organizationId: string): Promise<Attachment[]> => {
   // Uppy and its plugins load with the first upload: the attachment module that imports this file runs at boot
   const { createUppy } = await import('~/modules/common/uploader/helpers/uppy-helpers');
-  const { defaultRestrictions } = appConfig.uppy;
+  const { attachmentTypes, maxFilesPerUpload } = appConfig.uploads;
   const uppy = await createUppy(
-    {
-      restrictions: {
-        ...defaultRestrictions,
-        allowedFileTypes: ['*/*'],
-        maxNumberOfFiles: maxFilesPerUpload,
-        maxTotalFileSize: maxFilesPerUpload * defaultRestrictions.maxFileSize,
-      },
-    },
+    { allowedFileTypes: attachmentTypes, maxNumberOfFiles: maxFilesPerUpload },
     { templateId: 'attachment', organizationId },
   );
   let timer: ReturnType<typeof setTimeout> | undefined;

@@ -35,7 +35,6 @@ services:
     primaryRollout: true
     drainSeconds: 10
     lbRoute: path
-    pathPrefix: /api
     s3Access: true
     instanceType: { production: DEV1-S, staging: DEV1-S }
     # Under `singleVM` this pool also serves the folded jobs, mcp and oauth services.
@@ -60,7 +59,6 @@ services:
     drainPolicy: reconnect
     drainSeconds: 5
     lbRoute: path
-    pathPrefix: /yjs
     lbWebsockets: true
     instanceType: DEV1-S
     coHosted: true
@@ -76,7 +74,6 @@ services:
     drainSeconds: 10
     reusesImageOf: backend
     lbRoute: path
-    pathPrefix: /mcp
     instanceType: DEV1-S
     coHosted: true
     env: { SERVICE: mcp, APP_ORIGIN: '@{frontend.url}', DATABASE_POOL_MAX: '5', DATABASE_CLIENT_DEADLINE_MS: '30000' }
@@ -88,7 +85,6 @@ services:
     drainSeconds: 10
     reusesImageOf: backend
     lbRoute: path
-    pathPrefix: /oauth
     instanceType: DEV1-S
     coHosted: true
     env: { SERVICE: oauth, APP_ORIGIN: '@{frontend.url}', DATABASE_POOL_MAX: '5', DATABASE_CLIENT_DEADLINE_MS: '30000' }

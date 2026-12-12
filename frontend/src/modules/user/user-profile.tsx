@@ -40,12 +40,12 @@ export function UserProfile({ user, organizationId }: UserProfileProps) {
           <div className="text-muted-foreground flex min-w-0 items-center gap-2 pr-1">
             {user.email && (
               <a href={`mailto:${user.email}`} className="group/email focus-inset text-foreground -m-1 truncate rounded-sm p-1">
-                <MiddleCut text={user.email} className="link-decoration group-active/email:link-decoration-strong group-hover/email:underline" />
+                <MiddleCut text={user.email} className="link-decoration group-hover/email:underline group-active/email:decoration-current" />
               </a>
             )}
             {user.email && user.mfaRequired !== undefined && (
               <span className="flex shrink-0 items-center gap-2 max-sm:hidden">
-                <span aria-hidden="true" className="text-faint-foreground">
+                <span aria-hidden="true" className="text-muted-foreground">
                   ·
                 </span>
                 <span className="flex items-center gap-1">

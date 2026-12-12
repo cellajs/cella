@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 9eea7d7a)
 
 import process from 'node:process';
 import { appConfig } from 'shared';

@@ -1,8 +1,8 @@
 // review status:unreviewed
 
-import { appBackendServices } from 'shared/config-builder/backend-services.app';
+import { appBackendServices } from 'shared/config-builder/service-paths';
 
-/** The `SERVICE` values that run the app's own `appBackendServices`. */
+/** The `SERVICE` values that run the app's own services (`appBackendServices`). */
 export type AppBackendServiceName = keyof typeof appBackendServices;
 
 // Cast: `Object.keys` types the keys of `appBackendServices` as plain strings.
@@ -26,11 +26,11 @@ const serviceSecretNames = [
 export type ServiceSecret = (typeof serviceSecretNames)[number];
 
 /** `appBackendServices`, typed to fail the typecheck on a `reads` entry outside `serviceSecretNames`. */
-const appBackendServiceReads: Readonly<Record<string, { reads?: readonly ServiceSecret[] }>> = appBackendServices;
+const appBackendServiceReads: Readonly<Record<string, { enabled: boolean; reads?: readonly ServiceSecret[] }>> = appBackendServices;
 
 /**
  * The services that read each secret: a VM receives only its service's secrets (`runtimeSecrets` in description.yml).
- * cella/tests/runtime-secrets.test.ts pins the two and imports this file: keep `backend-services.app` its only import.
+ * cella/tests/runtime-secrets.test.ts pins the two and imports this file: keep `service-paths` its only import.
  */
 export const serviceSecrets: Readonly<Record<ServiceSecret, readonly ProcessService[]>> = withAppBackendServiceReaders({
   // The CDC socket, the relay's materialize route and the Yjs token route all run in the API process.

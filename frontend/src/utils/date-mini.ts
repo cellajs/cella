@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 2a678ade)
 
 import i18n, { t } from 'i18next';
 

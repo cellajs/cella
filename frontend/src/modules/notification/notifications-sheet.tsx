@@ -130,7 +130,7 @@ function NotificationRow({ notification, showOrganization, onOpen }: Notificatio
         onClick={openNotification}
         draggable={false}
         data-read={!!notification.readAt || undefined}
-        className="group/notification focus-effect hover:bg-hover not-data-read:bg-accent not-data-read:hover:bg-muted-hover flex w-full items-start gap-3 rounded-md p-2 text-left"
+        className="group/notification focus-effect hover:bg-hover not-data-read:bg-accent not-data-read:hover:bg-accent/80 flex w-full items-start gap-3 rounded-md p-2 text-left"
       >
         {content}
       </Link>

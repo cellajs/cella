@@ -22,11 +22,11 @@ const channelTableNames = Object.values(channelTables).map((table) => getTableNa
 /** Product tables, whose tombstones go `tombstonePeriod` after the delete. */
 export const tombstoneTables = Object.values(productTables).map((table) => getTableName(table()));
 
-export const tombstonePeriod = { period: 'deletedItemsDays', anchor: 'delete' } as const satisfies PeriodOf;
+export const tombstonePeriod = { period: 'deletedDays', anchor: 'delete' } as const satisfies PeriodOf;
 
 /** Periods of the hourly `tenants-removal` job; the demo period sets `expiresAt` at a demo's creation. */
 export const tenantPeriods = {
-  deleted: { period: 'deletedTenantDays', anchor: 'delete' },
+  deleted: { period: 'deletedDays', anchor: 'delete' },
   demo: { period: 'demoTenantDays', anchor: 'creation' },
 } as const satisfies Record<string, PeriodOf>;
 
@@ -45,21 +45,21 @@ export const sweepRules: SweepRule[] = [
   {
     table: 'sessions',
     what: 'Sessions',
-    period: 'sessionDaysAfterExpiry',
+    period: 'signInRecordDays',
     anchor: 'end',
     aged: ({ after }) => `coalesce(revoked_at, expires_at) < now() - ${after}`,
   },
   {
     table: 'tokens',
     what: 'Single-use tokens, such as sign-in links and codes',
-    period: 'tokenDaysAfterExpiry',
+    period: 'signInRecordDays',
     anchor: 'expiry',
     aged: ({ after }) => `expires_at < now() - ${after}`,
   },
   {
     table: 'devices',
     what: 'Known devices',
-    period: 'deviceDaysSinceSignIn',
+    period: 'deviceDays',
     anchor: 'lastSignIn',
     aged: ({ after }) => `last_sign_in_at < now() - ${after}`,
   },
@@ -76,7 +76,7 @@ export const sweepRules: SweepRule[] = [
   {
     table: 'api_keys',
     what: 'API keys',
-    period: 'apiKeyDaysAfterEnd',
+    period: 'signInRecordDays',
     anchor: 'end',
     aged: ({ after }) => `coalesce(revoked_at, expires_at) < now() - ${after}`,
   },
@@ -91,7 +91,7 @@ export const sweepRules: SweepRule[] = [
   {
     table: 'oidc_payloads',
     what: 'OAuth server records once used',
-    period: 'oidcPayloadDaysAfterUse',
+    period: 'signInRecordDays',
     anchor: 'use',
     aged: ({ after }) => `consumed_at < now() - ${after}`,
   },
@@ -118,18 +118,19 @@ export const sweepRules: SweepRule[] = [
     anchor: 'refusal',
     aged: ({ after }) => `status = 'declined' AND status_changed_at < now() - ${after}`,
   },
+  // The limiter reads an expired bucket as empty and resets it at its next write: a delete changes no limit.
   {
     table: 'rate_limits',
     what: 'Rate limit counters',
-    period: 'rateLimitDaysAfterWindow',
+    period: null,
     anchor: 'windowEnd',
-    aged: ({ after }) => `expire < now() - ${after}`,
+    aged: () => 'expire < now()',
   },
   // A connection stays pending only during its registration: a leftover pending connection failed to register.
   {
     table: 'connections',
     what: 'LTI connections a registration left pending',
-    period: 'pendingLtiConnectionDays',
+    period: 'unfinishedDays',
     anchor: 'creation',
     aged: ({ after }) => `kind = 'lti' AND status = 'pending' AND created_at < now() - ${after}`,
   },
@@ -137,7 +138,7 @@ export const sweepRules: SweepRule[] = [
   {
     table: 'actors',
     what: 'Accounts an LTI member import made for someone who never launched',
-    period: 'unlaunchedLtiAccountDays',
+    period: 'unusedDays',
     anchor: 'creation',
     aged: ({ after }) => `kind = 'user' AND last_sign_in_at IS NULL
       AND id IN (SELECT user_id FROM identities WHERE kind = 'lti' AND last_sign_in_at IS NULL AND connection_id IS NULL
@@ -147,7 +148,7 @@ export const sweepRules: SweepRule[] = [
   {
     table: 'push_subscriptions',
     what: 'Push subscriptions',
-    period: 'pushSubscriptionDaysUnseen',
+    period: 'deviceDays',
     anchor: 'lastSeen',
     aged: ({ after }) => `last_seen_at < now() - ${after}`,
   },
@@ -202,7 +203,7 @@ export const expiryRules: ExpiryRule[] = [
   {
     entityType: 'bundle',
     what: 'Exports that never became ready',
-    period: 'unfinishedBundleDays',
+    period: 'unfinishedDays',
     anchor: 'lastChange',
     aged: ({ after }) => `status <> 'ready' AND coalesce(updated_at, created_at) < now() - ${after}`,
   },
@@ -250,4 +251,4 @@ function resolveUnreferencedRules(): UnreferencedRule[] {
 export const unreferencedRules = resolveUnreferencedRules();
 
 /** A row of an owned embedding that no live host names is soft-deleted this long after its creation. */
-export const unreferencedPeriod = { period: 'unreferencedItemsDays', anchor: 'creation' } as const satisfies PeriodOf;
+export const unreferencedPeriod = { period: 'unusedDays', anchor: 'creation' } as const satisfies PeriodOf;

@@ -21,6 +21,6 @@ interface MethodLabelProps {
 }
 
 export function MethodLabel({ method, size = 'sm', off }: MethodLabelProps) {
-  const color = off ? 'text-faint-foreground' : (methodColors[method] ?? 'text-muted-foreground');
+  const color = off ? 'text-muted-foreground' : (methodColors[method] ?? 'text-muted-foreground');
   return <span className={cn('shrink-0 font-mono font-medium uppercase', color, sizes[size])}>{method}</span>;
 }

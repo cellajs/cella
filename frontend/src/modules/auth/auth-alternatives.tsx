@@ -54,7 +54,11 @@ export function AuthAlternatives({ items, verb }: AuthAlternativesProps) {
           <span className="truncate">{single.label}</span>
         </Button>
       ) : (
-        <fieldset aria-labelledby={captionId} className={cn(glassClass, 'flex min-w-0 flex-col overflow-hidden rounded-xl border')}>
+        <fieldset
+          data-slot="auth-alternatives"
+          aria-labelledby={captionId}
+          className={cn(glassClass, 'flex min-w-0 flex-col overflow-hidden rounded-xl border')}
+        >
           {items.map((item, index) => (
             <Button
               key={item.id}
@@ -65,7 +69,7 @@ export function AuthAlternatives({ items, verb }: AuthAlternativesProps) {
               onClick={item.loading ? undefined : item.onClick}
               render={item.href ? (props) => <a {...props} href={item.href} /> : undefined}
               className={cn(
-                'group/row focus-inner h-13 justify-start gap-3 rounded-none border-0 px-4 aria-busy:pointer-events-none',
+                'group/row h-13 justify-start gap-3 rounded-none border-0 px-4 aria-busy:pointer-events-none',
                 index > 0 && 'border-foreground/10 border-t',
               )}
             >

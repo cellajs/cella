@@ -38,7 +38,7 @@ export function InfiniteLoader({ paging, fetchOnView = true }: InfiniteLoaderPro
 
 function AllLoaded() {
   return (
-    <div aria-hidden className="text-faint-foreground mt-4 mb-10 w-full text-center text-xl">
+    <div aria-hidden className="text-muted-foreground mt-4 mb-10 w-full text-center text-xl">
       <div>&#183;</div>
       <div className="-mt-5">&#183;</div>
       <div className="-mt-5">&#183;</div>

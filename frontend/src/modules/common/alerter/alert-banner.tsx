@@ -26,9 +26,6 @@ interface AlertBannerProps {
   seenIn?: AlertContextMode;
 }
 
-/** A banner entry of the app's `alertsConfig` (`alert-config.app.tsx`), shown in the layouts it lists. */
-export type AlertConfigEntry = Omit<AlertBannerProps, 'seenIn'> & { modes?: AlertContextMode[] };
-
 export function AlertBanner({ id, icon: Icon, children, className, title, action, variant, animate, seenIn = 'app' }: AlertBannerProps) {
   const { t } = useTranslation();
   const alertsSeen = useAlertStore((state) => state.alertsSeen);

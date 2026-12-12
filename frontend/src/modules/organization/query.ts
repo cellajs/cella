@@ -63,7 +63,7 @@ const withDefaults = ({
   role,
 }: OrganizationFilters) => ({ q, orderBy, memberUserId, excludeHidden, role });
 
-// Cache enrichment adds the ancestor slugs.
+// Cache enrichment adds the organization's slug to a channel below it.
 const fetchOrganizationsPage = async (
   query: ReturnType<typeof withDefaults> & Pick<OrganizationFilters, 'include'>,
   page: PageRequest,

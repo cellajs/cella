@@ -38,7 +38,7 @@
 
 /* `aria-current` marks the row whose content shows beside the table, e.g. in an open sheet. */
 .rdg-row[aria-current="true"] {
-  background-color: var(--accent);
+  background-color: var(--muted);
 }
 
 /* The start-edge mark shows through the scrim of the sheet the current row opened. */
@@ -48,7 +48,7 @@
   grid-row: 1;
   z-index: 2;
   pointer-events: none;
-  border-inline-start: 2px solid var(--indicator);
+  border-inline-start: 2px solid var(--primary);
 }
 
 /* Rows that replace the pending rows, or nothing, fade in together.

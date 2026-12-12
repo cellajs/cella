@@ -4,14 +4,13 @@ import { BellIcon, BellOffIcon, EyeIcon, EyeOffIcon, GripVerticalIcon } from 'lu
 import { motion } from 'motion/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isChannelHideable } from 'shared';
 import { env } from '~/env';
 import { getMenuSection } from '~/lib/entity-modules';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { ReorderHandle } from '~/modules/common/reorder-handle/reorder-handle';
 import { Spinner } from '~/modules/common/spinner';
 import { TooltipButton } from '~/modules/common/tooltip-button';
-import { canMove, canMute, isCompactRow, menuGroup } from '~/modules/navigation/menu-sheet/helpers/menu-rows';
+import { canMute, isCompactRow, menuGroup } from '~/modules/navigation/menu-sheet/helpers/menu-rows';
 import type { MenuRowMoves } from '~/modules/navigation/menu-sheet/helpers/use-menu-row-moves';
 import { SubmenuConnector } from '~/modules/navigation/menu-sheet/submenu-connector';
 import type { UserMenuItem } from '~/modules/navigation/types';
@@ -41,9 +40,8 @@ export function MenuSheetItemEdit({ item, siblings, isSubitem, isArriving = fals
   const section = getMenuSection(item.entityType);
   const Icon = section?.icon;
   const isCompact = isCompactRow(item.entityType, isSubitem);
-  const isHideable = isChannelHideable(item.entityType);
   const index = siblings.findIndex((sibling) => sibling.id === item.id);
-  const isMovable = canMove(item, siblings);
+  const isMovable = !item.archived;
 
   const avatar = (
     <EntityAvatar
@@ -64,7 +62,7 @@ export function MenuSheetItemEdit({ item, siblings, isSubitem, isArriving = fals
       data-inactive={!isInActiveGroup}
       // Opaque: a travelling row covers the rows it passes. Height, gap and avatar box match item.tsx.
       className={cn(
-        'group/options-item hover:text-accent-foreground hover:before:bg-muted-hover relative flex h-12 w-full items-center gap-1 pr-2 before:absolute before:inset-0.5 before:rounded-sm before:bg-[color-mix(in_srgb,var(--muted)_70%,var(--card))] before:transition-colors data-[compact=true]:h-10',
+        'group/options-item hover:text-accent-foreground relative flex h-12 w-full items-center gap-1 pr-2 before:absolute before:inset-0.5 before:rounded-sm before:bg-[color-mix(in_srgb,var(--muted)_70%,var(--card))] before:transition-colors hover:before:bg-[color-mix(in_srgb,var(--muted),var(--foreground)_5%)] data-[compact=true]:h-10',
         isMovable && 'cursor-grab',
         isTravelling && 'z-3',
       )}
@@ -84,20 +82,18 @@ export function MenuSheetItemEdit({ item, siblings, isSubitem, isArriving = fals
           index={index}
           total={siblings.length}
           onMove={moves.move}
-          onMovePastEnd={isHideable ? moves.moveAcross : undefined}
+          onMovePastEnd={moves.moveAcross}
           menuItems={
-            isHideable && (
-              <DropdownMenuItem onClick={moves.crossHidden}>
-                {hidden ? <EyeIcon /> : <EyeOffIcon />}
-                {hidden ? t('c:show') : t('c:hide')}
-              </DropdownMenuItem>
-            )
+            <DropdownMenuItem onClick={moves.crossHidden}>
+              {hidden ? <EyeIcon /> : <EyeOffIcon />}
+              {hidden ? t('c:show') : t('c:hide')}
+            </DropdownMenuItem>
           }
-          description={isHideable ? t(hidden ? 'c:sortable_hidden_menu_row.text' : 'c:sortable_menu_row.text') : undefined}
+          description={t(hidden ? 'c:sortable_hidden_menu_row.text' : 'c:sortable_menu_row.text')}
           className={cn(
             avatarBoxClass,
             // Any focus shows the outline, a click's too: after a click the grip takes the arrow keys
-            'group/drag focus-ring:focus:outline-2 focus-ring:focus:outline-ring focus-ring:focus:outline-solid focus-ring:focus:outline-offset-2 focus:bg-muted-hover group-hover/options-item:bg-muted-hover relative cursor-grab rounded-md outline-hidden active:cursor-grabbing',
+            'group/drag focus-ring:focus:outline-2 focus-ring:focus:outline-ring focus-ring:focus:outline-solid focus-ring:focus:outline-offset-2 focus:bg-hover group-hover/options-item:bg-hover relative cursor-grab rounded-md outline-hidden active:cursor-grabbing',
           )}
         >
           <span className="inline-flex transition-[opacity,filter] group-hover/options-item:opacity-30 group-hover/options-item:blur-[1px] group-focus/drag:opacity-30 group-focus/drag:blur-[1px]">
@@ -112,14 +108,14 @@ export function MenuSheetItemEdit({ item, siblings, isSubitem, isArriving = fals
       )}
 
       <div className="text-md relative min-w-0 grow truncate text-left leading-5 font-medium group-data-[compact=true]/options-item:text-sm group-data-[compact=true]/options-item:font-normal group-data-[inactive=true]/options-item:opacity-70">
-        {item.name} {env.VITE_DEBUG && <span className="text-faint-foreground">#{item.membership.displayOrder}</span>}
+        {item.name} {env.VITE_DEBUG && <span className="text-muted-foreground">#{item.membership.displayOrder}</span>}
       </div>
       {canMute(item) && (
         <TooltipButton toolTipContent={muted ? t('c:unmute') : t('c:mute')} side="top">
           <Button
             variant={muted ? 'outline' : 'ghost'}
             size="icon-xs"
-            className={cn('relative shrink-0 group-data-[compact=true]/options-item:size-7', !muted && 'text-faint-foreground')}
+            className={cn('relative shrink-0 group-data-[compact=true]/options-item:size-7', !muted && 'text-muted-foreground')}
             onClick={moves.toggleMuted}
           >
             {muted ? <BellOffIcon className="size-4" /> : <BellIcon className="size-4" />}

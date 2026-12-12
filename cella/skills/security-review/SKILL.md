@@ -2,7 +2,7 @@
 name: security-review
 description: Review the app one vector class at a time (who acts, what they may do, what goes in, what comes out, abuse and failure, platform, the database below the app, the app built on it) with a cheap scout, one attack-and-judge agent and a fix commit per class, all of a run in one PR. Use it when a new advisory names a vector no brief covers, to read every OWASP cheat sheet and every advisory of the listed peer projects into the classes, for a periodic pass over the classes that changed most, or to run an app's own entities through the access classes.
 ---
-<!-- review status:unreviewed -->
+<!-- review:flipvanhaaren status:reviewed (2026-12-12, 3aa85b5a) -->
 
 # Security review by vector class
 

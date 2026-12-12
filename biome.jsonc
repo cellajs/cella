@@ -404,7 +404,7 @@
       }
     },
     {
-      // A module's helpers/ holds database-free code (backend/README.md).
+      // A module's helpers/ holds database-free code.
       "includes": ["backend/src/modules/**/helpers/**", "!**/*.test.ts"],
       "linter": {
         "rules": {
@@ -564,7 +564,7 @@
     {
       "includes": [
         "shared/src/config-builder/app-config.ts",
-        "shared/src/config-builder/dev-port-offset.ts",
+        "shared/src/config-builder/dev-ports.ts",
         "**/scripts/**",
         "cella/skills/**",
         "frontend/.storybook/**",

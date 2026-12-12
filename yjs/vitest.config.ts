@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, d73acbff)
 
 import path from 'node:path';
 import { testYjsDatabaseUrl } from 'shared/testing/test-db';
@@ -29,7 +29,6 @@ export default defineProject({
       NODE_ENV: 'test',
       YJS_TOKEN_PUBLIC_KEY: testYjsTokenPublicKey,
       YJS_RELAY_SECRET: 'test-yjs-relay-secret-for-unit-tests',
-      // The relay logs in as its own RLS-subject role, yjs_role, as in production.
       DATABASE_YJS_URL: testYjsDatabaseUrl,
     },
   },

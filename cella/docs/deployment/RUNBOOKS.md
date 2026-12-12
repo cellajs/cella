@@ -40,13 +40,13 @@ A run ends blocked when a value it needs is missing. The running release stays: 
 - **A generated or database value:** `pnpm cella infra apply`.
 - **The uploads key or a bucket key:** `pnpm cella infra identities`.
 
-No scheduled run starts a blocked target again. Storing the value or the apply does.
+No scheduled run starts a blocked target again. Storing the value or the apply does, when the target describes the app as the last apply did. Any other target stays, and a line says why. A target that was never built stays after an apply from another commit: **deploy-now** starts it.
 
 ## Apply needed
 
 A release that changes the infrastructure waits for an apply. A run ends **apply needed** when its target describes the app differently from the deploy engine the last apply published ([What needs an apply](./CHANGING_INFRASTRUCTURE.md#what-needs-an-apply)). The running release stays. **logs** names the fields that differ, such as `services.search added`. For a release built without its description, it shows the two hashes.
 
-1. Check out the target's commit, for production its release tag. Run `pnpm cella infra apply --mode <env>`. Before it builds, it compares this checkout's description with the waiting release's. When they differ, it names the fields, shows the command that checks out the release, `git switch --detach <tag>`, and asks before going on. The default answer ends the apply. From the right checkout it publishes that checkout's engine and starts the target again at its end.
+1. Check out the target's commit, for production its release tag. Run `pnpm cella infra apply --mode <env>`. Before it builds, it compares this checkout's description with the waiting release's. When they differ, it names the fields and shows the command that checks out the release, `git switch --detach <tag>`. A checkout past the release goes on: its apply serves the next release, and this one stays waiting. Any other checkout gets a question first, whose default answer ends the apply. From the right checkout it publishes that checkout's engine and starts the target again at its end.
 2. "did not start from the engine image an apply publishes" means the run started on a definition older than the applied engine. The apply in step 1 rewrites it.
 3. "reports no description" means the target is older than the applied engine, which cannot deploy it. Deploy a newer release, or roll forward.
 4. "The image describes … the apply as …" during the apply's build has two causes. The apply's shell overrides a config value such as `APP_ORIGIN`, or the description needs a file git does not track. Unset the override or `git add` the file, then apply again.
@@ -82,7 +82,7 @@ The lease lets one deploy or operator action run at a time. One that dies holds 
 
 A visitor who opens the bare domain (the apex) sees an old release that loads nothing, while a fresh browser on the same address lands on `www`. Their browser keeps a service worker from a deploy that served the apex, and that service worker answers every visit from its cache without asking the server.
 
-The apex answers the service worker script itself: that script replaces the kept service worker on the visitor's next visit and moves the page to `www`. The smoke checks of every deploy fail when the apex stops redirecting or stops answering the script. A visitor still stuck clears the site data of the bare domain.
+The redirect of the apex never reaches that browser. The visitor clears the site data of the bare domain, and the next visit lands on `www`.
 
 ## GeoIP data
 

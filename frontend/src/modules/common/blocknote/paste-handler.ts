@@ -4,7 +4,7 @@ import { type BlockNoteEditorOptions, blockToNode, normalizeOfficeHTML } from '@
 import i18n from 'i18next';
 import { Fragment, Slice } from 'prosemirror-model';
 import type { Selection } from 'prosemirror-state';
-import { maxFilesPerUpload } from 'shared/upload-visibility';
+import { appConfig } from 'shared';
 import { attachmentAtAddress } from '~/modules/attachment/helpers/attachment-at-address';
 import type { customSchema } from '~/modules/common/blocknote/blocknote-schema';
 import { type AttachmentMedia, insertFiles } from '~/modules/common/blocknote/custom-file-panel/file-insertion';
@@ -110,7 +110,7 @@ const pasteInline = (
 };
 
 const pasteFormattedAsFiles = (editor: CustomBlockNoteEditor, html: string, media: AttachmentMedia, read: ReadonlyMap<string, Blob | undefined>) => {
-  const take = pictureTaker(maxFilesPerUpload - 1, read);
+  const take = pictureTaker(appConfig.uploads.maxFilesPerUpload - 1, read);
   const pictures: File[] = [];
   const bringIn = (block: InsertedBlock) => {
     const picture = take(block)?.file;

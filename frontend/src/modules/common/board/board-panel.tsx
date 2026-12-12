@@ -15,12 +15,7 @@ interface BoardPanelHeaderProps {
 
 export function BoardPanelHeader({ leading, actions, isCollapsed, className }: BoardPanelHeaderProps) {
   return (
-    <div
-      className={cn(
-        'border-panel-edge z-50 flex min-h-13 items-center gap-2 rounded-lg rounded-b-none border border-b-0 p-2 max-sm:hidden',
-        className,
-      )}
-    >
+    <div className={cn('z-50 flex min-h-13 items-center gap-2 rounded-lg rounded-b-none border border-b-0 p-2 max-sm:hidden', className)}>
       {leading}
       {!isCollapsed && actions && <div className={cn(hintFadeOut, 'flex grow items-center justify-end gap-2')}>{actions}</div>}
     </div>
@@ -39,7 +34,7 @@ export function BoardPanelBody({ children, hasSelection, className, collapsedCou
   return (
     <div
       className={cn(
-        'border-panel-edge relative flex max-w-full flex-1 shrink-0 snap-center flex-col sm:border',
+        'relative flex max-w-full flex-1 shrink-0 snap-center flex-col sm:border',
         'group-data-[highlighted=true]/paneldrop:border-primary sm:h-[calc(100dvh-var(--board-panel-offset,146px))]',
         hasSelection && 'is-selected',
         className,
@@ -48,7 +43,7 @@ export function BoardPanelBody({ children, hasSelection, className, collapsedCou
       {children}
       {collapsedCount !== undefined && (
         <div aria-hidden className={cn(collapsedCountClass, 'pointer-events-none', hintFadeIn)}>
-          <span className="strip-fade">{formatCount(collapsedCount)}</span>
+          <span className={stripFade}>{formatCount(collapsedCount)}</span>
         </div>
       )}
     </div>
@@ -72,8 +67,11 @@ interface CollapsedPanelViewProps {
 
 const emptySections: CollapsedSection[] = [];
 
+// A collapsed strip's counts and fills: half strength at rest keeps a row of strips quiet
+const stripFade = tw('opacity-50 transition-opacity group-hover/strip:opacity-100 group-focus-visible/strip:opacity-100');
+
 // The expanded preview sits where the collapsed count does: w-11 is a collapsed panel inside its border
-const collapsedCountClass = tw('text-faint-foreground absolute top-[calc(50%-0.625rem)] left-0 w-11 text-center text-sm font-medium');
+const collapsedCountClass = tw('text-muted-foreground absolute top-[calc(50%-0.625rem)] left-0 w-11 text-center text-sm font-medium');
 
 interface CollapsedSectionsProps {
   sections: CollapsedSection[];
@@ -87,7 +85,7 @@ function CollapsedSections({ sections, position }: CollapsedSectionsProps) {
       <div
         // biome-ignore lint/suspicious/noArrayIndexKey: static sections
         key={i}
-        className={cn('strip-fade flex h-9 items-center justify-center p-2 text-sm font-medium', section.colorClass, section.borderClass)}
+        className={cn(stripFade, 'flex h-9 items-center justify-center p-2 text-sm font-medium', section.colorClass, section.borderClass)}
       >
         {formatCount(section.count)}
       </div>
@@ -96,11 +94,11 @@ function CollapsedSections({ sections, position }: CollapsedSectionsProps) {
 
 export function CollapsedPanelView({ mainCount, sections = emptySections, expand, className }: CollapsedPanelViewProps) {
   const stripClass = cn(
-    'group/strip border-panel-edge group-data-[highlighted=true]/paneldrop:border-primary relative flex flex-1 snap-center flex-col sm:border',
+    'group/strip group-data-[highlighted=true]/paneldrop:border-primary relative flex flex-1 snap-center flex-col sm:border',
     className,
   );
-  // The wrapper's opacity belongs to `hintFadeOut`: the `strip-fade` sits on an inner span.
-  const mainCountText = mainCount !== undefined && <span className="strip-fade">{formatCount(mainCount)}</span>;
+  // The wrapper's opacity belongs to `hintFadeOut`: the strip's fade sits on an inner span.
+  const mainCountText = mainCount !== undefined && <span className={stripFade}>{formatCount(mainCount)}</span>;
   const content = (
     <>
       <CollapsedSections sections={sections} position="top" />

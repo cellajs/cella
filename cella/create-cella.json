@@ -11,6 +11,7 @@
     "quickstart": "cella/docs/QUICKSTART.md",
     "configTemplate": "shared/config/config.template.ts",
     "config": "shared/config/config.default.ts",
+    "developmentConfig": "shared/config/config.development.ts",
     "cliConfig": "cella/cella.config.ts",
     "envExample": ".env.example",
     "releaseConfig": ".github/release-please-config.json",

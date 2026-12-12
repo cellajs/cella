@@ -164,7 +164,7 @@ function SlashMenuList({ items, loadingState, selectedIndex, onItemClick }: Sugg
               {item.title}
             </span>
             {hasDigitShortcuts && index < indexedCount && (
-              <span className="text-faint-foreground flex min-w-4 py-0.5 pl-1 text-[0.8rem]">{index + 1}</span>
+              <span className="text-muted-foreground flex min-w-4 py-0.5 pl-1 text-[0.8rem]">{index + 1}</span>
             )}
           </button>
         </div>

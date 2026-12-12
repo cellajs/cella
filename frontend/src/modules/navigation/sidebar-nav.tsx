@@ -94,11 +94,11 @@ export function SidebarNav() {
                   <SidebarGroup className="shrink-0 p-0">
                     <SidebarMenu className="gap-1">{leadNavItems.map((navItem) => renderNavItem(navItem, 'pb-0'))}</SidebarMenu>
                   </SidebarGroup>
-                  <div className="bg-sidebar-foreground/15 more-contrast:bg-sidebar-foreground/40 mx-3 h-px shrink-0" />
+                  <div className="bg-foreground/15 more-contrast:bg-foreground/40 mx-3 h-px shrink-0" />
                   <SidebarGroup className="min-h-0 p-0">
                     <SidebarOrganizationButtons isCollapsed={!isExpanded} />
                   </SidebarGroup>
-                  <div className="bg-sidebar-foreground/15 more-contrast:bg-sidebar-foreground/40 mx-3 h-px shrink-0" />
+                  <div className="bg-foreground/15 more-contrast:bg-foreground/40 mx-3 h-px shrink-0" />
                 </>
               )}
               <SidebarGroup className="shrink-0 p-0">

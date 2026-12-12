@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, a956cbd4)
 
 import { existsSync } from 'node:fs';
 import { defineConfig } from 'drizzle-kit';
@@ -15,11 +15,9 @@ const databaseAdminUrl = process.env.DATABASE_ADMIN_URL || localDatabaseUrl('dev
  * @link https://orm.drizzle.team/docs/drizzle-config-file
  */
 export default defineConfig({
-  // drizzle-kit scans this glob: every table in a `*-db.ts` file registers by existing, an app's included.
   schema: ['./src/modules/**/*-db.ts', './src/middlewares/**/*-db.ts'],
   out: './drizzle',
   dialect: 'postgresql',
-  // Roles come from scripts/db/create-db-roles.ts; drizzle-kit leaves roles alone by default (entities.roles = false).
   dbCredentials: {
     url: databaseAdminUrl,
   },

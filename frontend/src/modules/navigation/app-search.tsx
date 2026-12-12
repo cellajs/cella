@@ -72,7 +72,7 @@ function SearchResultBlock({ results, entityType, label, collapsed, onToggleColl
           onClick={onToggleCollapsed}
         >
           {label ?? t(entityType)}
-          <span className="text-faint-foreground ml-3 font-normal group-aria-expanded/toggle:hidden">{results.length}</span>
+          <span className="text-muted-foreground ml-3 font-normal group-aria-expanded/toggle:hidden">{results.length}</span>
           <ChevronDownIcon className="ml-auto size-4 transition-transform group-aria-expanded/toggle:rotate-180" />
         </button>
         {results.map((item) => {
@@ -86,7 +86,7 @@ function SearchResultBlock({ results, entityType, label, collapsed, onToggleColl
             >
               <div className="flex min-w-0 items-center gap-2">
                 <EntityAvatar entity={item} className="size-8" />
-                <span className="link-decoration group-data-[already-member=true]:active:link-decoration-strong truncate font-medium group-data-[already-member=true]:hover:underline">
+                <span className="link-decoration truncate font-medium group-data-[already-member=true]:hover:underline group-data-[already-member=true]:active:decoration-current">
                   <HighlightText text={item.name} />
                 </span>
               </div>

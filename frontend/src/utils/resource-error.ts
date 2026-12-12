@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 92a66255)
 
 import { t } from 'i18next';
 import type { ProductEntityType } from 'shared';

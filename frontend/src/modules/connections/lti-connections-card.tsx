@@ -8,13 +8,12 @@ import { useTranslation } from 'react-i18next';
 import type { Connection, CreateLtiRegistrationLinkResponse, ListLtiContextsResponse } from 'sdk';
 import type { TKey } from '~/lib/i18n-locales';
 import { DateTooltip } from '~/modules/common/date-tooltip';
-import { ExpandableTile, ExpandableTileDetail } from '~/modules/common/expandable-tile';
+import { ExpandableTile, ExpandableTileDetail, TileListHeading } from '~/modules/common/expandable-tile';
 import { NamedText } from '~/modules/common/named-text';
 import { openConfirm } from '~/modules/common/open-confirm';
 import { SecretBox } from '~/modules/common/secret-box';
 import { Spinner } from '~/modules/common/spinner';
 import { toastOffline } from '~/modules/common/toaster/toaster';
-import { ToolCard } from '~/modules/common/tool-card';
 import {
   ltiConnectionsQueryOptions,
   ltiContextsQueryOptions,
@@ -70,7 +69,7 @@ function LtiContextList({ path, connectionId }: { path: QueryOrgContext; connect
   const total = data.pages.at(-1)?.totalSize ?? contexts.length;
   return (
     <>
-      {contexts.length === 0 && <p className="text-faint-foreground text-sm">{t('c:no_resource_yet', { resource: t('c:lti_contexts') })}</p>}
+      {contexts.length === 0 && <p className="text-muted-foreground text-sm">{t('c:no_resource_yet', { resource: t('c:lti_contexts') })}</p>}
       <ul className="flex flex-col gap-2">
         {contexts.map((context) => (
           <li key={context.id} className="flex flex-col gap-0.5 rounded-md border px-3 py-2 text-sm">
@@ -151,7 +150,8 @@ function LtiConnectionTile({ connection, path }: { connection: Connection; path:
   );
 }
 
-export function LtiConnectionsCard({ organization }: { organization: EnrichedOrganization }) {
+/** The LTI platforms the organization is connected to, a list of the Integrations card. */
+export function LtiConnectionsList({ organization }: { organization: EnrichedOrganization }) {
   const { t } = useTranslation();
   const path = { tenantId: organization.tenantId, organizationId: organization.id };
   const connections = useSuspenseQuery(ltiConnectionsQueryOptions(path)).data.results;
@@ -166,26 +166,29 @@ export function LtiConnectionsCard({ organization }: { organization: EnrichedOrg
   };
 
   return (
-    <ToolCard label="c:lti_connections" description={t('c:lti_connections.text')}>
-      <div className="flex flex-col gap-2">
-        <Button variant="secondary" className="max-sm:w-full sm:self-start" loading={isPending} onClick={onCreateLink}>
-          <LinkIcon />
-          {t('c:create_resource', { resource: t('c:registration_link') })}
-        </Button>
-        {link && (
-          <>
-            <SecretBox value={link.url} />
-            <p className="text-muted-foreground text-sm">{t('c:registration_link.text', { time: clockTime(new Date(link.expiresAt)) })}</p>
-          </>
-        )}
+    <div className="flex flex-col gap-3">
+      <div>
+        <TileListHeading title={t('c:lti_connections')} count={connections.length}>
+          <Button className="-mr-2" variant="ghost" size="sm" loading={isPending} onClick={onCreateLink}>
+            <LinkIcon />
+            {t('c:connect')}
+          </Button>
+        </TileListHeading>
+        <p className="text-muted-foreground text-sm">{t('c:lti_connections.text')}</p>
       </div>
+      {link && (
+        <div className="flex flex-col gap-2">
+          <SecretBox value={link.url} />
+          <p className="text-muted-foreground text-sm">{t('c:registration_link.text', { time: clockTime(new Date(link.expiresAt)) })}</p>
+        </div>
+      )}
       {connections.length > 0 && (
-        <Accordion value={openTile} onValueChange={setOpenTile} className="mt-6 flex flex-col gap-2">
+        <Accordion value={openTile} onValueChange={setOpenTile} className="flex flex-col gap-2">
           {connections.map((connection) => (
             <LtiConnectionTile key={connection.id} connection={connection} path={path} />
           ))}
         </Accordion>
       )}
-    </ToolCard>
+    </div>
   );
 }

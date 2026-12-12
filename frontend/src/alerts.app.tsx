@@ -1,12 +1,12 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 04bf2301)
 
 import { t } from 'i18next';
 import { InfoIcon } from 'lucide-react';
 import { appConfig } from 'shared';
-import type { AlertConfigEntry } from '~/modules/common/alerter/alert-banner';
+import type { AppAlert } from '~/modules/common/alerter/alerter';
 import { tw } from '~/utils/tw';
 
-const alerts: AlertConfigEntry[] = [];
+const alerts: AppAlert[] = [];
 
 // Explain how to sign in using test account
 if (appConfig.mode === 'development') {
@@ -40,4 +40,4 @@ if (appConfig.mode === 'production') {
 }
 
 // Here you can set app-specific global alerts
-export const alertsConfig = alerts;
+export const appAlerts = alerts;

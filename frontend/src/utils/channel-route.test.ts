@@ -13,29 +13,10 @@ const { getProductDeepLink, getChannelProductRoute, getProductPageRoute, findInC
 
 vi.mock('~/routes-config.app', () => ({
   channelRouteConfig: {
-    organization: { path: '/$tenantId/$organizationSlug/organization', paramName: 'organizationSlug' },
-    project: { path: '/$tenantId/$organizationSlug/project/$slug', paramName: 'slug' },
+    organization: { path: '/$tenantId/$organizationSlug/organization' },
+    project: { path: '/$tenantId/$organizationSlug/project/$slug' },
   },
 }));
-// A fixed hierarchy for the mocked routes: the ancestor walk must read the same channels in every app.
-vi.mock('shared', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('shared')>();
-  const roles = actual.createRoleRegistry(['member'] as const);
-  const hierarchy = actual
-    .createEntityHierarchy(roles)
-    .user()
-    .organization({ roles: roles.all })
-    .channel('project', { parent: 'organization', roles: roles.all })
-    .product('attachment', { parent: 'project' })
-    .build();
-  return {
-    ...actual,
-    appConfig: { ...actual.appConfig, entityIdColumnKeys: hierarchy.idColumnKeys },
-    hierarchy,
-    isChannel: hierarchy.isChannel,
-    isProduct: hierarchy.isProduct,
-  };
-});
 vi.mock('~/lib/entity-modules', () => ({ getProductDeepLink, getChannelProductRoute, getProductPageRoute }));
 vi.mock('~/query/lists/find-in-list-cache', () => ({ findInCache }));
 
@@ -59,7 +40,7 @@ const cachedProject = {
   slug: 'alpha',
   tenantId: 'tenant1',
   organizationId: 'org-1',
-  ancestorSlugs: { organization: 'acme' },
+  organizationSlug: 'acme',
 };
 
 describe('getProductRoute', () => {

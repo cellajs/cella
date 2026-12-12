@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 59e5c19d)
 
 import { splitToken } from '@cellajs/cli/style';
 import { classStrings, declaredNames, fileScope, freshDesignSystem, printHeader } from './lib.mjs';

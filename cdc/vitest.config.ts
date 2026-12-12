@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, ef7ba5ca)
 
 import path from 'node:path';
 import { testCdcDatabaseUrl } from 'shared/testing/test-db';
@@ -27,11 +27,9 @@ export default defineProject({
     fileParallelism: testMode === 'core',
     env: {
       NODE_ENV: 'test',
-      // The suite's own database and slot: slot names are server-wide, and the suite drops its slot.
       DATABASE_CDC_URL: testCdcDatabaseUrl,
       CDC_SLOT_NAME: 'cdc_slot_integration',
       CDC_SECRET: 'test-cdc-secret-min16chars',
-      // The backpressure integration test points CDC's WebSocket client at a local stub server.
       BACKEND_INTERNAL_URL: 'http://127.0.0.1:4788',
     },
   },

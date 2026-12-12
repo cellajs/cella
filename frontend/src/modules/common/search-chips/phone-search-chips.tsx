@@ -150,7 +150,12 @@ export function PhoneSearchChips({
           <SearchIcon />
         </Button>
       ) : (
-        <div className={cn('border-input edgeless relative flex h-10 min-w-0 grow items-center gap-2 rounded-md border pl-1.5', className)}>
+        <div
+          className={cn(
+            'more-contrast:border-(--edge-raised) relative flex h-10 min-w-0 grow items-center gap-2 rounded-md border border-transparent pl-1.5',
+            className,
+          )}
+        >
           <button
             ref={triggerRef}
             type="button"
@@ -189,7 +194,7 @@ export function PhoneSearchChips({
               {moreCount > 0 && <MoreChipsButton count={moreCount} size="lg" onPress={() => open()} className="pointer-events-auto" />}
             </div>
           ) : (
-            <span className="text-faint-foreground pointer-events-none truncate">{label}</span>
+            <span className="text-muted-foreground pointer-events-none truncate">{label}</span>
           )}
         </div>
       )}

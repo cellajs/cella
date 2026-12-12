@@ -62,7 +62,7 @@
 
 /* BlockNote's placeholder takes the editor paragraph's size and the placeholder color of form fields. */
 .bn-shadcn .bn-block-content:has(.ProseMirror-trailingBreak:only-child)::after {
-  color: var(--faint-foreground);
+  color: var(--muted-foreground);
   font-size: var(--text-md);
   line-height: 1.4;
   font-weight: var(--font-weight-normal);
@@ -138,7 +138,7 @@
 
 .bn-shadcn .bn-block-content[data-content-type="codeBlock"] > div > select > option {
   color: var(--foreground);
-  background-color: var(--popover);
+  background-color: var(--background);
 }
 
 .bn-block-content[data-content-type="codeBlock"] code {
@@ -203,12 +203,12 @@
 }
 
 .bn-container.bn-shadcn a:not([data-link-card]):focus-visible {
-  text-decoration-color: color-mix(in oklch, currentColor var(--link-decoration-strong), transparent);
+  text-decoration-color: currentColor;
 }
 
 @media (hover: hover) {
   .bn-container.bn-shadcn a:not([data-link-card]):hover {
-    text-decoration-color: color-mix(in oklch, currentColor var(--link-decoration-strong), transparent);
+    text-decoration-color: currentColor;
   }
 }
 

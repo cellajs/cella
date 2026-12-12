@@ -1,4 +1,5 @@
-/* review status:unreviewed */
+/* review:flipvanhaaren status:reviewed (2026-12-12, bfd132c8) */
+
 /* Not part of the global stylesheet: a file that paints the grain imports this file. */
 :root {
   /* An 8x8 mask tile of + grains varied in size and cut depth: the texture never reads as a raster. */

@@ -48,13 +48,13 @@ export function SelectTrigger({ className, children, ...props }: SelectPrimitive
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       className={cn(
-        "focus-effect border-input bg-background aria-invalid:border-destructive data-placeholder:text-faint-foreground [&_svg:not([class*='text-'])]:text-muted-foreground flex h-10 w-fit items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm whitespace-nowrap transition-[color,box-shadow] disabled:cursor-not-allowed disabled:opacity-50 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "focus-effect border-input bg-background aria-invalid:border-destructive data-placeholder:text-muted-foreground [&_svg:not([class*='text-'])]:text-muted-foreground flex h-10 w-fit items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm whitespace-nowrap transition-[color,box-shadow] disabled:cursor-not-allowed disabled:opacity-50 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       {...props}
     >
       {children}
-      <SelectPrimitive.Icon render={<ChevronDownIcon className="text-faint-foreground size-4" />} />
+      <SelectPrimitive.Icon render={<ChevronDownIcon className="text-muted-foreground size-4" />} />
     </SelectPrimitive.Trigger>
   );
 }

@@ -50,7 +50,7 @@ export function InfoCards() {
               <div className="grow overflow-hidden pt-4">{t(text)}</div>
               <div className="pt-2 text-sm">
                 <div className="text-muted-foreground mb-2">{t(purpose)}</div>
-                <div className="link-decoration group-active/external-link:link-decoration-strong font-semibold group-hover/external-link:underline">
+                <div className="link-decoration font-semibold group-hover/external-link:underline group-active/external-link:decoration-current">
                   <CountryFlag countryCode={country} className="mr-2" />
                   {url}
                   <ExternalArrow className="size-3" />

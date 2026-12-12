@@ -13,9 +13,12 @@ const multiSeriesData = [
   { month: 'June', desktop: 214, mobile: 140 },
 ];
 
+// shadcn's neutral series ramp: zinc 300, 500 and 800
+const series = { light: 'oklch(0.871 0.006 286.286)', mid: 'oklch(0.552 0.016 285.938)', dark: 'oklch(0.274 0.006 286.033)' };
+
 const multiSeriesConfig = {
-  desktop: { label: 'Desktop', color: 'var(--chart-1)' },
-  mobile: { label: 'Mobile', color: 'var(--chart-2)' },
+  desktop: { label: 'Desktop', color: series.light },
+  mobile: { label: 'Mobile', color: series.mid },
 } satisfies ChartConfig;
 
 const singleSeriesData = [
@@ -26,9 +29,9 @@ const singleSeriesData = [
 
 const singleSeriesConfig = {
   visitors: { label: 'Visitors' },
-  chrome: { label: 'Chrome', color: 'var(--chart-1)' },
-  safari: { label: 'Safari', color: 'var(--chart-2)' },
-  other: { label: 'Other', color: 'var(--chart-5)' },
+  chrome: { label: 'Chrome', color: series.light },
+  safari: { label: 'Safari', color: series.mid },
+  other: { label: 'Other', color: series.dark },
 } satisfies ChartConfig;
 
 /** Charts built on Recharts. */

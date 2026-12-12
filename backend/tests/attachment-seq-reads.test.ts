@@ -124,18 +124,16 @@ describe('Attachment range reads', async () => {
     ['a skip', { afterSeq: 10, untilSeq: 40, skip: 2 }],
     ['a page token', { afterSeq: 10, untilSeq: 40, pageToken: 'v1:a:b:c' }],
     ['a non-integer bound', { afterSeq: '10.5', untilSeq: 40 }],
-    ['an afterId and no bounds', { afterId: attachmentIds.seq10 }],
-    ['an afterId that is no uuid', { afterSeq: 0, untilSeq: 40, afterId: 'seq10' }],
+    ['a start below the lowest safe integer', { afterSeq: '-9007199254740992', untilSeq: 40 }],
   ])('B6: a range read with %s is rejected', async (_, query) => {
     const result = await readAttachments(query);
     expect(result.status).toBe(400);
   });
 });
 
-// Rows the change stream never stamped hold seq 0; a reader built on range reads alone must still find them.
+// Rows the change stream never stamped hold a seq of their own below 0; a reader built on range reads alone must still find them.
 describe('Attachment range reads of unstamped rows', async () => {
   const call = await createAppClient();
-  const nilUuid = '00000000-0000-0000-0000-000000000000';
   let tenant: TestTenant;
   let plan: TestEntityHierarchyPlan;
   const unstamped = [generateId(), generateId(), generateId()].sort();
@@ -156,8 +154,17 @@ describe('Attachment range reads of unstamped rows', async () => {
     tenant = await createTestTenant(call, 'attachment-unstamped-reads');
     plan = await seedAttachmentHome({ id: tenant.organization.id, tenantId: tenant.tenantId }, tenant.user.id);
     const columns = { tenantId: tenant.tenantId, createdBy: tenant.user.id };
-    for (const id of unstamped) await insertAttachmentIn(plan, { id, ...columns, seq: 0 });
-    await insertAttachmentIn(plan, { id: unstampedDeleted, ...columns, seq: 0, deletedAt: daysAgo(1) });
+    // Without a seq of its own the row takes the column's default, as a row the API writes does.
+    const insertUnstamped = (id: string, extra: Record<string, unknown> = {}) => {
+      const { seq: _seq, ...row } = buildInsertableProduct(
+        'attachment',
+        { id, ...columns, ...plan.channelIdColumns, updatedBy: null, deletedBy: null, ...extra },
+        id,
+      );
+      return insertAttachmentRow(row);
+    };
+    for (const id of unstamped) await insertUnstamped(id);
+    await insertUnstamped(unstampedDeleted, { deletedAt: daysAgo(1) });
     await insertAttachmentIn(plan, { id: stamped.seq7, ...columns, seq: 7 });
     await insertAttachmentIn(plan, { id: stamped.seq5, ...columns, seq: 5 });
   });
@@ -168,28 +175,30 @@ describe('Attachment range reads of unstamped rows', async () => {
     await clearSecurityTestData();
   });
 
-  it('B7: from afterSeq 0 and the nil uuid a range read answers the unstamped rows first, then the stamped ones', async () => {
-    const rows = await readRange({ afterSeq: 0, afterId: nilUuid, maxPageSize: 100 });
-    const firstUnstamped = [...unstamped, unstampedDeleted].sort();
-    expect(rows.map(({ id, seq }) => ({ id, seq }))).toEqual([
-      ...firstUnstamped.map((id) => ({ id, seq: 0 })),
+  it('B7: from the lowest safe integer a range read answers the unstamped rows first, then the stamped ones', async () => {
+    const rows = await readRange({ afterSeq: Number.MIN_SAFE_INTEGER, maxPageSize: 100 });
+    const firstUnstamped = rows.slice(0, 4);
+    expect(firstUnstamped.map(({ id }) => id).sort()).toEqual([...unstamped, unstampedDeleted].sort());
+    expect(firstUnstamped.every(({ seq }) => seq < 0)).toBe(true);
+    expect(new Set(firstUnstamped.map(({ seq }) => seq)).size).toBe(4);
+    expect(rows.slice(4).map(({ id, seq }) => ({ id, seq }))).toEqual([
       { id: stamped.seq5, seq: 5 },
       { id: stamped.seq7, seq: 7 },
     ]);
 
-    // Without afterId a range starts after every row at afterSeq: the sync engine's reads stay as they were.
+    // A range from 0 starts after every unstamped row: the sync engine's reads never return one.
     expect((await readRange({ afterSeq: 0, maxPageSize: 100 })).map(({ seq }) => seq)).toEqual([5, 7]);
   });
 
-  it('B8: continuing after the last row returned reads every row once, the page ends inside the unstamped rows included', async () => {
+  it('B8: continuing after the last seq returned reads every row once, the page ends inside the unstamped rows included', async () => {
     const read: string[] = [];
-    let position: { afterSeq: number; afterId: string } = { afterSeq: 0, afterId: nilUuid };
+    let afterSeq = Number.MIN_SAFE_INTEGER;
     for (let pages = 0; pages < 10; pages++) {
-      const rows = await readRange({ ...position, maxPageSize: 2 });
+      const rows = await readRange({ afterSeq, maxPageSize: 2 });
       read.push(...rows.map(({ id }) => id));
       const last = rows.at(-1);
       if (rows.length < 2 || !last) break;
-      position = { afterSeq: last.seq, afterId: last.id };
+      afterSeq = last.seq;
     }
     expect(read).toHaveLength(6);
     expect(read.toSorted()).toEqual([...unstamped, unstampedDeleted, ...Object.values(stamped)].sort());

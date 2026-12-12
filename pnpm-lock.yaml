@@ -27,8 +27,8 @@ importers:
         specifier: ^2.6.10
         version: 2.6.10
       '@cellajs/cli':
-        specifier: ^0.15.8
-        version: 0.15.8(@aws-sdk/client-s3@3.1187.0)(@aws-sdk/s3-request-presigner@3.1187.0)(@pulumi/pulumi@3.279.0(typescript@6.0.3))(@pulumiverse/scaleway@1.64.0(typescript@6.0.3))(@shikijs/themes@4.6.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^0.16.0
+        version: 0.16.0(@aws-sdk/client-s3@3.1187.0)(@aws-sdk/s3-request-presigner@3.1187.0)(@pulumi/pulumi@3.279.0(typescript@6.0.3))(@pulumiverse/scaleway@1.64.0(typescript@6.0.3))(@shikijs/themes@4.6.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
@@ -386,8 +386,8 @@ importers:
         specifier: ^3.1187.0
         version: 3.1187.0
       '@cellajs/cli':
-        specifier: ^0.15.8
-        version: 0.15.8(@aws-sdk/client-s3@3.1187.0)(@aws-sdk/s3-request-presigner@3.1187.0)(@pulumi/pulumi@3.279.0(typescript@6.0.3))(@pulumiverse/scaleway@1.64.0(typescript@6.0.3))(@shikijs/themes@4.6.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^0.16.0
+        version: 0.16.0(@aws-sdk/client-s3@3.1187.0)(@aws-sdk/s3-request-presigner@3.1187.0)(@pulumi/pulumi@3.279.0(typescript@6.0.3))(@pulumiverse/scaleway@1.64.0(typescript@6.0.3))(@shikijs/themes@4.6.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@pulumi/pulumi':
         specifier: ^3.279.0
         version: 3.279.0(typescript@6.0.3)
@@ -1293,8 +1293,8 @@ packages:
       react-dom: ^18.0 || ^19.0 || >= 19.0.0-rc
       tailwindcss: ^4.1.12
 
-  '@cellajs/cli@0.15.8':
-    resolution: {integrity: sha512-54RFV5BcB3w+QXg4rfd1nZHBjOiv8G0Bs7IuAUWB19R1r2iSQTfVOJvoMZbq7IFNjAbYkzdFs0GHrNv5KWDrLA==}
+  '@cellajs/cli@0.16.0':
+    resolution: {integrity: sha512-AFCx4dLLfQIH3vBEoqPQGh/WjK0zxeuaPdBBjxUGZHkqYSlG4WvcYUJYNifBjK6VUjVCf4BXw6QIS26OgYWP6w==}
     engines: {node: '>=26'}
     os: [darwin, linux]
     hasBin: true
@@ -7936,7 +7936,7 @@ snapshots:
       - y-protocols
       - yjs
 
-  '@cellajs/cli@0.15.8(@aws-sdk/client-s3@3.1187.0)(@aws-sdk/s3-request-presigner@3.1187.0)(@pulumi/pulumi@3.279.0(typescript@6.0.3))(@pulumiverse/scaleway@1.64.0(typescript@6.0.3))(@shikijs/themes@4.6.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@cellajs/cli@0.16.0(@aws-sdk/client-s3@3.1187.0)(@aws-sdk/s3-request-presigner@3.1187.0)(@pulumi/pulumi@3.279.0(typescript@6.0.3))(@pulumiverse/scaleway@1.64.0(typescript@6.0.3))(@shikijs/themes@4.6.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@inquirer/checkbox': 6.0.0(@types/node@26.6.11)
       '@inquirer/core': 13.0.0(@types/node@26.6.11)

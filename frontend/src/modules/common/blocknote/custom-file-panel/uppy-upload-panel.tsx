@@ -7,7 +7,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig, type UploadTemplateId } from 'shared';
 import { uploadTemplates } from 'shared/transloadit-config';
-import { isSystemUploadTemplate, maxFilesPerUpload } from 'shared/upload-visibility';
+import { isSystemUploadTemplate } from 'shared/upload-visibility';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import { parseUploadedAttachments } from '~/modules/attachment/helpers/parse-uploaded';
 import { customSchema } from '~/modules/common/blocknote/blocknote-schema';
@@ -34,10 +34,10 @@ import { UploadPanel } from '~/modules/common/uploader/upload-panel';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/modules/ui/dialog';
 
 const basicBlockTypes: Record<CustomBlockMediaTypes, { allowedFileTypes: string[]; plugins: Plugins }> = {
-  image: { allowedFileTypes: ['image/*'], plugins: ['image-editor', 'screen-capture', 'webcam', 'url'] },
+  image: { allowedFileTypes: appConfig.uploads.imageTypes, plugins: ['image-editor', 'screen-capture', 'webcam', 'url'] },
   video: { allowedFileTypes: ['video/*'], plugins: ['screen-capture', 'webcam', 'url'] },
   audio: { allowedFileTypes: ['audio/*'], plugins: ['audio', 'screen-capture', 'webcam', 'url'] },
-  file: { allowedFileTypes: ['*/*'], plugins: ['screen-capture', 'webcam', 'url'] },
+  file: { allowedFileTypes: appConfig.uploads.attachmentTypes, plugins: ['screen-capture', 'webcam', 'url'] },
 };
 
 export type UploadingMedia = EditorMedia & { upload: MediaUpload };
@@ -77,6 +77,7 @@ export function UppyFilePanel({ media, target, editor, onClose }: UppyFilePanelP
   const { upload, organizationId } = media;
   const keepsRows = 'persist' in upload;
   const templateId = keepsRows ? 'attachment' : upload.templateId;
+  const maxNumberOfFiles = keepsRows ? appConfig.uploads.maxFilesPerUpload : 1;
 
   const targetKey = `${target.adds ? 'add' : 'fill'}:${target.blockId}`;
   // Read once per target: a remounted editor may no longer hold its block, and a changed kind rebuilds Uppy.
@@ -129,11 +130,9 @@ export function UppyFilePanel({ media, target, editor, onClose }: UppyFilePanelP
     setIsInitializing(true);
 
     const { allowedFileTypes, plugins } = basicBlockTypes[blockType];
-    const { defaultRestrictions } = appConfig.uppy;
-    const manyFiles = keepsRows && { maxNumberOfFiles: maxFilesPerUpload, maxTotalFileSize: maxFilesPerUpload * defaultRestrictions.maxFileSize };
 
     createUppy(
-      { restrictions: { ...defaultRestrictions, allowedFileTypes, ...manyFiles } },
+      { allowedFileTypes, maxNumberOfFiles },
       // A system upload belongs to no organization, so its token request names none.
       { templateId, organizationId: isSystemUploadTemplate(templateId) ? undefined : organizationId },
     )
@@ -163,14 +162,14 @@ export function UppyFilePanel({ media, target, editor, onClose }: UppyFilePanelP
       setUppy(null);
       localUppy?.destroy();
     };
-  }, [blockType, organizationId, templateId, keepsRows]);
+  }, [blockType, organizationId, templateId, maxNumberOfFiles]);
 
   return (
     <Dialog open={open} onOpenChange={(isOpen) => !isOpen && close()} onOpenChangeComplete={(isOpen) => !isOpen && onClose()}>
       <DialogContent className="md:max-w-xl">
         <DialogHeader>
           <DialogTitle className="h-6 min-w-0 truncate leading-6">
-            {t('c:upload_resource', { resource: t(`c:${blockType}`, { count: keepsRows ? maxFilesPerUpload : 1 }) })}
+            {t('c:upload_resource', { resource: t(`c:${blockType}`, { count: maxNumberOfFiles }) })}
           </DialogTitle>
         </DialogHeader>
         <DialogDescription className="hidden">{isOnline ? t('c:loading') : t('c:offline')}</DialogDescription>

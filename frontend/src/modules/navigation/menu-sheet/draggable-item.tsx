@@ -15,7 +15,7 @@ import { DropIndicator } from '~/modules/common/drop-indicator';
 import { EntityChip } from '~/modules/common/entity-chip';
 import { followReorderFocus } from '~/modules/common/reorder-handle/reorder-handle';
 import { menuListMotion, menuRowLandSeconds } from '~/modules/navigation/menu-sheet/helpers/menu-list-motion';
-import { canMove, isMenuItemDragData, isSubmenuShown, menuGroup, useSubmenuGroupOpen } from '~/modules/navigation/menu-sheet/helpers/menu-rows';
+import { isMenuItemDragData, isSubmenuShown, menuGroup, useSubmenuGroupOpen } from '~/modules/navigation/menu-sheet/helpers/menu-rows';
 import { useMenuRowMoves } from '~/modules/navigation/menu-sheet/helpers/use-menu-row-moves';
 import { MenuSheetHiddenGroup } from '~/modules/navigation/menu-sheet/hidden-group';
 import { MenuSheetItemEdit } from '~/modules/navigation/menu-sheet/item-edit';
@@ -83,7 +83,7 @@ export function MenuSheetDraggableItem({ item, siblings, listItems, isSubitem, i
       draggable({
         element,
         dragHandle: element,
-        canDrag: () => canMove(item, siblings),
+        canDrag: () => !item.archived,
         getInitialData: () => data,
         onDrop: ({ location }) => handleDrop(location.current.dropTargets[0]?.data),
         // The native preview would snapshot the whole row with its submenu
@@ -112,7 +112,7 @@ export function MenuSheetDraggableItem({ item, siblings, listItems, isSubitem, i
         onDragLeave: () => setClosestEdge(null),
       }),
     );
-  }, [item, siblings, listItems]);
+  }, [item, listItems]);
 
   return (
     <li className={cn('relative', isSubitem ? 'group/row' : 'group/parent')} data-icon={!!getMenuSection(item.entityType)?.icon}>

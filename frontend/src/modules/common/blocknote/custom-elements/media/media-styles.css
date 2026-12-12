@@ -246,7 +246,7 @@
 }
 @media (hover: hover) {
   .bn-file-action:hover {
-    background-color: var(--background-hover);
+    background-color: color-mix(in srgb, var(--background), var(--foreground) 5%);
   }
 }
 

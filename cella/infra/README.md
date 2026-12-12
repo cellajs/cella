@@ -115,7 +115,9 @@ The CLI keeps `.env.<mode>` at `0600`, in case a key was left in it, and drops `
 - per runtime secret: who makes it and which services receive it
 - the database, the stores and their logins, the app's buckets, the managed keys and the schedule
 
-Each service states its port, and its internal port and path prefix where it has them. Once the mode's `appConfig` loads, the engine refuses a port that differs from `appConfig.services` in `shared` and names both. A service `appConfig` does not know is not compared, and neither is the proxy's port.
+Each service states its port, and its internal port where it has one. Once the mode's `appConfig` loads, the engine refuses a port that differs from `appConfig.services` in `shared` and names both. A service `appConfig` does not know is not compared, and neither is the proxy's port.
+
+A service with `lbRoute: path` is reached under the path of its URL in `appConfig`. The description states no path.
 
 A runtime secret is keyed by its variable, and its entry says how it gets its value:
 
@@ -147,9 +149,9 @@ The load also refuses a `null`: a removal edits `description.yml`. It refuses an
 
 To add a service:
 
-1. Add an entry under `services` in `description.app.yml`, with its port and, behind a path route, its path prefix. A service that opens a database pool sets its size in `env`, by the rule [description.yml](description.yml) states.
+1. Add an entry under `services` in `description.app.yml`, with its port and, behind a path route, `lbRoute: path`. A service that opens a database pool sets its size in `env`, by the rule [description.yml](description.yml) states.
 2. Set its `enabled` flag and the same ports under `services` in [shared/config/config.default.ts](../../shared/config/config.default.ts).
-3. For a worker of the backend's bundle, list it under its `SERVICE` value in [backend-services.app.ts](../../shared/src/config-builder/backend-services.app.ts), with the same path prefix and the service-bound secrets it reads, and give the backend module that runs it a `worker`. Any other service sets its path prefix in [service-paths.ts](../../shared/src/config-builder/service-paths.ts).
+3. Behind a path route, give that entry the `path` the service answers under, and list the service-bound secrets it reads as `reads`. A worker of the backend's bundle runs under its entry's name as `SERVICE`, and the backend module that runs it gets a `service`.
 4. Add it to the `services` of each runtime secret it reads. For a secret of the template, `description.app.yml` states that list with the new service alone.
 5. Ship a Docker image that answers the health path of the engine's [health contract](https://github.com/cellajs/cella-cli/blob/main/src/infra/lib/health-contract.ts) with its release. A worker of the backend's bundle reuses the backend's image: `reusesImageOf: backend`, with its `SERVICE` in `env`.
 6. Run its migrations, if any, in a one-shot `release` step at its machine's boot.

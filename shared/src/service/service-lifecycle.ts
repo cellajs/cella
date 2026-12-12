@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 8cb571b7)
 
 import process from 'node:process';
 import { logs } from '@opentelemetry/api';

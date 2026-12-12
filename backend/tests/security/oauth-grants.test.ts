@@ -69,7 +69,8 @@ import { insertStaleSession, stampSteppedUp } from './session-helpers';
 
 const REDIRECT_URI = 'http://localhost:9999/callback';
 const APP_ID = 'grant-policy-portfolio';
-const APP_LOGO = 'https://cdn.example/portfolio.png';
+const APP_LOGO = `${appConfig.s3.publicCDNUrl}/system/portfolio.png`;
+const OUTSIDE_LOGO_APP_ID = 'grant-policy-outside-logo';
 const CIMD_ID = 'https://mcp-client.example/oauth/client.json';
 /** The same client's metadata document, claiming the service account kind. */
 const SERVICE_CLAIM_ID = 'https://mcp-client.example/oauth/service.json';
@@ -914,6 +915,15 @@ describe('OAuth grants', async () => {
       // Positive control: a registered app keeps the name and logo a system admin set.
       const registered = await authorizationCode(oauth.issuer, authorization(ctx));
       expect(registered.consent.client).toEqual({ id: APP_ID, name: 'Portfolio', logoUri: APP_LOGO, kind: 'registered' });
+    });
+
+    it('must not show a registered app logo from a host outside the app', async () => {
+      const ctx = await tenantWithApp();
+      await registerApp({ id: OUTSIDE_LOGO_APP_ID, name: 'Tracker', redirectUris: [REDIRECT_URI], logoUri: 'https://tracker.example/pixel.png' });
+      await installApp(ctx.org, ctx.admin.sessionCookie, OUTSIDE_LOGO_APP_ID);
+
+      const { consent } = await authorizationCode(oauth.issuer, authorization(ctx, OUTSIDE_LOGO_APP_ID));
+      expect(consent.client).toEqual({ id: OUTSIDE_LOGO_APP_ID, name: 'Tracker', logoUri: null, kind: 'registered' });
     });
 
     it('names the organization a grant reaches on the consent page', async () => {

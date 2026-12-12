@@ -243,7 +243,7 @@ You describe what only a deployment knows in [description.yml](../infra/descript
 
 | Key | What it holds | Applied by |
 | --- | --- | --- |
-| `services` | Per service: ports and path prefix, which must match `appConfig.services`, machine size, replacement strategy, drain, load balancer route, env. `appConfig.services.<name>.enabled` decides which exist | **apply**, then the deploys make machines as it says |
+| `services` | Per service: ports, which must match `appConfig.services`, machine size, replacement strategy, drain, load balancer route, env. `appConfig.services.<name>.enabled` decides which exist | **apply**, then the deploys make machines as it says |
 | `general` | Database node and volume, asset retention, the schedule's cadence | **apply** (privileged) |
 | `runtimeSecrets` | Who makes each runtime secret, its stored name and which services receive it | **apply** (privileged) |
 | `stores` | The database, the services that read its connection strings, and the app's own `logins` on it: a provider level each, and the variable its connection string fills | **apply** (privileged) |

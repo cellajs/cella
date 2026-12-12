@@ -96,7 +96,7 @@ function OrganizationSwitcherMenu({ organization, triggerRef }: OrganizationSwit
         : hidden.length > 0 && (
             <DropdownActionItem icon={EyeOffIcon} closeOnSelect={false} onSelect={() => setShowsHidden(true)}>
               {t('c:show_hidden')}
-              <span className="text-faint-foreground ml-auto text-xs">{hidden.length}</span>
+              <span className="text-muted-foreground ml-auto text-xs">{hidden.length}</span>
             </DropdownActionItem>
           )}
       {createOrganization && (
@@ -142,7 +142,7 @@ export function OrganizationSwitcher({ organization }: { organization: UserMenuI
           <EntityAvatar className="size-8 shrink-0" entity={organization} />
           <span className="min-w-0 grow truncate text-left">{organization.name}</span>
           {hasUnseenElsewhere && <StatusDot variant="brand" pulse={false} className="-mr-2" />}
-          <ChevronsUpDownIcon className="text-faint-foreground size-4 shrink-0" />
+          <ChevronsUpDownIcon className="text-muted-foreground size-4 shrink-0" />
         </Button>
       </div>
       <NavSheetDivider />

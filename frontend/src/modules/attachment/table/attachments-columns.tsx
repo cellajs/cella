@@ -58,7 +58,7 @@ export const useColumns = (): ColumnOrColumnGroup<Attachment>[] => {
             'data-tooltip-content': t('c:views_retention_hint', { days: appConfig.retention.activityDays }),
           })}
         >
-          <UserIcon className="text-faint-foreground" />
+          <UserIcon className="text-muted-foreground" />
           <span className={cn(outsideSeenWindow && 'text-muted-foreground')}>{row.viewCount ?? 0}</span>
         </span>
       );

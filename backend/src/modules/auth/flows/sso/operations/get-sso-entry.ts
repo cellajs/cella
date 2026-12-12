@@ -26,7 +26,7 @@ export const getSsoEntryOp = async (connectionId: string) => {
     id: connection.id,
     status,
     federation: { key: connection.federation, name: appConfig.federations[connection.federation].name },
-    institution: { name: connection.name, logoUrl: connection.config.logoUrl ?? null },
+    institution: { name: connection.name },
     organization: entry.organization,
   };
 };

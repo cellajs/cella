@@ -1,7 +1,7 @@
 // review status:unreviewed
 
 import type { TFunction } from 'i18next';
-import { type ChannelEntityType, hierarchy, isChannelHideable } from 'shared';
+import { type ChannelEntityType, hierarchy } from 'shared';
 import { getMenuSection } from '~/lib/entity-modules';
 import { useNavigationStore } from '~/modules/navigation/navigation-store';
 import type { MenuItemDragData, UserMenuItem } from '~/modules/navigation/types';
@@ -28,10 +28,6 @@ export function useSubmenuGroupOpen(itemId: string, group: Exclude<MenuGroup, 'a
 
   return [isOpen, (open: boolean) => setSectionOpen(sectionKey, open)] as const;
 }
-
-/** A row moves when it has a sibling to pass or the Hidden row to cross. */
-export const canMove = (item: UserMenuItem, siblings: UserMenuItem[]) =>
-  !item.archived && (siblings.length > 1 || isChannelHideable(item.entityType));
 
 const productHomeChannelTypes = new Set(hierarchy.productTypes.flatMap((type) => hierarchy.possibleHomeChannels(type)));
 

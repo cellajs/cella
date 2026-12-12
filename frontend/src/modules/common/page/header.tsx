@@ -29,7 +29,7 @@ interface PageHeaderProps {
 export function PageHeader({ entity, cover, panel, subline, typeLabel, avatarBadge, parents = [] }: PageHeaderProps) {
   const isUser = entity.entityType === 'user';
   const context = subline ?? (
-    <p className="text-faint-foreground flex min-w-0 items-center gap-1 pr-1">
+    <p className="text-muted-foreground flex min-w-0 items-center gap-1 pr-1">
       <ContextLine type={entity.entityType} typeLabel={typeLabel} ancestors={parents} />
       {appConfig.mode === 'development' && <span className="mt-0.5 ml-2 text-xs opacity-50 max-sm:hidden">{entity.id}</span>}
     </p>

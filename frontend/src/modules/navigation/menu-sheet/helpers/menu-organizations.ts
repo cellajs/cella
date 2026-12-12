@@ -8,7 +8,6 @@ import type { MenuSectionOptions } from '~/modules/navigation/menu-sheet/section
 import type { UserMenu, UserMenuItem } from '~/modules/navigation/types';
 import { getRouteOrganizationId } from '~/query/lists/org-tenant-ids';
 import { getRouter } from '~/routes/-router-instance';
-import { channelRouteConfig } from '~/routes-config.app';
 
 export const menuOrganizations = (menu: UserMenu): UserMenuItem[] =>
   Object.values(menu).flatMap((items) => items.filter((item) => item.entityType === 'organization'));
@@ -25,7 +24,7 @@ export function openOrganizationLobby(organization: Pick<UserMenuItem, 'id' | 's
 /** The id of the organization whose pages are open; its route param may be a slug or an id. */
 export function useRouteOrganizationId(organizations: UserMenuItem[]): string | undefined {
   const params = useParams({ strict: false }) as Record<string, string | undefined>;
-  const idOrSlug = params[channelRouteConfig.organization.paramName];
+  const idOrSlug = params.organizationSlug;
   if (!idOrSlug) return undefined;
 
   return organizations.find((item) => item.tenantId === params.tenantId && (item.slug === idOrSlug || item.id === idOrSlug))?.id;

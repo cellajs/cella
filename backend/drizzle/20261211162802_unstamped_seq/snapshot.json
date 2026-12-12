@@ -1,0 +1,63 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "a05743c3-c84c-4741-9f94-6fe80ca00ad6",
+  "prevIds": [
+    "18c9028d-4e10-47c8-85b8-acca0230dc64"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "attachments",
+        "seq"
+      ],
+      "writes": [
+        "s|colprop|public.attachments.seq.default"
+      ],
+      "reads": [
+        "n|tbl|public.attachments",
+        "n|sch|public",
+        "n|col|public.attachments.seq"
+      ],
+      "sqlHash": "e18557526840a39f"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "bundles",
+        "seq"
+      ],
+      "writes": [
+        "s|colprop|public.bundles.seq.default"
+      ],
+      "reads": [
+        "n|tbl|public.bundles",
+        "n|sch|public",
+        "n|col|public.bundles.seq"
+      ],
+      "sqlHash": "6c729d078db6d863"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"attachments\",\"seq\"]",
+      "set": {
+        "default": "-random(1, 9007199254740990)"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"bundles\",\"seq\"]",
+      "set": {
+        "default": "-random(1, 9007199254740990)"
+      }
+    }
+  ]
+}

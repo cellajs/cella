@@ -48,7 +48,7 @@ function LinkCardView({ props, resolving = false, failedNote = false }: { props:
       <p>
         <a {...link}>{url}</a>
         {props.fetchStatus === 'failed' && failedNote && (
-          <span className="text-faint-foreground block text-xs">{i18n.t('error:link_card_unavailable')}</span>
+          <span className="text-muted-foreground block text-xs">{i18n.t('error:link_card_unavailable')}</span>
         )}
       </p>
     );

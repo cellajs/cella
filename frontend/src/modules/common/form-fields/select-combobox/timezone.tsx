@@ -32,7 +32,7 @@ export function TimezoneFormField<TFieldValues extends FieldValues>({ country, .
     icon: entry.country ? (
       <CountryFlag countryCode={entry.country} imgType="png" alt="" className="shrink-0" />
     ) : (
-      <GlobeIcon className="text-faint-foreground size-4" />
+      <GlobeIcon className="text-muted-foreground size-4" />
     ),
     detail: entry.offsetLabel,
     keywords: `${entry.zone} ${entry.genericName} ${entry.offsetLabel}`,
@@ -49,7 +49,7 @@ export function TimezoneFormField<TFieldValues extends FieldValues>({ country, .
       renderOption={(option) => (
         <>
           <span className="shrink-0">{option.city}</span>
-          <span className="text-faint-foreground truncate">{option.subtitle}</span>
+          <span className="text-muted-foreground truncate">{option.subtitle}</span>
         </>
       )}
       clearable

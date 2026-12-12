@@ -1,7 +1,8 @@
 // review status:unreviewed
 
 import { PgoutputPlugin } from 'pg-logical-replication';
-import { cdcPublicationName, cdcSlotName } from '../constants';
+import { cdcPublicationName } from '../constants';
+import { env } from '../env';
 import { metrics } from '../lib/cdc-metrics';
 import { log } from '../lib/pino';
 import { replicationState } from '../lib/replication-state';
@@ -13,7 +14,7 @@ import { readSyncState, startBooksSchedule, stopBooksSchedule } from './verify';
 
 /** Starts CDC; its pipeline stages are documented in `cdc/README.md`. */
 export async function startCdc(): Promise<void> {
-  log.info('CDC starting...', { publicationName: cdcPublicationName, slotName: cdcSlotName });
+  log.info('CDC starting...', { publicationName: cdcPublicationName, slotName: env.CDC_SLOT_NAME });
 
   await readSyncState().catch((error) => log.warn('Could not read the sync state', { err: error }));
 

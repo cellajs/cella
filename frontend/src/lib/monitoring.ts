@@ -26,10 +26,8 @@ import { boundaryOf } from '~/lib/boundary';
 import { memoryBoot } from '~/lib/memory-boot';
 import { useUserStore } from '~/modules/user/user-store';
 
-/** A build machine's `VITE_MONITORING_DSN` never redirects a deployed page. */
-const dsn = (appConfig.mode === 'development' || appConfig.mode === 'tunnel' ? env.VITE_MONITORING_DSN : undefined) ?? monitoringDsn;
-
-export const monitoringEnabled = !!dsn && !memoryBoot;
+/** A local page reports only where `VITE_MONITORING` asks for it: not every machine runs the receiver its config names. */
+export const monitoringEnabled = !!monitoringDsn && (appConfig.isDeployed || env.VITE_MONITORING) && !memoryBoot;
 
 /** A session keeps the user it started with. */
 const identify = (userId: string | null) => setUser(userId ? { id: userId } : null);
@@ -127,7 +125,7 @@ if (monitoringEnabled) {
   });
 
   init({
-    dsn,
+    dsn: monitoringDsn,
     release: __APP_VERSION__,
     environment: appConfig.mode,
     integrations: [

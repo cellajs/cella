@@ -18,7 +18,7 @@ interface ProductBindingTables {
  * Each product binding with its tables, checked once at load.
  * @throws Error naming the binding
  */
-export const productBindingTables: ProductBindingTables[] = (appConfig.productBindings ?? []).map(({ boundProductType, hostProductType, column }) => {
+export const productBindingTables: ProductBindingTables[] = appConfig.productBindings.map(({ boundProductType, hostProductType, column }) => {
   if (!hierarchy.isProduct(boundProductType) || !hierarchy.isProduct(hostProductType)) {
     throw new Error(`[Permission] productBindings: "${boundProductType}" and "${hostProductType}" must both be product types.`);
   }

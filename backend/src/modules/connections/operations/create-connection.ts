@@ -20,7 +20,7 @@ type CreateConnectionInput = z.infer<typeof createConnectionBodySchema>;
  *   when a domain is taken or the tenant already has an SSO connection.
  */
 export async function createConnectionOp(ctx: { var: Pick<UserContext['var'], 'db' | 'user'> }, tenantId: string, input: CreateConnectionInput) {
-  const { federation, name, claimValues, idpEntityIds, status, jitProvisioning, logoUrl } = input;
+  const { federation, name, claimValues, idpEntityIds, status, jitProvisioning } = input;
 
   if (!(await loadTenant(tenantId))) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'tenant' } });
   if (!isFederationConfigured(federation)) throw new AppError(400, 'sso_not_configured', 'error', { meta: { authMethod: federation } });
@@ -35,7 +35,7 @@ export async function createConnectionOp(ctx: { var: Pick<UserContext['var'], 'd
       claimValues,
       status,
       jitProvisioning,
-      config: { idpEntityIds, ...(logoUrl ? { logoUrl } : {}) },
+      config: { idpEntityIds },
       createdBy: ctx.var.user.id,
     },
   });

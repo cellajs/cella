@@ -2,13 +2,13 @@
 name: verify
 description: Build, launch, and drive the cella frontend to verify UI changes at runtime.
 ---
-<!-- review status:unreviewed -->
+<!-- review:flipvanhaaren status:reviewed (2026-12-12, 1b9174c8) -->
 
 # Verifying cella frontend changes
 
 ## Launch
 
-- Dev server: `cd frontend && pnpm dev` (plain HTTP). The main checkout serves `appConfig.frontendUrl`, http://localhost:3000 for app number 0; a linked git worktree runs on ports of its own, which Vite prints ([Dev ports](../../../shared/README.md#dev-ports)). Marketing pages (`/about`, `/features`, `/sync-engine`, `/docs`) render without the backend.
+- Dev server: `cd frontend && pnpm dev` (plain HTTP). The main checkout serves `appConfig.frontendUrl`, http://localhost:3000 for app number 0; a linked git worktree runs on ports of its own, which Vite prints. Marketing pages (`/about`, `/features`, `/sync-engine`, `/docs`) render without the backend.
 - Never pass `--port`, and never start a server on the main checkout's ports from a worktree: the app URLs come from the config, so a server on another port fails with "Failed to fetch". Ports of another `devAppIndex` belong to other apps.
 - The configured ports are the developer's, in the main checkout too. Use the stack that answers on `appConfig.frontendUrl`, ask the developer to start it, or run your own with `DEV_PORT_OFFSET=50 pnpm dev` on the shared database (one CDC process reads its slot: the second stack shows no live updates) or as a [throwaway stack](#a-throwaway-database). Keep it attached to your session, never `nohup`, and end it with `DEV_PORT_OFFSET=50 pnpm stop`: a stack left behind blocks the developer's `pnpm dev`.
 - A worktree's Vite proxies `/api` to the worktree's own backend, and its `pnpm dev` first migrates the database named in `.env`: the main checkout's, unless the worktree has its own. Give a branch with migrations its own database first ([A throwaway database](#a-throwaway-database)), and never run a second CDC process on a shared one: it waits for the slot the running one holds and reports degraded meanwhile.

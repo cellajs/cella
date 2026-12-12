@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, b567a0c0)
 
 export type HealthStatus = 'healthy' | 'degraded' | 'unhealthy';
 

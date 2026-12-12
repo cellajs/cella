@@ -11,13 +11,14 @@ export function CollapsibleTrigger({ render, nativeButton = !render, ...props }:
   return <CollapsiblePrimitive.Trigger data-slot="collapsible-trigger" nativeButton={nativeButton} render={render} {...props} />;
 }
 
-/** Animates from `md` up only: below `md` the main-thread keyframes drop frames while the panel mounts its content. */
+/** Animates from `md` up only: below `md` the height transition drops frames while the panel mounts its content. */
 export function CollapsibleContent({ animated = true, className, ...props }: CollapsiblePrimitive.Panel.Props & { animated?: boolean }) {
   return (
     <CollapsiblePrimitive.Panel
       data-slot="collapsible-content"
       className={cn(
-        animated && 'md:motion-safe:data-closed:animate-collapsible-up md:motion-safe:data-open:animate-collapsible-down overflow-hidden',
+        animated &&
+          'overflow-hidden md:h-(--collapsible-panel-height) md:transition-[height] md:duration-200 md:ease-out md:data-ending-style:h-0 md:data-starting-style:h-0 md:motion-reduce:transition-none',
         className,
       )}
       {...props}

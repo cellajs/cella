@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# review status:unreviewed
+# review:flipvanhaaren status:reviewed (2026-12-12, 7a6fab4b)
 # Android emulator with real Chrome and Gboard. See SKILL.md.
 # Usage: emulator.sh install | start [--wipe] | stop
 set -euo pipefail

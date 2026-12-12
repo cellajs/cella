@@ -60,7 +60,7 @@ export function ChannelTileCard({ entity, className, children }: ChannelTileCard
       <Card
         className={cn(
           // The edge draws over the content to stay visible on a white cover
-          'has-[.tile-link:active]:press after:inset-ring-edge-overlay focus-ring:has-[.tile-link:focus-visible]:ring-2 focus-ring:has-[.tile-link:focus-visible]:ring-ring focus-ring:has-[.tile-link:focus-visible]:ring-offset-2 focus-ring:has-[.tile-link:focus-visible]:ring-offset-background relative gap-0 overflow-hidden border-0 py-0 transition after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:inset-ring sm:gap-0 sm:py-0',
+          'has-[.tile-link:active]:press after:inset-ring-foreground/10 more-contrast:after:inset-ring-(--edge-raised) focus-ring:has-[.tile-link:focus-visible]:ring-2 focus-ring:has-[.tile-link:focus-visible]:ring-ring focus-ring:has-[.tile-link:focus-visible]:ring-offset-2 focus-ring:has-[.tile-link:focus-visible]:ring-offset-background relative gap-0 overflow-hidden border-0 py-0 transition after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:inset-ring sm:gap-0 sm:py-0',
           className,
         )}
       >

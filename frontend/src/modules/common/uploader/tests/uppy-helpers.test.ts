@@ -24,7 +24,7 @@ describe('a public image without cloud storage', () => {
     ['a banner', { templateId: 'banner', organizationId: 'org-1' }],
     ['a thumbnail', { templateId: 'thumbnail' }],
   ] as const)('of %s is refused with a toast, and nothing is stored on this device', async (_, tokenQuery) => {
-    const uppy = await createUppy({ restrictions: appConfig.uppy.defaultRestrictions }, tokenQuery);
+    const uppy = await createUppy({ allowedFileTypes: appConfig.uploads.imageTypes, maxNumberOfFiles: 1 }, tokenQuery);
     const completed = vi.fn();
     uppy.on('transloadit:complete', completed);
 

@@ -5,11 +5,10 @@ import type { ReadableLogRecord } from '@opentelemetry/sdk-logs';
 import { appConfig, hierarchy } from 'shared';
 import { createOtelSDK } from 'shared/telemetry/otel';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { baseDb as db } from '#/db/db';
 import { channelCountersTable } from '#/modules/entities/channel-counters-db';
 import { type AppCountsBody, budgetedText } from '#/modules/metrics/operations/app-counts-record';
 import { adminRole, collectingLogExporter, defaultHeaders, memberRole } from './fixtures';
-import { createOrganizationAdminUser, createTestOrganization, createTestUser } from './helpers';
+import { adminDb, createOrganizationAdminUser, createTestOrganization, createTestUser } from './helpers';
 import { clearSecurityTestData } from './security/helpers';
 import { createAppClient } from './test-client';
 import { emptyTables } from './test-utils';
@@ -63,7 +62,7 @@ describe('app counts', async () => {
     await createOrganizationAdminUser('counts-demo@example.com', demo.id, adminRole, demo.tenantId);
     await createTestUser('counts-loose@example.com');
 
-    await db.insert(channelCountersTable).values([
+    await adminDb.insert(channelCountersTable).values([
       {
         channelKey: first.id,
         counts: {

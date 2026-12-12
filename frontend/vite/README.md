@@ -9,7 +9,7 @@ Wrapper pages combine their own metadata with imported repository documents. `up
 
 The route map for imported repository documents derives from the wrapper pages' own imports (`repoDocRouteMap`). A moved document cannot leave a stale route.
 
-`changelog-releases.ts` reads the version and date of each release from the changelog the changelog page imports. The service worker carries that list, and a waiting worker names its release to the reload prompt from it.
+`changelog-releases.ts` reads the version and date of each release from the changelog the changelog page imports, and dates the release a build ships at the build: a release PR's heading carries the day it was opened. The service worker carries that list, and a waiting worker names its release to the reload prompt from it.
 
 `llms-txt.ts` renders `llms.txt` and a Markdown copy of each page from the same walk, served in dev and emitted in a build for crawlers.
 
@@ -29,4 +29,6 @@ A function that must stay uncompiled states `'use no memo'` as its first stateme
 
 The dev server transforms the static import graph of `src/main.tsx` at startup (`server.warmup`), so the first page load after `pnpm dev` finds it done. `@serwist/window` is listed in `optimizeDeps.include` because only `virtual:serwist` imports it, and the dependency scan cannot follow a virtual module: found at runtime, it would re-bundle every dependency mid-load and reload the page.
 
-`index-html.ts` fills the `<%= key %>` placeholders in `index.html` from appConfig. `precompress.ts` writes a Brotli copy beside each built asset, which the deploy serves as-is. `sdk-static.ts` serves the API docs files at `/static/` and emits them there in a build: `openapi.json`, `zod.gen.ts` and `types.gen.ts` from `sdk/gen`, and `docs.gen/`, which it derives from that spec.
+`code-splitting.ts` decides which chunk each module of a build lands in. The boot path holds what the first page needs, while feature libraries such as the editor, PDF and maps, and the app modules only a dynamic import reaches, load on demand. A boot-time module that imports a feature library pulls the library to boot: such a module stays out of the boot chunks.
+
+`index-html.ts` fills the `<%= key %>` placeholders in `index.html` from appConfig, and `web-manifest.ts` emits the install manifest from appConfig and the brand. `precompress.ts` writes a Brotli copy beside each built asset, which the deploy serves as-is. `sdk-static.ts` serves the API docs files at `/static/` and emits them there in a build: `openapi.json`, `zod.gen.ts` and `types.gen.ts` from `sdk/gen`, and `docs.gen/`, which it derives from that spec.

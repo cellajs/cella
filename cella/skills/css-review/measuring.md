@@ -1,4 +1,4 @@
-<!-- review status:unreviewed -->
+<!-- review:flipvanhaaren status:reviewed (2026-12-12, 50ae2fa3) -->
 # Measuring CSS
 
 Headless Chromium through Playwright, as [verify](../verify/SKILL.md#drive-browser) drives it. Safari and Firefox stay unmeasured, and invalidation may differ there, so a selector rewrite that matters also gets a look in Safari on a device.

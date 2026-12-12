@@ -1,7 +1,6 @@
 // review status:unreviewed
 
 import type { z } from '@hono/zod-openapi';
-import { isChannelHideable } from 'shared';
 import { getHideMoveOrder } from 'shared/utils/display-order';
 import type { OrgContext, UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
@@ -20,7 +19,6 @@ type UpdateMembershipInput = z.infer<typeof membershipUpdateBodySchema>;
 
 /**
  * Updates a membership's role, or the member's own hide, mute and menu order; its route admits sessions only.
- * @throws 400 `invalid_request` when hiding a channel type whose menu section sets `hideable: false`.
  * @throws 409 `write_conflict` when the role changed or the membership went after the checks read it.
  */
 export async function updateMembershipOp(ctx: UserContext & OrgContext, membershipId: string, input: UpdateMembershipInput) {
@@ -65,10 +63,6 @@ export async function updateMembershipOp(ctx: UserContext & OrgContext, membersh
     const isActorsMembership = membershipToUpdate.userId === actorId;
     if (setsPersonalView && !isActorsMembership) {
       throw new AppError(403, 'forbidden', 'warn', { entityType: 'user', meta: { membership: membershipId } });
-    }
-
-    if (hidden && !isChannelHideable(updatedType)) {
-      throw new AppError(400, 'invalid_request', 'warn', { entityType: updatedType, meta: { reason: 'not_hideable' } });
     }
 
     return updateMembership(txCtx, { id: membershipId, values, checkedRole });

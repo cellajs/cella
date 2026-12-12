@@ -1,4 +1,4 @@
-<!-- review status:unreviewed -->
+<!-- review:flipvanhaaren status:reviewed (2026-12-12, c5187f1f) -->
 # Locales
 
 [i18next](https://www.i18next.com/), [react-i18next](https://react.i18next.com/), [i18n Ally](https://github.com/lokalise/i18n-ally/wiki).
@@ -13,7 +13,7 @@ A page with many texts of its own gets a file of its own. A language or file an 
 
 ### Key conventions
 
-A key names the concept, so its text can change without a rename. Texts are short, and only the first letter of the first word is uppercase.
+A key names the concept, so its text can change without a rename. Texts are short and only the first letter of the first word is uppercase.
 
 **One key, one sentence.** A key holds a whole sentence or label. A slot takes a name, a number, a date or a bare noun, never a clause or a verb. Code never builds a sentence from several keys or appends words to a translation.
 

@@ -96,7 +96,7 @@ export function ComboboxSelect<TOption extends ComboboxOption>({
         {renderOption ? renderOption(option) : <span className="truncate">{option.label}</span>}
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        {option.detail && <span className="text-faint-foreground text-xs tabular-nums">{option.detail}</span>}
+        {option.detail && <span className="text-muted-foreground text-xs tabular-nums">{option.detail}</span>}
         <ComboboxItemIndicator />
       </div>
     </ComboboxItem>

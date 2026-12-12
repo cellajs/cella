@@ -24,12 +24,11 @@ export async function updateConnectionOp(
   // These routes manage SSO connections; an LTI connection is its organization admins' to manage.
   if (existing?.kind !== 'sso' || !existing.federation) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'connection' } });
 
-  const { name, claimValues, idpEntityIds, status, jitProvisioning, logoUrl } = input;
+  const { name, claimValues, idpEntityIds, status, jitProvisioning } = input;
 
   if (claimValues) await requireClaimValuesFree(ctx, { federation: existing.federation, claimValues, excludeId: existing.id });
 
-  const config =
-    idpEntityIds || logoUrl ? { idpEntityIds: idpEntityIds ?? existing.config.idpEntityIds, logoUrl: logoUrl ?? existing.config.logoUrl } : undefined;
+  const config = idpEntityIds ? { idpEntityIds } : undefined;
 
   const updated = await updateConnection(ctx, {
     id: existing.id,

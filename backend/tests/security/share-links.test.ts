@@ -91,8 +91,8 @@ describe('Share links', async () => {
 
   afterAll(async () => await clearSecurityTestData());
 
-  it('opens the shared row, with or without its label, on a page that sends no referrer and is not indexed', async () => {
-    for (const path of [`/links/${code}/${label}`, `/links/${code}`]) {
+  it('opens the shared row, with or without its label or typed in capitals, on a page that sends no referrer and is not indexed', async () => {
+    for (const path of [`/links/${code}/${label}`, `/links/${code}`, `/links/${code.toUpperCase()}/${label.toUpperCase()}`]) {
       const response = await anonymous(path);
       expect(response.status, path).toBe(200);
       expect(response.headers.get('Referrer-Policy')).toBe('no-referrer');

@@ -10,7 +10,7 @@ A module's query files (`query.ts`, `query-*.ts`, `*-query.ts`) import from `lis
 Reading lists and details, and writing rows into the lists and details the cache holds.
 
 - `cache-mutations.ts`: cache writes that keep a query's refetch mark, and list changes applied to every cached list.
-- `channel-enrichment.ts`: adds the ancestor slugs to cached channel rows as they enter the cache.
+- `channel-enrichment.ts`: adds the organization's slug to cached rows of the channels below it as they enter the cache.
 - `create-query-keys.ts`: the query keys of an entity type and its list filters.
 - `embedding-hosts.ts`: patches the host rows that embed a changed product, or marks their lists for a refetch.
 - `entity-query-registry.ts`: each entity type's query keys and range fetch, as its module registers them.

@@ -33,7 +33,8 @@ interface ChannelEntry<R extends string = string> {
   kind: 'channel';
   parent: string | null;
   roles: readonly R[];
-  organizationRoles?: Readonly<Record<string, string>>;
+  /** Only the organization's entry names one. */
+  broughtAlongRole?: string;
   elevated?: readonly string[];
   drafts?: ChannelDrafts;
   defaultRole?: string;
@@ -91,6 +92,8 @@ class EntityHierarchyBuilder<
     drafts?: ChannelDrafts<RO[number]>;
     /** The role the invite and API key forms preselect; see {@link channel}. */
     defaultRole?: RO[number];
+    /** The role of the organization membership that a membership in a channel below brings along: the last of `roles`. */
+    broughtAlongRole?: RO[number];
   }): EntityHierarchyBuilder<
     TRoles,
     TChannels | 'organization',
@@ -104,6 +107,7 @@ class EntityHierarchyBuilder<
     this.validateElevated('organization', options.roles, options.elevated);
     this.validateDrafts('organization', options.roles, options.drafts);
     this.validateDefaultRole('organization', options.roles, options.defaultRole);
+    this.validateBroughtAlongRole(options.roles, options.broughtAlongRole);
     return new EntityHierarchyBuilder<
       TRoles,
       TChannels | 'organization',
@@ -120,6 +124,7 @@ class EntityHierarchyBuilder<
         elevated: options.elevated,
         drafts: options.drafts,
         defaultRole: options.defaultRole,
+        broughtAlongRole: options.broughtAlongRole,
       }),
     );
   }
@@ -130,8 +135,6 @@ class EntityHierarchyBuilder<
     options: {
       parent: P;
       roles: RO;
-      /** Role of the organization membership a membership here creates; without the map, `insertMemberships` throws. */
-      organizationRoles?: Record<RO[number], TRoleMap['organization']>;
       /** Roles whose product grants cover the channel's subtree; other roles grant only rows homed at this channel. */
       elevated?: readonly RO[number][];
       /** Lets the channel start as a draft; invitations for `prepareRoles` go out at once, the rest when published. */
@@ -145,8 +148,8 @@ class EntityHierarchyBuilder<
     }
     this.validateName(name);
     this.validateParent(name, options.parent, 'channel');
+    this.validateBringsAlong(name);
     this.validateRoles(name, options.roles);
-    this.validateOrganizationRoles(name, options.roles, options.organizationRoles);
     this.validateElevated(name, options.roles, options.elevated);
     this.validateDrafts(name, options.roles, options.drafts);
     this.validateDefaultRole(name, options.roles, options.defaultRole);
@@ -163,7 +166,6 @@ class EntityHierarchyBuilder<
         kind: 'channel',
         parent: options.parent,
         roles: options.roles,
-        organizationRoles: options.organizationRoles,
         elevated: options.elevated,
         drafts: options.drafts,
         defaultRole: options.defaultRole,
@@ -196,33 +198,23 @@ class EntityHierarchyBuilder<
     }
   }
 
-  /** Keys must be this channel's own roles; values must be organization roles. */
-  private validateOrganizationRoles(name: string, roles: readonly string[], organizationRoles?: Partial<Record<string, string>>): void {
-    if (!organizationRoles) return;
+  /** Every inviter may assign a channel's last role, whatever their own: an invitation below brings along no other. */
+  private validateBroughtAlongRole(roles: readonly string[], broughtAlongRole?: string): void {
+    const last = roles[roles.length - 1];
+    if (broughtAlongRole === undefined || broughtAlongRole === last) return;
+    throw new Error(
+      `EntityHierarchy: the organization brings along "${broughtAlongRole}", which is not its last role "${last}". ` +
+        'Declare the brought-along role last: every inviter of a channel below hands it out.',
+    );
+  }
 
-    // organization() runs before any channel(), so the vocabulary is known here.
+  private validateBringsAlong(name: string): void {
     const organization = this.entities.get('organization');
-    const organizationVocabulary = organization?.kind === 'channel' ? organization.roles : [];
-
-    for (const [role, organizationRole] of Object.entries(organizationRoles)) {
-      if (!roles.includes(role)) {
-        throw new Error(`EntityHierarchy: channel "${name}" maps unknown role "${role}" in organizationRoles. Own roles: ${roles.join(', ')}`);
-      }
-      if (organizationRole !== undefined && !organizationVocabulary.includes(organizationRole)) {
-        throw new Error(
-          `EntityHierarchy: channel "${name}" maps role "${role}" to "${organizationRole}", which is not an ` +
-            `organization role. Organization roles: ${organizationVocabulary.join(', ')}`,
-        );
-      }
-    }
-
-    const unmapped = roles.filter((role) => organizationRoles[role] === undefined);
-    if (unmapped.length > 0) {
-      throw new Error(
-        `EntityHierarchy: channel "${name}" declares organizationRoles but leaves ${unmapped.join(', ')} unmapped. ` +
-          'The map must cover every role: there is no implicit fallback.',
-      );
-    }
+    if (organization?.kind === 'channel' && organization.broughtAlongRole !== undefined) return;
+    throw new Error(
+      `EntityHierarchy: channel "${name}" is below an organization that names no broughtAlongRole. ` +
+        `Add it to organization(): a membership in "${name}" brings along an organization membership at that role.`,
+    );
   }
 
   /**
@@ -347,6 +339,8 @@ export class EntityHierarchy<
   readonly idColumnKeys: { readonly [K in 'user' | TChannels | TProducts]: `${K}Id` };
   /** `${channelType}:${role}` of each elevated role; empty means every product grant is home-scoped. */
   readonly elevatedRoles: ReadonlySet<string>;
+  /** The organization role a membership in a channel below brings along; undefined only with no channel below. */
+  readonly broughtAlongRole: ChannelRole<TRoleMap, TRoles, 'organization'> | undefined;
 
   constructor(roles: TRoles, entities: Map<string, EntityEntry>) {
     this.roles = roles;
@@ -368,6 +362,9 @@ export class EntityHierarchy<
       }
     }
     this.elevatedRoles = Object.freeze(elevatedRoles);
+    const organization = entities.get('organization');
+    this.broughtAlongRole =
+      organization?.kind === 'channel' ? (organization.broughtAlongRole as ChannelRole<TRoleMap, TRoles, 'organization'> | undefined) : undefined;
 
     this.channelTypes = Object.freeze(channels);
     this.productTypes = Object.freeze(products);
@@ -440,13 +437,6 @@ export class EntityHierarchy<
   readonly getPrepareRoles = <T extends string>(channelType: T): readonly ChannelRole<TRoleMap, TRoles, T>[] => {
     const entry = this.entities.get(channelType);
     return entry?.kind === 'channel' ? ((entry.drafts?.prepareRoles ?? []) as readonly ChannelRole<TRoleMap, TRoles, T>[]) : [];
-  };
-
-  /** The organization role that the channel's `organizationRoles` maps `role` to, or undefined. */
-  readonly getOrganizationRole = (channelType: string, role: string): ChannelRole<TRoleMap, TRoles, 'organization'> | undefined => {
-    const entry = this.entities.get(channelType);
-    if (entry?.kind !== 'channel') return undefined;
-    return entry.organizationRoles?.[role] as ChannelRole<TRoleMap, TRoles, 'organization'> | undefined;
   };
 
   /** Always a channel; null for the organization and for user. */

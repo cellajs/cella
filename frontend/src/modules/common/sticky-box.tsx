@@ -191,7 +191,7 @@ export function StickyBox({ offsetTop = 0, hideWhenOutOfView, publishVar, childr
       <div
         ref={barRef}
         // Unstuck through CSS while editing: a second render tree would remount the bar's content on every focus change
-        className={cn(className, 'text-editing:static!')}
+        className={cn(className, 'in-[.text-editing]:static!')}
         data-sticky={stuck}
         style={barStyle}
         {...rest}

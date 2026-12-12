@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArchiveIcon, ArchiveRestoreIcon, EyeIcon, EyeOffIcon, TrashIcon } from 'lucide-react';
 import { type ReactNode, Suspense, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type ChannelEntityType, hierarchy, isChannelHideable, type ProductEntityType } from 'shared';
+import { type ChannelEntityType, hierarchy, type ProductEntityType } from 'shared';
 import type { TKey } from '~/lib/i18n-locales';
 import type { PlacementDescriptor } from '~/lib/placements';
 import { ConfirmForm } from '~/modules/common/confirm-form';
@@ -132,14 +132,14 @@ export function ArchiveToolCard({ channel, descendantsDefault }: ArchiveToolCard
   );
 }
 
-/** Lets a member hide the channel for themselves; renders nothing for a type no member hides. */
+/** Lets a member hide the channel for themselves. */
 export function HideForMe({ channel }: { channel: EnrichedChannel }) {
   const { t } = useTranslation();
   const { mutate: updateMembership } = useMemberUpdateMutation();
   const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
 
   const membership = findMembership(myMemberships?.results ?? [], channel.id);
-  if (!membership || !isChannelHideable(channel.entityType)) return null;
+  if (!membership) return null;
   const { hidden } = membership;
 
   const toggleHidden = () => {

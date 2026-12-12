@@ -16,7 +16,7 @@ import { type LtiRoleFacts, ltiContextRole } from '#/modules/auth/flows/lti/lti-
 import { type LtiContextMembership, recordLtiContextMemberships } from '#/modules/auth/flows/lti/lti-contexts-queries';
 import { createLtiAccount, type LtiPerson, ltiKeptEmail, nameLtiAccount } from '#/modules/auth/flows/lti/operations/create-lti-account';
 import type { LtiConnection } from '#/modules/connections/connections-db';
-import { type MembershipChannel, resolveOrganizationMembershipRole } from '#/modules/memberships/helpers/membership-helpers';
+import { broughtAlongOrganizationRole, type MembershipChannel } from '#/modules/memberships/helpers/membership-helpers';
 import type { MembershipModel } from '#/modules/memberships/memberships-db';
 import { clearBroughtAlong, findMembershipsByUserIdsAndChannel, updateMembershipRole } from '#/modules/memberships/memberships-queries';
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
@@ -29,26 +29,21 @@ import { log } from '#/utils/logger';
 /**
  * Refuses a brought-along organization role that is elevated or grants anything on `user` or on the channels below.
  * A launch in a channel below the organization opens that channel and nothing else of the organization.
- * @throws Error naming the channel type, its role, the organization role and each cell that grants.
+ * @throws Error naming the organization role and each cell that grants.
  */
-export const validateBroughtAlongRolesOpenNothing = (entityHierarchy: EntityHierarchy = hierarchy, policies: PolicyMatrix = policyMatrix) => {
+export const validateBroughtAlongRoleOpensNothing = (entityHierarchy: EntityHierarchy = hierarchy, policies: PolicyMatrix = policyMatrix) => {
   const { hierarchy: resolved, channelEntityTypes } = resolveHierarchy({ hierarchy: entityHierarchy });
-  const below = channelEntityTypes.filter((type) => type !== 'organization');
-  const judged: EntityType[] = ['user', ...below];
-  for (const channelType of below) {
-    for (const role of resolved.getRoles(channelType)) {
-      const organizationRole = resolved.getOrganizationRole(channelType, role);
-      if (organizationRole === undefined) continue;
-      const refusal = (opens: string) =>
-        new Error(
-          `LTI tool: channel "${channelType}" maps role "${role}" to organization role "${organizationRole}", which ${opens}. ` +
-            'Map every role below the organization to an organization role that is not elevated and grants nothing on user or on the channels below it.',
-        );
-      if (resolved.elevatedRoles.has(`organization:${organizationRole}`)) throw refusal('is elevated');
-      const grants = roleCells(policies, `organization:${organizationRole}`, judged);
-      if (grants.length) throw refusal(`grants ${grants.join(', ')} at the organization`);
-    }
-  }
+  const organizationRole = resolved.broughtAlongRole;
+  if (organizationRole === undefined) return;
+  const judged: EntityType[] = ['user', ...channelEntityTypes.filter((type) => type !== 'organization')];
+  const refusal = (opens: string) =>
+    new Error(
+      `LTI tool: a membership below the organization brings along organization role "${organizationRole}", which ${opens}. ` +
+        'Name a broughtAlongRole that is not elevated and grants nothing on user or on the channels below the organization.',
+    );
+  if (resolved.elevatedRoles.has(`organization:${organizationRole}`)) throw refusal('is elevated');
+  const grants = roleCells(policies, `organization:${organizationRole}`, judged);
+  if (grants.length) throw refusal(`grants ${grants.join(', ')} at the organization`);
 };
 
 /** A person's organization membership. */
@@ -154,10 +149,7 @@ interface ApplyLtiRoleOpts {
  */
 export const applyLtiRole = async (ctx: DbContext, { organization, contextId, channel, userId, seat, role, admission }: ApplyLtiRoleOpts) => {
   const by = writerOf(admission, userId);
-  const organizationRole = capFederationRole(
-    'organization',
-    channel.entityType === 'organization' ? role : resolveOrganizationMembershipRole(channel.entityType, role),
-  );
+  const organizationRole = capFederationRole('organization', channel.entityType === 'organization' ? role : broughtAlongOrganizationRole());
   const memberships: LtiContextMembership[] = [];
   if (!seat) {
     const [made] = await insertMemberships(ctx, { items: [{ userId, role: organizationRole, entity: organization, createdBy: by }] });

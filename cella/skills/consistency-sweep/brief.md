@@ -1,4 +1,4 @@
-<!-- review status:unreviewed -->
+<!-- review:flipvanhaaren status:reviewed (2026-12-12, 8465d853) -->
 # Consistency sweep: shared brief
 
 Every pass agent reads this first, then the group brief and the scout report. Replace the placeholders in angle brackets before handing it out.

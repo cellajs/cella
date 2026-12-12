@@ -50,7 +50,7 @@ function NavSheetPanel({ id, label, indicator, children }: NavSheetPanelProps) {
           {t(label)}
           {!isBodyVisible && <span className="mount-fade flex items-center gap-2 duration-200">{indicator}</span>}
         </span>
-        <ChevronDownIcon className={cn('text-faint-foreground transition-transform duration-200', isOpen && 'rotate-180')} />
+        <ChevronDownIcon className={cn('text-muted-foreground transition-transform duration-200', isOpen && 'rotate-180')} />
       </Button>
 
       <motion.div
@@ -88,7 +88,7 @@ function NavSheetPanelRow({ id, label, indicator, children }: NavSheetPanelProps
         {t(label)}
         {indicator}
       </span>
-      <ChevronRightIcon className="text-faint-foreground" />
+      <ChevronRightIcon className="text-muted-foreground" />
     </Button>
   );
 }

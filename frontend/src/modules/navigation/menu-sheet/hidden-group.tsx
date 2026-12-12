@@ -5,7 +5,7 @@ import { ArchiveIcon, ChevronDownIcon, EyeOffIcon } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type ChannelEntityType, isChannelHideable } from 'shared';
+import type { ChannelEntityType } from 'shared';
 import { CountBadge } from '~/modules/common/count-badge';
 import { FoldingChevron } from '~/modules/navigation/menu-sheet/folding-chevron';
 import { menuListMotion } from '~/modules/navigation/menu-sheet/helpers/menu-list-motion';
@@ -51,8 +51,7 @@ function MenuSheetHiddenToggle({ entityType, isSubmenu = false, onToggle, varian
     if (!element || !dropItems) return;
     return dropTargetForElements({
       element,
-      canDrop: ({ source: { data } }) =>
-        isMenuItemDragData(data) && isChannelHideable(data.item.entityType) && dropItems.some((item) => item.id === data.item.id),
+      canDrop: ({ source: { data } }) => isMenuItemDragData(data) && dropItems.some((item) => item.id === data.item.id),
       getData: () => hiddenDropData,
       onDragEnter: ({ source: { data } }) => {
         if (isMenuItemDragData(data)) setDropAction(data.item.membership.hidden ? 'show' : 'hide');
@@ -79,7 +78,7 @@ function MenuSheetHiddenToggle({ entityType, isSubmenu = false, onToggle, varian
         aria-label={isOpen || dropAction ? undefined : foldedToggleLabel(t, label, count, unseenCount)}
         // Borderless: the icon centers on the avatars above and the label starts where their names do
         className={cn(
-          'group/chevron-host text-faint-foreground hover:text-faint-foreground aria-expanded:text-faint-foreground aria-expanded:hover:bg-hover w-full gap-0 border-0 p-0 pr-3 ring-offset-0 transition duration-300 ring-inset group-data-[submenu=true]/hidden:h-8 aria-expanded:bg-transparent',
+          'group/chevron-host text-muted-foreground hover:text-muted-foreground aria-expanded:text-muted-foreground aria-expanded:hover:bg-hover w-full gap-0 border-0 p-0 pr-3 ring-offset-0 transition duration-300 ring-inset group-data-[submenu=true]/hidden:h-8 aria-expanded:bg-transparent',
           dropAction && 'bg-muted aria-expanded:bg-muted ring-primary ring-2',
         )}
       >

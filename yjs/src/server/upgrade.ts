@@ -9,7 +9,7 @@ import { yjsCloseCodes, yjsMessageTypes } from 'shared/documents/yjs-protocol';
 import type { WebSocket, WebSocketServer } from 'ws';
 import { applyFrame, peekMessageType, refuseFrame, removeSocket, sendPresence } from '../collab/relay';
 import { joinCollab } from '../collab/sessions';
-import { docKey, yjsPendingQueueCap, yjsPingIntervalMs } from '../constants';
+import { docKey, resourceLimits } from '../constants';
 import { authorizeDocument } from '../data/permissions';
 import { log } from '../lib/pino';
 import { createSerialQueue } from '../lib/serial-queue';
@@ -241,7 +241,7 @@ async function admitUpgrade(
       if (!answered) return ws.terminate();
       answered = false;
       ws.ping();
-    }, yjsPingIntervalMs);
+    }, resourceLimits.socket.pingIntervalMs);
     ws.once('close', () => {
       clearTimeout(deadline);
       clearInterval(heartbeat);
@@ -312,7 +312,7 @@ export function setupConnectionHandler(server: WebSocketServer): void {
         return;
       }
       // Bounds memory during a slow authorization; the client's next handshake carries the frames this close drops.
-      if (!ctx.doc && queue.size >= yjsPendingQueueCap) {
+      if (!ctx.doc && queue.size >= resourceLimits.socket.pendingQueueCap) {
         if (ws.readyState === ws.OPEN) ws.close(1011, 'Too many frames before authorization');
         return;
       }

@@ -141,24 +141,20 @@ export const orderByQuerySchema = <const F extends readonly string[]>(fields: F,
 };
 
 const seqRangeShape = {
-  afterSeq: integerQuerySchema().optional().describe('Range read for sync: return the rows stamped after this sequence value. Requires untilSeq.'),
-  untilSeq: integerQuerySchema().optional().describe('Range read for sync: the last sequence value to return. Requires afterSeq.'),
-  afterId: validUuidSchema
+  afterSeq: z
+    .preprocess((value) => (typeof value === 'string' && /^-?\d+$/.test(value) ? Number(value) : value), z.int())
     .optional()
     .describe(
-      'Range read: start after this row in (seq, id) order, among the rows at `afterSeq` too. A row not stamped yet holds seq 0: from `afterSeq` 0 and the nil uuid a read answers those first, and each next read continues after the last row returned.',
+      'Range read: return the rows whose `seq` is above this value. Requires untilSeq. A row not stamped yet holds a `seq` below 0, which a read from the lowest safe integer returns too.',
     ),
+  untilSeq: integerQuerySchema().optional().describe('Range read: the last sequence value to return. Requires afterSeq.'),
 };
 
-type SeqRangeQuery = { afterSeq?: number; untilSeq?: number; afterId?: string; q?: string; pageToken?: string; skip: number };
+type SeqRangeQuery = { afterSeq?: number; untilSeq?: number; q?: string; pageToken?: string; skip: number };
 
-/** A range read pairs both bounds and takes no search, no page token and no skip; `afterId` comes only with a range. */
-const refineSeqRange = ({ afterSeq, untilSeq, afterId, q, pageToken, skip }: SeqRangeQuery, ctx: z.RefinementCtx) => {
-  if (afterSeq === undefined && untilSeq === undefined) {
-    if (afterId !== undefined)
-      ctx.addIssue({ code: 'custom', path: ['afterId'], message: 'afterId continues a range read: it needs afterSeq and untilSeq' });
-    return;
-  }
+/** A range read pairs both bounds and takes no search, no page token and no skip. */
+const refineSeqRange = ({ afterSeq, untilSeq, q, pageToken, skip }: SeqRangeQuery, ctx: z.RefinementCtx) => {
+  if (afterSeq === undefined && untilSeq === undefined) return;
   if (afterSeq === undefined || untilSeq === undefined) {
     ctx.addIssue({ code: 'custom', path: [afterSeq === undefined ? 'afterSeq' : 'untilSeq'], message: 'A range read needs afterSeq and untilSeq' });
   } else if (afterSeq >= untilSeq) {
@@ -173,10 +169,7 @@ const refineSeqRange = ({ afterSeq, untilSeq, afterId, q, pageToken, skip }: Seq
     });
 };
 
-/**
- * A product list query, or with both bounds a range read: rows in (afterSeq, untilSeq], deleted rows included.
- * `afterId` moves the start to a row, unstamped ones included.
- */
+/** A product list query, or with both bounds a range read: rows in (afterSeq, untilSeq], deleted rows included. */
 export const productListQuerySchema = <T extends z.ZodRawShape>(shape: T) =>
   listQuerySchema
     .extend({ ...seqRangeShape, ...shape })

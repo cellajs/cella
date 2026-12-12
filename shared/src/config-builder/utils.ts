@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 2af61920)
 
 import { isRecord } from '../utils/as-record.ts';
 import type { DeepPartial } from './types.ts';

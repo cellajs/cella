@@ -1,4 +1,4 @@
-<!-- review status:unreviewed -->
+<!-- review:flipvanhaaren status:reviewed (2026-12-12, 01aa7b75) -->
 # sdk
 
 Auto-generated TypeScript SDK for the backend API.
@@ -44,11 +44,6 @@ sdk
 | `sdk/docs-types` | Types for the docs JSON served at `/static/docs.gen/` |
 | `sdk/*`      | Wildcard, e.g. `sdk/types.gen`, `sdk/zod.gen` |
 
-## Auth and validation
-
-The functions carry no auth settings, so the client's `auth` option has no effect. The browser signs in with its session cookie. A server caller sends `Authorization: Bearer <key or token>` itself, as `headers` on a call or from a request interceptor on its client. Which auth each route accepts, and the scope a narrowed key or token needs, is listed under `security` per operation in the spec.
-
-Responses are checked against the spec with the zod schemas. Requests are not: the server validates them, so an older client never refuses a request a newer server accepts. A caller that wants to check a body first can use the `z*` schemas in `sdk/zod.gen`.
 
 ## Scripts
 

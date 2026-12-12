@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 52bdcafc)
 
 /** Calls `flush` when the tab hides and when the page unloads: a reload fires only `pagehide`. */
 export function onPageHide(flush: () => void, { first = false } = {}): () => void {

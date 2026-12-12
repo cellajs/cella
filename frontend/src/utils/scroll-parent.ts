@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 8ee966cb)
 
 export function getScrollParent(node: HTMLElement): HTMLElement | Window {
   let parent: HTMLElement | null = node;

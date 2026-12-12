@@ -14,7 +14,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN
   PERFORM 1 FROM public.tenants
   WHERE id = p_tenant_id
-    AND ((status = 'deleted' AND status_changed_at < now() - ${intervalOf('deletedTenantDays')}) OR expires_at < now())
+    AND ((status = 'deleted' AND status_changed_at < now() - ${intervalOf('deletedDays')}) OR expires_at < now())
   FOR UPDATE;
   IF NOT FOUND THEN
     RETURN false;
@@ -31,7 +31,7 @@ ALTER FUNCTION public.remove_due_tenant(varchar) OWNER TO admin_role;`;
     tag: 'tenant_removal',
     title: 'Tenant removal, remove_due_tenant',
     sql: migrationSql,
-    notes: [`Function: remove_due_tenant(varchar) → boolean, SECURITY DEFINER, deleted tenants after ${intervalOf('deletedTenantDays')}`],
+    notes: [`Function: remove_due_tenant(varchar) → boolean, SECURITY DEFINER, deleted tenants after ${intervalOf('deletedDays')}`],
   };
 }
 

@@ -8,7 +8,7 @@ export function SubmenuConnector({ className }: { className?: string }) {
     <span
       aria-hidden
       className={cn(
-        'text-faint-foreground pointer-events-none absolute -top-2 left-6.75 flex h-4 w-0.5 flex-col justify-evenly group-data-[icon=true]/parent:group-first/row:-top-4 group-data-[icon=true]/parent:group-first/row:h-6',
+        'text-muted-foreground pointer-events-none absolute -top-2 left-6.75 flex h-4 w-0.5 flex-col justify-evenly group-data-[icon=true]/parent:group-first/row:-top-4 group-data-[icon=true]/parent:group-first/row:h-6',
         className,
       )}
     >

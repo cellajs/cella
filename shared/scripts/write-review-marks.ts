@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 675dad48)
 
 import { resolve } from 'node:path';
 import { runReviewCheck, runReviewHook } from '@cellajs/cli/review';

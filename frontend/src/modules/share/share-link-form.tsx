@@ -87,7 +87,7 @@ export function ShareLinkForm({ row, share, unshare }: ShareLinkFormProps) {
       {status === 'active' ? (
         <>
           <p className="text-foreground-soft inline-flex items-center gap-2 text-sm">
-            <Link2Icon className="text-faint-foreground shrink-0" />
+            <Link2Icon className="text-muted-foreground shrink-0" />
             {row.shareEndsAt ? t('c:share.until', { date: dateShort(row.shareEndsAt, 'day') }) : t('c:share.without_end')}
           </p>
           {shownLink && (

@@ -1,5 +1,7 @@
 // review status:unreviewed
 
+import { servicePaths } from '../config-builder/service-paths.ts';
+
 // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this refuses
 const controlCharacters = /[\u0000-\u001f\u007f]/;
 /** Raw or encoded backslashes and encoded slashes: browsers and servers disagree on whether they separate segments. */
@@ -11,9 +13,12 @@ const base = new URL('https://redirect.invalid');
 /** Decodes each `%XX` for the backend-route check only; the returned path keeps its encoding. */
 const decodePercents = (value: string) => value.replace(/%([0-9a-f]{2})/gi, (_match, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)));
 
+// Lowercase, as the decoded path it is compared with.
+const backendPath = servicePaths.backend.toLowerCase();
+
 const isBackendRoute = (pathname: string) => {
   const path = decodePercents(pathname).toLowerCase();
-  return path === '/api' || path.startsWith('/api/');
+  return path === backendPath || path.startsWith(`${backendPath}/`);
 };
 
 const normalizeRedirectPath = (input: unknown, maxLength: number): string | undefined => {
@@ -38,7 +43,7 @@ const normalizeRedirectPath = (input: unknown, maxLength: number): string | unde
 /**
  * The same-origin path a redirect may go to; a returned path validates to itself when checked again.
  * @param maxLength - Longest accepted input and result, in characters: the backend passes the path column's length.
- * @returns Undefined for any absolute or scheme-relative URL (the same origin's too), `/api`, control characters,
+ * @returns Undefined for any absolute or scheme-relative URL (the same origin's too), the API's path, control characters,
  *   `ambiguousSeparators` and bad percent-encoding.
  */
 export const safeRedirectPath = (input: unknown, maxLength = 2048): string | undefined => {

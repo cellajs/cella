@@ -12,11 +12,10 @@ import { createSignedToken, startRelayServer, until } from '../helpers';
 import { appendOutsideWrite, cleanupSeed, outsideUpdate, pushOverHttp, seedOrg, storedState } from './seed';
 
 // The real relay over real sockets and the real database (`yjs_role`); its backend round trips are stubbed.
-vi.mock('../../constants', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../constants')>()),
-  yjsLiveStampMs: 100,
-  yjsFinishDelayMs: 500,
-}));
+vi.mock('../../constants', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../constants')>();
+  return { ...original, resourceLimits: { ...original.resourceLimits, session: { liveStampMs: 100, finishDelayMs: 500 } } };
+});
 vi.mock('../../data/permissions', () => ({ authorizeDocument: vi.fn(async (_userId: string, requested: YjsDocRef) => ({ doc: requested })) }));
 vi.mock('../../server/rate-limiter', () => ({ checkConnectionRate: vi.fn(async () => true) }));
 const materialized: { entityId: string; editedBy: string; description: string }[] = [];
@@ -49,7 +48,7 @@ vi.mock('#/modules/yjs/yjs-queries', async (importOriginal) => ({
 }));
 
 const { runCompaction } = await import('../../collab/relay');
-const { startPeriodicSweep } = await import('../../collab/sweep');
+const { startOrphanedLogsTimer } = await import('../../collab/sweep');
 const { getCollab } = await import('../../collab/sessions');
 const { findDocument } = await import('../../data/storage');
 const { stateToBlocksJson } = await import('#/modules/yjs/helpers/description-update');
@@ -227,7 +226,7 @@ describe('relay end to end', () => {
     await admin.query("UPDATE yjs_documents SET updated_at = now() - interval '1 day' WHERE entity_id = $1", [ids.idle]);
     await admin.query("UPDATE yjs_updates SET created_at = now() - interval '1 day' WHERE entity_id = $1", [ids.idle]);
     await seedOrphan(ids.orphan, 'orphaned');
-    // The live session's next stamp, every yjsLiveStampMs, makes the row fresh again; the sweep runs after it.
+    // The live session's next stamp, every `session.liveStampMs`, makes the row fresh again; the sweep runs after it.
     await until(async () => {
       const { rows } = await admin.query<{ fresh: boolean }>(
         "SELECT updated_at > now() - interval '1 minute' AS fresh FROM yjs_documents WHERE entity_id = $1",
@@ -346,7 +345,7 @@ describe('relay end to end', () => {
     const stampAt = (interval: string) =>
       admin.query(`UPDATE yjs_documents SET updated_at = now() + interval '${interval}' WHERE entity_id = $1`, [ids.stamped]);
     await stampAt('1 hour');
-    const stop = startPeriodicSweep();
+    const stop = startOrphanedLogsTimer();
     try {
       // Once the push is older than the grace (500 ms here), a run writes it, credited to the pusher.
       await until(async () => (await readLog(ctx(ids.posted))).length === 0, 25_000);

@@ -89,7 +89,7 @@ function ErrorsItem({ responses, operationId }: { responses: GenResponseSummary[
       <AccordionTrigger className={triggerClass}>
         <div className="flex w-full items-center justify-between gap-3 pr-2">
           {statusClasses.size === 1 && <div className={cn(statusBadgeClass, getStatusColor(responses[0].status))}>{[...statusClasses][0]}xx</div>}
-          <div className="link-decoration group-active/accordion-header:link-decoration-strong text-foreground group-data-open/accordion-header:text-primary grow group-hover/accordion-header:underline">
+          <div className="link-decoration text-foreground group-data-open/accordion-header:text-primary grow group-hover/accordion-header:underline group-active/accordion-header:decoration-current">
             {t('c:docs.errors')}
           </div>
           <span className="text-muted-foreground flex gap-2 font-mono text-xs max-md:hidden">
@@ -173,7 +173,7 @@ export function ResponsesAccordion({ responses, operationId, view }: ResponsesAc
                 <div className={cn(statusBadgeClass, getStatusColor(response.status))}>{response.status}</div>
                 <div
                   className={cn(
-                    'link-decoration group-active/accordion-header:link-decoration-strong grow group-hover/accordion-header:underline',
+                    'link-decoration grow group-hover/accordion-header:underline group-active/accordion-header:decoration-current',
                     view === 'example'
                       ? 'text-muted-foreground group-data-open/accordion-header:text-foreground'
                       : 'text-foreground group-data-open/accordion-header:text-primary',

@@ -263,7 +263,10 @@ export function InlineSearchChips({
           // Input and clear addon fit inside the border, so one line stands as tall as the h-10 buttons beside it
           render={
             <InputGroup
-              className={cn('absolute inset-x-0 top-0 h-auto min-h-10 flex-col items-stretch', isConnected ? connectedClass : 'edgeless')}
+              className={cn(
+                'absolute inset-x-0 top-0 h-auto min-h-10 flex-col items-stretch',
+                isConnected ? connectedClass : 'more-contrast:border-(--edge-raised) border-transparent',
+              )}
             />
           }
           onClick={({ target }) => {

@@ -2,8 +2,8 @@
 
 import { and, count, eq, isNull } from 'drizzle-orm';
 import type { UploadTemplateId } from 'shared';
-import { checkAccessPerRow, isSwitchOn, rowToCheckFrom } from 'shared';
-import { isSystemUploadTemplate, maxFilesPerUpload, systemUploadPrefix, uploadStorage } from 'shared/upload-visibility';
+import { appConfig, checkAccessPerRow, isSwitchOn, rowToCheckFrom } from 'shared';
+import { isSystemUploadTemplate, systemUploadPrefix, uploadStorage } from 'shared/upload-visibility';
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { tenantRead } from '#/db/tenant-transaction';
@@ -52,6 +52,7 @@ const requireUploadAllowed = (ctx: UserContext, organizationId?: string) => {
  * @throws AppError 403 `restrict_by_app` at the quota, with the cap in `meta.quota`.
  */
 const attachmentsLeft = async (ctx: UserContext, organizationId?: string) => {
+  const { maxFilesPerUpload } = appConfig.uploads;
   const tenantId = ctx.var.memberships.find((membership) => membership.organizationId === organizationId)?.tenantId;
   const tenant = tenantId ? await loadTenant(tenantId) : undefined;
   if (!organizationId || !tenant) return maxFilesPerUpload;
@@ -87,7 +88,7 @@ export async function getUploadTokenOp(ctx: UserContext, { organizationId, templ
   const { publicBucket } = uploadStorage(templateId);
 
   const sub = isSystemUploadTemplate(templateId) ? await systemUploadSub(ctx) : organizationUploadSub(ctx, organizationId);
-  let maxFiles = maxFilesPerUpload;
+  let maxFiles = appConfig.uploads.maxFilesPerUpload;
   if (!publicBucket) {
     requireUploadAllowed(ctx, organizationId);
     maxFiles = await attachmentsLeft(ctx, organizationId);

@@ -171,7 +171,7 @@ function InstallationTabs({ installation, context }: { installation: LtiInstalla
                   {tab.channelName}
                 </Link>
                 <span className="text-muted-foreground">{t(`c:${tab.channelType}`)}</span>
-                {!tab.enabled && <span className="text-faint-foreground">{t('c:lti_tab_off')}</span>}
+                {!tab.enabled && <span className="text-muted-foreground">{t('c:lti_tab_off')}</span>}
               </div>
               <span className="text-muted-foreground text-xs">{t(`c:lti_audience.${tab.audience}`)}</span>
               {refusalText(t, tab) && <span className="text-muted-foreground text-xs">{refusalText(t, tab)}</span>}
@@ -189,7 +189,7 @@ function InstallationTabs({ installation, context }: { installation: LtiInstalla
           </div>
         );
       })}
-      {data && !tabs.length && <p className="text-faint-foreground text-sm">{t('c:no_resource_yet', { resource: t('c:tabs') })}</p>}
+      {data && !tabs.length && <p className="text-muted-foreground text-sm">{t('c:no_resource_yet', { resource: t('c:tabs') })}</p>}
       <p className="text-muted-foreground text-sm">{t('c:lti_tool_tabs.text')}</p>
     </div>
   );

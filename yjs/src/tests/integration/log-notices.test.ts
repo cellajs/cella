@@ -11,10 +11,10 @@ import { cleanupSeed, insertDocument, seedOrg } from './seed';
 
 // A delay long enough that a test reads the channel between an append's commit and its batch.
 const { delayMs } = vi.hoisted(() => ({ delayMs: 400 }));
-vi.mock('../../constants', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../constants')>()),
-  yjsLogNoticeDelayMs: delayMs,
-}));
+vi.mock('../../constants', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../constants')>();
+  return { ...original, resourceLimits: { ...original.resourceLimits, logNotices: { delayMs } } };
+});
 
 const { appendUpdate, findDocument } = await import('../../data/storage');
 

@@ -2,7 +2,7 @@
 name: android-emulator
 description: Reproduce and verify phone bugs on real Android Chrome with the real on-screen keyboard. Use when a bug or a change involves the on-screen keyboard, the visual viewport, editing text on a phone, sticky or fixed UI on a phone, or real touch scrolling. Desktop Chromium with a phone viewport shows none of these.
 ---
-<!-- review status:unreviewed -->
+<!-- review:flipvanhaaren status:reviewed (2026-12-12, 6986c593) -->
 
 # Android emulator
 

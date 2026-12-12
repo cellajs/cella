@@ -16,7 +16,7 @@ import { getBackendServices, startDaemons } from '#/lib/module';
 import { stopPgBoss } from '#/lib/pg-boss';
 import { connectSystemRoom } from '#/lib/system-room';
 import { otel } from '#/lib/tracing';
-import { validateBroughtAlongRolesOpenNothing } from '#/modules/auth/flows/lti/operations/admit-lti-person';
+import { validateBroughtAlongRoleOpensNothing } from '#/modules/auth/flows/lti/operations/admit-lti-person';
 import { closeChangeBundles } from '#/modules/entities/stream/change-bundles';
 import { validateLeastRoleAdministersNothing } from '#/permissions/federation-roles';
 import { baseApp as app } from '#/routes';
@@ -25,7 +25,7 @@ import { timestamp } from '#/utils/console';
 otel.start();
 otel.verifyConnection();
 
-if (isAuthMethodEnabled('lti')) validateBroughtAlongRolesOpenNothing();
+if (isAuthMethodEnabled('lti')) validateBroughtAlongRoleOpensNothing();
 if (isAuthMethodEnabled('lti') || isAuthMethodEnabled('sso')) validateLeastRoleAdministersNothing();
 
 let server: ReturnType<typeof servePublic> | undefined;

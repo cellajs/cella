@@ -2,7 +2,7 @@
 name: screenshots
 description: Re-shoot the marketing screenshots this app ships: the device mockups and the hero's phone screen on /about, the README banner and the link preview image.
 ---
-<!-- review status:unreviewed -->
+<!-- review:flipvanhaaren status:reviewed (2026-12-12, f66dd247) -->
 
 # Re-shooting the marketing screenshots
 

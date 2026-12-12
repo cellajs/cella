@@ -31,8 +31,8 @@ export type HostResolver = (hostname: string) => Promise<ResolvedAddress[]>;
 /** One request to a vetted address, handed to the transport once the host passed the checks. */
 export interface GuardedRequest {
   url: URL;
-  /** The address to connect to: the host is never resolved again. */
-  target: ResolvedAddress;
+  /** The addresses to connect to, every one vetted, tried in turn until one connects: the host is never resolved again. */
+  targets: ResolvedAddress[];
   method: 'GET' | 'POST' | 'DELETE';
   headers: Record<string, string>;
   body?: string;
@@ -97,18 +97,19 @@ export const isFetchableUrl = (url: string): boolean => {
 
 const systemResolver: HostResolver = (hostname) => lookup(hostname, { all: true, verbatim: true });
 
-/** Answers every socket lookup with the vetted address, in the single or the `all` form. */
+/** Answers every socket lookup with the vetted addresses: all of them in the `all` form, the first in the single form. */
 const pinnedLookup =
-  ({ address, family }: ResolvedAddress): LookupFunction =>
+  (targets: ResolvedAddress[]): LookupFunction =>
   (_hostname, options, callback) => {
-    if (options.all) callback(null, [{ address, family }]);
-    else callback(null, address, family);
+    if (options.all) callback(null, targets);
+    else callback(null, targets[0].address, targets[0].family);
   };
 
-const nodeTransport: GuardedTransport = ({ url, target, method, headers, body, signal }) =>
+const nodeTransport: GuardedTransport = ({ url, targets, method, headers, body, signal }) =>
   new Promise((resolve, reject) => {
     const client = url.protocol === 'https:' ? https : http;
-    const options = { method, headers: { ...headers, 'accept-encoding': 'gzip' }, signal, lookup: pinnedLookup(target) };
+    // Happy Eyeballs asks the lookup for every address and tries them in turn, whatever the process default.
+    const options = { method, headers: { ...headers, 'accept-encoding': 'gzip' }, signal, lookup: pinnedLookup(targets), autoSelectFamily: true };
     const request = client.request(url, options, (response) => {
       const status = response.statusCode ?? 502;
       const inflates = response.headers['content-encoding'] === 'gzip';
@@ -176,7 +177,7 @@ export const readCapped = async (response: Response, maxBytes: number): Promise<
 
 /**
  * Checks made before any request is sent: an allowed scheme, and a host whose every address is public.
- * @returns The parsed URL and the address a request connects to.
+ * @returns The parsed URL and the addresses a request may connect to, never empty.
  * @throws AppError 400 `outbound_request_refused` for a scheme or an address it refuses, 400 `outbound_request_failed`
  *   for a host that does not resolve.
  */
@@ -187,12 +188,12 @@ export const requirePublicHost = async (url: string, resolve: HostResolver = sys
   const addresses = await addressesOf(parsed, resolve);
   const allowed = (address: string) => isPublicDestination(address) || (allowsLocalHosts() && isLoopback(address));
   if (!addresses.length || !addresses.every(({ address }) => allowed(address))) throw refused('address');
-  return { parsed, target: addresses[0] };
+  return { parsed, targets: addresses };
 };
 
 /**
  * Fetches a URL a tenant, a member or a third party supplied: the one way the backend reaches such an address.
- * The connection reuses the vetted address: a host cannot pass the check with one address and serve another.
+ * The connection reuses the vetted addresses: a host cannot pass the check with one address and serve another.
  * @throws AppError 400 `outbound_request_refused` for a scheme, an address or a redirect it refuses, 400
  *   `outbound_request_failed` for a host that does not resolve, answer in time or within the size cap.
  * @throws the reason of `init.signal` once it aborts the request.
@@ -206,8 +207,8 @@ export const guardedFetch = async (url: string, init: GuardedFetchInit = {}): Pr
   try {
     let next = url;
     for (let redirects = 0; ; redirects++) {
-      const { parsed, target } = await requirePublicHost(next, resolve);
-      const response = await transport({ url: parsed, target, method, headers, body, signal });
+      const { parsed, targets } = await requirePublicHost(next, resolve);
+      const response = await transport({ url: parsed, targets, method, headers, body, signal });
       if (response.status < 300 || response.status >= 400) {
         const bytes = await readCapped(response, maxBytes);
         return {

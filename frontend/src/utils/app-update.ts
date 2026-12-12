@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 975d7703)
 
 import { appConfig } from 'shared';
 import { z } from 'zod';
@@ -65,12 +65,12 @@ export async function reloadOntoWaitingWorker() {
   return takeOverAndReload();
 }
 
-const releasesSchema = z.array(z.object({ version: z.string(), date: z.iso.date() }));
+const releasesSchema = z.array(z.object({ version: z.string(), releasedAt: z.iso.datetime({ local: true }) }));
 
 /** The release headings of the changelog the docs page imports, newest first (`vite/changelog-releases.ts`). */
 export type Releases = z.infer<typeof releasesSchema>;
 
-/** A waiting worker's version, newer than this page's, and the day the release after this page's came out. */
+/** A waiting worker's version, newer than this page's, and when the release after this page's came out. */
 export type WaitingRelease = { version: string; behindSince: Date };
 
 // A rollback's worker can lack the `GET_RELEASES` handler and never answers.
@@ -97,8 +97,7 @@ export async function readWaitingRelease(): Promise<WaitingRelease | undefined> 
   const releases = parsed.data;
   const index = releases.findIndex((release) => release.version === __PKG_VERSION__);
   if (index < 1) return undefined;
-  // A date-time without an offset parses as local time: the day reads the same in every timezone.
-  return { version: releases[0].version, behindSince: new Date(`${releases[index - 1].date}T00:00`) };
+  return { version: releases[0].version, behindSince: new Date(releases[index - 1].releasedAt) };
 }
 
 /** A newer worker the browser finds installs and waits, which raises the reload prompt. */

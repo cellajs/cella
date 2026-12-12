@@ -103,7 +103,7 @@ describe('EntityHierarchyBuilder', () => {
   describe('hierarchy queries (raak-like model)', () => {
     const hierarchy = createEntityHierarchy(roles)
       .user()
-      .organization({ roles: [roles.admin, roles.member] })
+      .organization({ roles: [roles.admin, roles.member], broughtAlongRole: roles.member })
       .channel('workspace', { parent: 'organization', roles: roles.all })
       .channel('project', { parent: 'organization', roles: roles.all })
       .product('task', { parent: 'project' })
@@ -188,7 +188,7 @@ describe('EntityHierarchyBuilder', () => {
     const deep = () =>
       createEntityHierarchy(roles)
         .user()
-        .organization({ roles: roles.all })
+        .organization({ roles: roles.all, broughtAlongRole: 'guest' })
         .channel('course', { parent: 'organization', roles: roles.all })
         .channel('courseSection', { parent: 'course', roles: roles.all })
         .channel('project', { parent: 'courseSection', roles: roles.all });
@@ -211,7 +211,7 @@ describe('EntityHierarchyBuilder', () => {
       expect(() =>
         createEntityHierarchy(roles)
           .user()
-          .organization({ roles: roles.all })
+          .organization({ roles: roles.all, broughtAlongRole: 'guest' })
           .channel('workspace', { parent: 'organization', roles: roles.all })
           .channel('project', { parent: 'organization', roles: roles.all })
           .product('task', { parent: 'project', nullableAncestors: ['workspace'] }),
@@ -227,35 +227,17 @@ describe('EntityHierarchyBuilder', () => {
     });
   });
 
-  describe('organizationRoles', () => {
-    const base = () => createEntityHierarchy(roles).user().organization({ roles: roles.all });
-
-    it('exposes the declared escalation map via getOrganizationRole', () => {
-      const h = base()
-        .channel('workspace', { parent: 'organization', roles: ['member', 'guest'], organizationRoles: { member: 'member', guest: 'guest' } })
-        .build();
-      expect(h.getOrganizationRole('workspace', 'member')).toBe('member');
-      expect(h.getOrganizationRole('workspace', 'guest')).toBe('guest');
-    });
-
-    it('returns undefined for a channel without a map and for roles outside it', () => {
-      const h = base()
-        .channel('workspace', { parent: 'organization', roles: ['member'] })
-        .build();
-      expect(h.getOrganizationRole('workspace', 'member')).toBeUndefined();
-      expect(h.getOrganizationRole('organization', 'admin')).toBeUndefined();
-    });
-
-    it('throws when a declared map leaves one of the channel roles unmapped', () => {
-      expect(() =>
-        base().channel('workspace', { parent: 'organization', roles: ['member', 'guest'], organizationRoles: { member: 'member' } as any }),
-      ).toThrow('leaves guest unmapped');
-    });
-
-    it('throws when a mapped value is not an organization role', () => {
-      expect(() => base().channel('workspace', { parent: 'organization', roles: ['guest'], organizationRoles: { guest: 'owner' } as any })).toThrow(
-        'not an organization role',
+  // An invitation into a channel below hands out the brought-along role, whatever the role of its sender.
+  describe('broughtAlongRole', () => {
+    it('refuses a role above the last one: a project admin who is a member above would create organization admins', () => {
+      expect(() => createEntityHierarchy(roles).user().organization({ roles: roles.all, broughtAlongRole: 'admin' })).toThrow(
+        'not its last role "guest"',
       );
+    });
+
+    it('refuses a channel below an organization that names none', () => {
+      const unnamed = createEntityHierarchy(roles).user().organization({ roles: roles.all });
+      expect(() => unnamed.channel('workspace', { parent: 'organization', roles: ['member'] })).toThrow('names no broughtAlongRole');
     });
   });
 
@@ -263,7 +245,7 @@ describe('EntityHierarchyBuilder', () => {
     it('compiles channel-qualified keys from each channel elevated list', () => {
       const h = createEntityHierarchy(roles)
         .user()
-        .organization({ roles: roles.all, elevated: ['admin'] })
+        .organization({ roles: roles.all, elevated: ['admin'], broughtAlongRole: 'guest' })
         .channel('workspace', { parent: 'organization', roles: ['member', 'guest'], elevated: ['member'] })
         .build();
       expect(h.elevatedRoles).toEqual(new Set(['organization:admin', 'workspace:member']));
@@ -285,7 +267,7 @@ describe('EntityHierarchyBuilder', () => {
 
   describe('drafts', () => {
     it('throws when a prepare role is not one of the channel roles, or none is listed', () => {
-      const builder = createEntityHierarchy(roles).user().organization({ roles: roles.all });
+      const builder = createEntityHierarchy(roles).user().organization({ roles: roles.all, broughtAlongRole: 'guest' });
       expect(() => builder.channel('workspace', { parent: 'organization', roles: ['member'], drafts: { prepareRoles: ['admin'] as any } })).toThrow(
         'unknown prepare role',
       );
@@ -300,7 +282,7 @@ describe('EntityHierarchyBuilder', () => {
     it('is the declared role, the least privileged one when none is declared, and refuses a role of another channel', () => {
       const h = createEntityHierarchy(roles)
         .user()
-        .organization({ roles: roles.all, defaultRole: 'member' })
+        .organization({ roles: roles.all, defaultRole: 'member', broughtAlongRole: 'guest' })
         .channel('workspace', { parent: 'organization', roles: ['member', 'guest'] })
         .build();
       expect([h.getDefaultRole('organization'), h.getLeastPrivilegedRole('organization')]).toEqual(['member', 'guest']);
@@ -308,7 +290,7 @@ describe('EntityHierarchyBuilder', () => {
       expect(() =>
         createEntityHierarchy(roles)
           .user()
-          .organization({ roles: roles.all })
+          .organization({ roles: roles.all, broughtAlongRole: 'guest' })
           .channel('workspace', { parent: 'organization', roles: ['member'], defaultRole: 'admin' as any }),
       ).toThrow('unknown default role "admin"');
     });

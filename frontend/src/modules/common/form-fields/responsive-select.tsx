@@ -24,7 +24,7 @@ const optionRow = (option: ResponsiveSelectOption) => (
   <span className="flex items-center gap-2">
     {option.icon}
     {labelOf(option)}
-    {option.count !== undefined && <span className="text-faint-foreground text-xs tabular-nums">{option.count}</span>}
+    {option.count !== undefined && <span className="text-muted-foreground text-xs tabular-nums">{option.count}</span>}
   </span>
 );
 

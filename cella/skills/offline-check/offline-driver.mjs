@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 542cf1c3)
 
 // Offline checks on a testbed with its service worker; SKILL.md holds the matrix and the usage.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';

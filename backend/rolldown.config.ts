@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, c07c8435)
 
 import { defineConfig, type RolldownOptions } from 'rolldown';
 import { keepOnDisk } from '../shared/src/service/keep-on-disk.ts';
@@ -9,23 +9,20 @@ const { external } = keepOnDisk(appKeepOnDisk, pkg.dependencies);
 
 const entries = {
   main: 'src/main.ts',
-  // pino starts the OTLP log transport by path from the bundle's folder (shared/src/telemetry/pino.ts).
   'otel-log-transport': '../shared/src/telemetry/otel-log-transport.ts',
   ...appEntries,
 };
 
-// One build per entry, so each file is self-contained.
 export default defineConfig(
   Object.entries(entries).map(
     ([name, input], index): RolldownOptions => ({
       input: { [name]: input },
       platform: 'node',
-      // Unset, each file takes its nearest tsconfig, and a builder stage that lacks that tsconfig loses `#/*`.
       tsconfig: 'tsconfig.json',
       external,
       resolve: { mainFields: ['module', 'main'] },
       transform: { define: { __BUNDLE_MODE__: JSON.stringify('production') } },
-      // An unresolved import would stay bare and crash the service at start: the build fails on it.
+
       onLog(level, log, handler) {
         if (log.code === 'UNRESOLVED_IMPORT') return handler('error', log);
         handler(level, log);

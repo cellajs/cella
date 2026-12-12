@@ -4,7 +4,7 @@ import type { YjsDocRef } from 'shared';
 import { yjsCloseCodes } from 'shared/documents/yjs-protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
-import { yjsAwarenessMaxStateBytes } from '../constants';
+import { resourceLimits } from '../constants';
 import type { SocketContext } from '../server/upgrade';
 import {
   awarenessClientIds,
@@ -627,7 +627,7 @@ describe('applyFrame: awareness', () => {
     const peer = mockWebSocket();
     joinCollab(doc, peer as never);
 
-    const bloated = { user: { name: 'client 1', color: '#3366CC' }, cursor: 'x'.repeat(yjsAwarenessMaxStateBytes) };
+    const bloated = { user: { name: 'client 1', color: '#3366CC' }, cursor: 'x'.repeat(resourceLimits.awareness.maxStateBytes) };
     await applyFrame(c, ws as never, buildAwarenessMessage(awarenessUpdate({ clientId: 1, state: bloated })));
     expect(peer.sent).toEqual([]);
 

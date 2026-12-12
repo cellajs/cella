@@ -1044,10 +1044,6 @@ export type Connection = {
          * The institution's IdP entity ids, passed as login_hint
          */
         idpEntityIds?: Array<string>;
-        /**
-         * The institution's logo, for the entry page
-         */
-        logoUrl?: string;
       };
   createdAt: string;
   createdBy: ActorRef | null;
@@ -1079,17 +1075,13 @@ export type ListAttachmentsData = {
      */
     q?: string;
     /**
-     * Range read for sync: return the rows stamped after this sequence value. Requires untilSeq.
+     * Range read: return the rows whose `seq` is above this value. Requires untilSeq. A row not stamped yet holds a `seq` below 0, which a read from the lowest safe integer returns too.
      */
     afterSeq?: number;
     /**
-     * Range read for sync: the last sequence value to return. Requires afterSeq.
+     * Range read: the last sequence value to return. Requires afterSeq.
      */
     untilSeq?: number;
-    /**
-     * Range read: start after this row in (seq, id) order, among the rows at `afterSeq` too. A row not stamped yet holds seq 0: from `afterSeq` 0 and the nil uuid a read answers those first, and each next read continues after the last row returned.
-     */
-    afterId?: string;
     /**
      * A field to order by, then `asc` or `desc`; ascending when left out.
      */
@@ -3500,7 +3492,6 @@ export type GetSsoEntryResponses = {
     };
     institution: {
       name: string;
-      logoUrl: string | null;
     };
     organization: {
       id: string;
@@ -4441,17 +4432,13 @@ export type ListBundlesData = {
      */
     q?: string;
     /**
-     * Range read for sync: return the rows stamped after this sequence value. Requires untilSeq.
+     * Range read: return the rows whose `seq` is above this value. Requires untilSeq. A row not stamped yet holds a `seq` below 0, which a read from the lowest safe integer returns too.
      */
     afterSeq?: number;
     /**
-     * Range read for sync: the last sequence value to return. Requires afterSeq.
+     * Range read: the last sequence value to return. Requires afterSeq.
      */
     untilSeq?: number;
-    /**
-     * Range read: start after this row in (seq, id) order, among the rows at `afterSeq` too. A row not stamped yet holds seq 0: from `afterSeq` 0 and the nil uuid a read answers those first, and each next read continues after the last row returned.
-     */
-    afterId?: string;
     /**
      * A field to order by, then `asc` or `desc`; ascending when left out.
      */
@@ -10335,7 +10322,6 @@ export type CreateConnectionData = {
      * Admit the institution's members without an invitation; off unless set
      */
     jitProvisioning?: boolean;
-    logoUrl?: string;
   };
   path: {
     tenantId: string;
@@ -10453,7 +10439,6 @@ export type UpdateConnectionData = {
      * Admit the institution's members without an invitation; off unless set
      */
     jitProvisioning?: boolean;
-    logoUrl?: string;
   };
   path: {
     tenantId: string;

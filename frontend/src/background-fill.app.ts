@@ -1,18 +1,12 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 972bda62)
 
-import { type ChannelEntityType, isSwitchOn } from 'shared';
+import type { ChannelEntityType } from 'shared';
 import { attachmentsCanonicalOptions } from '~/modules/attachment/query';
-import { bundlesCanonicalOptions, mayCreateBundleIn } from '~/modules/bundle/query';
 import { membersListQueryOptions } from '~/modules/memberships/query';
 import type { BackgroundFillParams, BackgroundFillQuery } from '~/query/sync/background-fill';
 
 /**
- * The queries the background fill warms when a user opens an entity, per target entity type. App-owned
- * (pinned by its name): which lists are worth prefetching is a product decision, so
- * this stays a hand-written switch. A channel's own menu and search queries live on its module, as
- * `channel.listQuery`.
- *
- * Pure mapping: React Query owns staleness.
+ * Set the background fill queries for the current route, so that the app can prefetch them in the background.
  */
 export const backgroundFillQueries = ({ targetEntityId, targetEntityType, tenantId, currentOrganizationId }: BackgroundFillParams) => {
   const syncQueries: BackgroundFillQuery[] = [];
@@ -35,12 +29,7 @@ export const backgroundFillQueries = ({ targetEntityId, targetEntityType, tenant
   switch (targetEntityType) {
     case 'organization': {
       addMembersQuery('organization');
-      // A list route of a product that is switched off answers 404.
-      if (isSwitchOn({ product: 'attachment' })) syncQueries.push(attachmentsCanonicalOptions({ tenantId, organizationId: targetEntityId }));
-      // A viewer who may not create bundles reads an empty list: the request is left out
-      if (isSwitchOn({ product: 'bundle' }) && mayCreateBundleIn(targetEntityId)) {
-        syncQueries.push(bundlesCanonicalOptions({ tenantId, organizationId: targetEntityId }));
-      }
+      syncQueries.push(attachmentsCanonicalOptions({ tenantId, organizationId: targetEntityId }));
       break;
     }
 
