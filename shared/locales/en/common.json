@@ -138,7 +138,7 @@
   "confirm.leave_channel": "Leave <strong>{{name}}</strong>?",
   "confirm.publish_resource": "Publish <strong>{{name}}</strong>? Its members can then see it, and the invitations it held go out.",
   "confirm.reject_lti_tool": "Reject app <strong>{{name}}</strong>? Its registration is deleted.",
-  "confirm.remove_identities": "Every provider and institution account of {{name}} is disconnected and every address besides their primary is removed. Their sessions end as well.",
+  "confirm.remove_identities": "Every institution account of {{name}} is disconnected and every address besides their primary is removed. Their sessions end as well.",
   "confirm.remove_lti_tab": "Remove the tab in <strong>{{name}}</strong> for good? What the app keeps for this tab may be lost. Switching it off under Tabs in the settings of <strong>{{name}}</strong> keeps it.",
   "confirm.remove_members": "Remove <strong>{{emails}}</strong> from <strong>{{name}}</strong>?",
   "confirm.remove_offline_files": "Remove <strong>{{name}}</strong> from this device? It stays available online.",

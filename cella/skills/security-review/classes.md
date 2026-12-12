@@ -39,7 +39,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - Other session writers: `modules/me/me-handlers.ts`, `modules/me/operations/{revoke-my-sessions,toggle-mfa}.ts`, `modules/user/operations/delete-accounts.ts`, `modules/entities/entities-listeners.ts`, `modules/entities/operations/stream-session-recheck.ts`.
   - `backend/src/modules/oauth-server/provider.ts`: oidc-provider's own cookies, signed with `cookieSecrets`.
   - `backend/src/utils/hash-token.ts` (session, API key and link lookup by HMAC-SHA-256 of the token under `DATA_HASH_SECRET`) and `backend/src/utils/safe-equal.ts` (hash both sides, then `timingSafeEqual`).
-  - `cella/docs/authentication/SESSIONS.md`. The `Set-Cookie` mentions in `auth/{oauth,totps,passkeys,general}/*-routes.ts` are OpenAPI header documentation only.
+  - `cella/docs/authentication/SESSIONS.md`. The `Set-Cookie` mentions in `auth/flows/{sso,totps,passkeys}/*-routes.ts` are OpenAPI header documentation only.
 - **Holds:**
   - `cookie-integrity`: an unsigned cookie, a value signed for another cookie name, a past max age, a foreign secret.
   - `session-model`: a forged secret via a cached session id, the stored hash replayed as a cookie, an expired session via a warm cache, a failed lookup that must not sign out.
@@ -94,7 +94,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - Authorization code swap: `sso-federation-client` (S256 and nonce in the URL).
   - Forged or replayed id_token: `sso-federation-client` (other nonce, other client, userinfo of another subject; a rejected code forgets discovery).
   - Implicit linking by address: `sso` (a first sign-in refuses an address another account holds, a connect refuses an institution account of another user).
-  - Connect to a victim account via forged state or stale pin: `sso-connect` (no pin without a session), `sso` (a connect without a pin).
+  - Connect to a victim account via forged state or stale pin: `sso-connect` (no pin without a session), `sso` (a connect without a pin, with a pin whose session ended, with the pin of another user or of another session).
   - An account from an unproven address: `sso` (an address outside the connection's domains, or on a subdomain of them).
   - Wrong institution or domain: `sso` (institution not accepted, no address, provisioning off, another user's identity without pin). Recovery abuse: `sso`.
   - Tenant policy: `sso-policy` (a member's identity bound however they signed in, no magic link to an institution-proven address).
@@ -311,7 +311,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `oauth-grants`: a member-less user, a revoked grant, a removed membership or a revoked key stops an existing token at the next request.
   - `tests/mcp-service`: the MCP service serves the routes and runs in-process.
 - **Asks:** the MCP security best practices page as a checklist; which headers and which actor the internal redispatch carries, whether it acts on the target the scope check saw, and only on routes marked `xMcpTool`; a tool call with a token minted for another organization's endpoint.
-- **Not this class:** token signing, key rollover and revoke caches belong to A5. Object-level reads behind a tool belong to B1. Consent, redirect URI matching, CIMD fetch, PKCE and mix-up `iss` belong to the OAuth server (A5, with `oauth-metadata-fetch-ssrf` and `oauth-connect` tests). Batch size, HLC in tool stx and body size belong to C1. Process-local caches in a split worker belong to C8. Prompt injection through returned content is the MCP client's problem.
+- **Not this class:** token signing, key rollover and revoke caches belong to A5. Object-level reads behind a tool belong to B1. Consent, redirect URI matching, CIMD fetch, PKCE and mix-up `iss` belong to the OAuth server (A5, with `oauth-metadata-fetch-ssrf` and `oauth-grants` tests). Batch size, HLC in tool stx and body size belong to C1. Process-local caches in a split worker belong to C8. Prompt injection through returned content is the MCP client's problem.
 
 ## C. What goes in
 

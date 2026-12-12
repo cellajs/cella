@@ -131,7 +131,7 @@ To use another authenticator, you replace the methods in `flows/` and end its si
 - The core imports no flow but the one read of the factors a user holds.
 - The tokens module has an opener for every link kind. A flow registers its link kinds with `registerLinkOpener` when its handlers load.
 
-Every sign-in that ends in a redirect (magic link, provider, SSO) goes through `finishSignIn`, whose extras report the proof: a second factor already proven skips the app's own challenge. Every account comes from `createAccount`, under the id another party named the person by when one did.
+Every sign-in that ends in a redirect (magic link, SSO) goes through `finishSignIn`, whose extras report the proof: a second factor already proven skips the app's own challenge. Every account comes from `createAccount`, under the id another party named the person by when one did.
 
 Accounts are portable. `pnpm --filter backend auth:export` writes every account with a proven address in the import shape of [Hanko](https://docs.hanko.io): its addresses, passkeys and authenticator secret. The file holds decrypted secrets and goes where database dumps go.
 
