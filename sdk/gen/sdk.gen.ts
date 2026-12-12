@@ -371,12 +371,21 @@ import type {
   RegisterLtiPlatformData,
   RegisterLtiPlatformErrors,
   RegisterLtiPlatformResponses,
+  RemoveMyEmailData,
+  RemoveMyEmailErrors,
+  RemoveMyEmailResponses,
+  RemoveMyIdentityData,
+  RemoveMyIdentityErrors,
+  RemoveMyIdentityResponses,
   RemovePushSubscriptionData,
   RemovePushSubscriptionErrors,
   RemovePushSubscriptionResponses,
   RemoveUserFactorData,
   RemoveUserFactorErrors,
   RemoveUserFactorResponses,
+  RemoveUserIdentitiesData,
+  RemoveUserIdentitiesErrors,
+  RemoveUserIdentitiesResponses,
   ResendInvitationData,
   ResendInvitationErrors,
   ResendInvitationResponses,
@@ -605,8 +614,11 @@ import {
   zRedeemLinkTokenResponse,
   zRedeemLtiHandoffResponse,
   zRefreshBundleResponse,
+  zRemoveMyEmailResponse,
+  zRemoveMyIdentityResponse,
   zRemovePushSubscriptionResponse,
   zRemoveUserFactorResponse,
+  zRemoveUserIdentitiesResponse,
   zResendInvitationResponse,
   zResendInvitationWithTokenResponse,
   zResolveLinkCardResponse,
@@ -1315,6 +1327,69 @@ export const removeUserFactor = <ThrowOnError extends boolean = true>(
     responseValidator: async (data) => await zRemoveUserFactorResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/auth/users/{userId}/factors/{factor}',
+    ...options,
+  });
+
+/**
+ * Disconnect a provider or institution account
+ *
+ * Disconnects a provider or institution account from the current user: it no longer signs in to the account. Every other session of the user ends, and the user is emailed. An id the user does not hold answers 204 too.
+ *
+ * **DELETE /auth/identities/{identityId}** ·· [removeMyIdentity](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/identities/{identityId}) ·· _auth · cella_
+ *
+ * @param {removeMyIdentityData} options
+ * @param {string} options.path.identityId - `string`
+ * @returns Possible status codes: 204, 400, 401, 403, 429
+ */
+export const removeMyIdentity = <ThrowOnError extends boolean = true>(
+  options: Options<RemoveMyIdentityData, ThrowOnError>,
+): RequestResult<RemoveMyIdentityResponses, RemoveMyIdentityErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).delete<RemoveMyIdentityResponses, RemoveMyIdentityErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zRemoveMyIdentityResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/auth/identities/{identityId}',
+    ...options,
+  });
+
+/**
+ * Remove a sign-in address
+ *
+ * Removes a proven address besides the primary from the current user: a sign-in link to it no longer reaches the account. Every other session of the user ends, and the user is emailed. The primary address stays, and an id the user does not hold answers 204 too.
+ *
+ * **DELETE /auth/emails/{emailId}** ·· [removeMyEmail](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/emails/{emailId}) ·· _auth · cella_
+ *
+ * @param {removeMyEmailData} options
+ * @param {string} options.path.emailId - `string`
+ * @returns Possible status codes: 204, 400, 401, 403, 429
+ */
+export const removeMyEmail = <ThrowOnError extends boolean = true>(
+  options: Options<RemoveMyEmailData, ThrowOnError>,
+): RequestResult<RemoveMyEmailResponses, RemoveMyEmailErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).delete<RemoveMyEmailResponses, RemoveMyEmailErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zRemoveMyEmailResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/auth/emails/{emailId}',
+    ...options,
+  });
+
+/**
+ * Remove a user's connected accounts
+ *
+ * Disconnects every provider and institution account of the user and removes every address besides their primary, for an account someone else got into: either may be theirs. Every session of the user ends as well, and the person is emailed. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.
+ *
+ * **DELETE /auth/users/{userId}/identities** ·· [removeUserIdentities](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/users/{userId}/identities) ·· _auth · cella_
+ *
+ * @param {removeUserIdentitiesData} options
+ * @param {string} options.path.userId - `string`
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 429
+ */
+export const removeUserIdentities = <ThrowOnError extends boolean = true>(
+  options: Options<RemoveUserIdentitiesData, ThrowOnError>,
+): RequestResult<RemoveUserIdentitiesResponses, RemoveUserIdentitiesErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).delete<RemoveUserIdentitiesResponses, RemoveUserIdentitiesErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zRemoveUserIdentitiesResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/auth/users/{userId}/identities',
     ...options,
   });
 

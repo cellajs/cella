@@ -72,7 +72,7 @@ As a reviewer you fill in the review status: `unreviewed`, `partly` or `reviewed
 | Package | Files | Reviewed | Partly | Share |
 | :-- | --: | --: | --: | --: |
 | frontend | 1,450 | 137 | 0 | 9% |
-| backend | 1,270 | 5 | 0 | 0% |
+| backend | 1,280 | 5 | 0 | 0% |
 | shared | 200 | 32 | 0 | 16% |
 | cella | 130 | 39 | 0 | 30% |
 | cdc | 80 | 3 | 0 | 4% |

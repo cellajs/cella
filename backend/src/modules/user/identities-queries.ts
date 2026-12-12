@@ -1,6 +1,6 @@
 // review status:unreviewed
 
-import { and, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';
 import { type IdentityKind, type IdentityModel, type InsertIdentityModel, identitiesTable } from '#/modules/user/identities-db';
 import { pick } from '#/utils/pick';
@@ -45,6 +45,7 @@ export const countUserIdentities = async (ctx: DbContext, { userId }: { userId: 
 export const findVerifiedOAuthIdentities = async (ctx: DbContext, { userId }: { userId: string }) =>
   ctx.var.db
     .select({
+      id: identitiesTable.id,
       provider: identitiesTable.provider,
       email: identitiesTable.email,
       createdAt: identitiesTable.createdAt,
@@ -56,9 +57,19 @@ export const findVerifiedOAuthIdentities = async (ctx: DbContext, { userId }: { 
 /** The user's SSO identities that still name the connection they came through. */
 export const findSsoIdentities = async (ctx: DbContext, { userId }: { userId: string }) =>
   ctx.var.db
-    .select(pick(identitiesTable, ['connectionId', 'email', 'createdAt', 'lastSignInAt']))
+    .select(pick(identitiesTable, ['id', 'connectionId', 'email', 'createdAt', 'lastSignInAt']))
     .from(identitiesTable)
     .where(and(eq(identitiesTable.userId, userId), eq(identitiesTable.kind, 'sso'), isNotNull(identitiesTable.connectionId)));
+
+/** The kinds a person connects from the account page; an `lti` identity belongs to its platform's launches. */
+const connectedKinds: IdentityKind[] = ['oauth', 'sso'];
+
+/** Disconnects provider and institution accounts from the user, proven or not: the one with `id`, or every one. */
+export const deleteConnectedIdentities = async (ctx: DbContext, { userId, id }: { userId: string; id?: string }) =>
+  ctx.var.db
+    .delete(identitiesTable)
+    .where(and(eq(identitiesTable.userId, userId), inArray(identitiesTable.kind, connectedKinds), id ? eq(identitiesTable.id, id) : undefined))
+    .returning(pick(identitiesTable, ['id', 'provider']));
 
 interface InsertIdentityOpts {
   /** `provenAt` is set when an inbox proof in the same flow stands for the identity, or the provider's assertion is the proof. */

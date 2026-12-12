@@ -246,11 +246,12 @@ export type ChannelBase = {
 };
 
 /**
- * How the signed-in user signs in: connected OAuth identities, the institutions of their organizations (connected or not), passkeys, TOTP, and their live sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.
+ * How the signed-in user signs in: connected OAuth identities, the institutions of their organizations (connected or not), proven addresses besides the primary, passkeys, TOTP, and their live sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.
  */
 export type MeAuth = {
   oauthIdentities: Array<{
     provider: 'github';
+    id: string;
     email: string | null;
     createdAt: string;
     lastUsedAt: string | null;
@@ -269,10 +270,19 @@ export type MeAuth = {
      * The identity the account holds through this connection; null when not connected
      */
     identity: {
+      id: string;
       email: string | null;
       createdAt: string;
       lastUsedAt: string | null;
     } | null;
+  }>;
+  /**
+   * Proven addresses besides the primary; a sign-in link to any of them signs in to the account.
+   */
+  secondaryEmails: Array<{
+    id: string;
+    email: string;
+    provenAt: string;
   }>;
   /**
    * Null without TOTP. Its last use is the start of the time step of the newest code it accepted.
@@ -2669,6 +2679,136 @@ export type RemoveUserFactorResponses = {
 };
 
 export type RemoveUserFactorResponse = RemoveUserFactorResponses[keyof RemoveUserFactorResponses];
+
+export type RemoveMyIdentityData = {
+  body?: never;
+  path: {
+    identityId: string;
+  };
+  query?: never;
+  url: '/auth/identities/{identityId}';
+};
+
+export type RemoveMyIdentityErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type RemoveMyIdentityError = RemoveMyIdentityErrors[keyof RemoveMyIdentityErrors];
+
+export type RemoveMyIdentityResponses = {
+  /**
+   * Account disconnected
+   */
+  204: void;
+};
+
+export type RemoveMyIdentityResponse = RemoveMyIdentityResponses[keyof RemoveMyIdentityResponses];
+
+export type RemoveMyEmailData = {
+  body?: never;
+  path: {
+    emailId: string;
+  };
+  query?: never;
+  url: '/auth/emails/{emailId}';
+};
+
+export type RemoveMyEmailErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type RemoveMyEmailError = RemoveMyEmailErrors[keyof RemoveMyEmailErrors];
+
+export type RemoveMyEmailResponses = {
+  /**
+   * Address removed
+   */
+  204: void;
+};
+
+export type RemoveMyEmailResponse = RemoveMyEmailResponses[keyof RemoveMyEmailResponses];
+
+export type RemoveUserIdentitiesData = {
+  body?: never;
+  path: {
+    userId: string;
+  };
+  query?: never;
+  url: '/auth/users/{userId}/identities';
+};
+
+export type RemoveUserIdentitiesErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type RemoveUserIdentitiesError = RemoveUserIdentitiesErrors[keyof RemoveUserIdentitiesErrors];
+
+export type RemoveUserIdentitiesResponses = {
+  /**
+   * Connected accounts removed
+   */
+  200: {
+    /**
+     * Provider and institution accounts disconnected
+     */
+    identities: number;
+    /**
+     * Addresses besides the primary removed
+     */
+    emails: number;
+  };
+};
+
+export type RemoveUserIdentitiesResponse = RemoveUserIdentitiesResponses[keyof RemoveUserIdentitiesResponses];
 
 export type SendMagicLinkData = {
   body: {

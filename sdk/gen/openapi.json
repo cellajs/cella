@@ -2082,6 +2082,9 @@
                   "type": "string",
                   "enum": ["github"]
                 },
+                "id": {
+                  "type": "string"
+                },
                 "email": {
                   "anyOf": [
                     {
@@ -2106,7 +2109,7 @@
                   ]
                 }
               },
-              "required": ["provider", "email", "createdAt", "lastUsedAt"]
+              "required": ["provider", "id", "email", "createdAt", "lastUsedAt"]
             }
           },
           "institutions": {
@@ -2139,6 +2142,9 @@
                     {
                       "type": "object",
                       "properties": {
+                        "id": {
+                          "type": "string"
+                        },
                         "email": {
                           "anyOf": [
                             {
@@ -2163,7 +2169,7 @@
                           ]
                         }
                       },
-                      "required": ["email", "createdAt", "lastUsedAt"]
+                      "required": ["id", "email", "createdAt", "lastUsedAt"]
                     },
                     {
                       "type": "null"
@@ -2174,6 +2180,25 @@
               },
               "required": ["connectionId", "name", "federation", "identity"]
             }
+          },
+          "secondaryEmails": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "provenAt": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "email", "provenAt"]
+            },
+            "description": "Proven addresses besides the primary; a sign-in link to any of them signs in to the account."
           },
           "totp": {
             "anyOf": [
@@ -2362,37 +2387,39 @@
             }
           }
         },
-        "required": ["oauthIdentities", "institutions", "totp", "sessions", "passkeys"],
-        "description": "How the signed-in user signs in: connected OAuth identities, the institutions of their organizations (connected or not), passkeys, TOTP, and their live sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.",
+        "required": ["oauthIdentities", "institutions", "secondaryEmails", "totp", "sessions", "passkeys"],
+        "description": "How the signed-in user signs in: connected OAuth identities, the institutions of their organizations (connected or not), proven addresses besides the primary, passkeys, TOTP, and their live sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.",
         "example": {
           "oauthIdentities": [
             {
+              "id": "0ff9d780-10bf-4531-b073-c93c225553bc",
               "provider": "github",
-              "email": "Lonie.Littel11@gmail.com",
+              "email": "Mitchel81@gmail.com",
               "createdAt": "2024-05-28T17:45:48.607Z",
               "lastUsedAt": "2024-05-28T17:45:48.607Z"
             }
           ],
           "institutions": [],
+          "secondaryEmails": [],
           "totp": null,
           "sessions": [
             {
-              "id": "bf531073-c93c-4225-b553-bcd3fdbee2ac",
-              "userId": "b301e7af-e587-410c-8dd4-a5c678f6be37",
+              "id": "b301e7af-e587-410c-8dd4-a5c678f6be37",
+              "userId": "762de52f-1e7d-4747-b5cd-78321ddccbcf",
               "kind": "regular",
               "createdAt": "2024-05-28T17:45:48.607Z",
               "expiresAt": "2024-06-04T17:45:48.607Z",
-              "deviceName": "Firefox on Windows",
+              "deviceName": "Safari on iPhone",
               "deviceType": "desktop",
-              "deviceOs": "macOS",
-              "browser": "Edge",
+              "deviceOs": "iOS",
+              "browser": "Chrome",
               "authMethod": "passkey",
               "connectionId": null,
               "ipHash": null,
               "ipSubnetHash": null,
               "ipRegionCode": null,
               "ipAsn": null,
-              "deviceIdHash": "e73e1e9b96a7acab442bcbafafbc1c5f",
+              "deviceIdHash": "fc6384d2bccf20f80aead7f95bbeb2ca",
               "revokedAt": null,
               "revocationReason": null,
               "steppedUpAt": null,
@@ -8059,6 +8086,156 @@
                     }
                   },
                   "required": ["removed", "mfaDisabled"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/auth/identities/{identityId}": {
+      "delete": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "removeMyIdentity",
+        "tags": ["auth", "cella"],
+        "summary": "Disconnect a provider or institution account",
+        "description": "Disconnects a provider or institution account from the current user: it no longer signs in to the account. Every other session of the user ends, and the user is emailed. An id the user does not hold answers 204 too.",
+        "x-guard": ["userGuard", "stepUpGuard"],
+        "x-rate-limiter": ["pointsLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "identityId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Account disconnected"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/auth/emails/{emailId}": {
+      "delete": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "removeMyEmail",
+        "tags": ["auth", "cella"],
+        "summary": "Remove a sign-in address",
+        "description": "Removes a proven address besides the primary from the current user: a sign-in link to it no longer reaches the account. Every other session of the user ends, and the user is emailed. The primary address stays, and an id the user does not hold answers 204 too.",
+        "x-guard": ["userGuard", "stepUpGuard"],
+        "x-rate-limiter": ["pointsLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "emailId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Address removed"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/auth/users/{userId}/identities": {
+      "delete": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "removeUserIdentities",
+        "tags": ["auth", "cella"],
+        "summary": "Remove a user's connected accounts",
+        "description": "Disconnects every provider and institution account of the user and removes every address besides their primary, for an account someone else got into: either may be theirs. Every session of the user ends as well, and the person is emailed. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.",
+        "x-guard": ["userGuard", "sysAdminGuard"],
+        "x-rate-limiter": ["pointsLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "userId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Connected accounts removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "identities": {
+                      "type": "number",
+                      "description": "Provider and institution accounts disconnected"
+                    },
+                    "emails": {
+                      "type": "number",
+                      "description": "Addresses besides the primary removed"
+                    }
+                  },
+                  "required": ["identities", "emails"]
                 }
               }
             }

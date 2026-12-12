@@ -185,12 +185,13 @@ export const zChannelBase = z.object({
 });
 
 /**
- * How the signed-in user signs in: connected OAuth identities, the institutions of their organizations (connected or not), passkeys, TOTP, and their live sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.
+ * How the signed-in user signs in: connected OAuth identities, the institutions of their organizations (connected or not), proven addresses besides the primary, passkeys, TOTP, and their live sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.
  */
 export const zMeAuth = z.object({
   oauthIdentities: z.array(
     z.object({
       provider: z.enum(['github']),
+      id: z.string(),
       email: z.string().nullable(),
       createdAt: z.string(),
       lastUsedAt: z.string().nullable(),
@@ -206,11 +207,19 @@ export const zMeAuth = z.object({
       }),
       identity: z
         .object({
+          id: z.string(),
           email: z.string().nullable(),
           createdAt: z.string(),
           lastUsedAt: z.string().nullable(),
         })
         .nullable(),
+    }),
+  ),
+  secondaryEmails: z.array(
+    z.object({
+      id: z.string(),
+      email: z.string(),
+      provenAt: z.string(),
     }),
   ),
   totp: z
@@ -1304,6 +1313,36 @@ export const zRemoveUserFactorPath = z.object({
 export const zRemoveUserFactorResponse = z.object({
   removed: z.number(),
   mfaDisabled: z.boolean(),
+});
+
+export const zRemoveMyIdentityPath = z.object({
+  identityId: z.string().max(50),
+});
+
+/**
+ * Account disconnected
+ */
+export const zRemoveMyIdentityResponse = z.void();
+
+export const zRemoveMyEmailPath = z.object({
+  emailId: z.string().max(50),
+});
+
+/**
+ * Address removed
+ */
+export const zRemoveMyEmailResponse = z.void();
+
+export const zRemoveUserIdentitiesPath = z.object({
+  userId: z.string().max(50),
+});
+
+/**
+ * Connected accounts removed
+ */
+export const zRemoveUserIdentitiesResponse = z.object({
+  identities: z.number(),
+  emails: z.number(),
 });
 
 export const zSendMagicLinkBody = z.object({

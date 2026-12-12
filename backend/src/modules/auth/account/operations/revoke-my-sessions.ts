@@ -3,6 +3,7 @@
 import type { UserContext } from '#/core/context';
 import { recordSecurityEvent } from '#/modules/activities/record-security-event';
 import { revokeSessions } from '#/modules/auth/core/sessions/operations/revoke-sessions';
+import { findUserSessions } from '#/modules/auth/core/sessions/sessions-queries';
 import { requireStepUp } from '#/modules/auth/core/step-up/operations/read-step-up';
 
 /**
@@ -33,3 +34,10 @@ export async function revokeMySessionsOp(ctx: UserContext, ids: string[]) {
 
   return { results, refusedIds: ids.filter((id) => !revokedIds.includes(id)), signedOut: own.length > 0 };
 }
+
+/** Ends every session of the user besides this one, which the route's guard stepped up. */
+export const endMyOtherSessions = async (ctx: UserContext) => {
+  const sessions = await findUserSessions(ctx, { userId: ctx.var.user.id });
+  const otherIds = sessions.flatMap(({ id }) => (id === ctx.var.session.id ? [] : [id]));
+  await revokeMySessionsOp(ctx, otherIds);
+};

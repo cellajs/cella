@@ -61,6 +61,7 @@ export const mockMeAuthResponse = (key = 'me-auth:default') =>
     return {
       oauthIdentities: [
         {
+          id: mockUuid(),
           provider: 'github' as const,
           email: faker.internet.email(),
           createdAt: sessionCreatedAt.toISOString(),
@@ -68,6 +69,7 @@ export const mockMeAuthResponse = (key = 'me-auth:default') =>
         },
       ],
       institutions: [],
+      secondaryEmails: [],
       totp: null,
       sessions: [
         {

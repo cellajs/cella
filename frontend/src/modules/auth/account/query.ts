@@ -11,6 +11,7 @@ import type {
   DeleteTotpResponse,
   RemoveUserFactorData,
   RemoveUserFactorResponse,
+  RemoveUserIdentitiesResponse,
   RevokeMySessionsResponse,
   RevokeUserSessionsResponse,
   ToggleMfaData,
@@ -23,7 +24,10 @@ import {
   deleteTotp,
   generateTotpKey,
   getMyAuth,
+  removeMyEmail,
+  removeMyIdentity,
   removeUserFactor,
+  removeUserIdentities,
   revokeMySessions,
   revokeUserSessions,
   toggleMfa,
@@ -48,6 +52,7 @@ const accountKeys = {
     passkey: ['auth', 'account', 'delete', 'passkey'] as const,
     totp: ['auth', 'account', 'delete', 'totp'] as const,
     sessions: ['auth', 'account', 'delete', 'sessions'] as const,
+    signInPath: ['auth', 'account', 'delete', 'sign-in-path'] as const,
   },
 };
 
@@ -165,6 +170,22 @@ export const useRevokeSessionsMutation = () =>
     },
   });
 
+/** A connected account or an address besides the primary, by its id. */
+export type SignInPath = { identityId: string } | { emailId: string };
+
+/** Disconnects an account or removes an address, with a step-up; the backend ends the user's other sessions. */
+export const useRemoveSignInPathMutation = () =>
+  useMutation<void, ApiError, SignInPath>({
+    mutationKey: accountKeys.delete.signInPath,
+    mutationFn: async (path) => {
+      await withStepUp(() => ('identityId' in path ? removeMyIdentity({ path }) : removeMyEmail({ path })));
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: accountKeys.auth });
+      toaster.success(t('c:success.sign_in_path_removed'));
+    },
+  });
+
 /** The factor an administrator removes from another account: every passkey, or the authenticator app. */
 export type RecoverableFactor = RemoveUserFactorData['path']['factor'];
 
@@ -185,4 +206,12 @@ export const useRemoveUserFactorMutation = (userId: string, factor: RecoverableF
       const resource = t(factor === 'passkey' ? 'c:passkeys' : 'c:totp');
       toaster.success(t(mfaDisabled ? 'c:success.factor_removed_mfa_off' : 'c:success.delete_resource', { resource }));
     },
+  });
+
+/** A system administrator removes every connected account and added address of another user, and ends their sessions. */
+export const useRemoveUserIdentitiesMutation = (userId: string) =>
+  useMutation<RemoveUserIdentitiesResponse, ApiError, void>({
+    mutationKey: [...accountKeys.recovery, userId, 'identities'],
+    mutationFn: () => withStepUp(() => removeUserIdentities({ path: { userId } })),
+    onSuccess: () => toaster.success(t('c:success.identities_removed')),
   });

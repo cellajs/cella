@@ -93,6 +93,12 @@ export const deleteSystemInvitationTokens = async (ctx: DbContext, { email }: { 
   await ctx.var.db.delete(tokensTable).where(and(eq(tokensTable.email, email), eq(tokensTable.kind, 'invitation'), isNull(tokensTable.invitationId)));
 };
 
+/** A removed address signs nobody in: the sign-in links emailed there for the user end with it. */
+export const deleteMagicTokensTo = async (ctx: DbContext, { userId, emails }: { userId: string; emails: string[] }) => {
+  if (!emails.length) return;
+  await ctx.var.db.delete(tokensTable).where(and(eq(tokensTable.kind, 'magic'), eq(tokensTable.userId, userId), inArray(tokensTable.email, emails)));
+};
+
 /** Gives a token issued without an account the account its sign-up created; undefined when it has one already. */
 export const updateTokenUser = async (ctx: DbContext, { id, userId }: { id: string; userId: string }) => {
   const rows = await ctx.var.db

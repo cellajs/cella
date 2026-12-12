@@ -10,6 +10,7 @@ import { findPasskeysByUser } from '#/modules/auth/flows/passkeys/passkeys-queri
 import { findTotp } from '#/modules/auth/flows/totps/totps-queries';
 import { findInstitutionConnections } from '#/modules/connections/connections-queries';
 import { findSsoIdentities, findVerifiedOAuthIdentities } from '#/modules/user/identities-queries';
+import { findSecondaryEmails } from '#/modules/user/user-queries';
 import { isoDateAgo } from '#/utils/iso-date';
 
 const newDeviceWindow = sessionLifetime;
@@ -50,6 +51,7 @@ const readSignInMethods = async (ctx: UserContext, userId: string) => {
 /** The signed-in user's sign-in methods, institutions and sessions. */
 export async function getMyAuthOp(ctx: UserContext) {
   const sessions = await readSessions(ctx);
+  const secondaryEmails = await findSecondaryEmails(ctx, { userId: ctx.var.user.id, primary: ctx.var.user.email });
   const { oauth, ssoIdentities, ...methods } = await readSignInMethods(ctx, ctx.var.user.id);
   const oauthIdentities = oauth.flatMap(({ provider, ...identity }) => (isEnabledProvider(provider) ? [{ provider, ...identity }] : []));
 
@@ -58,7 +60,8 @@ export async function getMyAuthOp(ctx: UserContext) {
   const connectionIds = ssoIdentities.flatMap(({ connectionId }) => connectionId ?? []);
   const identityAt = (connectionId: string) => {
     const identity = ssoIdentities.find((sso) => sso.connectionId === connectionId);
-    return identity ? { email: identity.email, createdAt: identity.createdAt, lastUsedAt: identity.lastSignInAt } : null;
+    if (!identity) return null;
+    return { id: identity.id, email: identity.email, createdAt: identity.createdAt, lastUsedAt: identity.lastSignInAt };
   };
   const connections = isAuthMethodEnabled('sso') ? await findInstitutionConnections(ctx, { tenantIds, connectionIds }) : [];
   const institutions = connections.flatMap(({ id, name, federation }) =>
@@ -67,5 +70,5 @@ export async function getMyAuthOp(ctx: UserContext) {
       : [],
   );
 
-  return { ...methods, oauthIdentities, institutions, sessions };
+  return { ...methods, oauthIdentities, institutions, secondaryEmails, sessions };
 }

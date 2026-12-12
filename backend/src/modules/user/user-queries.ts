@@ -1,7 +1,7 @@
 // review status:unreviewed
 
 import type { z } from '@hono/zod-openapi';
-import { and, count, eq, exists, inArray, type SQL, sql } from 'drizzle-orm';
+import { and, count, eq, exists, inArray, ne, type SQL, sql } from 'drizzle-orm';
 import type { UserFlags } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import type { DbContext } from '#/core/context';
@@ -236,6 +236,31 @@ export const upsertProvenEmail = async (ctx: DbContext, opts: EmailProofOpts) =>
     .onConflictDoUpdate({ target: emailsTable.email, set: proofStamps(opts.via, now), setWhere: eq(emailsTable.userId, opts.userId) })
     .returning({ id: emailsTable.id });
   return rows.at(0);
+};
+
+interface SecondaryEmailsOpts {
+  userId: string;
+  /** The account's primary address, which stays. */
+  primary: string;
+}
+
+const secondaryEmailsWhere = ({ userId, primary }: SecondaryEmailsOpts) => and(eq(emailsTable.userId, userId), ne(emailsTable.email, primary));
+
+/** The account's proven addresses besides its primary, oldest first. */
+export const findSecondaryEmails = async (ctx: DbContext, opts: SecondaryEmailsOpts) =>
+  ctx.var.db
+    .select({ id: emailsTable.id, email: emailsTable.email, provenAt: emailsTable.provenAt })
+    .from(emailsTable)
+    .where(secondaryEmailsWhere(opts))
+    .orderBy(emailsTable.provenAt);
+
+/** Removes proven addresses besides the primary: the one with `id`, or every one; returns the removed addresses. */
+export const deleteSecondaryEmails = async (ctx: DbContext, { id, ...opts }: SecondaryEmailsOpts & { id?: string }) => {
+  const rows = await ctx.var.db
+    .delete(emailsTable)
+    .where(and(secondaryEmailsWhere(opts), id ? eq(emailsTable.id, id) : undefined))
+    .returning({ email: emailsTable.email });
+  return rows.map(({ email }) => email);
 };
 
 interface FindMfaRequiredOpts {
