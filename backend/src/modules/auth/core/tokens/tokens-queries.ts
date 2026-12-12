@@ -12,7 +12,7 @@ import {
 } from '#/modules/auth/core/tokens/token-policies';
 import { type InsertTokenModel, tokensTable, type UnsafeTokenModel } from '#/modules/auth/core/tokens/tokens-db';
 import { hashToken } from '#/utils/hash-token';
-import { getIsoDate } from '#/utils/iso-date';
+import { getIsoDate, isoDateAgo } from '#/utils/iso-date';
 
 export type { PendingSignUp } from '#/modules/auth/core/tokens/tokens-db';
 
@@ -47,9 +47,12 @@ export const lockInvitationToken = async (ctx: DbContext, { id }: { id: string }
   return rows.length > 0;
 };
 
-/** An unexpired system invitation; a membership invitation's tokens never count here: its row decides. */
+/**
+ * A system invitation within its lifetime, by its issue: a redeem moves `expiresAt` to the end of the single-use window.
+ * A membership invitation's tokens never count here: its row decides.
+ */
 const liveSystemInvitationWhere = () =>
-  and(eq(tokensTable.kind, 'invitation'), isNull(tokensTable.invitationId), gt(tokensTable.expiresAt, getIsoDate()));
+  and(eq(tokensTable.kind, 'invitation'), isNull(tokensTable.invitationId), gt(tokensTable.createdAt, isoDateAgo(tokenPolicies.invitation.ttl)));
 
 /** Whether an unexpired system invitation is addressed to `email`. */
 export const hasLiveSystemInvitationToken = async (ctx: DbContext, { email }: { email: string }) => {
@@ -83,6 +86,11 @@ export const findSystemInvitationTokens = async (ctx: DbContext, { emails }: { e
 export const deleteInvitationTokens = async (ctx: DbContext, { invitationIds }: { invitationIds: string[] }) => {
   if (!invitationIds.length) return;
   await ctx.var.db.delete(tokensTable).where(inArray(tokensTable.invitationId, invitationIds));
+};
+
+/** An address an account holds needs no invitation to sign up: its system invitations end with the claim. */
+export const deleteSystemInvitationTokens = async (ctx: DbContext, { email }: { email: string }) => {
+  await ctx.var.db.delete(tokensTable).where(and(eq(tokensTable.email, email), eq(tokensTable.kind, 'invitation'), isNull(tokensTable.invitationId)));
 };
 
 /** Gives a token issued without an account the account its sign-up created; undefined when it has one already. */
