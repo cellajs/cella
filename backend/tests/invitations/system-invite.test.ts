@@ -1,15 +1,15 @@
 // review status:unreviewed
 
 import { eq } from 'drizzle-orm';
-import { inviteUsers, listRequests } from 'sdk';
-import { afterEach, describe, expect, it } from 'vitest';
+import { inviteUsers, listRequests, sendMagicLink } from 'sdk';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { requestsTable } from '#/modules/requests/requests-db';
 import { stampWaitlistRequestEmailed } from '#/modules/requests/requests-queries';
 import { hashToken } from '#/utils/hash-token';
 import { defaultHeaders } from '../fixtures';
-import { createSystemAdminUser, createTestSession, createTestUser, emailedLink } from '../helpers';
+import { createSystemAdminUser, createTestSession, createTestUser, emailedLink, openHeldLink } from '../helpers';
 import { createAppClient } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 
@@ -64,6 +64,27 @@ describe('System Invitation', async () => {
       const response = data as { results: any[]; refusedIds: string[]; invitationCount: number };
       expect(response.invitationCount).toBe(1);
       expect(response.refusedIds).toHaveLength(0);
+    });
+  });
+
+  describe('Lifetime', () => {
+    // Confirming the link moves the token's expiry to the end of its sign-in window: the invitation keeps its week.
+    it('still admits the invited address to sign up once the window of its confirmed link has ended', async () => {
+      setTestConfig({ enabledAuthMethods: ['passkey', 'magic'], selfRegistration: false });
+      onTestFinished(() => setTestConfig({ enabledAuthMethods: ['passkey'], selfRegistration: true }));
+      await makeInviteRequest(['invited@example.com'], await createAdminSession());
+      await openHeldLink('invitation', emailedLink('inviteLink', 'invited@example.com').token);
+      const [confirmed] = await db.select().from(tokensTable).where(eq(tokensTable.kind, 'invitation'));
+      expect(confirmed.redeemedAt).not.toBeNull();
+      await db
+        .update(tokensTable)
+        .set({ expiresAt: new Date(Date.now() - 60_000).toISOString() })
+        .where(eq(tokensTable.id, confirmed.id));
+
+      const { response } = await call(sendMagicLink, { body: { email: 'invited@example.com' }, headers: defaultHeaders });
+
+      expect(response.status).toBe(204);
+      await vi.waitFor(async () => expect(await db.select().from(tokensTable).where(eq(tokensTable.kind, 'magic'))).toHaveLength(1));
     });
   });
 

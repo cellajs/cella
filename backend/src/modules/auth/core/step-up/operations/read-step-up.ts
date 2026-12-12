@@ -33,10 +33,8 @@ export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<
   });
   if (!row) return { steppedUp: false, methods: [], factor: null, proof: null, provenAt: null };
 
-  // An LTI launch is the platform's claim and proves no presence: an LTI sign-in never counts toward a step-up.
-  const signedInRecently = row.signedInRecently && session.authMethod !== 'lti';
-  const canEnroll = countingFactorMethods().length > 0;
-  const effectiveTier = tier === 'factor' && !canEnroll ? 'account' : tier;
+  // An LTI launch is the platform's claim and a demo's session has no person behind it: neither sign-in counts toward a step-up.
+  const signedInRecently = row.signedInRecently && session.authMethod !== 'lti' && session.authMethod !== 'anonymous';
 
   const held = { passkey: row.hasPasskey, totp: row.hasTotp };
   const factors = countingFactorMethods().filter((method) => held[method]);
@@ -44,17 +42,19 @@ export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<
   const ssoCounts = row.stampedVia === 'sso' && !row.hasSystemRole;
 
   if (factors.length === 0) {
-    if (effectiveTier === 'factor') {
+    if (tier === 'factor') {
       const steppedUp = ssoCounts;
+      // With no factor method on there is nothing to set up: the tier then passes on an institution's MFA alone.
+      const canEnroll = countingFactorMethods().length > 0 && row.hasProvenEmail;
       return {
         steppedUp,
-        methods: row.hasProvenEmail ? ['enroll'] : [],
+        methods: canEnroll ? ['enroll'] : [],
         factor: null,
         proof: steppedUp ? 'sso' : null,
         provenAt: steppedUp ? row.steppedUpAt : null,
       };
     }
-    const emailOnly = row.hasSystemRole && effectiveTier === 'enroll';
+    const emailOnly = row.hasSystemRole && tier === 'enroll';
     const stamped = emailOnly ? row.stampedVia === 'email' : !!row.stampedVia;
     const provenAt = stamped ? row.steppedUpAt : signedInRecently && !emailOnly ? row.createdAt : null;
     const proof = stamped ? row.stampedVia : null;
@@ -66,8 +66,8 @@ export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<
   const factor = stampedWith ?? signedInWith ?? null;
 
   // With MFA off the mailbox signs the account in: letting the mailbox replace a lost factor weakens nothing.
-  const offersRecovery = canEnroll && row.hasProvenEmail && !row.mfaRequired && !row.hasSystemRole;
-  const recovery: StepUpMethod[] = offersRecovery ? [effectiveTier === 'enroll' ? 'email' : 'enroll'] : [];
+  const offersRecovery = row.hasProvenEmail && !row.mfaRequired && !row.hasSystemRole;
+  const recovery: StepUpMethod[] = offersRecovery ? [tier === 'enroll' ? 'email' : 'enroll'] : [];
   const recovered = recovery.includes('email') && row.stampedVia === 'email';
 
   const byStamp = !!stampedWith || ssoCounts || recovered;

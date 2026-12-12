@@ -2,14 +2,14 @@
 
 import { onlineManager, useMutation, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useSearch } from '@tanstack/react-router';
-import { BuildingIcon, InfoIcon } from 'lucide-react';
+import { BuildingIcon, InfoIcon, MailIcon, UnplugIcon } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type MeAuth, startOAuthConnect } from 'sdk';
 import { appConfig, isAuthMethodEnabled } from 'shared';
 import { MfaSwitch } from '~/modules/auth/account/mfa-switch';
 import { PasskeysList } from '~/modules/auth/account/passkeys-list';
-import { meAuthQueryOptions } from '~/modules/auth/account/query';
+import { meAuthQueryOptions, type SignInPath, useRemoveSignInPathMutation } from '~/modules/auth/account/query';
 import { SessionsList } from '~/modules/auth/account/sessions-list';
 import { Totp } from '~/modules/auth/account/totp';
 import { enabledOAuthProviders, OAuthProviderIcon } from '~/modules/auth/oauth-method';
@@ -37,9 +37,29 @@ export function AccountSessionsCard() {
   );
 }
 
+/** Removes a connected account or an address after a step-up, with what else the removal ends. */
+function RemoveSignInPath({ path, label }: { path: SignInPath; label: string }) {
+  const { t } = useTranslation();
+  const { mutate, isPending } = useRemoveSignInPathMutation();
+
+  return (
+    <>
+      <Button
+        variant="secondary"
+        size="sm"
+        className="max-sm:w-full"
+        loading={isPending}
+        onClick={() => (onlineManager.isOnline() ? mutate(path) : toastOffline())}
+      >
+        <UnplugIcon />
+        {label}
+      </Button>
+      <p className="text-muted-foreground text-sm">{t('c:remove_signs_out.text')}</p>
+    </>
+  );
+}
+
 interface IdentityTileProps {
-  /** The provider or connection id. */
-  value: string;
   icon: ReactNode;
   title: string;
   identity: Omit<MeAuth['oauthIdentities'][number], 'provider'>;
@@ -48,13 +68,15 @@ interface IdentityTileProps {
 }
 
 /** Names an OAuth or institution identity by the email its issuer asserted last. */
-function IdentityTile({ value, icon, title, identity, via }: IdentityTileProps) {
+function IdentityTile({ icon, title, identity, via }: IdentityTileProps) {
   const { t } = useTranslation();
 
   return (
     <ExpandableTile
-      {...{ value, icon, title }}
+      {...{ icon, title }}
+      value={identity.id}
       meta={identity.email ?? t('c:connected_on', { date: dateShort(identity.createdAt) })}
+      actions={<RemoveSignInPath path={{ identityId: identity.id }} label={t('c:disconnect')} />}
       details={
         <>
           <ExpandableTileDetail label={t('c:connected')}>{dateShort(identity.createdAt)}</ExpandableTileDetail>
@@ -132,9 +154,12 @@ export function AccountAuthenticationCard() {
             </HelpText>
             <div className="mb-8 flex flex-col gap-2">
               {enabledOAuthProviders.map(({ id, name }) => {
-                const identity = authData.oauthIdentities.find(({ provider }) => provider === id);
-                return identity ? (
-                  <IdentityTile key={id} value={id} icon={<OAuthProviderIcon id={id} />} title={name} identity={identity} />
+                // Every identity of a provider shows: a second one may be someone else's.
+                const identities = authData.oauthIdentities.filter(({ provider }) => provider === id);
+                return identities.length ? (
+                  identities.map((identity) => (
+                    <IdentityTile key={identity.id} icon={<OAuthProviderIcon id={id} />} title={name} identity={identity} />
+                  ))
                 ) : (
                   <Button
                     key={id}
@@ -169,7 +194,6 @@ export function AccountAuthenticationCard() {
                 return identity ? (
                   <IdentityTile
                     key={connectionId}
-                    value={connectionId}
                     icon={<BuildingIcon />}
                     title={name}
                     identity={identity}
@@ -188,6 +212,26 @@ export function AccountAuthenticationCard() {
                   </Button>
                 );
               })}
+            </div>
+          </>
+        )}
+
+        {authData.secondaryEmails.length > 0 && (
+          <>
+            <HelpText content={t('c:secondary_emails.text')} className="mb-3">
+              <h3 className="group-label">{t('c:secondary_emails')}</h3>
+            </HelpText>
+            <div className="mb-8 flex flex-col gap-2">
+              {authData.secondaryEmails.map(({ id, email, provenAt }) => (
+                <ExpandableTile
+                  key={id}
+                  value={id}
+                  icon={<MailIcon />}
+                  title={email}
+                  meta={t('c:added_on', { date: dateShort(provenAt) })}
+                  actions={<RemoveSignInPath path={{ emailId: id }} label={t('c:remove')} />}
+                />
+              ))}
             </div>
           </>
         )}

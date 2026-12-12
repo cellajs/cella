@@ -18,6 +18,7 @@ import { getPgBoss } from '#/lib/pg-boss';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { createSession } from '#/modules/auth/core/sessions/operations/create-session';
 import { mintConnectionKey } from '#/modules/auth/flows/lti/helpers/connection-key';
+import { encodeLaunchState } from '#/modules/auth/flows/lti/helpers/launch-state';
 import { ltiLaunchUrl } from '#/modules/auth/flows/lti/helpers/registration-request';
 import { ltiContextsTable } from '#/modules/auth/flows/lti/lti-contexts-db';
 import { ltiRoleIn } from '#/modules/auth/flows/lti/operations/admit-lti-person';
@@ -255,6 +256,17 @@ describe('LTI launch at the app as an LTI tool', async () => {
           const started = await login(other);
           const idToken = await sign(launchClaims(connected, started.nonce), connected.platform);
           return finish({ id_token: idToken, state: started.state, storage_value: started.value });
+        },
+        status: 401,
+        type: 'lti_launch_invalid',
+      },
+      {
+        name: 'a valid launch under a state that names another connection',
+        run: async () => {
+          const started = await login(connected);
+          const idToken = await sign(launchClaims(connected, started.nonce), connected.platform);
+          const state = encodeLaunchState({ nonce: started.nonce, connection: other.connection.id });
+          return finish({ id_token: idToken, state, storage_value: started.value });
         },
         status: 401,
         type: 'lti_launch_invalid',

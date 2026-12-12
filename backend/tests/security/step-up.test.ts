@@ -3,7 +3,7 @@
 import { and, eq } from 'drizzle-orm';
 import { generateStepUpPasskeyChallenge, getStepUp, revokeMySessions, sendStepUpCode, stepUp } from 'sdk';
 import { nanoid } from 'shared/utils/nanoid';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { mailer } from '#/lib/mailer';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
@@ -18,6 +18,7 @@ import {
   createTotpUser,
   expectRefusal,
   insertPasskey,
+  insertTestSession,
   sentEmails,
   sessionRow,
   tokenRowOf,
@@ -114,6 +115,24 @@ describe('step-up', async () => {
     // Positive control: the owner's browser holds the step-up cookie and passes the guard.
     expect((await endOtherDevice(owner)).response.status).toBe(200);
     expect(await sessionRow(otherDevice.id)).toMatchObject({ revocationReason: 'other_session' });
+  });
+
+  it('must not count a platform launch or a demo as a recent sign-in, nor pass the factor tier without a factor', async () => {
+    const user = await createTestUser('launched@security-test.com');
+    const signedInNow = async (authMethod: 'magic' | 'lti' | 'anonymous') => {
+      const { id, cookie } = await insertTestSession(user, { authMethod });
+      return asSession(id, cookie);
+    };
+
+    // A sign-in moments ago stands for a user without a factor (positive control).
+    expect((await stateOf(await signedInNow('magic'))).steppedUp).toBe(true);
+    expect((await stateOf(await signedInNow('lti'))).steppedUp).toBe(false);
+    expect((await stateOf(await signedInNow('anonymous'))).steppedUp).toBe(false);
+
+    // With every factor method off, the factor tier has nothing to set up and never falls back to the sign-in.
+    setTestConfig({ enabledAuthMethods: ['magic'] });
+    onTestFinished(() => setTestConfig({ enabledAuthMethods: ['passkey', 'totp', 'magic'] }));
+    expect(await stateOf(await signedInNow('magic'), 'factor')).toEqual({ steppedUp: false, methods: [] });
   });
 
   it('offers the emailed code to a user without a second factor while other accounts hold factors (positive control)', async () => {

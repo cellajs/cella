@@ -1,10 +1,21 @@
 // review status:unreviewed
 
-import { listTenants } from 'sdk';
-import { afterEach, describe, expect, it } from 'vitest';
+import { listTenants, signInWithTotp } from 'sdk';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { env } from '#/env';
 import { defaultHeaders, overrideConfig } from '../fixtures';
-import { createSystemAdminUser, createTestSession, expectRefusal } from '../helpers';
+import {
+  authCookie,
+  cookieChange,
+  createMfaToken,
+  createSystemAdminUser,
+  createTestSession,
+  createTotpUser,
+  expectRefusal,
+  grantSystemAdmin,
+  totpCode,
+  wrongTotpCode,
+} from '../helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData } from './helpers';
@@ -54,6 +65,24 @@ describe('System-admin rights follow the request address', async () => {
 
     const allowlisted = await readTenants(allowlistedIp);
     expect(allowlisted.response.status).toBe(200);
+  });
+
+  // With the admin's mailbox, a sign-in from any address would otherwise spend the admin's code budget.
+  it("must not check a second-factor code for a system admin's sign-in from another address", async () => {
+    setTestConfig({ enabledAuthMethods: ['passkey', 'totp'] });
+    onTestFinished(() => setTestConfig({ enabledAuthMethods: ['passkey'] }));
+    const admin = await createTotpUser('sysadmin@example.com');
+    await grantSystemAdmin(admin);
+    const mfaCookie = authCookie('mfa-challenge', await createMfaToken(admin));
+    const totpSignIn = (code: string, ip: string) =>
+      call(signInWithTotp, { body: { code }, headers: { ...defaultHeaders, 'x-forwarded-for': ip, Cookie: mfaCookie } });
+
+    // More wrong codes than an hour allows: none is counted.
+    for (let attempt = 0; attempt < 6; attempt++) await expectRefusal(await totpSignIn(wrongTotpCode(), otherIp), 403, 'system_access_forbidden');
+
+    const signedIn = await totpSignIn(totpCode(), allowlistedIp);
+    expect(signedIn.response.status).toBe(204);
+    expect(cookieChange(signedIn.response, 'session')).toBe('set');
   });
 
   // `sysAdminGuard` reads `isSystemAdmin`, which `userGuard` derives from the request address.

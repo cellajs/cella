@@ -25,4 +25,9 @@ export { countingFactorMethods, type StepUpMethod, type StepUpTier, stepUpWindow
 export { readStepUp, requireStepUp, stepUpRequired } from '#/modules/auth/core/step-up/operations/read-step-up';
 export { issueHandoffToken, issueTokens, readHandoffToken, spendHandoffToken } from '#/modules/auth/core/tokens/token-lifecycle';
 export { type LinkTokenKind, tokenLinkUrl, tokenPolicies } from '#/modules/auth/core/tokens/token-policies';
-export { countLiveSystemInvitations, deleteInvitationTokens, findSystemInvitationTokens } from '#/modules/auth/core/tokens/tokens-queries';
+export {
+  countLiveSystemInvitations,
+  deleteInvitationTokens,
+  deleteSystemInvitationTokens,
+  findSystemInvitationTokens,
+} from '#/modules/auth/core/tokens/tokens-queries';

@@ -56,7 +56,10 @@ export const tokensTable = snakeCase.table(
     sessionId: uuid().references(() => sessionsTable.id, { onDelete: 'cascade' }),
     /** For an `mfa-challenge`: the method the sign-in started with, recorded on the resulting mfa session. */
     authMethod: varchar({ enum: authMethodsEnum }),
-    /** For an `mfa-challenge` SSO sign-in: its connection; for an `lti-nonce`: the connection the launch must use. */
+    /**
+     * For an `mfa-challenge` SSO sign-in: its connection; for an `lti-nonce`: the connection the launch must use;
+     * for a `magic` recovery link: the connection whose institution asserted the address.
+     */
     connectionId: uuid().references(() => connectionsTable.id, { onDelete: 'set null' }),
     /** For an `lti-launch` record: the resource link it launches. A removed placement takes its live launches along. */
     ltiResourceLinkId: uuid().references(() => ltiResourceLinksTable.id, { onDelete: 'cascade' }),

@@ -1,7 +1,7 @@
 // review status:unreviewed
 
 import { eq } from 'drizzle-orm';
-import { getSsoEntry, sendMagicLink, sendSsoRecoveryLink, ssoCallback, startSso, startSsoFederation } from 'sdk';
+import { getSsoEntry, openLinkToken, sendMagicLink, sendSsoRecoveryLink, ssoCallback, startSso, startSsoFederation } from 'sdk';
 import { appConfig, hierarchy } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -23,9 +23,11 @@ import {
   cookieChange,
   createTestOrganization,
   createTestUser,
+  emailedLink,
   enableMFAForUser,
   expectRefusal,
   getUserByEmail,
+  grantSystemAdmin,
   insertTestSession,
   insertTestToken,
   linkIdentity,
@@ -284,6 +286,23 @@ describe('SSO sign-in through an institution', async () => {
     expect(landing(signedIn)).not.toBe('/auth/mfa');
     const steppedUpAt = new Date(authTime * 1000).toISOString();
     expect(lastSessionCall()).toEqual(['surfconext', 'regular', { connectionId: connection.id, steppedUpVia: 'sso', steppedUpAt }]);
+  });
+
+  // Whoever controls an institution login would otherwise sign in as a system admin without the admin's own factor.
+  it('challenges a system admin with MFA on for their own factor, whatever MFA the institution asserts', async () => {
+    const { connection } = await seedConnection();
+    const assertedMfa = claimsOf({ acr: 'https://refeds.org/profile/mfa', auth_time: Math.floor(Date.now() / 1000) - 60 });
+
+    await signInThrough(connection.id);
+    const [identity] = await db.select().from(identitiesTable).where(eq(identitiesTable.subject, subject));
+    await enableMFAForUser(identity.userId);
+    await grantSystemAdmin({ id: identity.userId });
+    const sessionsBefore = vi.mocked(setUserSession).mock.calls.length;
+
+    const { response } = await signInThrough(connection.id, assertedMfa);
+
+    expect(new URL(response.headers.get('location') ?? 'http://x').pathname).toBe('/auth/mfa');
+    expect(vi.mocked(setUserSession).mock.calls.length).toBe(sessionsBefore);
   });
 
   it('refuses an account from an institution the connection does not accept, eduID included', async () => {
@@ -548,6 +567,28 @@ describe('SSO sign-in through an institution', async () => {
       // Spent by asking: another link takes another sign-in at the institution.
       await expectRefusal(await recover(), 401, 'sso_recovery_expired');
       expect(await magicTokensOf(user.id)).toHaveLength(1);
+    });
+
+    it('signs up a first sign-in whose address the institution does not prove, only where the connection takes new people in', async () => {
+      const { connection } = await seedConnection({ jitProvisioning: false });
+      const personal = 'sanne@personal.example';
+      const askForLink = async () => {
+        await expectRefusal(await signInThrough(connection.id, claimsOf({ email: personal })), 409, 'sso_email_unproven');
+        expect((await recover()).response.status).toBe(200);
+      };
+
+      // Registration is closed and nothing admits the address: the answer is the same, and no link goes out.
+      await askForLink();
+      expect(await db.select().from(tokensTable).where(eq(tokensTable.email, personal))).toHaveLength(0);
+
+      await db.update(connectionsTable).set({ jitProvisioning: true }).where(eq(connectionsTable.id, connection.id));
+      await askForLink();
+      const { token } = emailedLink('magicLinkUrl', personal);
+      const { response } = await call(openLinkToken, { path: { kind: 'magic', token }, headers: defaultHeaders });
+
+      // The click proves the inbox and creates the account, which returns to connect the institution account.
+      expect(response.headers.get('location')).toBe(`${appConfig.frontendUrl}/account?connect=${connection.id}#authentication`);
+      expect(await getUserByEmail(personal)).toHaveLength(1);
     });
 
     it('keeps the offer while magic links are switched off', async () => {

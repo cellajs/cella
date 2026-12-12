@@ -4,7 +4,10 @@ import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { stepUpGuard, sysAdminGuard, userGuard } from '#/middlewares/guard';
 import { bulkPointsLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
 import {
+  emailIdParamSchema,
   factorRemovedSchema,
+  identitiesRemovedSchema,
+  identityIdParamSchema,
   meAuthSchema,
   recoverableFactorParamSchema,
   sessionsRevokedSchema,
@@ -46,6 +49,28 @@ export const authAccountRoutes = createXRoutes(['auth', 'cella'], {
     request: { body: jsonBody(toggleMfaBodySchema) },
     responses: { 200: json('User', userSchema) },
   }),
+  removeMyIdentity: xRoute({
+    method: 'delete',
+    path: '/identities/{identityId}',
+    xGuard: [userGuard, stepUpGuard],
+    xRateLimiter: [singlePointsLimiter],
+    summary: 'Disconnect a provider or institution account',
+    description:
+      'Disconnects a provider or institution account from the current user: it no longer signs in to the account. Every other session of the user ends, and the user is emailed. An id the user does not hold answers 204 too.',
+    request: { params: identityIdParamSchema },
+    responses: { 204: { description: 'Account disconnected' } },
+  }),
+  removeMyEmail: xRoute({
+    method: 'delete',
+    path: '/emails/{emailId}',
+    xGuard: [userGuard, stepUpGuard],
+    xRateLimiter: [singlePointsLimiter],
+    summary: 'Remove a sign-in address',
+    description:
+      'Removes a proven address besides the primary from the current user: a sign-in link to it no longer reaches the account. Every other session of the user ends, and the user is emailed. The primary address stays, and an id the user does not hold answers 204 too.',
+    request: { params: emailIdParamSchema },
+    responses: { 204: { description: 'Address removed' } },
+  }),
   revokeUserSessions: xRoute({
     method: 'delete',
     path: '/users/{userId}/sessions',
@@ -67,5 +92,16 @@ export const authAccountRoutes = createXRoutes(['auth', 'cella'], {
       'Removes every passkey, or the authenticator app, of the user, for a person who lost them. When MFA is on and a required method is now gone, MFA turns off. The person is emailed about the removal, and about MFA when it turned off. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.',
     request: { params: recoverableFactorParamSchema },
     responses: { 200: json('Factor removed', factorRemovedSchema), ...errors(404) },
+  }),
+  removeUserIdentities: xRoute({
+    method: 'delete',
+    path: '/users/{userId}/identities',
+    xGuard: [userGuard, sysAdminGuard],
+    xRateLimiter: [singlePointsLimiter],
+    summary: "Remove a user's connected accounts",
+    description:
+      'Disconnects every provider and institution account of the user and removes every address besides their primary, for an account someone else got into: either may be theirs. Every session of the user ends as well, and the person is emailed. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.',
+    request: { params: userIdParamSchema },
+    responses: { 200: json('Connected accounts removed', identitiesRemovedSchema), ...errors(404) },
   }),
 });

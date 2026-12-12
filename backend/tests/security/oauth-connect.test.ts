@@ -39,6 +39,17 @@ describe('starting a provider connect', async () => {
     expect(setCookieOf(response, 'oauth-connect').line).toContain('SameSite=Lax');
     expect(await pins()).toEqual([expect.objectContaining({ userId: user.id, createdBy: user.id })]);
   });
+
+  it('pins a connect while provider sign-in is off: an institution account connects through the same pin', async () => {
+    setTestConfig({ enabledAuthMethods: ['passkey', 'sso'] });
+    onTestFinished(() => setTestConfig({ enabledAuthMethods: ['oauth'], enabledOAuthProviders: ['github'] }));
+    const session = await insertTestSession(await createTestUser('connecting@security-test.com'));
+
+    const { response } = await call(startOAuthConnect, { headers: { ...defaultHeaders, Cookie: session.cookie } });
+
+    expect(response.status).toBe(204);
+    expect(await pins()).toHaveLength(1);
+  });
 });
 
 /** Each start of a provider round trip sets the browser's state cookie; another site can trigger starts at will. */

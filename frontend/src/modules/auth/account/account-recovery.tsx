@@ -1,10 +1,15 @@
 // review status:unreviewed
 
-import { KeyRoundIcon, LogOutIcon, SmartphoneIcon } from 'lucide-react';
+import { KeyRoundIcon, LogOutIcon, SmartphoneIcon, UnplugIcon } from 'lucide-react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isAuthMethodEnabled } from 'shared';
-import { type RecoverableFactor, useRemoveUserFactorMutation, useRevokeUserSessionsMutation } from '~/modules/auth/account/query';
+import {
+  type RecoverableFactor,
+  useRemoveUserFactorMutation,
+  useRemoveUserIdentitiesMutation,
+  useRevokeUserSessionsMutation,
+} from '~/modules/auth/account/query';
 import { DeleteForm } from '~/modules/common/delete-form';
 import { dialoger } from '~/modules/common/dialoger/use-dialoger';
 import { useOverlayClose } from '~/modules/common/overlay-close';
@@ -28,6 +33,12 @@ function RemoveFactorConfirm({ userId, factor }: { userId: string; factor: Recov
       pending={isPending}
     />
   );
+}
+
+function RemoveIdentitiesConfirm({ userId }: { userId: string }) {
+  const overlay = useOverlayClose();
+  const { mutate, isPending } = useRemoveUserIdentitiesMutation(userId);
+  return <DeleteForm label="c:remove_identities" onDelete={() => mutate(undefined, { onSuccess: () => overlay?.close() })} pending={isPending} />;
 }
 
 /** Each action asks for a confirmation and a step-up, and emails the user. */
@@ -93,6 +104,20 @@ export function AccountRecovery({ user }: { user: BaseUser }) {
             {t('c:remove_totp')}
           </Button>
         )}
+        <Button
+          variant="secondary"
+          onClick={() =>
+            open(
+              'remove-identities',
+              t('c:remove_identities'),
+              t('c:confirm.remove_identities', values),
+              <RemoveIdentitiesConfirm userId={user.id} />,
+            )
+          }
+        >
+          <UnplugIcon />
+          {t('c:remove_identities')}
+        </Button>
       </div>
     </section>
   );

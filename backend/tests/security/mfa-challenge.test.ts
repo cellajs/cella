@@ -1,7 +1,10 @@
 // review status:unreviewed
 
+import { Hono } from 'hono';
 import { signInWithTotp } from 'sdk';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { Env } from '#/core/context';
+import { setUserSession } from '#/modules/auth/core/sessions/operations/create-session';
 import { defaultHeaders } from '../fixtures';
 import {
   authCookie,
@@ -9,6 +12,7 @@ import {
   createMfaToken,
   createTotpUser,
   expectRefusal,
+  getUserByEmail,
   insertPasskey,
   sessionsOf,
   tokenRowOf,
@@ -45,6 +49,28 @@ describe('Second-factor challenge', async () => {
     expect(cookieChange(replay.response, 'session')).toBeUndefined();
     expect(await sessionsOf(user.id)).toHaveLength(1);
     expect(await tokenRowOf('mfa-challenge', mfaToken)).toBeUndefined();
+  });
+
+  // A sign-in method added later that goes straight to the session, past the challenge, gets none.
+  it('must not start a session for an account with MFA on from a first factor alone', async () => {
+    await createTotpUser('owner@security-test.com');
+    const [user] = await getUserByEmail('owner@security-test.com');
+    const signIn = (start: (ctx: Parameters<typeof setUserSession>[0]) => Promise<void>) =>
+      new Hono<Env>()
+        .onError((err, ctx) => ctx.text(err.message, 500))
+        .get('/', async (ctx) => {
+          await start(ctx);
+          return ctx.body(null, 204);
+        })
+        .request('/', { headers: defaultHeaders });
+
+    const firstFactor = await signIn((ctx) => setUserSession(ctx, user, 'magic', 'regular'));
+    expect([firstFactor.status, await firstFactor.text()]).toEqual([500, 'A magic sign-in alone starts no session for an account with MFA on']);
+    expect(await sessionsOf(user.id)).toHaveLength(0);
+
+    const secondFactor = await signIn((ctx) => setUserSession(ctx, user, 'magic', 'mfa', { steppedUpVia: 'totp' }));
+    expect(secondFactor.status).toBe(204);
+    expect(await sessionsOf(user.id)).toHaveLength(1);
   });
 
   it('keeps the challenge open after a wrong code, and completes it with the right one (positive control)', async () => {

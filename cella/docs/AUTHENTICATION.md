@@ -131,7 +131,7 @@ The auth module keeps what every sign-in relies on apart from the sign-in method
 - `flows/`: the sign-in methods.
 - `account/`: the account page.
 
-To use another authenticator, you replace `flows/` and exchange its proof for a session through `setUserSession`. `core/index.ts` names what the rest of the app may import, and `backend/tests/auth-boundary.test.ts` holds three rules:
+To use another authenticator, you replace the methods in `flows/` and end its sign-in in `finishSignIn`, which asks an account with MFA on for its second factor before a session starts. `core/index.ts` names what the rest of the app may import, and `backend/tests/auth-boundary.test.ts` holds three rules:
 
 - Outside code imports the index only.
 - The core imports no flow but the one read of the factors a user holds.
