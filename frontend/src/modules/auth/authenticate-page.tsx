@@ -11,7 +11,6 @@ import { useDelayedFlag } from '~/hooks/use-delayed-flag';
 import { ApiError, isNetworkError } from '~/lib/api';
 import { type AuthAlternative, AuthAlternatives } from '~/modules/auth/auth-alternatives';
 import { useAuthStore } from '~/modules/auth/auth-store';
-import { useOAuthAlternatives } from '~/modules/auth/oauth-method';
 import { usePasskeySignIn } from '~/modules/auth/passkey-method';
 import { resolvePostAuthRedirect } from '~/modules/auth/post-auth-redirect';
 import { authHealthQueryOptions, redeemedLinkQueryOptions } from '~/modules/auth/query';
@@ -69,7 +68,6 @@ export function AuthenticatePage() {
   const sso = useSsoAlternatives(tokenData?.ssoConnectionId, healthData?.federations);
   // With sign-up closed the email step only signs in, and the other ways in say so.
   const verb = step === 'signIn' || (step === 'checkEmail' && !appConfig.has.selfRegistration) ? 'sign_in' : 'continue';
-  const oauth = useOAuthAlternatives(verb);
 
   // Opened offline, the guard missed the session check: it runs on reconnect, with retries while the network settles.
   useEffect(() => {
@@ -142,7 +140,7 @@ export function AuthenticatePage() {
 
       {isSigningIn && (
         <>
-          <AuthAlternatives verb={verb} items={[...passkeyWays, ...ssoWays, ...oauth]} />
+          <AuthAlternatives verb={verb} items={[...passkeyWays, ...ssoWays]} />
           {inviteOtherAccount && (
             <Button variant="glass" className="self-center" onClick={() => setInviteOtherAccount(false)}>
               <ArrowLeftIcon />

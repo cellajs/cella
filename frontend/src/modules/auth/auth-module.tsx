@@ -13,7 +13,7 @@ defineFrontendModule({
   maintainer: 'cella',
   packages: ['frontend', 'backend'],
   description:
-    'Authentication UI supporting multiple sign-in methods, including OAuth and passkeys, with the sessions and sign-in methods of the account page.',
+    'Authentication UI supporting multiple sign-in methods, including magic links, passkeys and institution sign-in, with the sessions and sign-in methods of the account page.',
   tools: [
     { slot: 'account.settings', id: 'sessions', label: 'c:sessions', order: 20, render: () => <AccountSessionsCard /> },
     ...(appConfig.enabledAuthMethods.length

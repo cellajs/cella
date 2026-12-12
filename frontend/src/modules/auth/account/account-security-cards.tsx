@@ -12,7 +12,6 @@ import { PasskeysList } from '~/modules/auth/account/passkeys-list';
 import { meAuthQueryOptions, type SignInPath, useRemoveSignInPathMutation } from '~/modules/auth/account/query';
 import { SessionsList } from '~/modules/auth/account/sessions-list';
 import { Totp } from '~/modules/auth/account/totp';
-import { enabledOAuthProviders, OAuthProviderIcon } from '~/modules/auth/oauth-method';
 import { ssoEntryQueryOptions } from '~/modules/auth/query';
 import { ssoStartUrl } from '~/modules/auth/sso-method';
 import { withStepUp } from '~/modules/auth/step-up';
@@ -62,12 +61,12 @@ function RemoveSignInPath({ path, label }: { path: SignInPath; label: string }) 
 interface IdentityTileProps {
   icon: ReactNode;
   title: string;
-  identity: Omit<MeAuth['oauthIdentities'][number], 'provider'>;
+  identity: NonNullable<MeAuth['institutions'][number]['identity']>;
   /** The federation an institution's identity came through. */
   via?: string;
 }
 
-/** Names an OAuth or institution identity by the email its issuer asserted last. */
+/** Names an institution identity by the email its federation asserted last. */
 function IdentityTile({ icon, title, identity, via }: IdentityTileProps) {
   const { t } = useTranslation();
 
@@ -103,21 +102,19 @@ export function AccountAuthenticationCard() {
   const institutions = offered ? [...authData.institutions, offered] : authData.institutions;
   const toConnect = [listed, offered].find((institution) => institution && !institution.identity);
 
-  // Provider or connection id; kept in state for the spinner to outlast the mutation until the browser leaves.
+  // Kept in state for the spinner to outlast the mutation until the browser leaves.
   const [connecting, setConnecting] = useState<string | null>(null);
 
   // The backend pins the next sign-in's callback to this account: that sign-in links the identity.
   const { mutate: startConnect } = useMutation({
-    mutationFn: (_target: { id: string; url: string }) => withStepUp(() => startOAuthConnect()),
-    onMutate: ({ id }) => setConnecting(id),
-    onSuccess: (_data, { url }) => window.location.assign(url),
+    mutationFn: (_connectionId: string) => withStepUp(() => startOAuthConnect()),
+    onMutate: (connectionId) => setConnecting(connectionId),
+    onSuccess: (_data, connectionId) =>
+      window.location.assign(ssoStartUrl({ connectionId }, { kind: 'connect', redirectPath: window.location.pathname + window.location.hash })),
     onError: () => setConnecting(null),
   });
 
-  const connectTo = (id: string, signInUrl: (search: { kind: 'connect'; redirectPath: string }) => string) => {
-    if (!onlineManager.isOnline()) return toastOffline();
-    startConnect({ id, url: signInUrl({ kind: 'connect', redirectPath: window.location.pathname + window.location.hash }) });
-  };
+  const connectTo = (connectionId: string) => (onlineManager.isOnline() ? startConnect(connectionId) : toastOffline());
 
   return (
     <ToolCard label="c:authentication" description={t('c:authentication.text')}>
@@ -144,36 +141,6 @@ export function AccountAuthenticationCard() {
               <h3 className="group-label">{t('c:totp')}</h3>
             </HelpText>
             <Totp />
-          </>
-        )}
-
-        {isAuthMethodEnabled('oauth') && (
-          <>
-            <HelpText content={t('c:oauth.text')} className="mb-3">
-              <h3 className="group-label">{t('c:oauth')}</h3>
-            </HelpText>
-            <div className="mb-8 flex flex-col gap-2">
-              {enabledOAuthProviders.map(({ id, name }) => {
-                // Every identity of a provider shows: a second one may be someone else's.
-                const identities = authData.oauthIdentities.filter(({ provider }) => provider === id);
-                return identities.length ? (
-                  identities.map((identity) => (
-                    <IdentityTile key={identity.id} icon={<OAuthProviderIcon id={id} />} title={name} identity={identity} />
-                  ))
-                ) : (
-                  <Button
-                    key={id}
-                    variant="secondary"
-                    className="sm:self-start"
-                    loading={connecting === id}
-                    onClick={() => connectTo(id, (search) => `${appConfig.apiAuthUrl}/${id}?${new URLSearchParams(search)}`)}
-                  >
-                    <OAuthProviderIcon id={id} />
-                    {t('c:add_provider_account', { provider: name })}
-                  </Button>
-                );
-              })}
-            </div>
           </>
         )}
 
@@ -205,7 +172,7 @@ export function AccountAuthenticationCard() {
                     variant={connectionId === toConnect?.connectionId ? 'default' : 'secondary'}
                     className="max-w-full sm:self-start"
                     loading={connecting === connectionId}
-                    onClick={() => connectTo(connectionId, (search) => ssoStartUrl({ connectionId }, search))}
+                    onClick={() => connectTo(connectionId)}
                   >
                     <BuildingIcon />
                     <span className="truncate">{t('c:connect_institution', { institution: name })}</span>
