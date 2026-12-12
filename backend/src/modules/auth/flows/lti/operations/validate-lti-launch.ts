@@ -97,6 +97,8 @@ const launchRules: LaunchRule[] = [
     rule: 'issued_at',
     holds: ({ claims, nowSeconds }) => typeof claims.iat === 'number' && Math.abs(nowSeconds - claims.iat) <= issuedAtWindowSeconds,
   },
+  // The launch page framed itself for the connection the state names: only that connection's launch finishes.
+  { rule: 'state', holds: ({ state, connection }) => state.connection === connection.id },
   // The nonce is the login's one-use token: spent here with the value the frame kept, so a replay finds nothing.
   {
     rule: 'nonce',
