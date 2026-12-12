@@ -53,15 +53,14 @@ export async function getMyAuthOp(ctx: UserContext) {
   // Tenants whose sign-in policy refuses the session are not in `memberships`; an SSO identity lists their institution.
   const tenantIds = [...new Set(ctx.var.memberships.map(({ tenantId }) => tenantId))];
   const connectionIds = ssoIdentities.flatMap(({ connectionId }) => connectionId ?? []);
-  const identityAt = (connectionId: string) => {
-    const identity = ssoIdentities.find((sso) => sso.connectionId === connectionId);
-    if (!identity) return null;
-    return { id: identity.id, email: identity.email, createdAt: identity.createdAt, lastUsedAt: identity.lastSignInAt };
-  };
+  const identitiesAt = (connectionId: string) =>
+    ssoIdentities
+      .filter((sso) => sso.connectionId === connectionId)
+      .map(({ id, email, createdAt, lastSignInAt }) => ({ id, email, createdAt, lastUsedAt: lastSignInAt }));
   const connections = isAuthMethodEnabled('sso') ? await findInstitutionConnections(ctx, { tenantIds, connectionIds }) : [];
   const institutions = connections.flatMap(({ id, name, federation }) =>
     isFederationKey(federation) && isFederationConfigured(federation)
-      ? [{ connectionId: id, name, federation: { key: federation, name: appConfig.federations[federation].name }, identity: identityAt(id) }]
+      ? [{ connectionId: id, name, federation: { key: federation, name: appConfig.federations[federation].name }, identities: identitiesAt(id) }]
       : [],
   );
 

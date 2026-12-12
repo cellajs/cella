@@ -260,14 +260,14 @@ export type MeAuth = {
       name: string;
     };
     /**
-     * The identity the account holds through this connection; null when not connected
+     * Every identity the account holds through this connection; empty when not connected
      */
-    identity: {
+    identities: Array<{
       id: string;
       email: string | null;
       createdAt: string;
       lastUsedAt: string | null;
-    } | null;
+    }>;
   }>;
   /**
    * Proven addresses besides the primary; a sign-in link to any of them signs in to the account.

@@ -350,18 +350,21 @@ describe('what the sign-in surfaces read', async () => {
     expect((data as { ssoConnectionId?: string }).ssoConnectionId).toBe(connection.id);
   });
 
-  it("lists the institutions of the user's organizations on the account page, connected or not", async () => {
+  it("lists the institutions of the user's organizations on the account page, with every identity the account holds there", async () => {
     const { organization, connection } = await seed();
     const user = await createOrganizationAdminUser(`member-${suffix()}@hu.nl`, organization.id, memberRole, organization.tenantId);
     const headers = { ...defaultHeaders, Cookie: await createTestSession(user) };
 
     const before = await call(getMyAuth, { headers });
     expect((before.data as { institutions: unknown[] }).institutions).toEqual([
-      { connectionId: connection.id, name: 'Hogeschool Utrecht', federation: { key: 'surfconext', name: 'SURFconext' }, identity: null },
+      { connectionId: connection.id, name: 'Hogeschool Utrecht', federation: { key: 'surfconext', name: 'SURFconext' }, identities: [] },
     ]);
 
-    await linkIdentity(user, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
+    // A second account at the same institution is listed too: one somebody else connected stays visible to the holder.
+    const own = await linkIdentity(user, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
+    const second = await linkIdentity(user, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
     const after = await call(getMyAuth, { headers });
-    expect((after.data as { institutions: { identity: unknown }[] }).institutions[0].identity).not.toBeNull();
+    const [institution] = (after.data as { institutions: { identities: { id: string }[] }[] }).institutions;
+    expect(institution.identities.map(({ id }) => id).sort()).toEqual([own.id, second.id].sort());
   });
 });

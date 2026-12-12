@@ -12,7 +12,7 @@
       {
         "key": "x-enabled-by",
         "id": "xEnabledBy",
-        "description": "Config switch the endpoint belongs to: a service, a feature flag, a product, a sign-in method or an OAuth provider; refused before the guards while it is off",
+        "description": "Config switch the endpoint belongs to: a service, a feature flag, a product or a sign-in method; refused before the guards while it is off",
         "required": false,
         "kind": "metadata"
       },
@@ -2098,48 +2098,44 @@
                   },
                   "required": ["key", "name"]
                 },
-                "identity": {
-                  "anyOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "email": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "createdAt": {
-                          "type": "string"
-                        },
-                        "lastUsedAt": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        }
+                "identities": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
                       },
-                      "required": ["id", "email", "createdAt", "lastUsedAt"]
+                      "email": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "createdAt": {
+                        "type": "string"
+                      },
+                      "lastUsedAt": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
                     },
-                    {
-                      "type": "null"
-                    }
-                  ],
-                  "description": "The identity the account holds through this connection; null when not connected"
+                    "required": ["id", "email", "createdAt", "lastUsedAt"]
+                  },
+                  "description": "Every identity the account holds through this connection; empty when not connected"
                 }
               },
-              "required": ["connectionId", "name", "federation", "identity"]
+              "required": ["connectionId", "name", "federation", "identities"]
             }
           },
           "secondaryEmails": {

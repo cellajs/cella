@@ -61,7 +61,7 @@ function RemoveSignInPath({ path, label }: { path: SignInPath; label: string }) 
 interface IdentityTileProps {
   icon: ReactNode;
   title: string;
-  identity: NonNullable<MeAuth['institutions'][number]['identity']>;
+  identity: MeAuth['institutions'][number]['identities'][number];
   /** The federation an institution's identity came through. */
   via?: string;
 }
@@ -98,9 +98,9 @@ export function AccountAuthenticationCard() {
   const { connect } = useSearch({ from: '/_app/account' });
   const listed = authData.institutions.find((institution) => institution.connectionId === connect);
   const { data: entry } = useQuery({ ...ssoEntryQueryOptions(connect), enabled: !!connect && !listed });
-  const offered = entry?.status === 'active' ? { connectionId: entry.id, name: entry.institution.name, identity: null } : undefined;
+  const offered = entry?.status === 'active' ? { connectionId: entry.id, name: entry.institution.name, identities: [] } : undefined;
   const institutions = offered ? [...authData.institutions, offered] : authData.institutions;
-  const toConnect = [listed, offered].find((institution) => institution && !institution.identity);
+  const toConnect = [listed, offered].find((institution) => institution?.identities.length === 0);
 
   // Kept in state for the spinner to outlast the mutation until the browser leaves.
   const [connecting, setConnecting] = useState<string | null>(null);
@@ -157,15 +157,17 @@ export function AccountAuthenticationCard() {
             )}
             <div className="mb-8 flex flex-col gap-2">
               {institutions.map((institution) => {
-                const { connectionId, name, identity } = institution;
-                return identity ? (
-                  <IdentityTile
-                    key={connectionId}
-                    icon={<BuildingIcon />}
-                    title={name}
-                    identity={identity}
-                    via={'federation' in institution ? institution.federation.name : undefined}
-                  />
+                const { connectionId, name, identities } = institution;
+                return identities.length > 0 ? (
+                  identities.map((identity) => (
+                    <IdentityTile
+                      key={identity.id}
+                      icon={<BuildingIcon />}
+                      title={name}
+                      identity={identity}
+                      via={'federation' in institution ? institution.federation.name : undefined}
+                    />
+                  ))
                 ) : (
                   <Button
                     key={connectionId}

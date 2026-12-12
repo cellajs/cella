@@ -23,7 +23,7 @@ const institutionAccountSchema = z.object({
   connectionId: z.string(),
   name: z.string(),
   federation: federationRefSchema,
-  identity: z.union([z.object(identityShape), z.null()]).describe('The identity the account holds through this connection; null when not connected'),
+  identities: z.array(z.object(identityShape)).describe('Every identity the account holds through this connection; empty when not connected'),
 });
 
 export const meAuthSchema = z
