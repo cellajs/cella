@@ -1,4 +1,5 @@
-/* review status:unreviewed */
+/* review:flipvanhaaren status:reviewed (2026-12-12, 7b079dff) */
+
 /* tailwind.app.css imports this file and is the stylesheet main.tsx loads. */
 @import "tailwindcss";
 /* Written by `pnpm cella brand` from brand/; tailwind.app.css comes later and overrides it. */
@@ -53,25 +54,17 @@
   --container-nav-sheet: 20rem;
   /* At least 16px at the 19px mobile root: iOS zooms into a focused field below 16px. */
   --text-md: 0.889rem;
-  --text-2xs: 0.6rem;
 
   /* --radius is set in the token blocks below; ported shadcn classes also read --radius-md. */
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
 
-  /* Base UI publishes the panel heights as --accordion-panel-height and --collapsible-panel-height. */
-  --animate-accordion-down: accordion-down 0.2s ease-out;
-  --animate-accordion-up: accordion-up 0.2s ease-out;
-  --animate-collapsible-down: collapsible-down 0.2s ease-out;
-  --animate-collapsible-up: collapsible-up 0.2s ease-out;
   --animate-status-pulse: status-pulse 1.6s ease-out infinite;
   --animate-progress-indeterminate: progress-indeterminate 1.6s ease-in-out infinite;
   --animate-ring-cut: ring-cut 240ms ease-out;
-  --animate-dot-landed: dot-landed 1.2s ease-out 2;
   /* A curtain over the page while navigation scrolls or restores its position. */
   --animate-page-enter-curtain: page-enter-curtain 220ms ease-out both;
-  --animate-skeleton: skeleton-in 300ms ease-out, skeleton-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 300ms infinite;
 
   @keyframes page-enter-curtain {
     0%,
@@ -88,48 +81,6 @@
       stroke-dasharray: var(--ring-segment) 0;
     }
   }
-  @keyframes dot-landed {
-    from {
-      opacity: 0.45;
-      transform: scale(1);
-    }
-    to {
-      opacity: 0;
-      transform: scale(3.4);
-    }
-  }
-  @keyframes accordion-down {
-    from {
-      height: 0;
-    }
-    to {
-      height: var(--accordion-panel-height);
-    }
-  }
-  @keyframes accordion-up {
-    from {
-      height: var(--accordion-panel-height);
-    }
-    to {
-      height: 0;
-    }
-  }
-  @keyframes collapsible-down {
-    from {
-      height: 0;
-    }
-    to {
-      height: var(--collapsible-panel-height);
-    }
-  }
-  @keyframes collapsible-up {
-    from {
-      height: var(--collapsible-panel-height);
-    }
-    to {
-      height: 0;
-    }
-  }
   /* A third of the track's width, from fully before its start to fully past its end */
   @keyframes progress-indeterminate {
     from {
@@ -137,16 +88,6 @@
     }
     to {
       transform: translateX(300%);
-    }
-  }
-  @keyframes skeleton-in {
-    from {
-      opacity: 0;
-    }
-  }
-  @keyframes skeleton-pulse {
-    50% {
-      opacity: 0.5;
     }
   }
   @keyframes status-pulse {
@@ -159,7 +100,7 @@
   }
 }
 
-/* Every transition and keyframe takes Tailwind's three eases or these two ([Motion](../../README.md#ui-styling)).
+/* Every transition and keyframe takes Tailwind's three eases or these two.
    Static: plain CSS files read them with `var()`, which the emit tracking does not see. */
 @theme static {
   /* A sheet, drawer or toast travelling: fast off its edge, long settle (Vaul's curve). */
@@ -173,23 +114,17 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-input-hover: var(--input-hover);
-  --color-edge-overlay: var(--edge-overlay);
-  /* Glass's edges mix the foreground of the element they sit on until increased contrast sets the token. */
+  /* Glass mixes the colors of the element it sits on until an app's scope or increased contrast sets the token. */
   --color-glass-edge: var(--glass-edge, color-mix(in oklab, var(--foreground) 15%, transparent));
-  --color-glass-edge-hover: var(--glass-edge-hover, color-mix(in oklab, var(--foreground) 30%, transparent));
   --color-glass: var(--glass, color-mix(in oklab, var(--background) 45%, transparent));
   --color-ring: var(--ring);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-foreground-soft: var(--foreground-soft);
-  --color-panel-edge: var(--panel-edge);
-  --color-faint-foreground: var(--faint-foreground);
   --color-success: var(--success);
-  --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
-  --color-warning-foreground: var(--warning-foreground);
   --color-info: var(--info);
-  --color-info-foreground: var(--info-foreground);
+  --color-intent-foreground: var(--intent-foreground);
   --color-code-key: var(--code-key);
   --color-code-type: var(--code-type);
   --color-code-number: var(--code-number);
@@ -197,39 +132,24 @@
   /* For special buttons and a dot or count of what waits; each mode's primary unless brand/ sets it. */
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
-  /* The mark of the current item; each mode's primary until an app's stylesheet sets `--indicator`. */
-  --color-indicator: var(--indicator);
-  /* The ink `currentColor` takes in the logo's drawings. */
-  --color-logo-ink: var(--logo-ink);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
   --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-hover: var(--hover);
-  --color-background-hover: var(--background-hover);
-  --color-muted-hover: var(--muted-hover);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
   --color-overlay: var(--overlay);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
+  /* shadcn's names for a role that holds a base token's value: a ported class keeps working.
+     Secondary is a lower-emphasis filled action such as Cancel; accent the highlighted option of a menu,
+     select or search and the current item of a nav list. */
+  --color-secondary: var(--muted);
+  --color-accent: var(--muted);
+  --color-popover: var(--background);
+  --color-secondary-foreground: var(--foreground);
+  --color-accent-foreground: var(--foreground);
+  --color-popover-foreground: var(--foreground);
+  --color-card-foreground: var(--foreground);
   --shadow-floating: 0 0 0 4px color-mix(in oklab, var(--foreground) var(--edge-floating), transparent);
 }
 
@@ -297,42 +217,10 @@
   background-color: color-mix(in srgb, var(--intent-color) 10%, var(--background));
 }
 
-@utility soft-gradient {
-  background-image: linear-gradient(
-    to bottom left,
-    color-mix(in srgb, var(--intent-color) 6%, var(--background)),
-    color-mix(in srgb, var(--intent-color) 17%, var(--background))
-  );
-}
-
 /* The `:root &` bump outranks a sibling one-class text utility such as Card's `text-card-foreground`. */
 @utility soft-text {
   :root & {
     color: var(--intent-color);
-  }
-}
-
-/* For interactive elements on a soft surface, where plain soft-bg blends into the surface's own tint. */
-@utility soft-bg-strong {
-  background-color: color-mix(in srgb, var(--intent-color) 18%, var(--background));
-}
-@utility soft-bg-stronger {
-  background-color: color-mix(in srgb, var(--intent-color) 26%, var(--background));
-}
-@utility soft-text-strong {
-  :root & {
-    color: color-mix(in oklch, var(--intent-color), black 10%);
-  }
-  .dark & {
-    color: color-mix(in oklch, var(--intent-color), white 10%);
-  }
-}
-@utility soft-text-stronger {
-  :root & {
-    color: color-mix(in oklch, var(--intent-color), black 20%);
-  }
-  .dark & {
-    color: color-mix(in oklch, var(--intent-color), white 20%);
   }
 }
 
@@ -345,38 +233,9 @@
   border-color: var(--intent-color);
 }
 
-/* A button's frame at rest; its hover steps up to soft-border-strong. */
-@utility soft-border-medium {
-  border-color: color-mix(in srgb, var(--intent-color) 40%, var(--background));
-}
-
-/* A dense list seldom needs an avatar's color: at rest the fallback is grey and a photo grayscale.
-   An app applies this utility under a variant that lifts it on hover and focus,
-   with a `pointer-coarse:` twin that leaves out :hover, which a tap leaves on. */
-@utility resting-avatar {
-  & [data-slot="avatar-fallback"] {
-    background-color: var(--avatar-rest);
-  }
-  & [data-slot="avatar-fallback"] > [aria-hidden] {
-    color: var(--avatar-rest-foreground);
-  }
-  & [data-slot="avatar-image"] {
-    filter: grayscale(1);
-  }
-}
-
 /* Heads content (a column, group or key), never a field label; a one-property utility beside it wins. */
 @utility group-label {
   @apply font-medium text-muted-foreground text-sm;
-}
-
-/* For a field whose container already draws the frame, e.g. a filter bar. */
-@utility edgeless {
-  --input: transparent;
-
-  @variant more-contrast {
-    --input: var(--edge-raised);
-  }
 }
 
 /* Ported from shadcn's tailwind.css: Base UI sets `data-orientation`, never shadcn's `data-horizontal`. */
@@ -404,9 +263,6 @@
 
 /* The body carries these classes while the selection action bar, the on-screen keyboard or a text editor is up. */
 @custom-variant chrome-hidden (&:is(.selection-active *, .keyboard-open *, .text-editing *));
-
-/* Pinned UI stops pinning while a touch device edits text (text-editing-observer.ts). */
-@custom-variant text-editing (&:is(.text-editing *));
 
 /* A checkbox or radio, or its label, under the pointer: Base UI renders no input a hovered label could reach.
    Never a label itself: a choice card is one, and its sibling cards would light up. */
@@ -486,10 +342,6 @@
   text-decoration-color: color-mix(in oklch, currentColor var(--link-decoration), transparent);
 }
 
-@utility link-decoration-strong {
-  text-decoration-color: color-mix(in oklch, currentColor var(--link-decoration-strong), transparent);
-}
-
 /* A link revealed by a named group's hover spells out this utility's parts: a utility takes no group name. */
 @utility link-reveal {
   @apply link-decoration;
@@ -501,27 +353,23 @@
   }
 
   &:active {
-    @apply link-decoration-strong;
+    text-decoration-color: currentColor;
   }
 }
 
-/* Always underlined in running text; focus takes the hover tier, the only focus cue where the focus ring is off. */
+/* Always underlined in running text; focus takes the hover strength, the only focus cue where the focus ring is off. */
 @utility link-inline {
   @apply link-decoration;
   text-decoration-line: underline;
 
   &:focus-visible {
-    @apply link-decoration-strong;
+    text-decoration-color: currentColor;
   }
 
   @media (hover: hover) {
     &:hover {
-      @apply link-decoration-strong;
+      text-decoration-color: currentColor;
     }
-  }
-
-  &:active {
-    text-decoration-color: currentColor;
   }
 }
 
@@ -558,35 +406,13 @@
 
   /* A rendered body's mention, which opens the user's sheet (useMentionLinks). */
   [data-mention-id][role="link"] {
-    @apply cursor-pointer hover:bg-muted-hover;
+    @apply cursor-pointer hover:bg-muted/80;
   }
 }
 
 /* Draws the focus-effect ring inside the element, for rows in a clipping container. */
 @utility focus-inset {
   @apply focus-visible:ring-inset focus-visible:ring-offset-0;
-}
-
-/* Draws the focus-effect ring as a pill inside the element, clear of the rounded corners of a clipping group. */
-@utility focus-inner {
-  @apply relative focus-visible:ring-0 focus-visible:ring-offset-0 forced-colors:focus-visible:-outline-offset-4;
-
-  @variant focus-ring {
-    &:focus-visible::after {
-      content: "";
-      position: absolute;
-      inset: 0.25rem;
-      border-radius: var(--radius-lg);
-      box-shadow: 0 0 0 2px var(--ring);
-    }
-  }
-}
-
-/* Focus over a gradient: an outline leaves a real gap where the ring's offset would paint an opaque band. */
-@utility focus-gap {
-  & .focus-effect:not(.focus-inner):focus-visible {
-    @apply focus-ring:outline-solid focus-ring:outline-2 focus-ring:outline-offset-2 outline-ring ring-0 ring-offset-0;
-  }
 }
 
 /* Fades content in as it mounts; `duration-*` lengthens it, and the fade stays under reduced motion. */
@@ -597,21 +423,6 @@
 
   @starting-style {
     opacity: 0;
-  }
-}
-
-@utility page-enter {
-  transition-property: opacity, translate;
-  transition-duration: 200ms;
-  transition-timing-function: var(--ease-out);
-
-  @starting-style {
-    opacity: 0;
-    translate: 0 0.25rem;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    transition-property: opacity;
   }
 }
 
@@ -642,42 +453,6 @@
       translate: var(--popup-shift);
       scale: 0.95;
     }
-  }
-}
-
-/* A collapsed board strip's counts and fills: half strength at rest keeps a row of strips quiet. */
-@utility strip-fade {
-  @apply opacity-50 transition-opacity group-hover/strip:opacity-100 group-focus-visible/strip:opacity-100;
-}
-
-/* `useStuck` sets `data-stuck` while content scrolls beneath the sticky bar. */
-@utility stuck-edge {
-  &::after {
-    content: "";
-    position: absolute;
-    inset-inline: 0;
-    bottom: 0;
-    height: 1px;
-    background-color: var(--border);
-    pointer-events: none;
-    opacity: 0;
-    transition-property: opacity;
-    transition-duration: var(--tw-duration, var(--default-transition-duration));
-    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
-  }
-
-  &[data-stuck]::after {
-    opacity: 1;
-  }
-}
-
-/* Once one control of the set is busy, the others fade and stop taking the pointer.
-   A keyboard still reaches them: a control whose second action would do harm also takes `disabled`. */
-@utility choice-set {
-  &:has([aria-busy="true"]) :is([data-slot="button"], [data-slot="input"]):not([aria-busy="true"], :disabled, .link-inline) {
-    opacity: 0.5;
-    pointer-events: none;
-    transition: opacity 150ms linear 150ms;
   }
 }
 
@@ -762,85 +537,46 @@
   /* Theme tokens */
   :root {
     --background: oklch(1 0 0);
-    /* Text takes one of four steps by role. Content: titles, values, cell text, field labels, active items. */
+    /* Text takes one of three steps by role. Content: titles, values, cell text, field labels, active items. */
     --foreground: oklch(0.2067 0.01 285.49);
     /* Reading: running text, prose body and resting cards. */
     --foreground-soft: oklch(0.37 0.013 285.8);
-    /* Support: group labels, column headers, keys, descriptions, metadata. */
+    /* Support: group labels, column headers, keys, descriptions, metadata, placeholders, empty states, counts. */
     --muted-foreground: oklch(0.4571 0.0112 285.63);
-    /* Hint: placeholders, empty states, counts, separators, the required star. */
-    --faint-foreground: oklch(0.52 0.014 285.8);
-    /* Text on a neutral surface is content text; the *-foreground names stay for shadcn ports. */
     --card: oklch(0.987 0.0013 285.76);
-    --card-foreground: var(--foreground);
-    --popover: oklch(1 0 0);
-    --popover-foreground: var(--foreground);
-    /* High-emphasis actions and on-states: solid buttons, checked controls, links, selection. */
+    /* High-emphasis actions and on-states: solid buttons, checked controls, links, selection, the current item's mark. */
     --primary: oklch(0.2061 0.006 285.56);
     --primary-foreground: oklch(0.9627 0 0);
-    --indicator: var(--primary);
-    /* Lower-emphasis filled actions, such as Cancel. */
-    --secondary: oklch(0.9575 0.0044 285.76);
-    --secondary-foreground: var(--foreground);
     /* Subtle surfaces, and the open fill of what a person presses (ghost, outline, toggle). */
     --muted: oklch(0.9575 0.0044 285.76);
-    /* The one hover fill, a foreground tint: the same step on any surface or fill.
-       An opaque fill takes its -hover mix, in sRGB to match a tint's blend; secondary and accent use --muted-hover. */
+    /* The one hover fill, a foreground tint: the same step on any surface or fill. */
     --hover: color-mix(in oklab, var(--foreground) 5%, transparent);
-    --background-hover: color-mix(in srgb, var(--background), var(--foreground) 5%);
-    --muted-hover: color-mix(in srgb, var(--muted), var(--foreground) 5%);
-    /* The highlighted option of a menu, select or search, and the current item of a nav list. */
-    --accent: oklch(0.9575 0.0044 285.76);
-    --accent-foreground: var(--foreground);
     --destructive: oklch(0.5137 0.2082 29.23);
-    --destructive-foreground: oklch(0.9851 0 0);
     --border: oklch(0.92 0.004 285.75);
     /* --input edges what a person acts on, fields and outline buttons alike; --border frames or divides content. */
     --input: oklch(0.83 0.005 285.75);
-    /* The frame of a board panel, a step over --border so a panel holds its shape beside its neighbours. */
-    --panel-edge: oklch(0.88 0.005 285.75);
-    /* An avatar at rest (resting-avatar). */
-    --avatar-rest: oklch(0.92 0.004 286.32);
-    --avatar-rest-foreground: oklch(0.442 0.017 285.786);
-    /* The edge tokens' value under increased contrast; a class never reads it, only the tokens do. */
+    /* The edge tokens' value under increased contrast; a class reads it only under `more-contrast:`. */
     --edge-raised: oklch(0.64 0.005 285.75);
     /* A checkbox's, radio's or choice card's edge under the pointer. */
     --input-hover: var(--edge-raised);
-    /* An edge drawn over media: translucent to shade a colored cover in its own hue and still show on a white one. */
-    --edge-overlay: oklch(0 0 0 / 0.1);
     /* Share of the foreground in shadow-floating, the flat ring around a surface floating over the page. */
     --edge-floating: 12%;
-    /* Link underline strength as a share of the text color, read by link-decoration and link-inline. */
+    /* Link underline strength at rest as a share of the text color; hover, focus and press take the full color. */
     --link-decoration: 30%;
-    --link-decoration-strong: 65%;
     --ring: oklch(0.2067 0.01 285.49);
     --radius: 0.5rem;
     --success: oklch(0.49 0.167 142.5);
-    --success-foreground: oklch(0.9851 0 0);
     --warning: oklch(0.5 0.125 70);
-    --warning-foreground: oklch(0.9851 0 0);
     --info: oklch(0.5 0.16 255);
-    --info-foreground: oklch(0.9851 0 0);
-    /* Syntax colors of code and the JSON viewer (code-theme.ts); the rest of their text takes the four text steps. */
+    /* Text on a solid destructive, success, warning or info fill. */
+    --intent-foreground: oklch(0.9851 0 0);
+    /* Syntax colors of code and the JSON viewer (code-theme.ts); the rest of their text takes the three text steps. */
     --code-key: oklch(0.508 0.118 165.612);
     --code-type: oklch(0.558 0.288 302.321);
     --code-number: oklch(0.555 0.163 48.998);
     --code-boolean: oklch(0.514 0.222 16.935);
     /* The scrim behind every dialog, sheet and drawer, never blurred: the page stays readable under it. */
     --overlay: oklch(0 0 0 / 0.5);
-    /* Chart series: shadcn's neutral ramp on cella's zinc hue (zinc-300/500/600/700/800), shared by both modes. */
-    --chart-1: oklch(0.871 0.006 286.286);
-    --chart-2: oklch(0.552 0.016 285.938);
-    --chart-3: oklch(0.442 0.017 285.786);
-    --chart-4: oklch(0.37 0.013 285.805);
-    --chart-5: oklch(0.274 0.006 286.033);
-
-    --sidebar: oklch(0.9575 0.0044 285.76);
-    --sidebar-foreground: var(--foreground);
-    --sidebar-accent: oklch(0.97 0.003 285.76);
-    --sidebar-accent-foreground: var(--foreground);
-    --sidebar-border: oklch(0.922 0.004 285.75);
-    --sidebar-ring: var(--ring);
   }
 
   /* A token that reads another repeats here: it resolves where declared, and a nested .dark scope needs its own. */
@@ -849,53 +585,27 @@
     --foreground: oklch(0.9627 0 0);
     --foreground-soft: oklch(0.871 0.006 286.3);
     --muted-foreground: oklch(0.72 0.0128 285.86);
-    /* 4.5:1 on --muted, --secondary and --accent too, where a highlighted row puts a hint. */
-    --faint-foreground: oklch(0.68 0.0128 285.86);
     --card: oklch(0.232 0.0095 285.56);
-    --card-foreground: var(--foreground);
-    --popover: oklch(0.1963 0.0092 285.53);
-    --popover-foreground: var(--foreground);
     --primary: oklch(0.9851 0 0);
     --primary-foreground: oklch(0.3138 0.0102 285.63);
-    --indicator: var(--primary);
-    --secondary: oklch(0.3138 0.0102 285.63);
-    --secondary-foreground: var(--foreground);
     --muted: oklch(0.3138 0.0102 285.63);
     --hover: color-mix(in oklab, var(--foreground) 5%, transparent);
-    --background-hover: color-mix(in srgb, var(--background), var(--foreground) 5%);
-    --muted-hover: color-mix(in srgb, var(--muted), var(--foreground) 5%);
-    --accent: oklch(0.3138 0.0102 285.63);
-    --accent-foreground: var(--foreground);
     --destructive: oklch(0.72 0.17 29.23);
-    --destructive-foreground: oklch(0.1963 0.0092 285.53);
     --border: oklch(0.27 0.011 285.63);
     --input: oklch(0.36 0.011 285.63);
-    --panel-edge: oklch(0.32 0.011 285.63);
-    --avatar-rest: oklch(0.37 0.013 285.805);
-    --avatar-rest-foreground: oklch(0.871 0.006 286.286);
     --edge-raised: oklch(0.54 0.011 285.63);
     --input-hover: var(--edge-raised);
-    --edge-overlay: oklch(1 0 0 / 0.06);
     --ring: oklch(0.86 0.0096 285.72);
     --success: oklch(0.72 0.2 142.5);
-    --success-foreground: oklch(0.1963 0.0092 285.53);
     --warning: oklch(0.75 0.16 70);
-    --warning-foreground: oklch(0.1963 0.0092 285.53);
     --info: oklch(0.72 0.14 250);
-    --info-foreground: oklch(0.1963 0.0092 285.53);
+    --intent-foreground: oklch(0.1963 0.0092 285.53);
     --code-key: oklch(0.765 0.177 163.223);
     --code-type: oklch(0.714 0.203 305.504);
     --code-number: oklch(0.828 0.189 84.429);
     --code-boolean: oklch(0.712 0.194 13.428);
     /* Black over a near-black page separates less: the dark scrim dims further. */
     --overlay: oklch(0 0 0 / 0.7);
-
-    --sidebar: oklch(0.3138 0.0102 285.63);
-    --sidebar-foreground: var(--foreground);
-    --sidebar-accent: oklch(0.269 0.0098 285.6);
-    --sidebar-accent-foreground: var(--foreground);
-    --sidebar-border: oklch(0.269 0.0098 285.6);
-    --sidebar-ring: var(--ring);
   }
 
   /* Increased contrast (WCAG 1.4.11) raises every edge at once: raised fields alone read as a different family.
@@ -907,16 +617,9 @@
       --input: var(--edge-raised);
       --input-hover: var(--foreground);
       --glass-edge: var(--edge-raised);
-      --glass-edge-hover: var(--foreground);
-      --sidebar-border: var(--edge-raised);
-      --edge-overlay: var(--edge-raised);
       --edge-floating: 30%;
       --foreground-soft: var(--foreground);
-      --panel-edge: var(--edge-raised);
-      --avatar-rest-foreground: var(--foreground);
-      --faint-foreground: var(--muted-foreground);
       --link-decoration: 65%;
-      --link-decoration-strong: 100%;
     }
   }
 }

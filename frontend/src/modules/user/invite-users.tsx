@@ -80,7 +80,7 @@ function InviteTitle({ mode, onBack }: InviteTitleProps) {
       <AnimatePresence>
         {mode && (
           <motion.span className="flex items-center gap-2" {...fadeMotion}>
-            <ChevronRightIcon className="text-faint-foreground" />
+            <ChevronRightIcon className="text-muted-foreground" />
             <UnsavedBadge title={t(inviteModes[mode].crumb)} />
           </motion.span>
         )}

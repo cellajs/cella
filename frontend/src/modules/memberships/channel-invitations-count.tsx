@@ -62,7 +62,7 @@ export function ChannelInvitationsCount({ channel }: { channel: EnrichedChannel 
 
   return (
     <>
-      <span aria-hidden className="text-faint-foreground">
+      <span aria-hidden className="text-muted-foreground">
         ·
       </span>
       <Button

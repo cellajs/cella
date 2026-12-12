@@ -1,57 +1,46 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 12d866e6)
 
-/** Widens boolean and number leaves: the default config's `satisfies` keeps literals a mode file could not override. */
-export type WidenScalars<T> = T extends boolean
-  ? boolean
-  : T extends number
-    ? number
-    : T extends (...args: never[]) => unknown
-      ? T
-      : T extends object
-        ? { [K in keyof T]: WidenScalars<T[K]> }
-        : T;
+/** Widens the `true` and `false` the default config's `satisfies` keeps, for a mode file to override. */
+export type WidenBooleans<T> = T extends boolean ? boolean : T extends object ? { [K in keyof T]: WidenBooleans<T[K]> } : T;
 
-/** What a mode file may override: any part of the default config, scalars widened. */
+/** What a mode file may override. */
 export type DeepPartial<T> = T extends object
   ? {
       [P in keyof T]?: DeepPartial<T[P]>;
     }
-  : WidenScalars<T>;
+  : WidenBooleans<T>;
 
 export type ConfigMode = 'development' | 'tunnel' | 'staging' | 'production' | 'test';
 export type BaseAuthMethods = 'passkey' | 'oauth' | 'totp' | 'magic' | 'sso' | 'lti';
 
-/**
- * Public metadata of an identity federation for the `sso` method.
- * Its key in `federations` is the session's sign-in method, the identities provider slug and the env prefix `SSO_<KEY>_`.
- */
+/** An `sso` identity federation; its key is the sign-in method, provider slug and env prefix `SSO_<KEY>_`. */
 export interface FederationConfig {
   /** Shown on sign-in buttons and in session lists. */
   name: string;
-  /** Relative URL in the frontend's public folder of the logo the federation publishes, used unaltered. */
+  /** Path of the federation's own logo in the frontend's public folder, shown unaltered. */
   logoUrl?: string;
   /** OIDC issuer; endpoints come from its discovery document. */
   issuer: string;
-  /** SAML metadata feed listing the federation's institutions (entity ids, names, logos, domains). */
+  /** SAML metadata feed of the federation's institutions. */
   idpMetadataUrl?: string;
-  /** Test issuer and metadata feed, used in every mode but production. */
+  /** Used in every mode but production. */
   sandbox?: { issuer: string; idpMetadataUrl?: string };
   scopes: readonly string[];
   clientAuthMethod: 'client_secret_basic' | 'client_secret_post';
-  /** The claim that names the institution; a connection accepts a list of its values. */
+  /** Claim naming the institution; a connection accepts a list of its values. */
   tenantClaim: string;
-  /** Claims kept as a snapshot on the identity row; nothing in the template reads them for authorization. */
+  /** Claims copied to the identity row, never read for authorization. */
   snapshotClaims: readonly string[];
-  /** True when institutions run their domains' mailboxes: a sign-in proves an address on its connection's domains. */
+  /** Institutions run their domains' mailboxes: a sign-in proves an address on its connection's domains. */
   addressAuthority: boolean;
-  /** `acr` values that assert MFA and start a sign-in stepped up; absent or empty, no sign-in counts as a factor. */
+  /** `acr` values that assert MFA, which start a sign-in stepped up; none when unset. */
   mfaAcr?: readonly string[];
 }
-/** The OAuth providers the template signs in with; `enabledOAuthProviders` picks among them. */
+/** OAuth providers the template supports; `enabledOAuthProviders` picks from them. */
 export const oauthProviders = ['github', 'google', 'microsoft'] as const;
 export type BaseOAuthProviders = (typeof oauthProviders)[number];
 
-/** Only host and region are required; app-config derives the rest from the slug. */
+/** app-config derives the optional fields from the slug. */
 export interface S3ConfigInput {
   region: string;
   host: string;
@@ -70,48 +59,48 @@ export interface PageSizesConfig {
 
 export interface FeaturesConfig {
   pwa: boolean;
-  /** Web Push delivery for notifications; sending also needs VAPID_* backend env vars. */
+  /** Web Push notifications; sending also needs the `VAPID_*` env values. */
   push: boolean;
-  /** Comment and reply emails: shows the preference in the account settings and emails those who turn it on. */
+  /** Comment and reply emails, for users who turn them on in their account settings. */
   commentEmails: boolean;
   selfRegistration: boolean;
   waitlist: boolean;
   uploads: boolean;
   chatSupport: boolean;
-  /** Visitors can take a demo (`createDemo`): a throwaway account with a `demo` tenant and a `demo` session. */
+  /** Visitors may take a throwaway demo account (`createDemo`) in a `demo` tenant. */
   demos: boolean;
-  /** Organization admins install LTI tools, which register by Dynamic Registration; needs `services.oauth`. */
+  /** Organization admins install LTI tools by Dynamic Registration; needs `services.oauth`. */
   ltiPlatform: boolean;
-  /** Anyone may read the counts of users and channels (`getPublicCounts`). */
+  /** Anyone may read the user and channel counts (`getPublicCounts`). */
   publicCounts: boolean;
-  /** A user's profile sheet; off, people show by name and avatar alone and `getUser` answers 404. */
+  /** User profile sheets; off, people show by name and avatar and `getUser` answers 404. */
   userProfiles: boolean;
-  /** A member's pasted URL becomes a card; off, `resolveLinkCard` and `importLinkImage` answer 404. */
+  /** Pasted URLs become cards; off, `resolveLinkCard` and `importLinkImage` answer 404. */
   linkCards: boolean;
 }
 
-/** `live` serves customers, `test` serves staff and automated runs, `demo` is a visitor's throwaway. */
+/** `live` for customers, `test` for staff and automated runs, `demo` for a visitor's throwaway. */
 export const tenantKindValues = ['live', 'test', 'demo'] as const;
 export type TenantKind = (typeof tenantKindValues)[number];
 
-/** A tenant cap: how many it allows, `0` none, or `unlimited`. */
+/** A tenant cap; `0` allows none. */
 export type RestrictionCap = number | 'unlimited';
 
 type QuotaKeyOf<T extends ConfigStringArrays> = (T['entityTypes'][number] & string) | 'serviceAccount' | 'apiKey' | 'ltiConnection';
 
-/** What a tenant kind takes part in; `Q` names the keys a quota can take. */
+/** What a tenant kind takes part in; `Q` is the quota keys. */
 export interface TenantKindConfig<Q extends string = string> {
-  /** Shown in the admin lists of tenants and organizations when the request names no kind. */
+  /** Shown in admin tenant and organization lists that name no kind. */
   listed: boolean;
-  /** Whether its channels, members and active days count; a member counts with one membership in a counted kind. */
+  /** Its channels, members and active days count; a member counts by one membership in a counted kind. */
   counted: boolean;
   /** May invite, which emails third parties. */
   invitations: boolean;
-  /** May share with the public: a share link to a product row, a link preview of its content. */
+  /** May share publicly: share links to product rows and their link previews. */
   publicSharing: boolean;
-  /** The operator hears of a tenant of this kind being created or removed. */
+  /** The operator hears of its tenants' creation and removal. */
   operatorEmails: boolean;
-  /** Laid over `defaultRestrictions` when a tenant of this kind is created. */
+  /** Laid over `defaultRestrictions` at a tenant's creation. */
   restrictions?: {
     quotas?: Partial<Record<Q, RestrictionCap>>;
     rateLimits?: Partial<{ apiPointsPerHour: RestrictionCap; invitationEmailsPerDay: RestrictionCap }>;
@@ -120,26 +109,39 @@ export interface TenantKindConfig<Q extends string = string> {
 
 /** A visitor's demo (`has.demos`). */
 export interface DemoConfig {
-  /** Demos created a day across every visitor; past it `createDemo` answers 503. */
+  /** Demos a day across all visitors; past it `createDemo` answers 503. */
   perDay: number;
 }
 
-/** A service of the app: whether it runs, and its port for app number 0, which `devAppIndex` moves. */
+/** The template's services; any other `services` entry is an app's own (`AppBackendServiceConfig`). */
+export const templateServices = ['frontend', 'backend', 'cdc', 'yjs', 'mcp', 'oauth', 'jobs'] as const;
+
+/** The template's services the origin serves under a path. */
+type RoutedTemplateService = 'backend' | 'yjs' | 'mcp' | 'oauth';
+
+/** A service; `port` is app number 0's, which `devAppIndex` offsets. */
 export interface AppServiceConfig {
   enabled: boolean;
   port: number;
-  /** A second listener only the private network reaches: on the API, CDC and the Yjs relay dial it. */
+  /** A listener only the private network reaches; CDC and the Yjs relay dial the API's. */
   internalPort?: number;
+  /** Its path under the origin, the same in every mode; unset when it serves only a health check. */
+  path?: `/${string}`;
 }
 
-/** A service of the backend's bundle that the app runs (`appBackendServices`). */
-export interface AppBackendService {
-  /** The path it serves under the origin; absent when it serves only its health check. */
-  path?: `/${string}`;
-  /** The service-bound secrets it reads (`serviceSecrets` in backend/src/env-service-secrets.ts). */
-  reads?: readonly string[];
-  /** Set for a `createBaseApp` listener, whose middleware opens each request's one server span. */
+/** An app's own service, a backend module's `service` run when `SERVICE` names it; a mode file sets `enabled` alone. */
+export interface AppBackendServiceConfig extends AppServiceConfig {
+  /** Service-bound secrets it reads; `Uppercase` keeps each name literal for env-service-secrets.ts. */
+  reads?: readonly Uppercase<string>[];
+  /** A `createBaseApp` listener, whose middleware opens each request's server span. */
   tracedRequests?: true;
+}
+
+/** Template services take only the base fields, a routed one with its `path`. */
+export interface ServicesConfig
+  extends Record<Exclude<(typeof templateServices)[number], RoutedTemplateService>, AppServiceConfig>,
+    Record<RoutedTemplateService, AppServiceConfig & { path: `/${string}` }> {
+  [name: string]: AppBackendServiceConfig;
 }
 
 export interface TotpConfig {
@@ -148,26 +150,27 @@ export interface TotpConfig {
   digits: number;
 }
 
-export interface UppyRestrictionsConfig {
+/** Type lists take Uppy `allowedFileTypes` entries and narrow only the picker: signed params enforce size and count. */
+export interface UploadsConfig {
+  /** In bytes, per file. */
   maxFileSize: number;
-  maxNumberOfFiles: number;
-  allowedFileTypes: string[];
-  maxTotalFileSize: number;
-  minFileSize: number | null;
-  minNumberOfFiles: number | null;
-  requiredMetaFields: string[];
+  maxFilesPerUpload: number;
+  /** Avatars, channel images and the editor's image block. */
+  imageTypes: string[];
+  /** Attachments and the editor's file block. */
+  attachmentTypes: string[];
 }
 
-/** Which attachments a device keeps in IndexedDB for offline use, and how it downloads and uploads them. */
+/** Attachments a device keeps in IndexedDB for offline use, and their transfers. */
 export interface LocalBlobStorageConfig {
   enabled: boolean;
-  /** Bytes of the largest file a device keeps for offline use; a larger one keeps only its previews. */
+  /** In bytes; a larger file keeps only its previews. */
   maxFileSize: number;
-  /** Bytes downloaded files may take on one device, across organizations: the largest offline files tier's budget. */
+  /** In bytes, per device across organizations: the largest offline tier's budget. */
   maxTotalSize: number;
-  /** Content-type patterns (`image/*`) a kept file must match, empty for any; previews are kept whatever the type. */
+  /** Content-type patterns (`image/*`) a kept file matches, empty for any; previews are always kept. */
   allowedContentTypes: string[];
-  /** Content-type patterns whose file no device keeps offline; their previews are kept. */
+  /** Content-type patterns never kept offline, previews aside. */
   excludedContentTypes: string[];
   downloadConcurrency: number;
   downloadRetryAttempts: number;
@@ -175,71 +178,64 @@ export interface LocalBlobStorageConfig {
   uploadRetryDelays: readonly number[];
 }
 
-/** Periods in days. A tenant cannot change them: they bound what the operator keeps for every organization. */
+/** Periods in days, the same for every tenant; the rule that applies a period names what it counts from. */
 export interface RetentionConfig {
   /** Activity history, notifications and seen marks. */
   activityDays: number;
-  /** A deleted row with its files and document; a device may be away this long, less 30 days, before starting over. */
-  deletedItemsDays: number;
   /**
-   * An owned embedded row no live host names, from creation: an upload waits this long for its host, and a removed one
-   * counts toward the quota as long. At least 1.
+   * A deleted product row with its files and document, and a deleted tenant, which a system admin can restore until then.
+   * More than 30: a device away longer, less 30 days, starts over.
    */
-  unreferencedItemsDays: number;
-  /** A deleted tenant, from the deletion; a system admin can restore it until then. */
-  deletedTenantDays: number;
-  /** A demo tenant, from its creation; it goes with everything in it and the account that took it. */
+  deletedDays: number;
+  /**
+   * A row made ahead of its use that nothing used, from its creation: an owned embedded row no live host names, which
+   * counts toward the quota meanwhile, and an account an LTI member import made, until its holder signs in. At least 1.
+   */
+  unusedDays: number;
+  /** A demo tenant, with its contents and account, from its creation. */
   demoTenantDays: number;
-  sessionDaysAfterExpiry: number;
-  tokenDaysAfterExpiry: number;
-  deviceDaysSinceSignIn: number;
-  /** An API key, from its revocation or else its expiry; a key that never ends stays. */
-  apiKeyDaysAfterEnd: number;
-  oidcPayloadDaysAfterUse: number;
-  /** Requests of every kind: contact messages, waitlist entries and info requests. */
+  /** Sessions, single-use tokens, API keys and OAuth server records, from their end or use; an API key that never ends stays. */
+  signInRecordDays: number;
+  /** Known devices, from their last sign-in, and push subscriptions, from when they were last seen. */
+  deviceDays: number;
+  /** Contact messages, waitlist entries and info requests. */
   requestDays: number;
   /** A pending invitation, from the last of creation, release and resend; a held one goes with its draft channel. */
   invitationDays: number;
-  /** A declined invitation, from the decline: until the sweep removes it, no invite emails its address. */
+  /** A declined invitation; until then no invite emails its address. */
   declinedInvitationHoldDays: number;
-  rateLimitDaysAfterWindow: number;
-  pushSubscriptionDaysUnseen: number;
-  /** An LTI connection still waiting for its platform's registration answer, from its creation. */
-  pendingLtiConnectionDays: number;
-  /** An LTI-imported account with no membership and its connection gone, from creation; one that signed in stays. */
-  unlaunchedLtiAccountDays: number;
-  /** An export and its zips, from when it is ready to download. */
+  /** An export and its zips, from when it is ready. */
   bundleDaysAfterReady: number;
-  /** An export still building or failed, from its last change, or from its creation when it has none. */
-  unfinishedBundleDays: number;
-  /** Copies outside the live data, from when each is made; infra enforces the period. Backups serve disasters only. */
+  /** Work that never finished: an LTI connection its registration left pending, an export still building or failed. */
+  unfinishedDays: number;
+  /** Backups, from when each is made, enforced by infra; they serve disasters only. */
   backupDays: number;
 }
 
-/** Nav bar widths live in tailwind.css: `--container-sidebar`, `-sidebar-collapsed` and `-nav-sheet`. */
+/** Nav bar widths are `--container-*` variables in tailwind.css. */
 export interface ThemeNavigationConfig {
-  /** Labels beside the nav bar's icons, on the wide bar. */
+  /** Labels beside the wide nav bar's icons. */
   sidebarTextLabels: boolean;
 }
 
-/** Email colors, each `#rrggbb`: email clients read neither CSS variables nor oklch. */
+/** Email colors as `#rrggbb`: email clients read neither CSS variables nor oklch. */
 export interface ThemeEmailConfig {
   /** Behind the panel, and the tile baked into the email logo. */
   page: string;
   panel: string;
   text: string;
-  /** Fine print: the footer, request details and a closing note. */
+  /** Fine print, such as the footer. */
   muted: string;
   link: string;
   button: string;
-  /** The button's 2px border: its shape where a client darkens the panel and leaves a dark fill alone. */
+  /** The button's 2px border, which keeps its shape visible where a client darkens the panel. */
   buttonEdge: string;
   buttonLabel: string;
   /** The panel's edge and its divider. */
   border: string;
 }
 
-/** A web app manifest icon, one of the files `pnpm cella brand` writes. */
+/** A web app manifest icon `pnpm cella brand` writes. */
 export interface ManifestIcon {
   src: string;
   /** `<width>x<height>` in pixels. */
@@ -248,18 +244,18 @@ export interface ManifestIcon {
   purpose?: 'any' | 'maskable' | 'monochrome';
 }
 
-/** Written by `pnpm cella brand`; the config builder fills `theme.colors`, `theme.email` and `asciiArt` from it. */
+/** `pnpm cella brand` output, which the config builder reads into the theme and `asciiArt`. */
 export interface BrandOutput {
-  /** The logo's ink per mode, which `--logo-ink` carries in CSS. */
+  /** The logo's ink per mode (`--logo-ink`). */
   logoInk: { light: string; dark: string };
-  /** The tile behind the app icons, and the manifest's background color. */
+  /** Behind the app icons, and the manifest's background color. */
   appIconGround: string;
-  /** The space between mark and name, as a share of the mark's height. */
+  /** Mark-to-name space, as a share of the mark's height. */
   lockupGap: number;
   mail: ThemeEmailConfig;
-  /** The colors a user picks from for `--brand`, by name; empty offers none. */
+  /** `--brand` colors a user picks from, by name. */
   themes: Readonly<Record<string, string>>;
-  /** Boot banner in the browser console and the API log, one string per line; empty prints none. */
+  /** Boot banner of the browser console and API log, one string per line. */
   asciiArt: readonly string[];
   manifestIcons: readonly ManifestIcon[];
 }
@@ -268,7 +264,7 @@ export interface ThemeConfig {
   navigation: ThemeNavigationConfig;
   strokeWidth: number;
   screenSizes: Record<string, string>;
-  /** A channel's or user's page header: a `cover` band or one `line` with the page's controls; unset, `cover`. */
+  /** Channel and user page headers: a `cover` band or a `line` of controls; `cover` when unset. */
   pageHeader?: 'cover' | 'line';
 }
 
@@ -276,23 +272,23 @@ export interface CompanyAddress {
   streetAddress: string;
   postalCode: string;
   city: string;
-  /** The country's ISO 3166-1 alpha-2 code (AEP-143 region code), shown as its name in the reader's language. */
+  /** ISO 3166-1 alpha-2 country code (AEP-143), shown by name in the reader's language. */
   regionCode: string;
   /** Link behind "Get directions" and the address on the contact page. */
   directionsUrl?: string;
-  /** Where the contact map puts the company; without it the map stays hidden. */
+  /** Company pin on the contact map; unset, no map. */
   coordinates?: { lat: number; lng: number };
 }
 
-/** The organization behind the app, named on its legal pages, contact page, footer and emails. */
+/** Organization behind the app. */
 export interface CompanyConfig {
-  /** The legal name, which the terms, the privacy policy and `{{company}}` in translations use. */
+  /** Legal name, `{{company}}` in translations. */
   name: string;
-  /** Shown on the contact page, and where requests and tenant removals are reported. */
+  /** Shown on the contact page; receives requests and tenant removal reports. */
   email: string;
   phone?: string;
   address?: CompanyAddress;
-  /** One line as the legal pages print it, such as "Chamber of Commerce (KvK): 578 25 920". */
+  /** One line, such as "Chamber of Commerce (KvK): 578 25 920". */
   registration?: string;
   vatNumber?: string;
   scheduleCallUrl?: string;
@@ -301,43 +297,36 @@ export interface CompanyConfig {
   chatUrl?: string;
 }
 
-/**
- * A product embedded as an id array in a host; with `lifecycle: 'owned'`, retention deletes unreferenced rows.
- * The default `shared` only strips references to dead rows.
- */
+/** A product embedded as an id array in a host. */
 export interface ProductEmbedding<P extends string = string> {
   readonly embeddedProductType: P;
   readonly hostProductType: P;
   /** The host's id array; for one reference, a `<hostColumn>Id` that retention reads and the reference strip skips. */
   readonly hostColumn: string;
+  /** `owned`: retention deletes unreferenced rows; the default `shared` only strips dead ids from hosts. */
   readonly lifecycle?: 'shared' | 'owned';
 }
 
 /**
- * A product row bound to a host row in `column`: whoever reads the host reads it, and no list of its own type shows it.
+ * A product row bound to a host row: whoever reads the host reads it, and lists of its type leave it out.
  * @see cella/docs/PERMISSIONS.md
  */
 export interface ProductBinding<P extends string = string> {
   readonly boundProductType: P;
   readonly hostProductType: P;
-  /** The bound type's host column: null on an unbound row, set at create or once by a draft before its publish. */
+  /** Its host column: null when unbound, set at create or once by a draft before publishing. */
   readonly column: string;
 }
 
-/**
- * Lists type `C` with type `S` under each item; a nested type's own section lists its memberships under no parent.
- * A membership in an `S` row that names its `C` row requires one in that row.
- */
+/** A menu section of `entityType` rows, each with its `nestedType` rows. A membership under a parent row requires one in that row. */
 export interface MenuStructureItem<C extends string = string, S extends string = C> {
   entityType: C;
   nestedType: S | null;
-  /** The `S` membership field naming the `C` row it lists under, for a per-member filing; the `C` id column by default. */
+  /** The membership field naming the parent row; the `entityType` id column by default. */
   parentIdField?: string;
-  /** `false`: nobody hides a membership of `entityType`, for a channel that only groups others. On by default. */
-  hideable?: boolean;
 }
 
-/** All readonly string-array config properties, grouped as one generic parameter so literal types survive. */
+/** The string-array config properties, one generic parameter that keeps their literal types. */
 export interface ConfigStringArrays {
   entityTypes: readonly string[];
   channelEntityTypes: readonly string[];
@@ -355,31 +344,31 @@ const singletonSlots = ['account.settings', 'account.preferences', 'home.section
 
 export type SingletonSlot = (typeof singletonSlots)[number];
 
-/** A channel's own slots; the only ones a channel row can store an arrangement for. */
+/** A channel's slots, the only ones its row stores an arrangement for. */
 export type ChannelSlotOf<C extends string> = `${C}.settings` | `${C}.tabs`;
 
 /** Every slot of an app whose channel types are `C`. */
 export type SlotOf<C extends string> = ChannelSlotOf<C> | SingletonSlot;
 
-/** A slot's arrangement by placement id; a misspelled or renamed id is skipped and leaves its placement in view. */
+/** By placement id; an unknown id is skipped, leaving its placement in view. */
 export interface SlotArrangement {
-  /** Shown first, in this sequence; the other placements follow in their declared `order`. */
+  /** Shown first, in this order; the rest follow their declared `order`. */
   readonly order?: readonly string[];
   /** Left off the slot, `locked` ones included. */
   readonly hidden?: readonly string[];
 }
 
-/** How the app navigates; `C` is the app's channel types. */
+/** How the app navigates; `C` is its channel types. */
 export interface NavigationConfig<C extends string = string> {
-  /** `false`: the menu stays open beside the page on desktop, and a floating button opens it on phones. */
+  /** `false`: the menu stays open on desktop and a floating button opens it on phones. */
   navBar: boolean;
-  /** `all`: all sections in one menu; `perOrganization`: one organization at a time, by nav button or menu switcher. */
+  /** One menu of all sections, or one organization's at a time. */
   menu: 'all' | 'perOrganization';
-  /** Channel types whose page tabs show in the menu, under the channel, in place of the page header's tab bar. */
+  /** Channel types whose page tabs move from the page header into the menu. */
   pageTabs: Partial<Record<C, 'menu'>>;
   /**
-   * The nav bar's buttons in order; unset, every `base` item of `nav-items.tsx` except home, then its `footer` items.
-   * An item left out with no hotkey in `app-nav.tsx` has no way in.
+   * Nav bar buttons in order; unset, the `base` items of `nav-items.tsx` but home, then its `footer` items.
+   * An item left out without a hotkey in `app-nav.tsx` is unreachable.
    */
   items?: readonly ('home' | 'organizations' | 'menu' | 'search' | 'notifications' | 'account')[];
 }
@@ -392,13 +381,13 @@ export interface ShareTargetConfig {
 
 /** The deployment's Matrix bot and the room it posts system messages into. */
 export interface MatrixConfig {
-  /** The homeserver's client-server base URL, such as `https://matrix-client.matrix.org`. */
+  /** Client-server API base URL, such as `https://matrix-client.matrix.org`. */
   homeserverUrl: string;
   /** The room id (`!…:server`) of an unencrypted room the bot is invited to. */
   systemRoomId: string;
 }
 
-/** The config an app must satisfy; its generic keeps arrays as literal tuples for Drizzle v1's strict enums. */
+/** The config an app must satisfy; `T` keeps arrays literal for Drizzle's strict enums. */
 export interface RequiredConfig<T extends ConfigStringArrays = ConfigStringArrays> {
   entityTypes: T['entityTypes'];
   channelEntityTypes: T['channelEntityTypes'];
@@ -408,23 +397,23 @@ export interface RequiredConfig<T extends ConfigStringArrays = ConfigStringArray
   entityActions: T['entityActions'];
   resourceTypes: T['resourceTypes'];
   productEmbeddings: readonly ProductEmbedding<T['productEntityTypes'][number] & string>[];
-  /** Product types whose rows can be part of one host row, at most one binding per bound type; none when absent. */
-  productBindings?: readonly ProductBinding<T['productEntityTypes'][number] & string>[];
+  /** At most one binding per bound type. */
+  productBindings: readonly ProductBinding<T['productEntityTypes'][number] & string>[];
   menuStructure: readonly MenuStructureItem<T['channelEntityTypes'][number] & string>[];
   navigation: NavigationConfig<T['channelEntityTypes'][number] & string>;
   arrangements: Partial<Record<SlotOf<T['channelEntityTypes'][number] & string>, SlotArrangement>>;
   attachmentUploadTargets: readonly (T['channelEntityTypes'][number] & string)[];
   memberCountProductTypes: readonly (T['productEntityTypes'][number] & string)[];
-  /** Product types the app does not offer: a route that names one in `xEnabledBy` answers 404. */
+  /** Product types the app leaves out: routes naming one in `xEnabledBy` answer 404. */
   switchedOffProductTypes: readonly (T['productEntityTypes'][number] & string)[];
-  /** Product types numbered per home channel, each with the lowercase letter its share links carry: `/{code}/a7`. */
+  /** Product types numbered per home channel, with their share link letter: `/{code}/a7`. */
   numberedProducts: { readonly [K in T['productEntityTypes'][number] & string]?: string };
   defaultRestrictions: {
-    /** Hard caps per tenant on entity types, machine actors and their keys, and LTI connections. */
+    /** Hard caps per tenant. */
     quotas: Record<QuotaKeyOf<T>, RestrictionCap>;
-    /** Points count per actor, emails per tenant, resends too; an `unlimited` points cap means the global ceiling. */
+    /** Points per actor, emails per tenant (resends too); `unlimited` points means the global ceiling. */
     rateLimits: { apiPointsPerHour: RestrictionCap; invitationEmailsPerDay: RestrictionCap };
-    /** Whether members may consent to an unregistered OAuth client that names a Client ID Metadata Document. */
+    /** Members may consent to an unregistered OAuth client by its Client ID Metadata Document. */
     allowUnregisteredClients: boolean;
   };
   selfServiceTenantsPerUser: number;
@@ -446,16 +435,16 @@ export interface RequiredConfig<T extends ConfigStringArrays = ConfigStringArray
   description: string;
   keywords: string;
 
-  /** The app's one origin, scheme and host; every service URL is a path under it (`servicePaths`). */
+  /** Scheme and host; every service URL is a path under it (`servicePaths`). */
   origin: string;
   devAppIndex: number;
-  services: Record<string, AppServiceConfig>;
+  services: ServicesConfig;
   singleVM: boolean;
   trustedProxyHops: number;
   aboutUrl: string;
   statusUrl: string;
   productionUrl: string;
-  /** The app's public GitHub repository; the docs link a repository path under its `/blob/main/`. */
+  /** Public GitHub repository; docs link files under its `/blob/main/`. */
   repositoryUrl?: string;
   defaultRedirectPath: string;
 
@@ -472,7 +461,7 @@ export interface RequiredConfig<T extends ConfigStringArrays = ConfigStringArray
   enabledAuthMethods: readonly BaseAuthMethods[];
   enabledOAuthProviders: readonly BaseOAuthProviders[];
   ltiFrameAncestors: string[];
-  /** Set, an LTI platform is asked for each person's email beside their name; unset, for the name alone. */
+  /** Asks LTI platforms for each person's email beside their name. */
   ltiAsksEmail?: true;
   federations: Record<string, FederationConfig>;
   totp: TotpConfig;
@@ -488,29 +477,29 @@ export interface RequiredConfig<T extends ConfigStringArrays = ConfigStringArray
   apiDescription: string;
 
   pageSizes: PageSizesConfig;
-  /** The largest request body the API reads, in bytes, whatever its content type. */
+  /** In bytes, the largest request body the API reads. */
   maxBodySize: number;
 
   s3: S3ConfigInput;
-  /** Origin of the media asset CDN; the public bucket's CDN URL unless an app sets one. */
+  /** Media asset CDN origin; the public bucket's CDN URL by default. */
   mediaAssetOrigin: string;
-  uppy: { defaultRestrictions: UppyRestrictionsConfig };
+  uploads: UploadsConfig;
   localBlobStorage: LocalBlobStorageConfig;
 
   gleapToken: string;
   mapStyleUrls: { light: string; dark: string };
   /** MapLibre zoom of the contact map: 3 shows Europe, 14 a few streets. */
   mapZoom: number;
-  /** Where the app reports, each address empty for none. */
+  /** Report addresses, empty for none. */
   monitoring: {
     /**
-     * The browser's Sentry envelope DSN; `VITE_MONITORING_DSN` overrides it in development and tunnel.
-     * In a local mode a DSN on `localhost` without a port takes the app's origin.
+     * The browser's Sentry DSN. A local page reports to it only with `VITE_MONITORING=true`,
+     * and a portless `localhost` DSN takes the app's origin there.
      */
     dsn: string;
     /**
-     * The OTLP/HTTP base URL every service exports its traces, metrics and logs to, while `OTEL_EXPORTER_OTLP_HEADERS`
-     * holds its key; a machine's `OTEL_EXPORTER_OTLP_ENDPOINT` overrides it.
+     * OTLP/HTTP base URL of every service's telemetry, keyed by `OTEL_EXPORTER_OTLP_HEADERS`.
+     * A machine's `OTEL_EXPORTER_OTLP_ENDPOINT` overrides it.
      */
     otlpEndpoint: string;
   };
@@ -522,24 +511,18 @@ export interface RequiredConfig<T extends ConfigStringArrays = ConfigStringArray
   placeholderColors: readonly string[];
 
   defaultLanguageCode: string;
-  /** ISO 3166-1 alpha-2 codes a country field suggests after the one the device's timezone points to. */
+  /** ISO 3166-1 alpha-2 codes a country field suggests after the device timezone's. */
   commonRegionCodes: readonly string[];
   listDatePrecision: 'day' | 'minute';
 
   company: CompanyConfig;
 
-  /** Defaults of `user.userFlags`, a bag the user sets key by key; it gates no entitlement. */
+  /** Defaults of `user.userFlags`, which the user sets; they gate no entitlement. */
   defaultUserFlags: Record<string, boolean>;
 
-  /**
-   * Defaults of `organizationFlags`, which anyone who may update the organization sets: never gate an entitlement on
-   * them. An entitlement belongs in the tenant's `restrictions`, which only system admins write.
-   */
+  /** Defaults of `organizationFlags`, which organization editors set: an entitlement goes in tenant `restrictions`. */
   defaultOrganizationFlags: Record<string, boolean>;
 
-  /**
-   * Defaults layered under each organization's `setupConfig`; the template ships `{}` for an app to widen.
-   * Anyone who may update the organization sets it: it gates no entitlement.
-   */
+  /** Defaults under each organization's `setupConfig`, which organization editors set; it gates no entitlement. */
   defaultSetupConfig: Record<string, unknown>;
 }

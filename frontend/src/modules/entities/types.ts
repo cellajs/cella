@@ -3,13 +3,11 @@
 import type { ChannelBase, UserMinimalBase } from 'sdk';
 import type { ChannelEntityType, EntityRole, ProductEntityType } from 'shared';
 
-/** Ancestor channel slugs, populated by cache enrichment. */
-export type AncestorSlugs = Partial<Record<ChannelEntityType, string>>;
-
 export type ChannelEnrichment = {
   /** Present on channels below the organization. */
   organizationId?: string;
-  ancestorSlugs?: AncestorSlugs;
+  /** Written by cache enrichment on channels below the organization, once a list holds the organization. */
+  organizationSlug?: string;
 };
 
 /** API base + frontend cache enrichment. Use `ChannelBase` from `sdk` for base fields only. */

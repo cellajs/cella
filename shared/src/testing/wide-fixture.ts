@@ -23,18 +23,13 @@ export const wideRoles = createRoleRegistry(['admin', 'member', 'guest'] as cons
 /** Elevated roles per channel (subtree-wide product grants); `wideHierarchy` declares none. */
 export type WideElevated = { organization?: readonly ('admin' | 'member')[]; workspace?: readonly WideRole[]; project?: readonly WideRole[] };
 
-/** Sibling channels, deep products and guest roles; a project member also gets an organization membership. */
+/** Sibling channels, deep products and guest roles; a membership below the organization brings along a `member` one. */
 export const makeWideHierarchy = (elevated: WideElevated = {}) =>
   createEntityHierarchy(wideRoles)
     .user()
-    .organization({ roles: ['admin', 'member'], elevated: elevated.organization })
+    .organization({ roles: ['admin', 'member'], elevated: elevated.organization, broughtAlongRole: 'member' })
     .channel('workspace', { parent: 'organization', roles: wideRoles.all, elevated: elevated.workspace })
-    .channel('project', {
-      parent: 'organization',
-      roles: wideRoles.all,
-      organizationRoles: { admin: 'admin', member: 'member', guest: 'member' },
-      elevated: elevated.project,
-    })
+    .channel('project', { parent: 'organization', roles: wideRoles.all, elevated: elevated.project })
     .product('task', { parent: 'project' })
     .product('label', { parent: 'project' })
     .product('attachment', { parent: 'project' })

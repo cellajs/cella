@@ -608,7 +608,7 @@ describe('Bundles', async () => {
     const rows = {
       readyLongAgo: bundle({ status: 'ready', createdAt: at(9 * day), readyAt: at((appConfig.retention.bundleDaysAfterReady + 1) * day) }),
       readyRecently: bundle({ status: 'ready', createdAt: at(2 * day), readyAt: at(day) }),
-      idleBuilding: bundle({ status: 'building', createdAt: at(3 * day), updatedAt: at((appConfig.retention.unfinishedBundleDays + 1) * day) }),
+      idleBuilding: bundle({ status: 'building', createdAt: at(3 * day), updatedAt: at((appConfig.retention.unfinishedDays + 1) * day) }),
       busyBuilding: bundle({ status: 'building', createdAt: at(2 * day), updatedAt: at(60_000) }),
       deletedRecently: bundle({ status: 'ready', createdAt: at(9 * day), readyAt: at(8 * day), deletedAt: at(60_000), deletedBy: creator.id }),
     };

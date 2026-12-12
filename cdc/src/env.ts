@@ -2,6 +2,7 @@
 
 import { appConfig } from 'shared';
 import { databaseUrlEnv, loadRootEnv, serviceEnvBase } from 'shared/service/service-env';
+import { defaultCdcSlotName } from 'shared/sync/replication';
 import { parseEnv } from 'shared/utils/parse-env';
 import { z } from 'zod';
 
@@ -14,6 +15,8 @@ const envSchema = serviceEnvBase.extend({
   BACKEND_INTERNAL_URL: z.url().default(`http://localhost:${appConfig.services.backend.internalPort}`),
   // Authenticates CDC on its socket to the API.
   CDC_SECRET: z.string().min(16, 'CDC_SECRET must be at least 16 characters'),
+  // The replication slot CDC reads; a test run reads one of its own.
+  CDC_SLOT_NAME: z.string().default(defaultCdcSlotName),
 });
 
 /** Validated at module load: a missing or malformed variable stops CDC at start. */

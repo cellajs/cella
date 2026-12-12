@@ -2,41 +2,25 @@
 
 import {
   appConfig,
-  hierarchy as appHierarchy,
   type ChannelEntityType,
   type ChannelIdColumns,
-  type EntityHierarchy,
   type EntityRole,
   entityIdColumnKey,
+  hierarchy,
   menuParentType,
   type OrganizationRole,
-  resolveHierarchy,
 } from 'shared';
 import type { EntityModel } from '#/tables';
 
-/** Organization role the source channel's `organizationRoles` names; config validation makes a missing entry a bug. */
-export const resolveOrganizationMembershipRole = (
-  sourceChannelType: string,
-  invitedRole: string,
-  hierarchy: EntityHierarchy = appHierarchy,
-): OrganizationRole => {
-  const explicit = resolveHierarchy({ hierarchy }).hierarchy.getOrganizationRole(sourceChannelType, invitedRole);
-  if (explicit === undefined) {
-    throw new Error(
-      `insertMemberships: channel "${sourceChannelType}" declares no organizationRoles mapping for role "${invitedRole}"; ` +
-        'every role must name the organization role it brings along.',
-    );
-  }
-  return explicit;
+/**
+ * The organization role a membership in a channel below the organization brings along.
+ * @throws Error when the organization names none, which the hierarchy builder refuses for an app with such a channel.
+ */
+export const broughtAlongOrganizationRole = (): OrganizationRole => {
+  const role = hierarchy.broughtAlongRole;
+  if (role === undefined) throw new Error('broughtAlongOrganizationRole: the organization names no broughtAlongRole in the hierarchy config');
+  return role;
 };
-
-/** Organization roles a membership below the organization can bring along, from every channel's `organizationRoles`. */
-export const broughtAlongOrganizationRoles = (hierarchy: EntityHierarchy = appHierarchy): ReadonlySet<string> =>
-  new Set(
-    hierarchy.channelTypes.flatMap((channelType) =>
-      hierarchy.getRoles(channelType).flatMap((role) => hierarchy.getOrganizationRole(channelType, role) ?? []),
-    ),
-  );
 
 /** The menu parent a channel row names, by `menuParentType` and its id column on the row; null for a row that names none. */
 export const menuParentOf = (channel: { entityType: string } & Record<string, unknown>) => {
@@ -45,14 +29,13 @@ export const menuParentOf = (channel: { entityType: string } & Record<string, un
   return channelType && typeof channelId === 'string' ? { channelType, channelId } : null;
 };
 
-/** The organization membership that a membership in the channel at `role` brings along; null for the organization's own. */
-export const organizationMembershipBroughtAlong = (
-  channel: { entityType: string; organizationId?: unknown },
-  role: string,
-  hierarchy: EntityHierarchy = appHierarchy,
-): { channelId: string; role: OrganizationRole } | null => {
+/** The organization membership that a membership in the channel brings along; null for the organization's own. */
+export const organizationMembershipBroughtAlong = (channel: {
+  entityType: string;
+  organizationId?: unknown;
+}): { channelId: string; role: OrganizationRole } | null => {
   if (channel.entityType === 'organization' || typeof channel.organizationId !== 'string') return null;
-  return { channelId: channel.organizationId, role: resolveOrganizationMembershipRole(channel.entityType, role, hierarchy) };
+  return { channelId: channel.organizationId, role: broughtAlongOrganizationRole() };
 };
 
 /** The channel a membership is being inserted for. */
@@ -76,4 +59,4 @@ export const channelIdColumnsOf = (entity: MembershipChannel): { organizationId:
 
 /** Whether a new invitation starts `held` until the channel's publish, its email unsent and its invitee kept out. */
 export const isHeldInvitation = (channelType: ChannelEntityType, channel: { publishedAt: string | null }, role: EntityRole) =>
-  channel.publishedAt === null && !appHierarchy.getPrepareRoles(channelType).includes(role);
+  channel.publishedAt === null && !hierarchy.getPrepareRoles(channelType).includes(role);

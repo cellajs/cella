@@ -1,15 +1,15 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 0e61fea8)
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useState } from 'react';
-import { appConfig } from 'shared';
+import { appConfig, servicePaths } from 'shared';
 
 interface EmailPreviewArgs {
   lng: string;
   placeholders: boolean;
 }
 
-const devEmails = '/api/dev/emails';
+const devEmails = `${servicePaths.backend}/dev/emails`;
 const textStyle = { font: '14px system-ui, sans-serif' };
 
 const readOk = (res: Response) => {
@@ -17,7 +17,7 @@ const readOk = (res: Response) => {
   return res;
 };
 
-/** Renders backend email HTML through the same-origin `/api/dev/emails` proxy in `.storybook/main.ts`, picked from its `/list`. */
+/** Renders backend email HTML through the same-origin `devEmails` proxy in `.storybook/main.ts`, picked from its `/list`. */
 const EmailPreview = ({ lng, placeholders }: EmailPreviewArgs) => {
   const [names, setNames] = useState<string[]>([]);
   const [picked, setPicked] = useState<string | null>(null);

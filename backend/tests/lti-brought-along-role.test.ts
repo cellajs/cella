@@ -6,15 +6,15 @@ import { configModes } from 'shared/config-builder/app-config';
 import type { DeepPartial } from 'shared/config-builder/types';
 import { configurePolicyMatrix } from 'shared/testing/policies';
 import { describe, expect, it } from 'vitest';
-import { validateBroughtAlongRolesOpenNothing } from '#/modules/auth/flows/lti/operations/admit-lti-person';
+import { validateBroughtAlongRoleOpensNothing } from '#/modules/auth/flows/lti/operations/admit-lti-person';
 import { adminRole, memberRole } from './fixtures';
 
-// A course below the organization whose roles both bring along the organization's least role.
+// A course below the organization, whose memberships bring along the organization's least role.
 const roles = createRoleRegistry([adminRole, memberRole, 'teacher', 'student'] as const);
 const nested = createEntityHierarchy(roles)
   .user()
-  .organization({ roles: [adminRole, memberRole] })
-  .channel('course', { parent: 'organization', roles: ['teacher', 'student'], organizationRoles: { teacher: memberRole, student: memberRole } })
+  .organization({ roles: [adminRole, memberRole], broughtAlongRole: memberRole })
+  .channel('course', { parent: 'organization', roles: ['teacher', 'student'] })
   .build();
 
 const policies = (read: 0 | 1) =>
@@ -37,13 +37,13 @@ const ltiInSomeMode = Object.values<DeepPartial<typeof config>>(configModes).som
 
 describe('the organization role a channel membership brings along', () => {
   it('refuses one that reads people, naming its cell, and passes one that opens nothing', () => {
-    expect(() => validateBroughtAlongRolesOpenNothing(nested, policies(1))).toThrow(
-      `channel "course" maps role "teacher" to organization role "${memberRole}", which grants user.read = 1 at the organization`,
+    expect(() => validateBroughtAlongRoleOpensNothing(nested, policies(1))).toThrow(
+      `brings along organization role "${memberRole}", which grants user.read = 1 at the organization`,
     );
-    expect(() => validateBroughtAlongRolesOpenNothing(nested, policies(0))).not.toThrow();
+    expect(() => validateBroughtAlongRoleOpensNothing(nested, policies(0))).not.toThrow();
   });
 
-  it.runIf(ltiInSomeMode)("passes the app's own map, which a mode boots with lti on", () => {
-    expect(() => validateBroughtAlongRolesOpenNothing()).not.toThrow();
+  it.runIf(ltiInSomeMode)("passes the app's own role, which a mode boots with lti on", () => {
+    expect(() => validateBroughtAlongRoleOpensNothing()).not.toThrow();
   });
 });

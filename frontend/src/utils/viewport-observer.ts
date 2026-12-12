@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, e9aaf119)
 
 /** A smaller occlusion is toolbar animation lag: fixed UI follows the browser's toolbars by itself. */
 const minKeyboardPx = 100;

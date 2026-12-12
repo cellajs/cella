@@ -1,7 +1,7 @@
 // review status:unreviewed
 
 import type { YjsDocRef } from 'shared';
-import { docKey, yjsFinishDelayMs } from '../constants';
+import { docKey, resourceLimits } from '../constants';
 import { findOrphanedLogs } from '../data/storage';
 import { log } from '../lib/pino';
 import { finishOrphan } from './sessions';
@@ -23,7 +23,7 @@ export function materializeOrphanedLogs(): Promise<void> {
 async function sweepOnce(): Promise<void> {
   let orphaned: YjsDocRef[];
   try {
-    orphaned = await findOrphanedLogs(yjsFinishDelayMs);
+    orphaned = await findOrphanedLogs(resourceLimits.session.finishDelayMs);
   } catch (err) {
     log.warn('Orphaned logs: listing them failed', { err });
     return;
@@ -38,12 +38,12 @@ async function sweepOnce(): Promise<void> {
 }
 
 /**
- * Sweeps every yjsFinishDelayMs: a document edited over HTTP alone is folded 5 to 10 minutes after its last post.
+ * Sweeps every `session.finishDelayMs`: a document edited over HTTP alone is folded 5 to 10 minutes after its last post.
  * @returns A function that stops the sweeps.
  */
-export function startPeriodicSweep(): () => void {
+export function startOrphanedLogsTimer(): () => void {
   const timer = setInterval(() => {
     materializeOrphanedLogs().catch((err) => log.warn('Sweep failed', { err }));
-  }, yjsFinishDelayMs).unref();
+  }, resourceLimits.session.finishDelayMs).unref();
   return () => clearInterval(timer);
 }

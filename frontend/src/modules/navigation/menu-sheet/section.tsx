@@ -4,7 +4,7 @@ import { ChevronDownIcon, InfoIcon, PlusIcon, Settings2Icon } from 'lucide-react
 import { AnimatePresence, motion } from 'motion/react';
 import { type ReactNode, type RefObject, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type ChannelEntityType, hierarchy, isChannelHideable } from 'shared';
+import { type ChannelEntityType, hierarchy } from 'shared';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import type { TKey } from '~/lib/i18n-locales';
 import { AlertBanner } from '~/modules/common/alerter/alert-banner';
@@ -112,7 +112,7 @@ function MenuSheetSectionButton({
           <span className="flex min-w-0 grow items-center gap-2">
             <span className="truncate">{t(options.label)}</span>
             {activeCount > 0 && (
-              <span className="text-faint-foreground font-normal group-data-[visible=true]/menu-section:hidden">{activeCount}</span>
+              <span className="text-muted-foreground font-normal group-data-[visible=true]/menu-section:hidden">{activeCount}</span>
             )}
           </span>
           {showsBadge && (
@@ -220,7 +220,7 @@ function SectionView({ items, options, hasSiblings = false, organizationId, surf
     return !!hiddenCount;
   };
 
-  const hasHiddenGroup = !!hiddenCount || (!!items.length && isEditing && isChannelHideable(options.entityType));
+  const hasHiddenGroup = !!hiddenCount || (!!items.length && isEditing);
   const showsEmptyState = !!emptyState && !items.length;
 
   return (

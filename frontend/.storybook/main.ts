@@ -3,7 +3,7 @@
 import process from 'node:process';
 import type { StorybookConfig } from '@storybook/react-vite';
 import tailwindcss from '@tailwindcss/vite';
-import { appConfig } from 'shared';
+import { appConfig, servicePaths } from 'shared';
 import type { Plugin } from 'vite';
 import { docsFrontmatter } from '../vite/docs-frontmatter.ts';
 import { sdkStatic } from '../vite/sdk-static.ts';
@@ -51,7 +51,7 @@ const config: StorybookConfig = {
     // The email stories render backend HTML: proxy the dev preview route so their fetch stays same-origin.
     config.server = {
       ...config.server,
-      proxy: { ...config.server?.proxy, '/api/dev/emails': { target: `http://localhost:${appConfig.services.backend.port}` } },
+      proxy: { ...config.server?.proxy, [`${servicePaths.backend}/dev/emails`]: { target: `http://localhost:${appConfig.services.backend.port}` } },
     };
     return config;
   },

@@ -31,7 +31,7 @@ export function AccountSessionsCard() {
   const { t } = useTranslation();
 
   return (
-    <ToolCard label="c:sessions" description={t('c:sessions.text', { days: appConfig.retention.sessionDaysAfterExpiry })}>
+    <ToolCard label="c:sessions" description={t('c:sessions.text', { days: appConfig.retention.signInRecordDays })}>
       <SessionsList />
     </ToolCard>
   );

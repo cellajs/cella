@@ -15,7 +15,7 @@ Your app can host other apps, open inside them, or both.
 | --- | --- | --- |
 | What it does | Hosts other apps: an admin installs an LTI tool and approves it, and a channel switches its tab on | Opens inside a page of a platform, such as a learning platform or another app on the template |
 | How you turn it on | `has.ltiPlatform`, which lets the app frame any HTTPS origin | The `lti` sign-in method, with the origins of the platforms that may frame its embedded pages in `ltiFrameAncestors` |
-| Where the other side is listed | As an installed LTI tool, under LTI tools in organization settings | As a connection, under LTI connections in organization settings |
+| Where the other side is listed | As an app, the interface's word for an installed LTI tool, under Apps in tabs in the Integrations card of organization settings | As a connection, under Opened in other platforms in the same card |
 | What its LTI contexts are | The channel types you name in `launch-context.app.ts` | The platform's courses, groups and other places with members, each mapped to a channel type or none in `lti-context-channel.app.ts` |
 | Services it needs | The [OAuth service](./OAUTH.md): it signs launches and serves the platform's addresses | The API and the [jobs service](./JOBS.md) alone |
 | What it fetches | Only the LTI tool's key set, to check its token requests. It stores the addresses the LTI tool registers. | The platform's configuration and keys, server to server |
@@ -28,7 +28,7 @@ One pasted address connects two apps, by LTI Dynamic Registration, whichever sid
 
 ### As an LTI tool
 
-You create a registration link under LTI connections in organization settings. It works once and for a short while. The platform's admin pastes it where the platform adds an LTI tool by URL. The app reads the platform's configuration, registers itself there and lists the platform as a connection.
+You create a registration link with Connect under Opened in other platforms, in the Integrations card of organization settings. It works once and for a short while. The platform's admin pastes it where the platform adds an LTI tool by URL. The app reads the platform's configuration, registers itself there and lists the platform as a connection.
 
 The registration asks for each person's name, and for their email address only when you set `ltiAsksEmail`. It asks for one launch, named after the app. Any platform but Canvas places that launch where it chooses.
 
@@ -65,7 +65,7 @@ The platform's existing links still point at the old registration, as a Moodle a
 
 ### As a platform
 
-You paste the address an LTI tool's admin handed over under LTI tools in organization settings. The LTI tool's registration page opens in a dialog, which closes when the LTI tool says it is done. The new LTI tool then waits for approval. An LTI tool that closes its page without registering leaves the dialog open, saying so.
+You choose Add app under Apps in tabs, in the Integrations card of organization settings, and paste the address an LTI tool's admin handed over. The LTI tool's registration page opens in a dialog, which closes when the LTI tool says it is done. The new LTI tool then waits for approval. An LTI tool that closes its page without registering leaves the dialog open, saying so.
 
 Your app takes any registration Dynamic Registration admits: it records the messages, types and claims it supports, and answers what it recorded.
 
@@ -90,7 +90,7 @@ On its tile, you also change an installed LTI tool's state:
 - **Enable** a disabled one: asks first, and for the second factor.
 - **Delete** an approved or disabled one: asks first, naming its tabs. Its registration, its tabs and its access go, and adding it again takes a new registration.
 
-Rejecting and deleting ask for the second factor too. An installed LTI tool is a service account without API keys: it shows in the LTI tools card, never among the API keys. Each LTI tool shows when it was added and where its launches go, which tells two of one name apart, such as an LTI tool registered again.
+Rejecting and deleting ask for the second factor too. An installed LTI tool is a service account without API keys: it shows under Apps in tabs, never among the API keys. Each LTI tool shows when it was added and where its launches go, which tells two of one name apart, such as an LTI tool registered again.
 
 ## Tabs
 
@@ -117,7 +117,7 @@ Whoever may update the channel also adds a tab with the Add button at the end of
 
 A page whose tabs show in the menu has no tab bar and so no Add button: a tab is added there in its settings.
 
-Under LTI tools in organization settings, each LTI tool lists its tabs, and why one that is on does not open. You remove a tab there for good, after a confirmation: what the LTI tool keeps for the tab may be lost.
+Under Apps in tabs in the Integrations card, each LTI tool lists its tabs, and why one that is on does not open. You remove a tab there for good, after a confirmation: what the LTI tool keeps for the tab may be lost.
 
 ## A launch
 
@@ -272,7 +272,7 @@ An account an import made for someone who never launched is deleted after a rete
 
 The import writes as a service account of the connection, which no admin manages. Deleting the connection disables it, and it stays out of the admins' reach: no admin turns it on again or gives it an API key.
 
-Under LTI connections, each connection lists its LTI contexts whose channel you can read, the channel each maps to and how its last import went: how many people it read and when, or why it stopped short:
+Under Opened in other platforms, each connection lists its LTI contexts whose channel you can read, as places on the platform, the channel each maps to and how its last import went: how many people it read and when, or why it stopped short:
 
 - A connection whose key does not decrypt, such as after the app's encryption key changed, which registers again.
 - An address the platform names that the app refuses.
@@ -321,7 +321,7 @@ The template ships the organization's embedded page. If you map a context to a c
 - **A tab switched off or removed:** it leaves the bar, a launch started before is refused, and someone on it lands on the channel's first tab. When the channel shows them no tab of its own, they see its page header alone.
 - **Someone outside a tab's audience:** the tab is not in their bar, and its address and a launch started before are refused as for a tab that does not exist.
 - **A deleted LTI tool:** its tabs leave every channel, a launch of one is refused as of a tab that does not exist, and its tokens stop at their next request.
-- **An import that stops short:** the context under LTI connections says why, the members imported before stay, and nobody is removed.
+- **An import that stops short:** the context under Opened in other platforms says why, the members imported before stay, and nobody is removed.
 - **An LTI tool deleted on the platform:** the app is not told, and an organization admin deletes the connection.
 - **A context id two deployments share:** a context is one channel per platform and context id, as LTI Core recommends. A platform whose context ids are unique only within a deployment would turn two contexts into one channel. Canvas and Moodle keep them unique per platform.
 - **A deleted connection:** the LTI tool refuses the platform's launches as from a platform it is not connected to, and the sessions its launches started end.
@@ -343,7 +343,7 @@ Development turns both roles on, and `pnpm seed` connects two seeded organizatio
 
 Open that tab to land in the second organization inside the frame, as a new person carrying your name. Moments later the jobs service imports the first organization's members into the second, with their names.
 
-To walk the registration by hand, create a registration link under LTI connections in one organization, paste it under LTI tools in another, approve the LTI tool, allow the organization on its tile and switch its tab on in the Tabs card of the organization's settings.
+To walk the registration by hand, create a registration link under Opened in other platforms in one organization, paste it with Add app under Apps in tabs in another, approve the LTI tool, allow the organization on its tile and switch its tab on in the Tabs card of the organization's settings.
 
 ---
 

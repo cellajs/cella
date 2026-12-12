@@ -176,7 +176,7 @@ export function UserCombobox({ chosen, onPick, onRemove, channel, autoFocus, onT
               <ComboboxItem key={id} value={email} disabled={isLeftOut(email)} className="group/user-item justify-between">
                 <div className="flex min-w-0 items-center gap-2">
                   <EntityAvatar entity={{ entityType, id, name, thumbnailUrl }} className="size-8" />
-                  <span className="link-decoration group-active/user-item:link-decoration-strong truncate font-medium group-hover/user-item:underline">
+                  <span className="link-decoration truncate font-medium group-hover/user-item:underline group-active/user-item:decoration-current">
                     <MiddleCut text={email} className="sm:hidden" />
                     <span className="max-sm:hidden">{name}</span>
                   </span>

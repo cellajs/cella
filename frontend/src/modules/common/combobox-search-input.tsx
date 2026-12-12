@@ -28,7 +28,7 @@ export function ComboboxSearchInput({
 }: ComboboxSearchInputProps) {
   const inputClassName = cn(
     // text-md is at least 16px on phones: iOS zooms into a focused field with smaller text.
-    'text-md placeholder:text-faint-foreground flex h-10 w-full rounded-md bg-transparent py-3 outline-hidden disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm [&::-webkit-search-cancel-button]:hidden',
+    'text-md placeholder:text-muted-foreground flex h-10 w-full rounded-md bg-transparent py-3 outline-hidden disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm [&::-webkit-search-cancel-button]:hidden',
     className,
   );
 
@@ -59,7 +59,7 @@ export function ComboboxSearchInput({
         <div className="relative flex min-w-0 flex-1 items-center">
           {input}
           {!value && (
-            <span aria-hidden="true" className={cn(inputClassName, 'text-faint-foreground pointer-events-none absolute inset-0 block truncate')}>
+            <span aria-hidden="true" className={cn(inputClassName, 'text-muted-foreground pointer-events-none absolute inset-0 block truncate')}>
               {placeholder}
             </span>
           )}

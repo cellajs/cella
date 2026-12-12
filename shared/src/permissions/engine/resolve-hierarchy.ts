@@ -43,6 +43,6 @@ export const resolveHierarchy = (overrides?: HierarchyOverrides): ResolvedHierar
       const ancestors = h.getOrderedAncestors(entityType);
       return h.isChannel(entityType) ? [entityType, ...ancestors] : [...ancestors];
     },
-    productBindings: overrides?.productBindings ?? (overrides?.hierarchy ? [] : (appConfig.productBindings ?? [])),
+    productBindings: overrides?.productBindings ?? (overrides?.hierarchy ? [] : appConfig.productBindings),
   };
 };

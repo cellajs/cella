@@ -1,4 +1,4 @@
-<!-- review status:unreviewed -->
+<!-- review:flipvanhaaren status:reviewed (2026-12-12, da6d7163) -->
 # Intake
 
 Three lists name the attacks the classes review. An intake reads every item of a list and writes one row for it. The classes then run on the rows that name a lead.

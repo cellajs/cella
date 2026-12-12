@@ -184,7 +184,7 @@ describe('self-service tenants per user', async () => {
   });
 });
 
-/** A deleted tenant stays restorable for `deletedTenantDays`; the sweep removes it and its contents after that. */
+/** A deleted tenant stays restorable for `deletedDays`; the sweep removes it and its contents after that. */
 describe('deleted-tenant sweep', () => {
   const deletedDaysAgo = async (days: number, status: 'deleted' | 'active' = 'deleted') => {
     const organization = await createTestOrganization();
@@ -195,7 +195,7 @@ describe('deleted-tenant sweep', () => {
   const tenantExists = async (id: string) => (await db.select().from(tenantsTable).where(eq(tenantsTable.id, id))).length === 1;
 
   it('removes a tenant deleted longer than the period with its organization, and keeps the rest', async () => {
-    const period = appConfig.retention.deletedTenantDays;
+    const period = appConfig.retention.deletedDays;
     const expired = await deletedDaysAgo(period + 1);
     const recent = await deletedDaysAgo(period - 1);
     const active = await deletedDaysAgo(period + 1, 'active');
@@ -213,7 +213,7 @@ describe('deleted-tenant sweep', () => {
   });
 
   it('keeps a tenant restored after the sweep listed it', async () => {
-    const period = appConfig.retention.deletedTenantDays;
+    const period = appConfig.retention.deletedDays;
     const tenantIds = [(await deletedDaysAgo(period + 1)).tenantId, (await deletedDaysAgo(period + 1)).tenantId];
     let restored = '';
     // A system admin restores the other tenant during the first removal's email, before the sweep reaches it.

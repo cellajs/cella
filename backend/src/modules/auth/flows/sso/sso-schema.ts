@@ -16,7 +16,7 @@ export const ssoEntrySchema = z
     id: z.string(),
     status: z.enum(connectionStatuses).describe('Only `active` signs in; `pending` means the institution has not activated the app yet'),
     federation: federationRefSchema,
-    institution: z.object({ name: z.string(), logoUrl: z.string().nullable() }),
+    institution: z.object({ name: z.string() }),
     organization: z.object({ id: z.string(), name: z.string(), slug: z.string(), thumbnailUrl: z.string().nullable() }).nullable(),
   })
   .openapi({

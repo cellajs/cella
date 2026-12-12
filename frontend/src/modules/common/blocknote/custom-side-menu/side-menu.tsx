@@ -93,7 +93,7 @@ function Handle({ label, onDragStart, menu, ...buttonProps }: HandleProps) {
     <button
       type="button"
       draggable
-      className="bn-button text-faint-foreground cursor-grab"
+      className="bn-button text-muted-foreground cursor-grab"
       aria-label={label}
       {...buttonProps}
       onDragStart={handleDragStart}

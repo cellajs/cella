@@ -55,7 +55,7 @@ On a deployed machine, you set the headers as a runtime secret, and any other va
 
 The browser sends errors, one session per page load and a record per page view to a DSN, in the Sentry envelope protocol, through Sentry's browser SDK ([monitoring.ts](../../frontend/src/lib/monitoring.ts)). It has no OTLP export, and without a DSN it sends nothing.
 
-You name the DSN per mode as `monitoring.dsn` in its config, and a deployed mode's CSP allows its origin. In development and tunnel `VITE_MONITORING_DSN` in `frontend/.env` wins.
+You name the DSN per mode as `monitoring.dsn` in its config, and a deployed mode's CSP allows its origin. In development and tunnel the browser reports to it only with `VITE_MONITORING=true` in `frontend/.env`.
 
 An error that reaches any React boundary counts as unhandled, and a failure the app caught and continued from as handled. A session names the signed-in user by id alone. No span, web vital, replay or cookie leaves the browser, and the privacy policy says so.
 
@@ -107,7 +107,7 @@ Give a new service the parts below. CDC is the reference:
 - [main.ts](../../cdc/src/main.ts) runs the service in a process of its own: telemetry first, then a graceful shutdown that flushes it when the process is told to stop.
 - A service that serves HTTP mounts the shared health app ([health-app.ts](../../shared/src/service/health-app.ts)).
 - A service that runs as a `SERVICE` of the backend image starts the backend's SDK from [tracing.ts](../../backend/src/lib/tracing.ts) and imports it on its entry's first line, as a bare import. A `pg` loaded before it makes no query span.
-- A service built on `createBaseApp` declares `tracedRequests` in `appBackendServices`. [tracing.ts](../../backend/src/lib/tracing.ts) then lists its port, and each request makes one server span, the tracing middleware's. Any other listener keeps the HTTP instrumentation's span. CDC and Yjs in their own processes run no HTTP instrumentation: their requests make no span.
+- A service built on `createBaseApp` declares `tracedRequests` in its `services` entry of the config. [tracing.ts](../../backend/src/lib/tracing.ts) then lists its port, and each request makes one server span, the tracing middleware's. Any other listener keeps the HTTP instrumentation's span. CDC and Yjs in their own processes run no HTTP instrumentation: their requests make no span.
 
 ### Metrics
 

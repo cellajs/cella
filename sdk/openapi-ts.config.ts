@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 1b38b53b)
 
 import type { UserConfig } from '@hey-api/openapi-ts';
 import { defineConfig } from '@hey-api/openapi-ts';
@@ -12,7 +12,6 @@ export const createOpenApiConfig = (outputPath: string): UserConfig => ({
   plugins: [
     tsdocPlugin(),
     'zod',
-    // A caller sets its own auth header and the server validates requests: see the README.
     { name: '@hey-api/sdk', auth: false, responseStyle: 'data', validator: { request: false, response: 'zod' } },
     { name: '@hey-api/client-fetch', throwOnError: true },
   ],

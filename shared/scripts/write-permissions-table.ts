@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 898bcfb5)
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -56,16 +56,7 @@ function renderPermissionsTable(): string {
           .map((role) => [channelType, role]),
       ),
     ),
-    ...table(
-      'Organization roles',
-      ['Channel', 'Role', 'Organization role'],
-      channels.flatMap((channelType) =>
-        hierarchy.getRoles(channelType).flatMap((role) => {
-          const organizationRole = hierarchy.getOrganizationRole(channelType, role);
-          return organizationRole ? [[channelType, role, organizationRole]] : [];
-        }),
-      ),
-    ),
+    ...table('Brought-along role', ['Organization role'], hierarchy.broughtAlongRole ? [[hierarchy.broughtAlongRole]] : []),
     ...table(
       'Share links',
       ['Entity'],
@@ -84,7 +75,7 @@ function renderPermissionsTable(): string {
     ...table(
       'Product bindings',
       ['Bound entity', 'Host entity', 'Column'],
-      (appConfig.productBindings ?? []).map(({ boundProductType, hostProductType, column }) => [boundProductType, hostProductType, column]),
+      appConfig.productBindings.map(({ boundProductType, hostProductType, column }) => [boundProductType, hostProductType, column]),
     ),
   ].join('\n');
 }

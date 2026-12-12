@@ -9,9 +9,9 @@ import { tenantTransactionOpening } from '#/db/tenant-transaction-opening';
 import { env } from '../env';
 
 // A deployed mode requires the provisioned RDB CA, so the TLS connection is always verified.
-const sslCa = resolvePostgresSslCa(env.DATABASE_SSL_CA, appConfig.isDeployed && !env.NODB);
+const sslCa = resolvePostgresSslCa(env.DATABASE_SSL_CA, appConfig.isDeployed);
 
-/** The pool opens lazily on first query, so unconditional construction is safe under NODB. */
+/** The relay's pool, which opens on its first query. */
 export const db = createPgConnection(env.DATABASE_YJS_URL, { name: 'yjs', max: env.YJS_DATABASE_POOL_MAX, sslCa, debug: env.DEBUG });
 
 /** `includeDeleted` lets RLS show soft-deleted rows too. */

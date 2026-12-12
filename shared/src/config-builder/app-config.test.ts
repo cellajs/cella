@@ -79,7 +79,9 @@ describe('appConfig service dependencies', () => {
 
   it('refuses MCP without the authorization server, also when another mode is the one running', async () => {
     stagingServices({ mcp: { enabled: true }, oauth: { enabled: false } });
-    await expect(loadAppConfig({ APP_MODE: 'development' })).rejects.toThrow(/services\.mcp is enabled in staging mode while services\.oauth is off/);
+    await expect(loadAppConfig({ APP_MODE: 'development' })).rejects.toThrow(
+      /in staging mode: services\.mcp is enabled while services\.oauth is off/,
+    );
   });
 
   it('accepts MCP with the authorization server on', async () => {

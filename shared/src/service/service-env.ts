@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 9a34223f)
 
 import { existsSync } from 'node:fs';
 import process from 'node:process';
@@ -26,14 +26,13 @@ export function loadRootEnv(moduleUrl: string): void {
 /** A database URL: a local stack defaults to the dev container as `role`, a deployed one receives it as a runtime secret. */
 export const databaseUrlEnv = (role: LocalDatabaseRole) => (appConfig.isLocal ? z.url().default(localDatabaseUrl('dev', role)) : z.url());
 
-/** Base env of CDC and the Yjs relay; each extends it with fields of its own. */
+/** Base env services */
 export const serviceEnvBase = z.object({
-  // PEM CA cert that verifies the Postgres TLS connection; required in production, provisioned by `pulumi up`.
   DATABASE_SSL_CA: z.string().optional(),
-  // The OTel exporters read these and their per-signal variants from the environment themselves.
+
   OTEL_EXPORTER_OTLP_ENDPOINT: z.string().optional(),
   OTEL_EXPORTER_OTLP_HEADERS: z.string().optional(),
-  // Git SHA baked into the image at build time, else the checkout's HEAD, which the browser bundle reports too.
+
   RELEASE_SHA: z.string().default(checkoutRelease),
 
   NODE_ENV: z.enum(nodeEnvs).default('development'),

@@ -2,7 +2,7 @@
 name: align
 description: Apply pending cella upstream alignments to an app after an upgrade. Lists the open alignments with pnpm cella align, runs each one's codemod or manual steps in order, reads the app code typecheck cannot judge, gates on pnpm check, records what was handled, reads the upgrade's commits to the reference modules for patterns no alignment names, and reports each outcome in the upgrade PR.
 ---
-<!-- review status:unreviewed -->
+<!-- review:flipvanhaaren status:reviewed (2026-12-12, 13f7db8e) -->
 
 # Aligning an app with upstream cella
 

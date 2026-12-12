@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, e0b36011)
 
 import { execSync } from 'node:child_process';
 import os from 'node:os';

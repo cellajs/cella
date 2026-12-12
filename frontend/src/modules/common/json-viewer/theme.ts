@@ -13,6 +13,6 @@ export const jsonViewerTheme = {
   index: tw('text-muted-foreground text-xs'),
   schemaType: tw('text-code-type italic'),
   badge: tw('rounded px-1 py-0.5 text-xs'),
-  required: tw('text-faint-foreground'),
+  required: tw('text-muted-foreground'),
   matchBadge: tw('bg-(--match-bg) text-(--match-fg)'),
 };

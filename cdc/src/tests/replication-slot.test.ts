@@ -37,7 +37,8 @@ vi.mock('../pipeline/verify', () => ({
   readSyncStateIfMissing: vi.fn(),
 }));
 
-import { cdcSlotName, resourceLimits } from '../constants';
+import { resourceLimits } from '../constants';
+import { env } from '../env';
 import { metrics } from '../lib/cdc-metrics';
 import { log } from '../lib/pino';
 import { replicationState } from '../lib/replication-state';
@@ -291,7 +292,7 @@ describe('subscribeWithReconnect: a slot that predates its publication', () => {
     expect(settle).not.toHaveBeenCalledWith(true);
     expect(gradeHealth().status).toBe('unhealthy');
     expect(gradeHealth().reasons).toContain('reading_again');
-    expect(vi.mocked(log.error)).toHaveBeenCalledWith(expect.stringContaining(`replication slot '${cdcSlotName}'`), expect.anything());
+    expect(vi.mocked(log.error)).toHaveBeenCalledWith(expect.stringContaining(`replication slot '${env.CDC_SLOT_NAME}'`), expect.anything());
 
     // An operator drops the slot: the next attempt makes a new one and settles the loss before it reads the stream.
     postgres.slot = false;

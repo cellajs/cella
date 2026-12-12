@@ -2,7 +2,7 @@
 name: add-entity
 description: Add a product or channel entity to an app built from cella. Settles kind, name, parent and roles with the user, declares the entity in the hierarchy, copies the reference module, fills every registration point (the typecheck and the config-driven tests name most of them), keeps each edit where a template sync leaves it alone, and proves the result in the running app.
 ---
-<!-- review status:unreviewed -->
+<!-- review:flipvanhaaren status:reviewed (2026-12-12, c8061cd2) -->
 
 # Adding an entity
 
@@ -22,7 +22,7 @@ Ask the user what the request leaves open. These are costly to change once rows 
 | Is | Content in a channel: syncs live, works offline, inherits access from its channel | A place with members and roles: plain CRUD, no offline queue |
 | Name | Singular camelCase (`task`, `courseSection`): becomes the `<name>Id` column, the `<name>s` table and path, the locale keys | Same |
 | Parent | Its home channel. `nullableAncestors` lets a row live higher up the chain | The organization or a channel below it |
-| Roles | None of its own: the policy matrix grants per channel role | `roles` from the registry, most privileged first, plus `organizationRoles`; optional `elevated`, `drafts` and `defaultRole` |
+| Roles | None of its own: the policy matrix grants per channel role | `roles` from the registry, most privileged first; optional `elevated`, `drafts` and `defaultRole`. The first channel below the organization gives the organization a `broughtAlongRole` |
 | Reference | `attachment` | `organization` (step 5 lists what a channel below it adds) |
 
 Then ask which opt-ins it needs (step 6): a collaborative description, drafts, share links,
@@ -40,7 +40,7 @@ decides whether an upgrade touches it: a file with `.app.` in its name is the ap
 - **App-owned, never merged**: `shared/config/` (hierarchy, config, permissions), `backend/drizzle/`.
 - **App files**, pinned by their name, where the app's copy always wins: `backend/src/db/channel-tables.app.ts`,
   `backend/src/db/product-tables.app.ts`, `backend/src/modules.app.ts`, `backend/src/mocks/product-mocks.app.ts`,
-  `backend/src/schemas/schemas.app.ts`, `frontend/src/entity-sync-queries.app.ts`, `frontend/src/routes-config.app.tsx`,
+  `backend/src/schemas/schemas.app.ts`, `frontend/src/background-fill.app.ts`, `frontend/src/routes-config.app.tsx`,
   `shared/locales/*/common.app.json`, `shared/locales/*/error.app.json`.
 - **Any other template file**: every change carries a `// fork: <why>` marker, or the next upgrade can
   merge it away. Look for a registration point first, and tell the user about each such edit.
@@ -48,15 +48,15 @@ decides whether an upgrade touches it: a file with `.app.` in its name is the ap
 ## 3. Declare it
 
 1. `shared/config/hierarchy-config.ts`: `.product('<name>', { parent: '<channel>' })` or
-   `.channel('<name>', { parent, roles, organizationRoles })`, after its parent. Roles come from the
+   `.channel('<name>', { parent, roles })`, after its parent. Roles come from the
    `roles` registry at the top of the file, listed most privileged first: that order decides who may grant
-   what, since nobody hands out a role above their own, directly or through `organizationRoles`.
+   what, since nobody hands out a role above their own. The first channel below the organization also adds
+   `broughtAlongRole` to `.organization()`: its last role, which a membership in such a channel brings along.
 2. `shared/config/permissions-config.ts`: a `case '<name>'` with one line per channel and role (`1`
    allow, `0` deny, `'own'` creator only). A type without a case is denied to every role, and nothing
    reports it. The model: [Permissions](../../docs/PERMISSIONS.md).
-3. `shared/config/config.default.ts`: the opt-ins of step 6; a channel also goes in `menuStructure`, with
-   `hideable: false` when it only groups others and has no life of its own for a member to hide. A
-   channel nested under another there takes only members of that parent: settle with the user that
+3. `shared/config/config.default.ts`: the opt-ins of step 6; a channel also goes in `menuStructure`.
+   A channel nested under another there takes only members of that parent: settle with the user that
    people join the parent first.
 4. `pnpm --filter backend ts`. The registries typed `satisfies Record<…EntityType, …>` fail on the
    new type: `channel-tables.app.ts` or `product-tables.app.ts`, and the product mock registry (filled in
@@ -161,7 +161,7 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
 
 - `query.ts` from attachment's:
   - `createProductKeys<Filters>('<name>')` and `registerEntityQueryKeys(keys, rangeFetch)`, where
-    `rangeFetch` spreads the whole `query` it receives (range, `afterId` and chunk limit) into the list
+    `rangeFetch` spreads the whole `query` it receives (range and chunk limit) into the list
     request and passes the `channelId` it gets as the list's channel filter: a sync read names none and
     reads the organization, an export of one channel names it. Without the registration the first stream
     event for the type throws; without `rangeFetch` an export leaves the type out as unreadable. A
@@ -216,7 +216,7 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
   so the mutation defaults exist before the cache restore.
 - `types.ts`, `search-params-schemas.ts` and the UI. A reorderable list moves its rows through
   `ReorderHandle`.
-- `frontend/src/entity-sync-queries.app.ts`: import the canonical options and push them in the parent
+- `frontend/src/background-fill.app.ts`: import the canonical options and push them in the parent
   channel's `case`.
 - A route that shows it, usually a tab of the parent channel's page: a thin file in that channel's
   route folder, like `frontend/src/routes/_app/$tenantId.$organizationSlug/organization/attachments.tsx`,
@@ -280,8 +280,8 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   names another page, for an app that shows the channel inside another channel's page. Augment the
   slot context with
   `declare module '~/lib/placements' { interface ChannelEntityByType { <name>: Enriched<Name> } }`.
-- `frontend/src/routes-config.app.tsx`: `<name>: { path: '/$tenantId/$organizationSlug/<name>/$slug',
-  paramName: 'slug' }`.
+- `frontend/src/routes-config.app.tsx`: `<name>: { path: '/$tenantId/$organizationSlug/<name>/$slug' }`.
+  The params keep these names: every link to the channel fills `organizationSlug` and `slug`.
 - `shared/config/config.default.ts`: an entry in `menuStructure`, and `arrangements['<name>.tabs']` when
   its tabs need an `order` other than their declared one, or a template tab is `hidden`.
 - Routes under `frontend/src/routes/_app/$tenantId.$organizationSlug/<name>.$slug/`, built like the
@@ -292,7 +292,7 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   `settings-tools.tsx` built from the `*ToolBase` helpers) and `$tool.tsx` for slot tabs. Logic goes
   in the module's `route-logic.ts`. A channel has several route components: each takes a file of its
   own under `route-components/`, which imports its page statically.
-- `frontend/src/entity-sync-queries.app.ts`: a `case '<name>'` that calls `addMembersQuery('<name>')`
+- `frontend/src/background-fill.app.ts`: a `case '<name>'` that calls `addMembersQuery('<name>')`
   and pushes the canonical options of the products below it.
 - Locale keys in `shared/locales/en/common.app.json`: `<name>`, `<name>_other`, `tab_<name>s.text` when it is a
   tab of its parent, and the texts of its pages.

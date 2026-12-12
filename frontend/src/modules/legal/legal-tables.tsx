@@ -21,7 +21,7 @@ function LegalFieldCell({ label, className, children, ...props }: LegalFieldCell
   return (
     <TableCell role="cell" className={cn('whitespace-normal max-sm:mt-2 max-sm:block max-sm:p-0', className)} {...props}>
       <span className="group-label sm:hidden">{label}</span>
-      <span aria-hidden="true" className="text-faint-foreground mx-1.5 sm:hidden">
+      <span aria-hidden="true" className="text-muted-foreground mx-1.5 sm:hidden">
         ·
       </span>
       {children}
@@ -106,8 +106,8 @@ const subject = { strong: <strong /> };
 export function RetentionSummary() {
   const { t } = useTranslation();
   const [tenantHold, productHold] = (['tenant', 'product'] as const).map((kind) => entitiesOfKind(kind)[0]?.hold);
-  const sessions = recordOfPeriod('sessionDaysAfterExpiry');
-  const devices = recordOfPeriod('deviceDaysSinceSignIn');
+  const sessions = recordOfPeriod('signInRecordDays');
+  const devices = recordOfPeriod('deviceDays');
   const history = recordOfPeriod('activityDays');
   const requests = recordOfPeriod('requestDays');
 
@@ -118,12 +118,7 @@ export function RetentionSummary() {
       </li>
       {tenantHold && productHold && (
         <li>
-          <Trans
-            t={t}
-            i18nKey="c:retention.summary_deleted"
-            values={{ contentDays: productHold.days, organizationDays: tenantHold.days }}
-            components={subject}
-          />
+          <Trans t={t} i18nKey="c:retention.summary_deleted" values={{ days: productHold.days }} components={subject} />
         </li>
       )}
       {sessions && devices && (

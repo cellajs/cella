@@ -11,7 +11,7 @@ vi.mock('shared', async (importOriginal) => {
   const hierarchy = actual
     .createEntityHierarchy(actual.roles)
     .user()
-    .organization({ roles: actual.roles.all })
+    .organization({ roles: actual.roles.all, broughtAlongRole: actual.roles.all.at(-1) })
     .channel('project', { parent: 'organization', roles: actual.roles.all })
     .build();
   return { ...actual, hierarchy, appConfig: { ...actual.appConfig, channelEntityTypes: hierarchy.channelTypes } };

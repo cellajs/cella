@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, b35e35ad)
 
 declare module '*.mdx' {
   import type { ComponentType } from 'react';

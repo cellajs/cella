@@ -2,9 +2,9 @@
 
 import type { InfiniteQueryExecuteOptions, QueryExecuteOptions, QueryKey } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import type { EntityType } from 'shared';
+import { type EntityType, isSwitchOn } from 'shared';
 import { useStore } from 'zustand';
-import { backgroundFillQueries } from '~/entity-sync-queries.app';
+import { backgroundFillQueries } from '~/background-fill.app';
 import type { ApiError } from '~/lib/api';
 import { msUntilBudget, userReadShare } from '~/lib/reported-budgets';
 import { canAccess, currentAccess } from '~/modules/entities/use-can';
@@ -94,7 +94,12 @@ async function fillMenuItem(item: UserMenuItem): Promise<void> {
     targetEntityType: item.entityType,
     tenantId: item.tenantId,
     currentOrganizationId: organizationId,
-  }).filter((source) => readsPeople || !listsPeople(source.queryKey));
+  }).filter(({ queryKey }) => {
+    const product = productTypeOf(queryKey);
+    // A list route of a product that is switched off answers 404.
+    if (product && !isSwitchOn({ product })) return false;
+    return readsPeople || !listsPeople(queryKey);
+  });
 
   await Promise.allSettled(
     queries.map(async (source) => {

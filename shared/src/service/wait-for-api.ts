@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 26583c6d)
 
 import { context } from '@opentelemetry/api';
 import { suppressTracing } from '@opentelemetry/core';
@@ -10,14 +10,14 @@ const probeIntervalMs = 2000;
 /** Probing this long without an answer throws. */
 const waitTimeoutMs = 60_000;
 
-/** Waits for the API to answer, locally on its own port: `apiUrl` may point at a dev server not yet up. */
+/** Waits for the API to answer, locally on its own port. */
 export async function waitForApi(): Promise<void> {
   const healthUrl = appConfig.isLocal ? `http://localhost:${appConfig.services.backend.port}/health` : `${appConfig.apiUrl}/health`;
   const start = Date.now();
 
   while (Date.now() - start < waitTimeoutMs) {
     try {
-      // No span: a refused connection is the expected wait, and its exception would reach the monitor as an error.
+      // No span: a refused connection is expected.
       const res = await context.with(suppressTracing(context.active()), () =>
         fetch(healthUrl, { method: 'HEAD', signal: AbortSignal.timeout(2000) }),
       );

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 605a5db5)
 
 import type { hierarchy, roles } from './config/config.default.ts';
 import { appConfig } from './src/config-builder/app-config.ts';
@@ -30,14 +30,12 @@ export interface YjsDocRef extends YjsDocKey {
 
 type MenuStructureEntry = (typeof appConfig.menuStructure)[number];
 
-/** A section of the app's menu structure, typed by the channel types its config names at each level. */
 export type MenuSection = MenuStructureItem<MenuStructureEntry['entityType'], NonNullable<MenuStructureEntry['nestedType']>>;
 
-/** `appConfig.menuStructure` typed as `MenuSection`s, whose optional fields a config literal may leave out. */
 export const menuSections: readonly MenuSection[] = appConfig.menuStructure;
 
 export type EnabledOAuthProvider = (typeof appConfig.enabledOAuthProviders)[number];
-/** A federation in `appConfig.federations`: a session's sign-in method, an identities provider slug and an env prefix. */
+
 export type FederationKey = keyof typeof appConfig.federations & string;
 
 export type UploadTemplateId = (typeof appConfig.uploadTemplateIds)[number];
@@ -46,7 +44,6 @@ export type Language = (typeof appConfig.languageCodes)[number];
 
 export type UserFlags = typeof appConfig.defaultUserFlags;
 
-/** Per-organization feature toggles. */
 export type OrganizationFlags = typeof appConfig.defaultOrganizationFlags;
 
 export type OrganizationSetupConfig = typeof appConfig.defaultSetupConfig;
@@ -61,29 +58,17 @@ export type Severity = (typeof severityLevels)[number];
 export const activityActions = ['create', 'update', 'delete'] as const;
 export type ActivityAction = (typeof activityActions)[number];
 
-const activityVerbs = ['created', 'updated', 'deleted'] as const;
-export type ActivityVerb = (typeof activityVerbs)[number];
+const activityVerbs = { create: 'created', update: 'updated', delete: 'deleted' } as const satisfies Record<ActivityAction, string>;
+export type ActivityVerb = (typeof activityVerbs)[ActivityAction];
 
-const actionVerbMap = { create: 'created', update: 'updated', delete: 'deleted' } as const satisfies Record<ActivityAction, ActivityVerb>;
-
-export const actionToVerb = (action: ActivityAction): ActivityVerb => actionVerbMap[action];
-
-type TrackedType = EntityType | ResourceType;
+export const actionToVerb = (action: ActivityAction): ActivityVerb => activityVerbs[action];
 
 /** A tracked change's event type, one namespace for the activity/CDC stream and the synchronous mutation bus. */
-export type TrackedEventType = `${TrackedType}.${ActivityVerb}`;
+export type TrackedEventType = `${EntityType | ResourceType}.${ActivityVerb}`;
 
-/** Zod enums need a non-empty tuple: a config declaring no entity or resource type throws here. */
-export const trackedEventTypes = ((): readonly [TrackedEventType, ...TrackedEventType[]] => {
-  const types = [...appConfig.entityTypes, ...appConfig.resourceTypes].flatMap((type) =>
-    activityVerbs.map((verb): TrackedEventType => `${type}.${verb}`),
-  );
-  const [first, ...rest] = types;
-  if (!first) {
-    throw new Error('FATAL: trackedEventTypes is empty. Config must declare at least one entity or resource type.');
-  }
-  return [first, ...rest];
-})();
+export const trackedEventTypes = [...appConfig.entityTypes, ...appConfig.resourceTypes].flatMap((type) =>
+  activityActions.map((action): TrackedEventType => `${type}.${actionToVerb(action)}`),
+);
 
 export type TokenKind = (typeof appConfig.tokenKinds)[number];
 
@@ -95,10 +80,8 @@ export type ChannelRoleOf<C extends ChannelEntityType> = (typeof hierarchy._role
 /** The organization's own roles, narrower than `EntityRole` in an app whose other channels declare more. */
 export type OrganizationRole = ChannelRoleOf<'organization'>;
 
-/** For example `{ organization: 'organizationId' }`. */
-export type EntityIdColumnKeys = typeof appConfig.entityIdColumnKeys;
-
-export type EntityIdColumnKey<T extends EntityType> = EntityIdColumnKeys[T];
+/** `EntityIdColumnKey<'organization'>` gives `'organizationId'`. */
+export type EntityIdColumnKey<T extends EntityType> = (typeof appConfig.entityIdColumnKeys)[T];
 
 /** Id-column keys of entity types `TS`, each of type `V`: the generic behind every channel id columns shape. */
 export type EntityIdColumns<TS extends EntityType, V> = { [T in TS as EntityIdColumnKey<T>]: V };
@@ -107,10 +90,8 @@ type HierarchyParentMap = typeof hierarchy._parentMap;
 
 /** Strict ancestor chain: `AncestorChannelType<'task'>` gives `'project' | 'organization'`. */
 export type AncestorChannelType<E extends string> = E extends keyof HierarchyParentMap
-  ? HierarchyParentMap[E] extends infer P
-    ? P extends string
-      ? P | AncestorChannelType<P>
-      : never
+  ? HierarchyParentMap[E] extends infer P extends string
+    ? P | AncestorChannelType<P>
     : never
   : never;
 
@@ -124,13 +105,8 @@ export type NullableAncestorType<E extends string> = E extends keyof HierarchyNu
 
 export type EntityActionType = (typeof appConfig.entityActions)[number];
 
-/** A range read for sync: the rows stamped with a sequence value in (afterSeq, untilSeq]. */
+/** A range read: the rows whose `seq` lies in (afterSeq, untilSeq]. A row CDC has not stamped holds a `seq` below 0. */
 export interface SeqRange {
   afterSeq: number;
   untilSeq: number;
-  /**
-   * Resumes after this row in (seq, id) order: rows at `afterSeq` with a greater id are read too.
-   * A row CDC has not stamped holds seq 0: from `afterSeq` 0 and the nil uuid, a read answers those first.
-   */
-  afterId?: string;
 }

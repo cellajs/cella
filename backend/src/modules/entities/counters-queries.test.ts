@@ -9,7 +9,7 @@ describe('homeIdSql', () => {
     const roles = createRoleRegistry(['admin', 'member'] as const);
     const h = createEntityHierarchy(roles)
       .user()
-      .organization({ roles: roles.all })
+      .organization({ roles: roles.all, broughtAlongRole: 'member' })
       .channel('project', { parent: 'organization', roles: roles.all })
       .product('task', { parent: 'project' })
       .build();
@@ -25,7 +25,7 @@ describe('homeIdSql', () => {
     const roles = createRoleRegistry(['admin', 'member'] as const);
     const h = createEntityHierarchy(roles)
       .user()
-      .organization({ roles: roles.all })
+      .organization({ roles: roles.all, broughtAlongRole: 'member' })
       .channel('course', { parent: 'organization', roles: roles.all })
       .channel('courseSection', { parent: 'course', roles: roles.all })
       .channel('project', { parent: 'courseSection', roles: roles.all })

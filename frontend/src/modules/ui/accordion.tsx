@@ -34,7 +34,7 @@ export function AccordionContent({ className, children, ...props }: AccordionPri
   return (
     <AccordionPrimitive.Panel
       data-slot="accordion-content"
-      className="motion-safe:not-data-open:animate-accordion-up motion-safe:data-open:animate-accordion-down overflow-hidden text-sm"
+      className="h-(--accordion-panel-height) overflow-hidden text-sm transition-[height] duration-200 ease-out data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none"
       {...props}
     >
       <div className={cn('pt-0 pb-4', className)}>{children}</div>

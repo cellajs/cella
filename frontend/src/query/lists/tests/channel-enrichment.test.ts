@@ -20,7 +20,7 @@ vi.mock('~/query/lists/entity-query-registry', () => ({ getRegisteredEntityTypes
 
 const { initChannelEnrichment } = await import('~/query/lists/channel-enrichment');
 
-describe('ancestor slug enrichment', () => {
+describe('organization slug enrichment', () => {
   let unsubscribe: (() => void) | undefined;
 
   beforeEach(() => {
@@ -32,17 +32,17 @@ describe('ancestor slug enrichment', () => {
     queryClient.clear();
   });
 
-  it("keeps a project's ancestor slugs current from its own id columns, the ids standing in until a slug is cached", () => {
-    const ancestorSlugs = () => (queryClient.getQueryData(['project', 'list']) as any).pages[0].results[0].ancestorSlugs;
+  it("keeps a project's organization slug current, absent until a list holds the organization", () => {
+    const organizationSlug = () => (queryClient.getQueryData(['project', 'list']) as any).pages[0].results[0].organizationSlug;
     unsubscribe = initChannelEnrichment();
 
     queryClient.setQueryData(['project', 'list'], makeInfiniteData([{ id: 'proj-1', slug: 'my-project', organizationId: 'org-1' }]));
-    expect(ancestorSlugs()).toEqual({ organization: 'org-1' });
+    expect(organizationSlug()).toBeUndefined();
 
     queryClient.setQueryData(['organization', 'list'], makeInfiniteData([{ id: 'org-1', slug: 'acme-corp' }]));
-    expect(ancestorSlugs()).toEqual({ organization: 'acme-corp' });
+    expect(organizationSlug()).toBe('acme-corp');
 
     queryClient.setQueryData(['organization', 'list'], makeInfiniteData([{ id: 'org-1', slug: 'acme' }]));
-    expect(ancestorSlugs()).toEqual({ organization: 'acme' });
+    expect(organizationSlug()).toBe('acme');
   });
 });

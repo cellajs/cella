@@ -8,6 +8,7 @@ import { appConfig } from 'shared';
 import { AuthHeader } from '~/modules/auth/auth-header';
 import { ssoEntryQueryOptions } from '~/modules/auth/query';
 import { ssoStartUrl } from '~/modules/auth/sso-method';
+import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { ErrorNotice } from '~/modules/common/error-notice';
 import { Spinner } from '~/modules/common/spinner';
 import { Alert, AlertDescription } from '~/modules/ui/alert';
@@ -26,12 +27,11 @@ export function SsoEntryPage() {
 
   const { institution, organization, federation, status } = data;
   const organizationName = organization?.name ?? appConfig.name;
-  const image = organization?.thumbnailUrl ?? institution.logoUrl;
 
   return (
     <>
       <AuthHeader
-        image={image && <img src={image} alt="" className="size-14 rounded-md" loading="lazy" referrerPolicy="no-referrer" />}
+        image={organization && <EntityAvatar entity={{ entityType: 'organization', ...organization }} className="size-14" />}
         title={t('c:sso_entry', { organization: organizationName })}
         description={t('c:sso_entry.text', { institution: institution.name })}
       />

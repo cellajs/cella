@@ -181,7 +181,7 @@ describe('channelBundleEntries channel sections', () => {
       name: 'Acme',
       createdBy: cleo,
       included: { membership: { role: 'admin' }, counts: { attachment: 9 } },
-      ancestorSlugs: {},
+      organizationSlug: 'acme',
       stx: { mutationId: 'm1' },
     };
 

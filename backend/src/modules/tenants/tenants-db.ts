@@ -21,7 +21,7 @@ export const tenantsTable = snakeCase.table(
     /** Kinds in `appConfig.tenantKinds`: a system admin sets `test`, and only `createDemo` sets `demo`. */
     kind: varchar({ enum: tenantKindValues }).notNull().default('live'),
     status: varchar({ enum: tenantStatusValues }).notNull().default('active'),
-    /** Set by `updateTenant` when `status` changes; a deleted tenant is removed `deletedTenantDays` later. */
+    /** Set by `updateTenant` when `status` changes; a deleted tenant is removed `deletedDays` later. */
     statusChangedAt: isoTimestamp().defaultNow().notNull(),
     /** When the tenant is removed with everything in it, in any status; null for no end. */
     expiresAt: isoTimestamp(),

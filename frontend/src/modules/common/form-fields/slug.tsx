@@ -113,7 +113,7 @@ export function SlugFormField({ label, required = true, disabled, description, n
             </FormControl>
             {prefix && (
               <InputGroupAddon>
-                <InputGroupText className={cn('text-xs', !formFieldValue && 'text-faint-foreground')}>{prefix}</InputGroupText>
+                <InputGroupText className={cn('text-xs', !formFieldValue && 'text-muted-foreground')}>{prefix}</InputGroupText>
               </InputGroupAddon>
             )}
 

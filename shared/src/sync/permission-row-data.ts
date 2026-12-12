@@ -15,7 +15,7 @@ export const permissionRowDataSchema = z.object({
   ),
   // The host a bound row names: the engine refuses a bound type's row without it.
   ...recordFromKeys(
-    (appConfig.productBindings ?? []).map((binding) => binding.column),
+    appConfig.productBindings.map((binding) => binding.column),
     () => z.string().nullable().optional(),
   ),
   id: z.string(),

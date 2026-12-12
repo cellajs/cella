@@ -37,7 +37,7 @@ export function SheetTabs({ tabs }: { tabs: SheetTab[] }) {
                   initial={false}
                   layoutId={layoutId}
                   transition={glideTransition}
-                  className="bg-indicator absolute bottom-0 left-2 h-1 w-[calc(100%-1rem)] rounded-sm"
+                  className="bg-primary absolute bottom-0 left-2 h-1 w-[calc(100%-1rem)] rounded-sm"
                 />
               )}
             </button>

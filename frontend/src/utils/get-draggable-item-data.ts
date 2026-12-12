@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 24edca99)
 
 import type { EntityType } from 'shared';
 

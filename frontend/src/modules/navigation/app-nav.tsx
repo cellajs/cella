@@ -48,7 +48,7 @@ function BottomBarNav() {
       id="bottom-bar-nav"
       data-toggles-sheet={navSheetId}
       data-started={hasStarted}
-      className="chrome-hidden:translate-y-full bg-sidebar focus-view:hidden fixed bottom-0 z-100 w-full pb-[env(safe-area-inset-bottom,0px)] shadow-xs transition-transform ease-out select-none [-webkit-touch-callout:none] data-[started=false]:translate-y-full"
+      className="chrome-hidden:translate-y-full bg-muted focus-view:hidden fixed bottom-0 z-100 w-full pb-[env(safe-area-inset-bottom,0px)] shadow-xs transition-transform ease-out select-none [-webkit-touch-callout:none] data-[started=false]:translate-y-full"
     >
       <ul className="flex w-full justify-between px-2 py-1">
         {barNavItems.map((navItem) => (

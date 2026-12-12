@@ -23,7 +23,6 @@ import { UserSheetHandler } from '~/modules/user/user-sheet-handler';
 import { useUserStore } from '~/modules/user/user-store';
 import { BackgroundFill } from '~/query/sync/background-fill';
 import { TabCoordinator } from '~/query/sync/tab-coordinator';
-import { channelRouteConfig } from '~/routes-config.app';
 import { lazyNamed } from '~/utils/lazy-named';
 import { getSkipPageEnter } from '~/utils/nav-transition';
 
@@ -36,9 +35,7 @@ const DebugCrash = __DEV_TOOLS__ ? lazyNamed(() => import('~/modules/common/devt
 const usePageChannelKey = (): string | undefined => {
   const params = useParams({ strict: false }) as Record<string, string | undefined>;
 
-  const parts = appConfig.channelEntityTypes
-    .map((type) => params[channelRouteConfig[type]?.paramName ?? ''])
-    .filter((value): value is string => !!value);
+  const parts = [params.organizationSlug, params.slug].filter((value): value is string => !!value);
 
   return parts.length ? parts.join('/') : undefined;
 };

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, f9ab9382)
 
 /// <reference types="vite-plugin-svgr/client" />
 /** `RELEASE_SHA`, else the checkout's commit, else 'unknown'; the servers report the same release. */

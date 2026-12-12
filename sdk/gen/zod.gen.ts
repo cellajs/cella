@@ -779,7 +779,6 @@ export const zConnection = z.object({
     }),
     z.object({
       idpEntityIds: z.array(z.string().min(1).max(255)).optional(),
-      logoUrl: z.url().max(255).optional(),
     }),
   ]),
   createdAt: z.string(),
@@ -798,9 +797,8 @@ export const zListAttachmentsQuery = z.object({
   maxPageSize: z.int().gte(0).optional(),
   skip: z.int().gte(0).optional().default(0),
   q: z.string().max(255).optional(),
-  afterSeq: z.int().gte(0).optional(),
+  afterSeq: z.int().optional(),
   untilSeq: z.int().gte(0).optional(),
-  afterId: z.uuid().optional(),
   orderBy: z
     .enum(['name', 'name asc', 'name desc', 'createdAt', 'createdAt asc', 'createdAt desc', 'contentType', 'contentType asc', 'contentType desc'])
     .optional()
@@ -1515,7 +1513,6 @@ export const zGetSsoEntryResponse = z.object({
   }),
   institution: z.object({
     name: z.string(),
-    logoUrl: z.string().nullable(),
   }),
   organization: z
     .object({
@@ -1766,9 +1763,8 @@ export const zListBundlesQuery = z.object({
   maxPageSize: z.int().gte(0).optional(),
   skip: z.int().gte(0).optional().default(0),
   q: z.string().max(255).optional(),
-  afterSeq: z.int().gte(0).optional(),
+  afterSeq: z.int().optional(),
   untilSeq: z.int().gte(0).optional(),
-  afterId: z.uuid().optional(),
   orderBy: z.enum(['name', 'name asc', 'name desc', 'createdAt', 'createdAt asc', 'createdAt desc']).optional().default('createdAt desc'),
 });
 
@@ -2121,7 +2117,7 @@ export const zOpenLabeledShareLinkPath = z.object({
   label: z
     .string()
     .max(11)
-    .regex(/^[a-z][1-9][0-9]*$/),
+    .regex(/^[a-zA-Z][1-9][0-9]*$/),
 });
 
 export const zStartLtiToolRegistrationBody = z.object({
@@ -3770,7 +3766,6 @@ export const zCreateConnectionBody = z.object({
   idpEntityIds: z.array(z.string().min(1).max(255)).min(1).max(10),
   status: z.enum(['pending', 'active', 'disabled']).optional(),
   jitProvisioning: z.boolean().optional(),
-  logoUrl: z.string().max(255).optional(),
 });
 
 export const zCreateConnectionPath = z.object({
@@ -3813,7 +3808,6 @@ export const zUpdateConnectionBody = z.object({
   idpEntityIds: z.array(z.string().min(1).max(255)).min(1).max(10).optional(),
   status: z.enum(['pending', 'active', 'disabled']).optional(),
   jitProvisioning: z.boolean().optional(),
-  logoUrl: z.string().max(255).optional(),
 });
 
 export const zUpdateConnectionPath = z.object({

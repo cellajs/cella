@@ -107,7 +107,7 @@ export function SelectionActionBar({ count, onClear, receipt, onReceiptEnd, chil
               transition={barTransition}
               // z-108 keeps the bar under the spotlight's dim (110) with the rest of the page
               className={cn(
-                'text-editing:invisible bg-background shadow-floating inset-x-0 bottom-4 z-108 mx-auto flex w-fit items-center gap-2 rounded-lg p-2',
+                'bg-background shadow-floating inset-x-0 bottom-4 z-108 mx-auto flex w-fit items-center gap-2 rounded-lg p-2 in-[.text-editing]:invisible',
                 sheetLayer ? 'absolute' : 'fixed',
               )}
             >

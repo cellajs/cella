@@ -22,7 +22,7 @@ import { makeBlobKey, type UploadStatus } from '~/modules/attachment/offline/att
 import { attachmentStorage } from '~/modules/attachment/offline/storage-service';
 import { toaster, toastOffline } from '~/modules/common/toaster/toaster';
 import { freshAssemblyOptions } from '~/modules/common/uploader/helpers/fresh-assembly-options';
-import type { CustomUppy, CustomUppyFile, CustomUppyOptions, Plugins, UploadTokenQuery } from '~/modules/common/uploader/types';
+import type { CustomUppy, CustomUppyFile, Plugins, UploadRestrictions, UploadTokenQuery } from '~/modules/common/uploader/types';
 
 const cleanFileName = (name: string): string => {
   const originalName = name || 'na';
@@ -34,7 +34,7 @@ const cleanFileName = (name: string): string => {
 };
 
 /** Stores each blob in IndexedDB before it uploads; a public template refuses files while it cannot upload. */
-export const createUppy = async (uppyOptions: CustomUppyOptions, tokenQuery: UploadTokenQuery): Promise<CustomUppy> => {
+export const createUppy = async (restrictions: UploadRestrictions, tokenQuery: UploadTokenQuery): Promise<CustomUppy> => {
   let cloudToken: UploadToken | null = null;
   let hasCloudUpload = false;
   // `local-only` means the server has no cloud storage; offline or a failed token request leaves `pending`.
@@ -60,8 +60,9 @@ export const createUppy = async (uppyOptions: CustomUppyOptions, tokenQuery: Upl
     return true;
   };
 
-  const uppy = new Uppy({
-    ...uppyOptions,
+  const { maxFileSize } = appConfig.uploads;
+  const uppy: CustomUppy = new Uppy({
+    restrictions: { ...restrictions, maxFileSize, maxTotalFileSize: restrictions.maxNumberOfFiles * maxFileSize },
     meta: { offlineUploaded: !hasCloudUpload },
     onBeforeFileAdded: (file) => (refusesPublic() ? false : onBeforeFileAdded(file)),
     onBeforeUpload: (files) => {

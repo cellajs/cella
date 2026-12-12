@@ -27,7 +27,7 @@ export function ContentPlaceholder({ title, icon: Icon, size = 'default', classN
       className={cn('group/placeholder relative flex size-full flex-col items-center justify-center p-8 text-center data-[size=sm]:p-4', className)}
     >
       {Icon && <Icon strokeWidth={size === 'sm' ? 1 : 0.7} className="size-20 opacity-50 group-data-[size=sm]/placeholder:size-10" />}
-      <p className="text-faint-foreground mt-4 text-sm group-data-[size=sm]/placeholder:mt-2">{titleText}</p>
+      <p className="text-muted-foreground mt-4 text-sm group-data-[size=sm]/placeholder:mt-2">{titleText}</p>
       {children && <div className="mt-8 group-data-[size=sm]/placeholder:mt-4">{children}</div>}
     </div>
   );

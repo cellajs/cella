@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { z } from '@hono/zod-openapi';
 import { appConfig, type UploadTemplateId } from 'shared';
 import { transloaditService, uploadTemplates } from 'shared/transloadit-config';
-import { maxFilesPerUpload, uploadStorage } from 'shared/upload-visibility';
+import { uploadStorage } from 'shared/upload-visibility';
 import { nanoid } from 'shared/utils/nanoid';
 import { env } from '#/env';
 import { guardedFetch, parseJson, readCapped } from '#/lib/guarded-fetch';
@@ -44,15 +44,16 @@ export const isTransloaditConfigured = (): boolean => transloaditKeys() !== null
  * Signed assembly params for one upload, capped in file count and total size regardless of the client's restrictions.
  * @returns The params and their signature, or null when Transloadit is not configured.
  */
-export const signedUploadParams = (templateId: UploadTemplateId, sub: string, maxFiles = maxFilesPerUpload) => {
+export const signedUploadParams = (templateId: UploadTemplateId, sub: string, maxFiles = appConfig.uploads.maxFilesPerUpload) => {
   const keys = transloaditKeys();
   if (!keys) return null;
 
   const expires = transloaditExpiry(Date.now() + signedParamsLifetimeMs);
   const template = uploadTemplates[templateId];
   const { publicBucket, bucketName } = uploadStorage(templateId);
+  const { maxFileSize, maxFilesPerUpload } = appConfig.uploads;
   const files = Math.min(maxFiles, maxFilesPerUpload);
-  const maxSize = files * appConfig.uppy.defaultRestrictions.maxFileSize + uploadOverheadBytes;
+  const maxSize = files * maxFileSize + uploadOverheadBytes;
 
   const params = {
     auth: { key: keys.key, expires, max_size: maxSize, max_number_of_files: files },

@@ -7,8 +7,17 @@ import { nanoidTenant } from './utils/nanoid.ts';
 const pattern = new RegExp(shareLinkPath);
 
 describe('shareLinkPath', () => {
-  it('matches a share link, with or without a label and a query', () => {
-    for (const path of ['/4k2v9q7m1x0b', '/4k2v9q7m1x0b/a7', '/000000000000/t1', '/4k2v9q7m1x0b?utm=x', '/4k2v9q7m1x0b/a7?utm=x']) {
+  it('matches a share link, with or without a label and a query, also typed in capitals', () => {
+    const links = [
+      '/4k2v9q7m1x0b',
+      '/4k2v9q7m1x0b/a7',
+      '/000000000000/t1',
+      '/4k2v9q7m1x0b?utm=x',
+      '/4k2v9q7m1x0b/a7?utm=x',
+      '/4K2V9Q7M1X0B',
+      '/4K2v9q7m1x0b/A7',
+    ];
+    for (const path of links) {
       expect(pattern.test(path), path).toBe(true);
     }
   });

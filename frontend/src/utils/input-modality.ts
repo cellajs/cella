@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 21ccb900)
 
 /** Tracks touch and pen input per gesture: focusing a text field after a tap opens the on-screen keyboard. */
 

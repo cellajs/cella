@@ -12,7 +12,7 @@ vi.mock('shared', async (importOriginal) => {
   const hierarchy = actual
     .createEntityHierarchy(roles)
     .user()
-    .organization({ roles: roles.all })
+    .organization({ roles: roles.all, broughtAlongRole: 'member' })
     .channel('project', { parent: 'organization', roles: roles.all })
     .product('attachment', { parent: 'project' })
     .build();
@@ -24,7 +24,7 @@ vi.mock('shared', async (importOriginal) => {
       entityIdColumnKeys: hierarchy.idColumnKeys,
       seenTrackedProductTypes: [],
       productEmbeddings: [{ embeddedProductType: 'label', hostProductType: 'attachment', hostColumn: 'labels' }],
-      retention: { deletedItemsDays: 120 },
+      retention: { deletedDays: 120 },
     },
     hierarchy,
     isChannel: hierarchy.isChannel,

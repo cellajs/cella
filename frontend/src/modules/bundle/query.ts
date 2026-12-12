@@ -13,9 +13,6 @@ import {
   startBundleVolume,
 } from 'sdk';
 import { zBundle } from 'sdk/zod.gen';
-import { canAccess, userAccess } from '~/modules/entities/use-can';
-import { myMembershipsQueryOptions } from '~/modules/me/query';
-import { userStore } from '~/modules/user/user-store';
 import { createProductKeys } from '~/query/lists/create-query-keys';
 import { registerEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { fetchAllPages } from '~/query/lists/fetch-all-pages';
@@ -48,14 +45,6 @@ export const bundlesCanonicalOptions = ({ organizationId, tenantId }: QueryOrgCo
     }),
     { organizationId, tenantId },
   );
-
-/** Decides from the cached memberships; false until they load. */
-export function mayCreateBundleIn(organizationId: string): boolean {
-  const memberships = queryClient.getQueryData(myMembershipsQueryOptions().queryKey)?.results;
-  const { user } = userStore.getState();
-  if (!user || !memberships) return false;
-  return canAccess(userAccess(user, memberships), 'create', 'bundle', { id: organizationId, entityType: 'organization' });
-}
 
 const writeBundleToCache = (bundle: Bundle) => writeRows([bundle]);
 

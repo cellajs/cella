@@ -22,13 +22,13 @@ export const buttonVariants = cva(
         success: 'intent-success',
         info: 'intent-info',
         warning: 'intent-warning',
-        secondary: 'bg-secondary text-secondary-foreground hover:bg-muted-hover aria-expanded:bg-secondary aria-expanded:text-secondary-foreground',
-        outline: 'border-input bg-background hover:bg-background-hover hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground',
+        secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80 aria-expanded:bg-secondary aria-expanded:text-secondary-foreground',
+        outline: 'border-input bg-background hover:bg-hover hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground',
         ghost: 'hover:bg-hover hover:text-foreground aria-expanded:bg-hover aria-expanded:text-foreground',
         quiet:
           'text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:text-foreground aria-expanded:bg-hover aria-expanded:text-foreground',
         link: 'link-inline text-primary',
-        glass: [glassClass, 'hover:border-glass-edge-hover hover:bg-background/60 aria-busy:opacity-100'],
+        glass: [glassClass, 'hover:border-foreground/30 more-contrast:hover:border-foreground hover:bg-background/60 aria-busy:opacity-100'],
         cell: 'group/cell-button text-foreground-soft hover:text-foreground flex w-full justify-start font-normal focus-visible:ring-transparent focus-visible:ring-offset-transparent *:data-[slot=avatar]:transition-opacity hover:*:data-[slot=avatar]:opacity-100 sm:*:data-[slot=avatar]:opacity-80',
         input: 'border-input bg-background aria-invalid:border-destructive',
         // A list row in a `DrawerRowGroup`
@@ -62,15 +62,15 @@ export const buttonVariants = cva(
       {
         variant: ['default', 'brand', 'destructive', 'success', 'info', 'warning'],
         soft: true,
-        // The strong steps keep the button legible on a soft-tinted surface.
-        className: 'soft-bg-strong soft-border-medium hover:soft-bg-stronger hover:soft-border-strong soft-text-strong hover:soft-text-stronger',
+        // Alpha fills stack on a soft-tinted surface, where an opaque soft-bg would blend into it.
+        className: 'soft-text border-(--intent-color)/40 bg-(--intent-color)/18 hover:border-(--intent-color) hover:bg-(--intent-color)/26',
       },
       { variant: 'default', soft: false, className: 'bg-primary text-primary-foreground hover:bg-primary/80' },
       { variant: 'brand', soft: false, className: 'bg-brand text-brand-foreground hover:bg-brand/80' },
-      { variant: 'destructive', soft: false, className: 'bg-destructive text-destructive-foreground hover:bg-destructive/80' },
-      { variant: 'success', soft: false, className: 'bg-success text-success-foreground hover:bg-success/80' },
-      { variant: 'info', soft: false, className: 'bg-info text-info-foreground hover:bg-info/80' },
-      { variant: 'warning', soft: false, className: 'bg-warning text-warning-foreground hover:bg-warning/80' },
+      { variant: 'destructive', soft: false, className: 'bg-destructive text-intent-foreground hover:bg-destructive/80' },
+      { variant: 'success', soft: false, className: 'bg-success text-intent-foreground hover:bg-success/80' },
+      { variant: 'info', soft: false, className: 'bg-info text-intent-foreground hover:bg-info/80' },
+      { variant: 'warning', soft: false, className: 'bg-warning text-intent-foreground hover:bg-warning/80' },
       // A row's height and inset outrank the size variant, sized like a native action sheet row
       { variant: 'row', className: 'h-11 px-4' },
       // A flat tint stops a disabled solid fill reading as a live secondary button; a busy button keeps its fill.

@@ -6,7 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { appConfig } from 'shared';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket as WsWebSocket } from 'ws';
-import { yjsPendingQueueCap } from '../constants';
+import { resourceLimits } from '../constants';
 import { createExpiredToken, createSignedToken, deferred, openSocket, recordCrashes, startRelayServer, until } from './helpers';
 
 // `authorizeDocument` grants the requested document; `hold` keeps it pending, `error` fails it like a database outage.
@@ -325,8 +325,8 @@ describe('setupConnectionHandler: per-socket ordering', () => {
     const { ws, closed } = await openSocket(`${baseUrl}/entity-cap?token=${token}`);
 
     // One frame more than the queue holds while authorization is pending: the dropped one would never get its `Saved`.
-    for (let i = 0; i <= yjsPendingQueueCap; i++) ws.send(new Uint8Array([0, 2, i % 250]));
-    await until(() => framesReceived === before + yjsPendingQueueCap + 1);
+    for (let i = 0; i <= resourceLimits.socket.pendingQueueCap; i++) ws.send(new Uint8Array([0, 2, i % 250]));
+    await until(() => framesReceived === before + resourceLimits.socket.pendingQueueCap + 1);
 
     expect(await closed).toEqual({ code: 1011, reason: 'Too many frames before authorization' });
     authorization.release();

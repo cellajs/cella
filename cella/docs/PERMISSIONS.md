@@ -368,7 +368,7 @@ The members an answer names beside its type, such as `resource`, are top-level m
 | A key or token whose scopes cover none of those the route declares | 403 `forbidden`, `reason: 'insufficient_scope'`, `scope` | The answer confirms no id: the refusal comes before any row is read |
 | A channel's members or invitations, or an invite, for a caller whose roles do not read that channel's people | 403 `forbidden`, `entityType: 'user'` | The caller reads the channel: the answer names what it may not read |
 | A write in an archived channel, or into one | 403 `channel_archived` with `entityType` | The caller reads the channel, so the answer names the state that refuses, not the id |
-| A role above the caller's on the channel: granted, brought along by an accept, held by the member or service account acted on | 403 `forbidden`, `reason: 'role_exceeds_actor'`, `role` | The caller may act on the channel: the answer names the role it may not hand out |
+| A role above the caller's on the channel: granted, or held by the member or service account acted on | 403 `forbidden`, `reason: 'role_exceeds_actor'`, `role` | The caller may act on the channel: the answer names the role it may not hand out |
 | A membership in a channel the menu nests, for someone outside its parent | 403 `parent_membership_required` with the parent's `entityType` | The channel's place decides, not a role: the answer names the channel to join first |
 | A list option the caller may not use, such as another user's role filter | 403 `forbidden`, `reason` | Refused, never dropped: a dropped option answers a narrower question with the wider list |
 | Another user the caller does not see, missing and unseen alike | 403 `forbidden`, `entityType: 'user'` | One answer hides existence, as a 404 would |
@@ -392,7 +392,7 @@ A role's `read` on `user` decides whom its holders see. Someone sees a person wh
 - An elevated role sees the members of its channel and everything below it.
 - Everyone sees themselves, and a system admin sees every account in the users table and the user search.
 
-Someone who is in the organization only through a channel holds the organization role that channel's membership brings along (`organizationRoles`), and that role decides what they see there. If you give that role no grant on people or on the channels below, such a person sees the people of their channels alone. A role for people invited to the organization itself can see more.
+Someone who is in the organization only through a channel holds the organization role that channel's membership brings along (`broughtAlongRole`), and that role decides what they see there. If you give that role no grant on people or on the channels below, such a person sees the people of their channels alone. A role for people invited to the organization itself can see more.
 
 The people a member sees show their `UserBase` fields, email address included: in member lists, on their profile and in the user search, which matches name and address. They also show `lastSeenAt`, when the user was last active in any of their tenants.
 

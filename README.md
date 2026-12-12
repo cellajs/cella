@@ -33,8 +33,6 @@
 
 - [Quickstart](./cella/docs/QUICKSTART.md)
 - [Architecture](./cella/docs/ARCHITECTURE.md)
-- [Agent guidelines](./cella/AGENTS.md)
-
 
 ## Requirements
 
@@ -57,31 +55,31 @@ Then read the [Quickstart](./cella/docs/QUICKSTART.md).
 ## AI policy / disclaimer
 Last updated Dec 11, 2026
 
-Cella began in December 2023 as a side project to modernize our own web apps. Cella has been rewritten several times since. AI agents help us write most new code and docs from early 2026. 
+Cella began in December 2023 as a side project to modernize our own web apps. AI agents help us write most new code and docs from early 2026. Lots of code and all decisions are made by humans. That said, you can consider this project to be using AI beyond code assistance: to iterate more quickly until we approach v1.
 
-This AI policy isn't about how code or docs gets built: it is about requiring human understanding and reviewing. We do this in two ways: required reviews before a PR is merged (the best but not enforced pre-v1) and for all files separately. Source files and docs have a line like this: 
+This AI policy is focused on requiring human understanding and reviewing. We do this in two ways: required reviews before a PR is merged (the best but not enforced pre-v1) and for all files separately. Source files and docs have a line like this: 
 
 ```ts
 // review:flipvanhaaren status:reviewed (2026-12-11, b064bea7)
 ```
 
-As a reviewer you only fill in the review status: `unreviewed`, `partly` or `reviewed`. We review on many aspects but the marker only represents a security & privacy review. The name of the reviewer, the date and a fingerprint of the file gets stamped during commit.
+As a reviewer you fill in the review status: `unreviewed`, `partly` or `reviewed`. The name of the reviewer, the date and a fingerprint of the file gets stamped during commit.
 
 <!-- review-count -->
 <details>
-<summary>Reviewed so far: 18 files wholly and 0 partly out of about 3,200 (1%)</summary>
+<summary>Reviewed so far: 173 files fully and 0 partly out of about 3,220 (5%)</summary>
 
-| Package | Files | Wholly | Partly | Share |
+| Package | Files | Reviewed | Partly | Share |
 | :-- | --: | --: | --: | --: |
-| frontend | 1,450 | 0 | 0 | 0% |
-| backend | 1,270 | 0 | 0 | 0% |
-| shared | 210 | 0 | 0 | 0% |
-| cella | 110 | 5 | 0 | 4% |
-| cdc | 80 | 0 | 0 | 0% |
-| yjs | 52 | 0 | 0 | 0% |
-| sdk | 16 | 0 | 0 | 0% |
+| frontend | 1,450 | 69 | 0 | 5% |
+| backend | 1,270 | 5 | 0 | 0% |
+| shared | 200 | 32 | 0 | 16% |
+| cella | 130 | 39 | 0 | 30% |
+| cdc | 80 | 3 | 0 | 4% |
+| yjs | 52 | 6 | 0 | 12% |
+| sdk | 16 | 6 | 0 | 38% |
 | (root) | 15 | 13 | 0 | 87% |
-| **total** | **3,200** | **18** | **0** | **1%** |
+| **total** | **3,220** | **173** | **0** | **5%** |
 
 </details>
 <!-- /review-count -->

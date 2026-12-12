@@ -19,6 +19,9 @@ export type CustomUppy = Uppy<UppyMeta, UppyBody>;
 export type CustomUppyFile = UppyFile<UppyMeta, UppyBody>;
 export type CustomUppyOptions = UppyOptions<UppyMeta, UppyBody>;
 
+/** The files one upload takes; `createUppy` adds the size limits of `appConfig.uploads`. */
+export type UploadRestrictions = { allowedFileTypes: string[]; maxNumberOfFiles: number };
+
 export type Plugins = ('webcam' | 'image-editor' | 'audio' | 'screen-capture' | 'url')[];
 
 export type UploadResults<T extends UploadTemplateId, K = UserMeta> = { [key in TemplateStepKeys<T>]: UploadedFile<K>[] };

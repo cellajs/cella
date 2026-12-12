@@ -1,13 +1,10 @@
 // review status:unreviewed
 
 import type { ProductEntityType } from '../types.ts';
-import { redirectedApexOrigin } from './apex-origin.ts';
 import { appConfig } from './config-builder/app-config.ts';
 import { productLinkLetter } from './numbered-products.ts';
 
 const frontendOrigin = new URL(appConfig.frontendUrl).origin;
-// The bare domain is shorter to paste; the load balancer sends it on to the app host with the path kept.
-const linkOrigin = redirectedApexOrigin(new URL(frontendOrigin).hostname, appConfig.domain) ?? frontendOrigin;
 
 /**
  * A row's share link: the code alone opens the row, and the `/{letter}{number}` tail only names it for a reader.
@@ -15,7 +12,7 @@ const linkOrigin = redirectedApexOrigin(new URL(frontendOrigin).hostname, appCon
  */
 export const productShareLink = (code: string, entityType: ProductEntityType, number = 0): string => {
   const letter = productLinkLetter(entityType);
-  return `${linkOrigin}/${code}${letter && number > 0 ? `/${letter}${number}` : ''}`;
+  return `${frontendOrigin}/${code}${letter && number > 0 ? `/${letter}${number}` : ''}`;
 };
 
 /**

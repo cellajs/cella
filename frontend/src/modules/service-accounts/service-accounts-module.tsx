@@ -3,22 +3,23 @@
 import { defineFrontendModule } from '~/lib/module';
 import { lazyNamed } from '~/utils/lazy-named';
 
-const ApiKeysCard = lazyNamed(() => import('~/modules/service-accounts/api-keys-card'), 'ApiKeysCard');
+const IntegrationsCard = lazyNamed(() => import('~/modules/service-accounts/integrations-card'), 'IntegrationsCard');
 
 defineFrontendModule({
   name: 'service-accounts',
   maintainer: 'cella',
   packages: ['frontend', 'backend'],
-  description: 'Service accounts and their API keys, managed from organization settings.',
+  description:
+    'Service accounts and their API keys, and the Integrations card of organization settings, which lists them beside the installed LTI tools and LTI connections that act as service accounts too.',
   tools: [
     {
-      id: 'api-keys',
-      label: 'c:api_keys',
+      id: 'integrations',
+      label: 'c:integrations',
       order: 60,
-      // Shown to organization admins: creating machine actors is their act.
+      // Shown to organization admins: every list in it makes or holds a machine actor.
       requires: 'update',
       slot: 'organization.settings',
-      render: (organization) => <ApiKeysCard organization={organization} />,
+      render: (organization) => <IntegrationsCard organization={organization} />,
     },
   ],
 });

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, bf63e8a3)
 
 import type { ConfigMode } from 'shared';
 

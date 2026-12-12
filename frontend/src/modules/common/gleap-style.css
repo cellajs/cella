@@ -4,7 +4,7 @@
 }
 
 .bb-feedback-button > .bb-feedback-button-icon {
-  background-color: var(--secondary);
+  background-color: var(--muted);
 }
 
 .bb-feedback-button > .bb-feedback-button-icon > svg {

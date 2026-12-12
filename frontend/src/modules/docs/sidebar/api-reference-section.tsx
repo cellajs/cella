@@ -111,7 +111,7 @@ function ApiReferenceGroup({ reference, label, count, isActive, isOpen, isOnRout
           className={cn(expandRowLinkClass, 'w-full justify-start pr-9', isActive && 'bg-accent font-semibold')}
         >
           <span>{label}</span>
-          {!isOpen && <span className="text-faint-foreground text-xs">{count}</span>}
+          {!isOpen && <span className="text-muted-foreground text-xs">{count}</span>}
         </Link>
         <RowExpandToggle isExpanded={isOpen} onToggle={onToggle} />
       </div>

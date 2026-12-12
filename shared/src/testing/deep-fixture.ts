@@ -34,7 +34,7 @@ export const makeDeepHierarchy = (
 ) =>
   createEntityHierarchy(deepRoles)
     .user()
-    .organization({ roles: deepChannelRoles.organization, elevated: elevated.organization })
+    .organization({ roles: deepChannelRoles.organization, elevated: elevated.organization, broughtAlongRole: 'member' })
     .channel('course', { parent: 'organization', roles: deepChannelRoles.course, elevated: elevated.course })
     .channel('courseSection', { parent: 'course', roles: deepChannelRoles.courseSection, elevated: elevated.courseSection })
     .channel('project', {

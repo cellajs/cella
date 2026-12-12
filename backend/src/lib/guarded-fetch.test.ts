@@ -64,13 +64,13 @@ describe('guardedFetch', () => {
     },
   );
 
-  it('connects to the vetted address, without resolving the host again', async () => {
+  it('connects to the vetted addresses, without resolving the host again', async () => {
     const transport = vi.fn<GuardedTransport>(async () => new Response('{"ok":true}'));
 
     const response = await guardedFetch('https://platform.example.edu/configuration', { resolve: async () => [publicAddress], transport });
 
     expect(response.text).toBe('{"ok":true}');
-    expect(transport.mock.calls[0][0]).toMatchObject({ target: publicAddress, url: new URL('https://platform.example.edu/configuration') });
+    expect(transport.mock.calls[0][0]).toMatchObject({ targets: [publicAddress], url: new URL('https://platform.example.edu/configuration') });
   });
 });
 
@@ -154,5 +154,12 @@ describe('guardedFetch over sockets', () => {
     const fetching = guardedFetch(`${origin}/stall`, { resolve: async () => [loopback], timeoutMs: 300 });
 
     await expect(fetching).rejects.toMatchObject({ type: 'outbound_request_failed', meta: { reason: 'timeout' } });
+  });
+
+  it('tries the next vetted address when the first refuses the connection', async () => {
+    // Nothing listens on ::1 at the fixture's port, where `localhost` on macOS resolves first.
+    const response = await guardedFetch(`${origin}/`, { resolve: async () => [ipv6('::1'), loopback] });
+
+    expect(response.text).toBe('fixture');
   });
 });

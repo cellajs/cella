@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 830d9c41)
 
 /** Returns the classes unchanged: `biome.jsonc` lists `tw` so that useSortedClasses sorts them. */
 export function tw(strings: TemplateStringsArray, ...values: (string | number)[]): string;

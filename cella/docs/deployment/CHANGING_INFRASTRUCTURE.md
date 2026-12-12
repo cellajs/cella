@@ -24,7 +24,7 @@ To apply, run `pnpm cella infra apply`:
 1. Builds the engine image from your checkout's tracked files and pushes it to the environment's registry on your operator key. No run starts from the image until the `up` names it.
 2. Shows the plan, with drift made outside Pulumi and the main job's new image, and asks once whether to apply it. Answering no applies nothing.
 3. On a yes, applies the plan. Running machines stay in place, as no machine is a resource of the program. If another apply ran meanwhile, you see the new plan and confirm again.
-4. Records the engine it published in `applied.json`, with its description beside the hash, and fails when it cannot. It verifies that the declared database privileges exist, and a mismatch fails the run. `pnpm cella infra --debug-provider` keeps the engine and provider log under `cella/infra/.debug/`. Last, it starts a target whose last run ended blocked or apply needed.
+4. Records the engine it published in `applied.json`, with its description beside the hash, and fails when it cannot. It verifies that the declared database privileges exist, and a mismatch fails the run. `pnpm cella infra --debug-provider` keeps the engine and provider log under `cella/infra/.debug/`. Last, it starts a target whose last run ended blocked or apply needed, when that target describes the app as this apply does.
 
 When an identity differs from the declared ones, the apply stops before changing anything and names `identities`.
 
@@ -49,7 +49,7 @@ Three rules decide what a release owes:
 - **Changed description:** it ends **apply needed** until an apply from a checkout with the change. The run names the changed fields, such as `services.search added`.
 - **Engine code only:** a new `@cellajs/cli` that changes only the engine needs no apply. The release deploys on the applied engine, and its own engine runs from the next apply on.
 
-The apply that publishes a changed description starts its release again ([Apply needed](./RUNBOOKS.md#apply-needed)). Before it builds, the apply compares this checkout's description with the waiting release's. When they differ it names the fields and asks before going on: that release would keep waiting.
+The apply that publishes a changed description starts its release again ([Apply needed](./RUNBOOKS.md#apply-needed)). Before it builds, the apply compares this checkout's description with the waiting release's. When they differ it names the fields, as that release would keep waiting. A checkout past the release goes on, since its apply serves the next one. Any other asks first.
 
 A deploy reads what the last apply made, and stops with "an apply makes it" when something it needs is missing. A change a deploy does not need, such as a bucket policy, waits for the next apply. An engine change that owes one names it in its alignment.
 

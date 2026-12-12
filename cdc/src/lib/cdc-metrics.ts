@@ -1,7 +1,8 @@
 // review status:unreviewed
 
 import { sql } from 'drizzle-orm';
-import { cdcSlotName, resourceLimits } from '../constants';
+import { resourceLimits } from '../constants';
+import { env } from '../env';
 import { cdcDb } from './db';
 import { log } from './pino';
 
@@ -134,7 +135,7 @@ class Metrics {
       const result = await cdcDb.execute<{ lag_bytes: string; active: boolean; wal_status: string }>(
         sql`SELECT active, wal_status, pg_wal_lsn_diff(pg_current_wal_lsn(), confirmed_flush_lsn)::text AS lag_bytes
             FROM pg_replication_slots
-            WHERE slot_name = ${cdcSlotName}`,
+            WHERE slot_name = ${env.CDC_SLOT_NAME}`,
       );
       const row = result.rows[0];
       if (row) {

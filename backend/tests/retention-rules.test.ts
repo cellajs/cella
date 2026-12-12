@@ -52,8 +52,8 @@ describe('runRetention() row rules', () => {
     const organization = await createTestOrganization();
 
     const sessions = {
-      gone: await insertTestSession(user, { expiresInMs: -(retention.sessionDaysAfterExpiry + 1) * day }),
-      kept: await insertTestSession(user, { expiresInMs: -(retention.sessionDaysAfterExpiry - 1) * day }),
+      gone: await insertTestSession(user, { expiresInMs: -(retention.signInRecordDays + 1) * day }),
+      kept: await insertTestSession(user, { expiresInMs: -(retention.signInRecordDays - 1) * day }),
     };
     cases.push({
       rule: 'sessions',
@@ -64,8 +64,8 @@ describe('runRetention() row rules', () => {
     });
 
     const tokens = {
-      gone: (await insertTestToken('magic', user, { expiresInMs: -(retention.tokenDaysAfterExpiry + 1) * day })).row,
-      kept: (await insertTestToken('magic', user, { expiresInMs: -(retention.tokenDaysAfterExpiry - 1) * day })).row,
+      gone: (await insertTestToken('magic', user, { expiresInMs: -(retention.signInRecordDays + 1) * day })).row,
+      kept: (await insertTestToken('magic', user, { expiresInMs: -(retention.signInRecordDays - 1) * day })).row,
     };
     cases.push({
       rule: 'tokens',
@@ -84,8 +84,8 @@ describe('runRetention() row rules', () => {
     const devicesOf = (userId: string) => async () =>
       (await db.select({ hash: devicesTable.deviceIdHash }).from(devicesTable).where(eq(devicesTable.userId, userId))).map((row) => row.hash);
     const signedInLongAgo = {
-      gone: await device(user.id, outside(retention.deviceDaysSinceSignIn)),
-      kept: await device(user.id, inside(retention.deviceDaysSinceSignIn)),
+      gone: await device(user.id, outside(retention.deviceDays)),
+      kept: await device(user.id, inside(retention.deviceDays)),
     };
     cases.push({ rule: 'devices since sign-in', remaining: devicesOf(user.id), kept: [signedInLongAgo.kept], removed: [signedInLongAgo.gone] });
     // Recent sign-ins minutes apart: only the cap decides which devices go.
@@ -108,8 +108,8 @@ describe('runRetention() row rules', () => {
     const soon = new Date(Date.now() + day);
     const payloads = {
       expired: await payload(ago(1), null),
-      usedLongAgo: await payload(soon, outside(retention.oidcPayloadDaysAfterUse)),
-      usedRecently: await payload(soon, inside(retention.oidcPayloadDaysAfterUse)),
+      usedLongAgo: await payload(soon, outside(retention.signInRecordDays)),
+      usedRecently: await payload(soon, inside(retention.signInRecordDays)),
       open: await payload(null, null),
     };
     cases.push({
@@ -200,9 +200,9 @@ describe('runRetention() row rules', () => {
       return id;
     };
     const tombstones = {
-      expired: await attachment(outside(retention.deletedItemsDays), 5),
-      recent: await attachment(inside(retention.deletedItemsDays), 6),
-      newest: await attachment(outside(retention.deletedItemsDays), 100),
+      expired: await attachment(outside(retention.deletedDays), 5),
+      recent: await attachment(inside(retention.deletedDays), 6),
+      newest: await attachment(outside(retention.deletedDays), 100),
       live: await attachment(null, 7),
     };
     cases.push({
@@ -223,8 +223,8 @@ describe('runRetention() row rules', () => {
 
     const limits = { gone: `retention-test:${nanoid(8)}`, kept: `retention-test:${nanoid(8)}` };
     await db.insert(rateLimitsTable).values([
-      { key: limits.gone, points: 1, expire: outside(retention.rateLimitDaysAfterWindow) },
-      { key: limits.kept, points: 1, expire: inside(retention.rateLimitDaysAfterWindow) },
+      { key: limits.gone, points: 1, expire: ago(1) },
+      { key: limits.kept, points: 1, expire: new Date(Date.now() + day) },
     ]);
     cases.push({
       rule: 'rate limits',
@@ -249,7 +249,7 @@ describe('runRetention() row rules', () => {
       });
       return id;
     };
-    const period = retention.pushSubscriptionDaysUnseen;
+    const period = retention.deviceDays;
     const subscriptions = {
       unseen: await subscription(outside(period), ago(period * 2)),
       seen: await subscription(inside(period), ago(period * 2)),
@@ -320,11 +320,11 @@ describe('runRetention() row rules', () => {
       return account.id;
     };
     const ltiAccounts = {
-      unheld: await ltiAccount({ at: outside(retention.unlaunchedLtiAccountDays) }),
-      recent: await ltiAccount({ at: inside(retention.unlaunchedLtiAccountDays) }),
-      launched: await ltiAccount({ at: outside(retention.unlaunchedLtiAccountDays), launched: true }),
-      member: await ltiAccount({ at: outside(retention.unlaunchedLtiAccountDays), member: true }),
-      connected: await ltiAccount({ at: outside(retention.unlaunchedLtiAccountDays), connectionId: liveConnection.id }),
+      unheld: await ltiAccount({ at: outside(retention.unusedDays) }),
+      recent: await ltiAccount({ at: inside(retention.unusedDays) }),
+      launched: await ltiAccount({ at: outside(retention.unusedDays), launched: true }),
+      member: await ltiAccount({ at: outside(retention.unusedDays), member: true }),
+      connected: await ltiAccount({ at: outside(retention.unusedDays), connectionId: liveConnection.id }),
     };
     cases.push({
       rule: 'unlaunched LTI accounts',
@@ -392,12 +392,12 @@ describe('runRetention() collection of unreferenced owned rows', () => {
       await insertAttachmentRow(buildInsertableProduct('attachment', { ...row, ...stamps }, id));
       return id;
     };
-    const old = outside(retention.unreferencedItemsDays);
+    const old = outside(retention.unusedDays);
     const deletedBefore = ago(3).toISOString();
     const rows = {
       named: await attachment(old),
       namedOnce: await attachment(old),
-      young: await attachment(inside(retention.unreferencedItemsDays)),
+      young: await attachment(inside(retention.unusedDays)),
       unnamed: await attachment(old),
       namedByDeletedHost: await attachment(old),
       namedElsewhere: await attachment(old),

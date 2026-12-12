@@ -8,8 +8,8 @@ import { PgInstrumentation } from '@opentelemetry/instrumentation-pg';
 import { UndiciInstrumentation } from '@opentelemetry/instrumentation-undici';
 import type { SpanProcessor } from '@opentelemetry/sdk-trace';
 import { type AppServiceConfig, appConfig } from 'shared';
-import { appBackendServices } from 'shared/config-builder/backend-services.app';
-import type { AppBackendService } from 'shared/config-builder/types';
+import { appBackendServices } from 'shared/config-builder/service-paths';
+import type { AppBackendServiceConfig } from 'shared/config-builder/types';
 import { createOtelSDK, type OtelSDK } from 'shared/telemetry/otel';
 import { env } from '#/env';
 import { service } from '#/lib/otel-env';
@@ -36,7 +36,7 @@ function tracedPorts(): number[] {
   const services: Readonly<Record<string, AppServiceConfig>> = appConfig.services;
   const tracedServices = [
     'mcp',
-    ...Object.entries<AppBackendService>(appBackendServices).flatMap(([name, { tracedRequests }]) => (tracedRequests ? [name] : [])),
+    ...Object.entries<AppBackendServiceConfig>(appBackendServices).flatMap(([name, { tracedRequests }]) => (tracedRequests ? [name] : [])),
   ];
   if (env.SERVICE !== 'api') return tracedServices.includes(env.SERVICE) ? [services[env.SERVICE].port] : [];
   // Under `singleVM`, `main.api.ts` folds each enabled one of these services into the API process.

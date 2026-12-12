@@ -97,7 +97,7 @@ export async function downloadGroupFiles(blocks: readonly CustomBlock[], media: 
   if (files.length === 0) return;
   const fileName = safeFileName(`${zipName || defaultExportName({ name: i18n.t('c:file_other') })}.zip`);
   // A file without a size may be as large as an upload can be
-  const estimate = files.reduce((sum, { props }) => sum + (sizeOf(props) ?? appConfig.uppy.defaultRestrictions.maxFileSize), 0);
+  const estimate = files.reduce((sum, { props }) => sum + (sizeOf(props) ?? appConfig.uploads.maxFileSize), 0);
   const largeGroup = files.length > 1 && estimate > browserMemoryBytes;
   let target: ZipTarget | null | undefined;
   try {

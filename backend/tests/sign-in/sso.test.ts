@@ -161,7 +161,7 @@ describe('SSO sign-in through an institution', async () => {
       id: connection.id,
       status: 'active',
       federation: { key: 'surfconext', name: 'SURFconext' },
-      institution: { name: 'Hogeschool Utrecht', logoUrl: null },
+      institution: { name: 'Hogeschool Utrecht' },
       organization: { id: organization.id, name: organization.name },
     });
 

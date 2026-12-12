@@ -9,7 +9,7 @@ export function InputTriggerButton({ className, children, ...props }: ComponentP
   return (
     <Button variant="input" className={cn('justify-between font-normal', className)} {...props}>
       {children}
-      <ChevronDownIcon className="text-faint-foreground shrink-0" />
+      <ChevronDownIcon className="text-muted-foreground shrink-0" />
     </Button>
   );
 }

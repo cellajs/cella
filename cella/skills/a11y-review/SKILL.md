@@ -2,7 +2,7 @@
 name: a11y-review
 description: Run the WCAG audit, fix what it finds, check each fix in the running app, and review the criteria the audit leaves open, recording every decision with its evidence in the conformance ledger.
 ---
-<!-- review status:unreviewed -->
+<!-- review:flipvanhaaren status:reviewed (2026-12-12, a7ed3cbc) -->
 
 # The accessibility audit loop
 
@@ -30,7 +30,7 @@ The template's accessibility fixes arrive through synced files only. An app's ow
 - **Dragging (2.5.7)**: every drag (reorder, resize, move) has a button or key that does the same. A reorder moves through `ReorderHandle`, which has both.
 - **Character keys (2.1.4)**: every hotkey needs Ctrl, Alt or Meta (`Mod`), as in `docs-layout.tsx`. A character alone or with Shift is never registered: there is no switch to turn shortcuts off.
 - **Motion (2.2.2)**: animation follows the reduced-motion preference: `motion-safe:` on a start or end transform, `motion-reduce:` on a size transition or a looping keyframe, the root `<MotionConfig reducedMotion="user">` for `motion` components, `scrollBehavior()` for a scroll the app starts.
-- **Dimmed text (1.4.3)**: dim text with a text step (`text-muted-foreground`, `text-faint-foreground`), never with opacity: `opacity-*` or `/70` lowers its contrast below what the token was measured at.
+- **Dimmed text (1.4.3)**: dim text with a text step (`text-foreground-soft`, `text-muted-foreground`), never with opacity: `opacity-*` or `/70` lowers its contrast below what the token was measured at.
 
 ## The fix loop
 

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { claimPortOffset, resolveDevPortOffset, shiftLocalPort } from './dev-port-offset.ts';
+import { claimPortOffset, resolveDevPortOffset, shiftLocalPort } from './dev-ports.ts';
 
 describe('shiftLocalPort', () => {
   it('moves the port of a localhost URL and keeps the rest', () => {
@@ -26,7 +26,7 @@ describe('claimPortOffset', () => {
     fs.mkdirSync(gitDir, { recursive: true });
     return gitDir;
   };
-  const claim = (owner: string, isRunning = (_offset: number) => true) => claimPortOffset(fs, path.join(dir, 'offsets'), owner, isRunning);
+  const claim = (owner: string) => claimPortOffset(path.join(dir, 'offsets'), owner);
 
   beforeEach(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dev-port-offsets-'));
@@ -49,14 +49,15 @@ describe('claimPortOffset', () => {
     expect(claim(worktree('c'))).toBe(100);
   });
 
-  it('takes an offset whose stack is stopped once all nine are held, and never one whose stack runs', () => {
+  it('refuses a tenth worktree and names the holders, until one is removed', () => {
     const owners = Array.from({ length: 9 }, (_, index) => worktree(`w${index}`));
     for (const owner of owners) claim(owner);
     const latecomer = worktree('late');
-    expect(claim(latecomer, (offset) => offset !== 400)).toBe(400);
+    // Sharing a held offset's ports would let `pnpm stop` in one worktree end the other's stack.
+    expect(() => claim(latecomer)).toThrow(owners[3]);
+    expect(claim(owners[3])).toBe(400);
+    fs.rmSync(owners[3], { recursive: true });
     expect(claim(latecomer)).toBe(400);
-    // Sharing a running stack's ports would let `pnpm stop` in one worktree end the other's stack.
-    expect(() => claim(owners[3])).toThrow(latecomer);
   });
 });
 
@@ -65,15 +66,15 @@ describe('resolveDevPortOffset', () => {
 
   it('takes DEV_PORT_OFFSET as given, 0 included', () => {
     vi.stubEnv('DEV_PORT_OFFSET', '900');
-    expect(resolveDevPortOffset([])).toBe(900);
+    expect(resolveDevPortOffset()).toBe(900);
     vi.stubEnv('DEV_PORT_OFFSET', '0');
-    expect(resolveDevPortOffset([])).toBe(0);
+    expect(resolveDevPortOffset()).toBe(0);
   });
 
   it('refuses a value that is not a whole number of ports', () => {
     vi.stubEnv('DEV_PORT_OFFSET', 'abc');
-    expect(() => resolveDevPortOffset([])).toThrow('Invalid DEV_PORT_OFFSET');
+    expect(() => resolveDevPortOffset()).toThrow('Invalid DEV_PORT_OFFSET');
     vi.stubEnv('DEV_PORT_OFFSET', '-100');
-    expect(() => resolveDevPortOffset([])).toThrow('Invalid DEV_PORT_OFFSET');
+    expect(() => resolveDevPortOffset()).toThrow('Invalid DEV_PORT_OFFSET');
   });
 });

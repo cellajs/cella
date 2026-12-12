@@ -92,6 +92,10 @@ describe('productListQuerySchema', () => {
     expect(schema.parse({ afterSeq: '0', untilSeq: '1' })).toMatchObject({ afterSeq: 0, untilSeq: 1 });
   });
 
+  it('parses a range read that starts below every unstamped row', () => {
+    expect(schema.parse({ afterSeq: '-9007199254740991', untilSeq: '150' })).toMatchObject({ afterSeq: Number.MIN_SAFE_INTEGER, untilSeq: 150 });
+  });
+
   it('reads a normal page without bounds', () => {
     expect(schema.parse({ q: 'report', skip: '40' })).toMatchObject({ q: 'report', skip: 40 });
   });
@@ -101,7 +105,9 @@ describe('productListQuerySchema', () => {
     { untilSeq: '150' },
     { afterSeq: '150', untilSeq: '150' },
     { afterSeq: '151', untilSeq: '150' },
-    { afterSeq: '-1', untilSeq: '150' },
+    { afterSeq: '-9007199254740992', untilSeq: '150' },
+    { afterSeq: '-1.5', untilSeq: '150' },
+    { afterSeq: '-5', untilSeq: '-1' },
     { afterSeq: '50', untilSeq: '9007199254740992' },
     { afterSeq: '50', untilSeq: '150', q: 'report' },
     { afterSeq: '50', untilSeq: '150', skip: '1000' },

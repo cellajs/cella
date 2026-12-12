@@ -205,8 +205,8 @@ export const retentionRows: RetentionRowWording[] = [
   { label: 'c:retention.history_and_notifications', records: ['Activity history', 'Seen marks', 'Notifications'] },
   {
     label: 'c:retention.exports',
-    records: ['Export archives and their zips'],
-    notes: { 'Export archives that never became ready': 'c:retention.unfinished_exports_note' },
+    records: ['Exports and their zips'],
+    notes: { 'Exports that never became ready': 'c:retention.unfinished_exports_note' },
   },
   {
     label: 'c:retention.sign_in_records',

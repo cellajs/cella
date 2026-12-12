@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 1694cbab)
 
 const isTextEditor = (element: Element | null) => {
   if (!(element instanceof HTMLElement)) return false;

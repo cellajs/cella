@@ -78,7 +78,7 @@ const loadOrder = (
 ) => {
   const hierarchy = createEntityHierarchy(orderRoles)
     .user()
-    .organization({ roles, elevated })
+    .organization({ roles, elevated, broughtAlongRole: roles.at(-1) })
     .channel('project', { parent: 'organization', roles: ['admin', 'member'] })
     .product('attachment', { parent: 'organization' })
     .build();

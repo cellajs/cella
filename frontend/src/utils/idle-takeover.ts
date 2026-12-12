@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, de8bc093)
 
 import { appConfig } from 'shared';
 import { takeOverAndReload } from '~/utils/app-update';

@@ -5,7 +5,7 @@
 
 With a DSN, `monitoring.ts` sends errors and one session per page load to it through Sentry's browser SDK, in the Sentry envelope protocol any compatible receiver accepts. It names the signed-in user by id alone, and an error at any React boundary is unhandled. No span and no web vital leaves the browser.
 
-The mode's config names the DSN (`monitoring.dsn`), and on this machine a portless `localhost` one takes the app's origin. In development and tunnel `VITE_MONITORING_DSN` from `frontend/.env` wins; without either the page sends nothing.
+The mode's config names the DSN (`monitoring.dsn`), and on this machine a portless `localhost` one takes the app's origin. A local page sends nothing until `VITE_MONITORING=true` in `frontend/.env`.
 
 A boot that keeps nothing on the device sends nothing either.
 

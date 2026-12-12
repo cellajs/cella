@@ -1,6 +1,7 @@
 // review status:unreviewed
 
 import { onlineManager } from '@tanstack/react-query';
+import { appConfig } from 'shared';
 import { uploadTemplates } from 'shared/transloadit-config';
 import { getPublicFileUrl } from '~/modules/attachment/file-url';
 import { toastOffline } from '~/modules/common/toaster/toaster';
@@ -25,7 +26,7 @@ export const openImageUpload = ({ templateId, organizationId, title, onUploaded,
     organizationId,
     plugins: ['webcam', 'image-editor', 'url'],
     // One picture, cropped and uploaded in one step
-    restrictions: { maxNumberOfFiles: 1, allowedFileTypes: ['image/*'] },
+    restrictions: { maxNumberOfFiles: 1, allowedFileTypes: appConfig.uploads.imageTypes },
     templateId,
     onComplete(results) {
       const key = results[resultStep][0].url;

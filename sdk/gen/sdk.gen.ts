@@ -678,7 +678,6 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
  * @param {string=} options.query.q - `string` (optional)
  * @param {integer=} options.query.afterSeq - `integer` (optional)
  * @param {integer=} options.query.untilSeq - `integer` (optional)
- * @param {string=} options.query.afterId - `string` (optional)
  * @param {enum=} options.query.orderBy - `enum` (optional)
  * @param {string=} options.query.channelId - `string` (optional)
  * @param {enum=} options.query.shared - `enum` (optional)
@@ -2152,7 +2151,6 @@ export const listLtiContexts = <ThrowOnError extends boolean = true>(
  * @param {string=} options.query.q - `string` (optional)
  * @param {integer=} options.query.afterSeq - `integer` (optional)
  * @param {integer=} options.query.untilSeq - `integer` (optional)
- * @param {string=} options.query.afterId - `string` (optional)
  * @param {enum=} options.query.orderBy - `enum` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 429
  */
@@ -2552,7 +2550,7 @@ export const importLinkImage = <ThrowOnError extends boolean = true>(
 /**
  * Open share link
  *
- * Serves the unfurl of the one row that holds a 12-character share code, from its visitor view, which sends a browser on to the app page of the share.
+ * Serves the unfurl of the one row that holds a 12-character share code, from its visitor view, which sends a browser on to the app page of the share. Capitals in the code and the label read as lowercase.
  *
  * **GET /links/{code}** ·· [openShareLink](https://www.cellajs.com/docs/operations?operationTag=share-links#tag/share-links/GET/links/{code}) ·· _share-links · cella_
  *
@@ -3368,7 +3366,7 @@ export const batchDeleteMembers = <ThrowOnError extends boolean = true>(
 /**
  * Update membership
  *
- * Updates a membership: its role, or the muted, hidden or display order status. Send at least one field. Muted, hidden and display order are set by the member only, and the response carries them only on the caller's own membership. A hide that sends no display order moves the row to the top of the hidden rows, a show to the bottom of the active ones. A channel type whose menu section sets `hideable: false` cannot be hidden. A role change, and any change to another member's membership, requires update permission on the channel.
+ * Updates a membership: its role, or the muted, hidden or display order status. Send at least one field. Muted, hidden and display order are set by the member only, and the response carries them only on the caller's own membership. A hide that sends no display order moves the row to the top of the hidden rows, a show to the bottom of the active ones. A role change, and any change to another member's membership, requires update permission on the channel.
  *
  * **PATCH /tenants/{tenantId}/organizations/{organizationId}/memberships/{membershipId}** ·· [updateMembership](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/PATCH/tenants/{tenantId}/organizations/{organizationId}/memberships/{membershipId}) ·· _memberships · cella_
  *
@@ -4545,7 +4543,6 @@ export const listConnections = <ThrowOnError extends boolean = true>(
  * @param {string[]} options.body.idpEntityIds - `string[]`
  * @param {enum=} options.body.status - `enum` (optional)
  * @param {boolean=} options.body.jitProvisioning - `boolean` (optional)
- * @param {string=} options.body.logoUrl - `string` (optional)
  * @returns Possible status codes: 201, 400, 401, 403, 404, 409, 413, 415, 429
  */
 export const createConnection = <ThrowOnError extends boolean = true>(
@@ -4599,7 +4596,6 @@ export const deleteConnection = <ThrowOnError extends boolean = true>(
  * @param {string[]=} options.body.idpEntityIds - `string[]` (optional)
  * @param {enum=} options.body.status - `enum` (optional)
  * @param {boolean=} options.body.jitProvisioning - `boolean` (optional)
- * @param {string=} options.body.logoUrl - `string` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 409, 413, 415, 429
  */
 export const updateConnection = <ThrowOnError extends boolean = true>(

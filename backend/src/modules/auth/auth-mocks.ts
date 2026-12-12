@@ -47,7 +47,7 @@ export const mockSsoEntryResponse = (key = 'sso-entry:default') =>
       id: mockUuid(),
       status: 'active' as const,
       federation: { key: 'surfconext', name: 'SURFconext' },
-      institution: { name: 'Utrecht University', logoUrl: null },
+      institution: { name: 'Utrecht University' },
       organization: { id: mockUuid(), name, slug: faker.helpers.slugify(name).toLowerCase(), thumbnailUrl: null },
     };
   });

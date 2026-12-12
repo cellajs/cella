@@ -7,7 +7,7 @@ import type { RowToCheck } from './engine/types.ts';
 /** The product binding that makes `entityType` a bound type; undefined for a type none names. */
 export const productBindingOf = (
   entityType: string,
-  productBindings: readonly ProductBinding[] = appConfig.productBindings ?? [],
+  productBindings: readonly ProductBinding[] = appConfig.productBindings,
 ): ProductBinding | undefined => productBindings.find((binding) => binding.boundProductType === entityType);
 
 const hostIdIn = (entityType: string, row: Record<string, unknown> | undefined, productBindings?: readonly ProductBinding[]) => {

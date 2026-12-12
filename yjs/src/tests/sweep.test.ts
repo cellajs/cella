@@ -2,16 +2,18 @@
 
 import type { YjsDocRef } from 'shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { yjsFinishDelayMs } from '../constants';
+import { resourceLimits } from '../constants';
 import { deferred, flushMicrotasks, mockDocRef, mockWebSocket, storageMock } from './helpers';
 
 vi.mock('../data/storage', () => storageMock());
 vi.mock('../collab/compaction', () => ({ compactDocument: vi.fn().mockResolvedValue('ok') }));
 
-const { materializeOrphanedLogs, startPeriodicSweep } = await import('../collab/sweep');
+const { materializeOrphanedLogs, startOrphanedLogsTimer } = await import('../collab/sweep');
 const { findOrphanedLogs, retireDocument } = await import('../data/storage');
 const { compactDocument } = await import('../collab/compaction');
 const { getCollab, joinCollab, withDocumentLock } = await import('../collab/sessions');
+
+const { finishDelayMs } = resourceLimits.session;
 
 const staleRow = (overrides: Partial<YjsDocRef> = {}): YjsDocRef => ({
   entityType: 'attachment',
@@ -103,27 +105,27 @@ describe('the periodic sweep', () => {
     vi.useRealTimers();
   });
 
-  it('sweeps every yjsFinishDelayMs while the relay stays up, so rows posted over HTTP are written without a restart (D15)', async () => {
+  it('sweeps every finishDelayMs while the relay stays up, so rows posted over HTTP are written without a restart (D15)', async () => {
     vi.useFakeTimers();
     const doc = staleRow({ entityId: 'entity-posted' });
     vi.mocked(findOrphanedLogs).mockResolvedValueOnce([]).mockResolvedValueOnce([doc]);
-    const stop = startPeriodicSweep();
+    const stop = startOrphanedLogsTimer();
     try {
-      await vi.advanceTimersByTimeAsync(yjsFinishDelayMs);
+      await vi.advanceTimersByTimeAsync(finishDelayMs);
       expect(findOrphanedLogs).toHaveBeenCalledTimes(1);
       expect(compactDocument).not.toHaveBeenCalled();
 
       // The rows posted since are listed once they are older than the grace, at the next run.
-      await vi.advanceTimersByTimeAsync(yjsFinishDelayMs);
+      await vi.advanceTimersByTimeAsync(finishDelayMs);
       expect(findOrphanedLogs).toHaveBeenCalledTimes(2);
-      expect(findOrphanedLogs).toHaveBeenLastCalledWith(yjsFinishDelayMs);
+      expect(findOrphanedLogs).toHaveBeenLastCalledWith(finishDelayMs);
       expect(compactDocument).toHaveBeenCalledWith(doc, null, expect.anything());
     } finally {
       stop();
     }
 
     // Stopped, as at shutdown: no run comes due.
-    await vi.advanceTimersByTimeAsync(3 * yjsFinishDelayMs);
+    await vi.advanceTimersByTimeAsync(3 * finishDelayMs);
     expect(findOrphanedLogs).toHaveBeenCalledTimes(2);
   });
 
@@ -150,9 +152,9 @@ describe('the periodic sweep', () => {
   it('keeps sweeping after a run that failed', async () => {
     vi.useFakeTimers();
     vi.mocked(findOrphanedLogs).mockRejectedValueOnce(new Error('db down'));
-    const stop = startPeriodicSweep();
+    const stop = startOrphanedLogsTimer();
     try {
-      await vi.advanceTimersByTimeAsync(2 * yjsFinishDelayMs);
+      await vi.advanceTimersByTimeAsync(2 * finishDelayMs);
       expect(findOrphanedLogs).toHaveBeenCalledTimes(2);
     } finally {
       stop();

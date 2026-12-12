@@ -69,7 +69,7 @@ Route guards and the seeds of channel and session queries read cache-first.
 
 A feature that follows server data keeps no store of its own. It reacts to what reaches the cache:
 
-- **Enrichment** adds `ancestorSlugs` for URLs to every cached channel row.
+- **Enrichment** adds `organizationSlug` for URLs to every cached channel row below the organization.
 - **Unseen counts**: sync-delivered rows bump badge counts.
 - **Blob cleanup** clears a locally stored upload once the cache holds its uploaded row.
 

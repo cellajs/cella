@@ -24,6 +24,8 @@ const reset = (rows: Row[]) => {
 
 const id = (n: number) => `019a0000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const live = (n: number, seq: number): Row => ({ id: id(n), seq, deletedAt: null });
+/** A row CDC has not stamped: the database gave it a seq of its own below 0. */
+const unstamped = (n: number): Row => live(n, -(n + 1));
 const nextSeq = () => Math.max(0, ...server.rows.map((row) => row.seq)) + 1;
 
 /** A write that the API commits and CDC stamps: the row moves to the end of the range. */
@@ -32,11 +34,11 @@ const touch = (row: Row, deleted = false) => {
   row.seq = nextSeq();
 };
 
-// Mirrors `seqRangeRead`: rows after (`afterSeq`, `afterId`) in (seq, id) order, or past `afterSeq` without an id
-registerEntityQueryKeys(createEntityKeys('attachment'), async ({ query: { afterSeq, afterId, untilSeq, maxPageSize } }) => {
+// Mirrors `seqRangeRead`: the rows in (`afterSeq`, `untilSeq`], in (seq, id) order
+registerEntityQueryKeys(createEntityKeys('attachment'), async ({ query: { afterSeq, untilSeq, maxPageSize } }) => {
   server.beforeChunk(server.chunksServed++);
   const results = server.rows
-    .filter((row) => (row.seq > afterSeq || (row.seq === afterSeq && afterId !== undefined && row.id > afterId)) && row.seq <= untilSeq)
+    .filter((row) => row.seq > afterSeq && row.seq <= untilSeq)
     .sort((a, b) => a.seq - b.seq || (a.id < b.id ? -1 : 1))
     .slice(0, maxPageSize)
     .map((row) => ({ ...row }));
@@ -47,22 +49,27 @@ const scope = { tenantId: 't', organizationId: 'o' };
 const ids = (rows: { id: string }[]) => rows.map((row) => row.id).sort();
 const liveIds = () => ids(server.rows.filter((row) => row.deletedAt === null));
 
-// An export holds every row the board shows, also a row CDC has not stamped yet, whose `seq` is 0.
+// An export holds every row the board shows, also a row CDC has not stamped yet, whose `seq` is below 0.
 describe('readAllRows and rows CDC has not stamped', () => {
-  it('reads a row whose seq is 0 through the range read', async () => {
-    reset([live(1, 0), live(2, 0), live(3, 7)]);
+  it('reads a row whose seq is below 0 through the range read', async () => {
+    reset([unstamped(1), unstamped(2), live(3, 7)]);
     expect(ids(await readAllRows('attachment', scope, { signal: new AbortController().signal }))).toEqual([id(1), id(2), id(3)]);
   });
 
   it('reads every row when more rows are unstamped than one chunk holds, and stamped ones follow', async () => {
-    reset([...Array.from({ length: rangeChunkSize + 3 }, (_, n) => live(n, 0)), live(9000, 4), live(9001, 9)]);
+    reset([...Array.from({ length: rangeChunkSize + 3 }, (_, n) => unstamped(n)), live(9000, 4), live(9001, 9)]);
     const read = await readAllRows('attachment', scope, { signal: new AbortController().signal });
     expect(read).toHaveLength(rangeChunkSize + 5);
     expect(ids(read)).toEqual(liveIds());
   });
 
+  it('reads rows that share a seq when a chunk ends between them', async () => {
+    reset([...Array.from({ length: rangeChunkSize - 1 }, (_, n) => unstamped(n)), live(8000, 0), live(8001, 0), live(8002, 0), live(9000, 4)]);
+    expect(ids(await readAllRows('attachment', scope, { signal: new AbortController().signal }))).toEqual(liveIds());
+  });
+
   it('leaves out a draft and an unstamped tombstone', async () => {
-    reset([live(1, 0), { ...live(2, 0), publishedAt: null }, { ...live(3, 0), deletedAt: '2026-12-01T00:00:00.000Z' }, live(4, 4)]);
+    reset([unstamped(1), { ...unstamped(2), publishedAt: null }, { ...unstamped(3), deletedAt: '2026-12-01T00:00:00.000Z' }, live(4, 4)]);
     expect(ids(await readAllRows('attachment', scope, { signal: new AbortController().signal }))).toEqual([id(1), id(4)]);
   });
 });
@@ -70,7 +77,7 @@ describe('readAllRows and rows CDC has not stamped', () => {
 // A read of several chunks meets writes between them: each moves its row past the read's position
 describe('readAllRows and writes during the read', () => {
   it('reads a row CDC stamps after the read passed the unstamped rows, and one it stamps before', async () => {
-    reset([...Array.from({ length: rangeChunkSize + 2 }, (_, n) => live(n, 0)), live(9000, 5)]);
+    reset([...Array.from({ length: rangeChunkSize + 2 }, (_, n) => unstamped(n)), live(9000, 5)]);
     server.beforeChunk = (served) => {
       if (served !== 1) return;
       touch(server.rows[1]);
@@ -80,7 +87,7 @@ describe('readAllRows and writes during the read', () => {
   });
 
   it('drops a row deleted after the read passed it', async () => {
-    reset([...Array.from({ length: rangeChunkSize }, (_, n) => live(n, n + 1)), live(9000, 0)]);
+    reset([...Array.from({ length: rangeChunkSize }, (_, n) => live(n, n + 1)), unstamped(9000)]);
     server.beforeChunk = (served) => served === 1 && touch(server.rows[3], true);
     const read = ids(await readAllRows('attachment', scope, { signal: new AbortController().signal }));
     expect(read).toEqual(liveIds());

@@ -18,17 +18,14 @@ export function seqOf(row: RowBase): number | undefined {
 }
 
 /** A row outside the range shows the server ignored the range and answered an ordinary page, without tombstones. */
-export function rowOutsideRange(rows: RowBase[], { afterSeq, untilSeq, afterId }: SeqRange): RowBase | undefined {
+export function rowOutsideRange(rows: RowBase[], { afterSeq, untilSeq }: SeqRange): RowBase | undefined {
   return rows.find((row) => {
     const seq = seqOf(row);
-    if (seq === undefined) return false;
-    // Lowercase uuids compare as text in the order the database compares them
-    const afterStart = seq > afterSeq || (seq === afterSeq && afterId !== undefined && row.id > afterId);
-    return !afterStart || seq > untilSeq;
+    return seq !== undefined && (seq <= afterSeq || seq > untilSeq);
   });
 }
 
-/** Fetches one sequence range of the organization: spread `query` whole into the list request, `afterId` included. */
+/** Fetches one sequence range of the organization. */
 type RangeFetch = (request: {
   organizationId: string;
   tenantId: string;

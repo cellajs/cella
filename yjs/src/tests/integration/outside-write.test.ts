@@ -337,8 +337,6 @@ describe('two relays on one database', () => {
         YJS_RELAY_SECRET: 'test-yjs-relay-secret-for-unit-tests',
         // Port 9 answers nothing: the second relay's compactions keep the log and retry.
         BACKEND_INTERNAL_URL: 'http://127.0.0.1:9',
-        // An in-memory connection limiter.
-        NODB: 'true',
         PINO_LOG_LEVEL: 'silent',
       },
     });

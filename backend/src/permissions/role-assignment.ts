@@ -1,19 +1,10 @@
 // review status:unreviewed
 
-import {
-  type Access,
-  type ChannelEntityType,
-  checkAccess,
-  checkRoleAssignment,
-  hierarchy,
-  type RoleAssignment,
-  rowToCheck,
-  rowToCheckFrom,
-} from 'shared';
+import { type Access, type ChannelEntityType, checkAccess, checkRoleAssignment, hierarchy, type RoleAssignment, rowToCheck } from 'shared';
 import type { ActorBinding, OrgContext, TenantDbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import type { PreconditionContext } from '#/core/preconditions';
-import { channelIdColumnsOf, type MembershipChannel, organizationMembershipBroughtAlong } from '#/modules/memberships/helpers/membership-helpers';
+import type { MembershipChannel } from '#/modules/memberships/helpers/membership-helpers';
 import { lockMembershipsOfUsers } from '#/modules/memberships/memberships-queries';
 import { type AccessContext, accessFrom } from '#/permissions/access';
 import type { ArchiveContext } from '#/permissions/archive';
@@ -75,14 +66,14 @@ export const requireMemberManagement = async <T extends ChannelEntityType>(
 };
 
 /**
- * Whether `access` may update the channel, read its people and assign `role` and the organization role an accept brings along.
- * The send asks it of the inviter, and the accept asks it again of the invitation's sender.
+ * Whether `access` may update the channel, read its people and assign `role`: what `requireMemberManagement` asks at the send.
+ * The accept asks it again of the invitation's sender.
  */
 export const mayInvite = (access: Access<ActorBinding>, channelType: ChannelEntityType, entity: MembershipChannel, role: string): boolean => {
   const row = rowToCheck(channelType, entity);
-  if (!checkAccess(access, 'update', row).allowed || !readsPeople(access, channelType, entity)) return false;
-  const along = organizationMembershipBroughtAlong(entity, role);
-  const assignments = [{ channel: row, role }];
-  if (along) assignments.push({ channel: rowToCheckFrom('organization', channelIdColumnsOf(entity), { id: along.channelId }), role: along.role });
-  return assignments.every((assignment) => checkRoleAssignment(access, { ...assignment, action: 'update' }));
+  return (
+    checkAccess(access, 'update', row).allowed &&
+    readsPeople(access, channelType, entity) &&
+    checkRoleAssignment(access, { channel: row, role, action: 'update' })
+  );
 };

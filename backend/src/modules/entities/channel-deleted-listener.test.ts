@@ -11,7 +11,7 @@ vi.mock('shared', async (importOriginal) => {
   const hierarchy = actual
     .createEntityHierarchy(actual.roles)
     .user()
-    .organization({ roles: actual.roles.all, elevated: ['admin'], drafts: { prepareRoles: ['admin'] } })
+    .organization({ roles: actual.roles.all, elevated: ['admin'], drafts: { prepareRoles: ['admin'] }, broughtAlongRole: actual.roles.all.at(-1) })
     .channel('project', { parent: 'organization', roles: actual.roles.all })
     .product('attachment', { parent: 'organization', ...(actual.hierarchy.canDraft('attachment') && { drafts: true as const }) })
     .build();

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 8ea8466f)
 
 import type { ThemeRegistration } from '@shikijs/core';
 
@@ -14,7 +14,7 @@ export const codeTheme = {
     { settings: { foreground: 'var(--foreground-soft)', background: 'transparent' } },
     { scope: ['keyword', 'storage'], settings: { foreground: 'var(--foreground)', fontStyle: 'bold' } },
     { scope: ['punctuation', 'keyword.operator', 'storage.type.function.arrow'], settings: { foreground: 'var(--muted-foreground)', fontStyle: '' } },
-    { scope: ['comment', 'punctuation.definition.comment'], settings: { foreground: 'var(--faint-foreground)', fontStyle: 'italic' } },
+    { scope: ['comment', 'punctuation.definition.comment'], settings: { foreground: 'var(--muted-foreground)', fontStyle: 'italic' } },
     {
       scope: ['string', 'punctuation.definition.string', 'meta.definition.variable', 'markup.heading', 'markup.bold', 'markup.inline.raw'],
       settings: { foreground: 'var(--foreground)' },

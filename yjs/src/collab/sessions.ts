@@ -4,7 +4,7 @@ import * as encoding from 'lib0/encoding';
 import type { YjsDocKey, YjsDocRef } from 'shared';
 import { type YjsRefusal, yjsMessageTypes, yjsRefusals } from 'shared/documents/yjs-protocol';
 import type { WebSocket } from 'ws';
-import { docKey, yjsAwarenessMaxClients, yjsFinishDelayMs, yjsLiveStampMs, yjsMaxBufferedBytes } from '../constants';
+import { docKey, resourceLimits } from '../constants';
 import { retireDocument, stampDocumentLive } from '../data/storage';
 import { log } from '../lib/pino';
 import { type CompactionResult, compactDocument } from './compaction';
@@ -31,7 +31,7 @@ export interface CollabSession {
   queuedCatchUp?: Promise<void>;
   finishTimer?: ReturnType<typeof setTimeout>;
   compactTimer?: ReturnType<typeof setTimeout>;
-  /** Deadline of the armed compaction: yjsCompactMaxWaitMs after the first update since the last run started. */
+  /** Deadline of the armed compaction: `compaction.maxWaitMs` after the first update since the last run started. */
   compactDueAt?: number;
   /** Wait before retrying a window the backend could not take; undefined once a run ends another way. */
   retryDelayMs?: number;
@@ -107,7 +107,7 @@ function openCollab(doc: YjsDocRef, sockets: WebSocket[]): CollabSession {
     seen: new Set(),
     refusal: null,
     // A session never keeps the process alive at shutdown.
-    liveTimer: setInterval(() => stampLive(collab), yjsLiveStampMs).unref(),
+    liveTimer: setInterval(() => stampLive(collab), resourceLimits.session.liveStampMs).unref(),
   };
   collabSessions.set(docKey(doc), collab);
   stampLive(collab);
@@ -240,7 +240,7 @@ export function leaveCollab(doc: YjsDocKey, ws: WebSocket): ReleasedClient[] {
     dropCollab(collab);
   };
 
-  collab.finishTimer = setTimeout(finishIdle, yjsFinishDelayMs);
+  collab.finishTimer = setTimeout(finishIdle, resourceLimits.session.finishDelayMs);
   return released;
 }
 
@@ -252,7 +252,7 @@ function heldClientCount(collab: CollabSession, ws: WebSocket): number {
 
 /**
  * Decides an entry: `relay`, `drop` (another user's client or a stale echo) or `refuse` (the socket is over the cap).
- * Another socket of its user takes a client over at a higher clock, while it holds fewer than `yjsAwarenessMaxClients`.
+ * Another socket of its user takes a client over at a higher clock, while it holds fewer than `awareness.maxClients`.
  * A removal takes no client and frees one the socket holds: y-websocket re-sends the removal of each peer it timed out.
  */
 export function claimAwarenessClient(
@@ -268,7 +268,7 @@ export function claimAwarenessClient(
     return 'relay';
   }
   if (holder && holder.ws !== ws && entry.clock <= holder.clock) return 'drop';
-  if (holder?.ws !== ws && heldClientCount(collab, ws) < yjsAwarenessMaxClients) {
+  if (holder?.ws !== ws && heldClientCount(collab, ws) < resourceLimits.awareness.maxClients) {
     collab.awarenessHolders.set(entry.clientId, { ws, userId, clock: entry.clock, state: entry.state });
     return 'relay';
   }
@@ -300,7 +300,7 @@ export function recordRefusal(collab: CollabSession, result: CompactionResult): 
 export function broadcastToCollab(collab: CollabSession, message: Uint8Array, exclude?: WebSocket): void {
   for (const socket of collab.sockets) {
     if (socket === exclude || socket.readyState !== socket.OPEN) continue;
-    if (socket.bufferedAmount > yjsMaxBufferedBytes) {
+    if (socket.bufferedAmount > resourceLimits.socket.maxBufferedBytes) {
       socket.close(1013, 'Too slow');
       continue;
     }

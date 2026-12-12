@@ -31,8 +31,8 @@ import { log } from '#/utils/logger';
 
 type StartVolumeInput = z.infer<typeof bundleStartVolumeBodySchema>;
 
-/** Window from a bundle's create for its volumes to start: half of `unfinishedBundleDays`, which leaves each zip the other half to finish. */
-const bundleStartWindowMs = (appConfig.retention.unfinishedBundleDays * 24 * 60 * 60 * 1000) / 2;
+/** Window from a bundle's create for its volumes to start: half of `unfinishedDays`, which leaves each zip the other half to finish. */
+const bundleStartWindowMs = (appConfig.retention.unfinishedDays * 24 * 60 * 60 * 1000) / 2;
 
 /** Paths the browser writes into volume 1 itself, which no file may take. */
 const reservedPathKeys = new Set(bundleReservedPaths.map(bundlePathKey));

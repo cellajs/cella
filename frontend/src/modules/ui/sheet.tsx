@@ -95,7 +95,11 @@ export function SheetHeader({ className, sticky, closeButton = true, children, .
     <div
       ref={ref}
       data-slot="sheet-header"
-      className={cn('relative flex shrink-0 items-center gap-2 p-4', sticky && 'stuck-edge sticky top-0 z-10 bg-(--sheet-bg)', className)}
+      className={cn(
+        'relative flex shrink-0 items-center gap-2 p-4',
+        sticky && 'data-stuck:border-border sticky top-0 z-10 border-b border-transparent bg-(--sheet-bg) transition-colors',
+        className,
+      )}
       {...props}
     >
       {children}

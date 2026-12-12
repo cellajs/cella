@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, b1130b76)
 
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: ${VAR} placeholders are Transloadit assembly variables
 const thumbnail = {
@@ -139,8 +139,7 @@ const attachment = {
 };
 
 /**
- * Newsletter images: email clients load them from the public bucket. JPEG for email clients, never enlarged, and only a
- * system admin gets a token for them.
+ * Newsletter images: email clients load them from the public bucket.
  */
 const newsletter = {
   publicBucket: true,
@@ -155,9 +154,10 @@ const newsletter = {
 export const transloaditService = 'https://api2-eu-west-1.transloadit.com';
 
 /**
- * Transloadit pipelines per upload template. `publicBucket` decides where the API lets a template store: `true`
- * writes public-read objects to the public bucket, for what the app shows publicly by design (avatars, logos,
- * banners, newsletter images); anything else stays private. A public template exports only images it re-encoded,
- * never `:original`. `systemAdminOnly` templates store under the system prefix, outside every organization.
+ * Upload templates. Each has `steps` (its Transloadit pipeline), `use` (the results it stores) and two flags:
+ * - `publicBucket`: stores public-read in the public bucket, for images anyone may see. Without it, private.
+ * - `systemAdminOnly`: only a system admin uploads, under the system prefix, outside every organization.
+ *
+ * A public template's `use` names only images it re-encoded, never `:original`, which can be an HTML or SVG file.
  */
 export const uploadTemplates = { thumbnail, banner, attachment, newsletter };

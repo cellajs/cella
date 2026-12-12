@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 6ca4e501)
 
 import { toColumnName } from '../utils/schema-naming.ts';
 

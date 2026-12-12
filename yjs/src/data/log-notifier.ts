@@ -3,7 +3,7 @@
 import type { YjsDocKey } from 'shared';
 import { type LogNotice, yjsLogNoticeMaxIds } from '#/modules/yjs/helpers/yjs-log';
 import { notifyYjsLog } from '#/modules/yjs/operations/notify-yjs-log';
-import { docKey, yjsLogNoticeDelayMs } from '../constants';
+import { docKey, resourceLimits } from '../constants';
 import { log } from '../lib/pino';
 import { db } from './db';
 
@@ -70,4 +70,4 @@ export function createLogNotifier(send: SendNotices, delayMs: number) {
 }
 
 /** Each batch is one `pg_notify` statement on the pool, in a transaction of its own. */
-export const logNotifier = createLogNotifier((notices) => notifyYjsLog({ var: { db } }, { notices }), yjsLogNoticeDelayMs);
+export const logNotifier = createLogNotifier((notices) => notifyYjsLog({ var: { db } }, { notices }), resourceLimits.logNotices.delayMs);

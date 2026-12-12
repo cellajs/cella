@@ -133,7 +133,7 @@ function ValueList({ values, enabled }: { values: AccessValue[]; enabled: boolea
     <span>
       {values.map((item, index) => (
         <Fragment key={item.value}>
-          {index > 0 && <span className="text-faint-foreground">, </span>}
+          {index > 0 && <span className="text-muted-foreground">, </span>}
           <ExplainedValue item={item} enabled={enabled} className={explainedUnderline}>
             {item.name}
           </ExplainedValue>

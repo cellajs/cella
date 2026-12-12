@@ -156,10 +156,8 @@ export function DialogHeader({ className, sticky, closeButton = true, children, 
       className={cn(
         'relative flex shrink-0 items-center gap-2 text-left',
         // The 1rem shadows cover the scroller's padding and the popup's gap, never a description below the gap
-        sticky && [
-          'bg-background stuck-edge sticky top-0 z-10 shadow-[0_-1rem_var(--background),0_1rem_var(--background)]',
-          'after:-inset-x-4 after:-bottom-4',
-        ],
+        sticky &&
+          'bg-background data-stuck:border-border sticky top-0 z-10 border-b border-transparent shadow-[0_-1rem_var(--background),0_1rem_var(--background)] transition-colors',
         className,
       )}
       {...props}

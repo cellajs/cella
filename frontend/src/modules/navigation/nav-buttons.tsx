@@ -80,7 +80,7 @@ export function SidebarNavButton({
         aria-current={isCurrent || undefined}
         // Hover scales the icon and adds no fill: a fill means only that the button's sheet is open
         className={cn(
-          'group text-sidebar-foreground data-[collapsed=true]:w-sidebar-collapsed h-14 justify-center transition-[width] duration-200 ease-linear ring-inset data-[active=false]:hover:bg-transparent [&>svg]:size-5',
+          'group text-foreground data-[collapsed=true]:w-sidebar-collapsed h-14 justify-center transition-[width] duration-200 ease-linear ring-inset data-[active=false]:hover:bg-transparent [&>svg]:size-5',
           className,
         )}
       >
@@ -138,7 +138,7 @@ export function BottomBarNavItemButton({ navItem, isActive }: Omit<NavItemButton
       id={`${navItem.id}-nav`}
       data-active={isActive}
       onClick={() => triggerNavItem(navItem.id, buttonRef)}
-      className="group active:press text-sidebar-foreground hover:bg-sidebar-accent data-[active=true]:bg-sidebar-accent relative flex size-14 items-center justify-center rounded-md"
+      className="group active:press text-foreground hover:bg-background/35 data-[active=true]:bg-background/35 relative flex size-14 items-center justify-center rounded-md"
     >
       <NavItemIcon navItem={navItem} />
       <span className="sr-only">{t(`c:${navItem.id}`)}</span>

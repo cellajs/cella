@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 50727c2d)
 
 import { appConfig } from 'shared';
 

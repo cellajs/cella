@@ -599,7 +599,7 @@ export function SyncDiagram() {
                           initial={false}
                           animate={{ opacity: isVm ? 1 : 0 }}
                           transition={isVm ? { delay: vmAt.workers, duration: foldTimeline.fade } : fadeMotion.transition}
-                          className="bg-foreground/9 text-2xs rounded-md px-1.5 py-1 leading-none font-medium sm:px-2 sm:py-1.5 sm:text-xs"
+                          className="bg-foreground/9 rounded-md px-1.5 py-1 text-xs leading-none font-medium sm:px-2 sm:py-1.5"
                         >
                           {worker.label}
                         </motion.span>

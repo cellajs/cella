@@ -227,7 +227,7 @@ export function FormItem({ className, name, ...props }: Omit<React.ComponentProp
 }
 
 export function RequiredMark() {
-  return <span className="text-faint-foreground ml-1">*</span>;
+  return <span className="text-muted-foreground ml-1">*</span>;
 }
 
 export function FormLabel({

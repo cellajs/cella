@@ -69,7 +69,7 @@ export function OrganizationDeleteCard({ organization }: OrganizationCardProps) 
     <DeleteToolCard
       channel={organization}
       notice="c:delete_organization_notice.text"
-      values={{ days: appConfig.retention.deletedTenantDays }}
+      values={{ days: appConfig.retention.deletedDays }}
       renderDialog={() => (
         <DeleteChannels
           channels={[organization]}

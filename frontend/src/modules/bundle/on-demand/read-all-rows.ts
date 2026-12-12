@@ -3,7 +3,7 @@
 import type { ProductEntityType } from 'shared';
 import { isUnpublishedDraft } from 'shared/published-rows';
 import { asRecord } from 'shared/utils/as-record';
-import { getEntityRangeFetch, rangeChunkSize, rowOutsideRange, type SeqRange, seqOf } from '~/query/lists/entity-query-registry';
+import { getEntityRangeFetch, rangeChunkSize, rowOutsideRange, seqOf } from '~/query/lists/entity-query-registry';
 import { readRequest } from '~/query/lists/read-whole-list';
 import type { RowBase } from '~/query/lists/types';
 import type { QueryOrgContext } from '~/query/types';
@@ -25,8 +25,8 @@ const maxChunks = 1000;
 // Past every position the scope will have: the read ends at its first chunk that is not full
 const endOfRange = Number.MAX_SAFE_INTEGER;
 
-/** Before every row: the rows CDC has not stamped hold seq 0, and no id sorts before the nil uuid. */
-const beforeEveryRow = { afterSeq: 0, afterId: '00000000-0000-0000-0000-000000000000' } satisfies Omit<SeqRange, 'untilSeq'>;
+/** Before every row: a row CDC has not stamped holds a seq of its own below 0. */
+const beforeEveryRow = Number.MIN_SAFE_INTEGER;
 
 /** True for a deleted row or a draft: an export holds only rows others read too. */
 export const isGone = (row: RowBase) => {
@@ -40,10 +40,10 @@ export async function readAllRows(entityType: ProductEntityType, scope: RowScope
   if (!rangeFetch) throw new Error(`${entityType} registers no range read`);
 
   const rows = new Map<string, RowBase>();
-  let position: Omit<SeqRange, 'untilSeq'> = beforeEveryRow;
+  let afterSeq = beforeEveryRow;
   for (let chunks = 0; ; chunks++) {
     if (chunks >= maxChunks) throw new Error(`${entityType} kept changing: its read found no end in ${maxChunks} chunks of ${rangeChunkSize} rows`);
-    const query = { ...position, untilSeq: endOfRange, maxPageSize: rangeChunkSize };
+    const query = { afterSeq, untilSeq: endOfRange, maxPageSize: rangeChunkSize };
     const { results } = await readRequest(() => rangeFetch({ ...scope, query }), signal);
     if (rowOutsideRange(results, query)) throw new Error(`A range read of ${entityType} answered rows outside its range`);
 
@@ -55,9 +55,9 @@ export async function readAllRows(entityType: ProductEntityType, scope: RowScope
     onProgress?.(rows.size);
 
     if (results.length < rangeChunkSize) return [...rows.values()];
-    const last = results[results.length - 1];
-    const afterSeq = seqOf(last);
-    if (afterSeq === undefined) throw new Error(`A full range chunk of ${entityType} carried no positions`);
-    position = { afterSeq, afterId: last.id };
+    const lastSeq = seqOf(results[results.length - 1]);
+    // The next chunk reads from the last row again: a row sharing its seq, as two unstamped rows can, comes with it
+    if (lastSeq === undefined || lastSeq - 1 <= afterSeq) throw new Error(`A full range chunk of ${entityType} moved the read no further`);
+    afterSeq = lastSeq - 1;
   }
 }

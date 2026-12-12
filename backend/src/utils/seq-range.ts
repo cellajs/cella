@@ -1,14 +1,14 @@
 // review status:unreviewed
 
 import type { Column, SQL } from 'drizzle-orm';
-import { asc, gt, gte, isNull, lte, sql } from 'drizzle-orm';
+import { asc, gt, isNull, lte } from 'drizzle-orm';
 import { appConfig, hierarchy, type ProductEntityType, type SeqRange } from 'shared';
 
 export type { SeqRange };
 
-/** A list query's range; `productListQuerySchema` admits both bounds or neither, and `afterId` only with both. */
-export const seqRangeOf = ({ afterSeq, untilSeq, afterId }: { afterSeq?: number; untilSeq?: number; afterId?: string }): SeqRange | undefined =>
-  afterSeq === undefined || untilSeq === undefined ? undefined : { afterSeq, untilSeq, ...(afterId !== undefined && { afterId }) };
+/** A list query's range; `productListQuerySchema` admits both bounds or neither. */
+export const seqRangeOf = ({ afterSeq, untilSeq }: { afterSeq?: number; untilSeq?: number }): SeqRange | undefined =>
+  afterSeq === undefined || untilSeq === undefined ? undefined : { afterSeq, untilSeq };
 
 interface SyncedTable {
   id: Column;
@@ -23,13 +23,7 @@ interface SyncedTable {
  */
 export function seqRangeRead(table: SyncedTable, range: SeqRange | undefined): { where: SQL[]; orderBy?: SQL[] } {
   if (!range) return { where: [isNull(table.deletedAt)] };
-  const { afterSeq, untilSeq, afterId } = range;
-  const after =
-    afterId === undefined
-      ? [gt(table.seq, afterSeq)]
-      : // The OR alone bounds no scan of the (organization_id, seq) index
-        [gte(table.seq, afterSeq), sql`(${table.seq} > ${afterSeq} or ${table.id} > ${afterId})`];
-  return { where: [...after, lte(table.seq, untilSeq)], orderBy: [asc(table.seq), asc(table.id)] };
+  return { where: [gt(table.seq, range.afterSeq), lte(table.seq, range.untilSeq)], orderBy: [asc(table.seq), asc(table.id)] };
 }
 
 /** A tombstone's fields besides `deletedAt`: what a client needs to drop the row; content and writers stay out. */

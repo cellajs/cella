@@ -24,8 +24,9 @@ vi.mock('@sentry/browser', () => ({
   logger: { info: sentry.logInfo },
 }));
 
-// The test config names no DSN: this mock turns reporting on, and the mocked SDK sends nothing.
+// The test config names no DSN: this one and the flag turn reporting on, and the mocked SDK sends nothing.
 vi.mock('shared/monitoring-dsn', () => ({ monitoringDsn: 'http://public@localhost:9/1' }));
+vi.stubEnv('VITE_MONITORING', 'true');
 
 // Defined by the build and read at import, when the module starts the SDK.
 vi.stubGlobal('__APP_VERSION__', 'test');

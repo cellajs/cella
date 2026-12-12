@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 82c68e7f)
 
 import { hierarchy } from './config/config.default.ts';
 
@@ -8,17 +8,14 @@ export { appBackendServicePaths, authPath, servicePaths } from './src/config-bui
 export type { AppServiceConfig, ConfigMode } from './src/config-builder/types.ts';
 export { type ConfigSwitch, isAuthMethodEnabled, isSwitchOn } from './src/config-switch.ts';
 
-// `isChannel` and `isProduct` are arrow fields of the app singleton: they keep their binding when destructured.
-// A mock that replaces `hierarchy` must also override `isChannel` and `isProduct` from the same instance.
 export const { isChannel, isProduct } = hierarchy;
 
-export { isChannelHideable } from './src/channel-hideable.ts';
 export type { EntityHierarchy, ResolvedAncestor } from './src/config-builder/entity-hierarchy.ts';
 export {
   createEntityHierarchy,
   createRoleRegistry,
 } from './src/config-builder/entity-hierarchy.ts';
-// Home attribution and paths are `EntityHierarchy` methods: only naming and path-string helpers are free exports.
+
 export { entityIdColumnKey, entityIdColumnName } from './src/config-builder/entity-id-column.ts';
 export { pathHomeId, pathSegments, pathStartsWith } from './src/config-builder/row-path.ts';
 export type {

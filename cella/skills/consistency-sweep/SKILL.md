@@ -2,7 +2,7 @@
 name: consistency-sweep
 description: Review one module at a time for readability, one way of doing one thing, and fewer lines, in five agent passes with a scout, proofs and a commit per pass.
 ---
-<!-- review status:unreviewed -->
+<!-- review:flipvanhaaren status:reviewed (2026-12-12, 0d350c90) -->
 
 # Consistency sweep
 

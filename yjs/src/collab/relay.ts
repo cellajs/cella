@@ -11,16 +11,7 @@ import { z } from 'zod';
 import { maxLength } from '#/db/utils/constraints';
 import type { LogNotice, LogRow } from '#/modules/yjs/helpers/yjs-log';
 import { classifyUpdate, mergeLog } from '#/modules/yjs/helpers/yjs-state';
-import {
-  docKey,
-  yjsAwarenessMaxEntries,
-  yjsAwarenessMaxStateBytes,
-  yjsAwarenessRateLimit,
-  yjsCompactDebounceMs,
-  yjsCompactMaxWaitMs,
-  yjsCompactRetryMaxMs,
-  yjsCompactRetryMs,
-} from '../constants';
+import { docKey, resourceLimits } from '../constants';
 import { appendUpdate, findDocument, findLog, seedDocument } from '../data/storage';
 import { log } from '../lib/pino';
 import type { SocketContext } from '../server/upgrade';
@@ -41,7 +32,9 @@ import {
 
 const savedFrame = encoding.encode((encoder) => encoding.writeVarUint(encoder, yjsMessageTypes.Saved));
 
-const awarenessWindowMs = 1000 / yjsAwarenessRateLimit;
+const { awareness, compaction } = resourceLimits;
+
+const awarenessWindowMs = 1000 / awareness.framesPerSecond;
 
 /** Entries a socket sends inside its rate window wait here and are relayed as one frame when the window ends. */
 interface AwarenessWindow {
@@ -104,7 +97,7 @@ interface AwarenessEntry {
 function decodeAwarenessEntries(update: Uint8Array): AwarenessEntry[] | null {
   const decoder = decoding.createDecoder(update);
   const count = decoding.readVarUint(decoder);
-  if (count > yjsAwarenessMaxEntries) return null;
+  if (count > awareness.maxEntries) return null;
   const entries: AwarenessEntry[] = [];
   for (let i = 0; i < count; i++) {
     entries.push({
@@ -123,7 +116,7 @@ const presenceStateSchema = z.union([
 ]);
 
 function isRelayablePresence(state: string): boolean {
-  if (Buffer.byteLength(state) > yjsAwarenessMaxStateBytes) return false;
+  if (Buffer.byteLength(state) > awareness.maxStateBytes) return false;
   try {
     return presenceStateSchema.safeParse(JSON.parse(state)).success;
   } catch {
@@ -186,7 +179,7 @@ function holdAwareness(
     const holder = collab.awarenessHolders.get(entry.clientId);
     if (holder && holder.userId !== ctx.userId) continue;
     const held = rate.held.get(entry.clientId);
-    if (held ? held.clock <= entry.clock : rate.held.size < yjsAwarenessMaxEntries) rate.held.set(entry.clientId, entry);
+    if (held ? held.clock <= entry.clock : rate.held.size < awareness.maxEntries) rate.held.set(entry.clientId, entry);
   }
   if (rate.held.size === 0) return;
   rate.timer ??= setTimeout(() => {
@@ -462,13 +455,13 @@ export function catchUpEverySession(): void {
 function scheduleCompaction(collab: CollabSession): void {
   if (collab.compactTimer) clearTimeout(collab.compactTimer);
   const now = Date.now();
-  collab.compactDueAt ??= now + yjsCompactMaxWaitMs;
+  collab.compactDueAt ??= now + compaction.maxWaitMs;
   collab.compactTimer = setTimeout(
     () => {
       collab.compactTimer = undefined;
       void runCompaction(collab);
     },
-    Math.max(0, Math.min(yjsCompactDebounceMs, collab.compactDueAt - now)),
+    Math.max(0, Math.min(compaction.debounceMs, collab.compactDueAt - now)),
   );
 }
 
@@ -504,7 +497,7 @@ function scheduleRetry(collab: CollabSession, result: CompactionResult): void {
     collab.retryDelayMs = undefined;
     return;
   }
-  collab.retryDelayMs = Math.min(collab.retryDelayMs === undefined ? yjsCompactRetryMs : collab.retryDelayMs * 2, yjsCompactRetryMaxMs);
+  collab.retryDelayMs = Math.min(collab.retryDelayMs === undefined ? compaction.retryMs : collab.retryDelayMs * 2, compaction.retryMaxMs);
   // An update logged during the run armed its own window, which posts first
   if (collab.compactTimer) return;
   collab.compactTimer = setTimeout(() => {

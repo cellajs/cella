@@ -77,13 +77,13 @@ const channelCounterSelects = (): string[] => {
     `);
   }
 
-  // Tombstones stay part of the sequence frontier, as in CDC.
+  // Tombstones stay part of the sequence frontier, as in CDC; a row CDC has not stamped holds a seq below 0.
   const sequenceMaxes = appConfig.productEntityTypes.map(
-    (entityType) => `COALESCE((SELECT MAX(t.seq) FROM ${tableNameOf(entityType)} t WHERE t.organization_id = o.id), 0)`,
+    (entityType) => `(SELECT MAX(t.seq) FROM ${tableNameOf(entityType)} t WHERE t.organization_id = o.id)`,
   );
   if (sequenceMaxes.length > 0) {
     selects.push(`
-      SELECT o.id, jsonb_build_object('sequence', GREATEST(${sequenceMaxes.join(', ')})), NOW()
+      SELECT o.id, jsonb_build_object('sequence', GREATEST(0, ${sequenceMaxes.join(', ')})), NOW()
       FROM organizations o
     `);
   }
@@ -92,7 +92,7 @@ const channelCounterSelects = (): string[] => {
     const tableName = tableNameOf(entityType);
     // The organization's frontier, as in CDC: drafts are not range-fetchable and stay out; tombstones stay in.
     selects.push(`
-      SELECT t.organization_id, jsonb_build_object('e:f:${entityType}', COALESCE(MAX(t.seq), 0)), NOW()
+      SELECT t.organization_id, jsonb_build_object('e:f:${entityType}', GREATEST(MAX(t.seq), 0)), NOW()
       FROM ${tableName} t
       WHERE t.organization_id IS NOT NULL${andPublished(entityType, 't')}${andUnbound(entityType, 't')}
       GROUP BY t.organization_id

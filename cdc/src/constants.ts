@@ -1,19 +1,12 @@
 // review status:unreviewed
 
-import process from 'node:process';
-import { defaultCdcSlotName } from 'shared/sync/replication';
-
 /** The publication CDC reads, built over the tracked tables by the CDC migration. */
 export const cdcPublicationName = 'cdc_pub';
-
-/** CDC's replication slot; tests set `CDC_SLOT_NAME` to read a slot of their own. */
-// biome-ignore lint/style/noProcessEnv: constants must stay import-safe; pulling in the env module here would run its validation on every import
-export const cdcSlotName = process.env.CDC_SLOT_NAME ?? defaultCdcSlotName;
 
 /** The limits and timings of reading, recording, the books and health. */
 export const resourceLimits = {
   /** The replication connection. */
-  runtime: {
+  replication: {
     /** How often the acknowledged position is sent again: well inside Postgres's `wal_sender_timeout` of a minute. */
     statusIntervalMs: 10_000,
   },
@@ -63,6 +56,7 @@ export const resourceLimits = {
     stuckUnhealthyMs: 10 * 60e3,
     /** Slot lag from which CDC reports degraded: it is behind, and the WAL still holds everything. */
     walLagDegradedBytes: 50 * 1024 * 1024,
+    /** Slot lag from which CDC logs a warning, once per crossing: health is degraded well before it. */
     walLagWarnBytes: 1 * 1024 * 1024 * 1024,
     /**
      * Slot lag from which CDC reports unhealthy, and drops its slot once also stuck for `stuckUnhealthyMs`.

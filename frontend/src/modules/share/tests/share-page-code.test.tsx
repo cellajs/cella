@@ -29,8 +29,9 @@ vi.mock('@sentry/browser', async (importOriginal) => {
     logger: { ...real.logger, info: sentry.logInfo },
   };
 });
-// The test config names no DSN: this DSN turns reporting on, and the transport above sends nothing.
+// The test config names no DSN: this one and the flag turn reporting on, and the transport above sends nothing.
 vi.mock('shared/monitoring-dsn', () => ({ monitoringDsn: 'http://public@localhost:9/1' }));
+vi.stubEnv('VITE_MONITORING', 'true');
 vi.stubGlobal('__APP_VERSION__', 'test');
 
 const gleap = vi.hoisted(() => ({ initialize: vi.fn(), showFeedbackButton: vi.fn(), destroy: vi.fn() }));

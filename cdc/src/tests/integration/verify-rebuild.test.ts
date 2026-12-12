@@ -12,7 +12,8 @@ import { awaitBooksAnswer, clearBooksRequest, findBooksRequest, requestBooks } f
 import { type SyncCorrection, syncIncidentsTable, syncStateTable } from '#/modules/entities/sync-state-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { mockOrganization } from '#/modules/organization/organization-mocks';
-import { cdcPublicationName, cdcSlotName, resourceLimits } from '../../constants';
+import { cdcPublicationName, resourceLimits } from '../../constants';
+import { env } from '../../env';
 import { metrics } from '../../lib/cdc-metrics';
 import { cdcDb } from '../../lib/db';
 import { fence } from '../../lib/fence';
@@ -447,8 +448,11 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       }
     };
     const confirmedPosition = async () =>
-      (await cdcDb.execute<{ lsn: string }>(sql`SELECT confirmed_flush_lsn::text AS lsn FROM pg_replication_slots WHERE slot_name = ${cdcSlotName}`))
-        .rows[0]?.lsn;
+      (
+        await cdcDb.execute<{ lsn: string }>(
+          sql`SELECT confirmed_flush_lsn::text AS lsn FROM pg_replication_slots WHERE slot_name = ${env.CDC_SLOT_NAME}`,
+        )
+      ).rows[0]?.lsn;
 
     it('rebuilds when a slot had to be made on a database with a history', async () => {
       await readingWithNoFence();
@@ -537,7 +541,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
     it('rebuilds at its next start when the rebuild for a slot it had to make did not commit', async () => {
       await readingWithNoFence();
       await stopReading();
-      await cdcDb.execute(sql`SELECT pg_drop_replication_slot(${cdcSlotName})`);
+      await cdcDb.execute(sql`SELECT pg_drop_replication_slot(${env.CDC_SLOT_NAME})`);
 
       // Asked for before the slot exists: a CDC process that dies right after making it finds the request.
       expect(await provisionReplicationSlot()).toBe('created');

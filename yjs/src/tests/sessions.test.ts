@@ -1,7 +1,7 @@
 // review status:unreviewed
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { yjsMaxBufferedBytes } from '../constants';
+import { resourceLimits } from '../constants';
 import { deferred, mockDocRef, mockWebSocket, storageMock } from './helpers';
 
 vi.mock('../data/storage', () => storageMock());
@@ -425,7 +425,7 @@ describe('broadcastToCollab', () => {
   it('must not buffer without bound for a socket that never reads: past the ceiling it closes with 1013', () => {
     const ctx = uniqueCtx();
     const reader = mockWebSocket();
-    const silent = mockWebSocket({ bufferedAmount: yjsMaxBufferedBytes + 1 });
+    const silent = mockWebSocket({ bufferedAmount: resourceLimits.socket.maxBufferedBytes + 1 });
     const collab = joinCollab(ctx, reader as never);
     joinCollab(ctx, silent as never);
 

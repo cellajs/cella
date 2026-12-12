@@ -2,7 +2,6 @@
 
 import i18n from 'i18next';
 import { appConfig } from 'shared';
-import { maxFilesPerUpload as maxNumberOfFiles } from 'shared/upload-visibility';
 import { parseUploadedAttachments } from '~/modules/attachment/helpers/parse-uploaded';
 import { useAttachmentCreateMutation } from '~/modules/attachment/query';
 import type { AttachmentPlacement } from '~/modules/attachment/types';
@@ -11,8 +10,6 @@ import type { UploadResults } from '~/modules/common/uploader/types';
 import { uploader } from '~/modules/common/uploader/use-uploader';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import type { EnrichedChannel } from '~/modules/entities/types';
-
-const maxTotalFileSize = maxNumberOfFiles * appConfig.uppy.defaultRestrictions.maxFileSize;
 
 /** Uploads into `channel`: a channel below the organization homes the uploads on itself. */
 export const useAttachmentsUploadDialog = (channel: EnrichedChannel) => {
@@ -41,7 +38,7 @@ export const useAttachmentsUploadDialog = (channel: EnrichedChannel) => {
     uploader.getState().create({
       organizationId,
       templateId: 'attachment',
-      restrictions: { maxNumberOfFiles, maxTotalFileSize, allowedFileTypes: ['*/*'] },
+      restrictions: { maxNumberOfFiles: appConfig.uploads.maxFilesPerUpload, allowedFileTypes: appConfig.uploads.attachmentTypes },
       plugins: ['webcam', 'image-editor', 'screen-capture', 'audio', 'url'],
       onComplete,
       title: i18n.t('c:upload_resource', { resource }),

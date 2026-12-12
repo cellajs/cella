@@ -96,7 +96,7 @@ export const insertMemberships = async <T extends MembershipChannel>(
 
   // Inserted marked only when missing: a membership the user holds already keeps its own `broughtAlong` value.
   const broughtAlongRows = prepared.flatMap(({ baseMembership, channelIdColumns, entity, federated }): InsertMembershipModel[] => {
-    const along = organizationMembershipBroughtAlong(entity, baseMembership.role);
+    const along = organizationMembershipBroughtAlong(entity);
     if (!along) return [];
     const role = federated ? capFederationRole('organization', along.role) : along.role;
     const { organizationId } = channelIdColumns;

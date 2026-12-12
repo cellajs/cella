@@ -6,7 +6,8 @@ import { PgoutputPlugin } from 'pg-logical-replication';
 import { appConfig, hierarchy } from 'shared';
 import { buildTestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
-import { cdcPublicationName, cdcSlotName } from '../../constants';
+import { cdcPublicationName } from '../../constants';
+import { env } from '../../env';
 import { cdcDb } from '../../lib/db';
 import { replicationState } from '../../lib/replication-state';
 import { wsClient } from '../../network/websocket-client';
@@ -25,7 +26,7 @@ export async function waitFor(holds: () => boolean | Promise<boolean>, timeoutMs
 
 /** Whether the CDC replication slot is currently held by a connection. */
 export async function slotActive(): Promise<boolean> {
-  const res = await cdcDb.execute<{ active: boolean }>(sql`SELECT active FROM pg_replication_slots WHERE slot_name = ${cdcSlotName}`);
+  const res = await cdcDb.execute<{ active: boolean }>(sql`SELECT active FROM pg_replication_slots WHERE slot_name = ${env.CDC_SLOT_NAME}`);
   return res.rows[0]?.active ?? false;
 }
 
@@ -96,16 +97,16 @@ export interface CdcPipelineHarness {
  * Arrange the database and start a downstream WebSocket server first: the loop settles lost cases like in production.
  */
 export async function startCdcPipeline(): Promise<CdcPipelineHarness> {
-  const existing = await cdcDb.execute<{ active: boolean }>(sql`SELECT active FROM pg_replication_slots WHERE slot_name = ${cdcSlotName}`);
+  const existing = await cdcDb.execute<{ active: boolean }>(sql`SELECT active FROM pg_replication_slots WHERE slot_name = ${env.CDC_SLOT_NAME}`);
   if (existing.rows[0]?.active) {
-    throw new Error(`Replication slot '${cdcSlotName}' is already active: another CDC process is using the test DB`);
+    throw new Error(`Replication slot '${env.CDC_SLOT_NAME}' is already active: another CDC process is using the test DB`);
   }
   if (existing.rows.length) {
-    await cdcDb.execute(sql`SELECT pg_drop_replication_slot(${cdcSlotName})`);
+    await cdcDb.execute(sql`SELECT pg_drop_replication_slot(${env.CDC_SLOT_NAME})`);
   }
 
   // The loop must find the slot: a slot the loop makes on a database with a history is a lost case.
-  await cdcDb.execute(sql`SELECT pg_create_logical_replication_slot(${cdcSlotName}, 'pgoutput')`);
+  await cdcDb.execute(sql`SELECT pg_create_logical_replication_slot(${env.CDC_SLOT_NAME}, 'pgoutput')`);
 
   const plugin = new PgoutputPlugin({ protoVersion: 1, publicationNames: [cdcPublicationName], messages: true });
   let looping = false;
@@ -122,7 +123,7 @@ export async function startCdcPipeline(): Promise<CdcPipelineHarness> {
   const loopEnded = async () => {
     // The loop ends with its subscription or after its current wait, which is at most the longest wait before a read.
     await waitFor(() => !looping, 35_000, 'the subscription loop ended');
-    await waitFor(async () => !(await slotActive()), 10_000, `replication slot '${cdcSlotName}' released`);
+    await waitFor(async () => !(await slotActive()), 10_000, `replication slot '${env.CDC_SLOT_NAME}' released`);
   };
 
   const stopReading = async () => {
@@ -144,8 +145,8 @@ export async function startCdcPipeline(): Promise<CdcPipelineHarness> {
       await loopEnded().catch(() => {});
       await cdcDb
         .execute(
-          sql`SELECT pg_drop_replication_slot(${cdcSlotName})
-              WHERE EXISTS (SELECT 1 FROM pg_replication_slots WHERE slot_name = ${cdcSlotName})`,
+          sql`SELECT pg_drop_replication_slot(${env.CDC_SLOT_NAME})
+              WHERE EXISTS (SELECT 1 FROM pg_replication_slots WHERE slot_name = ${env.CDC_SLOT_NAME})`,
         )
         .catch(() => {});
     },

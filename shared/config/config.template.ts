@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review status:reviewed
 
 import type {
   BaseAuthMethods,
@@ -19,9 +19,6 @@ import { hierarchy } from './hierarchy-config.ts';
 export { hierarchy, roles } from './hierarchy-config.ts';
 
 export const config = {
-  // Entity data model, derived from the hierarchy: the builder in hierarchy-config.ts is the
-  // single declaration of the entity hierarchy.
-
   /** All entity types in the app. */
   entityTypes: nonEmpty(hierarchy.allTypes),
 
@@ -50,9 +47,7 @@ export const config = {
   memberCountProductTypes: ['attachment'] as const,
 
   /**
-   * Product types this app does not offer. Their routes answer 404 to every client, the API docs mark them off, MCP
-   * lists no tool for them, and the stat columns, unseen counts and upload controls leave them out. The table, the
-   * policy and the access scopes stay: `config.test.ts` empties the list, so the suite still runs against the product.
+   * Product types this app does not offer. Their routes answer 404 to every client. The API docs mark them off
    */
   switchedOffProductTypes: [] as readonly (typeof hierarchy.productTypes)[number][],
 
@@ -66,7 +61,7 @@ export const config = {
 
   /**
    * Not entities, but activities are logged for them. Tenant- or system-owned rows only: rows a user owns
-   * (sessions, identities, passkeys, emails) are self-audited through the account pages and notifications.
+   * (sessions, identities, passkeys, emails) are self-audited account page and notifications.
    */
   resourceTypes: ['request', 'membership', 'invitation', 'tenant', 'system_role', 'service_account', 'api_key', 'oauth_client'] as const,
 
@@ -108,7 +103,6 @@ export const config = {
       organization: 1,
       user: 1000,
       attachment: 100,
-      // Exports expire, so this bounds how many a tenant holds at once.
       bundle: 50,
       serviceAccount: 20,
       apiKey: 100,
@@ -153,24 +147,16 @@ export const config = {
    */
   retention: {
     activityDays: 90,
-    deletedItemsDays: 120,
-    unreferencedItemsDays: 30,
-    deletedTenantDays: 120,
+    deletedDays: 120,
+    unusedDays: 30,
     demoTenantDays: 2,
-    sessionDaysAfterExpiry: 30,
-    tokenDaysAfterExpiry: 30,
-    deviceDaysSinceSignIn: 400,
-    apiKeyDaysAfterEnd: 30,
-    oidcPayloadDaysAfterUse: 30,
+    signInRecordDays: 30,
+    deviceDays: 400,
     requestDays: 365,
     invitationDays: 120,
     declinedInvitationHoldDays: 30,
-    rateLimitDaysAfterWindow: 1,
-    pushSubscriptionDaysUnseen: 400,
-    pendingLtiConnectionDays: 1,
-    unlaunchedLtiAccountDays: 30,
     bundleDaysAfterReady: 7,
-    unfinishedBundleDays: 1,
+    unfinishedDays: 1,
     backupDays: 7,
   },
 
@@ -190,14 +176,14 @@ export const config = {
   // Origin & services
 
   /**
-   * The app's one origin. Every service is a path under it (`servicePaths`): the builder derives `frontendUrl`,
+   * The app's one origin. Every service is a path under it (its `path` in `services`): the builder derives `frontendUrl`,
    * `apiUrl`, `yjsUrl`, `mcpUrl` and `oauthUrl`, and `services.<slug>.publicUrl`, from it. Same-origin keeps cookies
    * first-party (`__Host-`, SameSite=Strict), needs no CORS and collapses the CSP to 'self'. A mode file sets its own.
    */
   origin: 'https://www.__project_slug__.example.com',
 
   /**
-   * This app's number on a developer's machine, 0-9 without 4, so stacks of different apps run side by side (shared/README.md).
+   * This app's number on a developer's machine, 0-9 without 4. Stacks of different apps run side by side.
    * It adds its number to the frontend port and its origin, and ten times its number to every other service port and
    * to the local database ports (`shared/src/local-database.ts`). With two stacks on one number, whichever API binds
    * :4000 first answers every app's `/api` proxy.
@@ -209,17 +195,19 @@ export const config = {
    * development, the deploy's container ports, and the folded services' ports under `singleVM`. A mode file flips a
    * flag, e.g. mcp on in staging only. `frontend` is the Vite fallback
    * for when the origin carries no port (tunnel mode); otherwise the origin's port wins.
+   * A `path` is where the origin serves the service, the same in every mode: no mode file sets one.
+   * An entry the template does not run is the app's own service, with its secrets (`AppBackendServiceConfig`).
    */
   services: {
     frontend: { enabled: true, port: 3000 },
     // `internalPort`: the API's internal listener, which CDC and the Yjs relay dial.
-    backend: { enabled: true, port: 4000, internalPort: 4005 },
+    backend: { enabled: true, port: 4000, internalPort: 4005, path: '/api' },
     // The port is its health endpoint.
     cdc: { enabled: true, port: 4001 },
-    yjs: { enabled: false, port: 4002 },
-    mcp: { enabled: false, port: 4003 },
+    yjs: { enabled: false, port: 4002, path: '/yjs' },
+    mcp: { enabled: false, port: 4003, path: '/mcp' },
     /** The OAuth authorization server (issuer). Same origin under `/oauth`, so the session cookie reaches its consent screen. */
-    oauth: { enabled: false, port: 4004 },
+    oauth: { enabled: false, port: 4004, path: '/oauth' },
     // The job store's supervisor (cron and queue supervision); off means no sweeps or queues run anywhere.
     jobs: { enabled: true, port: 4006 },
   },
@@ -273,7 +261,7 @@ export const config = {
 
   // apiVersion versions the API envelope; cookieVersion invalidates all sessions.
   // clientCacheVersion, a number that only rises, busts incompatible cached rows while preserving queued mutations.
-  // Bump the relevant version with its change; CI requires cache-busts not covered by an evolution lens.
+  // Bump the relevant version with its change; CI fails a breaking OpenAPI change without a higher clientCacheVersion.
 
   apiVersion: 'v1',
   // Session cookies use the host-locked __Host- prefix; changing this version invalidates them.
@@ -364,16 +352,11 @@ export const config = {
    */
   mediaAssetOrigin: '',
 
-  uppy: {
-    defaultRestrictions: {
-      maxFileSize: 10 * 1024 * 1024,
-      maxNumberOfFiles: 1,
-      allowedFileTypes: ['.jpg', '.jpeg', '.png'],
-      maxTotalFileSize: 100 * 1024 * 1024,
-      minFileSize: null,
-      minNumberOfFiles: null,
-      requiredMetaFields: [],
-    },
+  uploads: {
+    maxFileSize: 10 * 1024 * 1024,
+    maxFilesPerUpload: 20,
+    imageTypes: ['image/*'],
+    attachmentTypes: ['*/*'],
   },
 
   localBlobStorage: {
@@ -385,12 +368,13 @@ export const config = {
     downloadConcurrency: 2,
     downloadRetryAttempts: 3,
     uploadRetryAttempts: 3,
-    uploadRetryDelays: [60000, 300000, 900000] as const,
+    uploadRetryDelays: [60000, 300000, 900000],
   },
 
   // Third-party services
 
   gleapToken: '',
+
   /**
    * MapLibre style URL per color mode for the contact map; empty hides the map. OpenFreeMap needs no key: light
    * 'https://tiles.openfreemap.org/styles/positron', dark 'https://tiles.openfreemap.org/styles/dark'. The CSP allows
@@ -398,18 +382,13 @@ export const config = {
    */
   mapStyleUrls: { light: '', dark: '' },
   mapZoom: 3,
-  // None here: a mode that reports names its addresses in its own config file.
+
   monitoring: { dsn: '', otlpEndpoint: '' },
-  /**
-   * Hosts a Web Push subscription endpoint may name: the push services of Chrome and most Chromium browsers (FCM),
-   * Firefox, Safari and Edge (WNS). `*.` matches any subdomain; entries compare lowercased, without one trailing dot.
-   * The server POSTs each push to the stored endpoint, so registration refuses every other host.
-   */
+
   pushServiceHosts: ['fcm.googleapis.com', 'updates.push.services.mozilla.com', 'web.push.apple.com', '*.notify.windows.com'],
 
   // Theming & UI
 
-  /** The builder adds the brand's `colors` and `email` from `brand.gen.ts`, which `pnpm cella brand` writes from brand/. */
   theme: {
     navigation: { sidebarTextLabels: false },
     strokeWidth: 1.75,

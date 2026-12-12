@@ -40,7 +40,7 @@ export function TagHashLink({ reference, tagName, hash, tabIndex, title, dir, ch
       {/* The underline sits on the text alone, while the whole cell takes the click */}
       <span
         dir={dir}
-        className="group-active/link:press link-decoration group-active/link:link-decoration-strong min-w-0 flex-1 truncate text-left group-hover/link:underline"
+        className="group-active/link:press link-decoration min-w-0 flex-1 truncate text-left group-hover/link:underline group-active/link:decoration-current"
       >
         {children}
       </span>

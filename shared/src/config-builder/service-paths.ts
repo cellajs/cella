@@ -1,30 +1,33 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 770a6eb8)
 
-import { appBackendServices } from './backend-services.app.ts';
-import type { AppBackendService } from './types.ts';
+import { config } from '../../config/config.default.ts';
+import { type AppServiceConfig, templateServices } from './types.ts';
 
-type AppBackendServices = typeof appBackendServices;
-/** Each app backend service with a `path`, to that path; `Object.fromEntries` types the keys of this map as string. */
-type AppBackendServicePaths = {
-  [K in keyof AppBackendServices as AppBackendServices[K] extends { path: string } ? K : never]: Extract<
-    AppBackendServices[K],
-    { path: string }
-  >['path'];
-};
+type AppBackendServices = Omit<typeof config.services, (typeof templateServices)[number]>;
+
+/** Each service of `S` that declares a `path`, to that path. */
+type PathsOf<S> = { [K in keyof S as S[K] extends { path: string } ? K : never]: Extract<S[K], { path: string }>['path'] };
+
+const templateServiceNames: readonly string[] = templateServices;
+
+/**
+ * The app's own services, by the `SERVICE` value that runs each: the default config's `services` entries the template
+ * does not run. A leaf beside the default config: the secrets table reads it before any env is parsed.
+ */
+// Cast: `Object.fromEntries` types the keys of this map as string.
+export const appBackendServices = Object.fromEntries(
+  Object.entries(config.services).filter(([name]) => !templateServiceNames.includes(name)),
+) as AppBackendServices;
+
+// Cast: `Object.fromEntries` types the keys of this map as string.
+const pathsOf = <S extends Record<string, AppServiceConfig>>(services: S) =>
+  Object.fromEntries(Object.entries<AppServiceConfig>(services).flatMap(([name, { path }]) => (path ? [[name, path]] : []))) as PathsOf<S>;
 
 /** Each app backend service's path by its name, for the services that declare a `path`. */
-export const appBackendServicePaths = Object.fromEntries(
-  Object.entries<AppBackendService>(appBackendServices).flatMap(([name, { path }]) => (path ? [[name, path]] : [])),
-) as AppBackendServicePaths;
+export const appBackendServicePaths = pathsOf(appBackendServices);
 
-/** Each service's path under the app origin: one origin keeps cookies first-party and the CSP at 'self'. */
-export const servicePaths = {
-  ...appBackendServicePaths,
-  backend: '/api',
-  yjs: '/yjs',
-  mcp: '/mcp',
-  oauth: '/oauth',
-} as const;
+/** Each service's `path` under the app origin: one origin keeps cookies first-party and the CSP at 'self'. */
+export const servicePaths = pathsOf(config.services);
 
 /** The auth module's mount under the API, where sign-in flows and provider callbacks land. */
 export const authPath = `${servicePaths.backend}/auth` as const;

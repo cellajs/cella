@@ -1,57 +1,38 @@
 // review status:unreviewed
 
 import type { Query } from '@tanstack/react-query';
-import { type ChannelEntityType, hierarchy, isChannel } from 'shared';
-import { asRecord } from 'shared/utils/as-record';
-import type { AncestorSlugs, ChannelEnrichment } from '~/modules/entities/types';
+import { type ChannelEntityType, isChannel } from 'shared';
 import { writeKeepingMark } from '~/query/lists/cache-mutations';
 import { getRegisteredEntityTypes } from '~/query/lists/entity-query-registry';
 import { isPagedList } from '~/query/lists/list-data';
 import { queryClient } from '~/query/query-client';
-import { objectKeys } from '~/utils/object-keys';
 
-type EnrichableChannel = { id: string; slug: string } & ChannelEnrichment;
+/** A cached row of a channel below the organization. */
+type EnrichableChannel = { id: string; organizationId: string; organizationSlug?: string };
 
 interface EnrichableListData {
   pages: { results: EnrichableChannel[] }[];
 }
 
-/** entityType -> entityId -> slug */
-type SlugIndex = Map<ChannelEntityType, Map<string, string>>;
+/** organizationId -> slug */
+type OrganizationSlugs = Map<string, string>;
 
-function hasAncestorSlugsChanged(a: AncestorSlugs | null, b: AncestorSlugs | null): boolean {
-  if (!a && !b) return false;
-  if (!a || !b) return true;
-  const aKeys = objectKeys(a);
-  if (aKeys.length !== Object.keys(b).length) return true;
-  return aKeys.some((type) => a[type] !== b[type]);
-}
-
-/** An unindexed ancestor's id stands in for its slug: `rewriteUrlToSlug` corrects the URL later. */
-function enrichWithAncestorSlugs(item: EnrichableChannel, entityType: ChannelEntityType, slugIndex: SlugIndex): EnrichableChannel {
-  const ancestors = hierarchy.resolveNonNullAncestors(entityType, asRecord(item));
-  if (ancestors.length === 0) return item;
-
-  const slugs: AncestorSlugs = {};
-  for (const { type, id } of ancestors) slugs[type] = slugIndex.get(type)?.get(id) ?? id;
-
-  if (!hasAncestorSlugsChanged(item.ancestorSlugs ?? null, slugs)) return item;
-
-  return { ...item, ancestorSlugs: slugs };
+/** A row whose organization no list holds carries no slug: its link takes the id, which `rewriteUrlToSlug` corrects. */
+function enrichWithOrganizationSlug(item: EnrichableChannel, slugs: OrganizationSlugs): EnrichableChannel {
+  const organizationSlug = slugs.get(item.organizationId);
+  return item.organizationSlug === organizationSlug ? item : { ...item, organizationSlug };
 }
 
 /** Keeps the subscriber from reacting to its own cache writes. */
 let isEnriching = false;
 
-const getRegisteredChannelTypes = (): ChannelEntityType[] => getRegisteredEntityTypes().filter(isChannel);
-
-function enrichListData(data: EnrichableListData, entityType: ChannelEntityType, slugIndex: SlugIndex): EnrichableListData {
+function enrichListData(data: EnrichableListData, slugs: OrganizationSlugs): EnrichableListData {
   let dataChanged = false;
 
   const newPages = data.pages.map((page) => {
     let pageChanged = false;
     const results = page.results.map((item) => {
-      const enriched = enrichWithAncestorSlugs(item, entityType, slugIndex);
+      const enriched = enrichWithOrganizationSlug(item, slugs);
       if (enriched !== item) pageChanged = true;
       return enriched;
     });
@@ -64,16 +45,16 @@ function enrichListData(data: EnrichableListData, entityType: ChannelEntityType,
   return dataChanged ? { ...data, pages: newPages } : data;
 }
 
-function buildSlugMap(entityType: ChannelEntityType): Map<string, string> {
-  const slugMap = new Map<string, string>();
-  for (const query of queryClient.getQueryCache().findAll({ queryKey: [entityType, 'list'] })) {
+function readOrganizationSlugs(): OrganizationSlugs {
+  const slugs: OrganizationSlugs = new Map();
+  for (const query of queryClient.getQueryCache().findAll({ queryKey: ['organization', 'list'] })) {
     const data = query.state.data;
-    if (!isPagedList<EnrichableChannel>(data)) continue;
+    if (!isPagedList<{ id: string; slug: string }>(data)) continue;
     for (const page of data.pages) {
-      for (const item of page.results) slugMap.set(item.id, item.slug);
+      for (const item of page.results) slugs.set(item.id, item.slug);
     }
   }
-  return slugMap;
+  return slugs;
 }
 
 function setCacheData(queryKey: Query['queryKey'], data: unknown) {
@@ -85,39 +66,35 @@ function setCacheData(queryKey: Query['queryKey'], data: unknown) {
   }
 }
 
-function enrichEntityType(entityType: ChannelEntityType, slugIndex: SlugIndex) {
+function enrichEntityType(entityType: ChannelEntityType, slugs: OrganizationSlugs) {
   const cache = queryClient.getQueryCache();
 
   for (const query of cache.findAll({ queryKey: [entityType, 'list'] })) {
     const data = query.state.data;
     if (!isPagedList<EnrichableChannel>(data)) continue;
-    const enriched = enrichListData(data, entityType, slugIndex);
+    const enriched = enrichListData(data, slugs);
     if (enriched !== data) setCacheData(query.queryKey, enriched);
   }
 
   for (const query of cache.findAll({ queryKey: [entityType, 'detail'] })) {
     const data = query.state.data as EnrichableChannel | undefined;
     if (!data) continue;
-    const enriched = enrichWithAncestorSlugs(data, entityType, slugIndex);
+    const enriched = enrichWithOrganizationSlug(data, slugs);
     if (enriched !== data) setCacheData(query.queryKey, enriched);
   }
 }
 
-function ensureAncestorSlugs(entityType: ChannelEntityType, slugIndex: SlugIndex) {
-  for (const ancestor of hierarchy.getOrderedAncestors(entityType)) {
-    if (!slugIndex.has(ancestor)) slugIndex.set(ancestor, buildSlugMap(ancestor));
-  }
-}
+/** An organization's write may change the slug of every channel type below it; another type's write brings its own rows. */
+function enrichAfterWrite(entityType: ChannelEntityType) {
+  const types =
+    entityType === 'organization'
+      ? getRegisteredEntityTypes()
+          .filter(isChannel)
+          .filter((type) => type !== 'organization')
+      : [entityType];
 
-/** One slug index serves every type: enrichment never changes the ids and slugs it indexes. */
-function enrichTypeAndChildren(entityType: ChannelEntityType) {
-  const childTypes = getRegisteredChannelTypes().filter((childType) => childType !== entityType && hierarchy.hasAncestor(childType, entityType));
-
-  const slugIndex: SlugIndex = new Map();
-  for (const type of [entityType, ...childTypes]) {
-    ensureAncestorSlugs(type, slugIndex);
-    enrichEntityType(type, slugIndex);
-  }
+  const slugs = readOrganizationSlugs();
+  for (const type of types) enrichEntityType(type, slugs);
 }
 
 export function initChannelEnrichment(): () => void {
@@ -128,6 +105,6 @@ export function initChannelEnrichment(): () => void {
 
     const entityType = event.query.queryKey[0];
     const kind = event.query.queryKey[1];
-    if (typeof entityType === 'string' && isChannel(entityType) && (kind === 'list' || kind === 'detail')) enrichTypeAndChildren(entityType);
+    if (typeof entityType === 'string' && isChannel(entityType) && (kind === 'list' || kind === 'detail')) enrichAfterWrite(entityType);
   });
 }

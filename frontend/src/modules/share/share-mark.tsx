@@ -16,7 +16,7 @@ export function ShareMark({ row }: { row: ShareMarkFields }) {
 
   return (
     <span className={cn('inline-flex min-w-0 items-center gap-2', status === 'ended' && 'text-muted-foreground')}>
-      <Link2Icon className="text-faint-foreground shrink-0" />
+      <Link2Icon className="text-muted-foreground shrink-0" />
       <span className="truncate">{label}</span>
     </span>
   );

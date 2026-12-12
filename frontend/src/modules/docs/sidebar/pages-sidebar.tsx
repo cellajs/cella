@@ -91,7 +91,7 @@ export function PagesSidebar() {
         ))
       ) : (
         <SidebarMenuItem>
-          <span className="text-faint-foreground px-3 py-2 text-sm">{t('c:no_resource_yet', { resource: t('c:page_other') })}</span>
+          <span className="text-muted-foreground px-3 py-2 text-sm">{t('c:no_resource_yet', { resource: t('c:page_other') })}</span>
         </SidebarMenuItem>
       )}
     </SidebarMenu>

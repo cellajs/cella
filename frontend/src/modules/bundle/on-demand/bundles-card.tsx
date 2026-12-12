@@ -17,6 +17,7 @@ import { DeleteForm } from '~/modules/common/delete-form';
 import { ExpandableTile, ExpandableTileDetail, type TileTone } from '~/modules/common/expandable-tile';
 import { NamedText } from '~/modules/common/named-text';
 import { countText } from '~/modules/common/search-chips/count-text';
+import { Spinner } from '~/modules/common/spinner';
 import { TileConfirm } from '~/modules/common/tile-confirm';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { ToolCard } from '~/modules/common/tool-card';
@@ -41,7 +42,7 @@ export function BundlesCard({ organization }: { organization: Pick<EnrichedOrgan
   const context = { tenantId: organization.tenantId, organizationId: organization.id };
 
   // A system admin reads every bundle of the organization: the card lists the viewer's own
-  const { data: bundles = [] } = useQuery({
+  const { data: bundles = [], isPending } = useQuery({
     ...bundlesCanonicalOptions(context),
     select: ({ results }) => results.filter((bundle) => bundle.createdBy?.id === userId).sort(newestFirst),
   });
@@ -59,8 +60,10 @@ export function BundlesCard({ organization }: { organization: Pick<EnrichedOrgan
             {t('c:export_resource', { resource: t('c:organization') })}
           </Button>
         </div>
-        {bundles.length === 0 ? (
-          <p className="text-faint-foreground text-sm">{t('c:no_resource_yet', { resource: t('c:bundle_other') })}</p>
+        {isPending ? (
+          <Spinner size="sm" />
+        ) : bundles.length === 0 ? (
+          <p className="text-muted-foreground text-sm">{t('c:no_resource_yet', { resource: t('c:bundle_other') })}</p>
         ) : (
           <Accordion className="flex flex-col gap-2">
             {bundles.map((bundle) => (

@@ -1,7 +1,7 @@
 // review status:unreviewed
 
 import { onlineManager, useSuspenseQueries, useSuspenseQuery } from '@tanstack/react-query';
-import { KeyRoundIcon, PlusIcon } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useForm, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -19,7 +19,6 @@ import { InputFormField } from '~/modules/common/form-fields/input';
 import { SelectRoleRadio } from '~/modules/common/form-fields/select-role-radio';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { toastOffline } from '~/modules/common/toaster/toaster';
-import { ToolCard } from '~/modules/common/tool-card';
 import { useCanAssignRole } from '~/modules/entities/use-can';
 import type { EnrichedOrganization } from '~/modules/organization/types';
 import { ApiKeyTile, isEndedKey, KeylessAccountTile, keyEndedAt } from '~/modules/service-accounts/api-key-tile';
@@ -114,10 +113,11 @@ interface ActiveItem {
   showActivity?: boolean;
 }
 
-export function ApiKeysCard({ organization }: { organization: EnrichedOrganization }) {
+/** The organization's API keys and keyless service accounts, a list of the Integrations card. */
+export function ApiKeysList({ organization }: { organization: EnrichedOrganization }) {
   const { t } = useTranslation();
   const path = { tenantId: organization.tenantId, organizationId: organization.id };
-  // An installation's account holds no key; an LTI tool's shows in the LTI tools card.
+  // An installation's account holds no key; an LTI tool's shows in the LTI tools list.
   const accounts = useSuspenseQuery(serviceAccountsQueryOptions(path)).data.results.filter((account) => !account.oauthClientId);
   const keyLists = useSuspenseQueries({ queries: accounts.map((account) => apiKeysQueryOptions(path, account.id)) });
   const addButtonRef = useRef<HTMLButtonElement>(null);
@@ -164,50 +164,44 @@ export function ApiKeysCard({ organization }: { organization: EnrichedOrganizati
   };
 
   return (
-    <ToolCard label="c:api_keys" description={t('c:api_keys.text')}>
-      <Accordion value={openTile} onValueChange={setOpenTile}>
-        {accounts.length === 0 ? (
-          <Button ref={addButtonRef} className="max-sm:w-full" variant="secondary" onClick={openCreateDialog}>
-            <KeyRoundIcon />
-            {t('c:create_resource', { resource: t('c:api_key') })}
+    <Accordion value={openTile} onValueChange={setOpenTile} className="flex flex-col gap-3">
+      <div>
+        <TileListHeading title={t('c:api_keys')} count={active.length}>
+          <Button ref={addButtonRef} className="-mr-2" variant="ghost" size="sm" onClick={openCreateDialog}>
+            <PlusIcon />
+            {t('c:add_resource', { resource: t('c:api_key') })}
           </Button>
-        ) : (
-          <>
-            <TileListHeading title={t('c:active')} count={active.length}>
-              <Button ref={addButtonRef} className="-mr-2" variant="ghost" size="sm" onClick={openCreateDialog}>
-                <PlusIcon />
-                {t('c:add_resource', { resource: t('c:api_key') })}
-              </Button>
-            </TileListHeading>
-            <div className="mt-2 flex flex-col gap-2">
-              <ExpandableList
-                items={active}
-                renderItem={({ account, apiKey, showActivity }) =>
-                  apiKey ? (
-                    <ApiKeyTile apiKey={apiKey} account={account} path={path} secret={secrets[apiKey.id]} showActivity={showActivity} />
-                  ) : (
-                    <KeylessAccountTile account={account} />
-                  )
-                }
-                initialDisplayCount={3}
-              />
-            </div>
-          </>
-        )}
+        </TileListHeading>
+        <p className="text-muted-foreground text-sm">{t('c:api_keys.text')}</p>
+      </div>
+      {active.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <ExpandableList
+            items={active}
+            renderItem={({ account, apiKey, showActivity }) =>
+              apiKey ? (
+                <ApiKeyTile apiKey={apiKey} account={account} path={path} secret={secrets[apiKey.id]} showActivity={showActivity} />
+              ) : (
+                <KeylessAccountTile account={account} />
+              )
+            }
+            initialDisplayCount={3}
+          />
+        </div>
+      )}
 
-        {ended.length > 0 && (
-          <>
-            <TileListHeading className="mt-6 mb-3" title={t('c:ended')} count={ended.length} />
-            <div className="flex flex-col gap-2">
-              <ExpandableList
-                items={ended}
-                renderItem={({ account, apiKey }) => <ApiKeyTile apiKey={apiKey} account={account} path={path} />}
-                initialDisplayCount={2}
-              />
-            </div>
-          </>
-        )}
-      </Accordion>
-    </ToolCard>
+      {ended.length > 0 && (
+        <>
+          <TileListHeading className="mt-3" title={t('c:ended')} count={ended.length} />
+          <div className="flex flex-col gap-2">
+            <ExpandableList
+              items={ended}
+              renderItem={({ account, apiKey }) => <ApiKeyTile apiKey={apiKey} account={account} path={path} />}
+              initialDisplayCount={2}
+            />
+          </div>
+        </>
+      )}
+    </Accordion>
   );
 }

@@ -3,5 +3,5 @@
 import type { Organization } from 'sdk';
 import type { ChannelEnrichment } from '~/modules/entities/types';
 
-/** Organization with the ancestor slugs cache enrichment adds. */
+/** Organization as a cached channel row; enrichment adds `organizationSlug` to a channel below it. */
 export type EnrichedOrganization = Organization & ChannelEnrichment;
