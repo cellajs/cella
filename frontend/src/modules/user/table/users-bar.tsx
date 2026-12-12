@@ -14,10 +14,10 @@ import { openDeleteDialog } from '~/modules/common/open-confirm';
 import { DeleteUsers } from '~/modules/user/delete-users';
 import { openInviteDialog } from '~/modules/user/invite-users';
 import { pendingSystemInvitesQueryOptions } from '~/modules/user/query';
-import type { BaseUser, UsersRouteSearchParams } from '~/modules/user/types';
+import type { BaseUser, UsersSearch } from '~/modules/user/types';
 import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
-type UsersTableBarProps = BaseTableBarProps<BaseUser, UsersRouteSearchParams>;
+type UsersTableBarProps = BaseTableBarProps<BaseUser, UsersSearch>;
 
 export function UsersTableBar({ selected, queryKey, searchVars, setSearch, columnState, clearSelection }: UsersTableBarProps) {
   const { t } = useTranslation();
@@ -35,7 +35,7 @@ export function UsersTableBar({ selected, queryKey, searchVars, setSearch, colum
     value: role,
     onChange: (role) => {
       clearSelection();
-      setSearch({ role: role as UsersRouteSearchParams['role'] });
+      setSearch({ role: role as UsersSearch['role'] });
     },
   });
 

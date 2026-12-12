@@ -34,7 +34,7 @@ function getValueType(value: unknown): string {
   return typeof value;
 }
 
-const jsonSchemaTypes = new Set(['string', 'number', 'integer', 'boolean', 'array', 'object', 'null']);
+const jsonSchemaTypes = new Set(['string', 'number', 'integer', 'boolean', 'array', 'object', 'null', 'any']);
 
 function NodeKey({ keyName, showKeyQuotes, isObjectValue, hasSelfRequired, openapiMode, ref }: NodeKeyProps) {
   if (keyName === false) return null;

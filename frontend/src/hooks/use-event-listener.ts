@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 0b0c90a0)
 
 import { useEffect, useEffectEvent } from 'react';
 

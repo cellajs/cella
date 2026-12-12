@@ -1,29 +1,12 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, dd9693a7)
 
 import type { GenSchema } from '../docs-types.ts';
 import type { OpenApiSchema, OpenApiSpec } from './types.ts';
 
-/** Prefers a JSON media type, `application/problem+json` included, falling back to the first declared one. */
-export function pickContentType(content: Record<string, unknown>): string | undefined {
-  const types = Object.keys(content);
-  return types.find((ct) => ct.includes('json')) ?? types[0];
-}
+const schemaRefPrefix = '#/components/schemas/';
 
-function resolveRef(ref: string, spec: OpenApiSpec): { schema: OpenApiSchema | undefined; name: string } {
-  const parts = ref.split('/');
-  const name = parts[parts.length - 1];
-
-  if (ref.startsWith('#/components/schemas/')) {
-    return { schema: spec.components?.schemas?.[name], name };
-  }
-  if (ref.startsWith('#/components/responses/')) {
-    const response = spec.components?.responses?.[name];
-    if (!response || '$ref' in response) return { schema: undefined, name };
-    const contentType = response.content ? pickContentType(response.content) : undefined;
-    return { schema: contentType ? response.content?.[contentType]?.schema : undefined, name };
-  }
-
-  return { schema: undefined, name };
+function resolveRef(ref: string, spec: OpenApiSpec): OpenApiSchema | undefined {
+  return ref.startsWith(schemaRefPrefix) ? spec.components?.schemas?.[ref.slice(schemaRefPrefix.length)] : undefined;
 }
 
 interface NullableReference {
@@ -42,7 +25,7 @@ function matchNullableReference(schema: OpenApiSchema, spec: OpenApiSpec): Nulla
   const nullable = alternatives.find((candidate) => candidate.type === 'null');
   if (!referenced?.$ref || !nullable || referenced === nullable) return undefined;
 
-  const { schema: target } = resolveRef(referenced.$ref, spec);
+  const target = resolveRef(referenced.$ref, spec);
   const targetType = target?.type ?? (target?.properties ? 'object' : undefined);
   if (!targetType) return undefined;
 
@@ -54,73 +37,48 @@ function matchNullableReference(schema: OpenApiSchema, spec: OpenApiSpec): Nulla
   };
 }
 
-/** Later schemas override earlier properties, required arrays are combined, and the first $ref becomes extendsRef. */
-function mergeAllOfSchemas(allOfSchemas: readonly OpenApiSchema[], spec: OpenApiSpec): { mergedSchema: OpenApiSchema; extendsRef?: string } {
-  let extendsRef: string | undefined;
-  const mergedProperties: Record<string, OpenApiSchema> = {};
-  const mergedRequired: string[] = [];
-  let mergedType: OpenApiSchema['type'];
-  let mergedDescription: string | undefined;
+/** Matches an allOf node that holds one `$ref` and nothing beside it but descriptions: a reference with a description of its own. */
+function matchDescribedReference(schema: OpenApiSchema): { reference: OpenApiSchema; description: string | undefined } | undefined {
+  const { allOf = [], ...own } = schema;
+  const [reference, ...otherReferences] = allOf.filter((member) => member.$ref);
+  const notes = [...allOf.filter((member) => !member.$ref), own];
+  if (!reference || otherReferences.length > 0 || notes.some((note) => Object.keys(note).some((key) => key !== 'description'))) return undefined;
+  return { reference, description: notes.findLast((note) => note.description)?.description };
+}
 
-  for (const subSchema of allOfSchemas) {
-    let resolvedSubSchema = subSchema;
+interface FlatAllOf {
+  members: OpenApiSchema[];
+  /** Every `$ref` among the members, nested ones included, the base first. */
+  refs: string[];
+}
 
-    if (subSchema.$ref) {
-      if (!extendsRef) {
-        extendsRef = subSchema.$ref;
-      }
-      const { schema: resolved } = resolveRef(subSchema.$ref, spec);
-      if (resolved) {
-        resolvedSubSchema = resolved;
-      }
-    }
-
-    if (resolvedSubSchema.allOf) {
-      const { mergedSchema: nestedMerged, extendsRef: nestedRef } = mergeAllOfSchemas(resolvedSubSchema.allOf, spec);
-      resolvedSubSchema = nestedMerged;
-      if (!extendsRef && nestedRef) {
-        extendsRef = nestedRef;
-      }
-    }
-
-    if (resolvedSubSchema.type) {
-      mergedType = resolvedSubSchema.type;
-    }
-
-    if (resolvedSubSchema.description) {
-      mergedDescription = resolvedSubSchema.description;
-    }
-
-    if (resolvedSubSchema.properties) {
-      for (const [key, value] of Object.entries(resolvedSubSchema.properties)) {
-        if (value === true) continue;
-        mergedProperties[key] = value;
-      }
-    }
-
-    if (resolvedSubSchema.required) {
-      for (const req of resolvedSubSchema.required) {
-        if (!mergedRequired.includes(req)) {
-          mergedRequired.push(req);
-        }
-      }
-    }
+/** The schemas an allOf node combines: each member, a `$ref` or nested allOf replaced once by what it holds, then the node's own keywords. */
+function flattenAllOf(schema: OpenApiSchema, spec: OpenApiSpec, flat: FlatAllOf = { members: [], refs: [] }): FlatAllOf {
+  for (const member of schema.allOf ?? []) {
+    if (member.$ref && flat.refs.includes(member.$ref)) continue;
+    if (member.$ref) flat.refs.push(member.$ref);
+    flattenAllOf((member.$ref && resolveRef(member.$ref, spec)) || member, spec, flat);
   }
+  flat.members.push(schema);
+  return flat;
+}
 
-  const mergedSchema: OpenApiSchema = {
-    type: mergedType || 'object',
-    properties: Object.keys(mergedProperties).length > 0 ? mergedProperties : undefined,
-    required: mergedRequired.length > 0 ? mergedRequired : undefined,
-    description: mergedDescription,
+/** Later members override earlier properties, type, description and additionalProperties, and required arrays are combined. */
+function mergeAllOf(members: readonly OpenApiSchema[]): OpenApiSchema {
+  const properties: NonNullable<OpenApiSchema['properties']> = Object.assign({}, ...members.map((member) => member.properties));
+  return {
+    type: members.findLast((member) => member.type)?.type ?? 'object',
+    properties: Object.keys(properties).length > 0 ? properties : undefined,
+    required: members.flatMap((member) => member.required ?? []),
+    description: members.findLast((member) => member.description)?.description,
+    additionalProperties: members.findLast((member) => member.additionalProperties !== undefined)?.additionalProperties,
   };
-
-  return { mergedSchema, extendsRef };
 }
 
 type ResolveOptions = {
   /** A nested node collapses a nullable reference; a top-level node keeps both alternatives expanded. */
   nested: boolean;
-  /** Left out for top-level nodes and array items. */
+  /** Set for a property or parameter that must be present. */
   required?: boolean;
 };
 
@@ -133,48 +91,53 @@ function copyDefined<K extends keyof GenSchema>(source: GenSchema, target: GenSc
 }
 
 /** Dereferences $refs, folds the required array into inline flags, and keeps reference metadata on the node. */
-function resolveNode(schema: OpenApiSchema, spec: OpenApiSpec, opts: ResolveOptions, visited: Set<string> = new Set()): GenSchema {
-  const node = (type: GenSchema['type']): GenSchema => (opts.required === undefined ? { type } : { type, required: opts.required });
+function resolveNode(
+  schema: OpenApiSchema,
+  spec: OpenApiSpec,
+  opts: ResolveOptions,
+  /** The `$ref`s and allOf nodes whose expansion holds this node. */
+  visited: ReadonlySet<string | OpenApiSchema> = new Set(),
+): GenSchema {
+  const node = (type: GenSchema['type']): GenSchema => (opts.required ? { type, required: true } : { type });
+  const circular = (ref: string | undefined): GenSchema => ({ ...node('object'), ...(ref && { ref }), description: '(circular reference)' });
 
   if (schema.$ref) {
-    if (visited.has(schema.$ref)) {
-      return { ...node('object'), ref: schema.$ref, refDescription: '(circular reference)' };
-    }
+    if (visited.has(schema.$ref)) return circular(schema.$ref);
 
-    const { schema: resolved } = resolveRef(schema.$ref, spec);
+    const resolved = resolveRef(schema.$ref, spec);
     if (!resolved) return { ...node('object'), ref: schema.$ref };
-
-    const nullableAlias = opts.nested ? matchNullableReference(resolved, spec) : undefined;
-    if (nullableAlias) {
-      return { ...node(nullableAlias.type), ...(resolved.description && { description: resolved.description }), ref: schema.$ref };
-    }
 
     const result = resolveNode(resolved, spec, opts, new Set(visited).add(schema.$ref));
     result.ref = schema.$ref;
-    if (resolved.description && resolved.description !== result.description) {
-      result.refDescription = resolved.description;
-    }
     return result;
   }
 
   const nullableRef = opts.nested ? matchNullableReference(schema, spec) : undefined;
   if (nullableRef) {
     const result: GenSchema = { ...node(nullableRef.type), ref: nullableRef.ref };
-    if (schema.description) result.description = schema.description;
-    if (nullableRef.targetDescription && nullableRef.targetDescription !== schema.description) {
-      result.refDescription = nullableRef.targetDescription;
-    }
+    const description = schema.description || nullableRef.targetDescription;
+    if (description) result.description = description;
+    return result;
+  }
+
+  const described = matchDescribedReference(schema);
+  if (described) {
+    const result = resolveNode(described.reference, spec, opts, visited);
+    if (described.description) result.description = described.description;
     return result;
   }
 
   if (schema.allOf) {
-    const { mergedSchema, extendsRef } = mergeAllOfSchemas(schema.allOf, spec);
-    const merged = resolveNode(mergedSchema, spec, opts, visited);
-    if (extendsRef) merged.extendsRef = extendsRef;
+    const { members, refs } = flattenAllOf(schema, spec);
+    // An allOf node met inside its own expansion ends there, as a `$ref` does.
+    if (visited.has(schema)) return circular(refs[0]);
+    const merged = resolveNode(mergeAllOf(members), spec, opts, new Set(visited).add(schema));
+    if (refs[0]) merged.extendsRef = refs[0];
     return merged;
   }
 
-  const result = node(schema.type || 'object');
+  // A schema that names no type and no alternatives allows any value.
+  const result = node(schema.type ?? (schema.anyOf || schema.oneOf ? undefined : 'any'));
 
   if (schema.description) result.description = schema.description;
   if (schema.format) result.format = schema.format;
@@ -193,23 +156,21 @@ function resolveNode(schema: OpenApiSchema, spec: OpenApiSpec, opts: ResolveOpti
   }
 
   if (schema.additionalProperties && typeof schema.additionalProperties === 'object') {
-    result.additionalProperties = resolveNode(schema.additionalProperties, spec, { nested: true, required: false }, visited);
+    result.additionalProperties = resolveNode(schema.additionalProperties, spec, { nested: true }, visited);
   }
 
   if (schema.items) {
     const item = resolveNode(schema.items, spec, { nested: true }, visited);
     result.itemType = item.type;
-    copyDefined(item, result, ['enum', 'format', 'ref', 'refDescription', 'minimum', 'maximum', 'minLength', 'maxLength']);
-    if (item.properties || item.items || item.anyOf || item.oneOf) result.items = item;
+    copyDefined(item, result, ['enum', 'format', 'ref', 'minimum', 'maximum', 'minLength', 'maxLength']);
+    if (item.properties || item.items || item.anyOf || item.oneOf || item.additionalProperties) result.items = item;
+    // A reference that is not kept as `items` gives its description to an array without one.
+    else if (item.ref && item.description) result.description ??= item.description;
   }
 
   for (const combinator of ['anyOf', 'oneOf'] as const) {
     const alternatives = schema[combinator];
-    if (!alternatives) continue;
-    const memberOpts: ResolveOptions = { nested: opts.nested, required: opts.nested ? false : undefined };
-    result[combinator] = alternatives.map((alternative) => resolveNode(alternative, spec, memberOpts, visited));
-    // type: 'object' describes only the container here, not the alternatives.
-    if (result.type === 'object') delete result.type;
+    if (alternatives) result[combinator] = alternatives.map((alternative) => resolveNode(alternative, spec, { nested: opts.nested }, visited));
   }
 
   return result;

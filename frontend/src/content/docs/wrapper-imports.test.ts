@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 562035b6)
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';

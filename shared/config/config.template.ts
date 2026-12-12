@@ -152,7 +152,7 @@ export const config = {
     demoTenantDays: 2,
     signInRecordDays: 30,
     deviceDays: 400,
-    requestDays: 365,
+    requestDays: 90,
     invitationDays: 120,
     declinedInvitationHoldDays: 30,
     bundleDaysAfterReady: 7,

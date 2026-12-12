@@ -5,7 +5,7 @@ import { listSearchDefaults, listSearchSchema, userSheetSearchSchema } from '~/m
 
 export const membersSearchDefaults = listSearchDefaults(zListMembersQuery);
 
-export const membersRouteSearchParamsSchema = listSearchSchema(zListMembersQuery).extend({
-  role: zListMembersQuery.shape.role.catch(undefined),
-  ...userSheetSearchSchema.shape,
-});
+/** What the members table holds in state: the user sheet's param is the route's alone. */
+export const membersSearchSchema = listSearchSchema(zListMembersQuery).extend({ role: zListMembersQuery.shape.role.catch(undefined) });
+
+export const membersRouteSearchParamsSchema = membersSearchSchema.extend(userSheetSearchSchema.shape);

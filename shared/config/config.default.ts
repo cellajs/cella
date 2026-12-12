@@ -152,7 +152,7 @@ export const config = {
     demoTenantDays: 2,
     signInRecordDays: 30,
     deviceDays: 400,
-    requestDays: 365,
+    requestDays: 90,
     invitationDays: 120,
     declinedInvitationHoldDays: 30,
     bundleDaysAfterReady: 7,
@@ -266,7 +266,7 @@ export const config = {
   apiVersion: 'v1',
   // Session cookies use the host-locked __Host- prefix; changing this version invalidates them.
   cookieVersion: 'v3',
-  clientCacheVersion: 71,
+  clientCacheVersion: 72,
 
   // Authentication
 

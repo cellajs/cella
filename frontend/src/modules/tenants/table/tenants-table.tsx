@@ -12,13 +12,13 @@ import { useInfiniteRows } from '~/modules/common/data-table/use-infinite-rows';
 import { useRowSelection } from '~/modules/common/data-table/use-row-selection';
 import { SearchScope } from '~/modules/common/match-highlight/match-scope';
 import { tenantsListQueryOptions, useTenantUpdateMutation } from '~/modules/tenants/query';
+import { tenantsRouteSearchParamsSchema } from '~/modules/tenants/search-params-schemas';
 import { TenantsTableBar } from '~/modules/tenants/table/tenants-bar';
 import { useColumns } from '~/modules/tenants/table/tenants-columns';
-import type { TenantsRouteSearchParams } from '~/modules/tenants/types';
 
 export function TenantsTable() {
   const { t } = useTranslation();
-  const { search, setSearch } = useSearchParams<TenantsRouteSearchParams>({ from: '/_app/system/tenants' });
+  const { search, setSearch } = useSearchParams({ schema: tenantsRouteSearchParamsSchema, from: '/_app/system/tenants' });
 
   const { q, kind, orderBy } = search;
 

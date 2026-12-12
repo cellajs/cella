@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, f06d335c)
 
 import { useEffect } from 'react';
 import { appConfig } from 'shared';

@@ -74,7 +74,6 @@ describe('parseOpenApiSpec', () => {
       properties: { id: { type: 'string', required: true }, name: { type: 'string', required: true } },
     });
     expect(schemas.AuditRecord.schema.properties?.source).toMatchObject({
-      required: false,
       ref: '#/components/schemas/StringOrNumber',
       anyOf: [{ type: 'string' }, { type: 'number' }],
     });
@@ -117,14 +116,82 @@ describe('parseOpenApiSpec', () => {
       type: ['object', 'null'],
       required: true,
       ref: '#/components/schemas/UserMinimal',
-      refDescription: 'Minimal user data for references.',
+      description: 'Minimal user data for references.',
     });
     expect(schemas.AuditRecord.schema.properties?.updatedBy).toEqual({
       type: ['object', 'null'],
-      required: false,
       ref: '#/components/schemas/UserMinimal',
       description: 'Editing user, or null when never updated.',
-      refDescription: 'Minimal user data for references.',
+    });
+  });
+
+  it('keeps the own description of an allOf node and the additionalProperties of its parts', () => {
+    const spec: OpenApiSpec = {
+      openapi: '3.1.0',
+      info: { title: 'Extended schemas', version: '1.0.0' },
+      tags: [{ name: 'data', 'x-kind': 'schema', 'x-default': true }] as OpenApiTag[],
+      paths: {},
+      components: {
+        schemas: {
+          Base: {
+            type: 'object',
+            description: 'Base description.',
+            properties: { id: { type: 'string' } },
+            required: ['id'],
+            additionalProperties: { type: 'string' },
+          },
+          Derived: {
+            allOf: [{ $ref: '#/components/schemas/Base' }, { type: 'object', properties: { extra: { type: 'number' } } }],
+            description: 'Derived description.',
+          },
+          Holder: { type: 'object', properties: { derived: { $ref: '#/components/schemas/Derived' } } },
+        },
+      },
+    };
+
+    const schemas = Object.fromEntries(parseOpenApiSpec(spec).schemas.map((schema) => [schema.name, schema]));
+
+    expect(schemas.Holder.schema.properties?.derived).toEqual({
+      type: 'object',
+      ref: '#/components/schemas/Derived',
+      extendsRef: '#/components/schemas/Base',
+      description: 'Derived description.',
+      properties: { id: { type: 'string', required: true }, extra: { type: 'number' } },
+      additionalProperties: { type: 'string' },
+    });
+  });
+
+  it('ends a schema whose property refers back to it', () => {
+    const spec: OpenApiSpec = {
+      openapi: '3.1.0',
+      info: { title: 'Recursive schemas', version: '1.0.0' },
+      tags: [{ name: 'data', 'x-kind': 'schema', 'x-default': true }] as OpenApiTag[],
+      paths: {},
+      components: {
+        schemas: {
+          Comment: {
+            type: 'object',
+            properties: {
+              id: { type: 'string' },
+              parent: { allOf: [{ $ref: '#/components/schemas/Comment' }, { description: 'The comment this one answers.' }] },
+              pinned: { allOf: [{ $ref: '#/components/schemas/Comment' }, { type: 'object', properties: { pinnedAt: { type: 'string' } } }] },
+            },
+          },
+        },
+      },
+    };
+
+    const schemas = Object.fromEntries(parseOpenApiSpec(spec).schemas.map((schema) => [schema.name, schema]));
+
+    const ref = '#/components/schemas/Comment';
+    expect(schemas.Comment.schema.properties?.parent).toMatchObject({
+      ref,
+      description: 'The comment this one answers.',
+      properties: { id: { type: 'string' }, parent: { type: 'object', ref, description: 'The comment this one answers.' } },
+    });
+    expect(schemas.Comment.schema.properties?.pinned).toMatchObject({
+      extendsRef: ref,
+      properties: { pinnedAt: { type: 'string' }, pinned: { type: 'object', ref, description: '(circular reference)' } },
     });
   });
 
@@ -327,7 +394,7 @@ describe('parseOpenApiSpec, golden fixture', () => {
     expect(ok?.contentType).toBe('application/json');
     expect(ok?.schema?.ref).toBe('#/components/schemas/User');
     expect(ok?.example).toEqual({ id: 'u1', email: 'a@b.com' });
-    expect(detail?.request?.query?.properties?.q).toEqual({ type: 'string', required: false });
+    expect(detail?.request?.query?.properties?.q).toEqual({ type: 'string' });
   });
 
   it('keeps every switched operation and carries its switch, whatever the config the generator runs under', () => {

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, ff976715)
 
 import { useEffect, useSyncExternalStore } from 'react';
 import { getSection, registerSections, subscribeSection, unregisterSections } from '~/hooks/scroll-spy-store';

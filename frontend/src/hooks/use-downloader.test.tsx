@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 8d634793)
 
 // @vitest-environment jsdom
 import { act } from 'react';

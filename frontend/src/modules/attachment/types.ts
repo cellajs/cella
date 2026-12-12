@@ -3,9 +3,9 @@
 import type { Attachment } from 'sdk';
 import type { ChannelEntityType, EntityIdColumns } from 'shared';
 import type { z } from 'zod';
-import type { attachmentsRouteSearchParamsSchema } from '~/modules/attachment/search-params-schemas';
+import type { attachmentsSearchSchema } from '~/modules/attachment/search-params-schemas';
 
-export type AttachmentsRouteSearchParams = z.infer<typeof attachmentsRouteSearchParamsSchema>;
+export type AttachmentsSearch = z.infer<typeof attachmentsSearchSchema>;
 
 /** The id column of an attachment's home channel below the organization; the server derives the ancestors. */
 export type AttachmentPlacement = Partial<EntityIdColumns<Exclude<ChannelEntityType, 'organization'>, string | null>>;

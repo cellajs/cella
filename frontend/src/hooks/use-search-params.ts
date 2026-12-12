@@ -1,50 +1,39 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 6cb7d947)
 
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
-import { appConfig } from 'shared';
-import { appOverlaySearchKeys } from '~/hooks/overlay-search-keys.app';
-import { getProductDeepLink } from '~/lib/entity-modules';
+import type { z } from 'zod';
 import type { router } from '~/routes/router';
 import { objectKeys } from '~/utils/object-keys';
 
 type RoutesById = keyof typeof router.routesById;
 
-interface UseSearchParamsOptions<T> {
+type ListSearchSchema = z.ZodObject<Record<string, z.ZodType<string | string[] | boolean | undefined>>>;
+
+interface UseSearchParamsOptions<S extends ListSearchSchema> {
+  /** The list's own search keys. Any other key in the URL, such as an open sheet's, stays out of its state. */
+  schema: S;
   from?: RoutesById;
   /** Reads and writes the state in the URL; false keeps it local. */
   saveDataInSearch?: boolean;
   /** Values for absent keys: they let a list in local state show the sort its query sends. */
-  defaults?: Partial<T>;
+  defaults?: Partial<z.output<S>>;
 }
 
-/** URL-driven overlay keys, left out of the state: an overlay's write must not re-render the table behind it. */
-const isOverlaySearchKey = (key: string) =>
-  key === 'userSheetId' ||
-  key === 'groupId' ||
-  appOverlaySearchKeys.includes(key) ||
-  appConfig.productEntityTypes.some((entityType) => getProductDeepLink(entityType).param === key);
-
-/** Sorts keys, so equal search content always serializes to the same string. */
-const serializeSearch = (search: Record<string, unknown>) => {
-  const withoutOverlays: Record<string, unknown> = {};
-  for (const key of Object.keys(search).sort()) {
-    if (!isOverlaySearchKey(key)) withoutOverlays[key] = search[key];
-  }
-  return JSON.stringify(withoutOverlays);
-};
+/** Reads `keys` in their given order: equal search content always serializes to the same string. */
+const serializeSearch = (search: Record<string, unknown>, keys: string[]) =>
+  JSON.stringify(Object.fromEntries(keys.map((key) => [key, search[key]])));
 
 /** Search state of a table or list; stripping default values from the URL is up to the route. */
-export function useSearchParams<T extends Record<string, string | string[] | boolean | undefined>>({
-  from,
-  saveDataInSearch = true,
-  defaults = {},
-}: UseSearchParamsOptions<T> = {}) {
+export function useSearchParams<S extends ListSearchSchema>({ schema, from, saveDataInSearch = true, defaults = {} }: UseSearchParamsOptions<S>) {
+  type T = z.output<S>;
+
   const navigate = useNavigate();
   const params = useParams(from ? { from, strict: true } : { strict: false });
+  const keys = Object.keys(schema.shape);
 
-  // A string select re-renders only when a key outside the overlays changes, not on every URL write
-  const select = (search: Record<string, unknown>) => (saveDataInSearch ? serializeSearch(search) : '{}');
+  // A string select re-renders only when a key of the list changes, not on every URL write
+  const select = (search: Record<string, unknown>) => (saveDataInSearch ? serializeSearch(search, keys) : '{}');
   const searchKey = useSearch(from ? { from, strict: true, select } : { strict: false, select });
 
   const readSearch = () => JSON.parse(searchKey) as T;
@@ -80,7 +69,7 @@ export function useSearchParams<T extends Record<string, string | string[] | boo
   const [readSearchKey, setReadSearchKey] = useState(searchKey);
   if (readSearchKey !== searchKey) {
     setReadSearchKey(searchKey);
-    if (saveDataInSearch && serializeSearch(currentSearch) !== searchKey) setCurrentSearch(readSearch());
+    if (saveDataInSearch && serializeSearch(currentSearch, keys) !== searchKey) setCurrentSearch(readSearch());
   }
 
   const search = { ...currentSearch };

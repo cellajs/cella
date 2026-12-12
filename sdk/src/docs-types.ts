@@ -89,11 +89,12 @@ export interface GenInfoSummary {
 
 /** One resolved schema node: a response body, a request section, a component schema, or any nested property. */
 export interface GenSchema {
-  /** A type name, or a list such as ['string', 'null'] when nullable; an anyOf/oneOf node drops an `object` type. */
+  /** A type name, a list such as ['string', 'null'] when nullable, or 'any' when the spec names none; absent on an untyped anyOf/oneOf node. */
   type?: string | readonly string[];
+  /** The node's own description; without one, a nullable reference or a list of unexpanded references takes its target's. */
   description?: string;
-  /** Set on properties and request bodies; absent on top-level schemas and array items. */
-  required?: boolean;
+  /** Set on a property, parameter or request body that must be present. */
+  required?: true;
   /** Set on a response or request body only */
   contentType?: string;
   format?: string;
@@ -111,7 +112,6 @@ export interface GenSchema {
   items?: GenSchema;
   /** The `$ref` this node was dereferenced from */
   ref?: string;
-  refDescription?: string;
   /** Base schema reference when merged from allOf */
   extendsRef?: string;
   anyOf?: GenSchema[];
@@ -169,7 +169,7 @@ export interface GenComponentSchema {
   /** Full $ref path (e.g., '#/components/schemas/UserBase') */
   ref: string;
   description?: string;
-  /** The type of `schema`; an anyOf/oneOf schema drops an `object` type. */
+  /** The type of `schema`; absent on an untyped anyOf/oneOf schema. */
   type?: string | readonly string[];
   schema: GenSchema;
   /** Base schema reference when this schema extends another via allOf */

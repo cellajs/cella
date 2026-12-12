@@ -17,6 +17,7 @@ import type { ColumnState } from '~/modules/common/data-table/types';
 import { FocusViewContainer } from '~/modules/common/focus-view';
 import { SearchScope } from '~/modules/common/match-highlight/match-scope';
 import { type DocPage, getDocPages, useDocPages } from '~/modules/page/content';
+import { pagesRouteSearchParamsSchema } from '~/modules/page/search-params-schemas';
 import { maxPageDepth, type PageTreeRow, pagesRowHeight } from '~/modules/page/table/page-tree';
 import { useColumns } from '~/modules/page/table/pages-columns';
 import type { PagesRouteSearchParams } from '~/modules/page/types';
@@ -41,7 +42,7 @@ export function PagesTableBar({ total, searchVars, setSearch, columnState }: Pag
 /** Edits persist to frontmatter in development; production content is read-only. */
 export function PagesTable() {
   const { t } = useTranslation();
-  const { search, setSearch } = useSearchParams<PagesRouteSearchParams>();
+  const { search, setSearch } = useSearchParams({ schema: pagesRouteSearchParamsSchema });
 
   const { q } = search;
 

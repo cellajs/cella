@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 4fa640db)
 
 import type { JSONSchemaDraft2020_12, OpenAPIV3_1 } from '@hey-api/spec-types';
 import type { OpenApiTagKind } from '../../../backend/src/core/openapi-tag-registry.ts';

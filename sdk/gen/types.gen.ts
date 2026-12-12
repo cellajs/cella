@@ -1134,6 +1134,9 @@ export type ListAttachmentsResponses = {
    * Attachments
    */
   200: {
+    /**
+     * The rows of the page. A range read also returns soft-deleted rows, in the second shape.
+     */
     results: Array<
       | Attachment
       | {
@@ -4477,6 +4480,9 @@ export type ListBundlesResponses = {
    * Bundles
    */
   200: {
+    /**
+     * The rows of the page. A range read also returns soft-deleted rows, in the second shape.
+     */
     results: Array<
       | Bundle
       | {

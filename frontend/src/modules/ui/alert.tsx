@@ -8,7 +8,7 @@ import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
 const alertVariants = cva(
-  'group/alert relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-lg border px-4 py-3 text-sm has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-[>svg]:gap-x-3 sm:has-[>[data-slot=alert-action]]:grid-cols-[auto_1fr_auto] [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current',
+  'group/alert relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-lg border px-4 py-3 text-sm has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-[>svg]:gap-x-3 sm:has-[>[data-slot=alert-action]]:grid-cols-[auto_1fr_auto] sm:has-[>[data-slot=alert-action]]:not-has-[>[data-slot=alert-title]]:items-baseline [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current',
   {
     variants: {
       variant: {
@@ -83,7 +83,7 @@ export function AlertAction({ className, children, ...props }: ComponentProps<'d
       data-slot="alert-action"
       // A grid gives the close button's `aspect-square` its width, from the row height
       className={cn(
-        'col-start-2 mt-2 sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:mt-0 sm:ml-3 sm:grid sm:grid-flow-col sm:gap-2 sm:self-center',
+        'col-start-2 mt-2 sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:mt-0 sm:ml-3 sm:grid sm:grid-flow-col sm:gap-2 sm:group-has-[>[data-slot=alert-title]]/alert:self-center',
         className,
       )}
       {...props}

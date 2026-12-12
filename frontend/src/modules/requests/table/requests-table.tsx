@@ -11,13 +11,13 @@ import { useInfiniteRows } from '~/modules/common/data-table/use-infinite-rows';
 import { useRowSelection } from '~/modules/common/data-table/use-row-selection';
 import { SearchScope } from '~/modules/common/match-highlight/match-scope';
 import { requestsListQueryOptions } from '~/modules/requests/query';
+import { requestsRouteSearchParamsSchema } from '~/modules/requests/search-params-schemas';
 import { RequestsTableBar } from '~/modules/requests/table/requests-bar';
 import { useColumns } from '~/modules/requests/table/requests-columns';
-import type { RequestsRouteSearchParams } from '~/modules/requests/types';
 
 export function RequestsTable() {
   const { t } = useTranslation();
-  const { search, setSearch } = useSearchParams<RequestsRouteSearchParams>({ from: '/_app/system/requests' });
+  const { search, setSearch } = useSearchParams({ schema: requestsRouteSearchParamsSchema, from: '/_app/system/requests' });
 
   const { q, orderBy } = search;
 

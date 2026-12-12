@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, d6e0834b)
 
 import { getScrollParent, scrollTopOf, viewportTopOf } from '~/utils/scroll-parent';
 

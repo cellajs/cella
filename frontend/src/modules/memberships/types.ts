@@ -5,10 +5,10 @@ import type { BatchDeleteMembersData, InviteMembersData, ListInvitationsResponse
 import type { ChannelEntityType } from 'shared';
 import type { z } from 'zod';
 import type { EnrichedChannel } from '~/modules/entities/types';
-import type { membersRouteSearchParamsSchema } from '~/modules/memberships/search-params-schemas';
+import type { membersSearchSchema } from '~/modules/memberships/search-params-schemas';
 import type { ListData, MutationData } from '~/query/types';
 
-export type MembersRouteSearchParams = z.infer<typeof membersRouteSearchParamsSchema>;
+export type MembersSearch = z.infer<typeof membersSearchSchema>;
 
 export type Member = ListMembersResponse['results'][number];
 export type ChannelInvitation = ListInvitationsResponse['results'][number];

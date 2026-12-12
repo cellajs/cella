@@ -1,30 +1,24 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 57218c9e)
 
 // @vitest-environment jsdom
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { useSearchParams } from '~/hooks/use-search-params';
-import { defineFrontendModule } from '~/lib/module';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-// Overlay keys come from the registered deep-link params: this registers `attachmentDialogId`
-defineFrontendModule({
-  name: 'attachments',
-  maintainer: 'cella',
-  packages: ['frontend'],
-  description: 'test',
-  product: { entityType: 'attachment', deepLinkParam: 'attachmentDialogId' },
-});
+// The table's own keys: `attachmentDialogId`, which the route also declares, belongs to an overlay
+const tableSearchSchema = z.object({ q: z.string().optional() });
 
-type TableSearch = { q?: string };
+type TableSearch = z.infer<typeof tableSearchSchema>;
 
 const seen = { search: {} as TableSearch, setSearch: (_values: Partial<TableSearch>) => {} };
 
 function Table() {
-  const { search, setSearch } = useSearchParams<TableSearch>();
+  const { search, setSearch } = useSearchParams({ schema: tableSearchSchema });
   seen.search = search;
   seen.setSearch = setSearch;
   return null;

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 66708f3e)
 
 import type { ConfigSwitch } from 'shared';
 import { config } from 'shared/config/config.default';
@@ -16,7 +16,7 @@ import type {
   GenTagSummary,
 } from '../docs-types.ts';
 import { generateOperationHash } from './operation-hash.ts';
-import { pickContentType, resolveSchema, resolveSchemaProperty } from './schema-resolvers.ts';
+import { resolveSchema, resolveSchemaProperty } from './schema-resolvers.ts';
 import type { OpenApiOperation, OpenApiReferenceObject, OpenApiResponseObject, OpenApiSpec, OpenApiTag, OpenApiTagKind } from './types.ts';
 
 const tagToEntityType = new Map<string, string>(config.entityTypes.map((entityType) => [`${entityType}s`, entityType]));
@@ -41,6 +41,12 @@ function groupTagsByKind(tags: readonly string[], tagKindMap: ReadonlyMap<string
     byKind[kind].push(tag);
   }
   return byKind;
+}
+
+/** Prefers a JSON media type, `application/problem+json` included, falling back to the first declared one. */
+function pickContentType(content: Record<string, unknown>): string | undefined {
+  const types = Object.keys(content);
+  return types.find((ct) => ct.includes('json')) ?? types[0];
 }
 
 function documentedHeaders(headers: OpenApiResponseObject['headers'], sharedHeaders: Set<string>): GenResponseSummary['headers'] {
@@ -138,9 +144,7 @@ function buildRequest(op: OpenApiOperation, spec: OpenApiSpec): GenRequest | und
       const target = byLocation[param.in];
       if (!target) continue;
 
-      const paramSchema: GenSchema = param.schema
-        ? resolveSchemaProperty(param.schema, param.required ?? false, spec)
-        : { type: 'string', required: param.required ?? false };
+      const paramSchema = resolveSchemaProperty(param.schema ?? { type: 'string' }, param.required ?? false, spec);
 
       if (param.description && !paramSchema.description) {
         paramSchema.description = param.description;
@@ -159,7 +163,8 @@ function buildRequest(op: OpenApiOperation, spec: OpenApiSpec): GenRequest | und
     const contentType = content ? pickContentType(content) : undefined;
     const media = contentType ? content?.[contentType] : undefined;
     if (contentType && media?.schema) {
-      request.body = { ...resolveSchema(media.schema, spec), required: op.requestBody.required ?? false, contentType };
+      request.body = { ...resolveSchema(media.schema, spec), contentType };
+      if (op.requestBody.required) request.body.required = true;
     }
     if (media?.example !== undefined) request.example = media.example;
   }
