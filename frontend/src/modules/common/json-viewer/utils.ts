@@ -63,8 +63,7 @@ interface NodeDescription {
 }
 
 /** Only a string matches: a parameter or property named `description` holds a schema. */
-export const isDescriptionKeyword = (key: string | number, value: unknown): value is string =>
-  (key === 'description' || key === 'refDescription') && typeof value === 'string';
+export const isDescriptionKeyword = (key: string | number, value: unknown): value is string => key === 'description' && typeof value === 'string';
 
 export function hasDescriptionKeyword(value: unknown): boolean {
   if (Array.isArray(value)) return value.some(hasDescriptionKeyword);
@@ -115,7 +114,10 @@ export function describeNode(
   const additionalProperties = keywords?.additionalProperties;
   const additionalPropertiesSchema = additionalProperties && typeof additionalProperties === 'object' ? additionalProperties : null;
 
-  const isArraySchema = schemaRecord?.type === 'array';
+  const isArraySchema = [typeValue].flat().includes('array');
+  const items = schemaRecord?.items;
+  // An array shows its item's properties as its own; an item without any, such as a union, stays visible as `items`.
+  const itemProperties = isArraySchema && isRecord(items) && isRecord(items.properties) ? items.properties : null;
 
   const rawEntries: [string | number, unknown][] = isArray ? value.map((item, index) => [index, item]) : Object.entries(value);
 
@@ -124,13 +126,12 @@ export function describeNode(
       ? rawEntries.filter(
           ([key, child]) =>
             (isPropertiesNode || !labelKeys.has(key)) &&
-            !(isArraySchema && key === 'items') &&
+            !(itemProperties && key === 'items') &&
             !(hideDescriptions && isDescriptionKeyword(key, child)),
         )
       : rawEntries;
 
-  const items = schemaRecord?.items;
-  const hoistedItemsEntries = isArraySchema && isRecord(items) && isRecord(items.properties) ? Object.entries(items.properties) : [];
+  const hoistedItemsEntries = itemProperties ? Object.entries(itemProperties) : [];
 
   const entries =
     openapiMode === 'schema' && !isArray
@@ -145,7 +146,7 @@ export function describeNode(
   if (additionalPropertiesSchema) entries.push(['[key]', additionalPropertiesSchema]);
 
   const schemaPropertiesCount = (() => {
-    if (isArraySchema) return hoistedItemsEntries.length;
+    if (itemProperties) return hoistedItemsEntries.length;
     const properties = schemaRecord?.properties;
     return properties && typeof properties === 'object' ? Object.keys(properties).length : entries.length;
   })();

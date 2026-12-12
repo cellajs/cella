@@ -5,10 +5,10 @@ import { useInfiniteRows } from '~/modules/common/data-table/use-infinite-rows';
 import { SearchScope } from '~/modules/common/match-highlight/match-scope';
 import { BaseEntityGrid, ChannelTile, ChannelTileMembership, EntityGridBar, gridSortDefaults, gridSortOptions } from '~/modules/entities/entity-grid';
 import { organizationsListQueryOptions } from '~/modules/organization/query';
+import { organizationsSearchSchema } from '~/modules/organization/search-params-schemas';
 import { useUserStore } from '~/modules/user/user-store';
 
 type OrgSearch = Parameters<typeof organizationsListQueryOptions>[0];
-type OrgGridSearch = { q?: string; orderBy: NonNullable<OrgSearch['orderBy']> };
 
 const sortOptions = [gridSortOptions.name, gridSortOptions.createdAt] as const;
 
@@ -16,7 +16,11 @@ const sortOptions = [gridSortOptions.name, gridSortOptions.createdAt] as const;
 export function OrganizationsGrid({ memberUserId }: { memberUserId: string }) {
   const ofAnotherUser = useUserStore((state) => memberUserId !== state.user?.id);
 
-  const { search: baseSearch, setSearch } = useSearchParams<OrgGridSearch>({ saveDataInSearch: false, defaults: gridSortDefaults(sortOptions) });
+  const { search: baseSearch, setSearch } = useSearchParams({
+    schema: organizationsSearchSchema,
+    saveDataInSearch: false,
+    defaults: gridSortDefaults(sortOptions),
+  });
 
   const search: OrgSearch = { ...baseSearch, memberUserId };
 

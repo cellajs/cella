@@ -7,10 +7,9 @@ import type { Attachment } from 'sdk';
 import { zAttachment } from 'sdk/zod.gen';
 import { useSearchParams } from '~/hooks/use-search-params';
 import { attachmentsCanonicalOptions, attachmentsListQueryOptions, useAttachmentUpdateMutation } from '~/modules/attachment/query';
-import { attachmentsSearchDefaults } from '~/modules/attachment/search-params-schemas';
+import { attachmentsSearchDefaults, attachmentsSearchSchema } from '~/modules/attachment/search-params-schemas';
 import { AttachmentsTableBar } from '~/modules/attachment/table/attachments-bar';
 import { useColumns } from '~/modules/attachment/table/attachments-columns';
-import type { AttachmentsRouteSearchParams } from '~/modules/attachment/types';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import type { RowsChangeData } from '~/modules/common/data-grid';
 import { DataTable, rowKeyById } from '~/modules/common/data-table/data-table';
@@ -39,7 +38,7 @@ export interface AttachmentsTableProps {
 
 export function AttachmentsTable({ channel }: AttachmentsTableProps) {
   const { t } = useTranslation();
-  const { search, setSearch } = useSearchParams<AttachmentsRouteSearchParams>({ defaults: attachmentsSearchDefaults });
+  const { search, setSearch } = useSearchParams({ schema: attachmentsSearchSchema, defaults: attachmentsSearchDefaults });
 
   const organizationId = channelOrganizationId(channel);
   const updateAttachment = useAttachmentUpdateMutation(channel.tenantId, organizationId);

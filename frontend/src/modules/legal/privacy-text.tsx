@@ -22,7 +22,7 @@ export function PrivacyText() {
         <p>
           {company} ("we") runs {appName} (the "Service") for organizations. This policy explains how we handle personal data under the EU General
           Data Protection Regulation (GDPR). We are the controller of your account data. Content your organization puts in the Service, such as files,
-          is its responsibility: we process it on its behalf, and sign a data processing agreement with any organization that asks for one.
+          is its responsibility: we process it on its behalf. We can sign a data processing agreement upon request.
         </p>
         <p>Questions about this policy? Contact us.</p>
         <LegalContact className="mt-8" />

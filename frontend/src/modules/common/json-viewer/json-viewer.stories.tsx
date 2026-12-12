@@ -40,14 +40,13 @@ const openApiSchemaData = {
   properties: {
     id: { type: 'string', required: true },
     email: { type: 'string', format: 'email', required: true },
-    age: { type: 'integer', required: false },
-    active: { type: 'boolean', required: false },
+    age: { type: 'integer' },
+    active: { type: 'boolean' },
     roles: { type: 'array', items: { type: 'string' } },
     profile: {
       type: 'object',
-      required: false,
       ref: '#/components/schemas/Profile',
-      properties: { bio: { type: 'string', required: false } },
+      properties: { bio: { type: 'string' } },
     },
   },
 };

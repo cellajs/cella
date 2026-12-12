@@ -16,14 +16,14 @@ import { TagOperationsList } from '~/modules/docs/operations/operation-detail';
 import { OperationsBar } from '~/modules/docs/operations/operations-bar';
 import { filterOperations } from '~/modules/docs/operations/operations-filter';
 import { nonEmptyTagsQueryOptions, operationsByTagQueryOptions, operationsQueryOptions, tagDetailsQueryOptions } from '~/modules/docs/query';
+import { operationsRouteSearchParamsSchema } from '~/modules/docs/search-params-schemas';
 import { TagExpandLink } from '~/modules/docs/tag-expand-link';
 import { TagOperationsTable } from '~/modules/docs/tag-operations-table';
 import { TagSectionCard } from '~/modules/docs/tag-section-card';
-import type { OperationsRouteSearchParams } from '~/modules/docs/types';
 
 export function OperationsPage() {
   const { t } = useTranslation();
-  const { search, setSearch } = useSearchParams<OperationsRouteSearchParams>({ from: '/_public/docs/operations' });
+  const { search, setSearch } = useSearchParams({ schema: operationsRouteSearchParamsSchema, from: '/_public/docs/operations' });
   const { q, filter, operationTag: activeTag } = search;
 
   const { data: operations } = useSuspenseQuery(operationsQueryOptions);

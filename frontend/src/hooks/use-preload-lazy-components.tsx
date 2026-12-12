@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-12, 8d65c41e)
 
 import { type ComponentType, type LazyExoticComponent, useEffect } from 'react';
 

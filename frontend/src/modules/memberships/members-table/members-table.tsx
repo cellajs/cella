@@ -17,8 +17,8 @@ import { MembersTableBar } from '~/modules/memberships/members-table/members-bar
 import { useColumns } from '~/modules/memberships/members-table/members-columns';
 import { membersListQueryOptions } from '~/modules/memberships/query';
 import { useMemberUpdateMutation } from '~/modules/memberships/query-mutations';
-import { membersSearchDefaults } from '~/modules/memberships/search-params-schemas';
-import type { Member, MembersRouteSearchParams } from '~/modules/memberships/types';
+import { membersSearchDefaults, membersSearchSchema } from '~/modules/memberships/search-params-schemas';
+import type { Member } from '~/modules/memberships/types';
 
 export interface MembersTableProps {
   channel: EnrichedChannel;
@@ -31,7 +31,7 @@ export interface MembersTableProps {
 
 export function MembersTable({ channel, ownsPage = true }: MembersTableProps) {
   const { t } = useTranslation();
-  const { search, setSearch } = useSearchParams<MembersRouteSearchParams>({ saveDataInSearch: ownsPage, defaults: membersSearchDefaults });
+  const { search, setSearch } = useSearchParams({ schema: membersSearchSchema, saveDataInSearch: ownsPage, defaults: membersSearchDefaults });
 
   const { mutate: updateMembership } = useMemberUpdateMutation();
 

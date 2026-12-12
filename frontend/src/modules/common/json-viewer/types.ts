@@ -19,7 +19,7 @@ export type JsonViewerOpenapi =
   | { mode: 'spec' }
   | {
       mode: 'schema';
-      /** Leaves out `description` and `refDescription` keywords (default: false) */
+      /** Leaves out `description` keywords (default: false) */
       hideDescriptions?: boolean;
       /** Renders a `ref` label and an `extendsRef` value from the full `$ref` (default: the schema name) */
       renderRef?: (ref: string) => ReactNode;
