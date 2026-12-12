@@ -179,12 +179,15 @@ export async function enableMFAForUser(userId: string) {
 export async function createSystemAdminUser(email: string) {
   const user = await createTestUser(email);
 
-  // `runtime_role` may only read `system_roles`: a trigger refuses its writes.
-  await getAdminDb('test setup').insert(systemRolesTable).values({ id: user.id, userId: user.id, role: 'admin', createdAt: mockPastIsoDate() });
+  await grantSystemAdmin(user);
   await insertPasskey(user);
 
   return user;
 }
+
+/** Gives `user` the `admin` system role. `runtime_role` may only read `system_roles`: a trigger refuses its writes. */
+export const grantSystemAdmin = (user: { id: string }) =>
+  adminDb.insert(systemRolesTable).values({ id: user.id, userId: user.id, role: 'admin', createdAt: mockPastIsoDate() });
 
 /** Registers a software passkey to `user`; returns its row id and the authenticator that answers its challenges. */
 export async function insertPasskey(user: { id: string }, { counter = 0 } = {}) {

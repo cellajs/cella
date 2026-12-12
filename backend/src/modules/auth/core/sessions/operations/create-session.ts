@@ -7,7 +7,7 @@ import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { deviceColumns } from '#/lib/request-device';
 import { recordSecurityEvent } from '#/modules/activities/record-security-event';
-import type { AuthMethod, StepUpProof } from '#/modules/auth/core/auth-methods';
+import { type AuthMethod, isSecondFactor, type StepUpProof } from '#/modules/auth/core/auth-methods';
 import { recordDevice } from '#/modules/auth/core/devices/operations/record-device';
 import { type NewDevice, sendSignInEmails } from '#/modules/auth/core/devices/operations/send-sign-in-emails';
 import { getAuthCookie, setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
@@ -143,11 +143,26 @@ interface StartSessionOpts {
   embedded?: EmbeddedSession;
 }
 
-/** Stores a session once a system admin passes the IP allow-list, then sends the sign-in emails. */
-const startSession = async (ctx: RequestContext, user: UserModel, { authMethod, kind, extras, embedded }: StartSessionOpts) => {
+/**
+ * Refuses a system admin's sign-in from an address outside the IP allow-list.
+ * @returns Whether the user is a system admin.
+ * @throws AppError 403 `system_access_forbidden`.
+ */
+export const requireSystemAccess = async (ctx: RequestContext, user: Pick<UserModel, 'id'>) => {
   const isSystemAdmin = !!(await findSystemRole(dbCtx, { userId: user.id, role: 'admin' }));
-
   if (isSystemAdmin && !isSystemAccessAllowed(ctx)) throw new AppError(403, 'system_access_forbidden', 'warn');
+  return isSystemAdmin;
+};
+
+/**
+ * Stores a session once a system admin passes the IP allow-list, then sends the sign-in emails.
+ * @throws Error for an account with MFA on whose sign-in proved no second factor: such a sign-in ends in a challenge.
+ */
+const startSession = async (ctx: RequestContext, user: UserModel, { authMethod, kind, extras, embedded }: StartSessionOpts) => {
+  const isSystemAdmin = await requireSystemAccess(ctx, user);
+
+  const provedSecondFactor = kind === 'mfa' || authMethod === 'passkey' || isSecondFactor(extras.steppedUpVia) || !!embedded;
+  if (user.mfaRequired && !provedSecondFactor) throw new Error(`A ${authMethod} sign-in alone starts no session for an account with MFA on`);
 
   const context = await collectSignInContext(ctx, { embedded: !!embedded });
   const created = await createSession(user, context, authMethod, kind, extras, embedded);

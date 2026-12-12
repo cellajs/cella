@@ -4,7 +4,7 @@ import type { RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import type { AuthMethod } from '#/modules/auth/core/auth-methods';
-import { setUserSession } from '#/modules/auth/core/sessions/operations/create-session';
+import { requireSystemAccess, setUserSession } from '#/modules/auth/core/sessions/operations/create-session';
 import { issueCookieToken, readCookieToken, spendCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import type { TokenModel } from '#/modules/auth/core/tokens/tokens-queries';
 import { verifyPasskeyAssertion } from '#/modules/auth/flows/passkeys/operations/passkey-challenges';
@@ -47,10 +47,13 @@ export type MfaProof = { factor: 'totp'; code: string } | { factor: 'passkey'; a
 /**
  * Signs the challenge's account in once the offered factor verifies; a factor that fails leaves the challenge open.
  * @throws AppError 401 `mfa-challenge_not_found` or `mfa-challenge_expired` without a live challenge.
+ * @throws AppError 403 `system_access_forbidden` before the factor is checked, for a system admin outside the IP allow-list.
  * @throws what the factor's verification throws (`verifyTotp`, `verifyPasskeyAssertion`).
  */
 export const completeMfaChallenge = async (ctx: RequestContext, proof: MfaProof) => {
   const { user, token, authMethod } = await readMfaChallenge(ctx);
+  // This request's address may differ from the one that got the challenge.
+  await requireSystemAccess(ctx, user);
 
   if (proof.factor === 'totp') await verifyTotp({ user, code: proof.code });
   else await verifyPasskeyAssertion(ctx, { assertion: proof.assertion, purpose: 'mfa', userId: user.id });
