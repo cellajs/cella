@@ -16,7 +16,7 @@ describe('createLogger', () => {
       msg: 'request',
       url: '/api/auth/invoke-token/magic/path_secret?page=2&state=query_secret',
       token: 'root_secret',
-      meta: { token: 'nested_secret', provider: 'github' },
+      meta: { token: 'nested_secret', provider: 'surfconext' },
       userId: 'u1',
     });
 
@@ -29,7 +29,7 @@ describe('createLogger', () => {
     expect(line.token).toBe('[REDACTED]');
     // Positive control: the rest of the line survives.
     expect(line.userId).toBe('u1');
-    expect(line.meta).toEqual({ token: '[REDACTED]', provider: 'github' });
+    expect(line.meta).toEqual({ token: '[REDACTED]', provider: 'surfconext' });
   });
 
   it('must not log a token via a message or an error message', () => {
@@ -38,7 +38,7 @@ describe('createLogger', () => {
     const [codeSecret, pathSecret, causeSecret] = [randomUUID(), randomUUID(), randomUUID()];
     const cause = new Error(`GET https://app.example/me/unsubscribe?token=${causeSecret} answered 502`);
 
-    createLog(logger).warn(`OAuth callback https://app.example/auth/github/callback?code=${codeSecret} failed`, {
+    createLog(logger).warn(`SSO callback https://app.example/auth/sso/callback?code=${codeSecret} failed`, {
       err: new Error(`fetch /api/auth/invoke-token/magic/${pathSecret} failed`, { cause }),
     });
 
@@ -46,7 +46,7 @@ describe('createLogger', () => {
     for (const secret of [codeSecret, pathSecret, causeSecret]) expect(written).not.toContain(secret);
     // Positive control: the routes and the rest of the text survive.
     const [line] = parsed();
-    expect(line?.msg).toBe('OAuth callback https://app.example/auth/github/callback?code=[REDACTED] failed');
+    expect(line?.msg).toBe('SSO callback https://app.example/auth/sso/callback?code=[REDACTED] failed');
     expect(line?.err).toMatchObject({
       message: 'fetch /api/auth/invoke-token/magic/[REDACTED] failed',
       cause: { message: 'GET https://app.example/me/unsubscribe?token=[REDACTED] answered 502' },

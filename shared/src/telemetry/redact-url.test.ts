@@ -43,8 +43,8 @@ describe('redactUrl', () => {
 
   describe('sensitive query keys', () => {
     it('redacts OAuth code and state', () => {
-      const redacted = redactUrl('/auth/github/callback?code=authz_code_123&state=state_456');
-      expect(redacted).toBe('/auth/github/callback?code=[REDACTED]&state=[REDACTED]');
+      const redacted = redactUrl('/auth/sso/callback?code=authz_code_123&state=state_456');
+      expect(redacted).toBe('/auth/sso/callback?code=[REDACTED]&state=[REDACTED]');
     });
 
     it('redacts an unsubscribe token in the query', () => {

@@ -404,21 +404,15 @@ describe('parseOpenApiSpec, golden fixture', () => {
       paths: {
         '/plain': { get: { operationId: 'plainOp', responses: { '200': { description: 'OK' } } } },
         '/service': { get: { operationId: 'serviceOp', 'x-enabled-by': { service: 'yjs' }, responses: { '200': { description: 'OK' } } } },
-        '/provider': {
-          get: {
-            operationId: 'providerOp',
-            'x-enabled-by': { authMethod: 'oauth', provider: 'google' },
-            responses: { '200': { description: 'OK' } },
-          },
-        },
+        '/method': { get: { operationId: 'methodOp', 'x-enabled-by': { authMethod: 'sso' }, responses: { '200': { description: 'OK' } } } },
       },
     } as OpenApiSpec;
 
     const byId = new Map(parseOpenApiSpec(spec).operations.map((o) => [o.id, o]));
-    expect([...byId.keys()]).toEqual(['plainOp', 'serviceOp', 'providerOp']);
+    expect([...byId.keys()]).toEqual(['plainOp', 'serviceOp', 'methodOp']);
     expect(byId.get('plainOp')).not.toHaveProperty('enabledBy');
     expect(byId.get('serviceOp')?.enabledBy).toEqual({ service: 'yjs' });
-    expect(byId.get('providerOp')?.enabledBy).toEqual({ authMethod: 'oauth', provider: 'google' });
+    expect(byId.get('methodOp')?.enabledBy).toEqual({ authMethod: 'sso' });
   });
 
   it('carries the MCP tool an operation is exposed as', () => {
