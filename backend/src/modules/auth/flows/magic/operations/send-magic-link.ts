@@ -10,7 +10,7 @@ import { maxLength } from '#/db/utils/constraints';
 import { mailer } from '#/lib/mailer';
 import { isRecognizedBrowser } from '#/modules/auth/core/devices/operations/recognized-browser';
 import { findFollowedInvitation } from '#/modules/auth/core/invitations/operations/accept-followed-invitation';
-import { hasPendingInvitation } from '#/modules/auth/core/invitations/operations/may-sign-up';
+import { hasPendingInvitation, maySignUp } from '#/modules/auth/core/invitations/operations/may-sign-up';
 import { issueToken, rememberMagicLinkRequest } from '#/modules/auth/core/tokens/token-lifecycle';
 import { tokenLinkUrl } from '#/modules/auth/core/tokens/token-policies';
 import { findAddressGovernance } from '#/modules/connections/connections-queries';
@@ -92,7 +92,7 @@ const emailMagicLink = async ({ email, redirectPath, assertedThrough, knowsAccou
       log.info('Magic link refused by the sign-in policy, institution entry emailed', { userId: existingUser.id, connectionId });
       return;
     }
-  } else if (!appConfig.has.selfRegistration && !invited) {
+  } else if (!invited && !(await maySignUp(dbCtx, { email, assertedThrough }))) {
     // An address that may not sign up gets the same 204 as a real request, to prevent email enumeration.
     log.info('Magic link requested for unknown email');
     return;
@@ -100,7 +100,16 @@ const emailMagicLink = async ({ email, redirectPath, assertedThrough, knowsAccou
 
   // A sign-up link names no user: asking proves nothing about the address, and the click creates the account.
   const userId = existingUser?.id ?? null;
-  const magicToken = { id: tokenId, kind: 'magic' as const, userId, email, createdBy: userId, redirectPath, followedInvitationId };
+  const magicToken = {
+    id: tokenId,
+    kind: 'magic' as const,
+    userId,
+    email,
+    createdBy: userId,
+    redirectPath,
+    followedInvitationId,
+    connectionId: assertedThrough,
+  };
   const { rawToken } = await issueToken(dbCtx, magicToken);
 
   const magicLinkUrl = tokenLinkUrl('magic', rawToken);

@@ -19,7 +19,8 @@ export const resolveMagicLinkAccount = async (tx: Tx, token: TokenModel): Promis
   const holder = await findUserByEmail(txCtx, { email: token.email });
   if (holder) return holder.id;
 
-  if (!(await maySignUp(txCtx, { email: token.email }))) throw new AppError(403, 'sign_up_restricted', 'info');
+  const admitted = await maySignUp(txCtx, { email: token.email, assertedThrough: token.connectionId });
+  if (!admitted) throw new AppError(403, 'sign_up_restricted', 'info');
 
   const name = displayNameFromEmail(token.email);
   const [givenName, ...familyNames] = name.split(' ');

@@ -1,7 +1,7 @@
 // review status:unreviewed
 
 import { eq } from 'drizzle-orm';
-import { getSsoEntry, sendMagicLink, sendSsoRecoveryLink, ssoCallback, startSso, startSsoFederation } from 'sdk';
+import { getSsoEntry, openLinkToken, sendMagicLink, sendSsoRecoveryLink, ssoCallback, startSso, startSsoFederation } from 'sdk';
 import { appConfig, hierarchy } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -23,6 +23,7 @@ import {
   cookieChange,
   createTestOrganization,
   createTestUser,
+  emailedLink,
   enableMFAForUser,
   expectRefusal,
   getUserByEmail,
@@ -566,6 +567,28 @@ describe('SSO sign-in through an institution', async () => {
       // Spent by asking: another link takes another sign-in at the institution.
       await expectRefusal(await recover(), 401, 'sso_recovery_expired');
       expect(await magicTokensOf(user.id)).toHaveLength(1);
+    });
+
+    it('signs up a first sign-in whose address the institution does not prove, only where the connection takes new people in', async () => {
+      const { connection } = await seedConnection({ jitProvisioning: false });
+      const personal = 'sanne@personal.example';
+      const askForLink = async () => {
+        await expectRefusal(await signInThrough(connection.id, claimsOf({ email: personal })), 409, 'sso_email_unproven');
+        expect((await recover()).response.status).toBe(200);
+      };
+
+      // Registration is closed and nothing admits the address: the answer is the same, and no link goes out.
+      await askForLink();
+      expect(await db.select().from(tokensTable).where(eq(tokensTable.email, personal))).toHaveLength(0);
+
+      await db.update(connectionsTable).set({ jitProvisioning: true }).where(eq(connectionsTable.id, connection.id));
+      await askForLink();
+      const { token } = emailedLink('magicLinkUrl', personal);
+      const { response } = await call(openLinkToken, { path: { kind: 'magic', token }, headers: defaultHeaders });
+
+      // The click proves the inbox and creates the account, which returns to connect the institution account.
+      expect(response.headers.get('location')).toBe(`${appConfig.frontendUrl}/account?connect=${connection.id}#authentication`);
+      expect(await getUserByEmail(personal)).toHaveLength(1);
     });
 
     it('keeps the offer while magic links are switched off', async () => {
