@@ -1,9 +1,7 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, 24a833eb)
 
 // Vendored subset of jsx-email primitives (v3.2.1, MIT). See ../../README.md for what was kept.
 
-export { Body } from './body.js';
-export { Column } from './column.js';
 export { Container } from './container.js';
 export { Head } from './head.js';
 export { Html } from './html.js';

@@ -29,7 +29,7 @@
     "stop": "node shared/scripts/stop-stack.ts",
     "generate": "pnpm --filter backend generate",
     "generate:routes": "node frontend/vite/generate-routes.ts",
-    "sdk": "pnpm --filter backend generate:openapi && pnpm --filter sdk generate:sdk",
+    "sdk": "cd backend && cross-env NODB=true tsx scripts/generate-sdk.ts",
     "dev": "pnpm --reporter=append-only -r --parallel --stream run \"/^dev(:[a-z]+)?$/\"",
     "tunnel": "cross-env APP_MODE=tunnel pnpm dev",
     "seed": "pnpm --filter backend seed",

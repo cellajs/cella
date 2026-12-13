@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, b134803f)
 
 import { appConfig } from 'shared';
 import { type LinkTokenKind, tokenPolicies } from '#/modules/auth/core';

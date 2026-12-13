@@ -28,7 +28,7 @@ export const passkeysTable = snakeCase.table(
     deviceOs: varchar({ length: maxLength.field }),
     browser: varchar({ length: maxLength.field }),
     nameOnDevice: varchar({ length: maxLength.field }).notNull(),
-    /** For an export to another authenticator; null on a passkey registered before these columns existed. */
+    /** Kept for a move to another authenticator, read by nothing here; null on a passkey registered before these columns existed. */
     aaguid: varchar({ length: 36 }),
     attestationFormat: varchar({ length: maxLength.field }),
     backupEligible: boolean(),

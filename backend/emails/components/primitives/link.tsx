@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, 1bdd27bd)
 
 import { appConfig } from 'shared';
 import type { BaseProps, JsxEmailComponent } from '../../renderer/types.js';

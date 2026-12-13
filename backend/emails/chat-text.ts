@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, fd43c416)
 
 import sanitizeHtml, { type IOptions } from 'sanitize-html';
 import { escapeString } from './renderer/escape-string';

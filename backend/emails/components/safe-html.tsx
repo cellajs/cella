@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, e88a7e61)
 
 import sanitizeHtml, { type IOptions } from 'sanitize-html';
 

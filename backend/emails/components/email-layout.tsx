@@ -1,16 +1,16 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, 4fa5cc4a)
 
 import { appConfig } from 'shared';
 import type { EmailFrame } from '../frame';
 import { headStyles, smallTextStyle } from '../styles';
 import { EmailAvatar } from './email-avatar';
-import { EmailBody } from './email-body';
 import { EmailFooter } from './email-footer';
 import { EmailHeader } from './email-header';
 import { EmailLogo } from './email-logo';
+import { EmailPanel } from './email-panel';
 import { EmailRequestDetails } from './email-request-details';
 import { EmailText } from './email-text';
-import { Body, Column, Container, Head, Html, Link, Preview, Row } from './primitives';
+import { Container, Head, Html, Link, Preview, Row } from './primitives';
 import { SafeHtml } from './safe-html';
 
 const { muted, border, page } = appConfig.theme.email;
@@ -50,18 +50,18 @@ export const EmailLayout = ({
       <style>{headStyles}</style>
       {headChildren}
     </Head>
-    <Body style={{ backgroundColor: page, fontFamily: 'sans-serif', margin: 'auto', padding: '0 0.625rem' }}>
+    <body style={{ backgroundColor: page, fontFamily: 'sans-serif', margin: 'auto', padding: '0 0.625rem' }}>
       <Preview>{previewText}</Preview>
       <Container style={{ maxWidth: wide ? '40rem' : '30rem', width: '100%', margin: '0 auto' }}>
         {avatarName && (
           <Row style={{ margin: '1.5rem 0 1rem' }}>
-            <Column align="center">
+            <td align="center">
               <EmailAvatar name={avatarName} />
-            </Column>
+            </td>
           </Row>
         )}
         {headerHtml && <EmailHeader headerText={<SafeHtml html={headerHtml} policy="inline" as="div" />} />}
-        <EmailBody>
+        <EmailPanel>
           {children}
           {(frame.requestDetails || endingHtml) && (
             <div style={{ marginTop: '1.5rem', paddingTop: '1rem', borderTop: `1px solid ${border}` }}>
@@ -80,10 +80,10 @@ export const EmailLayout = ({
               </Link>
             </div>
           )}
-        </EmailBody>
+        </EmailPanel>
         <EmailLogo />
         <EmailFooter supportText={frame.supportText} sentTo={frame.sentTo} postalAddress={frame.postalAddress} />
       </Container>
-    </Body>
+    </body>
   </Html>
 );

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, 35cceed0)
 
 /**
  * Parts of this file are derived from [React](https://github.com/facebook/react).

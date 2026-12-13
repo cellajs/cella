@@ -7,7 +7,7 @@ import { type InsertPasskeyModel, passkeysTable } from '#/modules/auth/flows/pas
 import { getIsoDate } from '#/utils/iso-date';
 import { pick } from '#/utils/pick';
 
-/** Columns a response carries of a passkey: not the credential, its counter or the columns an export reads. */
+/** Columns a response carries of a passkey: not the credential, its counter or what only another authenticator would read. */
 const {
   credentialId: _credentialId,
   publicKey: _publicKey,

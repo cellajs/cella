@@ -42,8 +42,6 @@ my-cella-app
 .db
 .rendered
 backend/openapi.cache.json
-backend/openapi.manifest.json
-frontend/vite/temp-api-gen-*
 sdk/src/temp-api-gen-*
 sdk/src/.generate-sdk.lock
 sdk/src/.spec-hash

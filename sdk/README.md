@@ -20,7 +20,7 @@ sdk
 │   ├── client/                    HTTP client utilities
 │   └── core/                      Internal helpers
 └── src/
-    ├── generate-sdk.ts            Generation script (supports --watch mode)
+    ├── generate-sdk.ts            Generates `gen/` from the spec; `--watch` regenerates on change
     ├── docs-types.ts              Types for the docs JSON, imported by the frontend as `sdk/docs-types`
     ├── .spec-hash                 Cached spec hash (skip redundant runs)
     ├── openapi-parser/            Derives the docs JSON from the spec, for Vite to serve
@@ -30,7 +30,7 @@ sdk
 
 ## Generation lifecycle
 
-1. The backend writes `backend/openapi.cache.json`
+1. The backend writes `backend/openapi.cache.json`: `pnpm sdk` runs this step and the next in one process, and under `pnpm dev` the API writes it at each start
 2. `generate-sdk.ts` runs `@hey-api/openapi-ts` with `openapi-ts.config.ts` into a temp folder
 3. Only files that differ from `sdk/gen/` are copied, which avoids needless HMR triggers
 4. Vite serves `openapi.json`, `types.gen.ts` and `zod.gen.ts` from `sdk/gen` under `/static`, plus `docs.gen/`, which [sdk-static.ts](../frontend/vite/sdk-static.ts) derives from the spec; a deploy first writes its environment's spec over `openapi.json`
@@ -48,9 +48,8 @@ sdk
 ## Scripts
 
 ```sh
-pnpm generate:sdk   # Generate SDK from OpenAPI spec
-pnpm dev            # Watch openapi.cache.json and regenerate on change
-pnpm watch          # Alias for dev
+pnpm sdk                 # From the repo root: write the spec and generate the SDK
+pnpm --filter sdk dev    # Watch openapi.cache.json and regenerate on change
 ```
 
 ## Development

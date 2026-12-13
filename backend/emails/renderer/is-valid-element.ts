@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, f9afe949)
 
 interface ReactElementLike {
   $$typeof: symbol;

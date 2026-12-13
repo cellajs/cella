@@ -1,8 +1,9 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, b450f0b3)
 
 import type React from 'react';
 import { appConfig } from 'shared';
 
+export const textStyle: React.CSSProperties = { fontSize: '0.875rem', lineHeight: '1.3rem' };
 export const smallTextStyle: React.CSSProperties = { fontSize: '0.75rem', lineHeight: '1.125rem' };
 
 const { muted, page, border } = appConfig.theme.email;
