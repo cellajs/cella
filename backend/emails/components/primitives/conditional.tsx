@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, 248997cf)
 
 import type React from 'react';
 import type { JsxEmailComponent } from '../../renderer/types.js';

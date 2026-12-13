@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, f8199bc3)
 
 export const AttributeAliases = {
   acceptCharset: 'acceptcharset',

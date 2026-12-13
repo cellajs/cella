@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, 09db45c9)
 
 import type { JSX } from 'react';
 import { appConfig } from 'shared';

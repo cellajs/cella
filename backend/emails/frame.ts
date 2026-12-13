@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, 42b7bec0)
 
 import { appConfig } from 'shared';
 import { regionName } from '#/lib/geoip';

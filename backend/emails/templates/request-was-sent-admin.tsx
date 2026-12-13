@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, 36cc3d26)
 
 import { appConfig } from 'shared';
 import type { DeliveryNoteStatic } from '../chat-text';

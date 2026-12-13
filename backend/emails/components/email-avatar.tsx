@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, ee4d9326)
 
 import { getInitials } from 'shared/utils/get-initials';
 

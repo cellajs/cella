@@ -1,12 +1,10 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, 00ded73c)
 
-import { smallTextStyle } from '../styles';
+import { smallTextStyle, textStyle } from '../styles';
 import { SafeHtml } from './safe-html';
 
 /** A paragraph in the email's typography. */
-export const EmailText = ({ style, ...props }: React.ComponentProps<'p'>) => (
-  <p {...props} style={{ fontSize: '0.875rem', lineHeight: '1.3rem', margin: '0.5rem 0', ...style }} />
-);
+export const EmailText = ({ style, ...props }: React.ComponentProps<'p'>) => <p {...props} style={{ ...textStyle, margin: '0.5rem 0', ...style }} />;
 
 /** The "Hi <name>," line that opens a message. */
 export const EmailGreeting = ({ children }: { children: string }) => <EmailText style={{ marginBottom: '4px' }}>{children}</EmailText>;

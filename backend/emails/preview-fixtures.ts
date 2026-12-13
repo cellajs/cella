@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, 0d94ef2c)
 
 import { getEmailTemplates } from '#/lib/module';
 import type { RequestDetails } from '#/lib/request-details';

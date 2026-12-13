@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, 6a5ef5e4)
 
 import { appConfig } from 'shared';
 import type { RequestDetailRow } from '../frame';

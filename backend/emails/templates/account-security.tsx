@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, 5ea944cb)
 
 import { EmailGreeting, EmailLayout, EmailParagraph } from '../components';
 import { formatEmailTime } from '../frame';
