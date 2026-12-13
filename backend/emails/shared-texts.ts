@@ -31,6 +31,18 @@ export const organizationScope = (organizationName?: string) => (organizationNam
 export const endingFor = (lng: string, kind: 'ignore' | 'invitation' | 'no_change' | 'secure' | 'reply') =>
   i18n.t(`backend:email.ending.${kind}`, { lng, accountUrl: `${appConfig.frontendUrl}/account` });
 
+const maxNameLength = 60;
+
+/**
+ * A name a person typed, for an email to someone who may not know them: it reads the same and is cut at 60 characters.
+ * Mail apps link `evil.com` in plain text; the joiners around each dot, colon and slash keep the name text.
+ */
+export const nameInEmail = (name: string) => {
+  const characters = [...name];
+  const short = characters.length > maxNameLength ? `${characters.slice(0, maxNameLength - 1).join('')}…` : name;
+  return short.replace(/[.:/]/g, '\u200D$&\u200D');
+};
+
 /** The clause that replies reach the person who caused the email; empty without their address. */
 export const replyToSenderText = (lng: string, { senderName, senderEmail }: { senderName: string; senderEmail?: string }) =>
   senderEmail ? i18n.t('backend:email.ending.reply_to_sender', { lng, senderName }) : '';

@@ -60,9 +60,9 @@ export const accountSecurityEmail = defineEmailTemplate<AccountSecurityStatic>()
     return {
       subject: i18n.t('backend:email.account_security.subject', { ...baseProps, title, ...plainText }),
       previewText: i18n.t('backend:email.account_security.preview', { ...baseProps, name, ...plainText }),
-      headerHtml: i18n.t(`backend:email.account_security.${type}.title`, baseProps),
+      // Details stay escaped: they can carry request-derived text, and the header and body render as HTML.
+      headerHtml: i18n.t(`backend:email.account_security.${type}.title`, { ...baseProps, ...values }),
       hiText: forAccountHolder && name ? i18n.t('backend:email.hi', { lng, name, ...plainText }) : '',
-      // Details stay escaped: they can carry request-derived text, and the body renders as HTML.
       bodyHtml: i18n.t(`backend:email.account_security.${type}.text`, { ...baseProps, ...values }),
       endingHtml: forAccountHolder ? endingFor(lng, 'secure') : undefined,
     };
